@@ -54,8 +54,7 @@ class TestLayerTreeFrameSink::TestCompositorFrameSinkSupport
   viz::SubmitResult MaybeSubmitCompositorFrame(
       const viz::LocalSurfaceId& local_surface_id,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time) override {
+      std::optional<viz::HitTestRegionList> hit_test_region_list) override {
     DebugScopedSetImplThread impl(task_runner_provider_);
     test_client_->DisplayReceivedCompositorFrame(frame);
 
@@ -79,7 +78,7 @@ class TestLayerTreeFrameSink::TestCompositorFrameSinkSupport
     display_->Resize(frame.size_in_pixels());
 
     auto result = viz::CompositorFrameSinkSupport::MaybeSubmitCompositorFrame(
-        local_surface_id, std::move(frame), hit_test_region_list, submit_time);
+        local_surface_id, std::move(frame), hit_test_region_list);
 
     if (!display_->has_scheduler()) {
       // In synchronous mode, we manually issue DrawAndSwap.
@@ -124,8 +123,7 @@ class TestLayerTreeFrameSink::TestCompositorFrameSinkImpl
   void SubmitCompositorFrame(
       const viz::LocalSurfaceId& local_surface_id,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time) override {}
+      std::optional<viz::HitTestRegionList> hit_test_region_list) override {}
   void DidNotProduceFrame(const viz::BeginFrameAck& begin_frame_ack) override {}
   void NotifyNewLocalSurfaceIdExpectedWhilePaused() override {}
   void BindLayerContext(viz::mojom::PendingLayerContextPtr context,
@@ -337,7 +335,7 @@ void TestLayerTreeFrameSink::SubmitCompositorFrame(viz::CompositorFrame frame,
   DCHECK(frame.metadata.begin_frame_ack.frame_id.IsSequenceValid());
 
   support_->SubmitCompositorFrame(local_surface_id_, std::move(frame),
-                                  std::nullopt, 0);
+                                  std::nullopt);
 
   if (!display_->has_scheduler()) {
     // Post this to get a new stack frame so that we exit this function before

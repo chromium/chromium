@@ -118,15 +118,14 @@ class VideoFrameSubmitter::FrameSinkBundleProxy
   void SubmitCompositorFrame(
       const viz::LocalSurfaceId& local_surface_id,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time) override {
+      std::optional<viz::HitTestRegionList> hit_test_region_list) override {
     if (!bundle_) {
       return;
     }
 
-    bundle_->SubmitCompositorFrame(
-        frame_sink_id_.sink_id(), local_surface_id, std::move(frame),
-        std::move(hit_test_region_list), submit_time);
+    bundle_->SubmitCompositorFrame(frame_sink_id_.sink_id(), local_surface_id,
+                                   std::move(frame),
+                                   std::move(hit_test_region_list));
   }
 
   // Not used by VideoFrameSubmitter.
@@ -856,7 +855,7 @@ bool VideoFrameSubmitter::SubmitFrame(
   // contain any SurfaceDrawQuads.
   compositor_frame_sink_->SubmitCompositorFrame(
       child_local_surface_id_allocator_.GetCurrentLocalSurfaceId(),
-      std::move(compositor_frame), std::nullopt, 0);
+      std::move(compositor_frame), std::nullopt);
   resource_provider_->ReleaseFrameResources();
 
   NotifyOpacityIfNeeded(new_opacity);
@@ -884,7 +883,7 @@ void VideoFrameSubmitter::SubmitEmptyFrame() {
 
   compositor_frame_sink_->SubmitCompositorFrame(
       child_local_surface_id_allocator_.GetCurrentLocalSurfaceId(),
-      std::move(compositor_frame), std::nullopt, 0);
+      std::move(compositor_frame), std::nullopt);
   NotifyOpacityIfNeeded(Opacity::kIsNotOpaque);
 
   // We set `waiting_for_compositor_ack_` to zero here since we want to allow a

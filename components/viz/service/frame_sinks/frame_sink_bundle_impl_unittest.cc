@@ -254,7 +254,7 @@ class FrameSinkBundleImplTest : public testing::Test {
     }
 
     auto data = mojom::BundledCompositorFrame::New(surface_id, std::move(frame),
-                                                   std::nullopt, 0);
+                                                   std::nullopt);
     return mojom::BundledFrameSubmission::New(
         frame_sink_id.sink_id(),
         mojom::BundledFrameSubmissionData::NewFrame(std::move(data)));

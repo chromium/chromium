@@ -78,8 +78,7 @@ class FakeCompositorFrameSink : public mojom::CompositorFrameSink {
   void SubmitCompositorFrame(
       const LocalSurfaceId&,
       CompositorFrame frame,
-      std::optional<HitTestRegionList> hit_test_region_list,
-      uint64_t) override {}
+      std::optional<HitTestRegionList> hit_test_region_list) override {}
   MOCK_METHOD1(DidNotProduceFrame, void(const BeginFrameAck&));
   void BindLayerContext(mojom::PendingLayerContextPtr context,
                         mojom::LayerContextSettingsPtr settings) override;

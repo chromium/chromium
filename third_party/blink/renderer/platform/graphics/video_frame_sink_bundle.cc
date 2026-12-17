@@ -146,13 +146,11 @@ void VideoFrameSinkBundle::SubmitCompositorFrame(
     uint32_t sink_id,
     const viz::LocalSurfaceId& local_surface_id,
     viz::CompositorFrame frame,
-    std::optional<viz::HitTestRegionList> hit_test_region_list,
-    uint64_t submit_time) {
+    std::optional<viz::HitTestRegionList> hit_test_region_list) {
   auto bundled_frame = viz::mojom::blink::BundledCompositorFrame::New();
   bundled_frame->local_surface_id = local_surface_id;
   bundled_frame->frame = std::move(frame);
   bundled_frame->hit_test_region_list = std::move(hit_test_region_list);
-  bundled_frame->submit_time = submit_time;
 
   auto submission = viz::mojom::blink::BundledFrameSubmission::New();
   submission->sink_id = sink_id;

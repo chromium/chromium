@@ -89,7 +89,7 @@ void CanvasResourceDispatcher::DispatchFrame(
   pending_compositor_frames_++;
   sink_->SubmitCompositorFrame(
       parent_local_surface_id_allocator_.GetCurrentLocalSurfaceId(),
-      std::move(frame), std::nullopt, 0);
+      std::move(frame), std::nullopt);
 }
 
 void CanvasResourceDispatcher::PrepareFrame(

@@ -157,12 +157,9 @@ void CompositorFrameSinkImpl::SetParams(
 void CompositorFrameSinkImpl::SubmitCompositorFrame(
     const LocalSurfaceId& local_surface_id,
     CompositorFrame frame,
-    std::optional<HitTestRegionList> hit_test_region_list,
-    uint64_t submit_time) {
-
+    std::optional<HitTestRegionList> hit_test_region_list) {
   const auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id, std::move(frame), std::move(hit_test_region_list),
-      submit_time);
+      local_surface_id, std::move(frame), std::move(hit_test_region_list));
   if (result == SubmitResult::ACCEPTED)
     return;
 

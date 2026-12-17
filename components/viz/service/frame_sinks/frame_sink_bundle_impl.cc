@@ -306,9 +306,9 @@ void FrameSinkBundleImpl::Submit(
         case mojom::BundledFrameSubmissionData::Tag::kFrame: {
           mojom::BundledCompositorFramePtr& frame =
               submission->data->get_frame();
-          sink->SubmitCompositorFrame(
-              frame->local_surface_id, std::move(frame->frame),
-              std::move(frame->hit_test_region_list), frame->submit_time);
+          sink->SubmitCompositorFrame(frame->local_surface_id,
+                                      std::move(frame->frame),
+                                      std::move(frame->hit_test_region_list));
           break;
         }
 

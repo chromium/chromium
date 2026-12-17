@@ -41,7 +41,6 @@ struct BundledCompositorFrame {
   LocalSurfaceId local_surface_id;
   CompositorFrame frame;
   HitTestRegionList? hit_test_region_list;
-  uint64 submit_time;
 };
 
 // Controls an endpoint for aggregate communication regarding a collection of

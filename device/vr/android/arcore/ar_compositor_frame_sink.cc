@@ -234,8 +234,7 @@ void ArCompositorFrameSink::SubmitFrame(WebXrFrame* xr_frame,
   DCHECK(xr_frame);
   sink_remote_->SubmitCompositorFrame(allocator_.GetCurrentLocalSurfaceId(),
                                       CreateFrame(xr_frame, frame_type),
-                                      std::optional<viz::HitTestRegionList>(),
-                                      /*trace_time=*/0);
+                                      std::optional<viz::HitTestRegionList>());
 }
 
 void ArCompositorFrameSink::DidNotProduceFrame(WebXrFrame* xr_frame) {

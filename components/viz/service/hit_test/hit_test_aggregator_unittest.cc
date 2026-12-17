@@ -1259,7 +1259,7 @@ TEST_F(HitTestAggregatorTest, InvalidChildFrameSinkIdRejected) {
       nullptr, frame_sink_manager(), child_id, /*is_root=*/false);
   child_support->SubmitCompositorFrame(child_surface_id.local_surface_id(),
                                        MakeDefaultCompositorFrame(),
-                                       std::move(hit_test_region_list), 0);
+                                       std::move(hit_test_region_list));
 
   // We should have a list active before aggregation.
   const HitTestRegionList* active_list =

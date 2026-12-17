@@ -111,8 +111,7 @@ class PLATFORM_EXPORT VideoFrameSinkBundle
       uint32_t sink_id,
       const viz::LocalSurfaceId& local_surface_id,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time);
+      std::optional<viz::HitTestRegionList> hit_test_region_list);
   void DidNotProduceFrame(uint32_t sink_id, const viz::BeginFrameAck& ack);
 #if BUILDFLAG(IS_ANDROID)
   void SetThreads(uint32_t sink_id, const Vector<viz::Thread>& threads);

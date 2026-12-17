@@ -49,8 +49,7 @@ class CompositorFrameSinkImpl : public mojom::CompositorFrameSink {
   void SubmitCompositorFrame(
       const LocalSurfaceId& local_surface_id,
       CompositorFrame frame,
-      std::optional<HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time) override;
+      std::optional<HitTestRegionList> hit_test_region_list) override;
   void DidNotProduceFrame(const BeginFrameAck& begin_frame_ack) override;
   void NotifyNewLocalSurfaceIdExpectedWhilePaused() override;
   void BindLayerContext(mojom::PendingLayerContextPtr context,

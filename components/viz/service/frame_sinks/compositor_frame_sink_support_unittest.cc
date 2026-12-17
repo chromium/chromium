@@ -203,7 +203,7 @@ class CompositorFrameSinkSupportTestBase : public testing::Test {
       std::unique_ptr<CopyOutputRequest> request) {
     frame.render_pass_list.back()->copy_requests.push_back(std::move(request));
     const auto result = support_->MaybeSubmitCompositorFrame(
-        local_surface_id_, std::move(frame), std::nullopt, 0);
+        local_surface_id_, std::move(frame), std::nullopt);
     switch (result) {
       case SubmitResult::ACCEPTED:
         return true;
@@ -758,32 +758,32 @@ TEST_P(CompositorFrameSinkSupportTest, MonotonicallyIncreasingLocalSurfaceIds) {
 
   // LocalSurfaceId1(6, 1)
   auto result = support->MaybeSubmitCompositorFrame(
-      local_surface_id1, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id1, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   // LocalSurfaceId(6, 2): Child-initiated synchronization.
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id2, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id2, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   // LocalSurfaceId(7, 2): Parent-initiated synchronization.
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id3, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id3, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   // LocalSurfaceId(5, 3): Submit rejected because not monotonically increasing.
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id4, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id4, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::SURFACE_ID_DECREASED, result);
 
   // LocalSurfaceId(8, 1): Submit rejected because not monotonically increasing.
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id5, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id5, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::SURFACE_ID_DECREASED, result);
 
   // LocalSurfaceId(9, 3): Parent AND child-initiated synchronization.
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id6, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id6, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   manager_->InvalidateFrameSinkId(kAnotherArbitraryFrameSinkId, {});
@@ -1120,7 +1120,7 @@ TEST_P(AckOnSurfaceActivationWhenInteractiveTest, FrameSizeMismatch) {
                    .SetIsHandlingInteraction(true)
                    .Build();
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+      local_surface_id_, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
   EXPECT_TRUE(GetSurfaceForId(id));
 
@@ -1134,8 +1134,8 @@ TEST_P(AckOnSurfaceActivationWhenInteractiveTest, FrameSizeMismatch) {
                                      ResourceId(3)};
   AddResourcesToFrame(&frame, frame_resource_ids);
 
-  result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+  result = support_->MaybeSubmitCompositorFrame(local_surface_id_,
+                                                std::move(frame), std::nullopt);
 
   EXPECT_EQ(SubmitResult::SIZE_MISMATCH, result);
 
@@ -1156,7 +1156,7 @@ TEST_P(CompositorFrameSinkSupportTest, DeviceScaleFactorMismatch) {
                    .SetIsHandlingInteraction(true)
                    .Build();
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+      local_surface_id_, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
   EXPECT_TRUE(GetSurfaceForId(id));
 
@@ -1167,8 +1167,8 @@ TEST_P(CompositorFrameSinkSupportTest, DeviceScaleFactorMismatch) {
               .SetDeviceScaleFactor(0.4f)
               .SetIsHandlingInteraction(true)
               .Build();
-  result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+  result = support_->MaybeSubmitCompositorFrame(local_surface_id_,
+                                                std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::SIZE_MISMATCH, result);
 }
 
@@ -1627,7 +1627,7 @@ TEST_P(CompositorFrameSinkSupportTest, OnFrameTokenUpdate) {
 TEST_P(CompositorFrameSinkSupportTest,
        DisallowEmbedTokenReuseAcrossFrameSinks) {
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   // Create another sink and reuse the same embed token to submit a frame. The
@@ -1638,7 +1638,7 @@ TEST_P(CompositorFrameSinkSupportTest,
       false /* not root frame sink */);
   LocalSurfaceId local_surface_id(31232, local_surface_id_.embed_token());
   result = support->MaybeSubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::SURFACE_OWNED_BY_ANOTHER_CLIENT, result);
 }
 
@@ -1655,15 +1655,15 @@ TEST_P(CompositorFrameSinkSupportTest, SubmitAfterReparenting) {
                               .SetIsHandlingInteraction(true)
                               .Build();
   SubmitResult result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id1, std::move(frame), std::nullopt, 0);
+      local_surface_id1, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   frame = CompositorFrameBuilder()
               .AddDefaultRenderPass()
               .SetIsHandlingInteraction(true)
               .Build();
-  result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id2, std::move(frame), std::nullopt, 0);
+  result = support_->MaybeSubmitCompositorFrame(local_surface_id2,
+                                                std::move(frame), std::nullopt);
 
   // Even though |local_surface_id2| has a smaller parent sequence number than
   // |local_surface_id1|, the submit should still succeed because it has a
@@ -1716,7 +1716,7 @@ TEST_P(CompositorFrameSinkSupportTest, HitTestRegionValidation) {
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             0u);
   support->MaybeSubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list);
   // hit_test_region_1 is valid. Submitted region count increases.
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
@@ -1732,7 +1732,7 @@ TEST_P(CompositorFrameSinkSupportTest, HitTestRegionValidation) {
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
   support->MaybeSubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list);
   // hit_test_region_2 is invalid. Submitted region count does not change.
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
@@ -1749,7 +1749,7 @@ TEST_P(CompositorFrameSinkSupportTest, HitTestRegionValidation) {
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
   support->MaybeSubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list);
   // hit_test_region_3 is invalid. Submitted region count does not change.
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
@@ -1767,7 +1767,7 @@ TEST_P(CompositorFrameSinkSupportTest, HitTestRegionValidation) {
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             1u);
   support->MaybeSubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), hit_test_region_list);
   // hit_test_region_4 is valid. Submitted region count increases.
   EXPECT_EQ(manager_->hit_test_manager()->submit_hit_test_region_list_index(),
             2u);
@@ -1813,7 +1813,7 @@ TEST_P(CompositorFrameSinkSupportTest, RedirectionToInvalidFlags) {
 
   // Use MaybeSubmitCompositorFrame to check the return value.
   SubmitResult result = support_->MaybeSubmitCompositorFrame(
-      lsid, MakeDefaultCompositorFrame(), std::move(hit_test_region_list), 0);
+      lsid, MakeDefaultCompositorFrame(), std::move(hit_test_region_list));
 
   EXPECT_EQ(result, SubmitResult::HIT_TEST_DATA_INVALID);
 
@@ -1852,7 +1852,7 @@ TEST_P(CompositorFrameSinkSupportTest, NonChildRegionWithSubmitterFrameSinkId) {
     ASSERT_EQ(SubmitResult::ACCEPTED,
               support_->MaybeSubmitCompositorFrame(
                   local_surface_id_, MakeDefaultCompositorFrame(),
-                  std::move(hit_test_region_list), 0));
+                  std::move(hit_test_region_list)));
     const auto* active_list =
         manager_->hit_test_manager()->GetActiveHitTestRegionList(
             &lookup_delegate, kArbitraryFrameSinkId);
@@ -1890,7 +1890,7 @@ TEST_P(CompositorFrameSinkSupportTest, NonChildRegionWithForeignFrameSinkId) {
     EXPECT_EQ(SubmitResult::HIT_TEST_DATA_INVALID,
               support_->MaybeSubmitCompositorFrame(
                   local_surface_id_, MakeDefaultCompositorFrame(),
-                  std::move(hit_test_region_list), 0));
+                  std::move(hit_test_region_list)));
     EXPECT_EQ(
         0u, manager_->hit_test_manager()->submit_hit_test_region_list_index());
     EXPECT_FALSE(manager_->hit_test_manager()->GetActiveHitTestRegionList(
@@ -1921,7 +1921,7 @@ TEST_P(CompositorFrameSinkSupportTest, ChildRegionAccepted) {
   ASSERT_EQ(SubmitResult::ACCEPTED,
             support_->MaybeSubmitCompositorFrame(
                 local_surface_id_, MakeDefaultCompositorFrame(),
-                std::move(hit_test_region_list), 0));
+                std::move(hit_test_region_list)));
   const auto* active_list =
       manager_->hit_test_manager()->GetActiveHitTestRegionList(
           &lookup_delegate, kArbitraryFrameSinkId);
@@ -2333,7 +2333,7 @@ TEST_P(CompositorFrameSinkSupportTest, ForceFullFrameToActivateSurface) {
 TEST_P(CompositorFrameSinkSupportTest,
        ReleaseTransitionDirectiveClearsFrameSinkManagerEntry) {
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   blink::ViewTransitionToken transition_token;
@@ -2415,7 +2415,7 @@ TEST_P(CompositorFrameSinkSupportTest, ViewTransitionBlitRequestTextureQuad) {
 
   // Submit the frame.
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+      local_surface_id_, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   Surface* surface = support_->GetLastCreatedSurfaceForTesting();
@@ -2478,7 +2478,7 @@ TEST_P(CompositorFrameSinkSupportTest,
           {shared_element}, {}, false));
 
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+      local_surface_id_, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   Surface* surface = support_->GetLastCreatedSurfaceForTesting();
@@ -2499,7 +2499,7 @@ TEST_P(CompositorFrameSinkSupportTest,
   // Submit a new frame to displace the active frame, which calls
   // UnrefFrameResourcesAndRunCallbacks -> UnrefResources.
   auto result2 = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result2);
 
   // With the feature enabled, the orphaned reserved resource ID was
@@ -2551,7 +2551,7 @@ TEST_P(CompositorFrameSinkSupportTest,
           {shared_element}, {}, false));
 
   auto result = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::nullopt, 0);
+      local_surface_id_, std::move(frame), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result);
 
   Surface* surface = support_->GetLastCreatedSurfaceForTesting();
@@ -2577,7 +2577,7 @@ TEST_P(CompositorFrameSinkSupportTest,
     frame2.metadata.has_shared_element_resources = true;
 
     auto result2 = support_->MaybeSubmitCompositorFrame(
-        local_surface_id_, std::move(frame2), std::nullopt, 0);
+        local_surface_id_, std::move(frame2), std::nullopt);
     EXPECT_EQ(SubmitResult::ACCEPTED, result2);
   }
 
@@ -2597,7 +2597,7 @@ TEST_P(CompositorFrameSinkSupportTest,
 
   // Submit Frame 3 (normal frame) to displace Frame 2.
   auto result3 = support_->MaybeSubmitCompositorFrame(
-      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id_, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(SubmitResult::ACCEPTED, result3);
 
   // Now the display compositor finishes with the reserved resource and returns
@@ -3008,7 +3008,7 @@ TEST_F(VideoCadenceThrottlingTest, CadenceThrottlingResumes) {
               {.type = ContentFrameIntervalType::kVideo,
                .frame_interval = kVideoInterval})
           .Build(),
-      std::nullopt, 0);
+      std::nullopt);
 
   // Verify throttled.
   EXPECT_TRUE(support_->GetThrottlerForTesting().throttling_allowed());
@@ -3018,7 +3018,7 @@ TEST_F(VideoCadenceThrottlingTest, CadenceThrottlingResumes) {
   // Submit a frame without video content.
   support_->MaybeSubmitCompositorFrame(
       local_surface_id_,
-      CompositorFrameBuilder().AddDefaultRenderPass().Build(), std::nullopt, 0);
+      CompositorFrameBuilder().AddDefaultRenderPass().Build(), std::nullopt);
 
   // Verify unthrottled.
   EXPECT_TRUE(support_->GetThrottlerForTesting().throttling_allowed());
@@ -3034,7 +3034,7 @@ TEST_F(VideoCadenceThrottlingTest, CadenceThrottlingResumes) {
               {.type = ContentFrameIntervalType::kVideo,
                .frame_interval = kVideoInterval})
           .Build(),
-      std::nullopt, 0);
+      std::nullopt);
 
   // Verify throttled again.
   EXPECT_TRUE(support_->GetThrottlerForTesting().throttling_allowed());
@@ -3060,7 +3060,7 @@ TEST_F(VideoCadenceThrottlingTest, CaptureOverridesCadenceThrottling) {
               {.type = ContentFrameIntervalType::kVideo,
                .frame_interval = kVideoInterval})
           .Build(),
-      std::nullopt, 0);
+      std::nullopt);
 
   // Verify NOT throttled because of capture.
   EXPECT_FALSE(support_->GetThrottlerForTesting().throttling_allowed());

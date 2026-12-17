@@ -412,7 +412,7 @@ void SynchronousLayerTreeFrameSink::SubmitCompositorFrame(
 
       // For hardware draws with viz we send frame to compositor_frame_sink_
       compositor_frame_sink_->SubmitCompositorFrame(
-          local_surface_id_, std::move(frame), client_->BuildHitTestData(), 0);
+          local_surface_id_, std::move(frame), client_->BuildHitTestData());
     } else {
       // For hardware draws without viz we send the whole frame to the client so
       // it can draw the content in it.

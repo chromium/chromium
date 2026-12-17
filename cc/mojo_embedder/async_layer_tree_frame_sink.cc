@@ -303,7 +303,7 @@ void AsyncLayerTreeFrameSink::SubmitCompositorFrame(
       });
 
   compositor_frame_sink_ptr_->SubmitCompositorFrame(
-      local_surface_id_, std::move(frame), std::move(hit_test_region_list), 0);
+      local_surface_id_, std::move(frame), std::move(hit_test_region_list));
 
   ExportFrameTiming();
 }

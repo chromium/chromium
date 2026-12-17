@@ -1129,7 +1129,7 @@ TEST_F(FrameSinkManagerTest, EvictRootSurfaceId) {
   const LocalSurfaceId local_surface_id = allocator.GetCurrentLocalSurfaceId();
   const SurfaceId surface_id(kFrameSinkIdRoot, local_surface_id);
   GetRootCompositorFrameSinkImpl()->SubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(surface_id, GetRootCompositorFrameSinkImpl()->CurrentSurfaceId());
   manager_->EvictSurfaces({surface_id});
   EXPECT_FALSE(GetRootCompositorFrameSinkImpl()->CurrentSurfaceId().is_valid());
@@ -1151,7 +1151,7 @@ TEST_F(FrameSinkManagerTest, EvictNewerRootSurfaceId) {
   const LocalSurfaceId local_surface_id = allocator.GetCurrentLocalSurfaceId();
   const SurfaceId surface_id(kFrameSinkIdRoot, local_surface_id);
   GetRootCompositorFrameSinkImpl()->SubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(surface_id, GetRootCompositorFrameSinkImpl()->CurrentSurfaceId());
   allocator.GenerateId();
   const LocalSurfaceId next_local_surface_id =
@@ -1179,12 +1179,12 @@ TEST_F(FrameSinkManagerTest, SubmitCompositorFrameWithEvictedSurfaceId) {
   const LocalSurfaceId local_surface_id2 = allocator.GetCurrentLocalSurfaceId();
   const SurfaceId surface_id2(kFrameSinkIdRoot, local_surface_id2);
   GetRootCompositorFrameSinkImpl()->SubmitCompositorFrame(
-      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeDefaultCompositorFrame(), std::nullopt);
   EXPECT_EQ(surface_id, GetRootCompositorFrameSinkImpl()->CurrentSurfaceId());
   manager_->EvictSurfaces({surface_id, surface_id2});
   EXPECT_FALSE(GetRootCompositorFrameSinkImpl()->CurrentSurfaceId().is_valid());
   GetRootCompositorFrameSinkImpl()->SubmitCompositorFrame(
-      local_surface_id2, MakeDefaultCompositorFrame(), std::nullopt, 0);
+      local_surface_id2, MakeDefaultCompositorFrame(), std::nullopt);
 
   // Even though `surface_id2` was just submitted, Display should not reference
   // it because it was evicted.

@@ -211,19 +211,7 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   void SubmitCompositorFrame(
       const LocalSurfaceId& local_surface_id,
       CompositorFrame frame,
-      std::optional<HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time);
-  void SubmitCompositorFrame(const LocalSurfaceId& local_surface_id,
-                             CompositorFrame frame) {
-    SubmitCompositorFrame(local_surface_id, std::move(frame), std::nullopt, 0);
-  }
-  void SubmitCompositorFrame(
-      const LocalSurfaceId& local_surface_id,
-      CompositorFrame frame,
-      std::optional<HitTestRegionList> hit_test_region_list) {
-    SubmitCompositorFrame(local_surface_id, std::move(frame),
-                          std::move(hit_test_region_list), 0);
-  }
+      std::optional<HitTestRegionList> hit_test_region_list = std::nullopt);
   void NotifyNewLocalSurfaceIdExpectedWhilePaused();
 
   // Mark |id| and all surfaces with smaller ids for destruction. Note that |id|
@@ -241,8 +229,7 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   virtual SubmitResult MaybeSubmitCompositorFrame(
       const LocalSurfaceId& local_surface_id,
       CompositorFrame frame,
-      std::optional<HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time);
+      std::optional<HitTestRegionList> hit_test_region_list);
 
   // CapturableFrameSink implementation.
   const FrameSinkId& GetFrameSinkId() const override;

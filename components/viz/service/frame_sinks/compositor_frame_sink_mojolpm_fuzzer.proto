@@ -20,7 +20,7 @@ import "services/viz/public/mojom/hit_test/hit_test_region_list.mojom.mojolpm.pr
 
 // viz.mojom.CompositorFrameSink::SubmitCompositorFrame(
 //     LocalSurfaceId local_surface_id, CompositorFrame frame,
-//     HitTestRegionList? hit_test_region_list, uint64 submit_time)
+//     HitTestRegionList? hit_test_region_list)
 //
 // Routed through CompositorFrameSinkSupport::MaybeSubmitCompositorFrame() so a
 // rejected frame returns a SubmitResult instead of DCHECK-failing (the public
@@ -33,12 +33,12 @@ import "services/viz/public/mojom/hit_test/hit_test_region_list.mojom.mojolpm.pr
 //   * RenderPassDrawQuad.render_pass_id  -- CompositorRenderPassDrawQuad traits
 //     reject only a zero id, NOT absence-from-render_pass_list.
 //   * TextureDrawQuad.resource_id        -- TextureDrawQuad traits read it with
-//     the resource_list cross-check deferred to draw time, not deserialize time.
+//     the resource_list cross-check deferred to draw time, not deserialize
+//     time.
 message SubmitCompositorFrameAction {
   required mojolpm.viz.mojom.LocalSurfaceId local_surface_id = 1;
   required mojolpm.viz.mojom.CompositorFrame frame = 2;
   optional mojolpm.viz.mojom.HitTestRegionList hit_test_region_list = 3;
-  optional uint64 submit_time = 4;
 }
 
 // viz.mojom.CompositorFrameSink::DidNotProduceFrame(BeginFrameAck ack)

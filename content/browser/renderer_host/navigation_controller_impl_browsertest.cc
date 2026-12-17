@@ -26673,7 +26673,7 @@ IN_PROC_BROWSER_TEST_P(
           ? rwh->GetView()->GetLocalSurfaceId()
           : viz::LocalSurfaceId(1, 1, base::UnguessableToken::Create());
   compositor_frame_sink->SubmitCompositorFrame(
-      local_surface_id, MakeVisuallyNonEmptyCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeVisuallyNonEmptyCompositorFrame(), std::nullopt);
 
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return new_contents->HasAccessedInitialDocument(); }));
@@ -26717,7 +26717,7 @@ IN_PROC_BROWSER_TEST_P(
           ? rwh->GetView()->GetLocalSurfaceId()
           : viz::LocalSurfaceId(1, 1, base::UnguessableToken::Create());
   compositor_frame_sink->SubmitCompositorFrame(
-      local_surface_id, MakeVisuallyNonEmptyCompositorFrame(), std::nullopt, 0);
+      local_surface_id, MakeVisuallyNonEmptyCompositorFrame(), std::nullopt);
 
   // Tear down the sink right after submitting, without ever drawing again.
   compositor_frame_sink.reset();

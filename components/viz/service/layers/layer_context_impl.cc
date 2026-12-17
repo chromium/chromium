@@ -1729,7 +1729,7 @@ class DirectLayerTreeFrameSink : public cc::LayerTreeFrameSink {
       return;
     }
     support_->MaybeSubmitCompositorFrame(local_surface_id_, std::move(frame),
-                                         std::nullopt, 0);
+                                         std::nullopt);
   }
 
   void DidNotProduceFrame(const BeginFrameAck& ack,
@@ -2074,7 +2074,7 @@ void LayerContextImpl::SubmitCompositorFrame(CompositorFrame frame,
 
   auto result = compositor_sink_->MaybeSubmitCompositorFrame(
       host_impl_->GetCurrentLocalSurfaceId(), std::move(frame),
-      std::move(hit_test_region_list), 0);
+      std::move(hit_test_region_list));
   if (result != SubmitResult::ACCEPTED) {
     client_->ResetWithReason(
         static_cast<uint32_t>(result),

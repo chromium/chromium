@@ -321,8 +321,8 @@ class CompositorFrameSinkTestcase
         // SubmitResult rather than DCHECK-failing (the public wrapper
         // DCHECK_EQ()s ACCEPTED).
         std::ignore = support->MaybeSubmitCompositorFrame(
-            local_surface_id, std::move(frame), std::move(hit_test_region_list),
-            a.has_submit_time() ? a.submit_time() : 0u);
+            local_surface_id, std::move(frame),
+            std::move(hit_test_region_list));
         break;
       }
 

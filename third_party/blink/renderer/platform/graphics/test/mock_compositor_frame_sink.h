@@ -45,8 +45,7 @@ class MockCompositorFrameSink : public viz::mojom::blink::CompositorFrameSink {
   void SubmitCompositorFrame(
       const viz::LocalSurfaceId&,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t) override {
+      std::optional<viz::HitTestRegionList> hit_test_region_list) override {
     SubmitCompositorFrame_(&frame);
   }
   MOCK_METHOD1(SubmitCompositorFrame_, void(viz::CompositorFrame*));

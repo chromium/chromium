@@ -730,19 +730,16 @@ bool CompositorFrameSinkSupport::DidNotProduceFrame(const BeginFrameAck& ack) {
 void CompositorFrameSinkSupport::SubmitCompositorFrame(
     const LocalSurfaceId& local_surface_id,
     CompositorFrame frame,
-    std::optional<HitTestRegionList> hit_test_region_list,
-    uint64_t submit_time) {
-  const auto result =
-      MaybeSubmitCompositorFrame(local_surface_id, std::move(frame),
-                                 std::move(hit_test_region_list), submit_time);
+    std::optional<HitTestRegionList> hit_test_region_list) {
+  const auto result = MaybeSubmitCompositorFrame(
+      local_surface_id, std::move(frame), std::move(hit_test_region_list));
   DCHECK_EQ(result, SubmitResult::ACCEPTED);
 }
 
 SubmitResult CompositorFrameSinkSupport::MaybeSubmitCompositorFrame(
     const LocalSurfaceId& local_surface_id,
     CompositorFrame frame,
-    std::optional<HitTestRegionList> hit_test_region_list,
-    uint64_t submit_time) {
+    std::optional<HitTestRegionList> hit_test_region_list) {
   if (!client_needs_begin_frame_ && auto_needs_begin_frame_) {
     // SetNeedsBeginFrame(true) below may cause `last_begin_frame_args_` to be
     // updated.

@@ -30,8 +30,7 @@ class TestFrameSinkImpl::TestMojoCompositorFrameSink
   void SubmitCompositorFrame(
       const viz::LocalSurfaceId& local_surface_id,
       viz::CompositorFrame frame,
-      std::optional<::viz::HitTestRegionList> hit_test_region_list,
-      uint64_t submit_time) override {
+      std::optional<::viz::HitTestRegionList> hit_test_region_list) override {
     did_submit_ = true;
     last_frame_ = std::move(frame);
     hit_test_region_list_ = std::move(hit_test_region_list);

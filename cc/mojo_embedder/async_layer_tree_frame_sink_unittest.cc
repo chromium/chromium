@@ -211,8 +211,7 @@ class MockCompositorFrameSink : public viz::mojom::CompositorFrameSink {
   void SubmitCompositorFrame(
       const viz::LocalSurfaceId&,
       viz::CompositorFrame frame,
-      std::optional<viz::HitTestRegionList> hit_test_region_list,
-      uint64_t) override {}
+      std::optional<viz::HitTestRegionList> hit_test_region_list) override {}
   MOCK_METHOD1(DidNotProduceFrame, void(const viz::BeginFrameAck&));
   MOCK_METHOD1(SetPreferredFrameInterval, void(base::TimeDelta));
   MOCK_METHOD2(BindLayerContext,
