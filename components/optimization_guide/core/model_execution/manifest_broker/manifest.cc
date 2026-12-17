@@ -4,6 +4,8 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,6 +18,7 @@
 #include "base/strings/string_split.h"
 #include "base/task/task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "base/version.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -425,6 +428,22 @@ std::optional<Manifest::ParseError> ValidateUiMetadata(
   return std::nullopt;
 }
 
+// Validates that every on-demand component specifies a valid, non-zero
+// canonical `base::Version` string as its target version.
+std::optional<Manifest::ParseError> ValidateTargetVersions(
+    const proto::Assets& assets) {
+  for (const auto& [_, component] : assets.on_demand_components()) {
+    base::Version version(component.target_version());
+    if (!version.IsValid() ||
+        version.GetString() != component.target_version() ||
+        std::ranges::all_of(version.components(),
+                            [](uint32_t c) { return c == 0; })) {
+      return Manifest::ParseError::kInvalidTargetVersion;
+    }
+  }
+  return std::nullopt;
+}
+
 // Populates `ui_metadata` from hardcoded legacy mappings for components in
 // legacy manifests that set neither `model_id` nor `ui_metadata`.
 // TODO(crbug.com/582309438): Remove once a new manifest populating
@@ -481,6 +500,11 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
   }
 
   if (auto error = ValidateUiMetadata(manifest.assets()); error.has_value()) {
+    return base::unexpected(error.value());
+  }
+
+  if (auto error = ValidateTargetVersions(manifest.assets());
+      error.has_value()) {
     return base::unexpected(error.value());
   }
 

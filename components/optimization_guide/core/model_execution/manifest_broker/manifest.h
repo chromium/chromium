@@ -61,6 +61,7 @@ class Manifest final {
     kMissingIdentifier,
     kConflictingComponent,
     kInvalidUiMetadata,
+    kInvalidTargetVersion,
   };
 
   // LINT.IfChange(UninstallReason)

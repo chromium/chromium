@@ -51,7 +51,8 @@ class ManifestMonitor {
     kMissingIdentifier = 4,
     kConflictingComponent = 5,
     kInvalidUiMetadata = 6,
-    kMaxValue = kInvalidUiMetadata,
+    kInvalidTargetVersion = 7,
+    kMaxValue = kInvalidTargetVersion,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelManifestLoadOutcome)
 

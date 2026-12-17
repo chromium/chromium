@@ -170,6 +170,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="MissingIdentifier"/>
   <int value="5" label="ConflictingComponent"/>
   <int value="6" label="InvalidUiMetadata"/>
+  <int value="7" label="InvalidTargetVersion"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h:OnDeviceModelManifestLoadOutcome) -->

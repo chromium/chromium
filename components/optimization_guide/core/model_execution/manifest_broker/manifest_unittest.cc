@@ -382,6 +382,18 @@ TEST_F(ManifestTest, PatchesLegacyUiMetadata) {
   EXPECT_FALSE(GetManifestUiMetadata(*future).has_value());
 }
 
+TEST_F(ManifestTest, InvalidWithMissingOrMalformedTargetVersion) {
+  for (const std::string& bad_version :
+       {"", "uninstalling", "invalid", "2026.4.*", "01.0", "2026.04.01.0", "0",
+        "0.0", "0.0.0.0"}) {
+    SCOPED_TRACE(bad_version);
+    EXPECT_EQ(
+        CreateCpuManifest(ValidManifest().Add(
+            "bad_version_asset", OnDemandComponent("bad_key", bad_version))),
+        base::unexpected(Manifest::ParseError::kInvalidTargetVersion));
+  }
+}
+
 TEST_F(ManifestTest, QuarantineByManifestPolicyAndFinchParam) {
   auto make_manifest = []() {
     return CreateCpuManifest(

@@ -79,7 +79,9 @@ message ModelUiMetadata {
 message OnDemandComponent {
   // The public key of the component.
   string public_key = 1;
-  // The target version of the component.
+  // The target version of the component. Must be a valid, non-zero canonical
+  // `base::Version` string (e.g. "2026.4.1.0", without leading zeros or
+  // wildcards) or manifest parsing fails with `kInvalidTargetVersion`.
   string target_version = 2;
   // Identity of the component for UMA histograms and OnDeviceModelControl.
   // If unset or unknown, downloads and execution still work, but UMA logs it as

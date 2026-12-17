@@ -92,6 +92,8 @@ ManifestMonitor::LoadOutcome ToLoadOutcome(
       return ManifestMonitor::LoadOutcome::kConflictingComponent;
     case Manifest::ParseError::kInvalidUiMetadata:
       return ManifestMonitor::LoadOutcome::kInvalidUiMetadata;
+    case Manifest::ParseError::kInvalidTargetVersion:
+      return ManifestMonitor::LoadOutcome::kInvalidTargetVersion;
   }
   NOTREACHED();
 }
