@@ -8,7 +8,7 @@
 
 # Version # should always be incremented up whenever this (or any pem file that
 # it references) is changed.
-version_major: 45
+version_major: 46
 
 # When allocating new crs_root_id values, always start from the value in
 # NEXT_UNUSED_CRS_ROOT_ID.txt (which may not exist in the Chromium repository),
@@ -1514,12 +1514,6 @@ additional_certs {
   eutl: true
 }
 
-# "CN=DEFENSA-EC-WPG2016,OU=PKI,O=MINISTERIO DE DEFENSA,C=ES,2.5.4.97=#130f56415445532d533238303032333149"
-additional_certs {
-  sha256_hex: "814406331b979fb14e87d1cb38ed0ef2bb5bee0a1e728937d6bdd5d494fcd5e6"
-  eutl: true
-}
-
 # "CN=CA de Certificados SSL EV,OU=BZ Ziurtagiri publikoa - Certificado publico EV,O=IZENPE S.A.,C=ES"
 additional_certs {
   sha256_hex: "db476339ccbfcc9e4bd1d6cb606ca27f00679e1ef8a581e7236309b9d63ffe37"
@@ -2078,3 +2072,14 @@ additional_certs {
   eutl: true
 }
 
+# "SERIALNUMBER=B96490867,CN=CAEDICOM04,O=EDICOM CAPITAL SL,L=PATERNA,C=ES,2.5.4.97=VATES-B96490867"
+additional_certs {
+  sha256_hex: "b211c48c2bd45066dddc3c62658b135d85fe1305896fe32faa2be70ba4aa0773"
+  eutl: true
+}
+
+# "CN=I.CA QCA1/RSA v2 10/2026,O=První certifikační autorita\\, a.s.,C=CZ,2.5.4.97=NTRCZ-26439395"
+additional_certs {
+  sha256_hex: "08b5861a870489fb392f34db36fa07ee1528f9ae7548c10c5ec2760526b9776d"
+  eutl: true
+}
