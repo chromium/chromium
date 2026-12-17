@@ -1729,6 +1729,17 @@ public class MultiWindowUtils implements ActivityStateListener {
     }
 
     /**
+     * Returns the persisted encoded profile token associated with a window instance.
+     *
+     * @param instanceId Instance id of the Chrome window.
+     * @return The persisted encoded profile token, or {@code null} if none is available.
+     */
+    public static @Nullable String getProfileTokenForWindow(int instanceId) {
+        // TODO(crbug.com/581917375): Implement via multi-instance profile store.
+        return null;
+    }
+
+    /**
      * Returns whether the on-startup window policy is supported on the current device.
      *
      * @return {@code true} if supported; {@code false} otherwise.
