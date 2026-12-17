@@ -111,6 +111,9 @@ CobrowseBrowserAgent::CobrowseBrowserAgent(Browser* browser)
     : BrowserUserData<CobrowseBrowserAgent>(browser) {
   CHECK(IsAimCobrowseEnabled());
   StartObserving(browser);
+  if (WebStateList* web_state_list = browser_->GetWebStateList()) {
+    web_state_list_observation_.Observe(web_state_list);
+  }
 
   AimEligibilityService* aim_eligibility_service =
       IOSChromeAimEligibilityServiceFactory::GetForProfile(
@@ -190,6 +193,7 @@ CobrowseBrowserAgent::CobrowseBrowserAgent(Browser* browser)
 }
 
 CobrowseBrowserAgent::~CobrowseBrowserAgent() {
+  web_state_list_observation_.Reset();
   StopObserving();
   SceneState* scene_state = browser_->GetSceneState();
   if (scene_state && scene_state_observer_) {
@@ -446,7 +450,50 @@ void CobrowseBrowserAgent::OnWebStateDeleted(web::WebState* web_state) {
 
 void CobrowseBrowserAgent::OnActiveWebStateChanged(web::WebState* old_active,
                                                    web::WebState* new_active) {
-  if (IsEphemeralBottomSheetEnabled() && is_session_active_) {
-    TerminateSession(AssistantAimDismissalReason::kTabSwitch);
+  // Handled in `WebStateListDidChange` so the dismissal reason can distinguish
+  // tab switches, new tabs, and closed tabs.
+}
+
+#pragma mark - WebStateListObserver
+
+void CobrowseBrowserAgent::WebStateListDidChange(
+    WebStateList* web_state_list,
+    const WebStateListChange& change,
+    const WebStateListStatus& status) {
+  // Ignore background tab mutations (e.g., opening a tab in the background or
+  // background tab sync updates); only dismiss when the active tab changes.
+  if (!status.active_web_state_change() || !IsEphemeralBottomSheetEnabled() ||
+      !is_session_active_) {
+    return;
   }
+
+  AssistantAimDismissalReason reason = AssistantAimDismissalReason::kTabSwitch;
+  switch (change.type()) {
+    case WebStateListChange::Type::kInsert:
+      reason = AssistantAimDismissalReason::kNewTab;
+      break;
+    case WebStateListChange::Type::kDetach:
+      reason = change.As<WebStateListChangeDetach>().is_closing()
+                   ? AssistantAimDismissalReason::kTabClosed
+                   : AssistantAimDismissalReason::kTabSwitch;
+      break;
+    case WebStateListChange::Type::kReplace:
+      // Replacing the active WebState (e.g., prerender activation) represents
+      // an in-tab navigation.
+      reason = AssistantAimDismissalReason::kWebpageNavigation;
+      break;
+    case WebStateListChange::Type::kStatusOnly:
+    case WebStateListChange::Type::kMove:
+    case WebStateListChange::Type::kGroupCreate:
+    case WebStateListChange::Type::kGroupVisualDataUpdate:
+    case WebStateListChange::Type::kGroupMove:
+    case WebStateListChange::Type::kGroupDelete:
+      reason = AssistantAimDismissalReason::kTabSwitch;
+      break;
+  }
+  TerminateSession(reason);
+}
+
+void CobrowseBrowserAgent::WebStateListDestroyed(WebStateList* web_state_list) {
+  web_state_list_observation_.Reset();
 }
