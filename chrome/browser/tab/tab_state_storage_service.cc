@@ -9,7 +9,9 @@
 #include <string_view>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/token.h"
 #include "chrome/browser/tab/payload.h"
 #include "chrome/browser/tab/payload_util.h"
@@ -113,19 +115,33 @@ void TabStateStorageService::WaitForAllPendingOperations(
   tab_backend_.WaitForAllPendingOperations(std::move(on_idle));
 }
 
-ScopedBatch::ScopedBatch(base::ScopedClosureRunner runner,
-                         TabStateStorageUpdaterBuilder* builder)
-    : runner_(std::move(runner)), builder_(builder) {}
+ScopedBatch::ScopedBatch(base::WeakPtr<TabStateStorageService> service)
+    : service_(std::move(service)) {}
 
 ScopedBatch::ScopedBatch() = default;
-ScopedBatch::~ScopedBatch() = default;
 
-ScopedBatch::ScopedBatch(ScopedBatch&&) = default;
-ScopedBatch& ScopedBatch::operator=(ScopedBatch&&) = default;
+ScopedBatch::~ScopedBatch() {
+  if (service_) {
+    service_->OnScopedBatchDestroyed();
+  }
+}
+
+ScopedBatch::ScopedBatch(ScopedBatch&& other)
+    : service_(std::exchange(other.service_, nullptr)) {}
+
+ScopedBatch& ScopedBatch::operator=(ScopedBatch&& other) {
+  if (this != &other) {
+    if (base::WeakPtr<TabStateStorageService> old_service =
+            std::exchange(service_, std::exchange(other.service_, nullptr))) {
+      old_service->OnScopedBatchDestroyed();
+    }
+  }
+  return *this;
+}
 
 void ScopedBatch::AddCallback(base::OnceClosure callback) {
-  if (builder_) {
-    builder_->AddCallback(std::move(callback));
+  if (service_ && service_->open_batches_) {
+    service_->open_batches_->builder.AddCallback(std::move(callback));
   }
 }
 
@@ -134,11 +150,7 @@ ScopedBatch TabStateStorageService::CreateScopedBatch() {
     open_batches_.emplace(*this, packager_.get());
   }
   open_batches_->batch_cnt++;
-
-  return ScopedBatch(base::ScopedClosureRunner(base::BindOnce(
-                         &TabStateStorageService::OnScopedBatchDestroyed,
-                         weak_ptr_factory_.GetWeakPtr())),
-                     &open_batches_->builder);
+  return ScopedBatch(weak_ptr_factory_.GetWeakPtr());
 }
 
 void TabStateStorageService::OnScopedBatchDestroyed() {

@@ -14,7 +14,6 @@
 #include "base/android/token_android.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
-#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -76,11 +75,9 @@ class TabStateStorageService : public KeyedService,
 
    private:
     friend class TabStateStorageService;
-    explicit ScopedBatch(base::ScopedClosureRunner runner,
-                         TabStateStorageUpdaterBuilder* builder);
+    explicit ScopedBatch(base::WeakPtr<TabStateStorageService> service);
 
-    base::ScopedClosureRunner runner_;
-    raw_ptr<TabStateStorageUpdaterBuilder> builder_;
+    base::WeakPtr<TabStateStorageService> service_;
   };
 
   TabStateStorageService(

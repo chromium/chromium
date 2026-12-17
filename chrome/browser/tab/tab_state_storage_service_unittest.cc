@@ -20,6 +20,7 @@
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/tab/collection_storage_observer.h"
@@ -249,7 +250,7 @@ class TabStateStorageServiceTest : public ::testing::Test {
         std::move(packager), CreateTestTrackerFactory());
   }
 
-  void TearDown() override { service_.reset(); }
+  void TearDown() override { DestroyService(); }
 
   TabStateStorageService* service() { return service_.get(); }
   TestTabStoragePackager* packager() { return packager_; }
@@ -258,6 +259,11 @@ class TabStateStorageServiceTest : public ::testing::Test {
     base::RunLoop run_loop;
     service_->WaitForAllPendingOperations(run_loop.QuitClosure());
     run_loop.Run();
+  }
+
+  void DestroyService() {
+    packager_ = nullptr;
+    service_.reset();
   }
 
  protected:
@@ -303,6 +309,67 @@ TEST_F(TabStateStorageServiceTest, NestedScopedBatchLifetime) {
 
   // Destroy batch1.
   batch1 = TabStateStorageService::ScopedBatch();
+  FlushOperations();
+
+  EXPECT_TRUE(callback1_executed);
+  EXPECT_TRUE(callback2_executed);
+}
+
+// Tests that a ScopedBatch outliving TabStateStorageService does not crash or
+// invoke added callbacks.
+TEST_F(TabStateStorageServiceTest, ScopedBatchOutlivesService_DoesNotCrash) {
+  TabStripCollection collection;
+  TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+  service()->Save(&collection);
+
+  DestroyService();
+
+  bool callback_executed = false;
+  batch.AddCallback(base::BindOnce([](bool* executed) { *executed = true; },
+                                   &callback_executed));
+  batch = TabStateStorageService::ScopedBatch();
+  EXPECT_FALSE(callback_executed);
+}
+
+// Tests that move-assigning, move-constructing, and self-moving ScopedBatches
+// commits replaced batches while keeping the remaining active batch alive.
+TEST_F(TabStateStorageServiceTest,
+       ScopedBatchMoveAssignment_CommitsReplacedBatch) {
+  bool callback1_executed = false;
+  bool callback2_executed = false;
+
+  TabStateStorageService::ScopedBatch batch1 = service()->CreateScopedBatch();
+  batch1.AddCallback(base::BindOnce([](bool* executed) { *executed = true; },
+                                    &callback1_executed));
+
+  TabStateStorageService::ScopedBatch batch2 = service()->CreateScopedBatch();
+  batch2.AddCallback(base::BindOnce([](bool* executed) { *executed = true; },
+                                    &callback2_executed));
+
+  batch1 = std::move(batch2);
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(callback1_executed);
+  EXPECT_FALSE(callback2_executed);
+
+  // `batch2` was moved-from, so resetting it must not commit the active batch.
+  batch2 = TabStateStorageService::ScopedBatch();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(callback1_executed);
+  EXPECT_FALSE(callback2_executed);
+
+  TabStateStorageService::ScopedBatch moved_batch(std::move(batch1));
+  batch1 = TabStateStorageService::ScopedBatch();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(callback1_executed);
+  EXPECT_FALSE(callback2_executed);
+
+  TabStateStorageService::ScopedBatch& alias = moved_batch;
+  moved_batch = std::move(alias);
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(callback1_executed);
+  EXPECT_FALSE(callback2_executed);
+
+  moved_batch = TabStateStorageService::ScopedBatch();
   FlushOperations();
 
   EXPECT_TRUE(callback1_executed);
