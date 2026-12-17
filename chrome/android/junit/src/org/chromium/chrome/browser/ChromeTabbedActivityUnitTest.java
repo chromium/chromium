@@ -44,6 +44,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
@@ -56,6 +57,7 @@ import org.chromium.base.ApkInfo;
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ServiceLoaderUtil;
+import org.chromium.base.Token;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -68,6 +70,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.IntentHandler.BringToFrontSource;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
@@ -97,12 +100,14 @@ import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.tabmodel.ChromeTabCreator;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHost;
@@ -112,8 +117,11 @@ import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
+import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabSearchOverlayCoordinator.TabSearchEntryPoint;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
@@ -125,6 +133,10 @@ import org.chromium.components.browser_ui.notifications.BaseNotificationManagerP
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.supervised_user.SupervisedUserConstants;
+import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -405,6 +417,17 @@ public class ChromeTabbedActivityUnitTest {
 
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
+    private final TestProfile mRegularProfile = TestProfile.createRegular();
+    private final TestProfile mOtrProfile = mRegularProfile.getOrCreatePrimaryOtrProfile();
+
+    @Mock private TabModelSelectorBase mTabModelSelector;
+    @Mock private TabModel mRegularTabModel;
+    @Mock private TabModel mIncognitoTabModel;
+    @Mock private TabGroupSyncService mTabGroupSyncService;
+    @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
+    @Mock private ProfileProvider mProfileProvider;
 
     private ChromeTabbedActivity mActivity;
     private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
@@ -2096,6 +2119,55 @@ public class ChromeTabbedActivityUnitTest {
                 intentToken, ChromeTabbedActivity.resolveProfileToken(intentToken, persistedToken));
     }
 
+    @Test
+    public void testMaybeHandleOpenTabGroupIntent_incognitoSelected_usesOriginalProfile() {
+        when(mProfileProvider.getOriginalProfile()).thenReturn(mRegularProfile);
+        when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.STANDARD);
+
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
+        SavedTabGroup savedTabGroup = new SavedTabGroup();
+        savedTabGroup.syncId = "sync-id";
+        savedTabGroup.localId = new LocalTabGroupId(tabGroupId);
+        when(mTabGroupSyncService.getGroup("sync-id")).thenReturn(savedTabGroup);
+        when(mTabWindowManager.forProfile(mRegularProfile)).thenReturn(mProfileTabWindowLookup);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(tabGroupId))
+                .thenReturn(TabWindowManager.INVALID_WINDOW_ID);
+
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+
+        TestChromeTabbedActivity activity =
+                createActivityWithIncognitoSelected(SupportedProfileType.MIXED);
+        Intent intent =
+                IntentHandler.createTrustedBringTabGroupToFrontIntent(
+                        "sync-id", BringToFrontSource.SEARCH_ACTIVITY);
+        activity.maybeHandleOpenTabGroupIntent(intent);
+
+        verify(mTabGroupSyncService).getGroup("sync-id");
+        verify(mTabWindowManager).forProfile(mRegularProfile);
+        verify(mTabWindowManager, never()).forProfile(mOtrProfile);
+        verify(mProfileTabWindowLookup).findWindowIdForTabGroup(tabGroupId);
+    }
+
+    @Test
+    public void testMaybeHandleOpenTabGroupIntent_incognitoWindow_returnsEarly() {
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+
+        TestChromeTabbedActivity activity =
+                createActivityWithIncognitoSelected(SupportedProfileType.OFF_THE_RECORD);
+        Intent intent =
+                IntentHandler.createTrustedBringTabGroupToFrontIntent(
+                        "sync-id", BringToFrontSource.SEARCH_ACTIVITY);
+        activity.maybeHandleOpenTabGroupIntent(intent);
+
+        verify(mProfileProvider, never()).getOriginalProfile();
+        verify(mTabGroupSyncService, never()).getGroup(any(String.class));
+        verify(mTabWindowManager, never()).forProfile(any());
+    }
+
     private static byte[] createSavedCryptorBundle(
             byte[] plaintext, byte[] tabStateKey, Bundle outSavedState) {
         SessionStateCryptor source = new SessionStateCryptor();
@@ -2152,6 +2224,24 @@ public class ChromeTabbedActivityUnitTest {
         return Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(builder.build().toByteArray());
+    }
+
+    private TestChromeTabbedActivity createActivityWithIncognitoSelected(
+            @SupportedProfileType int supportedProfileType) {
+        TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
+        OneshotSupplierImpl<ProfileProvider> profileProviderSupplier = new OneshotSupplierImpl<>();
+        profileProviderSupplier.set(mProfileProvider);
+        activity.setProfileProviderSupplierForTesting(profileProviderSupplier);
+        activity.setSupportedProfileTypeForTesting(supportedProfileType);
+        activity.setTabModelSelectorForTesting(mTabModelSelector);
+        when(mIncognitoTabModel.getProfile()).thenReturn(mOtrProfile);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
+        when(mTabModelSelector.getCurrentTabModelSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(mIncognitoTabModel));
+        ((SettableMonotonicObservableSupplier<TabModelSelector>)
+                        activity.getTabModelSelectorSupplier())
+                .set(mTabModelSelector);
+        return activity;
     }
 
     @Test

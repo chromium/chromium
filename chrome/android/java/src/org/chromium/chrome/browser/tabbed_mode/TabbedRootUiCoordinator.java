@@ -2674,7 +2674,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         });
     }
 
-    private DataSharingTabGroupsDelegate createDataSharingTabGroupsDelegate() {
+    @VisibleForTesting
+    DataSharingTabGroupsDelegate createDataSharingTabGroupsDelegate() {
         return new DataSharingTabGroupsDelegate() {
             @Override
             public void openTabGroup(@Nullable TabGroupId tabGroupId) {
@@ -2724,9 +2725,9 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             @Override
             public void getPreviewBitmap(
                     String collaborationId, int size, Callback<@Nullable Bitmap> callback) {
+                Profile originalProfile = mProfileSupplier.asNonNull().get().getOriginalProfile();
                 @Nullable TabGroupSyncService tabGroupSyncService =
-                        TabGroupSyncServiceFactory.getForProfile(
-                                mProfileSupplier.asNonNull().get());
+                        TabGroupSyncServiceFactory.getForProfile(originalProfile);
                 if (tabGroupSyncService == null) {
                     callback.onResult(null);
                     return;
@@ -2748,9 +2749,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                                 TabFavicon::getBitmap);
                 FaviconResolver faviconResolver =
                         TabGroupListFaviconResolverFactory.build(
-                                mActivity,
-                                mProfileSupplier.asNonNull().get(),
-                                tabListFaviconProvider);
+                                mActivity, originalProfile, tabListFaviconProvider);
 
                 Callback<@Nullable Bitmap> cleanUpAndContinue =
                         (@Nullable Bitmap bitmap) -> {

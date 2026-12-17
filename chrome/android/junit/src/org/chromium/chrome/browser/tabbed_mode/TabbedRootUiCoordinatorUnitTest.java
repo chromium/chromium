@@ -11,7 +11,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
@@ -130,6 +132,8 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
 import org.chromium.components.browser_ui.accessibility.PageZoomBarCoordinator;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
@@ -165,6 +169,7 @@ import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.url.JUnitTestGURLs;
 
 import java.lang.ref.WeakReference;
 import java.util.Collections;
@@ -220,6 +225,7 @@ public class TabbedRootUiCoordinatorUnitTest {
     @Mock private PdfPage mPdfPage;
     @Mock private WebContents mWebContents;
     @Mock private UkmRecorder.Natives mUkmRecorderJniMock;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private PageZoomBarCoordinator mPageZoomBarCoordinator;
 
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
@@ -884,6 +890,40 @@ public class TabbedRootUiCoordinatorUnitTest {
 
         when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(mOriginalProfile)).thenReturn(false);
         assertFalse(coordinator.hasTabGroupsForIph(mOriginalProfile));
+    }
+
+    @Test
+    public void testGetPreviewBitmap_incognitoSelected_usesOriginalProfile() {
+        when(mCurrentProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        SavedTabGroupTab savedTab = new SavedTabGroupTab();
+        savedTab.url = JUnitTestGURLs.URL_1;
+        SavedTabGroup savedTabGroup = new SavedTabGroup();
+        savedTabGroup.collaborationId = "collaboration-id";
+        savedTabGroup.savedTabs.add(savedTab);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync-id"});
+        when(mTabGroupSyncService.getGroup("sync-id")).thenReturn(savedTabGroup);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        // Non-zero so that FaviconHelper#destroy() passes its assert.
+        when(mFaviconHelperJni.init()).thenReturn(1L);
+
+        AtomicBoolean called = new AtomicBoolean();
+        mCoordinator
+                .createDataSharingTabGroupsDelegate()
+                .getPreviewBitmap("collaboration-id", /* size= */ 0, _ -> called.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(called.get());
+        verify(mOriginalProfile).isOffTheRecord();
+        verify(mCurrentProfile, never()).isOffTheRecord();
+        verify(mFaviconHelperJni)
+                .getForeignFaviconImageForURL(
+                        anyLong(),
+                        eq(mOriginalProfile),
+                        eq(JUnitTestGURLs.URL_1),
+                        anyInt(),
+                        anyBoolean(),
+                        any());
     }
 
     private TabbedRootUiCoordinator setUpHasTabGroupsForIphTest() {

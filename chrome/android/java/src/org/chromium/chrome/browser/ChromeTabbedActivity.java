@@ -2115,13 +2115,18 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     /**
      * @param intent The received intent.
      */
-    private void maybeHandleOpenTabGroupIntent(Intent intent) {
+    @VisibleForTesting
+    void maybeHandleOpenTabGroupIntent(Intent intent) {
         @TabOpenType int tabOpenType = IntentHandler.getTabOpenType(intent);
         if (tabOpenType != TabOpenType.BRING_TAB_GROUP_TO_FRONT) return;
+        // Incognito-only windows do not host regular tab groups or register the regular
+        // tab switcher pane. Guard here because their regular TabModel is only EMPTY when
+        // EnforceIncognitoIsolation is enabled.
+        if (isIncognitoWindow()) return;
         @Nullable String tabGroupId = IntentHandler.getBringTabGroupToFrontId(intent);
-        var profile = assertNonNull(mTabModelProfileSupplier.get());
+        Profile originalProfile = getOriginalProfile();
         @Nullable TabGroupSyncService tabGroupSyncService =
-                TabGroupSyncServiceFactory.getForProfile(profile);
+                TabGroupSyncServiceFactory.getForProfile(originalProfile);
         // The following logic does not support operations for tab groups in incognito.
         // TODO(crbug.com/435227138): Update the PaneId and conversion of dependence on
         // TabGroupSyncService to the TabModel when opening the tab group dialog.
@@ -2144,7 +2149,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                     tabGroupId, tabGroupSyncService, tabModel);
                         } else {
                             final @WindowId int windowId =
-                                    TabWindowManagerSingleton.getForProfile(profile)
+                                    TabWindowManagerSingleton.getForProfile(originalProfile)
                                             .findWindowIdForTabGroup(syncGroup.localId.tabGroupId);
                             if (windowId == INVALID_WINDOW_ID) return;
 
