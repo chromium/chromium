@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import android.view.WindowMetrics;
 
 import androidx.annotation.Px;
+import androidx.annotation.RequiresApi;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.StrictModeContext;
@@ -114,6 +115,38 @@ public final class DisplaySpec {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             throw new IllegalStateException("sameAsPrimary() needs Android 14 or later");
         }
+        WindowMetrics metrics = getPrimaryWindowMetrics();
+        Rect bounds = metrics.getBounds();
+        return new DisplaySpec(bounds.width(), bounds.height(), getDensityDpi(metrics));
+    }
+
+    /**
+     * Returns a 1920x1080 px spec whose density differs from the device's primary display: 240 dpi
+     * if the primary display is at 160 dpi, and 160 dpi otherwise. The primary display's density is
+     * read when this is called, as in {@link #sameAsPrimary()}.
+     *
+     * <p>Moving a window to a display of different density makes the OS recreate its activity
+     * unless the activity handles density changes itself.
+     *
+     * @throws IllegalStateException below Android 14, where window metrics carry no density.
+     */
+    public static DisplaySpec differentDensityFromPrimary() throws IllegalStateException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            throw new IllegalStateException(
+                    "differentDensityFromPrimary() needs Android 14 or later");
+        }
+        int primaryDensityDpi = getDensityDpi(getPrimaryWindowMetrics());
+        return new DisplaySpec(1920, 1080, primaryDensityDpi == 160 ? 240 : 160);
+    }
+
+    /**
+     * Returns the {@link WindowMetrics} of a window context on the primary display, which is not
+     * attached to any window and so reports the whole display area.
+     *
+     * @throws IllegalStateException if the primary display is not available.
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private static WindowMetrics getPrimaryWindowMetrics() throws IllegalStateException {
         Context context = ContextUtils.getApplicationContext();
         DisplayManager displayManager = context.getSystemService(DisplayManager.class);
         Display primary = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
@@ -128,11 +161,12 @@ public final class DisplaySpec {
                     context.createWindowContext(
                             primary, WindowManager.LayoutParams.TYPE_APPLICATION, null);
         }
-        WindowMetrics metrics =
-                windowContext.getSystemService(WindowManager.class).getCurrentWindowMetrics();
-        Rect bounds = metrics.getBounds();
-        int densityDpi = Math.round(metrics.getDensity() * DisplayMetrics.DENSITY_DEFAULT);
-        return new DisplaySpec(bounds.width(), bounds.height(), densityDpi);
+        return windowContext.getSystemService(WindowManager.class).getCurrentWindowMetrics();
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private static int getDensityDpi(WindowMetrics metrics) {
+        return Math.round(metrics.getDensity() * DisplayMetrics.DENSITY_DEFAULT);
     }
 
     /** Returns the width in pixels. */

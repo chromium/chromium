@@ -117,4 +117,16 @@ public class DisplaySpecTest {
         // hdpi is 240 dpi, so 1000x500 dp is 1500x750 px.
         assertEquals(new DisplaySpec(1500, 750, 240), DisplaySpec.sameAsPrimary());
     }
+
+    @Test
+    @Config(qualifiers = "hdpi", sdk = BaseRobolectricTestRunner.MAX_SDK)
+    public void differentDensityFromPrimary_usesMdpiIfPrimaryIsNotMdpi() {
+        assertEquals(new DisplaySpec(1920, 1080, 160), DisplaySpec.differentDensityFromPrimary());
+    }
+
+    @Test
+    @Config(qualifiers = "mdpi", sdk = BaseRobolectricTestRunner.MAX_SDK)
+    public void differentDensityFromPrimary_usesHdpiIfPrimaryIsMdpi() {
+        assertEquals(new DisplaySpec(1920, 1080, 240), DisplaySpec.differentDensityFromPrimary());
+    }
 }

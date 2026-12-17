@@ -16,6 +16,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.view.Display;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -367,6 +368,51 @@ public class ActivityRecreationUnitTest {
         ConditionStatus status = enterCondition.check();
         assertFalse(status.isFulfilled());
         assertThat(status.getMessage(), containsString("Activity not in expected task"));
+    }
+
+    @Test
+    public void testRecreateInDisplay_matchesDefaultDisplay() throws Throwable {
+        ActivityController<TaskActivity> oldController =
+                buildResumed(TaskActivity.class, /* taskId= */ 1);
+        TaskStation origin = hopOn(oldController.get());
+        TaskStation destination = new TaskStation();
+
+        AsyncTransition transition =
+                mTransitRule.startTransition(
+                        () ->
+                                origin.noopTo()
+                                        .reach(
+                                                Outcome.enter(destination)
+                                                        .inRecreatedActivity()
+                                                        .inDisplay(Display.DEFAULT_DISPLAY)));
+        oldController.pause().stop().destroy();
+        TaskActivity newActivity = buildResumed(TaskActivity.class, /* taskId= */ 1).get();
+        transition.join();
+
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+        assertSame(newActivity, destination.getActivity());
+    }
+
+    @Test
+    public void testRecreateInDisplay_mismatchedDisplay_failsWithDisplayIds() throws Throwable {
+        ActivityController<TaskActivity> oldController =
+                buildResumed(TaskActivity.class, /* taskId= */ 1);
+        TaskStation origin = hopOn(oldController.get());
+        TaskStation destination = new TaskStation();
+
+        // Shorten the timeout of the Condition inDisplay() adds, so that it times out without
+        // waiting for the full timeout of the recreated Activity.
+        Outcome<TaskStation> outcome =
+                Outcome.enter(destination).inRecreatedActivity().inDisplay(42);
+        outcome.getConditions().get(0).withTimeout(100);
+        AsyncTransition transition =
+                mTransitRule.startTransition(() -> origin.noopTo().reach(outcome));
+        oldController.pause().stop().destroy();
+        buildResumed(TaskActivity.class, /* taskId= */ 1);
+
+        // The Activity was recreated, but on the wrong display.
+        TravelException error = assertThrows(TravelException.class, transition::join);
+        assertThat(error.getMessage(), containsString("Expected displayId=42; Actual=0"));
     }
 
     @Test

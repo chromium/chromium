@@ -20,6 +20,7 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.transit.ConditionalState.Phase;
+import org.chromium.base.test.transit.PublicTransitUnitTestRule.AsyncTransition;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -35,6 +36,20 @@ public class OutcomeUnitTest {
     }
 
     private static class TestFacility extends Facility<TestStation> {}
+
+    /** An Activity in a task of its own, as when a new window opens. */
+    public static class NewWindowActivity extends Activity {
+        @Override
+        public int getTaskId() {
+            return 2;
+        }
+    }
+
+    private static class NewWindowStation extends Station<NewWindowActivity> {
+        NewWindowStation() {
+            super(NewWindowActivity.class);
+        }
+    }
 
     private TestStation hopOn() throws Throwable {
         TestStation station = new TestStation();
@@ -255,6 +270,44 @@ public class OutcomeUnitTest {
                         TravelException.class,
                         () -> station.noopTo().withTimeout(100).waitFor(station.onDisplay(42)));
 
+        assertThat(error.getMessage(), containsString("Expected displayId=42; Actual=0"));
+    }
+
+    @Test
+    public void testInNewTaskInDisplay_matchesDefaultDisplay() throws Throwable {
+        TestStation origin = hopOn();
+        NewWindowStation newWindow = new NewWindowStation();
+
+        AsyncTransition transition =
+                mTransitRule.startTransition(
+                        () ->
+                                origin.noopTo()
+                                        .reach(
+                                                Outcome.enter(newWindow)
+                                                        .inNewTask()
+                                                        .inDisplay(Display.DEFAULT_DISPLAY)));
+        Robolectric.buildActivity(NewWindowActivity.class).setup();
+        transition.join();
+
+        assertEquals(Phase.ACTIVE, origin.getPhase());
+        assertEquals(Phase.ACTIVE, newWindow.getPhase());
+    }
+
+    @Test
+    public void testInNewTaskInDisplay_mismatchedDisplay_failsWithDisplayIds() throws Throwable {
+        TestStation origin = hopOn();
+        NewWindowStation newWindow = new NewWindowStation();
+
+        // Shorten the timeout of the Condition inDisplay() adds, so that it times out without
+        // waiting for the full timeout of the new task's Activity.
+        Outcome<NewWindowStation> outcome = Outcome.enter(newWindow).inNewTask().inDisplay(42);
+        outcome.getConditions().get(0).withTimeout(100);
+        AsyncTransition transition =
+                mTransitRule.startTransition(() -> origin.noopTo().reach(outcome));
+        Robolectric.buildActivity(NewWindowActivity.class).setup();
+
+        // The new window opened, but on the wrong display.
+        TravelException error = assertThrows(TravelException.class, transition::join);
         assertThat(error.getMessage(), containsString("Expected displayId=42; Actual=0"));
     }
 }

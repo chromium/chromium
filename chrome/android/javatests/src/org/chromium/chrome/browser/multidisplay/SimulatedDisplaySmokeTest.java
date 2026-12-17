@@ -120,9 +120,7 @@ public class SimulatedDisplaySmokeTest {
     public void testMoveToDisplayWithDifferentDensity() {
         Activity source = startChromeOnDefaultDisplay();
         int primaryDensity = primaryDensityDpi();
-        SimulatedDisplay display =
-                mDisplays.addDisplay(
-                        new DisplaySpec(1920, 1080, primaryDensity == 160 ? 240 : 160));
+        SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.differentDensityFromPrimary());
         assertNotEquals(
                 "The target's density should differ from the primary's",
                 primaryDensity,

@@ -77,6 +77,7 @@ the handle. The OS chooses display ids, so don't go looking for displays in
 |---|---|---|
 | `FHD_LANDSCAPE_160` | 1920×1080 px at 160 dpi | A standard 1080p external monitor |
 | `sameAsPrimary()` | The primary display's size and density, read at run time | A move that keeps the activity (same density) |
+| `differentDensityFromPrimary()` | 1920×1080 px at 160 dpi, or 240 dpi if the primary display is at 160 dpi | A move that recreates the activity (different density) |
 | `PHONE_SIZED` | 1080×2400 px at 420 dpi (about 411×914 dp) | A display below the 600 dp tablet threshold |
 | `QHD_PORTRAIT_149` | 1440×2560 px at 149 dpi | Portrait, non-standard density |
 | `new DisplaySpec(w, h, dpi)` | Custom, 100–4096 px and 120–640 dpi | Anything else |
