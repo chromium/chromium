@@ -1064,15 +1064,21 @@ void InputMethodManagerImpl::SetState(
   state_ = new_impl_state;
   Profile* new_profile = state_ ? state_->GetProfile() : nullptr;
 
-  // Tear down the signin profile's active engine and ImeService process when
-  // transitioning to the user profile.
-  if (old_profile != nullptr && old_profile != new_profile &&
-      !ash::AnnotatedAccountId::Get(old_profile->GetOriginalProfile())) {
+  if (old_profile != nullptr && old_profile != new_profile) {
+    // Always disable the previous profile's active engine when switching
+    // profiles so it cannot remain active if the new state does not yet have
+    // enabled input methods.
     if (TextInputMethod* engine = IMEBridge::Get()->GetCurrentEngineHandler()) {
-      engine->Disable();
+      if (!IsProcessShuttingDown()) {
+        engine->Disable();
+      }
       IMEBridge::Get()->SetCurrentEngineHandler(nullptr);
     }
-    ime_service_connectors_.erase(old_profile);
+    // Tear down the signin profile's ImeService process when transitioning to
+    // the user profile.
+    if (!ash::AnnotatedAccountId::Get(old_profile->GetOriginalProfile())) {
+      ime_service_connectors_.erase(old_profile);
+    }
   }
 
   if (state_.get() && state_->GetNumEnabledInputMethods()) {
