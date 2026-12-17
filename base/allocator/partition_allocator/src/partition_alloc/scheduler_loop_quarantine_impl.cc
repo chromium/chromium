@@ -207,6 +207,14 @@ PartitionAllocQuarantineTraits::AllocatorInterface::GetThreadId(
   return tcache ? tcache->thread_id() : base::kInvalidThreadId;
 }
 
+#if !PA_BUILDFLAG(IS_POSIX)
+// static
+PartitionAllocQuarantineTraits::ThreadId
+PartitionAllocQuarantineTraits::AllocatorInterface::CurrentThreadId() {
+  return base::PlatformThread::CurrentId();
+}
+#endif
+
 // Releases a single dequarantined slot for `PurgeInternal()`: into the thread
 // cache if it takes it, otherwise batched in `queue`.
 //

@@ -31,11 +31,11 @@ void* InternalPartitionAllocated::operator new(size_t count,
 }
 // static
 void InternalPartitionAllocated::operator delete(void* ptr) {
-  InternalAllocatorRoot().Free<FreeFlags::kNoHooks>(ptr);
+  InternalAllocatorRoot().Free<kInternalFreeFlags>(ptr);
 }
 // static
 void InternalPartitionAllocated::operator delete(void* ptr, std::align_val_t) {
-  InternalAllocatorRoot().Free<FreeFlags::kNoHooks>(ptr);
+  InternalAllocatorRoot().Free<kInternalFreeFlags>(ptr);
 }
 
 }  // namespace partition_alloc::internal

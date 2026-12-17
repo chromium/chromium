@@ -7,12 +7,14 @@
 // clang-format on
 
 #include <array>
+#include <concepts>
 #include <limits>
 #include <thread>
 #include <type_traits>
 #include <vector>
 
 #include "partition_alloc/bucket_lookup.h"
+#include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/extended_api.h"
 #include "partition_alloc/internal/partition_root_internal.h"
@@ -26,7 +28,30 @@
 #include "partition_alloc/thread_cache.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if PA_BUILDFLAG(IS_POSIX)
+#include "partition_alloc/scheduler_loop_quarantine_hookable_for_testing.h"
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
 namespace partition_alloc {
+
+namespace {
+
+// Note: Used to extract `Trait` type from `template class
+// ScheulerLoopQuarantineBranch`.
+// e.g. `typename ExtractTrait<GlobalSchedulerLoopQuarantineBranch>::TraitType`
+// is `internal::PartitionAllocQuarantineBranchTraits`.
+template <typename>
+struct ExtractTrait;
+template <bool thread_bound,
+          internal::QuarantineTarget quarantine_target,
+          typename Trait>
+struct ExtractTrait<internal::SchedulerLoopQuarantineBranch<thread_bound,
+                                                            quarantine_target,
+                                                            Trait>> {
+  using TraitType = Trait;
+};
+
+}  // namespace
 
 #if !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
 
@@ -61,14 +86,70 @@ GetBranchFromAllocatorRoot<internal::ThreadBoundSchedulerLoopQuarantineBranch>(
   return &tcache->GetSchedulerLoopQuarantineBranch();
 }
 
+template <typename Trait>
+Trait::QuarantineUnit ToQuarantineUnit(PartitionRoot* root, void* object);
+
+template <>
+internal::PartitionAllocQuarantineTraits::QuarantineUnit
+ToQuarantineUnit<internal::PartitionAllocQuarantineTraits>(PartitionRoot* root,
+                                                           void* object) {
+  SlotStart slot_start = SlotStart::Unchecked(object);
+  auto* slot_span =
+      internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root);
+  auto size_details = root->SlotSpanToBucketSizeDetails(slot_span);
+  return {slot_start, slot_span, size_details};
+}
+
+#if PA_BUILDFLAG(IS_POSIX)
+template <>
+internal::HookableQuarantineTraits::QuarantineUnit
+ToQuarantineUnit<internal::HookableQuarantineTraits>(PartitionRoot* root,
+                                                     void* object) {
+  SlotStart slot_start = SlotStart::Unchecked(object);
+  auto* slot_span =
+      internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root);
+  size_t size = root->GetSlotUsableSize(slot_span);
+  return {object, size};
+}
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
+template <typename Trait>
+size_t GetObjectSizeFromRoot(PartitionRoot* root, void* object);
+
+template <>
+size_t GetObjectSizeFromRoot<internal::PartitionAllocQuarantineTraits>(
+    PartitionRoot* root,
+    void* object) {
+  SlotStart slot_start = SlotStart::Unchecked(object);
+  auto* entry_slot_span =
+      internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root);
+  return entry_slot_span->bucket->slot_size;
+}
+
+#if PA_BUILDFLAG(IS_POSIX)
+template <>
+size_t GetObjectSizeFromRoot<internal::HookableQuarantineTraits>(
+    PartitionRoot* root,
+    void* object) {
+  SlotStart slot_start = SlotStart::Unchecked(object);
+  auto* entry_slot_span =
+      internal::SlotSpanMetadata::FromSlotStart(slot_start.StripTag(), root);
+  return root->GetSlotUsableSize(entry_slot_span);
+}
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
 using QuarantineConfig = internal::SchedulerLoopQuarantineConfig;
-using QuarantineRoot = internal::SchedulerLoopQuarantineRoot<
-    internal::PartitionAllocQuarantineTraits>;
-using QuarantineUnit = internal::PartitionAllocQuarantineTraits::QuarantineUnit;
 
 template <typename Param>
 class SchedulerLoopQuarantineTest : public testing::Test {
+ public:
   using QuarantineBranch = Param::BranchImpl;
+  using QuarantineBranchTrait =
+      typename ExtractTrait<typename Param::BranchImpl>::TraitType;
+  using QuarantineRoot =
+      internal::SchedulerLoopQuarantineRoot<QuarantineBranchTrait>;
+  using QuarantineUnit = QuarantineBranchTrait::QuarantineUnit;
+  using Allocator = QuarantineBranchTrait::Allocator;
 
  protected:
   constexpr QuarantineConfig GetConfig() { return Param::kConfig; }
@@ -80,7 +161,20 @@ class SchedulerLoopQuarantineTest : public testing::Test {
     if constexpr (QuarantineBranch::kThreadBound) {
       scoped_tcache_swap_.emplace(allocator_->root());
     }
+#if PA_BUILDFLAG(IS_POSIX)
+    if constexpr (std::same_as<QuarantineBranchTrait,
+                               internal::HookableQuarantineTraits>) {
+      hookable_scope_ =
+          std::make_unique<ScopedHookableSchedulerLoopQuarantine>(*root_);
+      branch_ = hookable_scope_->GetQuarantineBranch();
+    } else {
+      branch_ =
+          GetBranchFromAllocatorRoot<QuarantineBranch>(allocator_->root());
+    }
+#else
     branch_ = GetBranchFromAllocatorRoot<QuarantineBranch>(allocator_->root());
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
     branch_->Configure(*root_, GetConfig());
 
     auto stats = GetStats();
@@ -93,6 +187,9 @@ class SchedulerLoopQuarantineTest : public testing::Test {
   void TearDown() override {
     branch_->Purge();
     branch_ = nullptr;
+#if PA_BUILDFLAG(IS_POSIX)
+    hookable_scope_.reset();
+#endif  // PA_BUILDFLAG(IS_POSIX)
     root_.reset();
     scoped_tcache_swap_.reset();
     allocator_ = nullptr;
@@ -104,20 +201,13 @@ class SchedulerLoopQuarantineTest : public testing::Test {
   QuarantineBranch* GetQuarantineBranch() { return branch_; }
 
   void Quarantine(void* object) {
-    SlotStart slot_start = SlotStart::Unchecked(object);
-    auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        slot_start.StripTag(), GetPartitionRoot());
-    auto size_details =
-        GetPartitionRoot()->SlotSpanToBucketSizeDetails(slot_span);
     GetQuarantineBranch()->Quarantine(
-        QuarantineUnit(slot_start, slot_span, size_details));
+        ToQuarantineUnit<QuarantineBranchTrait>(GetPartitionRoot(), object));
   }
 
   size_t GetObjectSize(void* object) {
-    SlotStart slot_start = SlotStart::Unchecked(object);
-    auto* entry_slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        slot_start.StripTag(), GetPartitionRoot());
-    return entry_slot_span->bucket->slot_size;
+    return GetObjectSizeFromRoot<QuarantineBranchTrait>(GetPartitionRoot(),
+                                                        object);
   }
 
   // Returns up-to-date stats.
@@ -132,6 +222,10 @@ class SchedulerLoopQuarantineTest : public testing::Test {
     root_->AccumulateStats(stats);
     return stats;
   }
+
+#if PA_BUILDFLAG(IS_POSIX)
+  std::unique_ptr<ScopedHookableSchedulerLoopQuarantine> hookable_scope_;
+#endif  // PA_BUILDFLAG(IS_POSIX)
 
   std::unique_ptr<PartitionAllocatorForTesting> allocator_;
   std::optional<QuarantineRoot> root_;
@@ -179,13 +273,27 @@ struct SchedulerLoopQuarantineTestParamThreadBound {
       .max_quarantine_size = 1024,
   };
 };
+#if PA_BUILDFLAG(IS_POSIX)
+struct HookableSchedulerLoopQuarantineTestParamThreadBound {
+  using BranchImpl = HookableSchedulerLoopQuarantineBranch<true>;
+  constexpr static QuarantineConfig kConfig = {
+      .enable_quarantine = true,
+      .max_quarantine_size = 1024,
+  };
+};
+#endif  // PA_BUILDFLAG(IS_POSIX)
 
 using SchedulerLoopQuarantineTestParams =
     ::testing::Types<SchedulerLoopQuarantineTestParamGlobalSmall,
                      SchedulerLoopQuarantineTestParamGlobalLarge,
                      SchedulerLoopQuarantineTestParamSanitizedObjectSmall,
                      SchedulerLoopQuarantineTestParamSanitizedObjectLarge,
-                     SchedulerLoopQuarantineTestParamThreadBound>;
+                     SchedulerLoopQuarantineTestParamThreadBound
+#if PA_BUILDFLAG(IS_POSIX)
+                     ,
+                     HookableSchedulerLoopQuarantineTestParamThreadBound
+#endif  // PA_BUILDFLAG(IS_POSIX)
+                     >;
 TYPED_TEST_SUITE(SchedulerLoopQuarantineTest,
                  SchedulerLoopQuarantineTestParams);
 
@@ -206,7 +314,12 @@ class ThreadBoundSchedulerLoopQuarantineTest
     : public SchedulerLoopQuarantineTest<Param> {};
 
 using ThreadBoundSchedulerLoopQuarantineTestParams =
-    ::testing::Types<SchedulerLoopQuarantineTestParamThreadBound>;
+    ::testing::Types<SchedulerLoopQuarantineTestParamThreadBound
+#if PA_BUILDFLAG(IS_POSIX)
+                     ,
+                     HookableSchedulerLoopQuarantineTestParamThreadBound
+#endif  // PA_BUILDFLAG(IS_POSIX)
+                     >;
 TYPED_TEST_SUITE(ThreadBoundSchedulerLoopQuarantineTest,
                  ThreadBoundSchedulerLoopQuarantineTestParams);
 
@@ -400,7 +513,7 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, CapacityUnlimited) {
 }
 
 TYPED_TEST(SchedulerLoopQuarantineTest, ScopedOptOut) {
-  if (!this->GetQuarantineBranch()->kThreadBound) {
+  if constexpr (!TestFixture::QuarantineBranch::kThreadBound) {
     // Supported only on lock-less mode.
     GTEST_SKIP();
   }
@@ -410,7 +523,9 @@ TYPED_TEST(SchedulerLoopQuarantineTest, ScopedOptOut) {
   void* object2 = this->GetPartitionRoot()->Alloc(kObjectSize);
 
   {
-    ScopedSchedulerLoopQuarantineExclusion opt_out;
+    internal::ScopedSchedulerLoopQuarantineExclusion<
+        typename TestFixture::QuarantineBranch>
+        opt_out;
 
     this->Quarantine(object1);
     ASSERT_FALSE(this->GetQuarantineBranch()->IsQuarantinedForTesting(object1));
@@ -597,6 +712,15 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, WillPurgeOnTaskFinish) {
 
 TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
            BulkPurgeAvoidsThreadCacheOverflow) {
+#if PA_BUILDFLAG(IS_POSIX)
+  // Note: Since `HookableSchedulerLoopQuarantineBranch` doesn't depend on
+  // `ThreadCache`, this test doesn't work for the branch.
+  if constexpr (std::same_as<typename TestFixture::QuarantineBranchTrait,
+                             internal::HookableQuarantineTraits>) {
+    GTEST_SKIP();
+  }
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
   auto* branch = this->GetQuarantineBranch();
   auto* root = this->GetQuarantineRoot();
   auto* allocator_root = this->GetPartitionRoot();
@@ -646,8 +770,8 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
 
 TYPED_TEST(SchedulerLoopQuarantineTest, IsActiveAndInactiveFreeFastPath) {
   constexpr FreeFlags kQuarantineFreeFlag =
-      std::is_same_v<typename TypeParam::BranchImpl,
-                     internal::SanitizedObjectSchedulerLoopQuarantineBranch>
+      std::same_as<typename TypeParam::BranchImpl,
+                   internal::SanitizedObjectSchedulerLoopQuarantineBranch>
           ? FreeFlags::kSchedulerLoopQuarantineForSanitizedObject
           : FreeFlags::kSchedulerLoopQuarantine;
 
@@ -674,16 +798,24 @@ TYPED_TEST(SchedulerLoopQuarantineTest, IsActiveAndInactiveFreeFastPath) {
   EXPECT_EQ(0u, stats.quarantine_miss_count);
 
   if constexpr (TypeParam::BranchImpl::kThreadBound) {
-    // Inactive fast path should place the freed slot directly into ThreadCache.
-    auto* tcache = allocator_root->thread_cache_for_testing();
-    ASSERT_TRUE(internal::ThreadCache::IsValid(tcache));
-    auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
-        SlotStart::Unchecked(ptr).StripTag(), allocator_root);
-    const size_t bucket_index =
-        allocator_root->SlotSpanToBucketSizeDetails(slot_span).bucket_index();
-    size_t pos = 0;
-    EXPECT_TRUE(tcache->IsInFreelist(SlotStart::Unchecked(ptr).StripTag(),
-                                     bucket_index, pos));
+#if PA_BUILDFLAG(IS_POSIX)
+    if constexpr (!std::same_as<typename TestFixture::QuarantineBranchTrait,
+                                internal::HookableQuarantineTraits>) {
+#endif  // PA_BUILDFLAG(IS_POSIX)
+      // Inactive fast path should place the freed slot directly into
+      // ThreadCache.
+      auto* tcache = allocator_root->thread_cache_for_testing();
+      ASSERT_TRUE(internal::ThreadCache::IsValid(tcache));
+      auto* slot_span = internal::SlotSpanMetadata::FromSlotStart(
+          SlotStart::Unchecked(ptr).StripTag(), allocator_root);
+      const size_t bucket_index =
+          allocator_root->SlotSpanToBucketSizeDetails(slot_span).bucket_index();
+      size_t pos = 0;
+      EXPECT_TRUE(tcache->IsInFreelist(SlotStart::Unchecked(ptr).StripTag(),
+                                       bucket_index, pos));
+#if PA_BUILDFLAG(IS_POSIX)
+    }
+#endif  // PA_BUILDFLAG(IS_POSIX)
   }
 
   // Re-enable quarantine and verify freeing resumes quarantining.
@@ -709,7 +841,9 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
   // `ScopedSchedulerLoopQuarantineExclusion` flips `IsActive()` off and causes
   // `Free<kSchedulerLoopQuarantine>()` to bypass quarantine via the fast path.
   {
-    ScopedSchedulerLoopQuarantineExclusion opt_out;
+    internal::ScopedSchedulerLoopQuarantineExclusion<
+        typename TestFixture::QuarantineBranch>
+        opt_out;
     EXPECT_FALSE(branch->IsActive());
     void* ptr = allocator_root->Alloc(32);
     allocator_root->Free<FreeFlags::kSchedulerLoopQuarantine>(ptr);

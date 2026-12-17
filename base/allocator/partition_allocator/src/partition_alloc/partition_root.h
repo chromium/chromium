@@ -816,6 +816,11 @@ class alignas(internal::kPartitionCachelineSize)
   PA_ALWAYS_INLINE bool IsSchedulerLoopQuarantineTarget(
       internal::BucketSizeDetails size_details);
 
+  PA_ALWAYS_INLINE const internal::SchedulerLoopQuarantineConfig&
+  GetThreadBoundSchedulerLoopQuarantineConfigForTesting() const {
+    return settings_.scheduler_loop_quarantine_thread_local_config;
+  }
+
  private:
   static inline bool sort_active_slot_spans_ = false;
   static inline std::atomic<size_t> min_provisioning_size_ = 0;

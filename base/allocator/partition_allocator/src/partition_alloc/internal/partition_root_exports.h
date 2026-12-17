@@ -147,6 +147,9 @@ EXPORT_TEMPLATE void* PartitionRoot::AlignedAlloc<
                                                                  size_t);
 EXPORT_TEMPLATE void* PartitionRoot::AlignedAlloc<
     AllocFlags::kNoHooks | AllocFlags::kNoOverrideHooks>(size_t, size_t);
+EXPORT_TEMPLATE void* PartitionRoot::AlignedAlloc<
+    AllocFlags::kNoHooks | AllocFlags::kNoOverrideHooks |
+    AllocFlags::kNoMemoryToolOverride>(size_t, size_t);
 
 EXPORT_TEMPLATE void PartitionRoot::FreeInline<FreeFlags::kNone>(void*);
 EXPORT_TEMPLATE void

@@ -31,6 +31,21 @@ void ExcludeSchedulerLoopQuarantineBranch<
   }
 }
 
+#if PA_BUILDFLAG(IS_POSIX)
+template <>
+void ExcludeSchedulerLoopQuarantineBranch<
+    HookableSchedulerLoopQuarantineBranch<true>>(
+    std::array<std::optional<HookableSchedulerLoopQuarantineBranch<
+                   true>::ScopedQuarantineExclusion>,
+               HookableSchedulerLoopQuarantineBranch<true>::kNumExclusions>&
+        instances) {
+  auto* branch = HookableSchedulerLoopQuarantineBranch<true>::Get();
+  if (branch) {
+    instances[0].emplace(*branch);
+  }
+}
+#endif  // PA_BUILDFLAG(IS_POSIX)
+
 }  // namespace
 
 template <typename Branch>
@@ -96,5 +111,11 @@ int ScopedSchedulerLoopQuarantineBranchAccessorForTesting::PausedCount() {
 template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
     ScopedSchedulerLoopQuarantineExclusion<
         internal::ThreadBoundSchedulerLoopQuarantineBranch>;
+
+#if PA_BUILDFLAG(IS_POSIX)
+template class PA_EXPORT_TEMPLATE_DEFINE(PA_COMPONENT_EXPORT(PARTITION_ALLOC))
+    ScopedSchedulerLoopQuarantineExclusion<
+        HookableSchedulerLoopQuarantineBranch<true>>;
+#endif  // PA_BUILDFLAG(IS_POSIX)
 
 }  // namespace partition_alloc::internal

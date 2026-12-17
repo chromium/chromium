@@ -317,6 +317,7 @@ def CheckUnexpectedPreprocessorDefines(input_api, output_api):
   ALLOWED_DEFINITIONS = {
     # Compiler built-ins
     'ADDRESS_SANITIZER',
+    'LEAK_SANITIZER',
     'MEMORY_SANITIZER',
     'THREAD_SANITIZER',
     '_CPPUNWIND',

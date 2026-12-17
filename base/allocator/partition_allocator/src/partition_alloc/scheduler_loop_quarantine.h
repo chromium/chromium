@@ -259,7 +259,7 @@ class SchedulerLoopQuarantineBranch {
     // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork and
     // change tid.
 #if !PA_BUILDFLAG(IS_POSIX)
-    PA_DCHECK(thread_id_ == base::PlatformThread::CurrentId());
+    PA_DCHECK(thread_id_ == Traits::AllocatorInterface::CurrentThreadId());
 #endif  // !PA_BUILDFLAG(IS_POSIX)
     task_nesting_depth_++;
     // We only un-pause quarantine on entering the outermost task to avoid
@@ -291,7 +291,7 @@ class SchedulerLoopQuarantineBranch {
     // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork and
     // change tid.
 #if !PA_BUILDFLAG(IS_POSIX)
-    PA_DCHECK(thread_id_ == base::PlatformThread::CurrentId());
+    PA_DCHECK(thread_id_ == Traits::AllocatorInterface::CurrentThreadId());
 #endif  // !PA_BUILDFLAG(IS_POSIX)
     // Both features require allowing scanless purge (and potentially purging)
     // after task execution.
@@ -323,7 +323,7 @@ class SchedulerLoopQuarantineBranch {
     requires kThreadBound
   {
 #if !PA_BUILDFLAG(IS_POSIX)
-    PA_DCHECK(thread_id_ == base::PlatformThread::CurrentId());
+    PA_DCHECK(thread_id_ == Traits::AllocatorInterface::CurrentThreadId());
 #endif  // !PA_BUILDFLAG(IS_POSIX)
     if (pending_lazy_activation_) {
       pending_lazy_activation_ = false;
@@ -485,6 +485,9 @@ class SchedulerLoopQuarantineBranch {
   int pause_quarantine_ = 0;
 
   using QuarantineSlot = Traits::QuarantineSlot;
+  // For AsanRawPtrServiceV2, `slots_` is required not to cause Asan memory
+  // allocation and deallocation. So `slots_`'s allocator should be
+  // `InternalAllocator` with `kNoMemoryToolOverride` flag.
   std::vector<QuarantineSlot, InternalAllocator<QuarantineSlot>> slots_
       PA_GUARDED_BY(lock_);
   size_t branch_size_in_bytes_ PA_GUARDED_BY(lock_) = 0;

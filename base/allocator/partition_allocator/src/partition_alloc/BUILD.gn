@@ -581,6 +581,8 @@ if (is_clang_or_gcc) {
         "page_allocator_internals_posix.cc",
         "page_allocator_internals_posix.h",
         "partition_tls_posix.cc",
+        "scheduler_loop_quarantine_hookable.cc",
+        "scheduler_loop_quarantine_hookable.h",
       ]
     } else if (is_fuchsia) {
       sources += [
@@ -1303,6 +1305,8 @@ source_set("test_support") {
   if (is_posix) {
     sources += [
       "partition_alloc_base/threading/platform_thread_posix_for_testing.cc",
+      "scheduler_loop_quarantine_hookable_for_testing.cc",
+      "scheduler_loop_quarantine_hookable_for_testing.h",
     ]
   }
   if (is_fuchsia) {

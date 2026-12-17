@@ -28,7 +28,7 @@ using ScopedGuardIfNeeded =
 
 // When set to `true`, all the branches stop purging. It helps to reduce
 // shutdown hangs.
-// TODO(crbug.com/501144567): refactor SchedulerLoopQuarantineBranch not to
+// TODO(crbug.com/597153267): refactor SchedulerLoopQuarantineBranch not to
 // make `g_no_purge` copy per each TU.
 std::atomic_bool g_no_purge = false;
 
@@ -242,6 +242,12 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
   if (!IsActive()) [[unlikely]] {
     return Traits::AllocatorInterface::Free(allocator_root_, unit);
   }
+  if constexpr (!Traits::kEnablePartitionRootChecks) {
+    // Note: Not to quarantine 0-byte memory regions.
+    if (unit.slot_size() == 0) {
+      return Traits::AllocatorInterface::Free(allocator_root_, unit);
+    }
+  }
   if (unit.slot_size() > BucketIndexLookup::kMaxBucketSize ||
       largest_bucket_index_ < unit.bucket_index()) [[unlikely]] {
     return Traits::AllocatorInterface::Free(allocator_root_, unit);
@@ -429,12 +435,12 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
           // the release runs that re-enters `PurgeInternal()` finds neither
           // this entry nor its bytes.
           slots_.pop_back();
-          // TODO(crbug.com/501144567): Refactor the code and use the
+          // TODO(crbug.com/597153267): Refactor the code and use the
           // PA_PREFETCH_FOR_WRITE via AllocatorInterface.
           if constexpr (kFullPurge) {
             if (slots_.size() >= kPrefetchDistance) {
-              PA_PREFETCH_FOR_WRITE(slots_[slots_.size() - kPrefetchDistance]
-                                        .slot_start.ToObject());
+              PA_PREFETCH_FOR_WRITE(
+                  slots_[slots_.size() - kPrefetchDistance].ToObject());
             }
           }
           ++freed_count;
@@ -479,9 +485,8 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
                 queue);
       }
     } else {
-      dequarantine_loop
-          .template operator()<Traits::CacheFillPolicy::kClearOnOverflow>(
-              queue);
+      dequarantine_loop.template
+      operator()<Traits::CacheFillPolicy::kClearOnOverflow>(queue);
     }
   }
 
@@ -556,7 +561,6 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     DangerouslyDisablePurge() {
   g_no_purge.store(true, std::memory_order_relaxed);
 }
-
 
 // static
 template <bool thread_bound,

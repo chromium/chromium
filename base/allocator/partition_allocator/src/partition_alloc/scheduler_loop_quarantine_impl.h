@@ -41,11 +41,10 @@
 #define PARTITION_ALLOC_SCHEDULER_LOOP_QUARANTINE_IMPL_H_
 
 #include "partition_alloc/bucket_lookup.h"
+#include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_base/export_template.h"
-#include "partition_alloc/partition_alloc_base/rand_util.h"
-#include "partition_alloc/partition_alloc_base/thread_annotations.h"
 #include "partition_alloc/partition_alloc_base/threading/platform_thread.h"
 #include "partition_alloc/partition_alloc_constants.h"
 #include "partition_alloc/partition_alloc_forward.h"
@@ -110,6 +109,8 @@ struct PartitionAllocQuarantineTraits {
     explicit QuarantineSlot(const QuarantineUnit& unit)
         : slot_start(unit.slot_start),
           bucket_index(unit.size_details.bucket_index()) {}
+
+    PA_ALWAYS_INLINE void* ToObject() const { return slot_start.ToObject(); }
   };
 
   struct AllocatorInterface {
@@ -122,12 +123,16 @@ struct PartitionAllocQuarantineTraits {
                                                        const void* object);
     PA_ALWAYS_INLINE static ThreadId GetThreadId(Allocator* allocator,
                                                  AllocatorThreadCache* tcache);
+
+#if !PA_BUILDFLAG(IS_POSIX)
+    PA_COMPONENT_EXPORT(PARTITION_ALLOC) static ThreadId CurrentThreadId();
+#endif
+
     template <bool thread_bound, QuarantineTarget quarantine_target>
     PA_ALWAYS_INLINE static SchedulerLoopQuarantineBranch<
         thread_bound,
         quarantine_target,
-        PartitionAllocQuarantineTraits>*
-    GetBranch();
+        PartitionAllocQuarantineTraits>* GetBranch();
 
     template <bool thread_bound,
               QuarantineTarget quarantine_target,
