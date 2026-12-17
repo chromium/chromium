@@ -31,7 +31,9 @@ source_set("unit_tests") {
   deps = [
     ":web_dialogs",
     "//base",
-    "//chrome/test:test_support",
+    "//chrome/browser/ui/views:chrome_constrained_window_views_client",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
     "//content/public/common",
     "//content/test:test_support",
     "//testing/gtest",

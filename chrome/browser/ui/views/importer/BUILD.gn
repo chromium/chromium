@@ -33,7 +33,8 @@ source_set("browser_tests") {
     ":importer",
     "//base",
     "//chrome/browser/ui:browser_window_header",
-    "//chrome/test:test_support",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/test:dialog",
     "//content/test:test_support",
   ]
 }
