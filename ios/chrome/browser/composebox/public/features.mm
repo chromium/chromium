@@ -67,8 +67,7 @@ bool IsComposeboxDriveOptionEnabled() {
       omnibox::kComposeboxDriveContextMenuOption);
 }
 
-BASE_FEATURE(kComposeboxConnectedAppsSetting,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kComposeboxConnectedAppsSetting, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsComposeboxConnectedAppsSettingEnabled() {
   return base::FeatureList::IsEnabled(kComposeboxConnectedAppsSetting);

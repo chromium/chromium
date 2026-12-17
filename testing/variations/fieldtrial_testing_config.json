@@ -12159,23 +12159,6 @@
             ]
         }
     ],
-    "IOSComposeboxDriveContextMenuOption": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ComposeboxConnectedAppsSetting",
-                        "ComposeboxDriveContextMenuOption",
-                        "ComposeboxDriveContextMenuOptionDisclaimer"
-                    ]
-                }
-            ]
-        }
-    ],
     "IOSDarkModeDetection": [
         {
             "platforms": [
