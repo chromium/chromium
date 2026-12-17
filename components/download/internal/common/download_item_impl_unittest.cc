@@ -1288,6 +1288,51 @@ TEST_F(DownloadItemTest, DisplayName) {
   CleanupItem(item, download_file, DownloadItem::IN_PROGRESS);
 }
 
+TEST_F(DownloadItemTest, GetDisplayName) {
+  DownloadItemImpl* item = CreateDownloadItem();
+  download::DownloadTargetCallback callback;
+  MockDownloadFile* download_file = CallDownloadItemStart(item, &callback);
+  const base::FilePath target_path(
+      FILE_PATH_LITERAL("content://media/external/downloads/123"));
+  const base::FilePath intermediate_path(
+      FILE_PATH_LITERAL("content://media/external/downloads/123.crdownload"));
+  EXPECT_TRUE(item->GetDisplayName().empty());
+  EXPECT_TRUE(item->GetFileNameToReportUser().empty());
+
+  auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  base::RepeatingClosure quit_closure = task_environment_.QuitClosure();
+  EXPECT_CALL(*download_file, RenameAndUniquify(intermediate_path, _))
+      .WillOnce(WithArg<1>([task_runner, intermediate_path, quit_closure](
+                               DownloadFile::RenameCompletionCallback cb) {
+        task_runner->PostTask(
+            FROM_HERE,
+            base::BindOnce(std::move(cb), DOWNLOAD_INTERRUPT_REASON_NONE,
+                           intermediate_path)
+                .Then(quit_closure));
+      }));
+  download::DownloadTargetInfo target_info;
+  target_info.target_path = target_path;
+  target_info.intermediate_path = intermediate_path;
+  std::move(callback).Run(std::move(target_info));
+  task_environment_.RunUntilQuit();
+
+  // Even when `GetFileNameToReportUser()` falls back to the target path's
+  // basename, `GetDisplayName()` remains empty until explicitly set.
+  EXPECT_TRUE(item->GetDisplayName().empty());
+  EXPECT_EQ(FILE_PATH_LITERAL("123"), item->GetFileNameToReportUser().value());
+
+  item->SetDisplayName(base::FilePath(FILE_PATH_LITERAL("report.pdf")));
+  EXPECT_EQ(FILE_PATH_LITERAL("report.pdf"), item->GetDisplayName().value());
+  EXPECT_EQ(FILE_PATH_LITERAL("report.pdf"),
+            item->GetFileNameToReportUser().value());
+
+  item->SetDisplayName(base::FilePath());
+  EXPECT_TRUE(item->GetDisplayName().empty());
+  EXPECT_EQ(FILE_PATH_LITERAL("123"), item->GetFileNameToReportUser().value());
+
+  CleanupItem(item, download_file, DownloadItem::IN_PROGRESS);
+}
+
 // Test to make sure that Start method calls DF initialize properly.
 TEST_F(DownloadItemTest, Start) {
   MockDownloadFile* mock_download_file(new MockDownloadFile);

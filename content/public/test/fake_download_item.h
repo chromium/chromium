@@ -95,6 +95,7 @@ class FakeDownloadItem : public download::DownloadItem {
   const base::FilePath& GetForcedFilePath() const override;
   base::FilePath GetTemporaryFilePath() const override;
   base::FilePath GetFileNameToReportUser() const override;
+  base::FilePath GetDisplayName() const override;
   TargetDisposition GetTargetDisposition() const override;
   const std::string& GetHash() const override;
   void DeleteFile(base::OnceCallback<void(bool)> callback) override;

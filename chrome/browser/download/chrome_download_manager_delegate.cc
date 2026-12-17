@@ -430,10 +430,17 @@ void CheckCanDownload(const content::WebContents::Getter& web_contents_getter,
 void OnDownloadDialogClosed(
     DownloadTargetDeterminerDelegate::ConfirmationCallback callback,
     DownloadDialogResult result) {
+  ui::SelectedFileInfo file_info(result.file_path);
+  if (result.file_path.IsContentUri()) {
+    // `DownloadDialogResult` only carries an unqueried path; clear the basename
+    // synthesized by `SelectedFileInfo` so content URIs do not bypass provider
+    // display-name resolution.
+    file_info.display_name.clear();
+  }
   switch (result.location_result) {
     case DownloadLocationDialogResult::USER_CONFIRMED:
       std::move(callback).Run(DownloadConfirmationResult::CONFIRMED_WITH_DIALOG,
-                              ui::SelectedFileInfo(result.file_path));
+                              std::move(file_info));
       break;
     case DownloadLocationDialogResult::USER_CANCELED:
       std::move(callback).Run(DownloadConfirmationResult::CANCELED,
@@ -447,7 +454,7 @@ void OnDownloadDialogClosed(
       // sense.
       std::move(callback).Run(
           DownloadConfirmationResult::CONTINUE_WITHOUT_CONFIRMATION,
-          ui::SelectedFileInfo(result.file_path));
+          std::move(file_info));
       break;
   }
 }

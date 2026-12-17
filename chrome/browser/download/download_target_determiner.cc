@@ -6,14 +6,15 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
-#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -68,6 +69,12 @@
 #include "content/public/common/webplugininfo.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
+#include <string_view>
+
+#include "base/strings/string_util.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "ui/shell_dialogs/select_file_utils_win.h"
 #endif
@@ -81,9 +88,10 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
+#include "base/strings/escape.h"
 #include "components/download/public/common/download_file.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
+#include "url/third_party/mozilla/url_parse.h"
 #endif
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -174,6 +182,61 @@ std::wstring SanitizeDownloadFileName(std::wstring_view initial_name) {
   }
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/513493712): Remove once SelectFileDialogImpl::OnFileSelected()
+// clears synthesized display_name for content URIs.
+// Returns true when `name` appears to be an opaque basename synthesized by
+// `ui::SelectedFileInfo` from `content_uri.BaseName()` rather than a real
+// provider display name.
+bool IsOpaqueContentUriBasename(const base::FilePath& name,
+                                const base::FilePath& content_uri) {
+  if (name.empty() || !content_uri.IsContentUri() ||
+      name != content_uri.BaseName()) {
+    return false;
+  }
+
+  const std::string_view uri_str = content_uri.value();
+  const url::Parsed parsed = url::ParseNonSpecialUrl(uri_str);
+  // Reject authority-only, empty-authority (`content:///...`), root-only, or
+  // query/fragment-bearing content URIs.
+  const std::optional<std::string_view> path_view =
+      parsed.path.MaybeAsViewOn(uri_str);
+  const bool has_non_root_path =
+      path_view.has_value() &&
+      path_view->find_first_not_of('/') != std::string_view::npos;
+  if (!parsed.host.is_nonempty() || !has_non_root_path ||
+      parsed.query.is_valid() || parsed.ref.is_valid()) {
+    return true;
+  }
+
+  // Reject SAF/percent-encoded document IDs (e.g. `primary:evil.apk` or
+  // `primary%3Aevil.apk`), without constructing a FilePath from unescaped
+  // output (which could contain NULs or slashes).
+  if (name.value().find(':') != std::string::npos ||
+      base::UnescapeBinaryURLComponent(name.value()) != name.value()) {
+    return true;
+  }
+
+  // Preserve filename-bearing content URIs only when the final extension is a
+  // non-empty ASCII alphanumeric/hyphen extension containing at least one
+  // ASCII letter (matching `FileTypePolicies` ASCII extension matching while
+  // rejecting opaque numeric tails and trailing-whitespace/control tails).
+  const base::FilePath::StringType extension = name.FinalExtension();
+  if (extension.size() <= 1) {
+    return true;
+  }
+  bool has_ascii_alpha = false;
+  for (char ch : std::string_view(extension).substr(1)) {
+    if (base::IsAsciiAlpha(ch)) {
+      has_ascii_alpha = true;
+    } else if (!base::IsAsciiDigit(ch) && ch != '-') {
+      return true;
+    }
+  }
+  return !has_ascii_alpha;
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -797,15 +860,25 @@ void DownloadTargetDeterminer::RequestConfirmationDone(
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-  if (!selected_file_info.display_name.empty()) {
-    display_name_ =
+  bool is_user_confirmed = false;
+  switch (result) {
+    case DownloadConfirmationResult::CONFIRMED:
+    case DownloadConfirmationResult::CONFIRMED_WITH_DIALOG:
+      is_user_confirmed = true;
+      break;
+    case DownloadConfirmationResult::FAILED:
+    case DownloadConfirmationResult::CANCELED:
+    case DownloadConfirmationResult::CONTINUE_WITHOUT_CONFIRMATION:
+      break;
+  }
+  if (virtual_path_.IsContentUri() && is_user_confirmed &&
+      !selected_file_info.display_name.empty()) {
+    base::FilePath candidate =
         base::FilePath::FromUTF8Unsafe(selected_file_info.display_name)
             .BaseName();
-  } else if (virtual_path_.IsContentUri()) {
-    std::u16string display_name_u16;
-    if (base::MaybeGetFileDisplayName(virtual_path_, &display_name_u16)) {
-      display_name_ =
-          base::FilePath::FromUTF16Unsafe(display_name_u16).BaseName();
+    if (!candidate.empty() &&
+        !IsOpaqueContentUriBasename(candidate, virtual_path_)) {
+      display_name_ = std::move(candidate);
     }
   }
   if (result == DownloadConfirmationResult::CONFIRMED_WITH_DIALOG) {
@@ -816,9 +889,7 @@ void DownloadTargetDeterminer::RequestConfirmationDone(
     }
     next_state_ = STATE_RESERVE_VIRTUAL_PATH;
   }
-#endif
 
-#if BUILDFLAG(IS_ANDROID)
   if (!virtual_path_.IsContentUri()) {
     download_prefs_->SetSaveFilePath(virtual_path_.DirName());
   }
@@ -864,11 +935,20 @@ void DownloadTargetDeterminer::DetermineLocalPathDone(
 
   local_path_ = local_path;
 #if BUILDFLAG(IS_ANDROID)
-  // If the |local path_| is a content Uri while the |virtual_path_| is a
-  // canonical path, replace the file name with the new name we got from
-  // the system so safebrowsing can check file extensions properly.
-  if (local_path_.IsContentUri() && !virtual_path_.IsContentUri()) {
-    virtual_path_ = virtual_path_.DirName().Append(file_name);
+  if (local_path_.IsContentUri()) {
+    if (!virtual_path_.IsContentUri()) {
+      if (!file_name.empty()) {
+        // If `local_path_` is a content URI while `virtual_path_` is a
+        // canonical path, replace the file name with the new name we got from
+        // the system so Safe Browsing can check file extensions properly.
+        virtual_path_ = virtual_path_.DirName().Append(file_name);
+      }
+    } else if (!file_name.empty()) {
+      base::FilePath base_name = file_name.BaseName();
+      if (!base_name.empty()) {
+        display_name_ = std::move(base_name);
+      }
+    }
   }
 #endif  // BUILDFLAG(IS_ANDROID)
   DoLoop();
@@ -1424,20 +1504,26 @@ DownloadFileType::DangerLevel DownloadTargetDeterminer::GetDangerLevel(
 }
 
 base::FilePath DownloadTargetDeterminer::GetFileDisplayName() const {
-  base::FilePath file_name = virtual_path_.BaseName();
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
 #if BUILDFLAG(IS_ANDROID)
   if (virtual_path_.IsContentUri()) {
     if (!display_name_.empty()) {
       return display_name_;
     }
-    std::u16string display_name_u16;
-    if (base::MaybeGetFileDisplayName(virtual_path_, &display_name_u16)) {
-      return base::FilePath::FromUTF16Unsafe(display_name_u16).BaseName();
+    const base::FilePath& content_uri =
+        local_path_.IsContentUri() ? local_path_ : virtual_path_;
+    if (!download_->GetTargetFilePath().empty() &&
+        content_uri == download_->GetTargetFilePath()) {
+      base::FilePath existing_display_name =
+          download_->GetDisplayName().BaseName();
+      if (!existing_display_name.empty()) {
+        return existing_display_name;
+      }
     }
     return GenerateFileName();
   }
 #endif
-  return file_name;
+  return virtual_path_.BaseName();
 }
 
 std::optional<base::Time>

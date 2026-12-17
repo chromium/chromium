@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -35,8 +37,15 @@ void DownloadDialogUtils::CreateNewFileDone(
     download::PathValidationResult result,
     const base::FilePath& target_path) {
   if (download::IsPathValidationSuccessful(result)) {
+    ui::SelectedFileInfo file_info(target_path);
+    if (target_path.IsContentUri()) {
+      // `target_path` is an unqueried path; clear the basename synthesized by
+      // `SelectedFileInfo` so content URIs do not bypass provider display-name
+      // resolution.
+      file_info.display_name.clear();
+    }
     std::move(callback).Run(DownloadConfirmationResult::CONFIRMED,
-                            ui::SelectedFileInfo(target_path));
+                            std::move(file_info));
   } else {
     std::move(callback).Run(DownloadConfirmationResult::FAILED,
                             ui::SelectedFileInfo());

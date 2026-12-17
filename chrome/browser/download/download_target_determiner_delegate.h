@@ -128,6 +128,13 @@ class DownloadTargetDeterminerDelegate {
   // local path to use for storing the downloaded file. If |virtual_path| is
   // already local, then it should return the same path. |callback| should be
   // invoked to return the path.
+  // On Android, when the returned `file_path` is a content URI, `file_name`
+  // is the provider-resolved display name for `file_path`, falling back to
+  // `virtual_path.BaseName()` only when `virtual_path` was not already a
+  // content URI, or empty when `virtual_path` was already a content URI and
+  // provider lookup failed (implementations must not synthesize a fallback from
+  // `download->GetFileNameToReportUser()` or `file_path.BaseName()`;
+  // provider-returned `DISPLAY_NAME` values pass through verbatim).
   virtual void DetermineLocalPath(download::DownloadItem* download,
                                   const base::FilePath& virtual_path,
                                   download::LocalPathCallback callback) = 0;

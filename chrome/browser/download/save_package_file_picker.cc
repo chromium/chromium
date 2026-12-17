@@ -40,10 +40,6 @@
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#endif
-
 using content::RenderProcessHost;
 using content::SavePageType;
 
@@ -321,13 +317,6 @@ void SavePackageFilePicker::FileSelected(const ui::SelectedFileInfo& file,
 #if BUILDFLAG(IS_ANDROID)
   params.display_name =
       base::FilePath::FromUTF8Unsafe(file.display_name).BaseName();
-  if (params.display_name.empty() && path.IsContentUri()) {
-    std::u16string display_name_u16;
-    if (base::MaybeGetFileDisplayName(path, &display_name_u16)) {
-      params.display_name =
-          base::FilePath::FromUTF16Unsafe(display_name_u16).BaseName();
-    }
-  }
 #endif
   std::move(callback_).Run(std::move(params),
                            base::BindOnce(&OnSavePackageDownloadCreated));

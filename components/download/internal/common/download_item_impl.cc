@@ -1074,6 +1074,10 @@ base::FilePath DownloadItemImpl::GetFileNameToReportUser() const {
   return GetTargetFilePath().BaseName();
 }
 
+base::FilePath DownloadItemImpl::GetDisplayName() const {
+  return display_name_;
+}
+
 DownloadItem::TargetDisposition DownloadItemImpl::GetTargetDisposition() const {
   return destination_info_.target_disposition;
 }
