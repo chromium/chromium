@@ -32,6 +32,8 @@
 #include "base/json/json_string_value_serializer.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
@@ -460,6 +462,30 @@ WizardController* WizardController::default_controller() {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+// WizardController::Impl:
+
+class WizardController::Impl {
+ public:
+  // `controller` must be non-null and must outlive `this`.
+  explicit Impl(WizardController* controller)
+      : controller_(CHECK_DEREF(controller)) {}
+  Impl(const Impl&) = delete;
+  Impl& operator=(const Impl&) = delete;
+  ~Impl() = default;
+
+  void OnDrivePinningScreenExit(DrivePinningScreen::Result result);
+  void OnFingerprintSetupScreenExit(FingerprintSetupScreen::Result result);
+  void OnGaiaScreenExit(GaiaScreen::Result result);
+  void OnSyncConsentScreenExit(SyncConsentScreen::Result result);
+
+  base::WeakPtr<Impl> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
+
+ private:
+  const raw_ref<WizardController> controller_;
+  base::WeakPtrFactory<Impl> weak_factory_{this};
+};
+
+///////////////////////////////////////////////////////////////////////////////
 // WizardController, public:
 
 PrefService* WizardController::local_state_for_testing_ = nullptr;
@@ -494,7 +520,8 @@ WizardController::WizardController(
           std::make_unique<quick_start::QuickStartController>(
               &local_state_.get())),
       screen_manager_(std::make_unique<ScreenManager>()),
-      wizard_context_(wizard_context) {
+      wizard_context_(wizard_context),
+      impl_(std::make_unique<Impl>(this)) {
   if (!metrics_service_) {
     CHECK_IS_TEST();
   }
@@ -812,8 +839,8 @@ WizardController::CreateScreens() {
                           weak_factory_.GetWeakPtr())));
   append(std::make_unique<SyncConsentScreen>(
       oobe_ui->GetView<SyncConsentScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnSyncConsentScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&WizardController::Impl::OnSyncConsentScreenExit,
+                          impl_->GetWeakPtr())));
   append(std::make_unique<RecommendAppsScreen>(
       oobe_ui->GetView<RecommendAppsScreenHandler>()->AsWeakPtr(),
       base::BindRepeating(&WizardController::OnRecommendAppsScreenExit,
@@ -884,8 +911,8 @@ WizardController::CreateScreens() {
                           weak_factory_.GetWeakPtr())));
   append(std::make_unique<FingerprintSetupScreen>(
       oobe_ui->GetView<FingerprintSetupScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnFingerprintSetupScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&WizardController::Impl::OnFingerprintSetupScreenExit,
+                          impl_->GetWeakPtr())));
   append(std::make_unique<GestureNavigationScreen>(
       oobe_ui->GetView<GestureNavigationScreenHandler>()->AsWeakPtr(),
       base::BindRepeating(&WizardController::OnGestureNavigationScreenExit,
@@ -910,8 +937,8 @@ WizardController::CreateScreens() {
       &local_state_.get(), shared_url_loader_factory_,
       browser_policy_connector_ash_->device_management_service(),
       oobe_ui->GetView<GaiaScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnGaiaScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&WizardController::Impl::OnGaiaScreenExit,
+                          impl_->GetWeakPtr())));
 
   append(std::make_unique<OnlineAuthenticationScreen>(
       oobe_ui->GetView<OnlineAuthenticationScreenHandler>()->AsWeakPtr(),
@@ -1047,8 +1074,8 @@ WizardController::CreateScreens() {
   if (drive::util::IsOobeDrivePinningScreenEnabled()) {
     append(std::make_unique<DrivePinningScreen>(
         oobe_ui->GetView<DrivePinningScreenHandler>()->AsWeakPtr(),
-        base::BindRepeating(&WizardController::OnDrivePinningScreenExit,
-                            weak_factory_.GetWeakPtr())));
+        base::BindRepeating(&WizardController::Impl::OnDrivePinningScreenExit,
+                            impl_->GetWeakPtr())));
   }
 
   if (features::IsOobeSoftwareUpdateEnabled()) {
@@ -1294,7 +1321,7 @@ void WizardController::ShowDrivePinningScreen() {
   if (drive::util::IsOobeDrivePinningAvailable()) {
     SetCurrentScreen(GetScreen(DrivePinningScreenView::kScreenId));
   } else {
-    OnDrivePinningScreenExit(DrivePinningScreen::Result::NOT_APPLICABLE);
+    impl_->OnDrivePinningScreenExit(DrivePinningScreen::Result::NOT_APPLICABLE);
   }
 }
 
@@ -1635,11 +1662,12 @@ void WizardController::OnConsumerUpdateScreenExit(
   }
 }
 
-void WizardController::OnGaiaScreenExit(GaiaScreen::Result result) {
-  OnScreenExit(GaiaView::kScreenId, GaiaScreen::GetResultString(result));
+void WizardController::Impl::OnGaiaScreenExit(GaiaScreen::Result result) {
+  controller_->OnScreenExit(GaiaView::kScreenId,
+                            GaiaScreen::GetResultString(result));
   switch (result) {
     case GaiaScreen::Result::BACK_CHILD:
-      ShowAddChildScreen();
+      controller_->ShowAddChildScreen();
       break;
     case GaiaScreen::Result::BACK:
     case GaiaScreen::Result::CANCEL: {
@@ -1647,35 +1675,35 @@ void WizardController::OnGaiaScreenExit(GaiaScreen::Result result) {
         // When `OobeSoftwareUpdate` is enabled, clicking the back button should
         // return the user to the user creation screen if it is enabled or the
         // user is still in the oobe flow.
-        if ((wizard_context_->is_user_creation_enabled ||
-             !wizard_context_->is_add_person_flow) &&
+        if ((controller_->wizard_context_->is_user_creation_enabled ||
+             !controller_->wizard_context_->is_add_person_flow) &&
             result == GaiaScreen::Result::BACK) {
-          AdvanceToScreen(UserCreationView::kScreenId);
+          controller_->AdvanceToScreen(UserCreationView::kScreenId);
           break;
         }
       }
-      if (wizard_context_->is_user_creation_enabled) {
+      if (controller_->wizard_context_->is_user_creation_enabled) {
         // `Result::BACK` and `Result::BACK_CHILD` are only triggered when
         // pressing back button. It goes back to GaiaInfoScreenView if user
         // creation is enabled; otherwise, it behaves the same as
         // `Result::CANCEL` which is triggered by pressing ESC key.
         if (result == GaiaScreen::Result::BACK) {
-          if (wizard_context_->is_add_person_flow) {
-            AdvanceToScreen(UserCreationView::kScreenId);
+          if (controller_->wizard_context_->is_add_person_flow) {
+            controller_->AdvanceToScreen(UserCreationView::kScreenId);
           } else {
-            AdvanceToScreen(GaiaInfoScreenView::kScreenId);
+            controller_->AdvanceToScreen(GaiaInfoScreenView::kScreenId);
           }
           break;
         }
       }
 
-      GetScreen<GaiaScreen>()->Reset();
+      controller_->GetScreen<GaiaScreen>()->Reset();
       // If a default redirection to third party IdP is set we can hide the
       // dialog.
       const bool gaia_page_defaults_to_saml = IsGaiaPageDefaultsToSAML();
       const bool no_previous_screen =
           LoginDisplayHost::default_host()->HasUserPods() &&
-          !wizard_context_->is_user_creation_enabled;
+          !controller_->wizard_context_->is_user_creation_enabled;
       const bool new_user_saml_redirect =
           !LoginDisplayHost::default_host()->HasUserPods() &&
           gaia_page_defaults_to_saml;
@@ -1683,24 +1711,24 @@ void WizardController::OnGaiaScreenExit(GaiaScreen::Result result) {
         LoginDisplayHost::default_host()->HideOobeDialog(
             gaia_page_defaults_to_saml);
       } else {
-        GetScreen<GaiaScreen>()->LoadOnlineGaia();
+        controller_->GetScreen<GaiaScreen>()->LoadOnlineGaia();
       }
       break;
     }
     case GaiaScreen::Result::ENTERPRISE_ENROLL:
-      ShowEnrollmentScreenIfEligible();
+      controller_->ShowEnrollmentScreenIfEligible();
       break;
     case GaiaScreen::Result::ENTER_QUICK_START:
       [[fallthrough]];
     case GaiaScreen::Result::QUICK_START_ONGOING:
-      ShowQuickStartScreen();
+      controller_->ShowQuickStartScreen();
       break;
     case GaiaScreen::Result::ERROR_OOBE_NOT_COMPLETED:
       GetLoginDisplayHost()
           ->GetOobeMetricsHelper()
           ->RecordOobeNotCompletedErrorTrigger(
               OobeMetricsHelper::OobeNotCompletedTrigger::kGaiaScreen);
-      ShowSignInFatalErrorScreen(
+      controller_->ShowSignInFatalErrorScreen(
           SignInFatalErrorScreen::Error::kOobeCompletionSkipped,
           base::DictValue());
       break;
@@ -2171,14 +2199,15 @@ void WizardController::OnSplitModifierKeyboardInfoScreenExit(
   ShowGestureNavigationScreen();
 }
 
-void WizardController::OnDrivePinningScreenExit(
+void WizardController::Impl::OnDrivePinningScreenExit(
     DrivePinningScreen::Result result) {
-  OnScreenExit(DrivePinningScreenView::kScreenId,
-               DrivePinningScreen::GetResultString(result));
+  controller_->OnScreenExit(DrivePinningScreenView::kScreenId,
+                            DrivePinningScreen::GetResultString(result));
   if (features::IsOobeDisplaySizeEnabled()) {
-    ShowDisplaySizeScreen();
+    controller_->ShowDisplaySizeScreen();
   } else {
-    OnDisplaySizeScreenExit(DisplaySizeScreen::Result::kNotApplicable);
+    controller_->OnDisplaySizeScreenExit(
+        DisplaySizeScreen::Result::kNotApplicable);
   }
 }
 
@@ -2638,16 +2667,16 @@ void WizardController::OnFamilyLinkNoticeScreenExit(
   ShowEduCoexistenceLoginScreen();
 }
 
-void WizardController::OnSyncConsentScreenExit(
+void WizardController::Impl::OnSyncConsentScreenExit(
     SyncConsentScreen::Result result) {
-  OnScreenExit(SyncConsentScreenView::kScreenId,
-               SyncConsentScreen::GetResultString(result));
+  controller_->OnScreenExit(SyncConsentScreenView::kScreenId,
+                            SyncConsentScreen::GetResultString(result));
   if (switches::IsRevenBranding()) {
-    AdvanceToScreen(HWDataCollectionView::kScreenId);
+    controller_->AdvanceToScreen(HWDataCollectionView::kScreenId);
     return;
   }
 
-  StartAuthFactorsSetup();
+  controller_->StartAuthFactorsSetup();
 }
 
 // Start of local authentication setup screen exit handlers.
@@ -2877,21 +2906,21 @@ void WizardController::OnFactorSetupSuccessScreenExit(
 // After FingerprintSetup, PIN is offered as an additional factor, unless:
 // - The user has already set a PIN as their main factor.
 // - The user chose 'Use Password instead' when offered a PIN.
-void WizardController::OnFingerprintSetupScreenExit(
+void WizardController::Impl::OnFingerprintSetupScreenExit(
     FingerprintSetupScreen::Result result) {
-  OnScreenExit(FingerprintSetupScreenView::kScreenId,
-               FingerprintSetupScreen::GetResultString(result));
+  controller_->OnScreenExit(FingerprintSetupScreenView::kScreenId,
+                            FingerprintSetupScreen::GetResultString(result));
   const bool pin_was_already_set =
-      wizard_context_->knowledge_factor_setup.pin_setup_mode ==
+      controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode ==
       WizardContext::PinSetupMode::kAlreadyPerformed;
   const bool user_chose_password_instead =
-      wizard_context_->knowledge_factor_setup.pin_setup_mode ==
+      controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode ==
       WizardContext::PinSetupMode::kUserChosePasswordInstead;
 
   if (pin_was_already_set || user_chose_password_instead) {
-    FinishAuthFactorsSetup();
+    controller_->FinishAuthFactorsSetup();
   } else {
-    ShowPinSetupScreenAsSecondaryFactor();
+    controller_->ShowPinSetupScreenAsSecondaryFactor();
   }
 }
 

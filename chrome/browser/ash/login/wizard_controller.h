@@ -32,14 +32,11 @@
 #include "chrome/browser/ash/login/screens/demo_preferences_screen.h"
 #include "chrome/browser/ash/login/screens/demo_setup_screen.h"
 #include "chrome/browser/ash/login/screens/display_size_screen.h"
-#include "chrome/browser/ash/login/screens/drive_pinning_screen.h"
 #include "chrome/browser/ash/login/screens/enable_adb_sideloading_screen.h"
 #include "chrome/browser/ash/login/screens/enable_debugging_screen.h"
 #include "chrome/browser/ash/login/screens/family_link_notice_screen.h"
-#include "chrome/browser/ash/login/screens/fingerprint_setup_screen.h"
 #include "chrome/browser/ash/login/screens/fjord_image_selection_screen.h"
 #include "chrome/browser/ash/login/screens/gaia_info_screen.h"
-#include "chrome/browser/ash/login/screens/gaia_screen.h"
 #include "chrome/browser/ash/login/screens/gemini_intro_screen.h"
 #include "chrome/browser/ash/login/screens/gesture_navigation_screen.h"
 #include "chrome/browser/ash/login/screens/guest_tos_screen.h"
@@ -74,7 +71,6 @@
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
 #include "chrome/browser/ash/login/screens/smart_privacy_protection_screen.h"
 #include "chrome/browser/ash/login/screens/split_modifier_keyboard_info_screen.h"
-#include "chrome/browser/ash/login/screens/sync_consent_screen.h"
 #include "chrome/browser/ash/login/screens/terms_of_service_screen.h"
 #include "chrome/browser/ash/login/screens/theme_selection_screen.h"
 #include "chrome/browser/ash/login/screens/touchpad_scroll_screen.h"
@@ -361,6 +357,10 @@ class WizardController : public OobeUI::Observer {
   friend class WizardControllerManagementTransitionOobeTest;
   friend class WizardControllerRemoteActivityNotificationTest;
 
+  // Private implementation details (such as screen exit handlers) that do not
+  // need to expose screen header dependencies in wizard_controller.h.
+  class Impl;
+
   // Create BaseScreen instances. These are owned by `screen_manager_`.
   std::vector<std::pair<OobeScreenId, std::unique_ptr<BaseScreen>>>
   CreateScreens();
@@ -468,7 +468,6 @@ class WizardController : public OobeUI::Observer {
   void OnDemoSetupScreenExit(DemoSetupScreen::Result result);
   void OnUserCreationScreenExit(UserCreationScreen::Result result);
   // Start of online authentication sub-group
-  void OnGaiaScreenExit(GaiaScreen::Result result);
   void OnSamlConfirmPasswordScreenExit(
       SamlConfirmPasswordScreen::Result result);
   // End of online authentication sub-group
@@ -476,7 +475,6 @@ class WizardController : public OobeUI::Observer {
   void OnRecoveryEligibilityScreenExit(
       RecoveryEligibilityScreen::Result result);
   void OnTermsOfServiceScreenExit(TermsOfServiceScreen::Result result);
-  void OnSyncConsentScreenExit(SyncConsentScreen::Result result);
   // Start of Local authentication setup sub-group
   // Authentication part
   void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreenResult result);
@@ -488,7 +486,6 @@ class WizardController : public OobeUI::Observer {
   void OnCryptohomeRecoverySetupScreenExit(
       CryptohomeRecoverySetupScreen::Result result);
   void OnPasswordSelectionScreenExit(PasswordSelectionScreen::Result result);
-  void OnFingerprintSetupScreenExit(FingerprintSetupScreen::Result result);
   void OnPinSetupScreenExit(PinSetupScreen::Result result);
   void ObtainContextAndLoginAuthenticated();
   void LoginAuthenticatedWithContext(std::unique_ptr<UserContext> user_context);
@@ -534,7 +531,6 @@ class WizardController : public OobeUI::Observer {
   void OnChoobeScreenExit(ChoobeScreen::Result result);
   void OnTouchpadScreenExit(TouchpadScrollScreen::Result result);
   void OnDisplaySizeScreenExit(DisplaySizeScreen::Result result);
-  void OnDrivePinningScreenExit(DrivePinningScreen::Result result);
   void OnGaiaInfoScreenExit(GaiaInfoScreen::Result result);
   void OnAddChildScreenExit(AddChildScreen::Result result);
   void OnConsumerUpdateScreenExit(ConsumerUpdateScreen::Result result);
@@ -732,6 +728,8 @@ class WizardController : public OobeUI::Observer {
   base::ScopedObservation<OobeUI, OobeUI::Observer> oobe_ui_observation_{this};
 
   base::ObserverList<ScreenObserver> screen_observers_;
+
+  std::unique_ptr<Impl> impl_;
 
   base::WeakPtrFactory<WizardController> weak_factory_{this};
 };
