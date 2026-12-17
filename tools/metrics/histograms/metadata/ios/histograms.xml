@@ -3437,6 +3437,38 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Gemini.AutoBrowse.Settings.Enabled" enum="BooleanEnabled"
+    expires_after="2027-06-10">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records whether the Gemini Auto Browse preference is enabled. Recorded once
+    per profile per browser session, when the profile's GeminiService is first
+    created (which may be after startup), and only when Gemini Actor is enabled.
+  </summary>
+</histogram>
+
+<histogram name="IOS.Gemini.AutoBrowse.Settings.Opened"
+    enum="IOSGeminiAutoBrowseSettingsEntryPoint" expires_after="2027-06-10">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the entry point from which the user opened the Gemini Auto Browse
+    settings page. Logged when the Gemini Auto Browse settings coordinator
+    starts.
+  </summary>
+</histogram>
+
+<histogram name="IOS.Gemini.AutoBrowse.Settings.Toggled" enum="BooleanToggled"
+    expires_after="2027-06-10">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records that the user toggled the Gemini Auto Browse setting on (true) or
+    off (false) in the Gemini Auto Browse settings UI.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Gemini.BlockQuerySubmissionWhileLoading" enum="Boolean"
     expires_after="2027-06-06">
   <owner>yasamans@google.com</owner>

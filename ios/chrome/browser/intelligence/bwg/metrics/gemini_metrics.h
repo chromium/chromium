@@ -816,6 +816,13 @@ extern const char kGeminiSuggestionsSettingEnabledHistogram[];
 // per profile, when its `GeminiService` is created.
 void RecordGeminiSuggestionsSettingEnabled(bool enabled);
 
+// UMA histogram key for IOS.Gemini.AutoBrowse.Settings.Enabled.
+extern const char kGeminiAutoBrowseSettingEnabledHistogram[];
+
+// Records whether the Gemini Auto Browse preference is `enabled`. Recorded once
+// per profile, when its `GeminiService` is created.
+void RecordGeminiAutoBrowseSettingEnabled(bool enabled);
+
 // UMA histogram key for IOS.ContextualCueing.CueFormFactor.Shown.
 extern const char kContextualCueFormFactorShownHistogram[];
 

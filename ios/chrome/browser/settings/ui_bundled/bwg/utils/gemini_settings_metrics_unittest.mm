@@ -29,6 +29,21 @@ const char kSuggestionsSettingsLearnMoreTapped[] =
     "MobileGeminiSuggestionsSettingsLearnMoreTapped";
 const char kSuggestionsSettingsSyncSettingsTapped[] =
     "MobileGeminiSuggestionsSettingsSyncSettingsTapped";
+const char kAutoBrowseSettingsClose[] = "MobileGeminiAutoBrowseSettingsClose";
+const char kAutoBrowseSettingsBack[] = "MobileGeminiAutoBrowseSettingsBack";
+const char kAutoBrowseSettingsToggledOn[] =
+    "MobileGeminiAutoBrowseSettingsToggledOn";
+const char kAutoBrowseSettingsToggledOff[] =
+    "MobileGeminiAutoBrowseSettingsToggledOff";
+const char kAutoBrowseSettingsToggleHistogram[] =
+    "IOS.Gemini.AutoBrowse.Settings.Toggled";
+const char kAutoBrowseSettingsOpened[] = "MobileGeminiAutoBrowseSettingsOpened";
+const char kAutoBrowseSettingsLearnMoreTapped[] =
+    "MobileGeminiAutoBrowseSettingsLearnMoreTapped";
+const char kAutoBrowseSettingsSafelyLinkTapped[] =
+    "MobileGeminiAutoBrowseSettingsSafelyLinkTapped";
+const char kAutoBrowseSettingsUnexpectedResultsLinkTapped[] =
+    "MobileGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped";
 const char kUsageLimitsAction[] = "Settings.GeminiSettings.GeminiUsageLimits";
 const char kItemShownHistogram[] = "IOS.Gemini.DynamicSettings.ItemShown";
 const char kItemUsedHistogram[] = "IOS.Gemini.DynamicSettings.ItemUsed";
@@ -135,4 +150,56 @@ TEST_F(GeminiSettingsMetricsTest,
   RecordGeminiSuggestionsSettingsSyncSettingsTapped();
   EXPECT_EQ(1, user_action_tester_.GetActionCount(
                    kSuggestionsSettingsSyncSettingsTapped));
+}
+
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiAutoBrowseSettingsClose) {
+  RecordGeminiAutoBrowseSettingsClose();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(kAutoBrowseSettingsClose));
+}
+
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiAutoBrowseSettingsBack) {
+  RecordGeminiAutoBrowseSettingsBack();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(kAutoBrowseSettingsBack));
+}
+
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiAutoBrowseSettingsToggled) {
+  RecordGeminiAutoBrowseSettingsToggled(YES);
+  histogram_tester_.ExpectUniqueSample(kAutoBrowseSettingsToggleHistogram, true,
+                                       1);
+  EXPECT_EQ(1,
+            user_action_tester_.GetActionCount(kAutoBrowseSettingsToggledOn));
+  EXPECT_EQ(0,
+            user_action_tester_.GetActionCount(kAutoBrowseSettingsToggledOff));
+
+  RecordGeminiAutoBrowseSettingsToggled(NO);
+  histogram_tester_.ExpectBucketCount(kAutoBrowseSettingsToggleHistogram, false,
+                                      1);
+  EXPECT_EQ(1,
+            user_action_tester_.GetActionCount(kAutoBrowseSettingsToggledOn));
+  EXPECT_EQ(1,
+            user_action_tester_.GetActionCount(kAutoBrowseSettingsToggledOff));
+}
+
+TEST_F(GeminiSettingsMetricsTest, RecordGeminiAutoBrowseSettingsOpened) {
+  RecordGeminiAutoBrowseSettingsOpened(
+      IOSGeminiAutoBrowseSettingsEntryPoint::kGeminiSettings);
+  histogram_tester_.ExpectUniqueSample(
+      kGeminiAutoBrowseSettingsOpenedHistogram,
+      IOSGeminiAutoBrowseSettingsEntryPoint::kGeminiSettings, 1);
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(kAutoBrowseSettingsOpened));
+}
+
+TEST_F(GeminiSettingsMetricsTest,
+       RecordGeminiAutoBrowseSettingsLinkTappedActions) {
+  RecordGeminiAutoBrowseSettingsLearnMoreTapped();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(
+                   kAutoBrowseSettingsLearnMoreTapped));
+
+  RecordGeminiAutoBrowseSettingsSafelyLinkTapped();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(
+                   kAutoBrowseSettingsSafelyLinkTapped));
+
+  RecordGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped();
+  EXPECT_EQ(1, user_action_tester_.GetActionCount(
+                   kAutoBrowseSettingsUnexpectedResultsLinkTapped));
 }

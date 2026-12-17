@@ -7,6 +7,7 @@
 #import "base/check_op.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mediator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_auto_browse_view_controller.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -22,17 +23,23 @@
   GeminiAutoBrowseViewController* _viewController;
   // Mediator used by this coordinator.
   GeminiSettingsMediator* _mediator;
+  // Surface from which the Gemini Auto Browse settings page was opened.
+  IOSGeminiAutoBrowseSettingsEntryPoint _entryPoint;
 }
 
 @synthesize baseNavigationController = _baseNavigationController;
 
-- (instancetype)initWithBaseNavigationController:
-                    (UINavigationController*)navigationController
-                                         browser:(Browser*)browser {
+- (instancetype)
+    initWithBaseNavigationController:
+        (UINavigationController*)navigationController
+                             browser:(Browser*)browser
+                          entryPoint:(IOSGeminiAutoBrowseSettingsEntryPoint)
+                                         entryPoint {
   self = [super initWithBaseViewController:navigationController
                                    browser:browser];
   if (self) {
     _baseNavigationController = navigationController;
+    _entryPoint = entryPoint;
   }
   return self;
 }
@@ -40,6 +47,7 @@
 #pragma mark - ChromeCoordinator
 
 - (void)start {
+  RecordGeminiAutoBrowseSettingsOpened(_entryPoint);
   CommandDispatcher* commandDispatcher = self.browser->GetCommandDispatcher();
   _mediator = [[GeminiSettingsMediator alloc]
       initWithPrefService:self.profile->GetPrefs()];

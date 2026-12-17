@@ -12,6 +12,7 @@
 #import "base/check_op.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mutator.h"
+#import "ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/legacy_table_view_cell.h"
@@ -394,6 +395,7 @@ constexpr auto kInfoSections = std::to_array<InfoSectionModel>({
 #pragma mark - TableViewLinkHeaderFooterItemDelegate
 
 - (void)view:(TableViewLinkHeaderFooterView*)view didTapLinkURL:(CrURL*)URL {
+  RecordGeminiAutoBrowseSettingsLearnMoreTapped();
   [self.mutator openNewTabWithURL:URL.gurl];
 }
 
@@ -401,6 +403,11 @@ constexpr auto kInfoSections = std::to_array<InfoSectionModel>({
 
 - (void)autoBrowseIconLinkCell:(AutoBrowseIconLinkCell*)cell
              didRequestOpenURL:(CrURL*)URL {
+  if (URL.gurl == GURL(kGoogleGenerativeAIUsePolicyURL)) {
+    RecordGeminiAutoBrowseSettingsSafelyLinkTapped();
+  } else if (URL.gurl == GURL(kGeminiUnexpectedResultsHelpCenterURL)) {
+    RecordGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped();
+  }
   [self.mutator openNewTabWithURL:URL.gurl];
 }
 
@@ -409,17 +416,18 @@ constexpr auto kInfoSections = std::to_array<InfoSectionModel>({
 // Called from the Auto Browse switch's `UIControlEventValueChanged`. Updates
 // the underlying Auto Browse pref.
 - (void)autoBrowseSwitchToggled:(UISwitch*)switchView {
+  RecordGeminiAutoBrowseSettingsToggled(switchView.isOn);
   [self.mutator setAutoBrowsePref:switchView.isOn];
 }
 
 #pragma mark - SettingsControllerProtocol
 
 - (void)reportDismissalUserAction {
-  // Metrics recorded in a follow-up CL.
+  RecordGeminiAutoBrowseSettingsClose();
 }
 
 - (void)reportBackUserAction {
-  // Metrics recorded in a follow-up CL.
+  RecordGeminiAutoBrowseSettingsBack();
 }
 
 @end

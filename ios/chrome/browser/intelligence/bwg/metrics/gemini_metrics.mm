@@ -283,6 +283,9 @@ const char kContextualCueingDecisionHistogram[] =
 const char kGeminiSuggestionsSettingEnabledHistogram[] =
     "IOS.Gemini.Suggestions.Settings.Enabled";
 
+const char kGeminiAutoBrowseSettingEnabledHistogram[] =
+    "IOS.Gemini.AutoBrowse.Settings.Enabled";
+
 const char kContextualCueFormFactorShownHistogram[] =
     "IOS.ContextualCueing.CueFormFactor.Shown";
 
@@ -981,6 +984,10 @@ void RecordGeminiAppSwitcherAccountStatus(
 
 void RecordGeminiSuggestionsSettingEnabled(bool enabled) {
   base::UmaHistogramBoolean(kGeminiSuggestionsSettingEnabledHistogram, enabled);
+}
+
+void RecordGeminiAutoBrowseSettingEnabled(bool enabled) {
+  base::UmaHistogramBoolean(kGeminiAutoBrowseSettingEnabledHistogram, enabled);
 }
 
 void RecordContextualCueShown(

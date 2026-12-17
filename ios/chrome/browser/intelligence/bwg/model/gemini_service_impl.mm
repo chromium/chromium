@@ -67,6 +67,12 @@ GeminiServiceImpl::GeminiServiceImpl(
     RecordGeminiSuggestionsSettingEnabled(
         pref_service_->GetBoolean(prefs::kIOSGeminiSuggestionsSetting));
   }
+  // The Auto Browse setting is only shown to, and only affects, users with
+  // Gemini Actor enabled.
+  if (IsGeminiActorEnabled()) {
+    RecordGeminiAutoBrowseSettingEnabled(
+        pref_service_->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting));
+  }
 
   optimization_guide_ = optimization_guide;
   optimization_guide_->RegisterOptimizationTypes(

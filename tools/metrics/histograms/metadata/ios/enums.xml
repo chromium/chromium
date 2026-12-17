@@ -1045,6 +1045,14 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h:IOSGeminiAspectRatioBucket) -->
 
+<!-- LINT.IfChange(IOSGeminiAutoBrowseSettingsEntryPoint) -->
+
+<enum name="IOSGeminiAutoBrowseSettingsEntryPoint">
+  <int value="0" label="Gemini Settings"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/settings/ui_bundled/bwg/utils/gemini_settings_metrics.h:IOSGeminiAutoBrowseSettingsEntryPoint) -->
+
 <!-- LINT.IfChange(IOSGeminiCameraFlowOSCameraAuthorizationResult) -->
 
 <enum name="IOSGeminiCameraFlowOSCameraAuthorizationResult">

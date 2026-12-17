@@ -20917,6 +20917,77 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileGeminiAutoBrowseSettingsBack">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the Back button on the Gemini Auto Browse
+    Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsClose">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the Close/Done button on the Gemini Auto Browse
+    Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsLearnMoreTapped">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the Learn more link in the Gemini Auto Browse
+    Settings footer. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsOpened">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the Gemini Auto Browse Settings UI is opened. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsSafelyLinkTapped">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the safely link in the Gemini Auto Browse
+    Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsToggledOff">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user toggles the Gemini Auto Browse setting off from the
+    Gemini Auto Browse Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsToggledOn">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user toggles the Gemini Auto Browse setting on from the
+    Gemini Auto Browse Settings UI. iOS only.
+  </description>
+</action>
+
+<action name="MobileGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <description>
+    Reported when the user taps the unexpected results link in the Gemini Auto
+    Browse Settings UI. iOS only.
+  </description>
+</action>
+
 <action name="MobileGeminiCameraFlowBegan">
   <owner>joepeplowski@google.com</owner>
   <owner>bling-alchemy-eng@google.com</owner>

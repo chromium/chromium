@@ -116,7 +116,9 @@
   }
   _autoBrowseCoordinator = [[GeminiAutoBrowseCoordinator alloc]
       initWithBaseNavigationController:self.baseNavigationController
-                               browser:self.browser];
+                               browser:self.browser
+                            entryPoint:IOSGeminiAutoBrowseSettingsEntryPoint::
+                                           kGeminiSettings];
   _autoBrowseCoordinator.delegate = self;
   [_autoBrowseCoordinator start];
 }

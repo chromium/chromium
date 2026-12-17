@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/bwg/ui/gemini_auto_browse_view_controller.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_mutator.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -59,8 +60,10 @@ TEST_F(GeminiAutoBrowseViewControllerTest, LoadsExpectedSections) {
 }
 
 // Tests that toggling the Auto Browse switch forwards the new value to the
-// mutator and that `setAutoBrowseEnabled:` reconfigures the switch item.
+// mutator, records the toggle user action, and that `setAutoBrowseEnabled:`
+// reconfigures the switch item.
 TEST_F(GeminiAutoBrowseViewControllerTest, AutoBrowseSwitchToggle) {
+  base::UserActionTester user_action_tester;
   CreateController();
   [AutoBrowseController() setAutoBrowseEnabled:YES];
   CheckController();
@@ -81,14 +84,17 @@ TEST_F(GeminiAutoBrowseViewControllerTest, AutoBrowseSwitchToggle) {
   switchView.on = NO;
   [switchView sendActionsForControlEvents:UIControlEventValueChanged];
   EXPECT_OCMOCK_VERIFY(mutator_);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiAutoBrowseSettingsToggledOff"));
 
   [AutoBrowseController() setAutoBrowseEnabled:NO];
   EXPECT_FALSE(switchItem.isOn);
 }
 
-// Tests that tapping the footer "Learn more" link asks the mutator to open the
-// URL in a new tab.
+// Tests that tapping the footer "Learn more" link records the user action and
+// asks the mutator to open the URL in a new tab.
 TEST_F(GeminiAutoBrowseViewControllerTest, DidTapLearnMoreLinkOpensNewTab) {
+  base::UserActionTester user_action_tester;
   CreateController();
   CheckController();
 
@@ -101,6 +107,8 @@ TEST_F(GeminiAutoBrowseViewControllerTest, DidTapLearnMoreLinkOpensNewTab) {
           AutoBrowseController());
   [linkDelegate view:nil didTapLinkURL:crURL];
 
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiAutoBrowseSettingsLearnMoreTapped"));
   EXPECT_OCMOCK_VERIFY(mutator_);
 }
 

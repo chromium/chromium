@@ -182,15 +182,20 @@ TEST_F(GeminiSettingsCoordinatorTest,
 }
 
 // Tests that starting `GeminiAutoBrowseCoordinator` pushes
-// `GeminiAutoBrowseViewController`.
+// `GeminiAutoBrowseViewController` and records the opened metrics with its
+// entry point.
 TEST_F(GeminiSettingsCoordinatorTest, StartAutoBrowseCoordinator) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
   id base_navigation_controller =
       OCMPartialMock([[SettingsNavigationController alloc] init]);
 
-  GeminiAutoBrowseCoordinator* coordinator =
-      [[GeminiAutoBrowseCoordinator alloc]
-          initWithBaseNavigationController:base_navigation_controller
-                                   browser:browser_.get()];
+  GeminiAutoBrowseCoordinator* coordinator = [[GeminiAutoBrowseCoordinator
+      alloc]
+      initWithBaseNavigationController:base_navigation_controller
+                               browser:browser_.get()
+                            entryPoint:IOSGeminiAutoBrowseSettingsEntryPoint::
+                                           kGeminiSettings];
 
   OCMExpect([base_navigation_controller
       pushViewController:[OCMArg isKindOfClass:[GeminiAutoBrowseViewController
@@ -199,16 +204,23 @@ TEST_F(GeminiSettingsCoordinatorTest, StartAutoBrowseCoordinator) {
 
   [coordinator start];
 
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "MobileGeminiAutoBrowseSettingsOpened"));
+  histogram_tester.ExpectUniqueSample(
+      kGeminiAutoBrowseSettingsOpenedHistogram,
+      IOSGeminiAutoBrowseSettingsEntryPoint::kGeminiSettings, 1);
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
   [coordinator stop];
 }
 
 // Tests that selecting the Auto Browse row in `GeminiSettingsViewController`
-// starts `GeminiAutoBrowseCoordinator`, ignores duplicate selections while
-// active, and tears down the child coordinator when its view controller is
-// removed.
+// starts `GeminiAutoBrowseCoordinator`, records the Gemini settings entry point
+// metric, ignores duplicate selections while active, and tears down the child
+// coordinator when its view controller is removed.
 TEST_F(GeminiSettingsCoordinatorTest,
        DidSelectAutoBrowseStartsAutoBrowseCoordinator) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
   id base_navigation_controller =
       OCMPartialMock([[SettingsNavigationController alloc] init]);
 
@@ -263,6 +275,11 @@ TEST_F(GeminiSettingsCoordinatorTest,
       geminiSettingsViewControllerDidSelectAutoBrowse:settings_view_controller];
   EXPECT_EQ(2, auto_browse_push_count);
 
+  EXPECT_EQ(2, user_action_tester.GetActionCount(
+                   "MobileGeminiAutoBrowseSettingsOpened"));
+  histogram_tester.ExpectUniqueSample(
+      kGeminiAutoBrowseSettingsOpenedHistogram,
+      IOSGeminiAutoBrowseSettingsEntryPoint::kGeminiSettings, 2);
   EXPECT_OCMOCK_VERIFY(base_navigation_controller);
   [coordinator stop];
 }

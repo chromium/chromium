@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 @class GeminiAutoBrowseCoordinator;
+enum class IOSGeminiAutoBrowseSettingsEntryPoint;
 
 // Delegate for `GeminiAutoBrowseCoordinator`.
 @protocol GeminiAutoBrowseCoordinatorDelegate <NSObject>
@@ -28,10 +29,14 @@
                                    browser:(Browser*)browser NS_UNAVAILABLE;
 
 // Initializes the coordinator to push the Auto Browse settings view controller
-// onto `navigationController` using `browser`.
-- (instancetype)initWithBaseNavigationController:
-                    (UINavigationController*)navigationController
-                                         browser:(Browser*)browser
+// onto `navigationController` using `browser`, recording `entryPoint` when
+// started.
+- (instancetype)
+    initWithBaseNavigationController:
+        (UINavigationController*)navigationController
+                             browser:(Browser*)browser
+                          entryPoint:
+                              (IOSGeminiAutoBrowseSettingsEntryPoint)entryPoint
     NS_DESIGNATED_INITIALIZER;
 
 @end

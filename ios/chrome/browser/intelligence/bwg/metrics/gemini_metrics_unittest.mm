@@ -605,6 +605,20 @@ TEST_F(GeminiMetricsTest, RecordGeminiSuggestionsSettingEnabled) {
                                      2);
 }
 
+// Tests that `RecordGeminiAutoBrowseSettingEnabled` records both enabled and
+// disabled boolean samples.
+TEST_F(GeminiMetricsTest, RecordGeminiAutoBrowseSettingEnabled) {
+  RecordGeminiAutoBrowseSettingEnabled(true);
+  histogram_tester_.ExpectBucketCount(kGeminiAutoBrowseSettingEnabledHistogram,
+                                      true, 1);
+
+  RecordGeminiAutoBrowseSettingEnabled(false);
+  histogram_tester_.ExpectBucketCount(kGeminiAutoBrowseSettingEnabledHistogram,
+                                      false, 1);
+  histogram_tester_.ExpectTotalCount(kGeminiAutoBrowseSettingEnabledHistogram,
+                                     2);
+}
+
 // Tests that `RecordContextualCueShown` records form factor, category, and
 // optional latency histograms.
 TEST_F(GeminiMetricsTest, RecordContextualCueShown) {

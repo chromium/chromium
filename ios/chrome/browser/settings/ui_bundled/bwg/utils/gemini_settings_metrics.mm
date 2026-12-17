@@ -11,6 +11,9 @@
 const char kGeminiSuggestionsSettingsOpenedHistogram[] =
     "IOS.Gemini.Suggestions.Settings.Opened";
 
+const char kGeminiAutoBrowseSettingsOpenedHistogram[] =
+    "IOS.Gemini.AutoBrowse.Settings.Opened";
+
 void RecordGeminiSettingsOpened() {
   base::RecordAction(base::UserMetricsAction("MobileGeminiSettingsOpened"));
 }
@@ -101,4 +104,48 @@ void RecordGeminiSuggestionsSettingsLearnMoreTapped() {
 void RecordGeminiSuggestionsSettingsSyncSettingsTapped() {
   base::RecordAction(base::UserMetricsAction(
       "MobileGeminiSuggestionsSettingsSyncSettingsTapped"));
+}
+
+void RecordGeminiAutoBrowseSettingsOpened(
+    IOSGeminiAutoBrowseSettingsEntryPoint entry_point) {
+  base::RecordAction(
+      base::UserMetricsAction("MobileGeminiAutoBrowseSettingsOpened"));
+  base::UmaHistogramEnumeration(kGeminiAutoBrowseSettingsOpenedHistogram,
+                                entry_point);
+}
+
+void RecordGeminiAutoBrowseSettingsClose() {
+  base::RecordAction(
+      base::UserMetricsAction("MobileGeminiAutoBrowseSettingsClose"));
+}
+
+void RecordGeminiAutoBrowseSettingsBack() {
+  base::RecordAction(
+      base::UserMetricsAction("MobileGeminiAutoBrowseSettingsBack"));
+}
+
+void RecordGeminiAutoBrowseSettingsToggled(bool enabled) {
+  base::UmaHistogramBoolean("IOS.Gemini.AutoBrowse.Settings.Toggled", enabled);
+  if (enabled) {
+    base::RecordAction(
+        base::UserMetricsAction("MobileGeminiAutoBrowseSettingsToggledOn"));
+  } else {
+    base::RecordAction(
+        base::UserMetricsAction("MobileGeminiAutoBrowseSettingsToggledOff"));
+  }
+}
+
+void RecordGeminiAutoBrowseSettingsLearnMoreTapped() {
+  base::RecordAction(
+      base::UserMetricsAction("MobileGeminiAutoBrowseSettingsLearnMoreTapped"));
+}
+
+void RecordGeminiAutoBrowseSettingsSafelyLinkTapped() {
+  base::RecordAction(base::UserMetricsAction(
+      "MobileGeminiAutoBrowseSettingsSafelyLinkTapped"));
+}
+
+void RecordGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped() {
+  base::RecordAction(base::UserMetricsAction(
+      "MobileGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped"));
 }

@@ -8,6 +8,9 @@
 // UMA histogram key for IOS.Gemini.Suggestions.Settings.Opened.
 extern const char kGeminiSuggestionsSettingsOpenedHistogram[];
 
+// UMA histogram key for IOS.Gemini.AutoBrowse.Settings.Opened.
+extern const char kGeminiAutoBrowseSettingsOpenedHistogram[];
+
 // Enum for the IOS.Gemini.Settings histogram.
 // LINT.IfChange(IOSGeminiSettingsItem)
 enum class IOSGeminiSettingsItem {
@@ -88,5 +91,45 @@ void RecordGeminiSuggestionsSettingsLearnMoreTapped();
 // Records that the user tapped the Sync/History settings row in the Gemini
 // suggestions settings page.
 void RecordGeminiSuggestionsSettingsSyncSettingsTapped();
+
+// Entry points from which the Gemini Auto Browse settings page can be opened.
+// Used for the `IOS.Gemini.AutoBrowse.Settings.Opened` histogram.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(IOSGeminiAutoBrowseSettingsEntryPoint)
+enum class IOSGeminiAutoBrowseSettingsEntryPoint {
+  kGeminiSettings = 0,
+  kMaxValue = kGeminiSettings,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSGeminiAutoBrowseSettingsEntryPoint)
+
+// Records that the user opened the Gemini Auto Browse settings page from
+// `entry_point`.
+void RecordGeminiAutoBrowseSettingsOpened(
+    IOSGeminiAutoBrowseSettingsEntryPoint entry_point);
+
+// Records that the user tapped the close button on the Gemini Auto Browse
+// settings page.
+void RecordGeminiAutoBrowseSettingsClose();
+
+// Records that the user tapped the back button on the Gemini Auto Browse
+// settings page.
+void RecordGeminiAutoBrowseSettingsBack();
+
+// Records that the user toggled the Gemini Auto Browse setting on/off on the
+// Gemini Auto Browse settings page.
+void RecordGeminiAutoBrowseSettingsToggled(bool enabled);
+
+// Records that the user tapped the "Learn more" link in the Gemini Auto Browse
+// settings footer.
+void RecordGeminiAutoBrowseSettingsLearnMoreTapped();
+
+// Records that the user tapped the "safely" link in the Gemini Auto Browse
+// settings page.
+void RecordGeminiAutoBrowseSettingsSafelyLinkTapped();
+
+// Records that the user tapped the "unexpected results" link in the Gemini Auto
+// Browse settings page.
+void RecordGeminiAutoBrowseSettingsUnexpectedResultsLinkTapped();
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_BWG_UTILS_GEMINI_SETTINGS_METRICS_H_

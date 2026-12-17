@@ -683,6 +683,56 @@ TEST_F(GeminiServiceImplTest, DoesNotRecordSuggestionsSettingWhenCuesDisabled) {
   service.Shutdown();
 }
 
+// Tests that creating a `GeminiServiceImpl` records the state of the Gemini
+// Auto Browse preference when Gemini Actor is enabled.
+TEST_F(GeminiServiceImplTest, RecordsAutoBrowseSettingWhenActorEnabled) {
+  scoped_feature_list_.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is unsupported on this form factor.";
+  }
+
+  base::HistogramTester enabled_histogram_tester;
+  GeminiServiceImpl enabled_service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  enabled_histogram_tester.ExpectUniqueSample(
+      kGeminiAutoBrowseSettingEnabledHistogram, true, 1);
+  enabled_service.Shutdown();
+
+  pref_service_->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, false);
+  base::HistogramTester disabled_histogram_tester;
+  GeminiServiceImpl disabled_service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  disabled_histogram_tester.ExpectUniqueSample(
+      kGeminiAutoBrowseSettingEnabledHistogram, false, 1);
+  disabled_service.Shutdown();
+}
+
+// Tests that creating a `GeminiServiceImpl` does not record the state of the
+// Gemini Auto Browse preference when Gemini Actor is disabled.
+TEST_F(GeminiServiceImplTest, DoesNotRecordAutoBrowseSettingWhenActorDisabled) {
+  scoped_feature_list_.InitWithFeatures({kPageActionMenu}, {kGeminiActor});
+
+  base::HistogramTester histogram_tester;
+  GeminiServiceImpl service(
+      auth_service_, identity_manager_, pref_service_,
+      optimization_guide_service_,
+      policy::BrowserManagementServiceFactory::GetForProfile(profile_.get()),
+      policy::BrowserManagementServiceFactory::GetForPlatform(),
+      GetApplicationContext()->GetLocalState());
+  histogram_tester.ExpectTotalCount(kGeminiAutoBrowseSettingEnabledHistogram,
+                                    0);
+  service.Shutdown();
+}
+
 // Tests that `GetActuationPolicyChecker()` returns a live policy checker before
 // `Shutdown()` and resets it (invalidating weak pointers) on `Shutdown()`.
 TEST_F(GeminiServiceImplTest, ActuationPolicyCheckerResetsOnShutdown) {
