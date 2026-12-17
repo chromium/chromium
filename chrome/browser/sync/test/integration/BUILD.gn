@@ -342,7 +342,6 @@ source_set("sync_integration_tests_impl") {
     if (is_win) {
       deps += [
         "//chrome:other_version",
-        "//third_party/wtl",
         "//ui/resources",
       ]
     }
@@ -704,7 +703,6 @@ if (!is_android) {
       deps += [
         "//chrome:other_version",
         "//chrome/installer/util:strings",
-        "//third_party/wtl",
         "//ui/resources",
       ]
     }

@@ -380,7 +380,6 @@ static_library("common_lib") {
 
     public_deps += [
       "//components/web_distiller/core",  # Needed by chrome_content_client.cc.
-      "//third_party/wtl",
     ]
 
     libs = [ "wintrust.lib" ]

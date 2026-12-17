@@ -324,7 +324,6 @@ static_library("renderer") {
   }
 
   if (is_win) {
-    deps += [ "//third_party/wtl" ]
     sources += [
       "font_prewarmer.cc",
       "font_prewarmer.h",

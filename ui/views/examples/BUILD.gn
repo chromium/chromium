@@ -163,10 +163,6 @@ component("views_examples_lib") {
     "//ui/base/mojom:ui_base_types",
   ]
 
-  if (is_win) {
-    deps += [ "//third_party/wtl" ]
-  }
-
   if (use_aura) {
     deps += [ "//ui/aura" ]
   }

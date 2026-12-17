@@ -413,7 +413,6 @@ group("test_support") {
       "//chrome/chrome_elf:crash",
       "//chrome/install_static/test:test_support",
       "//components/crash/core/app",
-      "//third_party/wtl",
     ]
   }
 
@@ -4337,7 +4336,6 @@ if (!is_android) {
         "//chrome:other_version",
         "//chrome/installer/util:strings",
         "//third_party/webrtc_overrides:webrtc_component",
-        "//third_party/wtl",
         "//ui/resources",
       ]
     }

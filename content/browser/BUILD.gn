@@ -3081,7 +3081,6 @@ source_set("browser") {
       "//third_party/blink/public/common:font_unique_name_table_proto",
       "//third_party/iaccessible2",
       "//third_party/isimpledom",
-      "//third_party/wtl",
     ]
     libs += [
       "comctl32.lib",

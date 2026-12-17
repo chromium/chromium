@@ -484,7 +484,6 @@ if (is_win) {
       "//net:net_resources",
       "//sandbox/win:sandbox",
       "//third_party/cld_3/src/src:cld_3",
-      "//third_party/wtl",
       "//ui/views",
     ]
 

@@ -848,7 +848,6 @@ component("views") {
       "//components/stylus_handwriting/win",
       "//services/tracing/public/cpp",
       "//third_party/iaccessible2",
-      "//third_party/wtl",
     ]
   }
 
@@ -1482,7 +1481,6 @@ test("views_unittests") {
     public_deps = [
       "//build/win:default_exe_manifest",
       "//third_party/iaccessible2",
-      "//third_party/wtl",
     ]
 
     deps += [

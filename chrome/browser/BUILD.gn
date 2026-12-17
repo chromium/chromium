@@ -1804,7 +1804,6 @@ source_set("core") {
       "//third_party/crashpad/crashpad/client",
       "//third_party/iaccessible2",
       "//third_party/isimpledom",
-      "//third_party/wtl",
       "//ui/aura_extra",
       "//ui/base:fullscreen_win",
       "//ui/color:accent_color_observer",
@@ -3902,7 +3901,6 @@ source_set("browser") {
       "//chrome/browser/win:impl",
       "//chrome/browser/win:jumplist",
       "//components/app_launch_prefetch",
-      "//third_party/wtl",
     ]
   }
   if (is_linux || is_mac || is_chromeos) {
