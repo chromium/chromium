@@ -58,6 +58,10 @@ void PrintInfo(std::ostream& out) {
 status::Code ReadReferences(ConstBufferView image,
                             bool do_dump,
                             std::ostream& out) {
+  if (!IsImageSizeValid(image.size(), "image")) {
+    return status::kStatusInvalidOldImage;
+  }
+
   std::unique_ptr<Disassembler> disasm = MakeDisassemblerWithoutFallback(image);
   if (!disasm) {
     out << "Input file not recognized as executable." << std::endl;
@@ -104,8 +108,11 @@ status::Code DetectAll(ConstBufferView image,
                        const GenerateOptions& options,
                        std::ostream& out,
                        std::vector<ConstBufferView>* sub_image_list) {
-  DCHECK_NE(sub_image_list, nullptr);
+  CHECK_NE(sub_image_list, nullptr);
   sub_image_list->clear();
+  if (!IsImageSizeValid(image.size(), "image")) {
+    return status::kStatusInvalidOldImage;
+  }
 
   const size_t size = image.size();
   size_t last_out_pos = 0;
@@ -151,6 +158,13 @@ status::Code MatchAll(ConstBufferView old_image,
                       ConstBufferView new_image,
                       const GenerateOptions& options,
                       std::ostream& out) {
+  if (!IsImageSizeValid(old_image.size(), "old_image")) {
+    return status::kStatusInvalidOldImage;
+  }
+  if (!IsImageSizeValid(new_image.size(), "new_image")) {
+    return status::kStatusInvalidNewImage;
+  }
+
   std::unique_ptr<EnsembleMatcher> matcher;
   if (options.imposed_matches.empty()) {
     matcher =

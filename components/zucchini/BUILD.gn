@@ -139,6 +139,16 @@ static_library("zucchini_io") {
   }
 }
 
+source_set("zucchini_commands") {
+  public = [ "zucchini_commands.h" ]
+  sources = [ "zucchini_commands.cc" ]
+  public_deps = [
+    ":zucchini_lib",
+    "//base",
+  ]
+  deps = [ ":zucchini_io" ]
+}
+
 if (is_win && current_toolchain == default_toolchain) {
   # Redirect the default 'zucchini' target to the one built with the system
   # allocator.
@@ -172,13 +182,11 @@ if (!is_win || current_toolchain != default_toolchain) {
     sources = [
       "main_utils.cc",
       "main_utils.h",
-      "zucchini_commands.cc",
-      "zucchini_commands.h",
       "zucchini_main.cc",
     ]
 
     deps = [
-      ":zucchini_io",
+      ":zucchini_commands",
       ":zucchini_lib",
       "//base",
     ]
@@ -315,6 +323,7 @@ test("zucchini_unittests") {
     "test_utils.h",
     "typed_value_unittest.cc",
     "zucchini_apply_unittest.cc",
+    "zucchini_commands_unittest.cc",
     "zucchini_gen_unittest.cc",
     "zucchini_integration_unittest.cc",
     "zucchini_tools_unittest.cc",
@@ -322,6 +331,7 @@ test("zucchini_unittests") {
 
   deps = [
     ":buildflags",
+    ":zucchini_commands",
     ":zucchini_io",
     ":zucchini_lib",
     "//base",

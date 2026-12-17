@@ -20,22 +20,26 @@ namespace zucchini {
 // Prints Zucchini version and supported executable type versions.
 void PrintInfo(std::ostream& out);
 
-// Prints stats on references found in |image|. If |do_dump| is true, then
-// prints all references (locations and targets).
+// Prints stats on references found in `image`. If `do_dump` is true, prints all
+// references (locations and targets). Returns `status::kStatusInvalidOldImage`
+// if `image` exceeds `kOffsetBound` or is not recognized as an executable.
 status::Code ReadReferences(ConstBufferView image,
                             bool do_dump,
                             std::ostream& out);
 
-// Prints regions and types of all detected executables in |image|. Appends
-// detected subregions to |sub_image_list|. Uses |options| where
-// applicable.
+// Prints regions and types of all detected executables in `image`, clearing
+// `sub_image_list` (must be non-null) and appending detected subregions. Uses
+// `options` where applicable. Returns `status::kStatusInvalidOldImage` if
+// `image` exceeds `kOffsetBound`.
 status::Code DetectAll(ConstBufferView image,
                        const GenerateOptions& options,
                        std::ostream& out,
                        std::vector<ConstBufferView>* sub_image_list);
 
-// Prints all matched regions from |old_image| to |new_image|. Uses |options|
-// where applicable.
+// Prints all matched regions from `old_image` to `new_image` using `options`
+// where applicable. Returns `status::kStatusInvalidOldImage` or
+// `status::kStatusInvalidNewImage` if the respective image exceeds
+// `kOffsetBound`.
 status::Code MatchAll(ConstBufferView old_image,
                       ConstBufferView new_image,
                       const GenerateOptions& options,
