@@ -19,12 +19,14 @@ found in the LICENSE file.
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp" >
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/min_touch_target_size" >
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/extensions_menu_item_primary_action"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/min_touch_target_size"
             android:background="@drawable/extensions_menu_background_selector"
             android:clickable="true"
             android:focusable="true"
@@ -53,6 +55,8 @@ found in the LICENSE file.
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="8dp"
+                android:maxLines="1"
+                android:ellipsize="end"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toEndOf="@id/extensions_menu_item_icon"
                 app:layout_constraintTop_toTopOf="parent"
