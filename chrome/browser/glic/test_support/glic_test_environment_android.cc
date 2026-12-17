@@ -10,8 +10,11 @@
 #include "base/android/jni_string.h"
 #include "base/command_line.h"
 #include "base/test/test_support_android.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -76,6 +79,24 @@ class GlicTestEnvironmentAndroid {
   }
 
   void Destroy() {
+    // Explicitly shut down the warming pool to cancel any pending backfill
+    // warming and destroy any pre-warmed WebContents owned by the
+    // Profile-scoped pool. Android instrumentation tests verify LifetimeAssert
+    // after finishing Activities without tearing down the Profile, so a warmed
+    // WebContents left in the pool fails @AfterClass checks (matching
+    // GlicBrowserTestMixin::TearDownOnMainThread()).
+    if (g_browser_process && g_browser_process->profile_manager()) {
+      for (Profile* profile :
+           g_browser_process->profile_manager()->GetLoadedProfiles()) {
+        if (auto* service = GlicKeyedService::Get(profile)) {
+          static_cast<GlicInstanceCoordinatorImpl&>(
+              service->instance_coordinator())
+              .GetWebContentsWarmingPoolForTesting()
+              .Shutdown();
+        }
+      }
+    }
+
     // We intentionally leak the test environment and the embedded test server
     // here. Because this test class is annotated with @DoNotBatch, the test
     // runner terminates the process immediately after each test finishes, so
