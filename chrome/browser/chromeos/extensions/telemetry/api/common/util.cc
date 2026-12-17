@@ -6,8 +6,6 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/webui/shimless_rma/backend/external_app_dialog.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "components/security_state/content/content_utils.h"
@@ -51,7 +49,6 @@ content::WebContents* FindTelemetryExtensionOpenAndSecureAppUi(
     content::BrowserContext* context,
     const extensions::Extension* extension,
     bool focused_ui_required) {
-  Profile* profile = Profile::FromBrowserContext(context);
   const auto& pattern_set =
       extensions::ExternallyConnectableInfo::Get(extension)->matches;
 
@@ -70,9 +67,10 @@ content::WebContents* FindTelemetryExtensionOpenAndSecureAppUi(
   // 2. In a tab that is active.
   ash::BrowserDelegate* const last_active =
       ash::BrowserController::GetInstance()->GetLastUsedBrowser();
-  if (last_active && last_active->GetBrowser().GetProfile() == profile) {
+  if (last_active) {
     content::WebContents* const contents = last_active->GetActiveWebContents();
-    if (contents && IsWebContentsSecureAppUi(pattern_set, contents)) {
+    if (contents && contents->GetBrowserContext() == context &&
+        IsWebContentsSecureAppUi(pattern_set, contents)) {
       return contents;
     }
   }
@@ -84,12 +82,13 @@ content::WebContents* FindTelemetryExtensionOpenAndSecureAppUi(
   ash::BrowserController::GetInstance()->ForEachBrowser(
       ash::BrowserController::BrowserOrder::kAscendingActivationTime,
       [&](ash::BrowserDelegate& target_browser) {
-        if (target_browser.GetBrowser().GetProfile() != profile) {
-          return ash::BrowserController::kContinueIteration;
-        }
-
         for (tabs::TabInterface* const tab : target_browser.GetTabIterator()) {
           content::WebContents* const contents = tab->GetContents();
+          // All tabs of a browser share its BrowserContext, so a mismatch rules
+          // out the entire browser.
+          if (contents->GetBrowserContext() != context) {
+            return ash::BrowserController::kContinueIteration;
+          }
           if (IsWebContentsSecureAppUi(pattern_set, contents)) {
             found_contents = contents;
             return ash::BrowserController::kBreakIteration;

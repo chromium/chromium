@@ -23,7 +23,6 @@ source_set("common") {
     "//ash/constants",
     "//base",
     "//chrome/browser/extensions",
-    "//chrome/browser/profiles:profile",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/experiences/extensions/common/telemetry",
     "//components/account_id",
@@ -31,7 +30,6 @@ source_set("common") {
     "//content/public/browser",
     "//extensions/browser",
     "//extensions/common",
-    "//third_party/abseil-cpp:absl",
   ]
 }
 
@@ -44,8 +42,6 @@ source_set("util") {
   deps = [
     "//ash/constants",
     "//ash/webui/shimless_rma/backend",
-    "//chrome/browser/profiles:profile",
-    "//chrome/browser/ui/browser_window",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/constants",
     "//components/security_state/content",
@@ -88,7 +84,6 @@ source_set("test_support") {
     "//net",
     "//net:test_support",
     "//testing/gtest",
-    "//third_party/abseil-cpp:absl",
   ]
 }
 

@@ -12,8 +12,6 @@ include_rules = [
   # b/332804822. Whenever possible, avoid adding new //chrome dependencies to
   # this list.
   "+chrome/browser/extensions/extension_management.h",
-  "+chrome/browser/profiles/profile.h",
-  "+chrome/browser/ui/browser_window/public/browser_window_interface.h",
   "+chrome/test",
   "+components/webapps/isolated_web_apps/scheme.h",
 ]
@@ -31,5 +29,9 @@ specific_include_rules = {
   ],
   "base_telemetry_extension_browser_test\\.h": [
     "+chrome/browser/extensions/extension_browsertest.h",
+  ],
+  "util_browsertest\\.cc": [
+    "+chrome/browser/profiles/profile.h",
+    "+chrome/browser/ui/browser_window/public/browser_window_interface.h",
   ],
 }
