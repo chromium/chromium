@@ -13,12 +13,10 @@
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/ash_color_id.h"
 #include "ash/style/pill_button.h"
-#include "ash/style/style_util.h"
 #include "ash/style/typography.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "chromeos/ash/components/phonehub/url_constants.h"
-#include "chromeos/constants/chromeos_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
@@ -81,14 +79,9 @@ class ConnectionErrorDialogDelegateView : public views::WidgetDelegateView {
     SetModalType(ui::mojom::ModalType::kWindow);
 
     SetPaintToLayer();
-    if (chromeos::features::IsSystemBlurEnabled()) {
-      layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
-      layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
-    }
-
-    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetRoundedCornerRadius(
         gfx::RoundedCornersF(kDialogRoundedCornerRadius));
+    layer()->SetIsFastRoundedCorner(true);
 
     SetBackground(views::CreateSolidBackground(
         static_cast<ui::ColorId>(cros_tokens::kCrosSysBaseElevated)));
