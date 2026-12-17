@@ -338,6 +338,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_position.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -13936,10 +13937,25 @@ void Element::UpdateTransitionPseudoElements(
     return;
   }
 
+  // Intervening UpdatePseudoElement() / UpdateTransitionPseudoElements() calls
+  // can trigger re-entrant work that ends the transition, so re-validate before
+  // continuing to sibling or child pseudo-elements.
+  auto ShouldStopUpdatingPseudos = [&]() {
+    return ViewTransitionUtils::GetTransition(*this) != transition ||
+           !transition->IsGeneratingPseudo(*transition_pseudo);
+  };
+
   switch (GetPseudoId()) {
     case kPseudoIdViewTransition: {
-      for (const AtomicString& name :
-           transition_pseudo->GetViewTransitionNames()) {
+      // Snapshot the names before iterating in case re-entrant work during
+      // UpdatePseudoElement() ends the transition and frees
+      // `view_transition_names_`.
+      const Vector<AtomicString> names(
+          transition_pseudo->GetViewTransitionNames());
+      for (const AtomicString& name : names) {
+        if (ShouldStopUpdatingPseudos()) {
+          break;
+        }
         bool had_group = !!GetPseudoElement(kPseudoIdViewTransitionGroup, name);
         const AtomicString& containing_group_name =
             transition_pseudo->GetContainingGroupName(name);
@@ -13962,8 +13978,12 @@ void Element::UpdateTransitionPseudoElements(
     }
 
     case kPseudoIdViewTransitionGroupChildren: {
-      for (const AtomicString& name :
-           transition_pseudo->GetViewTransitionNames()) {
+      const Vector<AtomicString> names(
+          transition_pseudo->GetViewTransitionNames());
+      for (const AtomicString& name : names) {
+        if (ShouldStopUpdatingPseudos()) {
+          break;
+        }
         if (transition_pseudo->GetContainingGroupName(name) ==
             transition_pseudo->view_transition_name()) {
           bool had_group =
@@ -13991,6 +14011,9 @@ void Element::UpdateTransitionPseudoElements(
       if (image_pair && !had_image_pair) {
         image_pair->UpdateTransitionPseudoElements(style_recalc_change,
                                                    style_recalc_context);
+      }
+      if (ShouldStopUpdatingPseudos()) {
+        break;
       }
       bool has_nested_groups = false;
       for (const AtomicString& name :
@@ -14022,6 +14045,9 @@ void Element::UpdateTransitionPseudoElements(
           transition_pseudo->view_transition_name();
       UpdatePseudoElement(kPseudoIdViewTransitionOld, style_recalc_change,
                           style_recalc_context, group_name);
+      if (ShouldStopUpdatingPseudos()) {
+        break;
+      }
       UpdatePseudoElement(kPseudoIdViewTransitionNew, style_recalc_change,
                           style_recalc_context, group_name);
       break;
