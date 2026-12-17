@@ -14,9 +14,12 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -40,10 +43,14 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/version_info/channel.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_constants.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/mock_network_change_notifier.h"
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
@@ -104,6 +111,9 @@ constexpr char kTestDomain1[] = "domain1.example.com";
 constexpr char kTestDomain2[] = "domain2.example.com";
 constexpr char kTestFailDomain[] = "fail.example.com";
 constexpr char kProxy1Origin[] = "https://proxy1.example.com:443";
+constexpr char kProxy1UpdatedOrigin[] =
+    "https://proxy1-updated.example.com:443";
+constexpr char kProxy2Origin[] = "https://proxy2.example.com:443";
 
 // A user agent with characters that must be escaped in the Basic auth username.
 constexpr char kUserAgent[] = "Mozilla/5.0 (iPhone; CPU) CriOS/1.0";
@@ -163,6 +173,34 @@ const char kValidPvdJson1Updated[] = R"({
     }
   ]
 })";
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Authenticated variant of `kValidPvdJson1Updated` for account-change flush
+// tests that verify authenticated endpoints are flushed while unauthenticated
+// endpoints are skipped.
+constexpr char kValidPvdJson1UpdatedWithAuth[] = R"({
+  "identifier": "domain1.example.com",
+  "proxies": [
+    {
+      "protocol": "https-connect",
+      "identity": "proxy1_updated",
+      "proxy": "https://proxy1-updated.example.com:443",
+      "google_chrome": {
+        "auth": {
+          "type": "profile_bearer_token",
+          "scope": "cloud_secure_gateway"
+        }
+      }
+    }
+  ],
+  "proxy-match": [
+    {
+      "proxies": ["proxy1_updated"],
+      "domains": ["*.example.com"]
+    }
+  ]
+})";
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 const char kValidPvdJson2[] = R"({
   "identifier": "domain2.example.com",
@@ -371,12 +409,106 @@ class EnterpriseProxyServiceTest : public testing::Test {
                 testing::UnorderedElementsAreArray(expected_origins));
     flushed_proxy_origin_batches_.clear();
   }
+
+  void ExpectDeferredFlushInProgress(
+      std::initializer_list<std::string_view> expected_urls,
+      size_t expected_pending_flushes = 1u) {
+    ExpectSingleFlushAndClear(expected_urls);
+    ASSERT_EQ(expected_pending_flushes, pending_flush_callbacks_.size());
+    EXPECT_TRUE(service_->IsRefreshInProgress());
+    EXPECT_TRUE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  }
+
   void CompleteNextDeferredFlush() {
     ASSERT_FALSE(pending_flush_callbacks_.empty());
     base::OnceClosure callback = std::move(pending_flush_callbacks_.front());
     pending_flush_callbacks_.erase(pending_flush_callbacks_.begin());
     std::move(callback).Run();
   }
+
+  void CompleteDeferredFlushAndExpectEmptyUnpaused(
+      MockDynamicRoutingOverlayObserver& overlay_observer) {
+    EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+        .WillOnce([&]() {
+          const net::ProxyConfig::DynamicRoutingConfig config =
+              service_->GetDynamicRoutingConfig();
+          EXPECT_FALSE(config.is_update_in_progress);
+          EXPECT_TRUE(config.routing_rules.empty());
+        });
+    defer_flush_completion_ = false;
+    CompleteNextDeferredFlush();
+    EXPECT_FALSE(service_->IsRefreshInProgress());
+    EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  }
+
+  void RecordOverlayTransitions(
+      MockDynamicRoutingOverlayObserver& overlay_observer,
+      std::vector<std::pair<bool, size_t>>& observed_states) {
+    EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+        .WillRepeatedly([&]() {
+          const net::ProxyConfig::DynamicRoutingConfig config =
+              service_->GetDynamicRoutingConfig();
+          observed_states.emplace_back(config.is_update_in_progress,
+                                       config.routing_rules.size());
+        });
+  }
+
+  void CompleteOAuthPvdRefresh(
+      std::string_view token,
+      std::initializer_list<std::pair<std::string_view, std::string_view>>
+          domain_responses) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return service_->IsRefreshInProgress(); }));
+    identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+        std::string(token), base::Time::Max());
+    SimulatePvdResponsesAndWait(domain_responses);
+  }
+
+  void SetUpActiveService(
+      const std::vector<std::string>& domain_ids,
+      std::initializer_list<std::pair<std::string_view, std::string_view>>
+          domain_responses,
+      bool use_oauth = true,
+      std::string_view token = "token_1") {
+    SetUpPrimaryAccount("user1@managed.com");
+    CreateService();
+    SetPolicyDomains(domain_ids, use_oauth);
+    if (use_oauth) {
+      CompleteOAuthPvdRefresh(token, domain_responses);
+    } else {
+      SimulatePvdResponsesAndWait(domain_responses);
+    }
+    EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  }
+
+  CoreAccountId GetPrimaryAccountId() {
+    return identity_test_env_.identity_manager()->GetPrimaryAccountId(
+        signin::ConsentLevel::kSignin);
+  }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  void RemovePrimaryAccountButKeepTokens() {
+    ASSERT_TRUE(identity_test_env_.identity_manager()
+                    ->GetPrimaryAccountMutator()
+                    ->RemovePrimaryAccountButKeepTokens(
+                        signin_metrics::ProfileSignout::kTest));
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  void RunPendingTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  void TriggerPersistentAuthError(const CoreAccountId& account_id) {
+    identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+        account_id, GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+                        GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                            CREDENTIALS_REJECTED_BY_SERVER));
+  }
+
   base::test::TaskEnvironment task_environment_;
   net::RecordingNetLogObserver net_log_observer_;
   std::unique_ptr<net::test::MockNetworkChangeNotifier>
@@ -1640,6 +1772,18 @@ class EnterpriseProxyServiceAuthChallengeTest
     test_url_loader_factory_.SimulateResponseForPendingRequest(
         GURL("https://" + std::string(pvd_id) + "/.well-known/pvd").spec(),
         std::string(json_response));
+  }
+
+  std::unique_ptr<AuthChallengeFuture> StartPendingAuthChallenge(
+      std::string_view destination_url) {
+    EnterpriseProxyService::ProxyAuthChallengeMatch match =
+        Classify(CreateProxyAuthChallengeInfo(), GURL(destination_url));
+    EXPECT_EQ(Decision::kNeedsCredentials, match.decision);
+    auto future = std::make_unique<AuthChallengeFuture>();
+    service_->FetchProxyAuthCredentials(std::move(match),
+                                        future->GetCallback());
+    EXPECT_FALSE(future->IsReady());
+    return future;
   }
 
   void ExpectDecisionHistogram(
@@ -2948,18 +3092,9 @@ TEST_F(EnterpriseProxyServiceTest,
 #if !BUILDFLAG(IS_CHROMEOS)
   // 1. Live sign-out clears active routes, evicts the persisted pref cache,
   // flushes active proxy state, and leaves zero routes on subsequent startup.
-  SetUpPrimaryAccount();
-  CreateService();
-  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/true);
-
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
-  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
-      "token_user_1", base::Time::Max());
-  SimulatePvdResponsesAndWait({{kTestDomain1, kValidPvdJson1}});
+  SetUpActiveService({kTestDomain1}, {{kTestDomain1, kValidPvdJson1}});
   EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
   EXPECT_EQ(1u, pref_service_.GetDict(kProvisioningDomainProxyConfigs).size());
-  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
 
   identity_test_env_.ClearPrimaryAccount();
 
@@ -3028,6 +3163,269 @@ TEST_F(EnterpriseProxyServiceTest,
   EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       SignOutCancelsInFlightProxyAuthRequestAndFlushes) {
+  // 1. Sign-out while `signin::AccessTokenFetcher` is pending resolves with
+  // `kSignInRequired` (`no_primary_account`) and flushes active proxy state.
+  flushed_proxy_origin_batches_.clear();
+  std::unique_ptr<AuthChallengeFuture> future1 =
+      StartPendingAuthChallenge("https://foo.example.com/test");
+  ASSERT_TRUE(identity_test_env_.IsAccessTokenRequestPending());
+  identity_test_env_.ClearPrimaryAccount();
+
+  ASSERT_TRUE(future1->IsReady());
+  EXPECT_EQ(Outcome::kSignInRequired, future1->Get<0>());
+  EXPECT_FALSE(future1->Get<1>().has_value());
+  ExpectSingleFlushAndClear({kProxy1Origin});
+
+  // 2. Removing the primary account while keeping tokens (so
+  // `AccountManagedStatusFinder` stays pending rather than observing a token
+  // removal) cancels the finder via `TakePendingTokenFetchCallbacks()`
+  // (`canceled` -> `kFailure`) and flushes active proxy state.
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1);
+  identity_test_env_.MakePrimaryAccountAvailable("user2@custom-domain.com",
+                                                 signin::ConsentLevel::kSignin);
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1);
+  flushed_proxy_origin_batches_.clear();
+
+  std::unique_ptr<AuthChallengeFuture> future2 =
+      StartPendingAuthChallenge("https://foo.example.com/test2");
+  RemovePrimaryAccountButKeepTokens();
+
+  ASSERT_TRUE(future2->IsReady());
+  EXPECT_EQ(Outcome::kFailure, future2->Get<0>());
+  EXPECT_FALSE(future2->Get<1>().has_value());
+
+  std::vector<net::NetLogEntry> resolved_entries =
+      net_log_observer_.GetEntriesWithType(
+          net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
+  ASSERT_EQ(2u, resolved_entries.size());
+  EXPECT_EQ("no_primary_account",
+            *resolved_entries[0].params.FindStr("failure_reason"));
+  EXPECT_EQ("canceled", *resolved_entries[1].params.FindStr("failure_reason"));
+  ExpectSingleFlushAndClear({kProxy1Origin});
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(EnterpriseProxyServiceTest,
+       TokenUpdatesRefreshWithoutFlushingProxyState) {
+  SetUpActiveService({kTestDomain1}, {{kTestDomain1, kValidPvdJson1}});
+  const CoreAccountId primary_id = GetPrimaryAccountId();
+
+  // Routine refresh-token updates and `OnRefreshTokensLoaded` refresh PvD
+  // without flushing active proxy connections.
+  identity_test_env_.SetRefreshTokenForAccount(primary_id);
+  CompleteOAuthPvdRefresh("token_2", {{kTestDomain1, kValidPvdJson1}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  auth_service_->OnRefreshTokensLoaded();
+  CompleteOAuthPvdRefresh("token_3", {{kTestDomain1, kValidPvdJson1}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       PersistentAuthErrorFlushesProxyStateAndRecoveryRefreshesWithoutFlush) {
+  SetUpActiveService({kTestDomain1}, {{kTestDomain1, kValidPvdJson1}});
+  const CoreAccountId primary_id = GetPrimaryAccountId();
+
+  // Entering a persistent auth error pauses traffic and flushes active proxy
+  // endpoints upfront before refreshing into `kFailedBlocked`.
+  defer_flush_completion_ = true;
+  TriggerPersistentAuthError(primary_id);
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  // Recovering from the persistent auth error refreshes PvD without flushing.
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_id, GoogleServiceAuthError::AuthErrorNone());
+  CompleteOAuthPvdRefresh("token_2", {{kTestDomain1, kValidPvdJson1}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(EnterpriseProxyServiceTest,
+       PrimaryAccountChangeKeepsPauseDuringFlushAndGatesConcurrentEvents) {
+  SetUpActiveService({kTestDomain1}, {{kTestDomain1, kValidPvdJson1}});
+
+  // 1. Sign-out mid-refresh cancels the in-flight HTTP fetch, keeps network
+  // traffic paused across the deferred flush without an intermediate unpause,
+  // and gates concurrent token, network, manual, and policy events until
+  // `CloseAllConnections()` completes.
+  service_->ForceRefreshAllConfigs();
+  ASSERT_TRUE(service_->IsRefreshInProgress());
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "token_in_flight", base::Time::Max());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+
+  defer_flush_completion_ = true;
+  identity_test_env_.ClearPrimaryAccount();
+
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+
+  auth_service_->OnRefreshTokensLoaded();
+  net::NetworkChangeNotifier::NotifyObserversOfNetworkChangeForTests(
+      net::NetworkChangeNotifier::CONNECTION_WIFI);
+  service_->ForceRefreshAllConfigs();
+  SetPolicyDomains({kTestDomain1, kTestDomain2}, /*use_oauth=*/false);
+  RunPendingTasks();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  // Completing the flush applies the deferred policy update cleanly without a
+  // redundant second flush.
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+      .Times(testing::AtLeast(1));
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, kValidPvdJson1}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  // 2. Multi-domain mid-refresh primary-account sign-in flushes the union of
+  // previously committed authenticated endpoints (`kProxy1Origin`) and newly
+  // fetched live authenticated endpoints (`kProxy1UpdatedOrigin`), while
+  // skipping unauthenticated endpoints (`kProxy2Origin`) and keeping traffic
+  // paused while cancelling the remaining in-flight fetch.
+  service_->ForceRefreshAllConfigs();
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1UpdatedWithAuth);
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+  defer_flush_completion_ = true;
+  identity_test_env_.MakePrimaryAccountAvailable("user2@managed.com",
+                                                 signin::ConsentLevel::kSignin);
+  ExpectDeferredFlushInProgress({kProxy1Origin, kProxy1UpdatedOrigin});
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged())
+      .Times(testing::AtLeast(1));
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, kValidPvdJson1}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       SignOutMidTokenFetchKeepsPauseAndFlushesOnce) {
+  // Sign in as an account with unknown managed status and seed a cached config
+  // so startup restores an active route while blocking inside
+  // `AccountManagedStatusFinder` (canceled via
+  // `TakePendingTokenFetchCallbacks()` rather than token removal).
+  identity_test_env_.MakePrimaryAccountAvailable("user@custom-domain.com",
+                                                 signin::ConsentLevel::kSignin);
+  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/true);
+  SeedCachedConfigForDomain(kTestDomain1, kValidPvdJson1, /*use_oauth=*/true);
+  CreateService();
+  RunPendingTasks();
+  ASSERT_TRUE(service_->IsRefreshInProgress());
+  ASSERT_EQ(1u, auth_service_->GetPendingTokenFetchCountForTesting());
+
+  // Removing the primary account while keeping tokens must NOT prematurely
+  // unpause traffic or dispatch a duplicate flush before the upfront account
+  // flush completes.
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+
+  defer_flush_completion_ = true;
+  RemovePrimaryAccountButKeepTokens();
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  CompleteDeferredFlushAndExpectEmptyUnpaused(overlay_observer);
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       PrimaryAccountChangeSupersedingPostRefreshFlushUnpausesOnEmptyPolicy) {
+  SetUpActiveService({kTestDomain1}, {{kTestDomain1, kValidPvdJson1}},
+                     /*use_oauth=*/false);
+
+  // Trigger a deferred post-refresh flush so `active_flush_reason_`
+  // (`FlushReason::kPostRefresh`) holds the active network pause.
+  defer_flush_completion_ = true;
+  service_->ForceRefreshAllConfigs();
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1UpdatedWithAuth);
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+
+  // A primary-account change supersedes the post-refresh flush without
+  // unpausing traffic, then an empty policy update arrives mid-account-flush.
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+  EXPECT_CALL(overlay_observer, OnDynamicRoutingOverlayChanged()).Times(0);
+  identity_test_env_.ClearPrimaryAccount();
+  ExpectDeferredFlushInProgress({kProxy1UpdatedOrigin},
+                                /*expected_pending_flushes=*/2u);
+
+  SetPolicyDomains({});
+  // Completing the invalidated post-refresh flush callback is a no-op.
+  CompleteNextDeferredFlush();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  testing::Mock::VerifyAndClearExpectations(&overlay_observer);
+
+  // Completing the account flush applies the empty policy and notifies overlay
+  // observers that the network pause ended.
+  CompleteDeferredFlushAndExpectEmptyUnpaused(overlay_observer);
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       SignOutMidUncachedStartupFlushesAlreadyFetchedEndpoints) {
+  SetUpPrimaryAccount("user1@managed.com");
+  CreateService();
+  SetPolicyDomains({kTestDomain1, kTestDomain2}, /*use_oauth=*/false);
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1);
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+
+  identity_test_env_.ClearPrimaryAccount();
+  ExpectSingleFlushAndClear({kProxy1Origin});
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       AccountChangeSkipsFlushForUnauthenticatedProxies) {
+  static constexpr char kValidPvdJsonAuthNone[] = R"({
+    "identifier": "domain1.example.com",
+    "proxies": [{
+      "protocol": "https-connect",
+      "identity": "proxy1",
+      "proxy": "https://proxy1.example.com:443",
+      "google_chrome": {
+        "auth": {
+          "type": "none"
+        }
+      }
+    }],
+    "proxy-match": [{"proxies": ["proxy1"], "domains": ["*.example.com"]}]
+  })";
+
+  SetUpActiveService(
+      {kTestDomain1, kTestDomain2},
+      {{kTestDomain1, kValidPvdJsonAuthNone}, {kTestDomain2, kValidPvdJson2}},
+      /*use_oauth=*/false);
+
+  // When no active proxy chain uses OAuth (`AuthType::kProfileBearerToken`)
+  // authentication—including both omitted `auth` blocks and explicit `"type":
+  // "none"`—primary-account sign-out refreshes without issuing an upfront
+  // `CloseAllConnections()` flush.
+  identity_test_env_.ClearPrimaryAccount();
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, kValidPvdJsonAuthNone}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 TEST_F(EnterpriseProxyServiceTest,
        EndpointRemovalsAndConfigChangesFlushOnlyAffectedProxies) {
   CreateService();
@@ -3057,7 +3455,6 @@ TEST_F(EnterpriseProxyServiceTest,
 
   // 3. Replacing endpoints on BOTH domains in one refresh batches them into a
   // single flush after both complete.
-  static constexpr char kProxy2Origin[] = "https://proxy2.example.com:443";
   service_->ForceRefreshAllConfigs();
   ASSERT_EQ(2, test_url_loader_factory_.NumPending());
   SimulatePvdResponse(kTestDomain1, kValidPvdJson1Updated);
@@ -3066,8 +3463,6 @@ TEST_F(EnterpriseProxyServiceTest,
   ExpectSingleFlushAndClear({kProxy1Origin, kProxy2Origin});
 
   // 4. Clearing policy flushes both remaining active proxy endpoints.
-  static constexpr char kProxy1UpdatedOrigin[] =
-      "https://proxy1-updated.example.com:443";
   SetPolicyDomains({});
   ExpectSingleFlushAndClear({kProxy1UpdatedOrigin, kProxy1Origin});
 
@@ -3211,7 +3606,6 @@ TEST_F(EnterpriseProxyServiceTest,
   testing::Mock::VerifyAndClearExpectations(&observer);
 
   defer_flush_completion_ = false;
-  static constexpr char kProxy2Origin[] = "https://proxy2.example.com:443";
   EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).WillOnce([&]() {
     EXPECT_FALSE(service_->GetDynamicRoutingConfig().is_update_in_progress);
     EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
@@ -3249,6 +3643,88 @@ TEST_F(EnterpriseProxyServiceTest,
   SetPolicyDomains({});
   ExpectSingleFlushAndClear({kProxy1Origin});
 }
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(EnterpriseProxyServiceTest,
+       MultiDomainOAuthSignOutFlushesOnceWithoutPrematureUnpause) {
+  SetUpActiveService(
+      {kTestDomain1, kTestDomain2},
+      {{kTestDomain1, kValidPvdJson1}, {kTestDomain2, kValidPvdJson2}});
+  ASSERT_EQ(2u, service_->GetDynamicRoutingConfig().routing_rules.size());
+
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+  std::vector<std::pair<bool, size_t>> observed_states;
+  RecordOverlayTransitions(overlay_observer, observed_states);
+
+  base::HistogramTester histogram_tester;
+  defer_flush_completion_ = true;
+  identity_test_env_.ClearPrimaryAccount();
+
+  // Upfront flush covers only authenticated proxy chains (`kProxy1Origin`;
+  // `kProxy2Origin` is unauthenticated) while traffic stays paused.
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+
+  // Completing the upfront flush kicks off both OAuth managers, which both fail
+  // synchronously into `kFailedBlocked`. Traffic must unpause exactly once
+  // after BOTH domains clear their routes, with zero duplicate flushes.
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.SecureGateway.NetworkPause.Duration", 1);
+  EXPECT_THAT(observed_states, testing::ElementsAre(std::make_pair(true, 2u),
+                                                    std::make_pair(false, 0u)));
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       MixedOAuthAndNonOAuthSignOutKeepsPauseUntilNonOAuthCompletes) {
+  SetUpPrimaryAccount("user1@managed.com");
+  CreateService();
+
+  base::ListValue policy_domains;
+  policy_domains.Append(
+      CreateDomainPolicyEntry(kTestDomain1, /*use_oauth=*/true));
+  policy_domains.Append(
+      CreateDomainPolicyEntry(kTestDomain2, /*use_oauth=*/false));
+  pref_service_.SetList(kProxyProvisioningDomains, std::move(policy_domains));
+  CompleteOAuthPvdRefresh("token_1", {{kTestDomain1, kValidPvdJson1},
+                                      {kTestDomain2, kValidPvdJson2}});
+  ASSERT_EQ(2u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  MockDynamicRoutingOverlayObserver overlay_observer(service_.get());
+  std::vector<std::pair<bool, size_t>> observed_states;
+  RecordOverlayTransitions(overlay_observer, observed_states);
+
+  base::HistogramTester histogram_tester;
+  defer_flush_completion_ = true;
+  identity_test_env_.ClearPrimaryAccount();
+  ExpectDeferredFlushInProgress({kProxy1Origin});
+
+  // Completing the upfront flush fails `kTestDomain1` (OAuth) synchronously
+  // while starting the async HTTP fetch for `kTestDomain2` (non-OAuth).
+  // Traffic must remain continuously paused without an intermediate unpause.
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.SecureGateway.NetworkPause.Duration", 0);
+
+  SimulatePvdResponsesAndWait({{kTestDomain2, kValidPvdJson2}});
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.SecureGateway.NetworkPause.Duration", 1);
+  EXPECT_THAT(observed_states, testing::ElementsAre(std::make_pair(true, 2u),
+                                                    std::make_pair(false, 1u)));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace enterprise_net

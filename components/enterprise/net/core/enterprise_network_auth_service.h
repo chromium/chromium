@@ -8,6 +8,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/containers/id_map.h"
 #include "base/functional/callback.h"
@@ -79,11 +81,23 @@ using AccessTokenResult = base::expected<std::string, TokenFetchError>;
 class EnterpriseNetworkAuthService : public KeyedService,
                                      public signin::IdentityManager::Observer {
  public:
+  enum class AccountStateChangeReason {
+    // The `kSignin` primary account itself was set, switched, or cleared.
+    kPrimaryAccountChanged,
+    // The `kSignin` primary account's refresh token entered a persistent auth
+    // error state (e.g., Desktop sign-in pause or server-side revocation).
+    kCredentialsInvalidated,
+    // Refresh tokens were loaded/updated, a persistent token error recovered,
+    // or extended account metadata updated without changing the primary
+    // account or invalidating credentials.
+    kCredentialsOrMetadataUpdated,
+  };
+
   class Observer : public base::CheckedObserver {
    public:
-    // Called when the sign-in/primary account or its refresh token state
-    // changes.
-    virtual void OnAccountStateChanged() = 0;
+    // Called when the sign-in/primary account or its refresh token/metadata
+    // state changes.
+    virtual void OnAccountStateChanged(AccountStateChangeReason reason) = 0;
   };
 
   using AccessTokenCallback =
@@ -200,6 +214,14 @@ class EnterpriseNetworkAuthService : public KeyedService,
   EnterpriseNetworkAuthService();
 
  private:
+  using PendingTokenFetchCallbacks =
+      std::vector<std::pair<AccessTokenCallback, base::TimeTicks>>;
+
+  // Detaches and destroys all in-flight status checks and token fetchers and
+  // returns their callbacks so callers can invoke them after observer state
+  // transitions complete.
+  PendingTokenFetchCallbacks TakePendingTokenFetchCallbacks();
+
   void StartAccessTokenFetch(signin::OAuthConsumerId consumer_id,
                              AccessTokenCallback callback,
                              base::TimeTicks start_time);
@@ -212,12 +234,20 @@ class EnterpriseNetworkAuthService : public KeyedService,
 
   void OnAccessTokenFetchTimeout(int fetch_id);
 
+  bool HasPrimaryAccountPersistentError() const;
+
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<PrefService> pref_service_;
   const raw_ptr<enterprise::ProfileIdService> profile_id_service_;
   const version_info::Channel channel_;
   GetURLLoaderFactoryCallback url_loader_factory_callback_;
   const bool is_isolated_mode_ = false;
+
+  // Tracks whether the current primary account is already known to be in a
+  // persistent refresh-token error state so `kCredentialsInvalidated` is
+  // edge-triggered and does not fire on cold-start DB loads or repeated token
+  // announcements.
+  bool primary_account_in_persistent_error_ = false;
 
   // Set when an account managed-status check timed out transiently so
   // `OnExtendedAccountInfoUpdated()` can trigger a single immediate refresh

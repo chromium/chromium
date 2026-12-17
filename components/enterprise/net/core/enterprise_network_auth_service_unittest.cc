@@ -18,15 +18,18 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/features.h"
 #include "components/enterprise/net/core/scoped_extra_allowed_domains_for_testing.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/version_info/channel.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -153,6 +156,21 @@ class EnterpriseNetworkAuthServiceTest : public testing::Test {
                                               *expected_latency, 1);
       histogram_tester.ExpectTotalCount(kTestSuccessLatencyHistogram, 0);
     }
+  }
+
+  void SetPersistentAuthError(
+      const CoreAccountId& account_id,
+      GoogleServiceAuthError::InvalidGaiaCredentialsReason reason =
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER) {
+    identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+        account_id,
+        GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(reason));
+  }
+
+  void ClearPersistentAuthError(const CoreAccountId& account_id) {
+    identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+        account_id, GoogleServiceAuthError::AuthErrorNone());
   }
 
   base::test::TaskEnvironment task_environment_{
@@ -829,49 +847,213 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   EXPECT_EQ("true", *isolated_val);
 }
 
+using AccountStateChangeReason =
+    EnterpriseNetworkAuthService::AccountStateChangeReason;
+
 class MockNetworkAuthObserver : public EnterpriseNetworkAuthService::Observer {
  public:
-  MOCK_METHOD(void, OnAccountStateChanged, (), (override));
+  explicit MockNetworkAuthObserver(
+      EnterpriseNetworkAuthService* service = nullptr) {
+    if (service) {
+      observation_.Observe(service);
+    }
+  }
+  ~MockNetworkAuthObserver() override = default;
+
+  void StopObserving() { observation_.Reset(); }
+
+  MOCK_METHOD(void,
+              OnAccountStateChanged,
+              (AccountStateChangeReason reason),
+              (override));
+
+ private:
+  base::ScopedObservation<EnterpriseNetworkAuthService,
+                          EnterpriseNetworkAuthService::Observer>
+      observation_{this};
 };
 
 TEST_F(EnterpriseNetworkAuthServiceTest, ObserverNotifiedOnAccountChanges) {
-  EnterpriseNetworkAuthService auth_service(
-      identity_test_env_.identity_manager(), &pref_service_,
-      &profile_id_service_, version_info::Channel::UNKNOWN);
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
 
-  MockNetworkAuthObserver observer;
-  auth_service.AddObserver(&observer);
-
-  // Primary account set and refresh token issued.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(testing::AtLeast(1));
+  // Primary account set notifies with `kPrimaryAccountChanged`, and the
+  // accompanying refresh token update notifies with
+  // `kCredentialsOrMetadataUpdated`.
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kPrimaryAccountChanged));
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated))
+      .Times(testing::AnyNumber());
   AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
       "user@managed.com", signin::ConsentLevel::kSignin);
   testing::Mock::VerifyAndClearExpectations(&observer);
 
-  // Set persistent auth error on primary account.
-  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
-      account_info.GetAccountId(),
-      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
-              CREDENTIALS_REJECTED_BY_SERVER));
-
-  // Error state resolved for primary account should notify.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(1);
-  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
-      account_info.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+  // Entering a persistent auth error on the primary account notifies with
+  // `kCredentialsInvalidated`.
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kCredentialsInvalidated));
+  SetPersistentAuthError(account_info.GetAccountId());
   testing::Mock::VerifyAndClearExpectations(&observer);
 
-  // Secondary account actions should NOT notify.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
-  AccountInfo secondary_account =
-      identity_test_env_.MakeAccountAvailable("other@managed.com");
+  // Error state resolved for primary account notifies with
+  // `kCredentialsOrMetadataUpdated`.
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated));
+  ClearPersistentAuthError(account_info.GetAccountId());
   testing::Mock::VerifyAndClearExpectations(&observer);
 
-  auth_service.RemoveObserver(&observer);
-
-  // After removing observer, subsequent token updates should NOT notify.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
+  // Routine refresh token update notifies only with
+  // `kCredentialsOrMetadataUpdated` (enforced by `StrictMock`).
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated))
+      .Times(testing::AtLeast(1));
   identity_test_env_.SetRefreshTokenForAccount(account_info.GetAccountId());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Setting an invalid refresh token (e.g. Desktop DICE sign-in pause) emits
+  // only `kCredentialsInvalidated` without a spurious
+  // `kCredentialsOrMetadataUpdated`.
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kCredentialsInvalidated));
+  identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Secondary account actions must NOT notify (enforced by `StrictMock`).
+  identity_test_env_.MakeAccountAvailable("other@managed.com");
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Clearing the primary account notifies with `kPrimaryAccountChanged`.
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kPrimaryAccountChanged));
+  identity_test_env_.ClearPrimaryAccount();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  // After removing observer, events that normally notify observers must NOT
+  // notify (enforced by `StrictMock`).
+  observer.StopObserving();
+  auth_service->OnRefreshTokensLoaded();
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       PrimaryAccountChangeNotifiesObserversBeforeCancelingFetches) {
+  identity_test_env_.MakePrimaryAccountAvailable("user1@custom-domain.com",
+                                                 signin::ConsentLevel::kSignin);
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+
+  base::test::TestFuture<AccessTokenResult> old_future;
+  StartPendingManagedStatusFetch(*auth_service, old_future);
+
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kPrimaryAccountChanged))
+      .WillOnce([&](AccountStateChangeReason) {
+        // Old pending fetchers are already detached, while their cancellation
+        // callbacks have not fired yet.
+        EXPECT_EQ(0u, auth_service->GetPendingTokenFetchCountForTesting());
+        EXPECT_FALSE(old_future.IsReady());
+      });
+
+  ASSERT_TRUE(identity_test_env_.identity_manager()
+                  ->GetPrimaryAccountMutator()
+                  ->RemovePrimaryAccountButKeepTokens(
+                      signin_metrics::ProfileSignout::kTest));
+
+  ASSERT_TRUE(old_future.IsReady());
+  EXPECT_EQ(base::unexpected(TokenFetchError::kCanceled), old_future.Get());
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       ColdStartInvalidTokenDoesNotEmitCredentialsInvalidated) {
+  AccountInfo account_info = identity_test_env_.MakePrimaryAccountAvailable(
+      "user@managed.com", signin::ConsentLevel::kSignin);
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
+
+  // Updating the refresh token error before `OnRefreshTokensLoaded()` fires
+  // (as occurs when loading an already-invalid persisted token from disk during
+  // startup) must NOT emit `kCredentialsInvalidated` (which would trigger
+  // `CloseAllConnections()` during startup). Only `OnRefreshTokensLoaded()`
+  // should notify with `kCredentialsOrMetadataUpdated`.
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated));
+  SetPersistentAuthError(account_info.GetAccountId());
+  identity_test_env_.ReloadAccountsFromDisk();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Re-announcing a distinct persistent error while latched reaches
+  // `OnErrorStateOfRefreshTokenUpdatedForAccount()` (bypassing
+  // `ProfileOAuth2TokenServiceDelegate::UpdateAuthError()`'s equality check)
+  // and must be suppressed by `primary_account_in_persistent_error_` (enforced
+  // by `StrictMock`).
+  SetPersistentAuthError(account_info.GetAccountId(),
+                         GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                             CREDENTIALS_REJECTED_BY_CLIENT);
+
+  // Constructing a service after tokens have already loaded with a persistent
+  // error must also start latched and suppress duplicate invalidation events.
+  {
+    std::unique_ptr<EnterpriseNetworkAuthService> late_auth_service =
+        CreateAuthService();
+    testing::StrictMock<MockNetworkAuthObserver> late_observer(
+        late_auth_service.get());
+    SetPersistentAuthError(account_info.GetAccountId());
+  }
+
+  // Recovering clears the latched error state so a subsequent live
+  // invalidation emits `kCredentialsInvalidated` once.
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated));
+  ClearPersistentAuthError(account_info.GetAccountId());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  EXPECT_CALL(observer, OnAccountStateChanged(
+                            AccountStateChangeReason::kCredentialsInvalidated));
+  SetPersistentAuthError(account_info.GetAccountId());
+}
+
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       SyncConsentOnlyPrimaryAccountChangeDoesNotCancelOrNotify) {
+  identity_test_env_.MakePrimaryAccountAvailable("user@custom-domain.com",
+                                                 signin::ConsentLevel::kSignin);
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+
+  base::test::TestFuture<AccessTokenResult> pending_future;
+  StartPendingManagedStatusFetch(*auth_service, pending_future);
+  ASSERT_EQ(1u, auth_service->GetPendingTokenFetchCountForTesting());
+
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
+
+  // Simulate a `kSync`-only consent change (`kSignin` event type is `kNone`).
+  CoreAccountInfo primary_account =
+      identity_test_env_.identity_manager()->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin);
+  signin::PrimaryAccountChangeEvent sync_only_event(
+      signin::PrimaryAccountChangeEvent::State(primary_account,
+                                               signin::ConsentLevel::kSignin),
+      signin::PrimaryAccountChangeEvent::State(primary_account,
+                                               signin::ConsentLevel::kSync),
+      signin_metrics::AccessPoint::kStartPage);
+  ASSERT_EQ(sync_only_event.GetEventTypeFor(signin::ConsentLevel::kSignin),
+            signin::PrimaryAccountChangeEvent::Type::kNone);
+  auth_service->OnPrimaryAccountChanged(sync_only_event);
+
+  EXPECT_EQ(1u, auth_service->GetPendingTokenFetchCountForTesting());
+  EXPECT_FALSE(pending_future.IsReady());
 }
 
 TEST_F(
@@ -881,16 +1063,12 @@ TEST_F(
       "user@custom-domain.com", signin::ConsentLevel::kSignin);
   std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
       CreateAuthService();
-
-  MockNetworkAuthObserver observer;
-  auth_service->AddObserver(&observer);
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
 
   // Unrelated extended account info updates without a prior timeout must NOT
   // notify observers.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
   identity_test_env_.UpdateAccountInfoForAccount(
       AccountInfo::Builder(account_info).SetFullName("Initial Name").Build());
-  testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Trigger a managed-status timeout.
   base::HistogramTester histogram_tester;
@@ -901,15 +1079,15 @@ TEST_F(
                             TokenFetchError::kTransientError);
 
   // Metadata-only updates that leave managed status unknown must NOT notify.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
   identity_test_env_.UpdateAccountInfoForAccount(
       AccountInfo::Builder(account_info)
           .SetFullName("Still Unknown Managed Status")
           .Build());
-  testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Populating hosted domain after timeout triggers a single recovery refresh.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(1);
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated));
   identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
       account_info.GetAccountId(), account_info.GetEmail(),
       account_info.GetGaiaId(), "custom-domain.com", "Full Name", "Given Name",
@@ -917,7 +1095,6 @@ TEST_F(
   testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Subsequent extended account info updates must NOT fire again.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
   AccountInfo populated_info =
       identity_test_env_.identity_manager()->FindExtendedAccountInfoByAccountId(
           account_info.GetAccountId());
@@ -925,9 +1102,6 @@ TEST_F(
       AccountInfo::Builder(populated_info)
           .SetFullName("Updated Avatar Or Name")
           .Build());
-  testing::Mock::VerifyAndClearExpectations(&observer);
-
-  auth_service->RemoveObserver(&observer);
 }
 
 TEST_F(EnterpriseNetworkAuthServiceTest,
@@ -936,8 +1110,7 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
       "user@custom-domain.com", signin::ConsentLevel::kSignin);
   std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
       CreateAuthService();
-  MockNetworkAuthObserver observer;
-  auth_service->AddObserver(&observer);
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
 
   // Trigger a managed-status timeout so `managed_status_timed_out_account_id_`
   // is armed.
@@ -955,12 +1128,10 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   base::test::TestFuture<AccessTokenResult> retry_future;
   StartPendingManagedStatusFetch(*auth_service, retry_future);
 
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
   identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
       account_info.GetAccountId(), account_info.GetEmail(),
       account_info.GetGaiaId(), "custom-domain.com", "Full Name", "Given Name",
       "en-US", "picture_url");
-  testing::Mock::VerifyAndClearExpectations(&observer);
 
   identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       kTestOAuthToken, base::Time::Max());
@@ -969,8 +1140,6 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   EXPECT_EQ(kTestOAuthToken, retry_result.value());
   retry_histograms.ExpectUniqueSample(kTestHistogramName, kNoErrorForMetrics,
                                       1);
-
-  auth_service->RemoveObserver(&observer);
 }
 
 TEST_F(EnterpriseNetworkAuthServiceTest,
@@ -980,8 +1149,7 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
   identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
   std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
       CreateAuthService();
-  MockNetworkAuthObserver observer;
-  auth_service->AddObserver(&observer);
+  testing::StrictMock<MockNetworkAuthObserver> observer(auth_service.get());
 
   base::HistogramTester timeout_histograms;
   base::test::TestFuture<AccessTokenResult> future;
@@ -992,20 +1160,17 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
 
   // Updating extended account info before refresh tokens finish loading must
   // NOT trigger a premature observer refresh.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(0);
   identity_test_env_.SimulateSuccessfulFetchOfAccountInfo(
       account_info.GetAccountId(), account_info.GetEmail(),
       account_info.GetGaiaId(), "custom-domain.com", "Full Name", "Given Name",
       "en-US", "picture_url");
-  testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Once refresh tokens finish loading, `OnRefreshTokensLoaded()` notifies
   // observers to retry.
-  EXPECT_CALL(observer, OnAccountStateChanged()).Times(1);
+  EXPECT_CALL(observer,
+              OnAccountStateChanged(
+                  AccountStateChangeReason::kCredentialsOrMetadataUpdated));
   identity_test_env_.ReloadAccountsFromDisk();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-
-  auth_service->RemoveObserver(&observer);
 }
 
 // Verifies that ScopedExtraAllowedDomainsForTesting dynamically adds test

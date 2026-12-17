@@ -12,12 +12,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -232,6 +234,13 @@ EnterpriseProxyService::CredentialFetchOutcome TokenFetchErrorToOutcome(
              : EnterpriseProxyService::CredentialFetchOutcome::kFailure;
 }
 
+bool ShouldFlushProxyStateForAccountChange(
+    EnterpriseNetworkAuthService::AccountStateChangeReason reason) {
+  using Reason = EnterpriseNetworkAuthService::AccountStateChangeReason;
+  return reason == Reason::kPrimaryAccountChanged ||
+         reason == Reason::kCredentialsInvalidated;
+}
+
 }  // namespace
 
 EnterpriseProxyService::ProxyAuthChallengeMatch::ProxyAuthChallengeMatch() =
@@ -382,7 +391,8 @@ EnterpriseProxyService::GetProvisioningDomainConfigs() const {
 }
 
 bool EnterpriseProxyService::IsRefreshInProgress() const {
-  return !refreshing_managers_.empty() || is_post_refresh_flush_in_progress_;
+  return !refreshing_managers_.empty() || active_flush_reason_.has_value() ||
+         is_batch_refresh_starting_;
 }
 
 bool EnterpriseProxyService::HasDomainsPendingInitialRules() const {
@@ -619,11 +629,8 @@ void EnterpriseProxyService::Shutdown() {
   // No pending request can be resolved after this point, so drop any
   // outstanding token-fetch or flush callbacks rather than letting them run
   // against a shut-down service.
-  post_refresh_flush_weak_factory_.InvalidateWeakPtrs();
+  ResetPendingFlushState();
   weak_ptr_factory_.InvalidateWeakPtrs();
-  is_post_refresh_flush_in_progress_ = false;
-  pending_refresh_trigger_.reset();
-  pending_policy_recreate_ = false;
 
   pref_change_registrar_.RemoveAll();
   if (network_pause_start_time_.has_value()) {
@@ -688,13 +695,25 @@ void EnterpriseProxyService::OnProvisioningDomainStateChanged(
   const bool pending_initial_rules_changed =
       has_domains_pending_initial_rules_ != had_domains_pending_initial_rules;
 
-  if (is_post_refresh_flush_in_progress_) {
+  if (is_batch_refresh_starting_) {
+    return;
+  }
+
+  if (active_flush_reason_.has_value()) {
     if (pending_initial_rules_changed) {
       observers_.Notify(&Observer::OnDynamicProxyConfigsStatusChanged);
     }
     return;
   }
 
+  HandleRefreshStateTransition(was_paused, pending_initial_rules_changed,
+                               /*routing_config_changed=*/false);
+}
+
+void EnterpriseProxyService::HandleRefreshStateTransition(
+    bool was_paused,
+    bool pending_initial_rules_changed,
+    bool routing_config_changed) {
   if (!was_paused && !refreshing_managers_.empty()) {
     VLOG_POLICY(1, ENTERPRISE_PROXY)
         << "Enterprise proxy configuration refresh in progress; pausing "
@@ -721,27 +740,19 @@ void EnterpriseProxyService::OnProvisioningDomainStateChanged(
   // `ProxyConfigClient` and `NetworkContext` use separate Mojo pipes; unpausing
   // first would let resumed navigations hit stale `HttpAuthCache` entries or
   // get aborted with `net::ERR_ABORTED` when `CloseAllConnections()` arrives.
-  base::flat_set<net::ProxyChain> chains_to_flush =
-      ConsumeChangedProxyEndpoints();
   if (!was_paused) {
-    FlushProxyChains(chains_to_flush, base::DoNothing());
-    if (pending_initial_rules_changed) {
+    FlushProxyState(FlushReason::kEndpointChanged);
+    if (routing_config_changed) {
+      NotifyDynamicRoutingStatusChanged();
+    } else if (pending_initial_rules_changed) {
       observers_.Notify(&Observer::OnDynamicProxyConfigsStatusChanged);
     }
     return;
   }
 
-  if (chains_to_flush.empty() || !flush_proxy_state_callback_) {
+  if (!FlushProxyState(FlushReason::kPostRefresh)) {
     FinishNetworkPauseAndNotify();
-    return;
   }
-
-  is_post_refresh_flush_in_progress_ = true;
-  post_refresh_flush_weak_factory_.InvalidateWeakPtrs();
-  FlushProxyChains(
-      chains_to_flush,
-      base::BindOnce(&EnterpriseProxyService::OnPostRefreshFlushComplete,
-                     post_refresh_flush_weak_factory_.GetWeakPtr()));
 }
 
 void EnterpriseProxyService::OnNetworkChanged(
@@ -756,14 +767,26 @@ void EnterpriseProxyService::OnNetworkChanged(
   }
 }
 
-void EnterpriseProxyService::OnAccountStateChanged() {
+void EnterpriseProxyService::OnAccountStateChanged(
+    EnterpriseNetworkAuthService::AccountStateChangeReason reason) {
   proxy_auth_retry_states_.clear();
-  if (!provisioning_domain_managers_.empty()) {
-    VLOG_POLICY(1, ENTERPRISE_PROXY)
-        << "Account state changed; refreshing all provisioning domains.";
+  // Flush cached proxy credentials and open tunnels before refreshing when the
+  // primary account changes or its credentials become invalid, since active
+  // routes and headers may stay unchanged or be cleared synchronously.
+  if (ShouldFlushProxyStateForAccountChange(reason) &&
+      FlushProxyState(FlushReason::kAccountChange)) {
+    return;
   }
+
   ForceRefreshAllConfigsWithTrigger(
       ProvisioningDomainRefreshTrigger::kAccountChange);
+}
+
+void EnterpriseProxyService::ResetPendingFlushState() {
+  flush_weak_factory_.InvalidateWeakPtrs();
+  active_flush_reason_.reset();
+  pending_refresh_trigger_.reset();
+  pending_policy_recreate_ = false;
 }
 
 void EnterpriseProxyService::ForceRefreshAllConfigs() {
@@ -772,15 +795,51 @@ void EnterpriseProxyService::ForceRefreshAllConfigs() {
 
 void EnterpriseProxyService::ForceRefreshAllConfigsWithTrigger(
     ProvisioningDomainRefreshTrigger trigger) {
-  if (is_post_refresh_flush_in_progress_) {
+  if (is_batch_refresh_starting_ ||
+      active_flush_reason_ == FlushReason::kAccountChange) {
+    // A batch refresh is already iterating over all managers, or an upfront
+    // account-change flush is in flight and will start a fresh
+    // `kAccountChange` refresh once `CloseAllConnections()` completes.
+    return;
+  }
+  if (active_flush_reason_ == FlushReason::kPostRefresh) {
     // Defer new fetches while `CloseAllConnections()` is in flight so the flush
     // cannot abort the newly started PvD requests.
     pending_refresh_trigger_ = trigger;
     return;
   }
-  for (auto& manager : provisioning_domain_managers_) {
-    manager->ForceRefresh(trigger);
+  if (provisioning_domain_managers_.empty()) {
+    return;
   }
+  if (trigger == ProvisioningDomainRefreshTrigger::kAccountChange) {
+    VLOG_POLICY(1, ENTERPRISE_PROXY)
+        << "Account state changed; refreshing all provisioning domains.";
+  }
+
+  const bool was_paused = network_pause_start_time_.has_value();
+  const net::ProxyConfig::DynamicRoutingConfig old_routing_config =
+      GetDynamicRoutingConfig();
+  const bool had_domains_pending_initial_rules =
+      has_domains_pending_initial_rules_;
+
+  // Defer pause/flush finalization until every domain manager in the batch has
+  // been kicked off. Otherwise, a manager that fails synchronously (e.g. OAuth
+  // `kNoPrimaryAccount` or `kInvalidCredentials`) would see an empty
+  // `refreshing_managers_` before sibling managers start, prematurely unpausing
+  // traffic and snapshotting unupdated siblings into `active_proxy_endpoints_`.
+  {
+    base::AutoReset<bool> batch_guard(&is_batch_refresh_starting_, true);
+    for (auto& manager : provisioning_domain_managers_) {
+      manager->ForceRefresh(trigger);
+    }
+  }
+
+  const bool pending_initial_rules_changed =
+      has_domains_pending_initial_rules_ != had_domains_pending_initial_rules;
+  const bool routing_config_changed =
+      GetDynamicRoutingConfig() != old_routing_config;
+  HandleRefreshStateTransition(was_paused, pending_initial_rules_changed,
+                               routing_config_changed);
 }
 
 void EnterpriseProxyService::BeginNetworkPause() {
@@ -807,51 +866,6 @@ void EnterpriseProxyService::FinishNetworkPauseAndNotify() {
   NotifyDynamicRoutingStatusChanged();
 }
 
-void EnterpriseProxyService::OnPostRefreshFlushComplete() {
-  if (std::exchange(pending_policy_recreate_, false)) {
-    // Keep `is_post_refresh_flush_in_progress_` true until
-    // `RecreateProvisioningDomainManagers()` snapshots `old_routing_config`
-    // (with `is_update_in_progress == true`), so routing observers are notified
-    // even if the recreated policy leaves the service unpaused with identical
-    // routing rules.
-    RecreateProvisioningDomainManagers(
-        pref_service_->GetList(kProxyProvisioningDomains));
-    return;
-  }
-
-  is_post_refresh_flush_in_progress_ = false;
-
-  // Consume any deferred full refresh before checking `refreshing_managers_`,
-  // otherwise a single domain's expiration timer firing mid-flush would return
-  // early and strand a pending `ForceRefreshAllConfigs()` for sibling domains.
-  if (std::optional<ProvisioningDomainRefreshTrigger> trigger =
-          std::exchange(pending_refresh_trigger_, std::nullopt)) {
-    ForceRefreshAllConfigsWithTrigger(*trigger);
-    if (!network_pause_start_time_.has_value() || IsRefreshInProgress()) {
-      return;
-    }
-  }
-
-  if (!refreshing_managers_.empty()) {
-    return;
-  }
-
-  // Re-check for endpoint or resolved-header changes (e.g. from a domain
-  // refresh that completed while this flush was in flight).
-  base::flat_set<net::ProxyChain> chains_to_flush =
-      ConsumeChangedProxyEndpoints();
-  if (!chains_to_flush.empty() && flush_proxy_state_callback_) {
-    is_post_refresh_flush_in_progress_ = true;
-    FlushProxyChains(
-        chains_to_flush,
-        base::BindOnce(&EnterpriseProxyService::OnPostRefreshFlushComplete,
-                       post_refresh_flush_weak_factory_.GetWeakPtr()));
-    return;
-  }
-
-  FinishNetworkPauseAndNotify();
-}
-
 base::DictValue EnterpriseProxyService::GetDebugInfo() const {
   base::DictValue dict;
   dict.Set("is_refresh_in_progress", IsRefreshInProgress());
@@ -867,7 +881,7 @@ base::DictValue EnterpriseProxyService::GetDebugInfo() const {
 }
 
 void EnterpriseProxyService::OnPolicyPrefChanged() {
-  if (is_post_refresh_flush_in_progress_) {
+  if (active_flush_reason_.has_value()) {
     // Defer recreating managers while `CloseAllConnections()` is in flight so
     // the pending flush cannot abort newly started initial PvD fetches.
     pending_policy_recreate_ = true;
@@ -889,10 +903,7 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
         << policy_domains.size() << " domain(s).";
   }
 
-  post_refresh_flush_weak_factory_.InvalidateWeakPtrs();
-  is_post_refresh_flush_in_progress_ = false;
-  pending_refresh_trigger_.reset();
-  pending_policy_recreate_ = false;
+  ResetPendingFlushState();
 
   // If managers were currently refreshing (or waiting for a post-refresh
   // flush), close the pause NetLog event before destroying them, since manager
@@ -961,16 +972,15 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
       has_domains_pending_initial_rules_, HasDomainsPendingInitialRules());
   // Dispatch any proxy state flush before notifying observers so the
   // `NetworkContext` flush IPC is sent before `ProxyConfigClient` updates.
-  // When refreshes are in progress, intentionally skip snapshotting
-  // disk-restored endpoints: `HttpAuthCache` and socket pools are in-memory
-  // only and `BeginNetworkPause()` holds traffic until the initial refresh
-  // finishes, so pre-snapshotting would trigger spurious
+  // When refreshes are in progress, `FlushProxyState(kEndpointChanged)` is a
+  // no-op so disk-restored endpoints are intentionally not snapshotted:
+  // `HttpAuthCache` and socket pools are in-memory only and
+  // `BeginNetworkPause()` holds traffic until the initial refresh finishes, so
+  // pre-snapshotting would trigger spurious
   // `CloseAllConnections(net::ERR_ABORTED)` calls on cold startup (aborting
   // unrelated startup traffic) whenever a config rotated offline or startup
   // failed.
-  if (refreshing_managers_.empty()) {
-    MaybeFlushChangedProxyEndpoints();
-  }
+  FlushProxyState(FlushReason::kEndpointChanged);
   if (new_routing_config != old_routing_config) {
     NotifyDynamicRoutingStatusChanged();
   } else if (has_domains_pending_initial_rules_ !=
@@ -1036,21 +1046,149 @@ EnterpriseProxyService::ConsumeChangedProxyEndpoints() {
   return chains_to_flush;
 }
 
-void EnterpriseProxyService::MaybeFlushChangedProxyEndpoints() {
-  FlushProxyChains(ConsumeChangedProxyEndpoints(), base::DoNothing());
+base::flat_set<net::ProxyChain>
+EnterpriseProxyService::CollectActiveAuthenticatedProxyChains() const {
+  base::flat_set<net::ProxyChain> chains;
+  auto collect_authenticated =
+      [&chains](const ActiveProxyEndpointsMap& endpoints) {
+        for (const auto& [proxy_chain, snapshots] : endpoints) {
+          if (std::ranges::any_of(
+                  snapshots, [](const EndpointAuthSnapshot& snapshot) {
+                    return snapshot.auth.has_value() &&
+                           snapshot.auth->type == AuthType::kProfileBearerToken;
+                  })) {
+            chains.insert(proxy_chain);
+          }
+        }
+      };
+  collect_authenticated(active_proxy_endpoints_);
+  collect_authenticated(CollectActiveProxyEndpoints());
+  return chains;
 }
 
-void EnterpriseProxyService::FlushProxyChains(
-    const base::flat_set<net::ProxyChain>& proxy_chains,
-    base::OnceClosure done_callback) {
-  if (proxy_chains.empty() || !flush_proxy_state_callback_) {
-    if (done_callback) {
-      std::move(done_callback).Run();
+bool EnterpriseProxyService::FlushProxyState(FlushReason reason) {
+  base::flat_set<net::ProxyChain> chains_to_flush;
+  switch (reason) {
+    case FlushReason::kEndpointChanged:
+      if (IsRefreshInProgress()) {
+        return false;
+      }
+      chains_to_flush = ConsumeChangedProxyEndpoints();
+      break;
+
+    case FlushReason::kPostRefresh:
+      CHECK(!active_flush_reason_.has_value());
+      CHECK(network_pause_start_time_.has_value());
+      chains_to_flush = ConsumeChangedProxyEndpoints();
+      break;
+
+    case FlushReason::kAccountChange:
+      chains_to_flush = CollectActiveAuthenticatedProxyChains();
+      break;
+  }
+
+  if (chains_to_flush.empty() || !flush_proxy_state_callback_) {
+    return false;
+  }
+
+  if (reason == FlushReason::kEndpointChanged) {
+    flush_proxy_state_callback_.Run(ExtractProxyOrigins(chains_to_flush),
+                                    base::DoNothing());
+    return true;
+  }
+
+  // Tracked flushes (`kPostRefresh` and `kAccountChange`) keep network traffic
+  // paused until `CloseAllConnections()` completes, then drive the next step in
+  // `OnFlushComplete()`.
+  // TODO(crbug.com/598177261): Verify Desktop web sign-in/switch behavior with
+  // an active authenticated route and switch `FlushProfileProxyState()` to a
+  // proxy-scoped active connection-closing API so non-proxied connections (such
+  // as Gaia) are unaffected.
+  flush_weak_factory_.InvalidateWeakPtrs();
+  active_flush_reason_ = reason;
+  base::WeakPtr<EnterpriseProxyService> weak_this =
+      flush_weak_factory_.GetWeakPtr();
+
+  if (reason == FlushReason::kAccountChange) {
+    pending_refresh_trigger_.reset();
+    // Cancel in-flight refreshes before flushing so `CloseAllConnections()`
+    // neither aborts old fetches nor races with newly started ones.
+    for (auto& manager : provisioning_domain_managers_) {
+      manager->CancelRefresh();
     }
+    // Clear the endpoint snapshot so the post-flush refresh does not trigger a
+    // redundant second flush once routes are cleared or replaced.
+    active_proxy_endpoints_.clear();
+    if (!network_pause_start_time_.has_value()) {
+      BeginNetworkPause();
+      NotifyDynamicRoutingStatusChanged();
+    }
+    if (!weak_this) {
+      return true;
+    }
+  }
+
+  flush_proxy_state_callback_.Run(
+      ExtractProxyOrigins(chains_to_flush),
+      base::BindOnce(&EnterpriseProxyService::OnFlushComplete,
+                     std::move(weak_this), reason));
+  return true;
+}
+
+void EnterpriseProxyService::OnFlushComplete(FlushReason completed_reason) {
+  CHECK(active_flush_reason_ == completed_reason);
+
+  if (std::exchange(pending_policy_recreate_, false)) {
+    // Keep `active_flush_reason_` set until
+    // `RecreateProvisioningDomainManagers()` snapshots `old_routing_config`
+    // (with `is_update_in_progress == true`), so routing observers are notified
+    // even if the recreated policy leaves the service unpaused with identical
+    // routing rules.
+    RecreateProvisioningDomainManagers(
+        pref_service_->GetList(kProxyProvisioningDomains));
     return;
   }
-  flush_proxy_state_callback_.Run(ExtractProxyOrigins(proxy_chains),
-                                  std::move(done_callback));
+
+  active_flush_reason_.reset();
+
+  switch (completed_reason) {
+    case FlushReason::kAccountChange:
+      ForceRefreshAllConfigsWithTrigger(
+          ProvisioningDomainRefreshTrigger::kAccountChange);
+      if (!IsRefreshInProgress() && network_pause_start_time_.has_value()) {
+        FinishNetworkPauseAndNotify();
+      }
+      return;
+
+    case FlushReason::kPostRefresh:
+      // Consume any deferred full refresh before checking
+      // `refreshing_managers_`, otherwise a single domain's expiration timer
+      // firing mid-flush would return early and strand a pending
+      // `ForceRefreshAllConfigs()` for sibling domains.
+      if (std::optional<ProvisioningDomainRefreshTrigger> trigger =
+              std::exchange(pending_refresh_trigger_, std::nullopt)) {
+        ForceRefreshAllConfigsWithTrigger(*trigger);
+        if (!network_pause_start_time_.has_value() || IsRefreshInProgress()) {
+          return;
+        }
+      }
+
+      if (!refreshing_managers_.empty()) {
+        return;
+      }
+
+      // Re-check for endpoint or resolved-header changes (e.g. from a domain
+      // refresh that completed while this flush was in flight).
+      if (FlushProxyState(FlushReason::kPostRefresh)) {
+        return;
+      }
+
+      FinishNetworkPauseAndNotify();
+      return;
+
+    case FlushReason::kEndpointChanged:
+      NOTREACHED();
+  }
 }
 
 void EnterpriseProxyService::NotifyDynamicRoutingStatusChanged() {

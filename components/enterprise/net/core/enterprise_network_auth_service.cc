@@ -73,6 +73,16 @@ void RecordResultAndRunCallback(
   std::move(callback).Run(std::move(result));
 }
 
+void CancelPendingTokenFetchCallbacks(
+    std::vector<std::pair<EnterpriseNetworkAuthService::AccessTokenCallback,
+                          base::TimeTicks>> canceled) {
+  for (auto& [callback, start_time] : canceled) {
+    RecordResultAndRunCallback(std::move(callback),
+                               base::unexpected(TokenFetchError::kCanceled),
+                               start_time);
+  }
+}
+
 // Creates an immediate-mode `AccessTokenFetcher` for `account_id`, using
 // `url_loader_factory` when supplied or `IdentityManager`'s default factory
 // when null (platforms without a custom `GetURLLoaderFactoryCallback`).
@@ -168,10 +178,24 @@ EnterpriseNetworkAuthService::EnterpriseNetworkAuthService(
   CHECK(identity_manager_);
   CHECK(pref_service_);
   CHECK(profile_id_service_);
+  if (identity_manager_->AreRefreshTokensLoaded()) {
+    primary_account_in_persistent_error_ = HasPrimaryAccountPersistentError();
+  }
   identity_manager_observation_.Observe(identity_manager_);
 }
 
 EnterpriseNetworkAuthService::~EnterpriseNetworkAuthService() = default;
+
+bool EnterpriseNetworkAuthService::HasPrimaryAccountPersistentError() const {
+  if (!identity_manager_) {
+    return false;
+  }
+  const CoreAccountId primary_account_id =
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  return !primary_account_id.empty() &&
+         identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
+             primary_account_id);
+}
 
 void EnterpriseNetworkAuthService::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
@@ -183,26 +207,45 @@ void EnterpriseNetworkAuthService::RemoveObserver(Observer* observer) {
 
 void EnterpriseNetworkAuthService::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
-  managed_status_timed_out_account_id_.reset();
-  base::WeakPtr<EnterpriseNetworkAuthService> weak_this =
-      weak_factory_.GetWeakPtr();
-  ClearPendingTokenFetches();
-  if (!weak_this) {
+  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+      signin::PrimaryAccountChangeEvent::Type::kNone) {
     return;
   }
+  primary_account_in_persistent_error_ =
+      identity_manager_->AreRefreshTokensLoaded() &&
+      HasPrimaryAccountPersistentError();
+  managed_status_timed_out_account_id_.reset();
+  // Detach and destroy pending fetchers before notifying observers so old
+  // fetches cannot complete against the new account, while invoking their
+  // cancellation callbacks after observers enter account-flush state (so
+  // canceled PvD fetchers do not trigger premature unpauses or duplicate
+  // flushes, and synchronous post-flush refreshes stay untouched).
+  PendingTokenFetchCallbacks canceled = TakePendingTokenFetchCallbacks();
+  base::WeakPtr<EnterpriseNetworkAuthService> weak_this =
+      weak_factory_.GetWeakPtr();
   for (auto& observer : observers_) {
-    observer.OnAccountStateChanged();
+    observer.OnAccountStateChanged(
+        AccountStateChangeReason::kPrimaryAccountChanged);
+    if (!weak_this) {
+      break;
+    }
   }
+  CancelPendingTokenFetchCallbacks(std::move(canceled));
 }
 
 void EnterpriseNetworkAuthService::OnRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info) {
-  if (identity_manager_ &&
-      account_info == identity_manager_->GetPrimaryAccountInfo(
-                          signin::ConsentLevel::kSignin)) {
-    for (auto& observer : observers_) {
-      observer.OnAccountStateChanged();
-    }
+  if (!identity_manager_ ||
+      account_info != identity_manager_->GetPrimaryAccountInfo(
+                          signin::ConsentLevel::kSignin) ||
+      identity_manager_->HasAccountWithRefreshTokenInPersistentErrorState(
+          account_info.account_id)) {
+    return;
+  }
+  primary_account_in_persistent_error_ = false;
+  for (auto& observer : observers_) {
+    observer.OnAccountStateChanged(
+        AccountStateChangeReason::kCredentialsOrMetadataUpdated);
   }
 }
 
@@ -210,19 +253,33 @@ void EnterpriseNetworkAuthService::OnErrorStateOfRefreshTokenUpdatedForAccount(
     const CoreAccountInfo& account_info,
     const GoogleServiceAuthError& error,
     signin_metrics::SourceForRefreshTokenOperation token_operation_source) {
-  if (identity_manager_ &&
-      account_info == identity_manager_->GetPrimaryAccountInfo(
-                          signin::ConsentLevel::kSignin) &&
-      error.state() == GoogleServiceAuthError::NONE) {
+  if (!identity_manager_ || !identity_manager_->AreRefreshTokensLoaded() ||
+      account_info != identity_manager_->GetPrimaryAccountInfo(
+                          signin::ConsentLevel::kSignin)) {
+    return;
+  }
+  if (error.state() == GoogleServiceAuthError::NONE) {
+    primary_account_in_persistent_error_ = false;
     for (auto& observer : observers_) {
-      observer.OnAccountStateChanged();
+      observer.OnAccountStateChanged(
+          AccountStateChangeReason::kCredentialsOrMetadataUpdated);
+    }
+    return;
+  }
+  if (error.IsPersistentError() &&
+      !std::exchange(primary_account_in_persistent_error_, true)) {
+    for (auto& observer : observers_) {
+      observer.OnAccountStateChanged(
+          AccountStateChangeReason::kCredentialsInvalidated);
     }
   }
 }
 
 void EnterpriseNetworkAuthService::OnRefreshTokensLoaded() {
+  primary_account_in_persistent_error_ = HasPrimaryAccountPersistentError();
   for (auto& observer : observers_) {
-    observer.OnAccountStateChanged();
+    observer.OnAccountStateChanged(
+        AccountStateChangeReason::kCredentialsOrMetadataUpdated);
   }
 }
 
@@ -257,7 +314,8 @@ void EnterpriseNetworkAuthService::OnExtendedAccountInfoUpdated(
       identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
           .account_id) {
     for (auto& observer : observers_) {
-      observer.OnAccountStateChanged();
+      observer.OnAccountStateChanged(
+          AccountStateChangeReason::kCredentialsOrMetadataUpdated);
     }
   }
 }
@@ -390,12 +448,13 @@ net::HttpRequestHeaders EnterpriseNetworkAuthService::ResolveExtraHeaders(
       extra_headers, profile_id, accept_languages, is_isolated_mode_);
 }
 
-void EnterpriseNetworkAuthService::ClearPendingTokenFetches() {
+EnterpriseNetworkAuthService::PendingTokenFetchCallbacks
+EnterpriseNetworkAuthService::TakePendingTokenFetchCallbacks() {
   // Drain callbacks and clear both maps before invoking callbacks so a
   // re-entrant `FetchAccessToken()` or service destruction cannot mutate or
   // invalidate an active `IDMap` iterator; `Clear()` also destroys each
   // `PendingTokenFetch`, stopping its `timeout_timer` automatically.
-  std::vector<std::pair<AccessTokenCallback, base::TimeTicks>> canceled;
+  PendingTokenFetchCallbacks canceled;
   for (base::IDMap<std::unique_ptr<PendingManagedStatusCheck>>::iterator it(
            &pending_status_checks_);
        !it.IsAtEnd(); it.Advance()) {
@@ -411,12 +470,11 @@ void EnterpriseNetworkAuthService::ClearPendingTokenFetches() {
                           it.GetCurrentValue()->start_time);
   }
   access_token_fetchers_.Clear();
+  return canceled;
+}
 
-  for (auto& [callback, start_time] : canceled) {
-    RecordResultAndRunCallback(std::move(callback),
-                               base::unexpected(TokenFetchError::kCanceled),
-                               start_time);
-  }
+void EnterpriseNetworkAuthService::ClearPendingTokenFetches() {
+  CancelPendingTokenFetchCallbacks(TakePendingTokenFetchCallbacks());
 }
 
 void EnterpriseNetworkAuthService::StartAccessTokenFetch(

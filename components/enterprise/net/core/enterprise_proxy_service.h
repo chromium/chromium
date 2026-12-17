@@ -83,8 +83,10 @@ class EnterpriseProxyService
 
   // Callback invoked to clear cached proxy HTTP authentication credentials for
   // `proxy_origins` (when non-empty) and close active/idle connections in the
-  // profile's NetworkContext(s), invoking `done_callback` once all flushes
-  // complete.
+  // profile's NetworkContext(s). Implementations MUST always invoke
+  // `done_callback` (including on early-return or disconnect paths, e.g. via
+  // `mojo::WrapCallbackWithDefaultInvokeIfNotRun`); dropping `done_callback`
+  // would leave network traffic paused indefinitely for tracked flushes.
   using FlushProxyStateCallback =
       base::RepeatingCallback<void(const std::vector<url::Origin>&,
                                    base::OnceClosure)>;
@@ -190,8 +192,8 @@ class EnterpriseProxyService
   std::vector<ProvisioningDomainProxyConfig> GetProvisioningDomainConfigs()
       const;
 
-  // Returns true if a background refresh or post-refresh proxy state flush is
-  // currently in progress.
+  // Returns true if a background refresh, post-refresh flush, or upfront
+  // account-change flush is currently in progress.
   virtual bool IsRefreshInProgress() const;
 
   // Returns true if any managed Provisioning Domain has no routing rules yet
@@ -265,7 +267,8 @@ class EnterpriseProxyService
       net::NetworkChangeNotifier::ConnectionType type) override;
 
   // EnterpriseNetworkAuthService::Observer:
-  void OnAccountStateChanged() override;
+  void OnAccountStateChanged(
+      EnterpriseNetworkAuthService::AccountStateChangeReason reason) override;
 
  protected:
   // Protected constructor and helper for test doubles (e.g.
@@ -317,8 +320,30 @@ class EnterpriseProxyService
     uint64_t invalidation_generation = 0;
   };
 
+  // Identifies why proxy state (`HttpAuthCache` / open tunnels) is being
+  // flushed so `FlushProxyState()` and `OnFlushComplete()` can apply the
+  // appropriate pause, snapshot, and follow-up refresh rules.
+  enum class FlushReason {
+    // Diffs active endpoints against `active_proxy_endpoints_` and dispatches a
+    // fire-and-forget flush without pausing traffic. No-op while a refresh or
+    // tracked flush is already in progress (the active cycle will re-diff
+    // before unpausing).
+    kEndpointChanged,
+    // Diffs active endpoints at the end of a paused refresh cycle, keeping
+    // network traffic paused until the flush completes and replaying any
+    // deferred policy/refresh/diff work before unpausing.
+    kPostRefresh,
+    // Upfront flush on primary-account change or persistent credential
+    // invalidation. Takes over any in-flight flush, cancels active refreshes,
+    // clears `active_proxy_endpoints_`, ensures traffic is paused, flushes
+    // active authenticated proxy chains, and starts a `kAccountChange` refresh
+    // on completion.
+    kAccountChange,
+  };
+
   void OnPolicyPrefChanged();
 
+  // Endpoint snapshot collection helpers:
   // Collects snapshots of all currently active proxy endpoints keyed by
   // `net::ProxyChain` across non-permanently-failed domain managers.
   ActiveProxyEndpointsMap CollectActiveProxyEndpoints() const;
@@ -330,19 +355,25 @@ class EnterpriseProxyService
   // updates `active_proxy_endpoints_` to the new snapshot, and returns any
   // previously active chains that were removed or whose auth/headers changed.
   base::flat_set<net::ProxyChain> ConsumeChangedProxyEndpoints();
-  // Updates `active_proxy_endpoints_` and dispatches a fire-and-forget flush
-  // for any removed or modified proxy chains.
-  void MaybeFlushChangedProxyEndpoints();
-  // Invokes `flush_proxy_state_callback_` for `proxy_chains` and guarantees
-  // `done_callback` (when non-null) runs even when there is nothing to flush or
-  // no callback is configured.
-  void FlushProxyChains(const base::flat_set<net::ProxyChain>& proxy_chains,
-                        base::OnceClosure done_callback);
-  // Completes a post-refresh flush, running any deferred policy update,
-  // refresh, or follow-up flush before ending the network pause and notifying
-  // observers.
-  void OnPostRefreshFlushComplete();
+  // Returns the union of active proxy chains with OAuth authentication
+  // (`AuthType::kProfileBearerToken`) across `active_proxy_endpoints_` and any
+  // live manager configs.
+  base::flat_set<net::ProxyChain> CollectActiveAuthenticatedProxyChains() const;
 
+  // Centralized proxy state flush state machine:
+  // Computes affected proxy chains, updates snapshots/pause/refresh state
+  // according to `reason`, and dispatches `flush_proxy_state_callback_` if
+  // needed. Returns true if a flush was dispatched (for `kPostRefresh` and
+  // `kAccountChange`, `OnFlushComplete()` drives the next transition).
+  bool FlushProxyState(FlushReason reason);
+  // Completes a tracked (`kPostRefresh` or `kAccountChange`) flush by applying
+  // any deferred policy update, starting any follow-up refresh or diff flush,
+  // and ending the network pause once idle.
+  void OnFlushComplete(FlushReason completed_reason);
+  // Invalidates pending flush callbacks and clears deferred flush/policy flags.
+  void ResetPendingFlushState();
+
+  // Provisioning domain lifecycle and refresh coordination:
   // Recreates the managed `ProxyProvisioningDomainManager` instances from the
   // "ProxyProvisioningDomains" policy list. Clears all current managers and
   // creates new ones for each policy entry.
@@ -352,7 +383,6 @@ class EnterpriseProxyService
   // changes).
   void RecreateProvisioningDomainManagers(
       const base::ListValue& policy_domains);
-
   // Updates `refreshing_managers_` for `domain_manager` based on
   // `is_refresh_in_progress()`, and persists `domain_manager`'s configuration
   // to the `kProvisioningDomainProxyConfigs` pref cache when it is in a
@@ -360,9 +390,13 @@ class EnterpriseProxyService
   // or notify observers so callers can batch updates across multiple managers.
   void UpdateManagerRefreshStateAndCache(
       ProxyProvisioningDomainManager* domain_manager);
-
   void ForceRefreshAllConfigsWithTrigger(
       ProvisioningDomainRefreshTrigger trigger);
+  // Applies network-pause, post-refresh flush, and observer notifications after
+  // a manager state change or a batch refresh loop completes.
+  void HandleRefreshStateTransition(bool was_paused,
+                                    bool pending_initial_rules_changed,
+                                    bool routing_config_changed);
 
   void BeginNetworkPause();
   void EndNetworkPause();
@@ -470,17 +504,23 @@ class EnterpriseProxyService
   // used to detect endpoint removals or auth/header changes across refreshes.
   ActiveProxyEndpointsMap active_proxy_endpoints_;
 
-  // True while waiting for a post-refresh `FlushProxyStateCallback` to finish
-  // before ending the network pause and notifying routing observers.
-  bool is_post_refresh_flush_in_progress_ = false;
+  // Active tracked flush reason (`kPostRefresh` or `kAccountChange`) while
+  // waiting for `FlushProxyStateCallback` to complete, or `std::nullopt` when
+  // no tracked flush is in flight.
+  std::optional<FlushReason> active_flush_reason_;
 
-  // Trigger of a refresh requested while `is_post_refresh_flush_in_progress_`
-  // was true, deferred until `CloseAllConnections()` completes.
+  // Trigger of a refresh requested while `active_flush_reason_` was
+  // `kPostRefresh`, deferred until `CloseAllConnections()` completes.
   std::optional<ProvisioningDomainRefreshTrigger> pending_refresh_trigger_;
 
-  // True if `kProxyProvisioningDomains` changed while
-  // `is_post_refresh_flush_in_progress_` was true, deferred until
-  // `CloseAllConnections()` completes.
+  // True while `ForceRefreshAllConfigsWithTrigger()` is iterating through
+  // `provisioning_domain_managers_`, deferring pause/flush finalization until
+  // every manager in the batch has started so synchronous failures on earlier
+  // domains cannot prematurely unpause traffic or snapshot unupdated siblings.
+  bool is_batch_refresh_starting_ = false;
+
+  // True if `kProxyProvisioningDomains` changed while a tracked flush was in
+  // flight, deferred until `CloseAllConnections()` completes.
   bool pending_policy_recreate_ = false;
 
   // Timestamp when the current network pause started, if one is active.
@@ -498,8 +538,7 @@ class EnterpriseProxyService
 
   net::NetLogWithSource net_log_;
 
-  base::WeakPtrFactory<EnterpriseProxyService> post_refresh_flush_weak_factory_{
-      this};
+  base::WeakPtrFactory<EnterpriseProxyService> flush_weak_factory_{this};
   base::WeakPtrFactory<EnterpriseProxyService> weak_ptr_factory_{this};
 };
 

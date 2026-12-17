@@ -92,6 +92,7 @@ inline constexpr char kTertiaryProxyHost[] = "proxy3.example.com";
 inline constexpr char kGaiaHost[] = "gaia.example.com";
 inline constexpr char kIdpHost[] = "idp.example.com";
 inline constexpr char kManagedUserEmail[] = "user@managed.com";
+inline constexpr char kSecondaryManagedUserEmail[] = "user2@managed.com";
 inline constexpr char kManagedHostedDomain[] = "managed.com";
 inline constexpr char kAuthScope[] = "cloud_secure_gateway";
 inline constexpr char kExpectedAccessToken[] = "access_token";
@@ -117,7 +118,12 @@ class EnterpriseProxyBrowserTestBase : public MixinBasedPlatformBrowserTest {
   // Signs in a managed primary account via `TestAuthHelper`.
   void SignInPrimaryAccount(
       const std::string& email = kManagedUserEmail,
-      const std::string& hosted_domain = kManagedHostedDomain);
+      const std::string& hosted_domain = kManagedHostedDomain,
+      const std::string& access_token = kExpectedAccessToken);
+
+  // Signs out the primary account, clearing account-management acceptance so
+  // Desktop `ChromeSigninClient` permits clearing a managed primary account.
+  void ClearPrimaryAccount();
 
   // Invalidates primary account credentials so the next OAuth2 token fetch for
   // `cloud_secure_gateway` fails with `INVALID_GAIA_CREDENTIALS`

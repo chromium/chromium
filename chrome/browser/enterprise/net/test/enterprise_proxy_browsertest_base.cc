@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
@@ -30,9 +29,11 @@
 #include "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/oauth_consumer_id.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/command_line_switches.h"
 #include "google_apis/gaia/gaia_switches.h"
 #include "net/base/host_port_pair.h"
@@ -199,6 +200,9 @@ void EnterpriseProxyBrowserTestBase::SetUpInProcessBrowserTestFixture() {
   fake_gaia_.SetConfigurationHelper(kManagedUserEmail, "fake_sid", "fake_lsid");
   fake_gaia_.MapEmailToGaiaId(kManagedUserEmail,
                               signin::GetTestGaiaIdForEmail(kManagedUserEmail));
+  fake_gaia_.MapEmailToGaiaId(
+      kSecondaryManagedUserEmail,
+      signin::GetTestGaiaIdForEmail(kSecondaryManagedUserEmail));
   auth_helper_->SetUpInProcessBrowserTestFixture(kExpectedAccessToken);
 }
 
@@ -244,7 +248,8 @@ signin::IdentityManager* EnterpriseProxyBrowserTestBase::GetIdentityManager() {
 
 void EnterpriseProxyBrowserTestBase::SignInPrimaryAccount(
     const std::string& email,
-    const std::string& hosted_domain) {
+    const std::string& hosted_domain,
+    const std::string& access_token) {
   Profile* profile = chrome_test_utils::GetProfile(this);
   ASSERT_TRUE(profile);
   // Pre-accept profile management so `ProfileManagementDisclaimerService` does
@@ -252,12 +257,36 @@ void EnterpriseProxyBrowserTestBase::SignInPrimaryAccount(
   // dialog in the background during routing/error browsertests.
   enterprise_util::SetUserAcceptedAccountManagement(profile,
                                                     !hosted_domain.empty());
-  CHECK_EQ(email, kManagedUserEmail);
+  ASSERT_TRUE(email == kManagedUserEmail ||
+              email == kSecondaryManagedUserEmail);
+  current_access_token_ = access_token;
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
   ASSERT_TRUE(identity_manager);
   auth_helper_->SignInPrimaryAccount(identity_manager, email, hosted_domain,
                                      current_access_token_);
+}
+
+void EnterpriseProxyBrowserTestBase::ClearPrimaryAccount() {
+  Profile* profile = chrome_test_utils::GetProfile(this);
+  ASSERT_TRUE(profile);
+  enterprise_util::SetUserAcceptedAccountManagement(profile, false);
+  signin::IdentityManager* identity_manager = GetIdentityManager();
+  ASSERT_TRUE(identity_manager);
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, `ClearPrimaryAccount()` hits `NOTREACHED()` in
+  // `ProfileOAuth2TokenServiceDelegateAndroid::RevokeAllCredentialsInternal`
+  // because tokens are managed by the OS AccountManager; real Android sign-out
+  // uses `RemovePrimaryAccountButKeepTokens()`.
+  ASSERT_TRUE(identity_manager->GetPrimaryAccountMutator()
+                  ->RemovePrimaryAccountButKeepTokens(
+                      signin_metrics::ProfileSignout::kTest));
+  ASSERT_TRUE(base::test::RunUntil([identity_manager]() {
+    return !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  }));
+#else
+  signin::ClearPrimaryAccount(identity_manager);
+#endif
 }
 
 void EnterpriseProxyBrowserTestBase::InvalidatePrimaryAccountCredentials() {
