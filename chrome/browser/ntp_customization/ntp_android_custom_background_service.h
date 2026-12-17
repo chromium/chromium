@@ -26,6 +26,7 @@ class FilePath;
 
 namespace sync_pb {
 class ThemeAndroidSpecifics;
+class UserColorTheme;
 }  // namespace sync_pb
 
 namespace syncer {
@@ -47,6 +48,11 @@ inline constexpr char kNtpAndroidThemeColorIdKey[] = "theme_color_id";
 // and receivers only test its presence.
 inline constexpr char kNtpAndroidThemeColorDailyRefreshTimestampKey[] =
     "daily_refresh_timestamp";
+
+// Key for storing a custom color in `kNtpAndroidChromeColorDict`. Its value is
+// written by `ntp_customization::EncodeColorPayload()`. The dictionary never
+// holds a Chrome color ID at the same time.
+inline constexpr char kNtpAndroidColorPayloadKey[] = "color_payload";
 
 // Android-specific service for managing custom backgrounds on the NTP.
 class NtpAndroidCustomBackgroundService
@@ -149,9 +155,18 @@ class NtpAndroidCustomBackgroundService
   // `new_info`: The incoming CustomBackground info.
   bool IsNextThemeCollectionImage(const CustomBackground& new_info);
 
-  // Replaces the custom background preferences with the Chrome color, be it
-  // chosen locally or applied from sync, without notifying anybody.
+  // Saves a Chrome color (chosen locally or from sync) to prefs without
+  // notifying Sync or Java.
   void SetChromeColorPrefs(int color_id, bool daily_refresh_enabled);
+
+  // Saves a synced custom color (`color_payload`) to prefs without notifying
+  // Sync or Java.
+  void SetCustomColorPrefs(std::string color_payload);
+
+  // Shared helper for `SetChromeColorPrefs()` and `SetCustomColorPrefs()`:
+  // overwrites `kNtpAndroidChromeColorDict` as a whole (so Chrome color and
+  // custom color keys never coexist) and clears any custom background prefs.
+  void ReplaceColorDictPref(base::DictValue color_dict);
 
   // Pushes the current local custom background state out to Chrome Sync.
   void NotifySyncBridge();
@@ -159,6 +174,10 @@ class NtpAndroidCustomBackgroundService
   // Stores the Chrome color via SetChromeColorPrefs() and reports it to the
   // synced theme bridge as a sync update.
   void ApplyChromeColorFromSync(int color_id, bool daily_refresh_enabled);
+
+  // Stores a synced custom color in preferences.
+  void ApplyCustomColorFromSync(
+      const sync_pb::UserColorTheme& user_color_theme);
 
   // Clears Chrome color preference, resets the active background state,
   // sets the background dictionary preference, and notifies observers that a

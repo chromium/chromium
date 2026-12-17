@@ -1534,7 +1534,7 @@ inline constexpr char kNtpAndroidCustomBackgroundDict[] =
 inline constexpr char kNtpAndroidCustomBackgroundLocalToDevice[] =
     "ntp.android_custom_background_local_to_device";
 
-// Dictionary pref for the selected Chrome color information.
+// Dictionary pref for the selected Chrome color or custom color.
 inline constexpr char kNtpAndroidChromeColorDict[] =
     "ntp.android_chrome_color_dict";
 #endif  // BUILDFLAG(IS_ANDROID)

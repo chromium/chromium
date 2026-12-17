@@ -41,6 +41,7 @@ source_set("ntp_customization") {
     "//components/themes",
   ]
   deps = [
+    ":color_payload_utils",
     ":jni_headers",
     "//build:android_buildflags",
     "//chrome/browser:browser_process",

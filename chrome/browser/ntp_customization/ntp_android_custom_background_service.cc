@@ -7,6 +7,8 @@
 #include <climits>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -18,6 +20,7 @@
 #include "base/json/values_util.h"
 #include "base/time/time.h"
 #include "build/android_buildflags.h"
+#include "chrome/browser/ntp_customization/android_theme_color_payload_utils.h"
 #include "chrome/browser/ntp_customization/ntp_android_background_service_factory.h"
 #include "chrome/browser/ntp_customization/ntp_android_theme_sync_bridge.h"
 #include "chrome/browser/ntp_customization/ntp_synced_theme_bridge.h"
@@ -45,9 +48,39 @@ namespace {
 // OnThemeChangedFromSync().
 #if !BUILDFLAG(ENABLE_WEBUI_NTP)
 
-// Builds the specifics describing the Chrome color or custom background
-// stored in `pref_service`; empty for the default theme. A local image is not
-// stored there, so while one is selected this is the theme chosen before it.
+// Which theme a synced `ThemeAndroidSpecifics` represents.
+enum class ThemeKind {
+  kDefault,
+  kChromeColor,
+  kThemeCollection,
+  kCustomColor,
+};
+
+// Returns which theme `specifics` represents. A Chrome color or theme
+// collection may also carry `user_color_theme`, so `kCustomColor` only applies
+// when neither is set.
+ThemeKind GetThemeKind(const sync_pb::ThemeAndroidSpecifics& specifics) {
+  // TODO(crbug.com/488439751): Fall back to `user_color_theme` for unknown
+  // future color IDs.
+  if (specifics.chrome_color_info().theme_color_id() > 0) {
+    return ThemeKind::kChromeColor;
+  }
+
+  if (!themes::GetBackgroundDictFromProto(specifics.ntp_background()).empty()) {
+    return ThemeKind::kThemeCollection;
+  }
+
+  if (specifics.user_color_theme().has_color()) {
+    return ThemeKind::kCustomColor;
+  }
+
+  return ThemeKind::kDefault;
+}
+
+// Builds the specifics describing the Chrome color, custom color, or custom
+// background stored in `pref_service`; empty for the default theme. A local
+// image is not stored there, so while one is selected this is the theme chosen
+// before it.
 sync_pb::ThemeAndroidSpecifics GetThemeSpecificsFromPrefs(
     const PrefService& pref_service) {
   sync_pb::ThemeAndroidSpecifics specifics;
@@ -85,6 +118,16 @@ sync_pb::ThemeAndroidSpecifics GetThemeSpecificsFromPrefs(
     return specifics;
   }
 
+  std::optional<std::string_view> color_payload =
+      color_dict.FindStr(kNtpAndroidColorPayloadKey);
+  std::optional<sync_pb::UserColorTheme> stored_custom_color =
+      color_payload ? ntp_customization::DecodeColorPayload(*color_payload)
+                    : std::nullopt;
+  if (stored_custom_color.has_value()) {
+    *specifics.mutable_user_color_theme() = std::move(*stored_custom_color);
+    return specifics;
+  }
+
   const base::Value* pref =
       pref_service.GetUserPrefValue(prefs::kNtpAndroidCustomBackgroundDict);
   if (!pref || !pref->is_dict() || pref->GetDict().empty()) {
@@ -108,10 +151,11 @@ sync_pb::ThemeAndroidSpecifics GetThemeSpecificsFromPrefs(
   return specifics;
 }
 
-// Whether `a` and `b` describe the same Chrome color theme. Whether daily
-// refresh is enabled must match; two colors with daily refresh then match
-// whichever color each device has rotated to, since the rotation isn't synced.
-// Mirrors NtpBackgroundDataColor#equals on the Java side.
+// Whether `a` and `b` describe the same Chrome color theme. Both must have a
+// valid color ID (> 0). Whether daily refresh is enabled must match; two colors
+// with daily refresh then match whichever color each device has rotated to,
+// since the rotation isn't synced. Mirrors NtpBackgroundDataColor#equals on the
+// Java side.
 bool AreChromeColorsEquivalent(const sync_pb::ChromeColorInfo& a,
                                const sync_pb::ChromeColorInfo& b) {
   const bool a_daily = a.has_last_daily_update_timestamp_unix_epoch_millis();
@@ -120,12 +164,7 @@ bool AreChromeColorsEquivalent(const sync_pb::ChromeColorInfo& a,
     return false;
   }
 
-  // A daily color without a valid ID is the default theme (IsDefaultTheme()).
-  if (a_daily && a.theme_color_id() > 0 && b.theme_color_id() > 0) {
-    return true;
-  }
-
-  return a.theme_color_id() == b.theme_color_id();
+  return a_daily || a.theme_color_id() == b.theme_color_id();
 }
 
 // Whether `a` and `b` describe the same custom background. Whether daily
@@ -150,22 +189,37 @@ bool AreCustomBackgroundsEquivalent(const sync_pb::NtpCustomBackground& a,
          a.main_color() == b.main_color();
 }
 
-// Whether `a` and `b` describe the same theme, be it a Chrome color, a custom
-// background or the default theme. Compares only the fields
-// OnThemeChangedFromSync() acts on: attributions and resume token don't affect
-// which theme is applied.
-bool AreThemeSpecificsEquivalent(const sync_pb::ThemeAndroidSpecifics& a,
-                                 const sync_pb::ThemeAndroidSpecifics& b) {
-  return AreChromeColorsEquivalent(a.chrome_color_info(),
-                                   b.chrome_color_info()) &&
-         AreCustomBackgroundsEquivalent(a.ntp_background(), b.ntp_background());
+// Whether `a` and `b` describe the same custom color.
+bool AreCustomColorsEquivalent(const sync_pb::UserColorTheme& a,
+                               const sync_pb::UserColorTheme& b) {
+  return a.color() == b.color() &&
+         a.browser_color_variant() == b.browser_color_variant();
 }
 
-// Whether OnThemeChangedFromSync() resets to the default theme for
-// `specifics`: neither a valid Chrome color nor a non-empty custom background.
-bool IsDefaultTheme(const sync_pb::ThemeAndroidSpecifics& specifics) {
-  return specifics.chrome_color_info().theme_color_id() <= 0 &&
-         themes::GetBackgroundDictFromProto(specifics.ntp_background()).empty();
+// Whether `a` and `b` describe the same theme, be it a Chrome color, a custom
+// background, a custom color, or the default theme. Compares only the fields
+// `OnThemeChangedFromSync()` acts on. Attributions and resume token don't
+// affect which theme is applied.
+bool AreThemeSpecificsEquivalent(const sync_pb::ThemeAndroidSpecifics& a,
+                                 const sync_pb::ThemeAndroidSpecifics& b) {
+  const ThemeKind kind = GetThemeKind(a);
+  if (kind != GetThemeKind(b)) {
+    return false;
+  }
+
+  switch (kind) {
+    case ThemeKind::kChromeColor:
+      return AreChromeColorsEquivalent(a.chrome_color_info(),
+                                       b.chrome_color_info());
+    case ThemeKind::kThemeCollection:
+      return AreCustomBackgroundsEquivalent(a.ntp_background(),
+                                            b.ntp_background());
+    case ThemeKind::kCustomColor:
+      return AreCustomColorsEquivalent(a.user_color_theme(),
+                                       b.user_color_theme());
+    case ThemeKind::kDefault:
+      return true;
+  }
 }
 
 // Returns whether `specifics` describes the theme stored in `pref_service`,
@@ -176,7 +230,7 @@ bool IsDefaultTheme(const sync_pb::ThemeAndroidSpecifics& specifics) {
 // theme newly chosen on another device replaces the local image.
 bool IsThemeAlreadyApplied(const PrefService& pref_service,
                            const sync_pb::ThemeAndroidSpecifics& specifics) {
-  if (IsDefaultTheme(specifics) &&
+  if (GetThemeKind(specifics) == ThemeKind::kDefault &&
       pref_service.GetBoolean(
           prefs::kNtpAndroidCustomBackgroundLocalToDevice)) {
     return true;
@@ -315,6 +369,11 @@ void NtpAndroidCustomBackgroundService::GetStoredContinuousThemeAndNotify() {
             color_dict.Find(kNtpAndroidThemeColorDailyRefreshTimestampKey))
             .has_value();
     synced_theme_bridge_->OnChromeColorSynced(*color_id, daily_refresh_enabled);
+    return;
+  }
+
+  // TODO(crbug.com/488439751): Deliver a stored custom color as well.
+  if (color_dict.contains(kNtpAndroidColorPayloadKey)) {
     return;
   }
 
@@ -529,28 +588,26 @@ void NtpAndroidCustomBackgroundService::OnThemeChangedFromSync(
     return;
   }
 
-  if (specifics.has_chrome_color_info()) {
-    const sync_pb::ChromeColorInfo& color_info = specifics.chrome_color_info();
-    int color_id =
-        color_info.has_theme_color_id() ? color_info.theme_color_id() : -1;
-    if (color_id > 0) {
+  switch (GetThemeKind(specifics)) {
+    case ThemeKind::kChromeColor: {
+      const sync_pb::ChromeColorInfo& color_info =
+          specifics.chrome_color_info();
       ApplyChromeColorFromSync(
-          color_id,
+          color_info.theme_color_id(),
           color_info.has_last_daily_update_timestamp_unix_epoch_millis());
       return;
     }
-  } else if (specifics.has_ntp_background()) {
-    base::DictValue dict =
-        themes::GetBackgroundDictFromProto(specifics.ntp_background());
-    if (!dict.empty()) {
-      ApplyThemeCollectionFromSync(std::move(dict));
+    case ThemeKind::kThemeCollection:
+      ApplyThemeCollectionFromSync(
+          themes::GetBackgroundDictFromProto(specifics.ntp_background()));
       return;
-    }
+    case ThemeKind::kCustomColor:
+      ApplyCustomColorFromSync(specifics.user_color_theme());
+      return;
+    case ThemeKind::kDefault:
+      ApplyDefaultThemeFromSync();
+      return;
   }
-
-  // Fallthrough for invalid color ID (<= 0), empty theme collection dict,
-  // or empty specifics (default theme).
-  ApplyDefaultThemeFromSync();
 #endif
 }
 
@@ -567,17 +624,30 @@ void NtpAndroidCustomBackgroundService::SetChromeColor(
 void NtpAndroidCustomBackgroundService::SetChromeColorPrefs(
     int color_id,
     bool daily_refresh_enabled) {
-  active_custom_background_ = std::nullopt;
-  pref_service_->ClearPref(prefs::kNtpAndroidCustomBackgroundDict);
-  pref_service_->SetBoolean(prefs::kNtpAndroidCustomBackgroundLocalToDevice,
-                            false);
   base::DictValue dict;
   dict.Set(kNtpAndroidThemeColorIdKey, color_id);
   if (daily_refresh_enabled) {
     dict.Set(kNtpAndroidThemeColorDailyRefreshTimestampKey,
              base::TimeToValue(base::Time::Now()));
   }
-  pref_service_->SetDict(prefs::kNtpAndroidChromeColorDict, std::move(dict));
+  ReplaceColorDictPref(std::move(dict));
+}
+
+void NtpAndroidCustomBackgroundService::SetCustomColorPrefs(
+    std::string color_payload) {
+  base::DictValue dict;
+  dict.Set(kNtpAndroidColorPayloadKey, std::move(color_payload));
+  ReplaceColorDictPref(std::move(dict));
+}
+
+void NtpAndroidCustomBackgroundService::ReplaceColorDictPref(
+    base::DictValue color_dict) {
+  active_custom_background_ = std::nullopt;
+  pref_service_->ClearPref(prefs::kNtpAndroidCustomBackgroundDict);
+  pref_service_->SetBoolean(prefs::kNtpAndroidCustomBackgroundLocalToDevice,
+                            false);
+  pref_service_->SetDict(prefs::kNtpAndroidChromeColorDict,
+                         std::move(color_dict));
 }
 
 void NtpAndroidCustomBackgroundService::NotifySyncBridge() {
@@ -607,6 +677,12 @@ void NtpAndroidCustomBackgroundService::ApplyChromeColorFromSync(
   if (synced_theme_bridge_) {
     synced_theme_bridge_->OnChromeColorSynced(color_id, daily_refresh_enabled);
   }
+}
+
+void NtpAndroidCustomBackgroundService::ApplyCustomColorFromSync(
+    const sync_pb::UserColorTheme& user_color_theme) {
+  SetCustomColorPrefs(ntp_customization::EncodeColorPayload(user_color_theme));
+  // TODO(crbug.com/488439751): Report the color to the synced theme bridge.
 }
 
 void NtpAndroidCustomBackgroundService::ApplyThemeCollectionFromSync(
