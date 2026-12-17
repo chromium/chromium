@@ -144,5 +144,8 @@ BASE_FEATURE_PARAM(bool,
                    "skip_large_frames",
                    false);
 
+BASE_FEATURE(kPrioritizeCompositorDuringEarlyLoading,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace scheduler
 }  // namespace blink

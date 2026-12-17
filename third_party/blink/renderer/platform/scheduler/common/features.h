@@ -88,6 +88,12 @@ PLATFORM_EXPORT BASE_DECLARE_FEATURE_PARAM(
     bool,
     kThrottleCrossOriginFrameTasksOnScrollSkipLargeFrames);
 
+// When enabled, elevates the main-thread compositor task queue to
+// TaskPriority::kVeryHighPriority during pre-FCP page loading
+// (UseCase::kEarlyLoading), below input and render-blocking tasks and above
+// normal-priority tasks.
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kPrioritizeCompositorDuringEarlyLoading);
+
 }  // namespace scheduler
 }  // namespace blink
 

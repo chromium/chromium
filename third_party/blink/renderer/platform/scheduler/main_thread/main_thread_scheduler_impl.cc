@@ -2895,23 +2895,8 @@ TaskPriority MainThreadSchedulerImpl::ComputeCompositorPriority() const {
     return *use_case_priority;
   }
 
-  // Both are set, so some reconciliation is needed.
-  CHECK(targeted_main_frame_priority && use_case_priority);
-  // If either votes for the highest priority, use that to simplify the
-  // remaining case.
-  if (*targeted_main_frame_priority == TaskPriority::kHighestPriority ||
-      *use_case_priority == TaskPriority::kHighestPriority) {
-    return TaskPriority::kHighestPriority;
-  }
-  // Otherwise, this must be a combination of UseCase::kCompositorGesture and
-  // rendering starvation since all other use cases set the priority to highest.
-  CHECK(current_use_case() == UseCase::kCompositorGesture &&
-        (main_thread_only().main_frame_prioritization_state ==
-             RenderingPrioritizationState::kRenderingStarved ||
-         main_thread_only().main_frame_prioritization_state ==
-             RenderingPrioritizationState::kRenderingStarvedByRenderBlocking));
-  CHECK_LE(*targeted_main_frame_priority, *use_case_priority);
-  return *targeted_main_frame_priority;
+  // Both are set; pick the higher priority (smaller enum value).
+  return std::min(*targeted_main_frame_priority, *use_case_priority);
 }
 
 void MainThreadSchedulerImpl::UpdateCompositorTaskQueuePriority() {
@@ -3132,8 +3117,14 @@ MainThreadSchedulerImpl::ComputeCompositorPriorityFromUseCase() const {
       // handling over other tasks.
       return TaskPriority::kHighestPriority;
 
-    case UseCase::kNone:
     case UseCase::kEarlyLoading:
+      if (base::FeatureList::IsEnabled(
+              kPrioritizeCompositorDuringEarlyLoading)) {
+        return TaskPriority::kVeryHighPriority;
+      }
+      [[fallthrough]];
+
+    case UseCase::kNone:
     case UseCase::kLoading:
       return std::nullopt;
   }
