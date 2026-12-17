@@ -365,11 +365,13 @@ class CORE_EXPORT InspectorNetworkAgent final
   protocol::Response GetResponseBody(const String& request_id,
                                      String* content,
                                      bool* base64_encoded);
-  bool FetchResourceContent(Document*,
-                            const KURL&,
-                            String* content,
-                            bool* base64_encoded,
-                            bool* loadingFailed);
+  bool FetchResourceContent(
+      Document*,
+      const KURL&,
+      String* content,
+      bool* base64_encoded,
+      bool* loadingFailed,
+      std::optional<ResourceType> expected_type = std::nullopt);
   String NavigationInitiatorInfo(LocalFrame*);
 
   static std::unique_ptr<protocol::Network::Initiator> BuildInitiatorObject(

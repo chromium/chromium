@@ -84,6 +84,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_regexp.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_position.h"
@@ -2948,7 +2949,7 @@ bool InspectorStyleSheet::ResourceStyleSheetText(String* result,
   bool base64_encoded;
   bool success = network_agent_->FetchResourceContent(
       page_style_sheet_->OwnerDocument(), KURL(href), result, &base64_encoded,
-      loadingFailed);
+      loadingFailed, ResourceType::kCSSStyleSheet);
   return success && !base64_encoded;
 }
 

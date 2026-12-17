@@ -1,0 +1,20 @@
+Tests that CSS.getStyleSheetText returns stylesheet text when the same URL is also requested via fetch(), <link rel="preload" as="fetch">, or a divergent XHR with Network enabled.
+
+=== fetch() same URL ===
+loadingFailed: false
+liveRuleCount: 1
+hasStyleRange: true
+text: "/* original comment */\n.target { color: red; }"
+
+=== preload as="fetch" same URL ===
+loadingFailed: false
+liveRuleCount: 1
+hasStyleRange: true
+text: "/* original comment */\n.target { color: red; }"
+
+=== divergent 404 XHR same no-store URL ===
+loadingFailed: false
+liveRuleCount: 1
+hasStyleRange: true
+text: "/* original comment */\n.target { color: red; }"
+

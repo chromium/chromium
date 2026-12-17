@@ -9,6 +9,7 @@
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_navigation_params.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
@@ -17,6 +18,8 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
@@ -221,6 +224,39 @@ TEST_F(InspectorPageAgentFrameOriginTest,
   EXPECT_EQ(main_frame->getSecurityOrigin(), "://");
   ASSERT_TRUE(main_frame->getSecurityOriginDetails());
   EXPECT_FALSE(main_frame->getSecurityOriginDetails()->getIsLocalhost());
+}
+
+using InspectorPageAgentCachedResourceContentTest = SimTest;
+
+TEST_F(InspectorPageAgentCachedResourceContentTest,
+       ReturnsFalseWhileResourceIsStillLoading) {
+  SimRequest main_resource("http://localhost/index.html", "text/html");
+  SimRequest css_resource("http://localhost/style.css", "text/css");
+
+  LoadURL("http://localhost/index.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <link rel="stylesheet" href="http://localhost/style.css">
+  )HTML");
+
+  Resource* resource = GetDocument().Fetcher()->CachedResource(
+      KURL("http://localhost/style.css"));
+  ASSERT_TRUE(resource);
+  ASSERT_FALSE(resource->IsLoaded());
+
+  String content;
+  bool base64_encoded = false;
+  EXPECT_FALSE(InspectorPageAgent::CachedResourceContent(
+      resource, &content, &base64_encoded, nullptr));
+
+  css_resource.Complete("");
+  ASSERT_TRUE(resource->IsLoaded());
+  content = "stale";
+  base64_encoded = true;
+  EXPECT_TRUE(InspectorPageAgent::CachedResourceContent(
+      resource, &content, &base64_encoded, nullptr));
+  EXPECT_EQ(content, "");
+  EXPECT_FALSE(base64_encoded);
 }
 
 }  // namespace blink

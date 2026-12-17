@@ -3298,36 +3298,117 @@ protocol::Response InspectorNetworkAgent::searchInResponseBody(
   return protocol::Response::Success();
 }
 
-bool InspectorNetworkAgent::FetchResourceContent(Document* document,
-                                                 const KURL& url,
-                                                 String* content,
-                                                 bool* base64_encoded,
-                                                 bool* loadingFailed) {
+bool InspectorNetworkAgent::FetchResourceContent(
+    Document* document,
+    const KURL& url,
+    String* content,
+    bool* base64_encoded,
+    bool* loadingFailed,
+    std::optional<ResourceType> expected_type) {
   DCHECK(document);
   DCHECK(IsMainThread());
-  // First try to fetch content from the cached resource.
+
+  auto try_cached_resource = [&](const Resource* resource) {
+    if (!resource || (expected_type && resource->GetType() != *expected_type)) {
+      return false;
+    }
+    if (!InspectorPageAgent::CachedResourceContent(resource, content,
+                                                   base64_encoded, nullptr)) {
+      return false;
+    }
+    *loadingFailed = resource->ErrorOccurred();
+    return true;
+  };
+
+  // First try to fetch content from the document fetcher's cached resource.
   Resource* cached_resource = document->Fetcher()->CachedResource(url);
-  if (!cached_resource) {
-    cached_resource = MemoryCache::Get()->ResourceForURL(
-        url, document->Fetcher()->GetCacheIdentifier(
-                 url, /*skip_service_worker=*/false));
-  }
-  if (cached_resource &&
-      InspectorPageAgent::CachedResourceContent(cached_resource, content,
-                                                base64_encoded, nullptr)) {
-    *loadingFailed = cached_resource->ErrorOccurred();
+  if (try_cached_resource(cached_resource)) {
     return true;
   }
 
-  // Then fall back to resource data.
-  for (auto& resource : resources_data_->Resources()) {
-    if (resource->RequestedURL() == url) {
-      *content = resource->Content();
-      *base64_encoded = resource->Base64Encoded();
-      *loadingFailed = IsErrorStatusCode(resource->HttpStatusCode());
+  // If the document fetcher's entry is missing, unloaded, non-buffered, or a
+  // different ResourceType, check MemoryCache before falling back to
+  // NetworkResourcesData.
+  Resource* memory_cached_resource = MemoryCache::Get()->ResourceForURL(
+      url, document->Fetcher()->GetCacheIdentifier(
+               url, /*skip_service_worker=*/false));
+  if (memory_cached_resource != cached_resource &&
+      try_cached_resource(memory_cached_resource)) {
+    return true;
+  }
 
+  std::optional<InspectorPageAgent::ResourceType> expected_inspector_type;
+  if (expected_type) {
+    expected_inspector_type =
+        InspectorPageAgent::ToResourceType(*expected_type);
+  }
+
+  // Fall back to buffered resource data, skipping entries whose content_ is
+  // still null (for example, unbuffered live resources or evicted bodies) so
+  // a missing body is not returned as an empty string. Defer error entries so
+  // an unordered hash map visit to a failed request cannot shadow a valid one.
+  bool saw_error_status = false;
+  bool has_error_fallback = false;
+  String error_fallback_content;
+  bool error_fallback_base64_encoded = false;
+
+  for (auto& resource : resources_data_->Resources()) {
+    if (resource->RequestedURL() != url) {
+      continue;
+    }
+    if (expected_inspector_type &&
+        resource->GetType() != *expected_inspector_type) {
+      continue;
+    }
+    bool is_http_error = IsErrorStatusCode(resource->HttpStatusCode());
+    if (is_http_error) {
+      saw_error_status = true;
+    }
+
+    String candidate_content;
+    bool candidate_base64_encoded = false;
+    bool candidate_loading_failed = false;
+    bool found = false;
+
+    if (resource->HasContent()) {
+      candidate_content = resource->Content();
+      candidate_base64_encoded = resource->Base64Encoded();
+      candidate_loading_failed = is_http_error;
+      found = true;
+    } else if (resource->CachedResource() &&
+               (!expected_type ||
+                resource->CachedResource()->GetType() == *expected_type) &&
+               InspectorPageAgent::CachedResourceContent(
+                   resource->CachedResource(), &candidate_content,
+                   &candidate_base64_encoded, nullptr)) {
+      candidate_loading_failed =
+          resource->CachedResource()->ErrorOccurred() || is_http_error;
+      found = true;
+    }
+
+    if (!found) {
+      continue;
+    }
+    if (!candidate_loading_failed) {
+      *content = candidate_content;
+      *base64_encoded = candidate_base64_encoded;
+      *loadingFailed = false;
       return true;
     }
+    if (!has_error_fallback) {
+      error_fallback_content = candidate_content;
+      error_fallback_base64_encoded = candidate_base64_encoded;
+      has_error_fallback = true;
+    }
+  }
+  if (has_error_fallback) {
+    *content = error_fallback_content;
+    *base64_encoded = error_fallback_base64_encoded;
+    *loadingFailed = true;
+    return true;
+  }
+  if (saw_error_status) {
+    *loadingFailed = true;
   }
   return false;
 }

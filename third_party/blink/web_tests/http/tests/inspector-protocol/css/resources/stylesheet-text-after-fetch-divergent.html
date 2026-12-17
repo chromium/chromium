@@ -1,0 +1,9 @@
+<!doctype html>
+<link rel="stylesheet" href="stylesheet-text-after-fetch-divergent.php">
+<script>
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', 'stylesheet-text-after-fetch-divergent.php', false);
+  xhr.setRequestHeader('X-Fetch-Error', '1');
+  xhr.send();
+</script>
+<div class="target">hello</div>

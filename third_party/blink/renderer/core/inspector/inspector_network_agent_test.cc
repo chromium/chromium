@@ -42,18 +42,26 @@
 #include "third_party/blink/renderer/core/inspector/main_thread_debugger.h"
 #include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/core/loader/resource/css_style_sheet_resource.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_info.h"
+#include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
+#include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
+#include "third_party/blink/renderer/platform/loader/fetch/raw_resource.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_error.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/loader/testing/mock_resource.h"
+#include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/inspector_protocol/crdtp/cbor.h"
@@ -563,6 +571,216 @@ TEST_F(InspectorNetworkAgentTest,
   EXPECT_FALSE(report->cors_error->failed_parameter.IsNull());
   EXPECT_EQ(report->cors_error->failed_parameter,
             String::FromUtf8(base::byte_span_from_cstring("\xc3\xbf\xc3\xbe")));
+}
+
+TEST_F(InspectorNetworkAgentTest, FetchResourceContentFallsBackToMemoryCache) {
+  ScopedMemoryCacheForTesting scoped_memory_cache(
+      MakeGarbageCollected<MemoryCache>(
+          base::MakeRefCounted<scheduler::FakeTaskRunner>()));
+
+  const KURL url("https://example.com/cached.css");
+  url_test_helpers::RegisterMockedErrorURLLoad(url);
+
+  // Populate the document fetcher's per-URL map with a non-buffered RawResource
+  // so the first lookup in FetchResourceContent() fails try_cached_resource.
+  ResourceRequest raw_request(url);
+  raw_request.SetRequestContext(mojom::blink::RequestContextType::FETCH);
+  ResourceLoaderOptions raw_options(/*world_for_csp=*/nullptr);
+  raw_options.data_buffering_policy = kDoNotBufferData;
+  FetchParameters raw_params(std::move(raw_request), raw_options);
+  Resource* raw_resource =
+      RawResource::Fetch(raw_params, GetDocument().Fetcher(), nullptr);
+  ASSERT_TRUE(raw_resource);
+  ASSERT_EQ(GetDocument().Fetcher()->CachedResource(url), raw_resource);
+
+  // Place a loaded CSSStyleSheetResource for the same URL in MemoryCache.
+  CSSStyleSheetResource* css_resource =
+      CSSStyleSheetResource::CreateForTest(url, Utf8Encoding());
+  ResourceResponse css_response(url);
+  css_response.SetHttpStatusCode(200);
+  css_response.SetMimeType(AtomicString("text/css"));
+  css_resource->ResponseReceived(css_response);
+  const std::string_view kCssBody = "/* cached */ .a { color: red; }";
+  css_resource->AppendData(base::span(kCssBody));
+  css_resource->FinishForTest();
+  MemoryCache::Get()->Add(css_resource);
+
+  String content;
+  bool base64_encoded = true;
+  bool loading_failed = true;
+  EXPECT_TRUE(network_agent()->FetchResourceContent(
+      &GetDocument(), url, &content, &base64_encoded, &loading_failed,
+      ResourceType::kCSSStyleSheet));
+  EXPECT_EQ(content, String(kCssBody));
+  EXPECT_FALSE(base64_encoded);
+  EXPECT_FALSE(loading_failed);
+
+  url_test_helpers::RegisterMockedURLUnregister(url);
+}
+
+TEST_F(InspectorNetworkAgentTest,
+       FetchResourceContentPreservesLoadingFailedForEvictedHttpError) {
+  // Use tiny buffer limits so the 404 body is evicted from NetworkResourcesData
+  // while leaving the ResourceData entry with HttpStatusCode() == 404.
+  network_agent()->enable(/*total_buffer_size=*/10,
+                          /*resource_buffer_size=*/5, std::nullopt,
+                          std::nullopt, std::nullopt);
+
+  const KURL url("https://example.com/evicted-404.css");
+  ResourceRequest request(url);
+  request.SetInspectorId(301);
+  request.SetReferrerString(Referrer::NoReferrer());
+  request.SetPriority(ResourceLoadPriority::kMedium);
+  ResourceLoaderOptions options(/*world_for_csp=*/nullptr);
+
+  network_agent()->WillSendRequest(
+      GetDocument().GetExecutionContext(), document_loader(),
+      KURL("https://example.com/"), request, ResourceResponse(), options,
+      ResourceType::kCSSStyleSheet, RenderBlockingBehavior::kNonBlocking,
+      base::TimeTicks::Now());
+
+  // Pass an unloaded CSSStyleSheetResource so DidReceiveResourceResponse()
+  // records the entry as kStylesheetResource while CachedResourceContent()
+  // still cannot read from it.
+  CSSStyleSheetResource* css_resource =
+      CSSStyleSheetResource::CreateForTest(url, Utf8Encoding());
+
+  ResourceResponse response(url);
+  response.SetHttpStatusCode(404);
+  response.SetMimeType(AtomicString("text/css"));
+  network_agent()->DidReceiveResourceResponse(301, document_loader(), response,
+                                              css_resource);
+
+  const std::string_view kErrorBody = "404 Not Found body exceeding limit";
+  network_agent()->DidReceiveData(
+      301, document_loader(),
+      base::SpanOrSize<const char>(base::span(kErrorBody)));
+  network_agent()->DidFinishLoading(301, document_loader(),
+                                    base::TimeTicks::Now(), kErrorBody.size(),
+                                    kErrorBody.size(), kErrorBody.size());
+
+  String content = "stale";
+  bool base64_encoded = false;
+  bool loading_failed = false;
+  EXPECT_FALSE(network_agent()->FetchResourceContent(
+      &GetDocument(), url, &content, &base64_encoded, &loading_failed,
+      ResourceType::kCSSStyleSheet));
+  EXPECT_TRUE(loading_failed);
+  EXPECT_EQ(content, "stale");
+}
+
+TEST_F(InspectorNetworkAgentTest,
+       FetchResourceContentReturnsFalseWhenEntryHasNoContentOrCachedResource) {
+  const KURL url("https://example.com/unbuffered.js");
+  ResourceRequest request(url);
+  request.SetInspectorId(302);
+  request.SetReferrerString(Referrer::NoReferrer());
+  request.SetPriority(ResourceLoadPriority::kMedium);
+  ResourceLoaderOptions options(/*world_for_csp=*/nullptr);
+
+  // Use kScript so DidReceiveResourceResponse() preserves the saved resource
+  // type even when cached_resource is nullptr, leaving an entry that matches
+  // the URL and type filter with neither HasContent() nor CachedResource().
+  network_agent()->WillSendRequest(
+      GetDocument().GetExecutionContext(), document_loader(),
+      KURL("https://example.com/"), request, ResourceResponse(), options,
+      ResourceType::kScript, RenderBlockingBehavior::kNonBlocking,
+      base::TimeTicks::Now());
+
+  ResourceResponse response(url);
+  response.SetHttpStatusCode(200);
+  response.SetMimeType(AtomicString("application/javascript"));
+  network_agent()->DidReceiveResourceResponse(302, document_loader(), response,
+                                              /*cached_resource=*/nullptr);
+
+  String content = "stale";
+  bool base64_encoded = false;
+  bool loading_failed = false;
+  EXPECT_FALSE(network_agent()->FetchResourceContent(
+      &GetDocument(), url, &content, &base64_encoded, &loading_failed,
+      ResourceType::kScript));
+  EXPECT_FALSE(loading_failed);
+  EXPECT_EQ(content, "stale");
+}
+
+TEST_F(InspectorNetworkAgentTest,
+       FetchResourceContentPrefersValidEntryOverFailedEntry) {
+  const KURL url("https://example.com/multi.css");
+  auto record_stylesheet = [&](uint64_t id, int status_code,
+                               CSSStyleSheetResource* cached_resource) {
+    ResourceRequest request(url);
+    request.SetInspectorId(id);
+    request.SetReferrerString(Referrer::NoReferrer());
+    request.SetPriority(ResourceLoadPriority::kMedium);
+    ResourceLoaderOptions options(/*world_for_csp=*/nullptr);
+    network_agent()->WillSendRequest(
+        GetDocument().GetExecutionContext(), document_loader(),
+        KURL("https://example.com/"), request, ResourceResponse(), options,
+        ResourceType::kCSSStyleSheet, RenderBlockingBehavior::kNonBlocking,
+        base::TimeTicks::Now());
+
+    ResourceResponse response(url);
+    response.SetHttpStatusCode(status_code);
+    response.SetMimeType(AtomicString("text/css"));
+    network_agent()->DidReceiveResourceResponse(id, document_loader(), response,
+                                                cached_resource);
+  };
+
+  // Entry 1: CachedResource without ErrorOccurred() but with HTTP 404 status.
+  CSSStyleSheetResource* http_error_resource =
+      CSSStyleSheetResource::CreateForTest(url, Utf8Encoding());
+  ResourceResponse error_response(url);
+  error_response.SetHttpStatusCode(404);
+  error_response.SetMimeType(AtomicString("text/css"));
+  http_error_resource->ResponseReceived(error_response);
+  const std::string_view kErrorCss = "/* 404 */";
+  http_error_resource->AppendData(base::span(kErrorCss));
+  http_error_resource->FinishForTest();
+  ASSERT_FALSE(http_error_resource->ErrorOccurred());
+  record_stylesheet(303, 404, http_error_resource);
+
+  // When only an HTTP-error CachedResource entry exists, FetchResourceContent()
+  // returns its content with loadingFailed = true.
+  String content;
+  bool base64_encoded = false;
+  bool loading_failed = false;
+  EXPECT_TRUE(network_agent()->FetchResourceContent(
+      &GetDocument(), url, &content, &base64_encoded, &loading_failed,
+      ResourceType::kCSSStyleSheet));
+  EXPECT_EQ(content, String(kErrorCss));
+  EXPECT_TRUE(loading_failed);
+
+  // Entry 2: kLoadError resource (IsLoaded() == true, EncodedSize() == 0).
+  CSSStyleSheetResource* load_error_resource =
+      CSSStyleSheetResource::CreateForTest(url, Utf8Encoding());
+  load_error_resource->FinishAsError(
+      ResourceError::Failure(url),
+      base::MakeRefCounted<scheduler::FakeTaskRunner>().get());
+  ASSERT_TRUE(load_error_resource->IsLoaded());
+  ASSERT_TRUE(load_error_resource->ErrorOccurred());
+  record_stylesheet(304, 0, load_error_resource);
+
+  // Entry 3: Valid 200 CSSStyleSheetResource for the same URL.
+  CSSStyleSheetResource* valid_resource =
+      CSSStyleSheetResource::CreateForTest(url, Utf8Encoding());
+  ResourceResponse ok_response(url);
+  ok_response.SetHttpStatusCode(200);
+  ok_response.SetMimeType(AtomicString("text/css"));
+  valid_resource->ResponseReceived(ok_response);
+  const std::string_view kValidCss = "/* ok */ .target { color: red; }";
+  valid_resource->AppendData(base::span(kValidCss));
+  valid_resource->FinishForTest();
+  record_stylesheet(305, 200, valid_resource);
+
+  content = "";
+  base64_encoded = true;
+  loading_failed = true;
+  EXPECT_TRUE(network_agent()->FetchResourceContent(
+      &GetDocument(), url, &content, &base64_encoded, &loading_failed,
+      ResourceType::kCSSStyleSheet));
+  EXPECT_EQ(content, String(kValidCss));
+  EXPECT_FALSE(base64_encoded);
+  EXPECT_FALSE(loading_failed);
 }
 
 }  // namespace blink

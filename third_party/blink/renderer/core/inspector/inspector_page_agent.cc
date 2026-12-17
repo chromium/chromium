@@ -240,7 +240,9 @@ std::unique_ptr<protocol::Array<String>> GetEnabledWindowFeatures(
 
 static bool PrepareResourceBuffer(const Resource* cached_resource,
                                   bool* has_zero_size) {
-  if (!cached_resource) {
+  // In-flight resources have EncodedSize() == 0; wait until loading finishes
+  // before treating zero size as an empty body.
+  if (!cached_resource || !cached_resource->IsLoaded()) {
     return false;
   }
 
