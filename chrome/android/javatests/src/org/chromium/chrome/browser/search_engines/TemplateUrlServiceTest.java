@@ -68,9 +68,7 @@ public class TemplateUrlServiceTest {
     private static final String PLAY_API_NEW_TAB_URL = "https://search.engine/newtab";
     private static final String PLAY_API_IMAGE_URL = "https://search.engine/img";
     private static final String PLAY_API_IMAGE_POST_PARAM = "img";
-    private static final String PLAY_API_IMAGE_TRANSLATE_URL = "https://search.engine/imgtransl";
-    private static final String PLAY_API_IMAGE_TRANSLATE_SOURCE_KEY = "source";
-    private static final String PLAY_API_IMAGE_TRANSLATE_DEST_KEY = "dest";
+    private static final int UNKNOWN_PREPOPULATED_ID = 12345;
 
     private TemplateUrlService mTemplateUrlService;
 
@@ -269,9 +267,38 @@ public class TemplateUrlServiceTest {
                         PLAY_API_NEW_TAB_URL,
                         PLAY_API_IMAGE_URL,
                         PLAY_API_IMAGE_POST_PARAM,
-                        PLAY_API_IMAGE_TRANSLATE_URL,
-                        PLAY_API_IMAGE_TRANSLATE_SOURCE_KEY,
-                        PLAY_API_IMAGE_TRANSLATE_DEST_KEY));
+                        UNKNOWN_PREPOPULATED_ID));
+
+        TemplateUrl defaultSearchEngine = getDefaultSearchEngine(mTemplateUrlService);
+        Assert.assertEquals("keyword1", defaultSearchEngine.getKeyword());
+        Assert.assertTrue(defaultSearchEngine.getIsPrepopulated());
+        Assert.assertEquals(PLAY_API_SEARCH_URL, defaultSearchEngine.getURL());
+        Assert.assertEquals(PLAY_API_NEW_TAB_URL, defaultSearchEngine.getNewTabURL());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"SearchEngines"})
+    public void testSetPlayAPISearchEngine_DeprecatedOverload() {
+        waitForTemplateUrlServiceToLoad();
+
+        // Checks that the deprecated overload still sets the default search engine.
+        Assert.assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            return mTemplateUrlService.setPlayAPISearchEngine(
+                                    "SearchEngine1",
+                                    "keyword1",
+                                    PLAY_API_SEARCH_URL,
+                                    PLAY_API_SUGGEST_URL,
+                                    PLAY_API_FAVICON_URL,
+                                    PLAY_API_NEW_TAB_URL,
+                                    PLAY_API_IMAGE_URL,
+                                    PLAY_API_IMAGE_POST_PARAM,
+                                    "https://search.engine/imgtransl",
+                                    "source",
+                                    "dest");
+                        }));
 
         TemplateUrl defaultSearchEngine = getDefaultSearchEngine(mTemplateUrlService);
         Assert.assertEquals("keyword1", defaultSearchEngine.getKeyword());
@@ -305,8 +332,6 @@ public class TemplateUrlServiceTest {
                         PLAY_API_SEARCH_URL,
                         PLAY_API_SUGGEST_URL,
                         PLAY_API_FAVICON_URL,
-                        null,
-                        null,
                         null,
                         null,
                         null,
@@ -349,8 +374,6 @@ public class TemplateUrlServiceTest {
                         null,
                         null,
                         null,
-                        null,
-                        null,
                         null));
 
         TemplateUrl defaultSearchEngine = getDefaultSearchEngine(mTemplateUrlService);
@@ -366,8 +389,6 @@ public class TemplateUrlServiceTest {
                         "SearchEngine2",
                         "keyword2",
                         otherSearchUrl,
-                        null,
-                        null,
                         null,
                         null,
                         null,
@@ -419,9 +440,7 @@ public class TemplateUrlServiceTest {
             String newTabUrl,
             String imageUrl,
             String imageUrlPostParams,
-            String imageTranslateUrl,
-            String imageTranslateSourceLanguageParamKey,
-            String imageTranslateTargetLanguageParamKey) {
+            Integer prepopulatedId) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     return templateUrlService.setPlayAPISearchEngine(
@@ -433,9 +452,7 @@ public class TemplateUrlServiceTest {
                             newTabUrl,
                             imageUrl,
                             imageUrlPostParams,
-                            imageTranslateUrl,
-                            imageTranslateSourceLanguageParamKey,
-                            imageTranslateTargetLanguageParamKey);
+                            prepopulatedId);
                 });
     }
 

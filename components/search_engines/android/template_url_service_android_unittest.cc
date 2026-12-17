@@ -4,6 +4,7 @@
 
 #include "components/search_engines/android/template_url_service_android.h"
 
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -82,19 +83,14 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, SetPlayAPISearchEngine) {
   auto new_tab_url = ToLocalJavaString("https://chromium.org/search/newtab");
   auto image_url = ToLocalJavaString("https://chromium.org/search/img");
   auto image_url_post_params = ToLocalJavaString("param");
-  auto image_translate_url =
-      ToLocalJavaString("https://chromium.org/search/transl");
-  auto image_translate_source_language_param_key = ToLocalJavaString("s");
-  auto image_translate_target_language_param_key = ToLocalJavaString("t");
 
   ASSERT_NE(template_url_service().GetDefaultSearchProvider()->keyword(),
             keyword);
 
   template_url_service_android().SetPlayAPISearchEngine(
       env(), short_name, jkeyword, search_url, suggest_url, favicon_url,
-      new_tab_url, image_url, image_url_post_params, image_translate_url,
-      image_translate_source_language_param_key,
-      image_translate_target_language_param_key);
+      new_tab_url, image_url, image_url_post_params,
+      /*prepopulated_id=*/std::nullopt);
 
   TemplateURL* t_url = template_url_service().GetTemplateURLForKeyword(keyword);
   EXPECT_TRUE(t_url);

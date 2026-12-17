@@ -448,11 +448,8 @@ public class TemplateUrlService {
      * @param newTabUrl Url to be shown on a new tab.
      * @param imageUrl Url for reverse image search.
      * @param imageUrlPostParams The POST param name to use for the image payload transmitted.
-     * @param imageTranslateUrl Url for image translation.
-     * @param imageTranslateSourceLanguageParamKey Key of the url parameter identifying the source
-     *     language for an image translation.
-     * @param imageTranslateTargetLanguageParamKey Key of the url parameter identifying the target
-     *     language for an image translation.
+     * @param prepopulatedId Chrome's prepopulated engine ID (> 0) for the chosen engine, or null if
+     *     unknown.
      * @return True if search engine was successfully added, false if search engine from Play API
      *     with such keyword already existed (e.g. from previous attempt to set search engine).
      */
@@ -465,9 +462,7 @@ public class TemplateUrlService {
             @Nullable String newTabUrl,
             @Nullable String imageUrl,
             @Nullable String imageUrlPostParams,
-            @Nullable String imageTranslateUrl,
-            @Nullable String imageTranslateSourceLanguageParamKey,
-            @Nullable String imageTranslateTargetLanguageParamKey) {
+            @Nullable Integer prepopulatedId) {
         return TemplateUrlServiceJni.get()
                 .setPlayAPISearchEngine(
                         mNativeTemplateUrlServiceAndroid,
@@ -479,9 +474,37 @@ public class TemplateUrlService {
                         newTabUrl,
                         imageUrl,
                         imageUrlPostParams,
-                        imageTranslateUrl,
-                        imageTranslateSourceLanguageParamKey,
-                        imageTranslateTargetLanguageParamKey);
+                        prepopulatedId);
+    }
+
+    /**
+     * @deprecated Use the overload that takes {@code prepopulatedId}. The image translate params
+     *     are ignored.
+     */
+    // TODO(crbug.com/530129524): Remove once internal callers use the new overload.
+    @Deprecated
+    public boolean setPlayAPISearchEngine(
+            String name,
+            String keyword,
+            String searchUrl,
+            @Nullable String suggestUrl,
+            @Nullable String faviconUrl,
+            @Nullable String newTabUrl,
+            @Nullable String imageUrl,
+            @Nullable String imageUrlPostParams,
+            @Nullable String imageTranslateUrl,
+            @Nullable String imageTranslateSourceLanguageParamKey,
+            @Nullable String imageTranslateTargetLanguageParamKey) {
+        return setPlayAPISearchEngine(
+                name,
+                keyword,
+                searchUrl,
+                suggestUrl,
+                faviconUrl,
+                newTabUrl,
+                imageUrl,
+                imageUrlPostParams,
+                /* prepopulatedId= */ null);
     }
 
     public String addSearchEngineForTesting(String keyword, int ageInDays) {
@@ -743,9 +766,7 @@ public class TemplateUrlService {
                 @Nullable String newTabUrl,
                 @Nullable String imageUrl,
                 @Nullable String imageUrlPostParams,
-                @Nullable String imageTranslateUrl,
-                @Nullable String imageTranslateSourceLanguageParamKey,
-                @Nullable String imageTranslateTargetLanguageParamKey);
+                @JniType("std::optional<int>") @Nullable Integer prepopulatedId);
 
         void getTemplateUrls(long nativeTemplateUrlServiceAndroid, List<TemplateUrl> templateUrls);
 

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,7 @@
 #include "components/search_provider_logos/switches.h"
 #include "components/url_formatter/url_fixer.h"
 #include "net/base/url_util.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
@@ -63,11 +65,7 @@ TemplateURLData CreatePlayAPITemplateURLData(
     base::android::JavaRef<jstring> jfavicon_url,
     base::android::JavaRef<jstring> jnew_tab_url,
     base::android::JavaRef<jstring> jimage_url,
-    base::android::JavaRef<jstring> jimage_url_post_params,
-    base::android::JavaRef<jstring> jimage_translate_url,
-    base::android::JavaRef<jstring> jimage_translate_source_language_param_key,
-    base::android::JavaRef<jstring>
-        jimage_translate_target_language_param_key) {
+    base::android::JavaRef<jstring> jimage_url_post_params) {
   std::u16string keyword =
       base::android::ConvertJavaStringToUTF16(env, jkeyword);
   std::u16string name = base::android::ConvertJavaStringToUTF16(env, jname);
@@ -93,31 +91,10 @@ TemplateURLData CreatePlayAPITemplateURLData(
     image_url_post_params =
         base::android::ConvertJavaStringToUTF8(jimage_url_post_params);
   }
-  std::string image_translate_url;
-  if (jimage_translate_url) {
-    image_translate_url =
-        base::android::ConvertJavaStringToUTF8(jimage_translate_url);
-  }
-  std::string image_translate_source_language_param_key;
-  if (jimage_translate_source_language_param_key) {
-    image_translate_source_language_param_key =
-        base::android::ConvertJavaStringToUTF8(
-            jimage_translate_source_language_param_key);
-  }
-  std::string image_translate_target_language_param_key;
-  if (jimage_translate_target_language_param_key) {
-    image_translate_target_language_param_key =
-        base::android::ConvertJavaStringToUTF8(
-            jimage_translate_target_language_param_key);
-  }
 
   return TemplateURLService::CreatePlayAPITemplateURLData(
       keyword, name, search_url, suggest_url, favicon_url, new_tab_url,
-      image_url, image_url_post_params, image_translate_url,
-      image_translate_source_language_param_key,
-      image_translate_target_language_param_key
-
-  );
+      image_url, image_url_post_params);
 }
 }  // namespace
 
@@ -431,10 +408,9 @@ bool TemplateUrlServiceAndroid::SetPlayAPISearchEngine(
     base::android::JavaRef<jstring> jnew_tab_url,
     base::android::JavaRef<jstring> jimage_url,
     base::android::JavaRef<jstring> jimage_url_post_params,
-    base::android::JavaRef<jstring> jimage_translate_url,
-    base::android::JavaRef<jstring> jimage_translate_source_language_param_key,
-    base::android::JavaRef<jstring>
-        jimage_translate_target_language_param_key) {
+    std::optional<int> prepopulated_id) {
+  // TODO(crbug.com/530129524): Use `prepopulated_id` to match the engine.
+
   // The function is scheduled to run only when the service is loaded, see
   // `TemplateUrlService#runWhenLoaded()`.
   CHECK(template_url_service_->loaded());
@@ -459,9 +435,7 @@ bool TemplateUrlServiceAndroid::SetPlayAPISearchEngine(
 
   TemplateURLData new_play_api_turl_data = CreatePlayAPITemplateURLData(
       env, jname, jkeyword, jsearch_url, jsuggest_url, jfavicon_url,
-      jnew_tab_url, jimage_url, jimage_url_post_params, jimage_translate_url,
-      jimage_translate_source_language_param_key,
-      jimage_translate_target_language_param_key);
+      jnew_tab_url, jimage_url, jimage_url_post_params);
 
   return template_url_service_->ResetPlayAPISearchEngine(
       new_play_api_turl_data);

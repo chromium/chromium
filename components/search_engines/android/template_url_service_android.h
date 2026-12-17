@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_SEARCH_ENGINES_ANDROID_TEMPLATE_URL_SERVICE_ANDROID_H_
 #define COMPONENTS_SEARCH_ENGINES_ANDROID_TEMPLATE_URL_SERVICE_ANDROID_H_
 
+#include <optional>
+
 #include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -91,11 +93,7 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
       base::android::JavaRef<jstring> jnew_tab_url,
       base::android::JavaRef<jstring> jimage_url,
       base::android::JavaRef<jstring> jimage_url_post_params,
-      base::android::JavaRef<jstring> jimage_translate_url,
-      base::android::JavaRef<jstring>
-          jimage_translate_source_language_param_key,
-      base::android::JavaRef<jstring>
-          jimage_translate_target_language_param_key);
+      std::optional<int> prepopulated_id);
 
   // Removes the search engine with the given keyword. Returns true if the
   // search engine was successfully removed, false if the search engine was not
