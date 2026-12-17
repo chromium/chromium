@@ -37,8 +37,8 @@ constexpr CGFloat kToolbarWidthNextToSidebar = 382;
 constexpr CGFloat kNarrowLocationBarWidth = 200;
 
 // Minimum width of the location bar when it fills the toolbar next to the
-// vertical sidebar.
-constexpr CGFloat kMinimumExpandedLocationBarWidth = 300;
+// vertical sidebar, beside the tools menu.
+constexpr CGFloat kMinimumExpandedLocationBarWidth = 250;
 
 // Returns the index of `view` in its superview's arranged subviews, or
 // `NSNotFound` if its superview isn't a stack view.
@@ -138,14 +138,15 @@ class ToolbarViewControllerTest : public PlatformTest {
   ToolbarButtonActions* button_actions_;
   ToolbarViewController* top_view_controller_;
   ToolbarViewController* bottom_view_controller_;
+  // The control buttons that the vertical sidebar shows instead of the toolbar.
   NSArray<NSString*>* control_button_identifiers_ = @[
     kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
-    kToolbarTabGridButtonIdentifier, kToolbarToolsMenuButtonIdentifier
+    kToolbarTabGridButtonIdentifier
   ];
 };
 
-// Tests that the toolbar hides its control buttons while the vertical sidebar
-// shows them, letting the location bar fill the toolbar, and that they're back
+// Tests that the toolbar hides the control buttons that the vertical sidebar
+// shows, keeping its tools menu next to the location bar, and that they're back
 // in place, unchanged, once the sidebar goes.
 // (The compact-width toolbar's back, forward and tab grid buttons are already
 // hidden by their visibility mask.)
@@ -169,9 +170,12 @@ TEST_F(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
 
   [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:YES];
   ExpectControlButtonsHidden(top_view_controller_);
-  // With its stack buttons hidden, the trailing stack collapses to zero width,
-  // and the location bar fills the toolbar even when its content prefers a
-  // narrower width.
+  UIView* tools_menu =
+      Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_TRUE(tools_menu);
+  EXPECT_TRUE(IsShownIn(tools_menu, top_view_controller_.view));
+  // With its other stack buttons hidden, the location bar takes the rest of
+  // the toolbar even when its content prefers a narrower width.
   UIView* assistant =
       Button(top_view_controller_, kToolbarAssistantButtonIdentifier);
   ASSERT_TRUE(assistant);
@@ -188,7 +192,6 @@ TEST_F(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
       constraintEqualToConstant:kToolbarWidthNextToSidebar]
       .active = YES;
   [top_view_controller_.view layoutIfNeeded];
-  EXPECT_EQ(0.0, assistant.superview.bounds.size.width);
   EXPECT_GT(location_bar.view.bounds.size.width,
             kMinimumExpandedLocationBarWidth);
 
@@ -203,14 +206,12 @@ TEST_F(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
   }
 }
 
-// Tests that the toolbar with the omnibox doesn't take the control buttons'
-// guides back while they're hidden, whichever toolbar gets the omnibox, so the
-// vertical sidebar's buttons keep them.
+// Tests that while control buttons are hidden for the vertical sidebar,
+// `kToolsMenuGuide` follows the toolbar with the omnibox, and the toolbar
+// keeps the back/forward guides released until shown again.
 TEST_F(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
-  // The guides of the control buttons that a compact-width toolbar can own,
-  // which the vertical sidebar's buttons own while it's shown.
   NSArray<GuideName*>* control_button_guides =
-      @[ kBackButtonGuide, kForwardButtonGuide, kToolsMenuGuide ];
+      @[ kBackButtonGuide, kForwardButtonGuide ];
   UIWindow* window = [[UIWindow alloc]
       initWithFrame:CGRectMake(0, 0, kPortraitScreenSize.width,
                                kPortraitScreenSize.height)];
@@ -218,7 +219,13 @@ TEST_F(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
   [window addSubview:bottom_view_controller_.view];
   [top_view_controller_ setCanGoForward:YES];
   [bottom_view_controller_ setCanGoForward:YES];
-  EXPECT_EQ(Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier),
+  UIView* top_tools_menu =
+      Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_TRUE(top_tools_menu);
+  UIView* bottom_tools_menu =
+      Button(bottom_view_controller_, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_TRUE(bottom_tools_menu);
+  ASSERT_EQ(top_tools_menu,
             [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
 
   // The coordinator hides both toolbars' buttons, then the sidebar takes the
@@ -229,17 +236,23 @@ TEST_F(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
     EXPECT_FALSE([layout_guide_center_ referencedViewUnderName:guide])
         << guide.UTF8String;
   }
+  // The tools menu stays in the toolbar with the omnibox, with its guide.
+  EXPECT_EQ(top_tools_menu,
+            [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
   UIView* sidebar_button = [[UIView alloc] init];
   for (GuideName* guide in control_button_guides) {
     [layout_guide_center_ referenceView:sidebar_button underName:guide];
   }
 
-  // Moving the omnibox makes the toolbars update their guides.
+  // Moving the omnibox keeps control buttons hidden and moves `kToolsMenuGuide`
+  // to the toolbar with the omnibox.
   for (bool top_has_omnibox : {false, true}) {
     [bottom_view_controller_ setHasOmnibox:!top_has_omnibox];
     [top_view_controller_ setHasOmnibox:top_has_omnibox];
     ExpectControlButtonsHidden(top_view_controller_);
     ExpectControlButtonsHidden(bottom_view_controller_);
+    EXPECT_EQ(top_has_omnibox ? top_tools_menu : bottom_tools_menu,
+              [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
     for (GuideName* guide in control_button_guides) {
       EXPECT_EQ(sidebar_button,
                 [layout_guide_center_ referencedViewUnderName:guide])
@@ -247,15 +260,30 @@ TEST_F(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
     }
   }
 
-  // Once the sidebar released them, the toolbar with the omnibox takes them
+  // In Regular x Regular, where back and forward are normally visible, the
+  // toolbar still leaves their guides to the sidebar until shown again.
+  top_view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  top_view_controller_.traitOverrides.verticalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [top_view_controller_ updateTraitsIfNeeded];
+  for (GuideName* guide in control_button_guides) {
+    EXPECT_EQ(sidebar_button,
+              [layout_guide_center_ referencedViewUnderName:guide])
+        << guide.UTF8String;
+  }
+
+  // Once the sidebar releases them, the toolbar with the omnibox takes them
   // back.
   for (GuideName* guide in control_button_guides) {
     [layout_guide_center_ referenceView:nil underName:guide];
   }
   [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
   [bottom_view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
-  EXPECT_EQ(Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier),
-            [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
+  EXPECT_EQ(Button(top_view_controller_, kToolbarBackButtonIdentifier),
+            [layout_guide_center_ referencedViewUnderName:kBackButtonGuide]);
+  EXPECT_EQ(Button(top_view_controller_, kToolbarForwardButtonIdentifier),
+            [layout_guide_center_ referencedViewUnderName:kForwardButtonGuide]);
   [top_view_controller_.view removeFromSuperview];
   [bottom_view_controller_.view removeFromSuperview];
 }

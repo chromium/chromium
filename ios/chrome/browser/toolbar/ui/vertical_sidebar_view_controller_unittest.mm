@@ -7,7 +7,6 @@
 #import "base/apple/foundation_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
@@ -45,10 +44,8 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
  protected:
   VerticalSidebarViewControllerTest() {
     mutator_ = OCMProtocolMock(@protocol(ToolbarButtonsMutator));
-    popup_menu_handler_ = OCMProtocolMock(@protocol(PopupMenuCommands));
     actions_ = [[ToolbarButtonActions alloc] init];
     actions_.mutator = mutator_;
-    actions_.popupMenuHandler = popup_menu_handler_;
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
     // As MainToolbarCoordinator does, the sidebar gets its own factory, making
     // buttons with the system vertical bar's symbol size.
@@ -113,16 +110,15 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
   }
 
   id mutator_;
-  id popup_menu_handler_;
   ToolbarButtonActions* actions_;
   LayoutGuideCenter* layout_guide_center_;
   VerticalSidebarViewController* view_controller_;
   UIWindow* window_;
 };
 
-// Tests that the sidebar shows its five buttons, visible whatever the size
-// class, and takes all touches but those along its outer edge, as it covers the
-// browser content.
+// Tests that the sidebar shows its four buttons, visible whatever the size
+// class, but not the tools menu, which stays in the toolbar, and takes all
+// touches but those along its outer edge, as it covers the browser content.
 TEST_F(VerticalSidebarViewControllerTest, ShowsButtons) {
   ShowInCompactHeightWindow();
   EXPECT_NSEQ(kVerticalSidebarIdentifier,
@@ -133,13 +129,13 @@ TEST_F(VerticalSidebarViewControllerTest, ShowsButtons) {
           .touchMode);
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
-         kToolbarOpenNewTabButtonIdentifier, kToolbarTabGridButtonIdentifier,
-         kToolbarToolsMenuButtonIdentifier
+         kToolbarOpenNewTabButtonIdentifier, kToolbarTabGridButtonIdentifier
        ]) {
     ToolbarButton* button = Button(identifier);
     ASSERT_TRUE(button) << identifier.UTF8String;
     EXPECT_FALSE(button.hidden) << identifier.UTF8String;
   }
+  EXPECT_FALSE(Button(kToolbarToolsMenuButtonIdentifier));
 }
 
 // Tests that the consumer updates go to the sidebar's buttons.
@@ -190,13 +186,6 @@ TEST_F(VerticalSidebarViewControllerTest, TapsGoThroughActions) {
       sendActionsForControlEvents:UIControlEventTouchUpInside];
   EXPECT_OCMOCK_VERIFY(mutator_);
 
-  OCMExpect([mutator_ recordUserActionsForButtonTapped:ToolbarButtonTypeTools]);
-  OCMExpect([popup_menu_handler_ showToolsMenuPopup]);
-  [Button(kToolbarToolsMenuButtonIdentifier)
-      sendActionsForControlEvents:UIControlEventTouchUpInside];
-  EXPECT_OCMOCK_VERIFY(mutator_);
-  EXPECT_OCMOCK_VERIFY(popup_menu_handler_);
-
   OCMExpect(
       [mutator_ recordUserActionsForButtonTapped:ToolbarButtonTypeNewTab]);
   OCMExpect([mutator_ openNewTabFromPoint:CGPointZero]).ignoringNonObjectArgs();
@@ -215,36 +204,19 @@ TEST_F(VerticalSidebarViewControllerTest, ActiveSidebarOwnsGuides) {
             [layout_guide_center_ referencedViewUnderName:kForwardButtonGuide]);
   EXPECT_EQ(Button(kToolbarTabGridButtonIdentifier),
             [layout_guide_center_ referencedViewUnderName:kTabSwitcherGuide]);
-  EXPECT_EQ(Button(kToolbarToolsMenuButtonIdentifier),
-            [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
+  // The tools menu stays in the toolbar, which keeps its guide.
+  EXPECT_FALSE([layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
 
   // Another view took a guide meanwhile.
   UIView* other_view = [[UIView alloc] init];
-  [layout_guide_center_ referenceView:other_view underName:kToolsMenuGuide];
+  [layout_guide_center_ referenceView:other_view underName:kTabSwitcherGuide];
 
   view_controller_.active = NO;
   EXPECT_FALSE([layout_guide_center_ referencedViewUnderName:kBackButtonGuide]);
   EXPECT_FALSE(
       [layout_guide_center_ referencedViewUnderName:kForwardButtonGuide]);
-  EXPECT_FALSE(
-      [layout_guide_center_ referencedViewUnderName:kTabSwitcherGuide]);
   EXPECT_EQ(other_view,
-            [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
-}
-
-// Tests the tools menu IPH highlight and blue dot, including the state set
-// before the view is loaded.
-TEST_F(VerticalSidebarViewControllerTest, PopupMenuUIUpdates) {
-  [view_controller_ setOverflowMenuBlueDot:YES];
-  [view_controller_ updateUIForOverflowMenuIPHDisplayed];
-  ToolbarButton* tools_menu = Button(kToolbarToolsMenuButtonIdentifier);
-  EXPECT_TRUE(tools_menu.hasBlueDot);
-  EXPECT_TRUE(tools_menu.iphHighlighted);
-
-  [view_controller_ updateUIForIPHDismissed];
-  [view_controller_ setOverflowMenuBlueDot:NO];
-  EXPECT_FALSE(tools_menu.iphHighlighted);
-  EXPECT_FALSE(tools_menu.hasBlueDot);
+            [layout_guide_center_ referencedViewUnderName:kTabSwitcherGuide]);
 }
 
 // Tests that, as in the toolbar, the sidebar recognizes taps on its disabled
@@ -407,8 +379,7 @@ TEST_F(VerticalSidebarViewControllerTest, ButtonsLeavePressFeedbackToSidebar) {
   UIImage* sentinel = [[UIImage alloc] init];
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
-         kToolbarAssistantButtonIdentifier, kToolbarOpenNewTabButtonIdentifier,
-         kToolbarToolsMenuButtonIdentifier
+         kToolbarAssistantButtonIdentifier, kToolbarOpenNewTabButtonIdentifier
        ]) {
     ToolbarButton* button = Button(identifier);
     ASSERT_TRUE(button) << identifier.UTF8String;
@@ -441,7 +412,7 @@ TEST_F(VerticalSidebarViewControllerTest, ButtonsHaveNoShadowAfterStyleChange) {
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
          kToolbarAssistantButtonIdentifier, kToolbarOpenNewTabButtonIdentifier,
-         kToolbarTabGridButtonIdentifier, kToolbarToolsMenuButtonIdentifier
+         kToolbarTabGridButtonIdentifier
        ]) {
     ToolbarButton* button = Button(identifier);
     ASSERT_TRUE(button) << identifier.UTF8String;

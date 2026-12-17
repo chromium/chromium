@@ -812,10 +812,10 @@ constexpr CGRect kRightVerticalBarColumnFrame = {{382, 0}, {84, 678}};
 constexpr CGRect kLeftVerticalBarColumnFrame = {{0, 0}, {84, 678}};
 constexpr CGRect kLandscapeLeftVerticalBarColumnFrame = {{0, 0}, {84, 466}};
 
-// Number of buttons in the vertical sidebar: back, forward, new tab, tab grid
-// and tools menu. It also has the assistant button while Gemini is available,
-// which it isn't in these tests.
-constexpr NSUInteger kVerticalSidebarButtonCount = 5;
+// Number of buttons in the vertical sidebar: back, forward, new tab and tab
+// grid. It also has the assistant button while Gemini is available, which it
+// isn't in these tests. The tools menu stays in the toolbar.
+constexpr NSUInteger kVerticalSidebarButtonCount = 4;
 
 // Bottom safe area inset of an iPhone in portrait.
 constexpr CGFloat kSafeAreaBottom = 34.0;
@@ -915,9 +915,7 @@ class BrowserViewControllerVerticalSidebarTest
 
 // Tests that while the vertical bar column is active (iPhone Duo folded), the
 // BVC shows the vertical sidebar over it, with toolbar buttons and the column's
-// outer edge, and that its buttons own the named layout guides while the
-// toolbar's control buttons are hidden. The toolbar gets them back once the
-// column goes away and the sidebar is hidden.
+// outer edge, while the toolbar keeps its tools menu and the tools menu guide.
 TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
   UIView* view = bvc_.view;
   LayoutGuideCenter* layout_guide_center =
@@ -938,9 +936,9 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, VerticalSidebarFollowsColumn) {
       toolbar_coordinator_.primaryToolbarViewController.view,
       kToolbarToolsMenuButtonIdentifier);
   ASSERT_NE(toolbar_tools_menu_button, nil);
-  EXPECT_TRUE(toolbar_tools_menu_button.hidden);
-  EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
-      isDescendantOfView:sidebar]);
+  EXPECT_FALSE(toolbar_tools_menu_button.hidden);
+  EXPECT_EQ(toolbar_tools_menu_button,
+            [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
 
   // The column moves to the left edge (e.g. the device is rotated).
   SetVerticalBarColumnFrame(kLeftVerticalBarColumnFrame);
@@ -967,14 +965,14 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   ASSERT_FALSE(sidebar.hidden);
   LayoutGuideCenter* layout_guide_center =
       LayoutGuideCenterForBrowser(browser_.get());
-  UIView* tools_menu_button =
-      [layout_guide_center referencedViewUnderName:kToolsMenuGuide];
-  ASSERT_TRUE([tools_menu_button isDescendantOfView:sidebar]);
+  UIView* tab_grid_button =
+      [layout_guide_center referencedViewUnderName:kTabSwitcherGuide];
+  ASSERT_TRUE([tab_grid_button isDescendantOfView:sidebar]);
 
   SetVerticalBarColumnFrame(CGRectNull);
   EXPECT_FALSE(sidebar.hidden);
-  EXPECT_EQ(tools_menu_button,
-            [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+  EXPECT_EQ(tab_grid_button,
+            [layout_guide_center referencedViewUnderName:kTabSwitcherGuide]);
 
   SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
   EXPECT_FALSE(sidebar.hidden);
@@ -1185,8 +1183,9 @@ TEST_F(BrowserViewControllerColumnWithoutSidebarTest, NoInsets) {
 
 // Tests that the vertical sidebar also shows when the toolbar isn't split
 // (iPhone Duo folded in landscape, compact height): the sidebar's buttons are
-// visible and own the named layout guides, while the primary toolbar's control
-// buttons are hidden. The same buttons come back once the layout unfolds.
+// visible and own their named layout guides, while the primary toolbar hides
+// its other control buttons but keeps its tools menu. The same buttons come
+// back once the layout unfolds.
 TEST_F(BrowserViewControllerVerticalSidebarTest,
        VerticalSidebarShowsInCompactHeight) {
   bvc_.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
@@ -1214,11 +1213,11 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   NSArray<UIView*>* sidebar_buttons =
       chrome_test_util::FindViewsByClass<ToolbarButton>(sidebar);
   EXPECT_EQ(kVerticalSidebarButtonCount, VisibleViews(sidebar_buttons).count);
-  // The trailing share button stays visible in compact height, and keeps
-  // `kShareButtonGuide` anchored to it.
-  EXPECT_EQ(1u, VisibleViews(primary_buttons).count);
+  // The trailing share button and the tools menu stay visible in compact
+  // height, and keep their guides.
+  EXPECT_EQ(2u, VisibleViews(primary_buttons).count);
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kToolsMenuGuide]
-      isDescendantOfView:sidebar]);
+      isDescendantOfView:primary_toolbar]);
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kTabSwitcherGuide]
       isDescendantOfView:sidebar]);
   EXPECT_TRUE([[layout_guide_center referencedViewUnderName:kShareButtonGuide]

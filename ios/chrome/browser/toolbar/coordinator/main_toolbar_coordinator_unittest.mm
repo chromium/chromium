@@ -332,8 +332,9 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     return web_state;
   }
 
-  // Expects that the vertical sidebar replaces both toolbars' control buttons,
-  // owns their named layout guides, and stays current when the omnibox moves
+  // Expects that the vertical sidebar replaces both toolbars' back, forward and
+  // tab grid buttons, owns their named layout guides, leaves the tools menu in
+  // the toolbar, and stays current when the omnibox moves
   // between the top and bottom toolbars.
   void ExpectVerticalSidebarFollowsOmniboxMoves() {
     coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
@@ -359,35 +360,33 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     ToolbarTabGridBadgeButton* tab_grid_button =
         chrome_test_util::FindViewById<ToolbarTabGridBadgeButton>(
             sidebar.view, kToolbarTabGridButtonIdentifier);
-    UIView* sidebar_tools_menu_button = chrome_test_util::FindViewById(
-        sidebar.view, kToolbarToolsMenuButtonIdentifier);
     UIView* back_button = chrome_test_util::FindViewById(
         sidebar.view, kToolbarBackButtonIdentifier);
     UIView* forward_button = chrome_test_util::FindViewById(
         sidebar.view, kToolbarForwardButtonIdentifier);
     ASSERT_TRUE(tab_grid_button);
-    ASSERT_TRUE(sidebar_tools_menu_button);
     ASSERT_TRUE(back_button);
     ASSERT_TRUE(forward_button);
     EXPECT_EQ(1u, tab_grid_button.tabCount);
     NSDictionary<GuideName*, UIView*>* sidebar_buttons_by_guide = @{
-      kToolsMenuGuide : sidebar_tools_menu_button,
       kBackButtonGuide : back_button,
       kForwardButtonGuide : forward_button,
       kTabSwitcherGuide : tab_grid_button,
     };
     ExpectViewsOwnGuides(sidebar_buttons_by_guide, layout_guide_center);
-    for (UIViewController* toolbar in @[
-           coordinator_.primaryToolbarViewController,
-           coordinator_.secondaryToolbarViewController
-         ]) {
-      UIView* tools_menu_button = chrome_test_util::FindViewById(
-          toolbar.view, kToolbarToolsMenuButtonIdentifier);
-      ASSERT_TRUE(tools_menu_button);
-      EXPECT_TRUE(tools_menu_button.hidden);
-    }
+    // The tools menu stays in the toolbar, which keeps its guide.
+    EXPECT_FALSE(chrome_test_util::FindViewById(
+        sidebar.view, kToolbarToolsMenuButtonIdentifier));
+    EXPECT_FALSE(toolbar_tools_menu_button.hidden);
+    EXPECT_EQ(toolbar_tools_menu_button,
+              [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
 
-    // The sidebar keeps getting updates whichever toolbar has the omnibox.
+    // The sidebar keeps getting updates whichever toolbar has the omnibox,
+    // while `kToolsMenuGuide` follows the toolbar with the omnibox.
+    UIView* secondary_tools_menu_button = chrome_test_util::FindViewById(
+        coordinator_.secondaryToolbarViewController.view,
+        kToolbarToolsMenuButtonIdentifier);
+    ASSERT_TRUE(secondary_tools_menu_button);
     for (bool bottom_omnibox : {true, false}) {
       GetApplicationContext()->GetLocalState()->SetBoolean(
           omnibox::kIsOmniboxInBottomPosition, bottom_omnibox);
@@ -398,13 +397,19 @@ class MainToolbarCoordinatorTest : public PlatformTest {
       EXPECT_EQ(static_cast<NSUInteger>(browser()->GetWebStateList()->count()),
                 tab_grid_button.tabCount);
       ExpectViewsOwnGuides(sidebar_buttons_by_guide, layout_guide_center);
+      EXPECT_EQ(bottom_omnibox ? secondary_tools_menu_button
+                               : toolbar_tools_menu_button,
+                [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
     }
 
     [coordinator_ setVerticalSidebarActive:NO];
     EXPECT_FALSE(sidebar.active);
-    // The toolbar with the omnibox takes its guides back.
-    EXPECT_EQ(toolbar_tools_menu_button,
-              [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
+    // The sidebar releases its guides when deactivated.
+    for (GuideName* guide in sidebar_buttons_by_guide) {
+      EXPECT_NE(sidebar_buttons_by_guide[guide],
+                [layout_guide_center referencedViewUnderName:guide])
+          << guide.UTF8String;
+    }
     // An inactive sidebar gets no updates.
     const NSUInteger tab_count = tab_grid_button.tabCount;
     InsertWebState(/*activate=*/false);
@@ -647,8 +652,8 @@ TEST_F(MainToolbarCoordinatorTest, NoVerticalSidebarWithoutDuoSupport) {
 }
 
 // Tests that on iPhone Duo, the vertical sidebar exists as soon as the
-// coordinator starts, and that a tools menu blue dot and IPH highlight set
-// before its first activation show on it.
+// coordinator starts, and that the tools menu blue dot and IPH highlight stay
+// on the toolbar's tools menu, as the sidebar has none.
 TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedOnDuo) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
@@ -664,9 +669,12 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedOnDuo) {
   [coordinator_ setOverflowMenuBlueDot:YES];
   [coordinator_ updateUIForOverflowMenuIPHDisplayed];
   [coordinator_ setVerticalSidebarActive:YES];
+  EXPECT_FALSE(chrome_test_util::FindViewById(
+      sidebar.view, kToolbarToolsMenuButtonIdentifier));
   ToolbarButton* tools_menu_button =
       chrome_test_util::FindViewById<ToolbarButton>(
-          sidebar.view, kToolbarToolsMenuButtonIdentifier);
+          coordinator_.primaryToolbarViewController.view,
+          kToolbarToolsMenuButtonIdentifier);
   ASSERT_TRUE(tools_menu_button);
   EXPECT_TRUE(tools_menu_button.hasBlueDot);
   EXPECT_TRUE(tools_menu_button.iphHighlighted);

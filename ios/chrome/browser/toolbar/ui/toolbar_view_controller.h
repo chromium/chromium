@@ -97,9 +97,10 @@
 - (void)setTextOnlyLocationBarViewController:
     (UIViewController*)textOnlyLocationBarViewController;
 
-// Hides the control buttons while the vertical sidebar (iPhone Duo folded)
-// shows them, or lets them follow their usual visibility rules again. Also
-// hides the reload/stop buttons. Hidden buttons release their named layout
+// Hides the control buttons that the vertical sidebar (iPhone Duo folded)
+// shows (back, forward and tab grid), or lets them follow their usual
+// visibility rules again. Also hides the reload/stop buttons. The tools menu
+// stays. Hidden buttons release their named layout
 // guides and don't take them back, so that the sidebar's buttons can own them.
 - (void)setControlButtonsHiddenForVerticalSidebar:(BOOL)hidden;
 

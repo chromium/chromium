@@ -469,7 +469,6 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   _backButton.forceHidden = hidden;
   _forwardButton.forceHidden = hidden;
   _tabGridButton.forceHidden = hidden;
-  _toolsMenuButton.forceHidden = hidden;
   [self updateLoadingButtonsHidden];
   [self updateLayoutGuides];
 }
@@ -2382,9 +2381,8 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
   BOOL hideControlButtons =
       hideToolbar || _controlButtonsHiddenForVerticalSidebar;
 
-  [self updateGuide:kToolsMenuGuide
-           withView:_toolsMenuButton
-               hide:hideControlButtons];
+  // The tools menu stays in the toolbar while the vertical sidebar is shown.
+  [self updateGuide:kToolsMenuGuide withView:_toolsMenuButton hide:hideToolbar];
 
   [self updateGuide:kBackButtonGuide
            withView:_backButton

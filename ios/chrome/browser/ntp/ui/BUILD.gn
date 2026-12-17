@@ -72,7 +72,6 @@ source_set("ui") {
     "//ios/chrome/browser/shared/ui/elements/gradient",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/util:util_swift",
-    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
     "//ios/chrome/browser/signin/ui/avatar",
     "//ios/chrome/browser/toolbar/tab_group/ui",
     "//ios/chrome/browser/toolbar/tab_group/ui:constants",

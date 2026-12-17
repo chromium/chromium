@@ -85,8 +85,8 @@
 namespace {
 
 // Returns a matcher for the sufficiently visible button with `identifier` in
-// the vertical sidebar. In the iPhone Duo folded layout, the sidebar hosts the
-// toolbar buttons instead of the toolbars, the App Bar and the NTP header.
+// the vertical sidebar, used for browser controls hosted there in the iPhone
+// Duo folded layout.
 id<GREYMatcher> VerticalSidebarButton(NSString* identifier) {
   return grey_allOf(
       grey_accessibilityID(identifier),
@@ -745,13 +745,9 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 }
 
 + (id<GREYMatcher>)toolsMenuNTPButton {
-  // In the iPhone Duo folded layout, the NTP header hides its tools menu button
-  // and the vertical sidebar has the only one.
-  return grey_anyOf(
-      grey_allOf(grey_accessibilityID(kNTPToolsMenuButtonIdentifier),
-                 grey_accessibilityTrait(UIAccessibilityTraitButton),
-                 grey_sufficientlyVisible(), nil),
-      VerticalSidebarButton(kToolbarToolsMenuButtonIdentifier), nil);
+  return grey_allOf(grey_accessibilityID(kNTPToolsMenuButtonIdentifier),
+                    grey_accessibilityTrait(UIAccessibilityTraitButton),
+                    grey_sufficientlyVisible(), nil);
 }
 
 + (id<GREYMatcher>)openNewTabButton {

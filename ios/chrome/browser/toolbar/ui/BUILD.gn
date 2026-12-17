@@ -53,7 +53,6 @@ source_set("vertical_sidebar") {
   ]
   public_deps = [
     ":buttons_consumer",
-    "//ios/chrome/browser/popup_menu/public",
     "//ios/chrome/browser/shared/ui/elements",
   ]
   deps = [
@@ -120,7 +119,6 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/features",
-    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/elements",
     "//ios/chrome/browser/shared/ui/symbols",

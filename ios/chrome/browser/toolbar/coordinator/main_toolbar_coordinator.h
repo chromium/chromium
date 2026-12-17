@@ -46,8 +46,9 @@
 /// Returns `secondaryToolbarViewController`.
 - (UIViewController*)secondaryToolbarViewController;
 
-/// Shows the toolbars' control buttons in `verticalSidebarViewController`
-/// instead of the toolbars, or in the toolbars again.
+/// Shows the toolbars' back, forward and tab grid buttons in
+/// `verticalSidebarViewController` instead of the toolbars, or in the toolbars
+/// again. The tools menu stays in the toolbars.
 - (void)setVerticalSidebarActive:(BOOL)active;
 
 /// Sets the edge of the screen that `verticalSidebarViewController`'s column

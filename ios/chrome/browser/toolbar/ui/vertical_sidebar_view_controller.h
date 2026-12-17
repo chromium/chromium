@@ -7,7 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/popup_menu/public/popup_menu_ui_updating.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_buttons_consumer.h"
 
@@ -16,19 +15,19 @@
 @class ToolbarButtonFactory;
 
 // Shows the toolbar's control buttons in the system vertical bar column (iPhone
-// Duo folded): back and forward on top, then new tab and tab grid, and the
-// tools menu at the bottom. It also shows the assistant button, above new tab,
-// while it's visible. It only expects `ToolbarButtonsConsumer` updates while
-// active, as activating it loads its view.
+// Duo folded): back and forward on top, and new tab and tab grid at the bottom.
+// It also shows the assistant button, above new tab, while it's visible. The
+// tools menu stays in the toolbar. It only expects `ToolbarButtonsConsumer`
+// updates while active, as activating it loads its view.
 @interface VerticalSidebarViewController
-    : UIViewController <PopupMenuUIUpdating, ToolbarButtonsConsumer>
+    : UIViewController <ToolbarButtonsConsumer>
 
 // The view, created on first access.
 @property(nonatomic, strong) VerticalSidebarView* view;
 
 // Whether the sidebar is shown. Becoming active, its buttons take the named
-// layout guides of the toolbar's back, forward, tab grid and tools menu
-// buttons, and of the assistant button while it's shown
+// layout guides of the toolbar's back, forward and tab grid buttons, and of the
+// assistant button while it's shown
 // (`kAppBarAssistantButtonGuide`), so the toolbars must have hidden theirs
 // first. Becoming inactive, they release the ones they still have. Loads the
 // view.

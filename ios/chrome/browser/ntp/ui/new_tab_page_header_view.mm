@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
-#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
@@ -1045,7 +1044,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   _toolsMenuButton = toolsMenuButton;
   _toolsMenuButton.blueDot = _hasToolsMenuBlueDot;
-  [self updateToolsMenuButtonVisibility];
 
   [self applyBackgroundTheme];
 }
@@ -1214,34 +1212,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
                       withNewBadge:_useNewBadgeForCustomizationMenu];
 }
 
-// Hides the Tools menu button in the iPhone Duo folded layout, as the toolbar's
-// Tools menu button is then always visible in the vertical sidebar.
-- (void)updateToolsMenuButtonVisibility {
-  NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
-  if (!toolsMenuButton) {
-    return;
-  }
-  BOOL hidden = IsDuoFoldedLayout(self.traitCollection);
-  if (toolsMenuButton.hidden == hidden) {
-    return;
-  }
-  toolsMenuButton.hidden = hidden;
-  if (hidden) {
-    // The vertical sidebar's button takes the Tools menu guide.
-    [self releaseToolsMenuGuide];
-    return;
-  }
-  if (self.scrollProgress == 0.0) {
-    // When the vertical sidebar goes away, the toolbar drops the guide while it
-    // is hidden at the top of the NTP.
-    [self.layoutGuideCenter referenceView:toolsMenuButton
-                                underName:kToolsMenuGuide];
-  }
-}
-
 // Releases the Tools menu guide held by the header's Tools menu button, as a
-// hidden or removed button can't anchor the Tools menu. Leaves the guide to any
-// other view that already took it (e.g. the vertical sidebar's button).
+// removed button can't anchor the Tools menu. Leaves the guide to any other
+// view that already took it.
 - (void)releaseToolsMenuGuide {
   LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
   if ([layoutGuideCenter referencedViewUnderName:kToolsMenuGuide] ==
@@ -1636,9 +1609,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     [self resetSplitToolbarResizing];
     if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
       [self addToolsMenu];
-      // The iPhone Duo folded layout only changes with the horizontal size
-      // class, so the Tools menu button's visibility is re-evaluated here.
-      [self updateToolsMenuButtonVisibility];
     } else {
       // If the Tools menu button is always visible in the toolbar (iPad), the
       // Tools menu should not be in the header.
@@ -1887,7 +1857,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     self.scrollProgress = progress;
 
     NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
-    if (progress == 0.0 && toolsMenuButton && !toolsMenuButton.hidden) {
+    if (progress == 0.0 && toolsMenuButton) {
       [self.layoutGuideCenter referenceView:toolsMenuButton
                                   underName:kToolsMenuGuide];
     }

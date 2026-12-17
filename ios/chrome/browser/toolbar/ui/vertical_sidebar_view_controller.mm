@@ -31,16 +31,12 @@
   // The toolbar coordinators' `-highlightViewInStep:` highlights their own tab
   // grid button, which is hidden while the sidebar is shown.
   ToolbarTabGridBadgeButton* _tabGridButton;
-  ToolbarButton* _toolsMenuButton;
   // The assistant button, once the view is loaded.
   ToolbarButton* _assistantButton;
   // The assistant button's state, received before the view is loaded too.
   BOOL _assistantButtonVisible;
   BOOL _assistantButtonEnabled;
   BOOL _assistantButtonInvoked;
-  // `PopupMenuUIUpdating` state received before the view is loaded.
-  BOOL _toolsMenuIPHHighlighted;
-  BOOL _overflowMenuHasBlueDot;
   // Whether the active tab is controlled by the actor.
   BOOL _actorControlled;
   // Recognizer of the taps on the disabled navigation buttons while the active
@@ -95,10 +91,6 @@
   _tabGridButton = [_buttonFactory makeTabGridButton];
   _tabGridButton.tabCountFontSize = kVerticalSidebarTabCountFontSize;
   [self setUpButton:_tabGridButton ofType:ToolbarButtonTypeTabGrid];
-  _toolsMenuButton = [_buttonFactory makeToolsMenuButton];
-  [self setUpButton:_toolsMenuButton ofType:ToolbarButtonTypeTools];
-  _toolsMenuButton.iphHighlighted = _toolsMenuIPHHighlighted;
-  _toolsMenuButton.hasBlueDot = _overflowMenuHasBlueDot;
   _assistantButton = [_buttonFactory makeAssistantButton];
   [self setUpButton:_assistantButton ofType:ToolbarButtonTypeAssistant];
   _assistantButton.enabled = _assistantButtonEnabled;
@@ -214,23 +206,6 @@
   _disabledNavigationTapRecognizer.enabled = actorControlled;
 }
 
-#pragma mark - PopupMenuUIUpdating
-
-- (void)updateUIForOverflowMenuIPHDisplayed {
-  _toolsMenuIPHHighlighted = YES;
-  _toolsMenuButton.iphHighlighted = YES;
-}
-
-- (void)updateUIForIPHDismissed {
-  _toolsMenuIPHHighlighted = NO;
-  _toolsMenuButton.iphHighlighted = NO;
-}
-
-- (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot {
-  _overflowMenuHasBlueDot = hasBlueDot;
-  _toolsMenuButton.hasBlueDot = hasBlueDot;
-}
-
 #pragma mark - Private
 
 // Wires `button`, the sidebar's button of `type`, to the actions, and makes it
@@ -257,16 +232,16 @@
   return _assistantButton && _assistantButtonVisible;
 }
 
-// Sets the pills, grouped like the system vertical bar: navigation on top, then
+// Sets the pills, grouped like the system vertical bar: navigation on top, and
 // the assistant button (only while it's visible, so that it leaves no gap) and
-// the tabs, and the tools menu at the bottom.
+// the tabs at the bottom. The tools menu stays in the toolbar.
 - (void)updateGroups {
   NSArray<UIView*>* tabsGroup =
       [self isAssistantButtonShown]
           ? @[ _assistantButton, _newTabButton, _tabGridButton ]
           : @[ _newTabButton, _tabGridButton ];
   [self.view setTopGroups:@[ @[ _backButton, _forwardButton ] ]
-             bottomGroups:@[ tabsGroup, @[ _toolsMenuButton ] ]];
+             bottomGroups:@[ tabsGroup ]];
 }
 
 // Gives the named layout guides to the shown buttons while the sidebar is
@@ -276,7 +251,6 @@
     kBackButtonGuide : _backButton,
     kForwardButtonGuide : _forwardButton,
     kTabSwitcherGuide : _tabGridButton,
-    kToolsMenuGuide : _toolsMenuButton,
     kAppBarAssistantButtonGuide : _assistantButton,
   };
   for (GuideName* guide in buttonsByGuide) {

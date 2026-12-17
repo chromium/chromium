@@ -515,13 +515,11 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
 - (void)updateUIForOverflowMenuIPHDisplayed {
   [_topToolbarViewController updateUIForOverflowMenuIPHDisplayed];
   [_bottomToolbarViewController updateUIForOverflowMenuIPHDisplayed];
-  [_verticalSidebarViewController updateUIForOverflowMenuIPHDisplayed];
 }
 
 - (void)updateUIForIPHDismissed {
   [_topToolbarViewController updateUIForIPHDismissed];
   [_bottomToolbarViewController updateUIForIPHDismissed];
-  [_verticalSidebarViewController updateUIForIPHDismissed];
 }
 
 - (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot {
@@ -529,7 +527,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   [_bottomToolbarViewController setOverflowMenuBlueDot:hasBlueDot];
   [HandlerForProtocol(self.browser->GetCommandDispatcher(), NewTabPageCommands)
       setNTPBlueDotVisible:hasBlueDot];
-  [_verticalSidebarViewController setOverflowMenuBlueDot:hasBlueDot];
 }
 
 #pragma mark - SideSwipeToolbarInteracting
