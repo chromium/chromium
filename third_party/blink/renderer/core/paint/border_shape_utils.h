@@ -27,6 +27,13 @@ Path ComputeBorderShapeOuterPath(const ComputedStyle& style,
                                  const PhysicalRect& rect,
                                  const LayoutObject* layout_object);
 
+// Returns the bounding box of the shaped border edge if `border-shape` is
+// active (and `BorderShapeRenderingAdjustments` is enabled), or `border_box`
+// otherwise.
+PhysicalRect ComputeBorderShapeBoundingRect(const ComputedStyle& style,
+                                            const PhysicalRect& border_box,
+                                            const LayoutObject* layout_object);
+
 struct DerivedStroke {
   float thickness;
   Color color;

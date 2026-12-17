@@ -429,6 +429,10 @@ class CORE_EXPORT PhysicalBoxFragment final : public PhysicalFragment {
   // |overflow-clip-margin|.
   PhysicalBoxStrut OverflowClipMarginOutsets() const;
 
+  // Returns the bounding box of the shaped border edge if `border-shape` is
+  // active, or `LocalRect()` otherwise.
+  PhysicalRect PhysicalShapedBorderRect() const;
+
   PhysicalBoxSides SidesToInclude() const {
     return PhysicalBoxSides(IncludeBorderTop(), IncludeBorderRight(),
                             IncludeBorderBottom(), IncludeBorderLeft());

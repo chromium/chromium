@@ -191,7 +191,7 @@ bool LayoutReplaced::NodeAtPoint(HitTestResult& result,
     if (result.GetHitTestRequest().IsHitTestVisualOverflow()) [[unlikely]] {
       bounds_rect = VisualOverflowRectIncludingFilters();
     } else {
-      bounds_rect = PhysicalBorderBoxRect();
+      bounds_rect = PhysicalShapedBorderRect();
     }
     bounds_rect.Move(accumulated_offset);
     if (hit_test_location.Intersects(bounds_rect)) {

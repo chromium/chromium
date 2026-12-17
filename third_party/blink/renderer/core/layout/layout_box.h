@@ -257,6 +257,10 @@ class CORE_EXPORT LayoutBox : public LayoutBoxModelObject {
     return PhysicalRect(PhysicalOffset(), StitchedSize());
   }
 
+  // Returns the bounding box of the shaped border edge if `border-shape` is
+  // active, or `PhysicalBorderBoxRect()` otherwise.
+  PhysicalRect PhysicalShapedBorderRect() const;
+
   enum ContractionEdge {
     kContractToPaddingEdge,
     kContractToContentEdge,

@@ -55,9 +55,9 @@ bool LayoutBox::MayIntersect(const HitTestResult& result,
     if (ShouldClipOverflowAlongEitherAxis()) {
       overflow_box.Intersect(OverflowClipRect());
     }
-    overflow_box.Unite(PhysicalBorderBoxRect());
+    overflow_box.Unite(PhysicalShapedBorderRect());
   } else {
-    overflow_box = PhysicalBorderBoxRect();
+    overflow_box = PhysicalShapedBorderRect();
   }
 
   overflow_box.Move(accumulated_offset);

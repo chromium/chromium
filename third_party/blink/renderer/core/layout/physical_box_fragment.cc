@@ -798,10 +798,15 @@ bool PhysicalBoxFragment::MayIntersect(
                              Style().OverflowClipMargin()->GetMargin() > 0)))) {
     overflow_box = InkOverflowRect();
   } else {
-    overflow_box = LocalRect();
+    overflow_box = PhysicalShapedBorderRect();
   }
   overflow_box.Move(accumulated_offset);
   return hit_test_location.Intersects(overflow_box);
+}
+
+PhysicalRect PhysicalBoxFragment::PhysicalShapedBorderRect() const {
+  return ComputeBorderShapeBoundingRect(Style(), LocalRect(),
+                                        GetLayoutObject());
 }
 
 PhysicalSize PhysicalBoxFragment::ScrollSize() const {

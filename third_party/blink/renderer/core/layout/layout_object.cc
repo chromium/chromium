@@ -363,6 +363,7 @@ PhysicalRect LocalRectForBoxQuad(const PhysicalBoxFragment& fragment,
       rect.Expand(fragment.Margins());
       break;
     case BoxQuadType::kBorder:
+      rect = fragment.PhysicalShapedBorderRect();
       break;
     case BoxQuadType::kPadding:
       rect.Contract(fragment.Borders() + fragment.Scrollbar());
@@ -3407,7 +3408,10 @@ void LayoutObject::SetStyle(const ComputedStyle& new_style,
 
   // TODO(cbiesinger): Shouldn't this check container->NeedsLayout, since that's
   // the one we'll mark for NeedsOverflowRecalc()?
-  if (diff.transform_changed && !NeedsLayout()) {
+  if ((diff.transform_changed ||
+       (diff.border_shape_changed &&
+        RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled())) &&
+      !NeedsLayout()) {
     if (LayoutBox* container = ContainingBox()) {
       container->SetNeedsOverflowRecalc();
     }

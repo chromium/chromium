@@ -79,6 +79,7 @@
 #include "third_party/blink/renderer/platform/fonts/font.h"
 #include "third_party/blink/renderer/platform/fonts/plain_text_painter.h"
 #include "third_party/blink/renderer/platform/geometry/contoured_rect.h"
+#include "third_party/blink/renderer/platform/geometry/path.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context_state_saver.h"
 #include "third_party/blink/renderer/platform/graphics/paint/display_item_cache_skipper.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
@@ -2532,13 +2533,14 @@ bool BoxFragmentPainter::NodeAtPoint(const HitTestContext& hit_test,
     }
   }
 
+  std::optional<Path> border_shape_outer_path;
   if (!hit_test.result->GetHitTestRequest().IsHitTestVisualOverflow()) {
     // Check if the location is outside any border-shape or border-radius.
     if (style.HasBorderShape()) {
       PhysicalRect rect(physical_offset, size);
-      const Path outer_path = ComputeBorderShapeOuterPath(
+      border_shape_outer_path = ComputeBorderShapeOuterPath(
           style, rect, box_fragment_.GetLayoutObject());
-      if (!hit_test.location.Intersects(outer_path)) {
+      if (!hit_test.location.Intersects(*border_shape_outer_path)) {
         return false;
       }
     } else if (style.HasBorderRadius()) {
@@ -2594,6 +2596,11 @@ bool BoxFragmentPainter::NodeAtPoint(const HitTestContext& hit_test,
     } else if (pointer_events_bounding_box) [[unlikely]] {
       bounds_rect = PhysicalRect::EnclosingRect(
           GetPhysicalFragment().GetLayoutObject()->ObjectBoundingBox());
+    } else if (border_shape_outer_path &&
+               RuntimeEnabledFeatures::
+                   BorderShapeRenderingAdjustmentsEnabled()) {
+      bounds_rect =
+          PhysicalRect::EnclosingRect(border_shape_outer_path->BoundingRect());
     }
     // TODO(kojii): Don't have good explanation why only inline box needs to
     // snap, but matches to legacy and fixes crbug.com/976606.

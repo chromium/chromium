@@ -283,6 +283,7 @@ PhysicalRect ScrollableOverflowCalculator::ScrollableOverflowForPropagation(
     return child_fragment.ScrollableOverflow();
 
   PhysicalRect overflow = {{}, child_fragment.Size()};
+  overflow.Unite(child_fragment.PhysicalShapedBorderRect());
 
   bool ignore_scrollable_overflow =
       child_fragment.ShouldApplyLayoutContainment() ||

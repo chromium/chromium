@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: border-shape extends scrollable overflow</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .scroller {
+    width: 100px;
+    height: 100px;
+    overflow: auto;
+  }
+  .protruding {
+    width: 100px;
+    height: 100px;
+    border-shape: polygon(0 0, 160px 50px, 50px 180px) border-box;
+  }
+  .shrunk {
+    width: 100px;
+    height: 100px;
+    border-shape: inset(20px) border-box;
+  }
+  .inline-protruding {
+    border-shape: polygon(0 0, 160px 10px, 50px 180px) border-box;
+  }
+</style>
+<div id="scroller-protruding" class="scroller">
+  <div class="protruding"></div>
+</div>
+<div id="scroller-shrunk" class="scroller">
+  <div class="shrunk"></div>
+</div>
+<div id="scroller-dynamic" class="scroller">
+  <div id="dynamic-child" style="width: 100px; height: 100px;"></div>
+</div>
+<div id="scroller-inline" class="scroller">
+  <span class="inline-protruding">inline</span>
+</div>
+<script>
+  test(() => {
+    const scroller = document.getElementById('scroller-protruding');
+    assert_greater_than_equal(scroller.scrollWidth, 160);
+    assert_greater_than_equal(scroller.scrollHeight, 180);
+  }, 'protruding border-shape extends scrollable overflow');
+
+  test(() => {
+    const scroller = document.getElementById('scroller-shrunk');
+    assert_equals(scroller.scrollWidth, 100);
+    assert_equals(scroller.scrollHeight, 100);
+  }, 'shrunk border-shape does not shrink scrollable overflow');
+
+  test(() => {
+    const scroller = document.getElementById('scroller-dynamic');
+    const child = document.getElementById('dynamic-child');
+    assert_equals(scroller.scrollWidth, 100);
+    assert_equals(scroller.scrollHeight, 100);
+
+    child.style.borderShape = 'polygon(0 0, 170px 50px, 50px 190px) border-box';
+    assert_greater_than_equal(scroller.scrollWidth, 170);
+    assert_greater_than_equal(scroller.scrollHeight, 190);
+
+    child.style.borderShape = 'none';
+    assert_equals(scroller.scrollWidth, 100);
+    assert_equals(scroller.scrollHeight, 100);
+  }, 'dynamically adding and removing border-shape updates scrollable overflow');
+
+  test(() => {
+    const scroller = document.getElementById('scroller-inline');
+    assert_greater_than_equal(scroller.scrollWidth, 160);
+    assert_greater_than_equal(scroller.scrollHeight, 180);
+  }, 'protruding border-shape on inline element extends scrollable overflow');
+</script>

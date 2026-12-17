@@ -7,6 +7,8 @@
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_box_model_object.h"
 #include "third_party/blink/renderer/core/paint/geometry_box_utils.h"
+#include "third_party/blink/renderer/platform/geometry/path.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -46,6 +48,19 @@ Path ComputeBorderShapeOuterPath(const ComputedStyle& style,
   PhysicalRect outer_reference_rect =
       shape_ref_rects ? shape_ref_rects->outer : rect;
   return BorderShapePainter::OuterPath(style, outer_reference_rect);
+}
+
+PhysicalRect ComputeBorderShapeBoundingRect(const ComputedStyle& style,
+                                            const PhysicalRect& border_box,
+                                            const LayoutObject* layout_object) {
+  if (!style.HasBorderShape() || !layout_object ||
+      !layout_object->IsBoxModelObject() || layout_object->IsSVGChild() ||
+      !RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
+    return border_box;
+  }
+  const Path outer_path =
+      ComputeBorderShapeOuterPath(style, border_box, layout_object);
+  return PhysicalRect::EnclosingRect(outer_path.BoundingRect());
 }
 
 DerivedStroke RelevantSideForBorderShape(const ComputedStyle& style) {
