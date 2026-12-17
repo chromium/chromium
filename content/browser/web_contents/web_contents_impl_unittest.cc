@@ -116,6 +116,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/display/screen.h"
+#include "ui/display/types/display_constants.h"
 #include "ui/gfx/font_render_params.h"
 #include "ui/gfx/geometry/cubic_bezier.h"
 #include "ui/gfx/geometry/rect.h"
@@ -2050,6 +2051,113 @@ TEST_F(WebContentsImplTest, EnterFullscreenDestroyedDuringActivate) {
   EXPECT_TRUE(fake_delegate.activate_called());
   EXPECT_EQ(nullptr, contents());
   EXPECT_FALSE(fake_delegate.enter_fullscreen_called());
+}
+
+class DestroyingKeyboardLockDelegate : public FakeFullscreenDelegate {
+ public:
+  void set_on_request_keyboard_lock(base::OnceClosure callback) {
+    on_request_keyboard_lock_ = std::move(callback);
+  }
+  void set_on_cancel_keyboard_lock(base::OnceClosure callback) {
+    on_cancel_keyboard_lock_ = std::move(callback);
+  }
+
+  void RequestKeyboardLock(WebContents* web_contents,
+                           bool esc_key_locked) override {
+    if (on_request_keyboard_lock_) {
+      ExitFullscreenModeForTab(web_contents);
+      std::move(on_request_keyboard_lock_).Run();
+    }
+  }
+
+  void CancelKeyboardLockRequest(WebContents* web_contents) override {
+    if (on_cancel_keyboard_lock_) {
+      std::move(on_cancel_keyboard_lock_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_request_keyboard_lock_;
+  base::OnceClosure on_cancel_keyboard_lock_;
+};
+
+void SetupKeyboardLockDestroyTest(TestWebContents* contents,
+                                  TestRenderFrameHost* main_rfh,
+                                  DestroyingKeyboardLockDelegate* delegate,
+                                  bool enter_fullscreen) {
+  contents->SetDelegate(delegate);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents, GURL("https://www.google.com"));
+  EXPECT_TRUE(contents->RequestKeyboardLock(main_rfh->GetRenderWidgetHost(),
+                                            /*esc_key_locked=*/true));
+  if (enter_fullscreen) {
+    EXPECT_TRUE(main_rfh->frame_tree_node()->UpdateUserActivationState(
+        blink::mojom::UserActivationUpdateType::kNotifyActivation,
+        blink::mojom::UserActivationNotificationType::kTest));
+    main_rfh->EnterFullscreen(blink::mojom::FullscreenOptions::New(),
+                              base::BindOnce(&ExpectTrue));
+    ASSERT_TRUE(contents->IsFullscreen());
+  }
+}
+
+TEST_F(WebContentsImplTest, EnterFullscreenModeDestroyedInRequestKeyboardLock) {
+  DestroyingKeyboardLockDelegate fake_delegate;
+  SetupKeyboardLockDestroyTest(contents(), main_test_rfh(), &fake_delegate,
+                               /*enter_fullscreen=*/false);
+
+  fake_delegate.set_on_request_keyboard_lock(
+      base::BindLambdaForTesting([this]() { DeleteContents(); }));
+
+  EXPECT_TRUE(main_test_rfh()->frame_tree_node()->UpdateUserActivationState(
+      blink::mojom::UserActivationUpdateType::kNotifyActivation,
+      blink::mojom::UserActivationNotificationType::kTest));
+  main_test_rfh()->EnterFullscreen(blink::mojom::FullscreenOptions::New(),
+                                   base::BindOnce(&ExpectTrue));
+  EXPECT_EQ(nullptr, contents());
+
+  // Verify the destroyed WebContents was not inserted into
+  // FullscreenContentsSet after destruction.
+  std::unique_ptr<WebContents> other = CreateTestWebContents();
+  EXPECT_TRUE(
+      other->ForSecurityDropFullscreen(display::kInvalidDisplayId).has_value());
+}
+
+TEST_F(WebContentsImplTest,
+       ExitFullscreenModeDestroyedInCancelKeyboardLockRequest) {
+  DestroyingKeyboardLockDelegate fake_delegate;
+  SetupKeyboardLockDestroyTest(contents(), main_test_rfh(), &fake_delegate,
+                               /*enter_fullscreen=*/true);
+
+  fake_delegate.set_on_cancel_keyboard_lock(
+      base::BindLambdaForTesting([this]() { DeleteContents(); }));
+
+  contents()->ExitFullscreenMode(/*will_cause_resize=*/false);
+  EXPECT_EQ(nullptr, contents());
+}
+
+TEST_F(WebContentsImplTest,
+       PrimaryMainFrameRenderProcessGoneDestroyedInExitFullscreenMode) {
+  DestroyingKeyboardLockDelegate fake_delegate;
+  SetupKeyboardLockDestroyTest(contents(), main_test_rfh(), &fake_delegate,
+                               /*enter_fullscreen=*/true);
+
+  fake_delegate.set_on_cancel_keyboard_lock(
+      base::BindLambdaForTesting([this]() { DeleteContents(); }));
+
+  main_test_rfh()->GetProcess()->SimulateCrash();
+  EXPECT_EQ(nullptr, contents());
+}
+
+TEST_F(WebContentsImplTest, CancelKeyboardLockDestroyedInDelegate) {
+  DestroyingKeyboardLockDelegate fake_delegate;
+  SetupKeyboardLockDestroyTest(contents(), main_test_rfh(), &fake_delegate,
+                               /*enter_fullscreen=*/false);
+
+  fake_delegate.set_on_cancel_keyboard_lock(
+      base::BindLambdaForTesting([this]() { DeleteContents(); }));
+
+  main_test_rfh()->GetRenderWidgetHost()->CancelKeyboardLock();
+  EXPECT_EQ(nullptr, contents());
 }
 
 // Regression test for http://crbug.com/168611 - the URLs passed by the
