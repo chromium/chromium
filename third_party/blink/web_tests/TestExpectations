@@ -9079,3 +9079,7 @@ crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligibl
 # Gardener 2026-12-16
 crbug.com/597834446 [ Linux ] virtual/exotic-color-space/images/png-with-color-profile.html [ Failure Pass ]
 crbug.com/597834446 [ Mac ] virtual/exotic-color-space/images/png-with-color-profile.html [ Failure Pass ]
+
+# Gardener 2026-12-17
+crbug.com/593964991 [ Linux ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-border-radius.html [ Failure Pass ]
+crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligible/color-profile-border-radius.html [ Failure Pass ]
