@@ -102,14 +102,18 @@ base::span<uint8_t> ArrayBuffer::span() {
     return {};
   }
 
-  // SAFETY: Provided by `BackingStore`.
-  return UNSAFE_BUFFERS(
-      base::span<uint8_t>(static_cast<uint8_t*>(backing_store_->Data()),
-                          backing_store_->ByteLength()));
+  if (auto bytes = backing_store_->MutableByteSpan()) {
+    return base::span(*bytes);
+  }
+  return {};
 }
 
 base::span<const uint8_t> ArrayBuffer::span() const {
-  return const_cast<ArrayBuffer*>(this)->span();
+  if (!backing_store_) {
+    return {};
+  }
+
+  return base::span<const uint8_t>(backing_store_->ByteSpan());
 }
 
 // Converter<ArrayBuffer> -----------------------------------------------------
@@ -142,11 +146,12 @@ ArrayBufferView& ArrayBufferView::operator=(const ArrayBufferView& other) =
     default;
 
 base::span<uint8_t> ArrayBufferView::span() {
-  return array_buffer_.span().subspan(offset_, num_bytes_);
+  base::span<uint8_t> bytes = array_buffer_.span();
+  return bytes.empty() ? bytes : bytes.subspan(offset_, num_bytes_);
 }
 
 base::span<const uint8_t> ArrayBufferView::span() const {
-  return const_cast<ArrayBufferView*>(this)->span();
+  return array_buffer_.span().subspan(offset_, num_bytes_);
 }
 
 // Converter<ArrayBufferView> -------------------------------------------------
