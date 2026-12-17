@@ -539,14 +539,11 @@ include_rules = [
   # Ensure flags are usable anywhere.
   "+chrome/browser/flags",
 
-  # Do not use these legacy test fixtures in new tests.
+  # Do not use this legacy test fixture in new tests.
   # Use chrome/browser/glic/test_support/glic_browser_test.h,
   # chrome/browser/glic/test_support/glic_api_test.h, or
   # chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h instead.
-  "!chrome/browser/glic/actor/glic_actor_functional_browsertest.h",
   "!chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h",
-  "!chrome/browser/glic/test_support/glic_functional_browsertest.h",
-  "!chrome/browser/glic/test_support/interactive_glic_test.h",
 
   # geic_enabling is a GLiC-internal helper rather than a general purpose
   # enablement check; see the comment in geic_enabling.h. Callers should go

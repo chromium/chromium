@@ -77,9 +77,9 @@ std::vector<base::test::FeatureRef> GetDefaultDisabledGlicTestFeatures();
 
 // Overrides some glic functionality to allow tests that depend on glic to run.
 // This should be created on the main thread.
-// If possible, use InteractiveGlicTest instead of this directly!
-// This class is used by tests in browser_tests and interactive_ui_tests that
-// cannot use InteractiveGlicTest.
+// If possible, use GlicBrowserTest or GlicBrowserInteractiveTest instead of
+// this directly! This class is used by tests in browser_tests and
+// interactive_ui_tests that cannot use those fixtures.
 //
 // Ensures a GlicTestEnvironmentService is created for each browser context, and
 // sets the default configuration at its completion timing.

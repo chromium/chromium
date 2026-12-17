@@ -49,9 +49,6 @@ source_set("test_support") {
       "fake_glic_side_panel_coordinator.cc",
       "fake_glic_side_panel_coordinator.h",
       "glic_browser_interactive_test.h",
-      "glic_functional_browsertest.cc",
-      "glic_functional_browsertest.h",
-      "interactive_glic_test.h",
       "interactive_test_util.cc",
       "interactive_test_util.h",
       "mock_local_hotkey_panel.cc",
@@ -88,13 +85,7 @@ source_set("test_support") {
     sources += [ "glic_test_environment_android.cc" ]
   }
   if (!is_android) {
-    deps += [
-      "//chrome/browser/actor",
-      "//chrome/browser/actor/ui",
-      "//chrome/browser/glic/browser_ui",
-      "//chrome/browser/ui/views/frame:browser_view_header",
-      "//ui/events:test_support",
-    ]
+    deps += [ "//chrome/browser/ui/views/frame:browser_view_header" ]
   } else {
     deps += [
       "//chrome/browser/glic/android:test_support_jni_headers",
@@ -116,7 +107,6 @@ source_set("test_support") {
     public_deps += [ "//chrome/test/base:android_ui_test_utils" ]
   } else {
     public_deps += [
-      "//chrome/browser/picture_in_picture",
       "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/test/user_education:impl",
       "//ui/views",
