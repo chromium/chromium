@@ -79,7 +79,7 @@ class CORE_EXPORT SVGAnimateElement : public SVGAnimationElement {
   bool HasValidAnimation() const override;
 
   SMILAnimationValue CreateAnimationValue() const final;
-  void ClearAnimationValue() final;
+  SmilAnimationUpdate* CreateAnimationUpdate() const final;
 
   AnimationMode CalculateAnimationMode() override;
   void UpdateKeyframeValues(const Keyframe& keyframe) override;
@@ -95,7 +95,6 @@ class CORE_EXPORT SVGAnimateElement : public SVGAnimationElement {
   void CalculateAnimationValue(SMILAnimationValue&,
                                float percentage,
                                wtf_size_t repeat_count) const final;
-  void ApplyResultsToTarget(const SMILAnimationValue&) final;
   float CalculateDistance(const Keyframe&) const final;
 
   void ParseAttribute(const AttributeModificationParams&) override;

@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_animation_effect_parameters.h"
+#include "third_party/blink/renderer/core/svg/animation/smil_animation_update.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_animation_value.h"
 #include "third_party/blink/renderer/core/svg/svg_a_element.h"
 #include "third_party/blink/renderer/core/svg/svg_circle_element.h"
@@ -251,12 +252,6 @@ SMILAnimationValue SVGAnimateMotionElement::CreateAnimationValue() const {
   return SMILAnimationValue();
 }
 
-void SVGAnimateMotionElement::ClearAnimationValue() {
-  SVGElement* target_element = targetElement();
-  DCHECK(target_element);
-  target_element->ClearAnimatedMotionTransform();
-}
-
 wtf_size_t SVGAnimateMotionElement::DiscretePathKeyframeCount() const {
   CHECK(RuntimeEnabledFeatures::SvgAnimateMotionDiscreteCalcModeEnabled());
   return discrete_points_.size();
@@ -331,6 +326,30 @@ bool SVGAnimateMotionElement::CalculateValues(const Vector<String>& values) {
         MakeGarbageCollected<SVGPoint>(point_parse_result.value()));
   }
   return true;
+}
+
+class SmilMotionUpdate final : public SmilAnimationUpdate {
+ public:
+  void SetAnimationValue(const SMILAnimationValue& animation_value) override {
+    motion_transform_ = animation_value.motion_transform;
+  }
+  bool Apply(SVGElement& target) const override {
+    if (motion_transform_) {
+      target.SetAnimatedMotionTransform(*motion_transform_);
+    } else {
+      target.ClearAnimatedMotionTransform();
+    }
+    return motion_transform_.has_value();
+  }
+
+ private:
+  std::optional<AffineTransform> motion_transform_;
+};
+
+SmilAnimationUpdate* SVGAnimateMotionElement::CreateAnimationUpdate() const {
+  DCHECK(targetElement());
+  DCHECK(TargetCanHaveMotionTransform(*targetElement()));
+  return MakeGarbageCollected<SmilMotionUpdate>();
 }
 
 void SVGAnimateMotionElement::CalculateAnimationValue(
@@ -420,13 +439,6 @@ void SVGAnimateMotionElement::CalculateAnimationValue(
       break;
   }
   transform.Rotate(position.tangent_in_degrees);
-}
-
-void SVGAnimateMotionElement::ApplyResultsToTarget(
-    const SMILAnimationValue& animation_value) {
-  SVGElement* target_element = targetElement();
-  DCHECK(target_element);
-  target_element->SetAnimatedMotionTransform(animation_value.motion_transform);
 }
 
 float SVGAnimateMotionElement::CalculateDistance(

@@ -28,6 +28,7 @@
 #include <algorithm>
 
 #include "base/compiler_specific.h"
+#include "third_party/blink/renderer/core/svg/animation/smil_animation_update.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_animation_value.h"
 #include "third_party/blink/renderer/core/svg/svg_animation_element.h"
 
@@ -90,9 +91,10 @@ bool SMILAnimationSandwich::ApplyAnimationValues() {
   // For now we need an element to setup and apply an animation. Any animation
   // element in the sandwich will do.
   SVGAnimationElement* animation = sandwich_.front();
+  SmilAnimationUpdate* update = animation->CreateAnimationUpdate();
 
   if (active_.empty()) {
-    animation->ClearAnimationValue();
+    update->Apply(*animation->targetElement());
     return false;
   }
 
@@ -117,7 +119,8 @@ bool SMILAnimationSandwich::ApplyAnimationValues() {
     active_[sandwich_start]->ApplyAnimation(animation_value);
   }
 
-  animation->ApplyResultsToTarget(animation_value);
+  update->SetAnimationValue(animation_value);
+  update->Apply(*animation->targetElement());
   return true;
 }
 

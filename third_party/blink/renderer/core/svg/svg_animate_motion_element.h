@@ -51,7 +51,8 @@ class SVGAnimateMotionElement final : public SVGAnimationElement {
   void ParseAttribute(const AttributeModificationParams&) override;
 
   SMILAnimationValue CreateAnimationValue() const override;
-  void ClearAnimationValue() override;
+  SmilAnimationUpdate* CreateAnimationUpdate() const override;
+
   void UpdateKeyframeValues(const Keyframe& keyframe) override;
   bool CalculateFromAndToValues(const String& from_string,
                                 const String& to_string) override;
@@ -65,7 +66,6 @@ class SVGAnimateMotionElement final : public SVGAnimationElement {
   void CalculateAnimationValue(SMILAnimationValue&,
                                float percentage,
                                wtf_size_t repeat_count) const override;
-  void ApplyResultsToTarget(const SMILAnimationValue&) override;
   float CalculateDistance(const Keyframe&) const override;
   wtf_size_t DiscretePathKeyframeCount() const override;
   bool CalculatePathValues() override;

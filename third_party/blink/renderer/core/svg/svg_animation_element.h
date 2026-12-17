@@ -52,6 +52,7 @@ enum CalcMode {
   kCalcModeSpline
 };
 
+class SmilAnimationUpdate;
 struct SMILAnimationEffectParameters;
 struct SMILAnimationValue;
 
@@ -74,10 +75,10 @@ class CORE_EXPORT SVGAnimationElement : public SVGSMILElement {
   DEFINE_ATTRIBUTE_EVENT_LISTENER(repeat, kRepeatEvent)
 
   virtual SMILAnimationValue CreateAnimationValue() const = 0;
-  void ApplyAnimation(SMILAnimationValue&);
-  virtual void ApplyResultsToTarget(const SMILAnimationValue&) = 0;
+  virtual SmilAnimationUpdate* CreateAnimationUpdate() const = 0;
 
-  virtual void ClearAnimationValue() = 0;
+  void ApplyAnimation(SMILAnimationValue&);
+
   // Returns true if this animation "sets" the value of the animation. Thus all
   // previous animations are rendered useless.
   bool OverwritesUnderlyingAnimationValue() const;

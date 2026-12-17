@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_animation_effect_parameters.h"
+#include "third_party/blink/renderer/core/svg/animation/smil_animation_update.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_animation_value.h"
 #include "third_party/blink/renderer/core/svg/properties/svg_animated_property.h"
 #include "third_party/blink/renderer/core/svg/properties/svg_property.h"
@@ -591,6 +592,87 @@ SVGPropertyBase* SVGAnimateElement::AdjustForInheritance(
   return CreatePropertyForCSSAnimation(css_value);
 }
 
+class SmilAnimateUpdate final : public SmilAnimationUpdate {
+ public:
+  SmilAnimateUpdate(CSSPropertyID css_property_id,
+                    const SVGAnimatedPropertyBase* target_property)
+      : target_property_(target_property), css_property_id_(css_property_id) {}
+  void SetAnimationValue(const SMILAnimationValue& animation_value) override {
+    value_ = animation_value.property_value;
+  }
+  bool Apply(SVGElement& target) const override;
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(value_);
+    visitor->Trace(target_property_);
+    SmilAnimationUpdate::Trace(visitor);
+  }
+
+ private:
+  void Clear(SVGElement& target) const;
+  bool IsAnimatingCSSProperty() const {
+    return css_property_id_ != CSSPropertyID::kInvalid;
+  }
+  bool IsAnimatingSVGDom() const { return target_property_; }
+
+  Member<SVGPropertyBase> value_;
+  Member<const SVGAnimatedPropertyBase> target_property_;
+  const CSSPropertyID css_property_id_;
+};
+
+void SmilAnimateUpdate::Clear(SVGElement& target) const {
+  // CSS properties animation code-path.
+  if (IsAnimatingCSSProperty()) {
+    MutableCSSPropertyValueSet* property_set =
+        target.EnsureAnimatedSMILStyleProperties();
+    if (property_set->RemoveProperty(css_property_id_)) {
+      target.SetNeedsStyleRecalc(
+          kLocalStyleChange,
+          StyleChangeReasonForTracing::Create(style_change_reason::kAnimation));
+    }
+  }
+  // SVG DOM animVal animation code-path.
+  if (IsAnimatingSVGDom()) {
+    target.ClearAnimatedAttribute(target_property_->AttributeName());
+  }
+}
+
+bool SmilAnimateUpdate::Apply(SVGElement& target) const {
+  if (!value_) {
+    Clear(target);
+    return false;
+  }
+
+  // CSS properties animation code-path.
+  if (IsAnimatingCSSProperty()) {
+    // Convert the result of the animation to a String and apply it as CSS
+    // property on the target_element.
+    MutableCSSPropertyValueSet* properties =
+        target.EnsureAnimatedSMILStyleProperties();
+    auto animated_value_string = value_->ValueAsString();
+    auto& document = target.GetDocument();
+    auto set_result = properties->ParseAndSetProperty(
+        css_property_id_, animated_value_string, false,
+        document.GetExecutionContext()->GetSecureContextMode(),
+        document.ElementSheet().Contents());
+    if (set_result >= MutableCSSPropertyValueSet::kModifiedExisting) {
+      target.SetNeedsStyleRecalc(
+          kLocalStyleChange,
+          StyleChangeReasonForTracing::Create(style_change_reason::kAnimation));
+    }
+  }
+  // SVG DOM animVal animation code-path.
+  if (IsAnimatingSVGDom()) {
+    target.SetAnimatedAttribute(target_property_->AttributeName(), value_);
+  }
+  return true;
+}
+
+SmilAnimationUpdate* SVGAnimateElement::CreateAnimationUpdate() const {
+  DCHECK(targetElement());
+  return MakeGarbageCollected<SmilAnimateUpdate>(css_property_id_,
+                                                 target_property_);
+}
+
 static SVGPropertyBase* DiscreteSelectValue(AnimationMode animation_mode,
                                             float percentage,
                                             SVGPropertyBase* from,
@@ -774,59 +856,6 @@ SMILAnimationValue SVGAnimateElement::CreateAnimationValue() const {
   SMILAnimationValue animation_value;
   animation_value.property_value = CreateUnderlyingValueForAnimation();
   return animation_value;
-}
-
-void SVGAnimateElement::ClearAnimationValue() {
-  SVGElement* target_element = targetElement();
-  DCHECK(target_element);
-
-  // CSS properties animation code-path.
-  if (IsAnimatingCSSProperty()) {
-    MutableCSSPropertyValueSet* property_set =
-        target_element->EnsureAnimatedSMILStyleProperties();
-    if (property_set->RemoveProperty(css_property_id_)) {
-      target_element->SetNeedsStyleRecalc(
-          kLocalStyleChange,
-          StyleChangeReasonForTracing::Create(style_change_reason::kAnimation));
-    }
-  }
-  // SVG DOM animVal animation code-path.
-  if (IsAnimatingSVGDom())
-    target_element->ClearAnimatedAttribute(AttributeName());
-}
-
-void SVGAnimateElement::ApplyResultsToTarget(
-    const SMILAnimationValue& animation_value) {
-  DCHECK(animation_value.property_value);
-  DCHECK(targetElement());
-  DCHECK_NE(type_, kAnimatedUnknown);
-
-  // We do update the style and the animation property independent of each
-  // other.
-  SVGElement* target_element = targetElement();
-  SVGPropertyBase* animated_value = animation_value.property_value;
-
-  // CSS properties animation code-path.
-  if (IsAnimatingCSSProperty()) {
-    // Convert the result of the animation to a String and apply it as CSS
-    // property on the target_element.
-    MutableCSSPropertyValueSet* properties =
-        target_element->EnsureAnimatedSMILStyleProperties();
-    auto animated_value_string = animated_value->ValueAsString();
-    auto& document = target_element->GetDocument();
-    auto set_result = properties->ParseAndSetProperty(
-        css_property_id_, animated_value_string, false,
-        document.GetExecutionContext()->GetSecureContextMode(),
-        document.ElementSheet().Contents());
-    if (set_result >= MutableCSSPropertyValueSet::kModifiedExisting) {
-      target_element->SetNeedsStyleRecalc(
-          kLocalStyleChange,
-          StyleChangeReasonForTracing::Create(style_change_reason::kAnimation));
-    }
-  }
-  // SVG DOM animVal animation code-path.
-  if (IsAnimatingSVGDom())
-    target_element->SetAnimatedAttribute(AttributeName(), animated_value);
 }
 
 bool SVGAnimateElement::AnimatedPropertyTypeSupportsAddition() const {
