@@ -56,6 +56,12 @@ IN_PROC_BROWSER_TEST_F(GlicSelectionOverlayWebUIBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(GlicSelectionOverlayWebUIBrowserTest,
+                       GlicSelectionOverlayLayoutCardMotion) {
+  RunTest("glic/selection_overlay/glic_selection_overlay_test.js",
+          "runMochaSuite('GlicSelectionOverlayLayout CardMotion')");
+}
+
+IN_PROC_BROWSER_TEST_F(GlicSelectionOverlayWebUIBrowserTest,
                        InlineFulfillmentHost) {
   RunTest("glic/selection_overlay/inline_fulfillment_host_test.js",
           "mocha.run()");

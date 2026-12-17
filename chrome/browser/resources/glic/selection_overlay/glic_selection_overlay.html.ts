@@ -133,9 +133,14 @@ ${this.enableSelectionOverlayPrompt || this.enableSelectionOverlayPromptBox ?
 
     <div class="action-chips-row"
         ?no-prompt-box="${!this.enableSelectionOverlayPromptBox}"
+        ?card-open="${!!this.shownInlineAction}"
+        ?dim="${!!(this.shownInlineAction || this.pendingInlineAction)}"
+        ?inert="${!!this.shownInlineAction}"
         @pointerdown="${this.onPromptPointerdown}">
       ${this.suggestedActions.map((item, index) => html`
         <cr-button class="action-chip" data-index="${index}"
+            ?opened="${
+                item === (this.shownInlineAction ?? this.pendingInlineAction)}"
             @click="${this.onSuggestedActionClick}"
             @keydown="${this.onActionChipKeydown}">
           ${this.getActionIconClass(item.icon) ? html`

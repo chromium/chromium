@@ -30,7 +30,11 @@
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/tween.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/text_elider.h"
 #include "ui/gfx/text_utils.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -382,13 +386,37 @@ void GlicSelectionWidgetDelegate::ShowWidget() {
 
   ui::Layer* anim_layer =
       GetContentsView() ? GetContentsView()->layer() : nullptr;
-  if (anim_layer && gfx::Animation::ShouldRenderRichAnimation()) {
-    anim_layer->SetOpacity(0.0f);
-    ui::ScopedLayerAnimationSettings settings(anim_layer->GetAnimator());
-    settings.SetTweenType(gfx::Tween::Type::EASE_IN_OUT);
-    settings.SetTransitionDuration(kFadeInDuration);
-    anim_layer->SetOpacity(1.0f);
+  if (!anim_layer || !gfx::Animation::ShouldRenderRichAnimation()) {
+    return;
   }
+  if (use_small_chip_) {
+    const auto* glic_view =
+        views::AsViewClass<GlicSelectionContentsView>(GetContentsView());
+    const views::View* pill_view = glic_view ? glic_view->ask_pill() : nullptr;
+    gfx::Rect chip_bounds =
+        pill_view
+            ? pill_view->ConvertRectToParent(pill_view->GetContentsBounds())
+            : gfx::Rect(anim_layer->size());
+    bool is_on_top = !views::BubbleBorder::is_arrow_on_top(arrow());
+    gfx::Point pivot =
+        is_on_top ? chip_bounds.bottom_left() : chip_bounds.origin();
+    // Scale ~0% -> 100% over 250ms without overshoot. Use a tiny non-zero
+    // initial scale because a singular 0-scale matrix cannot be decomposed by
+    // gfx::Transform::Blend() and would snap directly to 100%.
+    constexpr float kSmallChipInitialScale = 0.01f;
+    anim_layer->SetTransform(
+        gfx::GetScaleTransform(pivot, kSmallChipInitialScale));
+    ui::ScopedLayerAnimationSettings settings(anim_layer->GetAnimator());
+    settings.SetTweenType(gfx::Tween::Type::EASE_OUT_2);
+    settings.SetTransitionDuration(kFadeInDuration);
+    anim_layer->SetTransform(gfx::Transform());
+    return;
+  }
+  anim_layer->SetOpacity(0.0f);
+  ui::ScopedLayerAnimationSettings settings(anim_layer->GetAnimator());
+  settings.SetTweenType(gfx::Tween::Type::EASE_IN_OUT);
+  settings.SetTransitionDuration(kFadeInDuration);
+  anim_layer->SetOpacity(1.0f);
 }
 
 void GlicSelectionWidgetDelegate::CloseWidget() {

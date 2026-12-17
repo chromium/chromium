@@ -24,6 +24,17 @@ export class ExplainFulfillmentElement extends HTMLElement {
   connectedCallback() {
     const explanation = document.createElement('div');
     explanation.className = 'explanation';
+    // The CSS eases the text in once `aria-busy` is false.
+    explanation.ariaBusy = 'true';
+    explanation.ariaLive = 'polite';
+    // Shimmering grey bars until the explanation replaces them.
+    const ghostLoader = document.createElement('div');
+    ghostLoader.className = 'ghost-loader';
+    ghostLoader.ariaHidden = 'true';
+    for (let i = 0; i < 4; i++) {
+      ghostLoader.append(document.createElement('div'));
+    }
+    explanation.append(ghostLoader);
     // Links search for their text.
     explanation.addEventListener('click', e => {
       const link = (e.target as Element).closest('a');
@@ -54,24 +65,38 @@ export class ExplainFulfillmentElement extends HTMLElement {
     askGemini.append(askGeminiIcon, loadTimeData.getString('askGeminiMore'));
     askGemini.addEventListener('click', () => this.fulfillment?.askGemini());
     this.replaceChildren(content, askGemini);
-    this.fulfillment?.getExplanation().then(response => {
-      if (!explanation.isConnected) {
-        return;
-      }
-      explanation.replaceChildren(renderMarkdown(response.explanation));
-      let charCount = 0;
-      let wordCount = 0;
-      for (const block of explanation.querySelectorAll('p, li')) {
-        const text = block.textContent;
-        charCount += text.length;
-        const trimmed = text.trim();
-        if (trimmed) {
-          wordCount += trimmed.split(/\s+/).length;
-        }
-      }
-      this.fulfillment?.onExplanationShown(
-          charCount, wordCount, explanation.querySelectorAll('a').length);
-    });
+    this.fulfillment?.getExplanation()
+        .then(
+            response => {
+              if (!explanation.isConnected) {
+                return;
+              }
+              explanation.replaceChildren(renderMarkdown(response.explanation));
+              let charCount = 0;
+              let wordCount = 0;
+              for (const block of explanation.querySelectorAll('p, li')) {
+                const text = block.textContent;
+                charCount += text.length;
+                const trimmed = text.trim();
+                if (trimmed) {
+                  wordCount += trimmed.split(/\s+/).length;
+                }
+              }
+              this.fulfillment?.onExplanationShown(
+                  charCount, wordCount,
+                  explanation.querySelectorAll('a').length);
+            },
+            // E.g. the browser dropped the channel without replying.
+            () => {
+              if (!explanation.isConnected) {
+                return;
+              }
+              explanation.textContent = loadTimeData.getString('errorNotice');
+              askGemini.remove();
+            })
+        .finally(() => {
+          explanation.ariaBusy = 'false';
+        });
   }
 }
 

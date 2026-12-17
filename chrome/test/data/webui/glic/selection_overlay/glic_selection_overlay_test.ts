@@ -8,10 +8,10 @@ import {GenericAssociatedInterface, GenericAssociatedInterfaceRemote} from '//re
 import type {BitmapMappedFromTrustedProcess} from '//resources/mojo/skia/public/mojom/bitmap.mojom-webui.js';
 import type {RectF} from '//resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
 import {browserProxyFactory, PromptEndpointId, ScreenshotBitmapBrowserProxyImpl, SelectionOverlayBaseHandler, SelectionOverlayBaseHandlerImpl, SelectionOverlayPageHandlerRemote, SuggestedActionIcon, VoiceInputSessionCallbackRouter} from 'chrome-untrusted://glic/selection_overlay.js';
-import type {GlicSelectionOverlayElement, InlineFulfillmentHostElement, PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote, VoiceInputClientRemote, VoiceInputSessionPendingReceiver} from 'chrome-untrusted://glic/selection_overlay.js';
+import type {ExplainFulfillmentInterface, GlicSelectionOverlayElement, InlineFulfillmentHostElement, PromptEndpointInfo, SelectionOverlayPageRemote, SuggestedAction, SuggestedActionsListenerRemote, VoiceInputClientRemote, VoiceInputSessionPendingReceiver} from 'chrome-untrusted://glic/selection_overlay.js';
 import {assertEquals, assertFalse, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {TestMock} from 'chrome-untrusted://webui-test/test_mock.js';
-import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
+import {microtasksFinished, whenAttributeIs} from 'chrome-untrusted://webui-test/test_util.js';
 
 function waitAfterNextRender(): Promise<void> {
   return new Promise(resolve => {
@@ -2919,14 +2919,25 @@ suite('GlicSelectionOverlayLayout', () => {
 
   // The overlay re-measures the prompt for a frame or two after it shows or
   // its content changes. Waits until a frame goes by without it moving.
+  function finishFiniteAnimations() {
+    for (const a of overlay.shadowRoot.getAnimations()) {
+      if (a.effect?.getComputedTiming().endTime !== Infinity) {
+        a.finish();
+      }
+    }
+  }
+
   async function waitForPromptToSettle() {
     let style;
     do {
       style = overlay.floatingPromptStyle;
+      // Finish finite reveal/fade animations (e.g. width-growing chips) so
+      // ResizeObserver settles on the final layout; skip infinite animations
+      // like the ghost loader shimmer.
+      finishFiniteAnimations();
       await waitAfterNextRender();
     } while (style !== overlay.floatingPromptStyle);
-    // The prompt fades in from a small offset.
-    overlay.shadowRoot.getAnimations().forEach(a => a.finish());
+    finishFiniteAnimations();
   }
 
   // Returns `region`'s bounds in the viewport.
@@ -3503,46 +3514,47 @@ suite('GlicSelectionOverlayLayout', () => {
     });
   });
 
+  // A card such as Explain opens over the chips row, or with the prompt box,
+  // takes the place of the prompt box and chips.
+  const FAKE_CARD = 'fake_card.js';
+
+  function cardChip(): SuggestedAction {
+    return chip('Explain', {inlineFulfillment: {resourceName: FAKE_CARD}});
+  }
+
+  function fakeCard(height: number): HTMLElement {
+    const card = document.createElement('div');
+    card.style.cssText = `height: ${height}px; width: 300px;`;
+    return card;
+  }
+
+  // Clicks the first chip, which must show the card from `FAKE_CARD`, and
+  // waits for `card` to show.
+  async function clickCardChip(card: HTMLElement) {
+    const host =
+        query('#inlineFulfillmentHost') as InlineFulfillmentHostElement;
+    host.loaders = new Map([[
+      FAKE_CARD,
+      () => {
+        return Promise.resolve({
+          create: () => {
+            return {
+              element: card,
+              interfaceName: GenericAssociatedInterface.$interfaceName,
+              remote: new GenericAssociatedInterfaceRemote(),
+            };
+          },
+        });
+      },
+    ]]);
+    handler.resetResolver('executeSuggestedAction');
+    chips()[0]!.click();
+    await handler.whenCalled('executeSuggestedAction');
+    await waitForPromptToSettle();
+    assertEquals(card, host.firstElementChild);
+  }
+
   suite('Card', () => {
-    // A card such as Explain replaces the chips row.
-    const FAKE_CARD = 'fake_card.js';
-
-    function cardChip(): SuggestedAction {
-      return chip('Explain', {inlineFulfillment: {resourceName: FAKE_CARD}});
-    }
-
-    function fakeCard(height: number): HTMLElement {
-      const card = document.createElement('div');
-      card.style.cssText = `height: ${height}px; width: 300px;`;
-      return card;
-    }
-
-    // Clicks the first chip, which must show the card from `FAKE_CARD`, and
-    // waits for `card` to show in place of the chips.
-    async function clickCardChip(card: HTMLElement) {
-      const host =
-          query('#inlineFulfillmentHost') as InlineFulfillmentHostElement;
-      host.loaders = new Map([[
-        FAKE_CARD,
-        () => {
-          return Promise.resolve({
-            create: () => {
-              return {
-                element: card,
-                interfaceName: GenericAssociatedInterface.$interfaceName,
-                remote: new GenericAssociatedInterfaceRemote(),
-              };
-            },
-          });
-        },
-      ]]);
-      handler.resetResolver('executeSuggestedAction');
-      chips()[0]!.click();
-      await handler.whenCalled('executeSuggestedAction');
-      await waitForPromptToSettle();
-      assertEquals(card, host.firstElementChild);
-    }
-
     test('CardKeepsChipsRowTopLeftAndGrowsDownward', async () => {
       await showOverlay({prompt: true});
       await select({x: 0.5, y: 0.5, width: 0.1, height: 0.1}, [cardChip()]);
@@ -3734,6 +3746,132 @@ suite('GlicSelectionOverlayLayout', () => {
       assertEquals('0px', getComputedStyle(postSelection).borderRadius);
       assertEquals(defaultClipPath, getComputedStyle(canvas).clipPath);
       assertEquals(defaultShadow, getComputedStyle(shadow).boxShadow);
+    });
+  });
+
+  // How the card grows out of its chip, loads, and closes, without the prompt
+  // box.
+  suite('CardMotion', () => {
+    test('ExplainCardShowsDisclaimerAndAskGeminiWithTheText', async () => {
+      loadTimeData.overrideValues({
+        askGeminiMore: 'Ask Gemini more about this',
+        close: 'Close',
+        errorNotice: 'Something went wrong',
+        sharingDisclaimer: 'Shared with Google',
+      });
+      await showOverlay({prompt: true});
+      await select({x: 0.5, y: 0.5, width: 0.1, height: 0.1}, [cardChip()]);
+      let reply!: (response: {explanation: string}) => void;
+      const fulfillment: ExplainFulfillmentInterface = {
+        requestConsent: () => Promise.resolve({accepted: true}),
+        getExplanation: () => new Promise(resolve => {
+          reply = resolve;
+        }),
+        onExplanationShown: () => {},
+        openTabForSearch: () => {},
+        askGemini: () => {},
+      };
+      const card = document.createElement('glic-explain-fulfillment');
+      card.fulfillment = fulfillment;
+      await clickCardChip(card);
+
+      // Nothing to read or ask about yet, but the card can be closed.
+      const isShown = (selector: string) =>
+          card.querySelector<HTMLElement>(selector)!.checkVisibility();
+      assertTrue(isShown('.close-button'));
+      assertTrue(isShown('.ghost-loader'));
+      assertFalse(isShown('.disclaimer'));
+      assertFalse(isShown('.ask-gemini'));
+      // The card opens at its loading height.
+      assertEquals(156, Math.round(card.parentElement!.offsetHeight));
+
+      reply({explanation: 'An explanation.'});
+      await whenAttributeIs(
+          card.querySelector<HTMLElement>('.explanation')!, 'aria-busy',
+          'false');
+      assertTrue(isShown('.close-button'));
+      assertTrue(isShown('.disclaimer'));
+      assertTrue(isShown('.ask-gemini'));
+      assertEquals(null, card.querySelector('.ghost-loader'));
+    });
+
+    test('CardOpensOverChips', async () => {
+      await showOverlay({prompt: true});
+      await select(
+          {x: 0.5, y: 0.5, width: 0.1, height: 0.1},
+          [cardChip(), chip('Ask Gemini')]);
+
+      await clickCardChip(fakeCard(200));
+
+      // The chips stay under the card, out of reach, and the clicked one is
+      // marked so its label fades out while the others dim.
+      const row = query('.action-chips-row');
+      assertNotEquals('none', getComputedStyle(row).display);
+      assertTrue(row.hasAttribute('card-open'));
+      assertTrue(row.inert);
+      const [explainChip, askGeminiChip] = chips();
+      assertTrue(explainChip!.hasAttribute('opened'));
+      assertFalse(askGeminiChip!.hasAttribute('opened'));
+      assertEquals('0', getComputedStyle(askGeminiChip!).opacity);
+      const rowRect = row.getBoundingClientRect();
+      const hostRect = query('#inlineFulfillmentHost').getBoundingClientRect();
+      assertNear(rowRect.left, hostRect.left, 'left');
+      assertNear(rowRect.top, hostRect.top, 'top');
+    });
+
+    test('ButtonsDimOnClickBeforeCardShows', async () => {
+      await showOverlay({prompt: true});
+      await select(
+          {x: 0.5, y: 0.5, width: 0.1, height: 0.1},
+          [cardChip(), chip('Ask Gemini')]);
+      const host =
+          query('#inlineFulfillmentHost') as InlineFulfillmentHostElement;
+      let loaded!: () => void;
+      const loading = new Promise<void>(resolve => {
+        loaded = resolve;
+      });
+      host.loaders = new Map([[
+        FAKE_CARD,
+        async () => {
+          await loading;
+          return {
+            create: () => ({
+              element: fakeCard(200),
+              interfaceName: GenericAssociatedInterface.$interfaceName,
+              remote: new GenericAssociatedInterfaceRemote(),
+            }),
+          };
+        },
+      ]]);
+
+      chips()[0]!.click();
+      await overlay.updateComplete;
+
+      // The other buttons dim while the card loads; the clicked chip keeps its
+      // label until the card opens.
+      const row = query('.action-chips-row');
+      assertTrue(row.hasAttribute('dim'));
+      assertFalse(row.hasAttribute('card-open'));
+      assertTrue(chips()[0]!.hasAttribute('opened'));
+      assertFalse(chips()[1]!.hasAttribute('opened'));
+
+      loaded();
+      await handler.whenCalled('executeSuggestedAction');
+      await waitForPromptToSettle();
+      assertTrue(row.hasAttribute('dim'));
+      assertTrue(row.hasAttribute('card-open'));
+    });
+
+    test('CardCloseDismissesRightAway', async () => {
+      await showOverlay({prompt: true});
+      await select({x: 0.5, y: 0.5, width: 0.1, height: 0.1}, [cardChip()]);
+      const card = fakeCard(200);
+      await clickCardChip(card);
+
+      card.dispatchEvent(new CustomEvent('close-click', {bubbles: true}));
+
+      // The overlay closes without collapsing the card first.
+      assertEquals(1, handler.getCallCount('dismissOverlay'));
     });
   });
 });

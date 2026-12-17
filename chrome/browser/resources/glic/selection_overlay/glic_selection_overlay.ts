@@ -80,6 +80,26 @@ enum VoiceInputAction {
   SUBMIT = 2,
 }
 
+// How the inline fulfillment card grows out of its chip, from the UX motion
+// spec.
+const CARD_EXPAND_TIMING = {
+  duration: 300,
+  easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+};
+
+// The card's corner radius, as in the CSS.
+const CARD_RADIUS = 12;
+
+// The `inset` from `outer` to `inner`, as "top right bottom left".
+function insetsOf(outer: DOMRect, inner: DOMRect): string {
+  return `${inner.top - outer.top}px ${outer.right - inner.right}px ${
+      outer.bottom - inner.bottom}px ${inner.left - outer.left}px`;
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /*
  * Element responsible for coordinating selections between the various selection
  * features. This includes:
@@ -139,6 +159,8 @@ export class GlicSelectionOverlayElement extends
       voiceInputState: {type: Number},
       suppressPrompts_: {type: Boolean},
       suggestionsPending_: {type: Boolean},
+      shownInlineAction: {type: Object},
+      pendingInlineAction: {type: Object},
     };
   }
 
@@ -199,6 +221,11 @@ export class GlicSelectionOverlayElement extends
   // screenshot. The chips keep their margin from it.
   private readonly pageScrollbarWidth_: number =
       loadTimeData.getInteger('pageScrollbarWidth');
+  // The action whose card is showing, if any.
+  protected accessor shownInlineAction: SuggestedAction|null = null;
+  // The action whose card is loading after a click, if any. The other buttons
+  // dim from the click, so the dim shows before the card covers them.
+  protected accessor pendingInlineAction: SuggestedAction|null = null;
   // Whether the current gesture started with the right button.
   private isRightButtonGesture_: boolean = false;
   // Tracks the active endpoint switch animation so rapid switches or overlay
@@ -520,16 +547,51 @@ export class GlicSelectionOverlayElement extends
         '#inlineFulfillmentHost');
   }
 
-  // The action whose card is showing, if any.
-  private shownInlineAction_: SuggestedAction|null = null;
-
   // Height of `.action-chips-row` before the inline fulfillment card replaced
   // it, used to keep the card's top-left corner at the row's top-left corner.
   private replacedChipsRowHeight_ = 0;
 
   private clearInlineFulfillment_() {
-    this.shownInlineAction_ = null;
-    this.inlineFulfillmentHost_?.clear();
+    this.shownInlineAction = null;
+    this.pendingInlineAction = null;
+    const host = this.inlineFulfillmentHost_;
+    host?.getAnimations({subtree: true})
+        .forEach(animation => animation.cancel());
+    host?.clear();
+  }
+
+  // The keyframes that grow the card out of `chip`: its background and shadow
+  // (the host's ::before) and a clip on its content.
+  private cardKeyframes_(host: HTMLElement, card: Element, chip: HTMLElement) {
+    const hostRect = host.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    const chipRect = chip.getBoundingClientRect();
+    const radius = chipRect.height / 2;
+    return {
+      background: {
+        inset: [insetsOf(hostRect, chipRect), '0px'],
+        borderRadius: [`${radius}px`, `${CARD_RADIUS}px`],
+      },
+      content: {
+        clipPath: [
+          `inset(${insetsOf(cardRect, chipRect)} round ${radius}px)`,
+          `inset(${insetsOf(cardRect, hostRect)} round ${CARD_RADIUS}px)`,
+        ],
+      },
+    };
+  }
+
+  // Without the prompt box, the card grows out of the chip that opened it.
+  private expandInlineCard_(host: HTMLElement, chip: HTMLElement) {
+    const card = host.firstElementChild;
+    if (!card || this.enableSelectionOverlayPromptBox ||
+        prefersReducedMotion()) {
+      return;
+    }
+    const {background, content} = this.cardKeyframes_(host, card, chip);
+    host.animate(
+        background, {...CARD_EXPAND_TIMING, pseudoElement: '::before'});
+    card.animate(content, CARD_EXPAND_TIMING);
   }
 
   private suggestedActionsListenerRouter_:
@@ -800,7 +862,7 @@ export class GlicSelectionOverlayElement extends
           margin, Math.min(selRight, contentRight - chipsWidth - margin));
 
       const idealTop = selTop -
-          (this.shownInlineAction_ ? this.replacedChipsRowHeight_ : height);
+          (this.shownInlineAction ? this.replacedChipsRowHeight_ : height);
       const targetTop = Math.max(
           margin, Math.min(idealTop, viewportHeight - height - margin));
       return {
@@ -1662,7 +1724,8 @@ export class GlicSelectionOverlayElement extends
   }
 
   protected async onSuggestedActionClick(e: Event) {
-    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
+    const chip = e.currentTarget as HTMLElement;
+    const index = Number(chip.dataset['index']);
     const action = this.suggestedActions[index];
     if (!action) {
       return;
@@ -1679,9 +1742,10 @@ export class GlicSelectionOverlayElement extends
       return;
     }
     const host = this.inlineFulfillmentHost_;
-    // Its card is already showing. Executing it again would send the browser
-    // a second channel for the same action.
-    if (!host || action === this.shownInlineAction_) {
+    // Its card is already showing or loading. Executing it again would send the
+    // browser a second channel for the same action.
+    if (!host || action === this.shownInlineAction ||
+        action === this.pendingInlineAction) {
       return;
     }
     if (this.isVoiceInputActive()) {
@@ -1697,15 +1761,24 @@ export class GlicSelectionOverlayElement extends
     // The state is updated only once the card shows: if it doesn't, e.g. the
     // user declined its consent prompt, the chips (or the current card) stay,
     // and the chip can be clicked again.
-    const chipsRowHeight = this.shownInlineAction_ ?
+    const chipsRowHeight = this.shownInlineAction ?
         this.replacedChipsRowHeight_ :
         this.shadowRoot.querySelector<HTMLElement>(
                            '.action-chips-row')!.offsetHeight;
-    if (await host.show(inlineFulfillment.resourceName, channel => {
-          handler.executeSuggestedAction(action.id, channel);
-        })) {
+    this.pendingInlineAction = action;
+    const shown = await host.show(inlineFulfillment.resourceName, channel => {
+      handler.executeSuggestedAction(action.id, channel);
+    });
+    // A newer click owns the pending state.
+    if (this.pendingInlineAction === action) {
+      this.pendingInlineAction = null;
+    }
+    if (shown) {
       this.replacedChipsRowHeight_ = chipsRowHeight;
-      this.shownInlineAction_ = action;
+      this.shownInlineAction = action;
+      // Lets the card open over the row without the prompt box.
+      host.style.setProperty('--chips-row-height', `${chipsRowHeight}px`);
+      this.expandInlineCard_(host, chip);
     }
   }
 

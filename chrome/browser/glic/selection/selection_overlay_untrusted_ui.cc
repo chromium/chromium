@@ -71,6 +71,7 @@ SelectionOverlayUntrustedUI::SelectionOverlayUntrustedUI(content::WebUI* web_ui)
       {"voiceInputListening", IDS_GLIC_SELECTION_VOICE_INPUT_LISTENING},
       {"fetchingPageContent", IDS_GLIC_SELECTION_FETCHING_PAGE_CONTENT},
       {"sharingDisclaimer", IDS_GLIC_SELECTION_SHARING_DISCLAIMER},
+      {"errorNotice", IDS_GLIC_ERROR_NOTICE},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
   html_source->AddBoolean("enableShimmer", true);

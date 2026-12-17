@@ -17,9 +17,14 @@
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animation_element.h"
+#include "ui/compositor/layer_animator.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/decomposed_transform.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_host.h"
 #include "ui/views/controls/button/image_button.h"
@@ -47,7 +52,7 @@ class GlicSelectionWidgetTest : public ChromeViewsTestBase {
     ChromeViewsTestBase::TearDown();
   }
 
- private:
+ protected:
   gfx::AnimationTestApi::RenderModeResetter animation_resetter_;
 };
 
@@ -342,6 +347,39 @@ TEST_F(GlicSelectionWidgetBoundsTest, ShiftsHorizontallyWithoutFlipping) {
             kContainerBounds.right());
 
   TestWidgetObserver observer(widget);
+  base::RunLoop run_loop;
+  observer.quit_closure = run_loop.QuitClosure();
+  widget_delegate->CloseWidget();
+  run_loop.Run();
+}
+
+TEST_F(GlicSelectionWidgetBoundsTest, SmallChipPopsUpOnShow) {
+  animation_resetter_.reset();
+  animation_resetter_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+
+  auto widget_delegate = CreateWidgetDelegate(gfx::Rect(200, 250, 15, 15),
+                                              /*use_small_chip=*/true);
+  std::unique_ptr<views::Widget> anchor_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  anchor_widget->Show();
+  widget_delegate->set_parent_window(anchor_widget->GetNativeView());
+  widget_delegate->ShowWidget();
+
+  ui::Layer* layer = widget_delegate->GetContentsView()->layer();
+  ASSERT_TRUE(layer);
+  EXPECT_TRUE(layer->GetAnimator()->IsAnimatingProperty(
+      ui::LayerAnimationElement::TRANSFORM));
+  EXPECT_FALSE(layer->GetAnimator()->IsAnimatingProperty(
+      ui::LayerAnimationElement::OPACITY));
+  // Verify the start transform is decomposable so it actually interpolates
+  // instead of snapping straight to identity.
+  EXPECT_TRUE(layer->transform().Decompose().has_value());
+  EXPECT_LT(layer->transform().To2dScale().x(), 0.1f);
+
+  TestWidgetObserver observer(widget_delegate->GetWidget());
   base::RunLoop run_loop;
   observer.quit_closure = run_loop.QuitClosure();
   widget_delegate->CloseWidget();

@@ -6,6 +6,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {createExplainFulfillment, ExplainFulfillment} from 'chrome-untrusted://glic/selection_overlay.js';
 import type {ExplainFulfillmentElement, ExplainFulfillmentInterface} from 'chrome-untrusted://glic/selection_overlay.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {whenAttributeIs} from 'chrome-untrusted://webui-test/test_util.js';
 
 class FakeExplainFulfillment implements ExplainFulfillmentInterface {
   consent = true;
@@ -14,13 +15,15 @@ class FakeExplainFulfillment implements ExplainFulfillmentInterface {
   searchQueries: string[] = [];
   shownMetrics:
       Array<{charCount: number, wordCount: number, linkCount: number}> = [];
+  explanation: Promise<{explanation: string}>|null = null;
 
   requestConsent() {
     return Promise.resolve({accepted: this.consent});
   }
 
   getExplanation() {
-    return Promise.resolve({explanation: this.explanationText});
+    return this.explanation ??
+        Promise.resolve({explanation: this.explanationText});
   }
 
   onExplanationShown(charCount: number, wordCount: number, linkCount: number) {
@@ -45,6 +48,7 @@ suite('ExplainFulfillment', () => {
     loadTimeData.resetForTesting({
       askGeminiMore: 'Ask Gemini more about this',
       close: 'Close',
+      errorNotice: 'Something went wrong',
       sharingDisclaimer:
           'This page and highlighted text are shared with Google',
     });
@@ -72,9 +76,10 @@ suite('ExplainFulfillment', () => {
   });
 
   test('ShowsExplanationWhenAdded', () => {
-    assertEquals(
-        'An explanation of Paris.',
-        card.querySelector('.explanation')!.textContent);
+    const explanation = card.querySelector<HTMLElement>('.explanation')!;
+    assertEquals('An explanation of Paris.', explanation.textContent);
+    assertEquals('false', explanation.ariaBusy);
+    assertEquals('polite', explanation.ariaLive);
     assertDeepEquals(
         [{charCount: 24, wordCount: 4, linkCount: 1}],
         fulfillment.shownMetrics);
@@ -123,6 +128,44 @@ suite('ExplainFulfillment', () => {
         [{charCount: 0, wordCount: 0, linkCount: 1}],
         emptyLinkFulfillment.shownMetrics);
     assertDeepEquals([], detachedFulfillment.shownMetrics);
+  });
+
+  test('BusyUntilExplanationArrives', async () => {
+    let reply!: (response: {explanation: string}) => void;
+    const explanation = new Promise<{explanation: string}>(resolve => {
+      reply = resolve;
+    });
+    fulfillment.explanation = explanation;
+    const newCard = document.createElement('glic-explain-fulfillment');
+    newCard.fulfillment = fulfillment;
+    document.body.appendChild(newCard);
+    const explanationDiv = newCard.querySelector<HTMLElement>('.explanation')!;
+    assertEquals('true', explanationDiv.ariaBusy);
+    assertEquals('', explanationDiv.textContent);
+    // Screen readers skip the loading bars.
+    const ghostLoader =
+        explanationDiv.querySelector<HTMLElement>('.ghost-loader');
+    assertTrue(!!ghostLoader);
+    assertEquals('true', ghostLoader.ariaHidden);
+
+    reply({explanation: 'Late'});
+    await whenAttributeIs(explanationDiv, 'aria-busy', 'false');
+    assertEquals('Late', explanationDiv.textContent);
+    assertEquals('false', explanationDiv.ariaBusy);
+    assertEquals(null, explanationDiv.querySelector('.ghost-loader'));
+  });
+
+  test('ShowsErrorWhenExplanationFails', async () => {
+    const explanation = Promise.reject(new Error('disconnected'));
+    fulfillment.explanation = explanation;
+    const newCard = document.createElement('glic-explain-fulfillment');
+    newCard.fulfillment = fulfillment;
+    document.body.appendChild(newCard);
+    const explanationDiv = newCard.querySelector<HTMLElement>('.explanation')!;
+    await whenAttributeIs(explanationDiv, 'aria-busy', 'false');
+    assertEquals('Something went wrong', explanationDiv.textContent);
+    assertEquals('false', explanationDiv.ariaBusy);
+    assertEquals(null, newCard.querySelector('.ask-gemini'));
   });
 
   test('LinkSearchesForItsText', () => {

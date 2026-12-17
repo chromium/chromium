@@ -573,10 +573,14 @@
   mask-image: url('/dogfood.svg');
 }
 
-/* Without the prompt box, the chips grow out of the spark, leaving no
- * clip-path once they end. */
+/* Without the prompt box, the chips grow out of the spark: each chip's width
+ * goes from a 30px circle to its full size, so its rounded end and its own
+ * shadow stay as they are while it grows. Ask Gemini and settings also move
+ * as the chips before them grow, so they slide less than the spec's 50px and
+ * 70px to travel about as far. */
 .action-chips-row[no-prompt-box] {
   --chip-reveal: 150ms cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  interpolate-size: allow-keywords;
 }
 
 .action-chips-row[no-prompt-box] > .action-chip {
@@ -584,7 +588,7 @@
 }
 
 .action-chips-row[no-prompt-box] > .action-chip:not(:first-child) {
-  --chip-reveal-slide-from: -50px;
+  --chip-reveal-slide-from: -40px;
   animation: chip-reveal-grow var(--chip-reveal),
       chip-reveal-fade-in var(--chip-reveal),
       chip-reveal-slide var(--chip-reveal);
@@ -593,25 +597,33 @@
 
 .action-chips-row[no-prompt-box] >
     :is(.settings-button, .close-region-button, .dogfood-feedback-button) {
-  --chip-reveal-slide-from: -70px;
+  --chip-reveal-slide-from: -20px;
   animation: chip-reveal-fade-in var(--chip-reveal),
       chip-reveal-slide var(--chip-reveal);
   animation-delay: 50ms;
 }
 
-.action-chips-row[no-prompt-box] > .action-chip:first-child
+/* The labels and icons fade in 50ms after their buttons, so they don't bunch
+ * up while the buttons grow. */
+.action-chips-row[no-prompt-box] > .action-chip:first-child >
     :is(.chip-icon, .chip-label) {
   animation: chip-reveal-fade-in var(--chip-reveal);
+  animation-delay: 50ms;
 }
 
-/* From a 30px circle at the left edge to the whole chip, outset 6px so the
- * shadow isn't clipped. */
+.action-chips-row[no-prompt-box] > .action-chip:not(:first-child) >
+    :is(.chip-icon, .chip-label),
+.action-chips-row[no-prompt-box] > .settings-button > .settings-icon,
+.action-chips-row[no-prompt-box] > .close-region-button > .close-region-icon,
+.action-chips-row[no-prompt-box] > .dogfood-feedback-button >
+    .dogfood-feedback-icon {
+  animation: chip-reveal-fade-in var(--chip-reveal);
+  animation-delay: 100ms;
+}
+
 @keyframes chip-reveal-grow {
   from {
-    clip-path: inset(0 calc(100% - 30px) 0 0 round 15px);
-  }
-  to {
-    clip-path: inset(-6px round 21px);
+    width: 30px;
   }
 }
 
@@ -636,24 +648,41 @@
     animation-name: chip-reveal-fade-in;
   }
 
-  .action-chips-row[no-prompt-box] > .action-chip:first-child
-      :is(.chip-icon, .chip-label) {
+  .action-chips-row[no-prompt-box] > .action-chip:first-child >
+      :is(.chip-icon, .chip-label),
+  .action-chips-row[no-prompt-box] > .action-chip:not(:first-child) >
+      :is(.chip-icon, .chip-label),
+  .action-chips-row[no-prompt-box] > .settings-button > .settings-icon,
+  .action-chips-row[no-prompt-box] > .close-region-button > .close-region-icon,
+  .action-chips-row[no-prompt-box] > .dogfood-feedback-button >
+      .dogfood-feedback-icon {
     animation: none;
   }
 }
 
 #inlineFulfillmentHost {
-  background: var(--cr-fallback-color-surface);
-  border-radius: 12px;
-  box-shadow: var(--cr-card-shadow);
   box-sizing: border-box;
   color: var(--cr-primary-text-color);
   font-size: 14px;
+  isolation: isolate;
   line-height: 20px;
   max-width: 100%;
   min-width: 320px;
   padding: 20px 20px 8px 20px;
+  position: relative;
   width: 380px;
+}
+
+/* The card's background and shadow, on their own layer so the shadow stays
+ * while the overlay grows the card out of its chip. */
+#inlineFulfillmentHost::before {
+  background: var(--cr-fallback-color-surface);
+  border-radius: 12px;
+  box-shadow: var(--cr-card-shadow);
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
 }
 
 /* Hidden until it holds a card, so it doesn't add a flex gap. */
@@ -661,10 +690,48 @@
   display: none;
 }
 
-/* The card takes the prompt box and chips' place. */
+/* With the prompt box, the card takes the prompt box and chips' place. */
 .searchbox-row:has(~ #inlineFulfillmentHost > *),
-.action-chips-row:has(~ #inlineFulfillmentHost > *) {
+.action-chips-row:not([no-prompt-box]):has(~ #inlineFulfillmentHost > *) {
   display: none;
+}
+
+/* Without it, the card opens over the chips, from the one clicked. The motion
+ * below follows the UX spec. */
+.action-chips-row[no-prompt-box] ~ #inlineFulfillmentHost {
+  margin-block-start: calc(-6px - var(--chips-row-height, 0px));
+  z-index: 1;
+}
+
+.action-chips-row[no-prompt-box] > * {
+  transition:
+    filter 300ms cubic-bezier(0.45, 0, 0.55, 1),
+    opacity 150ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+/* The clicked chip's icon and label fade out over the expanding card without
+ * their own background or shadow, so the card's surface looks like the chip
+ * itself expanding. */
+.action-chips-row[card-open] > [opened] {
+  --cr-button-background-color: transparent;
+  box-shadow: none;
+  opacity: 0;
+  position: relative;
+  z-index: 2;
+}
+
+/* The same as a 20% black overlay. Starts on the click, before the card
+ * covers the buttons. */
+.action-chips-row[no-prompt-box][dim] > :not([opened]) {
+  filter: brightness(0.8);
+}
+
+/* Fade the other buttons out during the second half of the card expand, so
+ * buttons past the card's edge (e.g. long localized labels) don't stay peeking
+ * out once the card is open. */
+.action-chips-row[no-prompt-box][card-open] > :not([opened]) {
+  opacity: 0;
+  transition-delay: 0ms, 150ms;
 }
 
 #inlineFulfillmentHost glic-explain-fulfillment {
@@ -693,6 +760,132 @@
 
 #inlineFulfillmentHost .explanation a {
   color: var(--cr-link-color);
+}
+
+/* While loading, the card opens at a fixed height with shimmering grey bars
+ * (UX's ghost loader), then resizes to fit the explanation once it arrives.
+ * The bars are as tall as the text and spaced like its 20px lines, so the
+ * text takes their place naturally. Three lines fit, so a three-line
+ * explanation doesn't resize the card (about 380x156). */
+#inlineFulfillmentHost .explanation {
+  /* The explanation's share of the loading height: three 20px lines. */
+  --loading-height: 60px;
+  interpolate-size: allow-keywords;
+}
+
+/* The bars fill the disclaimer and "Ask Gemini" rows too: three for the text,
+ * and one where "Ask Gemini" will be. They stop as far from the close button
+ * as the close button is from the card's edge. */
+#inlineFulfillmentHost .ghost-loader {
+  /* The disclaimer and "Ask Gemini" rows with their gaps: 8 + 16 + 8 + 36. */
+  block-size: calc(var(--loading-height) + 68px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* The last bar sits in the middle of the 36px "Ask Gemini" row. */
+  padding-block: 4px 12px;
+  /* With the 8px grid gap, 20px like the card's padding. */
+  padding-inline-end: 12px;
+}
+
+#inlineFulfillmentHost .ghost-loader > div {
+  animation: ghost-loader-shimmer 1.5s linear infinite;
+  background: linear-gradient(90deg,
+      var(--cr-fallback-color-neutral-container) 30%,
+      var(--cr-fallback-color-surface) 50%,
+      var(--cr-fallback-color-neutral-container) 70%);
+  /* A fixed size, so the sweep lines up across bars of different widths. */
+  background-size: 600px 100%;
+  block-size: 12px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+/* Bars of uneven widths read as lines of text (UX's alignment doc). */
+#inlineFulfillmentHost .ghost-loader > div:nth-child(1) {
+  inline-size: 94%;
+}
+
+#inlineFulfillmentHost .ghost-loader > div:nth-child(2) {
+  inline-size: 80%;
+}
+
+#inlineFulfillmentHost .ghost-loader > div:nth-child(3) {
+  inline-size: 87%;
+}
+
+/* Where "Ask Gemini" will be. */
+#inlineFulfillmentHost .ghost-loader > div:last-child {
+  inline-size: 45%;
+  margin-block-start: auto;
+}
+
+/* The highlight, at the middle of the 600px gradient, sweeps from each bar's
+ * left edge to 300px past it. */
+@keyframes ghost-loader-shimmer {
+  from {
+    background-position: -300px 0;
+  }
+  to {
+    background-position: 300px 0;
+  }
+}
+
+/* The disclaimer and "Ask Gemini" stay out of the layout (and out of reach)
+ * while loading, and fade in with the text. The close button stays, so the
+ * user can close the card at any time. */
+#inlineFulfillmentHost
+    :has(.explanation[aria-busy='true'])
+    :is(.disclaimer, .ask-gemini) {
+  display: none;
+}
+
+/* The text fades in, and the card resizes to fit it. */
+#inlineFulfillmentHost .explanation[aria-busy='false'] {
+  animation:
+    explanation-resize 200ms cubic-bezier(0.25, 1, 0.5, 1),
+    explanation-fade-in 500ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+#inlineFulfillmentHost
+    :has(.explanation[aria-busy='false'])
+    :is(.disclaimer, .ask-gemini) {
+  animation: explanation-fade-in 500ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+@keyframes explanation-resize {
+  from {
+    block-size: var(--loading-height);
+    overflow: hidden;
+  }
+  to {
+    overflow: hidden;
+  }
+}
+
+@keyframes explanation-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-chips-row[no-prompt-box] > * {
+    transition: none;
+  }
+
+  #inlineFulfillmentHost .ghost-loader > div {
+    animation: none;
+    background: var(--cr-fallback-color-neutral-container);
+  }
+
+  #inlineFulfillmentHost .explanation[aria-busy='false'],
+  #inlineFulfillmentHost
+      :has(.explanation[aria-busy='false'])
+      :is(.disclaimer, .ask-gemini) {
+    animation: none;
+  }
 }
 
 #inlineFulfillmentHost .close-button {
@@ -751,8 +944,13 @@
     background-color: ButtonText;
   }
 
+  #inlineFulfillmentHost .ghost-loader > div {
+    animation: none;
+    background: GrayText;
+  }
+
   /* Add a border since the shadow is not visible in hcm. */
-  #inlineFulfillmentHost,
+  #inlineFulfillmentHost::before,
   .action-chip,
   .searchbox-pill,
   .settings-button,

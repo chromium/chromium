@@ -92,6 +92,7 @@
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/image_view.h"
@@ -3233,17 +3234,17 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithInlineFulfillment,
         '#inlineFulfillmentHost > glic-explain-fulfillment .explanation')
         ?.textContent
   )js";
-  static constexpr char kChipsHiddenJs[] = R"js(
-    el => getComputedStyle(
-        el.shadowRoot.querySelector('.action-chips-row')).display === 'none'
+  static constexpr char kCardOverChipsJs[] = R"js(
+    el => el.shadowRoot.querySelector('.action-chips-row').inert
   )js";
 
   RunTestSequence(
       OpenExplainCard(kActiveTab, kOverlayWebContentsId),
-      // The card shows the explanation in place of the chips.
+      // The card shows the explanation over the chips, which are out of reach.
       WaitForJsResultAt(kOverlayWebContentsId, kSelectionOverlay, kCardTextJs,
                         kExpectedExplanation),
-      CheckJsResultAt(kOverlayWebContentsId, kSelectionOverlay, kChipsHiddenJs),
+      CheckJsResultAt(kOverlayWebContentsId, kSelectionOverlay,
+                      kCardOverChipsJs),
       // The overlay stays up for inline fulfillment.
       CheckResult(GetOverlayVisibilityAt(0), true));
 }
@@ -3369,6 +3370,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithInlineFulfillment,
                        ClickCardAskGeminiOpensSidePanel) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTab);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayWebContentsId);
+  SetExplanation("An explanation of your selection.");
   const DeepQuery kAskGemini = {
       "selection-overlay-app", "glic-selection-overlay",
       "#inlineFulfillmentHost > glic-explain-fulfillment > .ask-gemini"};
@@ -3719,6 +3721,10 @@ class SelectionOverlayInteractiveTestWithHoverPrewarm
   bool HasPrewarm() { return GetPrewarmedContents() != nullptr; }
 
  private:
+  // Finish the small chip's pop-up scale animation immediately so MoveMouseTo()
+  // hits the chip instead of missing while it is still scaled down.
+  gfx::ScopedAnimationDurationScaleMode zero_duration_mode_{
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION};
   base::test::ScopedFeatureList feature_list_;
   base::CallbackListSubscription creation_subscription_;
   std::vector<base::WeakPtr<content::WebContents>> created_contents_;
