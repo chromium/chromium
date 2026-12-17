@@ -1546,6 +1546,7 @@ void ViewAccessibility::SetHasFocusableAncestor(bool ancestor_focusable) {
 void ViewAccessibility::SetHasFocusableAncestorRecursive(
     bool ancestor_focusable) {
   if (view_) {
+    internal::ScopedChildrenLock lock(view_);
     for (auto& child : view_->children()) {
       child->GetViewAccessibility().SetHasFocusableAncestor(ancestor_focusable);
       // If the child has been explicitly set to focusable, we skip its subtree
@@ -2001,11 +2002,13 @@ void ViewAccessibility::set_accessibility_events_callback(
 }
 
 void ViewAccessibility::CompleteCacheInitializationRecursive() {
-  if (view_) {
-    internal::ScopedChildrenLock lock(view_);
-  }
   if (initialization_state_ == State::kInitialized) {
     return;
+  }
+
+  std::optional<internal::ScopedChildrenLock> lock;
+  if (view_) {
+    lock.emplace(view_);
   }
 
   initialization_state_ = State::kInitializing;

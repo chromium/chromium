@@ -1417,4 +1417,36 @@ TEST_F(ViewAccessibilityTest, SetIsEnabled_FiresEnabledChangedEvent) {
   EXPECT_FALSE(HasEvent(fired_events, ax::mojom::Event::kEnabledChanged));
 }
 
+TEST_F(ViewAccessibilityTest, CompleteCacheInitializationLocksChildren) {
+  class MutatingChildView : public View {
+   public:
+    void OnAccessibilityInitializing(ui::AXNodeData* data) override {
+      if (parent()) {
+        parent()->AddChildView(std::make_unique<View>());
+      }
+    }
+  };
+
+  auto parent = std::make_unique<View>();
+  parent->AddChildView<View>(std::make_unique<MutatingChildView>());
+  EXPECT_CHECK_DEATH_WITH(
+      parent->GetViewAccessibility().CompleteCacheInitialization(),
+      "Check failed: !iterating_.");
+}
+
+TEST_F(ViewAccessibilityTest, SetHasFocusableAncestorRecursiveLocksChildren) {
+  auto parent = std::make_unique<View>();
+  auto* child = parent->AddChildView(std::make_unique<View>());
+  child->GetViewAccessibility().SetRole(ax::mojom::Role::kGenericContainer);
+  auto subscription = child->GetViewAccessibility().AddStateChangedCallback(
+      ax::mojom::State::kIgnored,
+      base::BindRepeating(
+          [](View* parent, ax::mojom::State state, bool is_enabled) {
+            parent->AddChildView(std::make_unique<View>());
+          },
+          parent.get()));
+  EXPECT_CHECK_DEATH_WITH(parent->SetFocusBehavior(View::FocusBehavior::ALWAYS),
+                          "Check failed: !iterating_.");
+}
+
 }  // namespace views::test
