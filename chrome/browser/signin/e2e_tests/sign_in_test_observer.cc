@@ -11,11 +11,8 @@
 namespace signin::test {
 
 SignInTestObserver::SignInTestObserver(IdentityManager* identity_manager,
-                                       AccountReconcilor* reconcilor,
-                                       signin::ConsentLevel consent_level)
-    : identity_manager_(identity_manager),
-      reconcilor_(reconcilor),
-      consent_level_(consent_level) {
+                                       AccountReconcilor* reconcilor)
+    : identity_manager_(identity_manager), reconcilor_(reconcilor) {
   identity_manager_observation_.Observe(identity_manager_.get());
   account_reconcilor_observation_.Observe(reconcilor_.get());
 }
@@ -24,7 +21,7 @@ SignInTestObserver::~SignInTestObserver() = default;
 
 void SignInTestObserver::OnPrimaryAccountChanged(
     const PrimaryAccountChangeEvent& event) {
-  if (event.GetEventTypeFor(consent_level_) ==
+  if (event.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
       PrimaryAccountChangeEvent::Type::kNone) {
     return;
   }
@@ -88,7 +85,7 @@ void SignInTestObserver::QuitIfConditionIsSatisfied() {
       }
       break;
     case PrimaryAccountWait::kWaitForCleared:
-      if (identity_manager_->HasPrimaryAccount(consent_level_)) {
+      if (identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
         return;
       }
       break;
@@ -124,7 +121,7 @@ int SignInTestObserver::CountSignedInAccountsInCookie() const {
 
 bool SignInTestObserver::HasValidPrimaryAccount() const {
   CoreAccountId primary_account_id =
-      identity_manager_->GetPrimaryAccountId(consent_level_);
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
   if (primary_account_id.empty())
     return false;
 

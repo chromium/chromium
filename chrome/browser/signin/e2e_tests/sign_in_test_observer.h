@@ -8,7 +8,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "components/signin/core/browser/account_reconcilor.h"
-#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
 namespace signin::test {
@@ -19,10 +18,8 @@ enum class PrimaryAccountWait { kWaitForAdded, kWaitForCleared, kNotWait };
 class SignInTestObserver : public IdentityManager::Observer,
                            public AccountReconcilor::Observer {
  public:
-  explicit SignInTestObserver(
-      IdentityManager* identity_manager,
-      AccountReconcilor* reconcilor,
-      signin::ConsentLevel consent_level = signin::ConsentLevel::kSync);
+  SignInTestObserver(IdentityManager* identity_manager,
+                     AccountReconcilor* reconcilor);
   ~SignInTestObserver() override;
 
   // IdentityManager::Observer:
@@ -53,7 +50,6 @@ class SignInTestObserver : public IdentityManager::Observer,
 
   const raw_ptr<signin::IdentityManager> identity_manager_;
   const raw_ptr<AccountReconcilor> reconcilor_;
-  const signin::ConsentLevel consent_level_;
 
   base::ScopedObservation<IdentityManager, IdentityManager::Observer>
       identity_manager_observation_{this};

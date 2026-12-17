@@ -716,8 +716,7 @@ class DeviceBoundSessionsLiveSignInTest : public LiveSignInTestBase {
         GetTestAccounts()->GetAccount("TEST_ACCOUNT_1");
     CHECK(test_account.has_value());
 
-    SignInTestObserver token_observer(identity_manager(), account_reconcilor(),
-                                      ConsentLevel::kSignin);
+    SignInTestObserver token_observer(identity_manager(), account_reconcilor());
 
     sign_in_functions.SignInFromSettings(*test_account, 0);
 

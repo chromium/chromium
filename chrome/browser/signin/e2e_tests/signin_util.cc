@@ -139,8 +139,7 @@ void SignInFunctions::SignInFromCurrentPage(
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   SignInTestObserver observer(IdentityManagerFactory::GetForProfile(profile),
-                              AccountReconcilorFactory::GetForProfile(profile),
-                              ConsentLevel::kSignin);
+                              AccountReconcilorFactory::GetForProfile(profile));
   login_ui_test_utils::ExecuteJsToSigninInSigninFrame(
       web_contents, test_account.user, test_account.password);
   observer.WaitForAccountChanges(previously_signed_in_accounts + 1,
@@ -156,8 +155,7 @@ void SignInFunctions::SignInFromPasswordChallengePage(
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   SignInTestObserver observer(IdentityManagerFactory::GetForProfile(profile),
-                              AccountReconcilorFactory::GetForProfile(profile),
-                              ConsentLevel::kSignin);
+                              AccountReconcilorFactory::GetForProfile(profile));
   login_ui_test_utils::EnterPasswordInNewGaiaFlow(web_contents, password);
   observer.WaitForAccountChanges(previously_signed_in_accounts + 1,
                                  primary_account_wait);
@@ -165,8 +163,7 @@ void SignInFunctions::SignInFromPasswordChallengePage(
 
 void SignInFunctions::SignOutFromWeb() {
   SignInTestObserver observer(identity_manager(browser_.Run()),
-                              account_reconcilor(browser_.Run()),
-                              ConsentLevel::kSignin);
+                              account_reconcilor(browser_.Run()));
   ASSERT_TRUE(
       add_tab_function_.Run(0, GaiaUrls::GetInstance()->service_logout_url(),
                             ui::PageTransition::PAGE_TRANSITION_TYPED));
@@ -189,8 +186,8 @@ void SignInFunctions::SignOut() {
   content::TestNavigationObserver nav_observer(url);
   nav_observer.StartWatchingNewWebContents();
 
-  SignInTestObserver clear_observer(
-      id_manager, account_reconcilor(browser_.Run()), ConsentLevel::kSignin);
+  SignInTestObserver clear_observer(id_manager,
+                                    account_reconcilor(browser_.Run()));
   auto* signin_view_controller = SigninViewController::From(browser_.Run());
   signin_view_controller->SignoutOrReauthWithPrompt(
       signin_metrics::AccessPoint::kProfileMenuSignoutConfirmationPrompt,
