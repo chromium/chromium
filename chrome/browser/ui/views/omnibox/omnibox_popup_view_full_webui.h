@@ -7,9 +7,12 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
@@ -20,6 +23,12 @@
 namespace content {
 class NavigationHandle;
 }
+
+#if BUILDFLAG(IS_LINUX)
+namespace views {
+class Widget;
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 class LocationBar;
 class OmniboxController;
@@ -114,6 +123,29 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
                           bool is_window_active,
                           bool should_keep_popup_open,
                           base::FunctionRef<void()> move_focus);
+
+#if BUILDFLAG(IS_LINUX)
+  // Returns whether to keep the omnibox focused, rather than blur it, after the
+  // browser window was deactivated: the full popup is open with the omnibox
+  // focused, no Views menu runs, and `browser_widget` still paints as active
+  // although no widget in its tree, such as a bubble, is active. On Wayland,
+  // that's the case while a compositor grab, such as GNOME Shell's input source
+  // switcher on Super+Space, holds keyboard focus without clearing
+  // `xdg_toplevel::activated`. Some compositors, such as Niri, also keep that
+  // state for windows on unfocused workspaces. Returns false if
+  // `browser_widget` is null. Call only once activation has settled, as
+  // `views::Widget` updates its activation state after notifying observers.
+  static bool ShouldDeferBlurForBrowserPaintAsActive(
+      const OmniboxController& controller,
+      const views::Widget* browser_widget);
+  // Runs `callback` whenever `browser_widget`'s state that
+  // `ShouldDeferBlurForBrowserPaintAsActive()` checks changes, i.e. whether it
+  // paints as active or any widget in its tree is active, for as long as the
+  // returned subscriptions live.
+  static std::vector<base::CallbackListSubscription>
+  RegisterDeferredBlurCallbacks(views::Widget& browser_widget,
+                                const base::RepeatingClosure& callback);
+#endif  // BUILDFLAG(IS_LINUX)
 
   const OmniboxPopupHandler* popup_handler_for_testing() {
     return GetPopupHandler();

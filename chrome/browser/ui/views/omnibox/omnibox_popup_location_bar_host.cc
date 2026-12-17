@@ -117,10 +117,14 @@ bool OmniboxPopupLocationBarHost::IsShown() const {
   return content_ && content_->GetVisible();
 }
 
-bool OmniboxPopupLocationBarHost::IsBrowserOrPopupActive() {
+views::Widget* OmniboxPopupLocationBarHost::GetBrowserWidget() {
   views::Widget* widget = location_bar_view_->GetWidget();
-  views::Widget* top_level = widget ? widget->GetTopLevelWidget() : nullptr;
-  return top_level && top_level->IsActive();
+  return widget ? widget->GetTopLevelWidget() : nullptr;
+}
+
+bool OmniboxPopupLocationBarHost::IsBrowserOrPopupActive() {
+  views::Widget* browser_widget = GetBrowserWidget();
+  return browser_widget && browser_widget->IsActive();
 }
 
 OmniboxPopupWebUIBaseContent* OmniboxPopupLocationBarHost::GetWebUIContent() {
@@ -171,6 +175,14 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   // Query the top-level widget via `IsBrowserOrPopupActive()`: in macOS
   // fullscreen, `LocationBarView` lives in a non-activatable overlay widget.
   const bool is_window_active = IsBrowserOrPopupActive();
+#if BUILDFLAG(IS_LINUX)
+  // Widget activation is still being updated here, so check once it settles,
+  // e.g. after an owned bubble took activation from the browser window.
+  if (!is_window_active) {
+    BlurIfWindowInactiveSoon();
+    return;
+  }
+#endif  // BUILDFLAG(IS_LINUX)
   OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
                                          /*should_keep_popup_open=*/false,
                                          [] {});
@@ -186,6 +198,49 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
             weak_factory_.GetWeakPtr()));
   }
 }
+
+#if BUILDFLAG(IS_LINUX)
+void OmniboxPopupLocationBarHost::BlurIfWindowInactive() {
+  deferred_blur_subscriptions_.clear();
+  // Focus came back, e.g. the window was reactivated, or the omnibox was
+  // blurred another way.
+  if (IsViewsFocusInOmnibox() || !controller_->edit_model()->has_focus()) {
+    return;
+  }
+  views::Widget* browser_widget = GetBrowserWidget();
+  if (OmniboxPopupViewFullWebUI::ShouldDeferBlurForBrowserPaintAsActive(
+          *controller_, browser_widget)) {
+    deferred_blur_subscriptions_ =
+        OmniboxPopupViewFullWebUI::RegisterDeferredBlurCallbacks(
+            *browser_widget,
+            base::BindRepeating(
+                &OmniboxPopupLocationBarHost::BlurIfWindowInactiveSoon,
+                weak_factory_.GetWeakPtr()));
+    return;
+  }
+  // Closing the popup and hiding `content_` clear stored focus on them (see
+  // `LocationBarView::OnPopupStateChanged()` and `ClearFocusFromContent()`),
+  // so replace `content_` with `LocationBarView` only after blurring.
+  const bool is_window_active = IsBrowserOrPopupActive();
+  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  const bool store_location_bar =
+      !is_window_active && focus_manager &&
+      focus_manager->GetStoredFocusView() == content_;
+  OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
+                                         /*should_keep_popup_open=*/false,
+                                         [] {});
+  if (store_location_bar) {
+    focus_manager->SetStoredFocusView(&*location_bar_view_);
+  }
+}
+
+void OmniboxPopupLocationBarHost::BlurIfWindowInactiveSoon() {
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&OmniboxPopupLocationBarHost::BlurIfWindowInactive,
+                     weak_factory_.GetWeakPtr()));
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 bool OmniboxPopupLocationBarHost::IsViewsFocusInOmnibox() const {
   views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();

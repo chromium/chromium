@@ -271,6 +271,10 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_native_widget_mac_test_util.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
+#endif
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT) && !BUILDFLAG(IS_MAC)
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"            // nogncheck
@@ -7494,6 +7498,38 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       CheckUserInputInProgress(true), CheckPopupState(OmniboxPopupState::kFull),
       InAnyContext(WaitForWebUIInputValue("example.com")));
 }
+
+#if BUILDFLAG(IS_LINUX)
+// Verifies that deactivating the browser window while it still paints as
+// active, as a Wayland compositor grab such as GNOME Shell's input source
+// switcher does (simulated here with a paint-as-active lock, and by
+// (de)activating the window's host directly), keeps the omnibox focused, and
+// that the popup takes focus back once the window is reactivated.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       DeactivationWhilePaintingAsActiveKeepsFocus) {
+  std::unique_ptr<views::Widget::PaintAsActiveLock> paint_as_active_lock;
+  const auto set_browser_window_active = [this](bool active) {
+    static_cast<views::DesktopWindowTreeHostPlatform*>(
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->GetWidget()
+            ->GetNativeWindow()
+            ->GetHost())
+        ->OnActivationChanged(active);
+  };
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), WaitForOmniboxFocus(true), Do([&]() {
+        paint_as_active_lock = BrowserView::GetBrowserViewForBrowser(browser())
+                                   ->GetWidget()
+                                   ->LockPaintAsActive();
+        set_browser_window_active(false);
+      }),
+      // Let the presenter check whether to blur once activation settles.
+      WaitForPopupTransitionLockout(), CheckEditModelFocus(true),
+      CheckPopupState(OmniboxPopupState::kFull),
+      Do([&]() { set_browser_window_active(true); }), WaitForOmniboxFocus(true),
+      Do([&]() { paint_as_active_lock.reset(); }));
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 // Verifies the real Ctrl/Cmd+A (select all), Ctrl/Cmd+C (copy), Ctrl/Cmd+X
 // (cut), Ctrl/Cmd+V (paste), Ctrl/Cmd+Z (undo), and Ctrl/Cmd+Shift+Z (redo)

@@ -10,6 +10,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -22,6 +23,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/test/views_test_base.h"
+
+#if BUILDFLAG(IS_LINUX)
+#include "ui/views/widget/widget.h"
+#endif  // BUILDFLAG(IS_LINUX)
 
 namespace {
 
@@ -359,6 +364,56 @@ TEST_F(OmniboxPopupViewFullWebUITest, ReshowPopupWithoutDraftDoesNotAskHost) {
   EXPECT_EQ(popup_state(), OmniboxPopupState::kNone);
   EXPECT_THAT(calls_, IsEmpty());
 }
+
+#if BUILDFLAG(IS_LINUX)
+TEST_F(OmniboxPopupViewFullWebUITest,
+       ShouldDeferBlurForBrowserPaintAsActiveChecksStateAndTreeActivation) {
+  CreatePopupView();
+  std::unique_ptr<views::Widget> browser_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  browser_widget->ShowInactive();
+  auto paint_as_active_lock = browser_widget->LockPaintAsActive();
+  ASSERT_TRUE(browser_widget->ShouldPaintAsActive());
+  ASSERT_FALSE(browser_widget->IsTreeActive());
+  const auto should_defer = [&](const views::Widget* widget) {
+    return OmniboxPopupViewFullWebUI::ShouldDeferBlurForBrowserPaintAsActive(
+        *controller_, widget);
+  };
+
+  // Requires the omnibox to be focused with the full popup open.
+  EXPECT_FALSE(should_defer(browser_widget.get()));
+  popup_view_->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                       /*show_full_url=*/false);
+  EXPECT_TRUE(should_defer(browser_widget.get()));
+  EXPECT_FALSE(should_defer(/*widget=*/nullptr));
+
+  // Requires the browser window to paint as active.
+  paint_as_active_lock.reset();
+  EXPECT_FALSE(should_defer(browser_widget.get()));
+  paint_as_active_lock = browser_widget->LockPaintAsActive();
+  EXPECT_TRUE(should_defer(browser_widget.get()));
+
+  // Requires no widget in the browser window's tree to be active, such as a
+  // bubble...
+  views::Widget::InitParams owned_params =
+      CreateParams(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                   views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  owned_params.parent = browser_widget->GetNativeView();
+  std::unique_ptr<views::Widget> owned_widget =
+      CreateTestWidget(std::move(owned_params));
+  owned_widget->Show();
+  owned_widget->Activate();
+  ASSERT_TRUE(owned_widget->IsActive());
+  ASSERT_FALSE(browser_widget->IsActive());
+  EXPECT_FALSE(should_defer(browser_widget.get()));
+
+  // ...or the browser window itself.
+  owned_widget.reset();
+  browser_widget->Activate();
+  ASSERT_TRUE(browser_widget->IsActive());
+  EXPECT_FALSE(should_defer(browser_widget.get()));
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 // Uses a test WebContents for `OnTabChanged()`.
 class OmniboxPopupViewFullWebUITabTest
