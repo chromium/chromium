@@ -617,7 +617,6 @@ void LocalFrameClientImpl::BeginNavigation(
     WebFrameLoadType frame_load_type,
     mojom::blink::ForceHistoryPush force_history_push,
     bool is_client_redirect,
-    bool is_unfenced_top_navigation,
     mojom::blink::TriggeringEventInfo triggering_event_info,
     HTMLFormElement* form,
     network::mojom::CSPDisposition
@@ -655,7 +654,6 @@ void LocalFrameClientImpl::BeginNavigation(
   navigation_info->navigation_type = type;
   navigation_info->navigation_policy = static_cast<WebNavigationPolicy>(policy);
   navigation_info->has_transient_user_activation = request.HasUserGesture();
-  navigation_info->is_unfenced_top_navigation = is_unfenced_top_navigation;
   navigation_info->frame_load_type = frame_load_type;
   navigation_info->is_client_redirect = is_client_redirect;
   navigation_info->script_injector_host = script_injector_host;

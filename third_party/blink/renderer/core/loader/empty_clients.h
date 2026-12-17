@@ -350,8 +350,6 @@ class CORE_EXPORT EmptyLocalFrameClient : public LocalFrameClient {
       WebFrameLoadType,
       mojom::blink::ForceHistoryPush,
       bool,
-      // TODO(crbug.com/1315802): Refactor _unfencedTop handling.
-      bool,
       mojom::blink::TriggeringEventInfo,
       HTMLFormElement*,
       network::mojom::CSPDisposition,

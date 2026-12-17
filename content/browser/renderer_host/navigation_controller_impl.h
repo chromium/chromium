@@ -265,8 +265,6 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
       base::TimeTicks actual_navigation_start_time,
       base::TimeTicks navigation_start_time,
       bool is_embedder_initiated_fenced_frame_navigation = false,
-      bool is_unfenced_top_navigation = false,
-      bool force_new_browsing_instance = false,
       bool is_container_initiated = false,
       bool has_rel_opener = false,
       network::mojom::CSPDisposition should_check_main_world_csp =
@@ -809,7 +807,6 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
       base::TimeTicks navigation_start_time,
       bool from_frame_proxy,
       bool is_embedder_initiated_fenced_frame_navigation = false,
-      bool is_unfenced_top_navigation = false,
       bool is_container_initiated = false,
       network::mojom::CSPDisposition should_check_main_world_csp =
           network::mojom::CSPDisposition::CHECK);

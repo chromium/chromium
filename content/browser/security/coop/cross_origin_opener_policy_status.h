@@ -60,12 +60,6 @@ class CrossOriginOpenerPolicyStatus : public RenderProcessHostObserver {
       const url::Origin& response_origin,
       const net::NetworkAnonymizationKey& network_anonymization_key);
 
-  // Force a browsing instance swap, even if the COOP rules do not require it.
-  // Calling this function is safe because it can only tighten security.
-  // This is used by _unfencedTop in fenced frames to ensure that navigations
-  // leaving the fenced context create a new browsing instance.
-  void ForceBrowsingInstanceSwap() { browsing_instance_swap_ = true; }
-
   bool browsing_instance_swap() const { return browsing_instance_swap_; }
 
   // The virtual browsing context group of the document to commit. Initially,

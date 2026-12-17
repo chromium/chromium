@@ -97,11 +97,8 @@ class CORE_EXPORT FrameTree final {
   void Trace(Visitor*) const;
 
  private:
-  // TODO(crbug.com/1315802): Refactor _unfencedTop handling.
-  Frame* FindFrameForNavigationInternal(
-      const AtomicString& name,
-      const KURL&,
-      FrameLoadRequest* request = nullptr) const;
+  Frame* FindFrameForNavigationInternal(const AtomicString& name,
+                                        const KURL&) const;
 
   Member<Frame> this_frame_;
 

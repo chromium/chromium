@@ -10622,10 +10622,7 @@ double WebContentsImpl::GetPendingZoomLevel(RenderWidgetHostImpl* rwh) {
     // shouldn't be a problem if the URL from the `rfh` is used. Note that
     // subframes get their zoom updates asynchronously from the main frame, so
     // it's possible to get here in a race condition for a page that is no
-    // longer visible. For example, it's possible to get here on Android in the
-    // tests FencedFrameParameterizedBrowserTest.NavigateUnfencedTopAndGoBack
-    // and All/FencedFrameAutomaticBeaconBrowserTest.MessageExceedsLengthLimit/
-    // fencedframe.
+    // longer visible.
     url = rfh->GetLastCommittedURL();
   } else if (!rfh->GetParent()) {
     // Only use the pending entry if `rfh` is a main frame, otherwise the

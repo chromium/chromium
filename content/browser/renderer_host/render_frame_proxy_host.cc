@@ -1097,9 +1097,8 @@ void RenderFrameProxyHost::OpenURL(blink::mojom::OpenURLParamsPtr params) {
       params->is_form_submission, params->started_by_ad,
       params->actual_navigation_start, navigation_start_time,
       /*is_embedder_initiated_fenced_frame_navigation=*/false,
-      /*is_unfenced_top_navigation=*/false,
-      /*force_new_browsing_instance=*/false, params->is_container_initiated,
-      params->has_rel_opener, should_check_main_world_csp);
+      params->is_container_initiated, params->has_rel_opener,
+      should_check_main_world_csp);
 }
 
 void RenderFrameProxyHost::UpdateViewportIntersection(

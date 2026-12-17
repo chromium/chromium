@@ -372,8 +372,7 @@ blink::mojom::NavigationType GetNavigationType(
     bool has_pending_cross_document_commit,
     bool is_currently_error_page,
     bool is_same_document_history_load,
-    bool is_embedder_initiated_fenced_frame_navigation,
-    bool is_unfenced_top_navigation) {
+    bool is_embedder_initiated_fenced_frame_navigation) {
   // Reload navigations
   switch (reload_type) {
     case ReloadType::NORMAL:
@@ -404,11 +403,7 @@ blink::mojom::NavigationType GetNavigationType(
       // same-document navigations should be disabled because we don't want to
       // allow information to be joined across multiple embedder-initiated
       // fenced frame navigations (which may contain separate cross-site data).
-      !is_embedder_initiated_fenced_frame_navigation &&
-      // If the navigation is to _unfencedTop (i.e. escapes a fenced frame),
-      // same-document navigations should be disabled because we want to force
-      // the creation of a new browsing context group.
-      !is_unfenced_top_navigation;
+      !is_embedder_initiated_fenced_frame_navigation;
 
   // History navigations.
   if (frame_entry && frame_entry->page_state().IsValid()) {
@@ -3607,8 +3602,6 @@ void NavigationControllerImpl::NavigateFromFrameProxy(
     base::TimeTicks actual_navigation_start_time,
     base::TimeTicks navigation_start_time,
     bool is_embedder_initiated_fenced_frame_navigation,
-    bool is_unfenced_top_navigation,
-    bool force_new_browsing_instance,
     bool is_container_initiated,
     bool has_rel_opener,
     network::mojom::CSPDisposition should_check_main_world_csp) {
@@ -3742,18 +3735,10 @@ void NavigationControllerImpl::NavigateFromFrameProxy(
       std::move(source_location), ReloadType::NONE, entry.get(),
       frame_entry.get(), actual_navigation_start_time, navigation_start_time,
       /*from_frame_proxy=*/true, is_embedder_initiated_fenced_frame_navigation,
-      is_unfenced_top_navigation, is_container_initiated,
-      should_check_main_world_csp);
+      is_container_initiated, should_check_main_world_csp);
 
   if (!request.has_value()) {
     return;
-  }
-
-  // Force the navigation to take place in a new browsing instance.
-  // This is used by _unfencedTop in fenced frames to ensure that navigations
-  // leaving the fenced context create a new browsing instance.
-  if (force_new_browsing_instance) {
-    request.value()->coop_status().ForceBrowsingInstanceSwap();
   }
 
   // At this stage we are proceeding with this navigation. If this was renderer
@@ -4911,7 +4896,6 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
     base::TimeTicks navigation_start_time,
     bool from_frame_proxy,
     bool is_embedder_initiated_fenced_frame_navigation,
-    bool is_unfenced_top_navigation,
     bool is_container_initiated,
     network::mojom::CSPDisposition should_check_main_world_csp) {
   DCHECK_EQ(-1, GetIndexOfEntry(entry));
@@ -4997,8 +4981,7 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
       /*new_url=*/url_to_load, reload_type, entry, frame_entry,
       has_pending_cross_document_commit, is_currently_error_page,
       /*is_same_document_history_load=*/false,
-      is_embedder_initiated_fenced_frame_navigation,
-      is_unfenced_top_navigation);
+      is_embedder_initiated_fenced_frame_navigation);
 
   // Create the NavigationParams based on |params|.
 
@@ -5245,8 +5228,7 @@ NavigationControllerImpl::CreateNavigationRequestFromEntry(
       /*new_url=*/dest_url, reload_type, entry, frame_entry,
       has_pending_cross_document_commit, is_currently_error_page,
       is_same_document_history_load,
-      /*is_embedder_initiated_fenced_frame_navigation=*/false,
-      /*is_unfenced_top_navigation=*/false);
+      /*is_embedder_initiated_fenced_frame_navigation=*/false);
 
   // A form submission may happen here if the navigation is a
   // back/forward/reload navigation that does a form resubmission.
