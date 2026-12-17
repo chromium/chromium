@@ -107,6 +107,7 @@ public class ActorTabStateHelper {
                     activeTabIdToTaskId.putIfAbsent(tabId, task.getId());
                 }
             } else if (!task.isExperimentalTriggering()
+                    && !task.hasHeadlessSurface()
                     && ActorUtils.isRunningState(task.getState())) {
                 runningTablessTasks.add(task);
             }

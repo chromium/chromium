@@ -557,6 +557,24 @@ public class ActorTabStateHelperTest {
     }
 
     @Test
+    public void testDetachActiveBackgroundSessions_HeadlessTaskWithoutTabs_NoTransition() {
+        setupDetachmentMocks();
+        ActorTask headlessTask = mockTask(500, Collections.emptySet());
+        when(headlessTask.hasHeadlessSurface()).thenReturn(true);
+        when(headlessTask.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(headlessTask));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertTrue(sessions.isEmpty());
+        verify(mOnTabDetaching, never()).onResult(any());
+        verify(mTabRemover, never()).removeTab(any(), anyBoolean());
+    }
+
+    @Test
     public void testDetachActiveBackgroundSessions_PausedTaskWithoutTabs_NoTransition() {
         setupDetachmentMocks();
         ActorTask pausedTask = mockTask(500, Collections.emptySet());

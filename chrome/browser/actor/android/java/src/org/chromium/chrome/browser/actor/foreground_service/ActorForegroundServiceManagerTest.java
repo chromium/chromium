@@ -1664,6 +1664,32 @@ public class ActorForegroundServiceManagerTest {
     }
 
     @Test
+    public void testIsActivityVisibleForTask_HeadlessOnlyTask_ReturnsFalse() {
+        int taskId = 1;
+        when(mNotificationService.getTask(taskId)).thenReturn(mTask);
+        when(mTask.getTabs()).thenReturn(Collections.emptySet());
+        when(mTask.hasHeadlessSurface()).thenReturn(true);
+        when(mServiceController.isActivityVisibleForTabs(Collections.emptySet())).thenReturn(true);
+
+        assertFalse(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController, never()).isActivityVisibleForTabs(any());
+        verify(mServiceController, never()).isActivityVisibleForTabsIncludingNtp(any());
+    }
+
+    @Test
+    public void testIsActivityVisibleForTask_HeadlessAndTabTask_ChecksTabs() {
+        int taskId = 1;
+        when(mNotificationService.getTask(taskId)).thenReturn(mTask);
+        when(mTask.getTabs()).thenReturn(Collections.singleton(42));
+        when(mTask.hasHeadlessSurface()).thenReturn(true);
+        when(mServiceController.isActivityVisibleForTabs(Collections.singleton(42)))
+                .thenReturn(true);
+
+        assertTrue(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController).isActivityVisibleForTabs(Collections.singleton(42));
+    }
+
+    @Test
     public void testIsActivityVisibleForTask_TaskRemoved_UsesCachedExperimentalTriggering() {
         int taskId = 1;
         when(mNotificationService.getTask(taskId)).thenReturn(null);

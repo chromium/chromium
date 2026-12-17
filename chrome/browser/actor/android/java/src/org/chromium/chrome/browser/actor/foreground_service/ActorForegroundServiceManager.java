@@ -313,6 +313,11 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
         if (task != null) {
             isExperimentalTriggering = task.isExperimentalTriggering();
             tabs = task.getTabs();
+            // Headless tasks have no Chrome UI displaying task status yet, so do not silence their
+            // notifications even when Chrome is in the foreground.
+            if (tabs.isEmpty() && task.hasHeadlessSurface()) {
+                return false;
+            }
         } else {
             Boolean cachedIsExperimentalTriggering =
                     mNotificationService.isExperimentalTriggeringForTask(taskId);
