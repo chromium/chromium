@@ -48,6 +48,9 @@ export function getMediaAlertImageClass(tab: Tab): string {
     case TabAlertState.kDesktopCapturing:
     case TabAlertState.kActorAccessing:
     case TabAlertState.kActorWaitingOnUser:
+    case TabAlertState.kAgentWorking:
+    case TabAlertState.kAgentNeedsAttention:
+    case TabAlertState.kAgentDone:
     case TabAlertState.kGlicSharing:
     case TabAlertState.kAiModeSharing:
     case TabAlertState.kHidConnected:

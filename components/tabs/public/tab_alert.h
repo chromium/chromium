@@ -31,7 +31,10 @@ enum class TabAlert {
   kAiModeSharing,          // The tab's contents are shared with AI Mode.
   kActorAccessing,         // Actor is accessing the tab's contents.
   kActorWaitingOnUser,     // Actor is waiting on user to respond.
-  kMaxValue = kActorWaitingOnUser,
+  kAgentWorking,           // Agent is reading/working on the tab.
+  kAgentNeedsAttention,    // Agent needs human input or is paused by user.
+  kAgentDone,              // Agent finished working on the tab.
+  kMaxValue = kAgentDone,
 };
 // Any changes to the TabAlert enum needs to be updated in kTabAlertPriority
 // in tab_alert_controller.cc as well.

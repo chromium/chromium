@@ -18,7 +18,14 @@
 #include "chrome/browser/vr/vr_tab_helper.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
+#include "extensions/buildflags/buildflags.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace agents {
+enum class TabActivityState;
+}  // namespace agents
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace content {
 enum class WebContentsCapabilityType;
@@ -111,6 +118,9 @@ class TabAlertController
 
   void OnActorTabIndicatorStateChanged(
       actor::ui::TabIndicatorStatus tab_indicator_state);
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  void OnAgentActivityStateChanged(agents::TabActivityState activity_state);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   void OnRecentlyAudibleStateChanged(bool was_audible);
   void OnChildAlertsStateChange();
   void MaybeObserveActiveTaskContextProvider();

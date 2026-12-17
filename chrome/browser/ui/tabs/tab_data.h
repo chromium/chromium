@@ -30,6 +30,7 @@ class WebContents;
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 namespace agents {
 enum class TabActivityState;
+struct TabIndicatorInfo;
 }  // namespace agents
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -75,6 +76,7 @@ struct TabData {
 
   // Agent properties:
   AgentActivityState agent_activity_state = AgentActivityState::kNone;
+  ui::ImageModel agent_icon;
 
   // TabInterface properties:
   bool pinned = false;
@@ -114,7 +116,7 @@ class TabDataObserver {
   void OnResourceUsageChanged(scoped_refptr<const ::TabResourceUsage> usage);
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  void OnAgentActivityStateChanged(agents::TabActivityState activity_state);
+  void OnAgentIndicatorInfoChanged(const agents::TabIndicatorInfo& info);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   TabData tab_data_;
@@ -129,7 +131,7 @@ class TabDataObserver {
   base::CallbackListSubscription tab_resource_usage_subscription_;
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  base::CallbackListSubscription agent_activity_state_subscription_;
+  base::CallbackListSubscription agent_indicator_info_subscription_;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   base::RepeatingCallbackList<void(TabChangeType, const TabData&)>

@@ -12,6 +12,7 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/lottie/animation.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/view_targeter_delegate.h"
@@ -76,6 +77,9 @@ class AlertIndicatorButton : public views::ImageButton,
   // button functionality as appropriate.
   void TransitionToAlertState(std::optional<tabs::TabAlert> next_state);
 
+  // Updates the agent icon rendered inside the agent tab alert badge.
+  void SetAgentIcon(const ui::ImageModel& icon);
+
   // Determines whether the AlertIndicatorButton will be clickable for toggling
   // muting. This should be called whenever the active/inactive state of a tab
   // has changed. Internally, this gets called in TransitionToAlertState(),
@@ -101,6 +105,8 @@ class AlertIndicatorButton : public views::ImageButton,
 
  protected:
   // views::View:
+  gfx::Size CalculatePreferredSize(
+      const views::SizeBounds& available_size) const override;
   void OnThemeChanged() override;
   View* GetTooltipHandlerForPoint(const gfx::Point& point) override;
   bool OnMousePressed(const ui::MouseEvent& event) override;
@@ -135,6 +141,10 @@ class AlertIndicatorButton : public views::ImageButton,
   std::unique_ptr<gfx::Animation> CreateTabAlertIndicatorFadeAnimation(
       std::optional<tabs::TabAlert> alert_state);
 
+  // Paints the rounded-square agent badge with centered agent icon and optional
+  // corner status dot for `kAgent*` alert states.
+  void PaintAgentIndicator(gfx::Canvas* canvas, tabs::TabAlert alert_state);
+
   // Resets the images to display on the button to reflect `state` and the
   // parent tab's button color.  Should be called when either of these changes.
   void UpdateIconForAlertState(tabs::TabAlert state);
@@ -153,6 +163,14 @@ class AlertIndicatorButton : public views::ImageButton,
   const raw_ptr<Delegate> delegate_;
 
   std::optional<tabs::TabAlert> alert_state_;
+  ui::ImageModel agent_icon_;
+  // Preserves the last non-empty agent icon while an agent alert is fading out
+  // so the badge does not flash the generic fallback icon mid-fade.
+  ui::ImageModel showing_agent_icon_;
+  // Cached 12x12 rasterized icon for `PaintAgentIndicator()`, invalidated when
+  // `showing_agent_icon_`, the fallback alert state, or the theme changes.
+  gfx::ImageSkia cached_agent_icon_skia_;
+  std::optional<tabs::TabAlert> cached_agent_icon_fallback_state_;
 
   // Alert indicator fade-in/out animation (i.e., only on show/hide, not a
   // continuous animation).

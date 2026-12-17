@@ -1225,6 +1225,7 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
                       tab_data_.needs_attention);
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
   alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
+  alert_indicator_->SetAgentIcon(tab_data_.agent_icon);
   if (base::FeatureList::IsEnabled(features::kAgents)) {
     if (!active_ && !pinned_ &&
         (old_data.agent_activity_state == tabs::AgentActivityState::kWorking) !=

@@ -4,15 +4,19 @@
 
 #include "chrome/browser/ui/views/tabs/tab/alert_indicator_button.h"
 
+#include <cmath>
 #include <utility>
 
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/time/time.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/paint_shader.h"
 #include "cc/paint/skottie_wrapper.h"
 #include "chrome/browser/actor/resources/grit/actor_browser_resources.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_icon.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab_slot_controller.h"
@@ -20,14 +24,26 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/tabs/public/tab_alert.h"
 #include "media/base/media_switches.h"
+#include "third_party/skia/include/core/SkClipOp.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/animation/multi_animation.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/skia_conversions.h"
+#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_vector_icon.h"
+#include "ui/gfx/scoped_canvas.h"
 #include "ui/lottie/animation.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/animation_delegate_views.h"
@@ -56,6 +72,20 @@ constexpr float kActorAccessingSpinnerScaleFactor = 0.7f;
 constexpr float kActorAccessingSpinnerTotalFrames = 2007.0;
 constexpr float kActorAccessingSpinnerStartFrame = 0.0;
 constexpr float kActorAccessingSpinnerEndFrame = 180.0;
+
+// Geometry for the rounded-square agent alert badge and optional status dot.
+constexpr int kAgentBadgeContainerSize = 20;
+constexpr float kAgentBadgeSize = 18.0f;
+constexpr float kAgentBadgeCornerRadius = 5.5f;
+constexpr int kAgentIconSize = 12;
+constexpr float kAgentDotRadius = 2.5f;
+constexpr float kAgentDotHaloRadius = 3.5f;
+
+bool IsAgentAlert(std::optional<tabs::TabAlert> state) {
+  return state == tabs::TabAlert::kAgentWorking ||
+         state == tabs::TabAlert::kAgentNeedsAttention ||
+         state == tabs::TabAlert::kAgentDone;
+}
 
 std::unique_ptr<gfx::MultiAnimation> CreateTabRecordingIndicatorAnimation() {
   // Number of times the throbber fades in and out. After these cycles a final
@@ -129,6 +159,12 @@ class AlertIndicatorButton::FadeAnimationDelegate
 
   void AnimationEnded(const gfx::Animation* animation) override {
     button_->showing_alert_state_ = button_->alert_state_;
+    if (!IsAgentAlert(button_->showing_alert_state_) &&
+        button_->showing_agent_icon_ != button_->agent_icon_) {
+      button_->showing_agent_icon_ = button_->agent_icon_;
+      button_->cached_agent_icon_skia_ = gfx::ImageSkia();
+      button_->cached_agent_icon_fallback_state_.reset();
+    }
     button_->SchedulePaint();
     button_->delegate_->AlertStateChanged();
   }
@@ -231,10 +267,12 @@ void AlertIndicatorButton::TransitionToAlertState(
   if ((alert_state_ == tabs::TabAlert::kAudioPlaying &&
        next_state == tabs::TabAlert::kAudioMuting) ||
       (alert_state_ == tabs::TabAlert::kAudioMuting &&
-       next_state == tabs::TabAlert::kAudioPlaying)) {
+       next_state == tabs::TabAlert::kAudioPlaying) ||
+      (IsAgentAlert(alert_state_) && IsAgentAlert(next_state))) {
     // Instant user feedback: No fade animation.
     showing_alert_state_ = next_state;
     fade_animation_.reset();
+    SchedulePaint();
   } else {
     if (!next_state) {
       showing_alert_state_ = alert_state_;  // Fading-out indicator.
@@ -247,6 +285,14 @@ void AlertIndicatorButton::TransitionToAlertState(
     }
     fade_animation_->set_delegate(fade_animation_delegate_.get());
     fade_animation_->Start();
+  }
+
+  if (IsAgentAlert(next_state) || !IsAgentAlert(showing_alert_state_)) {
+    if (showing_agent_icon_ != agent_icon_) {
+      showing_agent_icon_ = agent_icon_;
+      cached_agent_icon_skia_ = gfx::ImageSkia();
+      cached_agent_icon_fallback_state_.reset();
+    }
   }
 
   alert_state_ = next_state;
@@ -353,6 +399,8 @@ void AlertIndicatorButton::UpdateSpinnerTheme() {
 
 void AlertIndicatorButton::OnThemeChanged() {
   ImageButton::OnThemeChanged();
+  cached_agent_icon_skia_ = gfx::ImageSkia();
+  cached_agent_icon_fallback_state_.reset();
 
   if (!actor_indicator_spinner_ ||
       !base::FeatureList::IsEnabled(features::kActorUiThemed)) {
@@ -418,6 +466,37 @@ bool AlertIndicatorButton::IsTriggerableEvent(const ui::Event& event) {
   return views::ImageButton::IsTriggerableEvent(event);
 }
 
+void AlertIndicatorButton::SetAgentIcon(const ui::ImageModel& icon) {
+  if (agent_icon_ == icon) {
+    return;
+  }
+  agent_icon_ = icon;
+  // Keep the last non-empty icon only while fading out an agent alert
+  // (`!IsAgentAlert(alert_state_) && IsAgentAlert(showing_alert_state_)`) so
+  // the badge does not snap to the generic fallback icon mid-animation, while
+  // still updating when handing off to an agent with an empty icon in the same
+  // alert state.
+  if (!icon.IsEmpty() || IsAgentAlert(alert_state_) ||
+      !IsAgentAlert(showing_alert_state_)) {
+    if (showing_agent_icon_ != icon) {
+      showing_agent_icon_ = icon;
+      cached_agent_icon_skia_ = gfx::ImageSkia();
+      cached_agent_icon_fallback_state_.reset();
+    }
+  }
+  if (IsAgentAlert(showing_alert_state_) || IsAgentAlert(alert_state_)) {
+    SchedulePaint();
+  }
+}
+
+gfx::Size AlertIndicatorButton::CalculatePreferredSize(
+    const views::SizeBounds& available_size) const {
+  if (IsAgentAlert(showing_alert_state_) || IsAgentAlert(alert_state_)) {
+    return gfx::Size(kAgentBadgeContainerSize, kAgentBadgeContainerSize);
+  }
+  return views::ImageButton::CalculatePreferredSize(available_size);
+}
+
 void AlertIndicatorButton::PaintButtonContents(gfx::Canvas* canvas) {
   double opaqueness = 1.0;
   if (fade_animation_) {
@@ -429,9 +508,137 @@ void AlertIndicatorButton::PaintButtonContents(gfx::Canvas* canvas) {
   if (opaqueness < 1.0) {
     canvas->SaveLayerAlpha(opaqueness * SK_AlphaOPAQUE);
   }
-  ImageButton::PaintButtonContents(canvas);
+  if (IsAgentAlert(showing_alert_state_)) {
+    PaintAgentIndicator(canvas, showing_alert_state_.value());
+  } else {
+    ImageButton::PaintButtonContents(canvas);
+  }
   if (opaqueness < 1.0) {
     canvas->Restore();
+  }
+}
+
+void AlertIndicatorButton::PaintAgentIndicator(gfx::Canvas* canvas,
+                                               tabs::TabAlert alert_state) {
+  const ui::ColorProvider* color_provider = GetColorProvider();
+  if (!color_provider) {
+    return;
+  }
+
+  gfx::ScopedCanvas scoped_canvas(canvas);
+  const gfx::Rect contents = GetContentsBounds();
+  const float origin_x =
+      contents.x() + (contents.width() - kAgentBadgeContainerSize) * 0.5f;
+  const float origin_y =
+      contents.y() + (contents.height() - kAgentBadgeContainerSize) * 0.5f;
+  const gfx::RectF badge_rect(origin_x + 0.5f, origin_y + 0.5f, kAgentBadgeSize,
+                              kAgentBadgeSize);
+  const SkRRect badge_rrect =
+      SkRRect::MakeRectXY(gfx::RectFToSkRect(badge_rect),
+                          kAgentBadgeCornerRadius, kAgentBadgeCornerRadius);
+
+  // Determine bottom-right status dot before painting so its cutout halo can be
+  // clipped cleanly out of the badge instead of overpainting an opaque color
+  // onto the surrounding tab background.
+  std::optional<ui::ColorId> dot_color_id;
+  if (alert_state == tabs::TabAlert::kAgentNeedsAttention) {
+    dot_color_id = kColorTabAlertAgentNeedsAttentionDot;
+  } else if (alert_state == tabs::TabAlert::kAgentDone) {
+    dot_color_id = kColorTabAlertAgentDoneDot;
+  }
+  const gfx::PointF dot_center(badge_rect.right() - 2.0f,
+                               badge_rect.bottom() - 2.0f);
+
+  {
+    gfx::ScopedCanvas badge_scope(canvas);
+    if (dot_color_id.has_value()) {
+      SkPath halo_path =
+          SkPath::Circle(dot_center.x(), dot_center.y(), kAgentDotHaloRadius);
+      canvas->sk_canvas()->clipPath(halo_path, SkClipOp::kDifference,
+                                    /*do_anti_alias=*/true);
+    }
+
+    // Paint soft-blue radial inner glow matching the agent tab indicator spec.
+    const SkColor center_color =
+        color_provider->GetColor(kColorTabAlertAgentBadgeCenter);
+    const SkColor edge_color =
+        color_provider->GetColor(kColorTabAlertAgentBadgeEdge);
+    const SkColor mid_color =
+        color_utils::AlphaBlend(edge_color, center_color, 0.45f);
+    const SkColor4f gradient_colors[] = {
+        SkColor4f::FromColor(center_color),
+        SkColor4f::FromColor(center_color),
+        SkColor4f::FromColor(mid_color),
+        SkColor4f::FromColor(edge_color),
+    };
+    constexpr SkScalar gradient_pos[] = {0.0f, 0.52f, 0.82f, 1.0f};
+    cc::PaintFlags bg_flags;
+    bg_flags.setAntiAlias(true);
+    bg_flags.setStyle(cc::PaintFlags::kFill_Style);
+    bg_flags.setShader(cc::PaintShader::MakeRadialGradient(
+        gfx::PointFToSkPoint(badge_rect.CenterPoint()), kAgentBadgeSize * 0.68f,
+        gradient_colors, gradient_pos, 4, SkTileMode::kClamp));
+    canvas->sk_canvas()->drawRRect(badge_rrect, bg_flags);
+
+    // Subtle inner rim for crisp edge definition.
+    {
+      gfx::ScopedCanvas rim_scope(canvas);
+      canvas->sk_canvas()->clipRRect(badge_rrect, /*do_anti_alias=*/true);
+      cc::PaintFlags rim_flags;
+      rim_flags.setAntiAlias(true);
+      rim_flags.setStyle(cc::PaintFlags::kStroke_Style);
+      rim_flags.setStrokeWidth(1.0f);
+      rim_flags.setColor(SkColorSetA(edge_color, 0xD8));
+      canvas->sk_canvas()->drawRRect(badge_rrect, rim_flags);
+    }
+
+    // Draw the agent's icon centered inside the badge (cached at 12x12 to avoid
+    // resampling on every paint / fade animation frame).
+    const bool using_fallback = showing_agent_icon_.IsEmpty();
+    if (cached_agent_icon_skia_.isNull() ||
+        (using_fallback && cached_agent_icon_fallback_state_ != alert_state)) {
+      ui::ImageModel icon_model;
+      if (using_fallback) {
+        icon_model = ui::ImageModel::FromVectorIcon(
+            tabs::GetAlertIcon(alert_state), ui::kColorSysPrimary,
+            kAgentIconSize);
+      } else if (showing_agent_icon_.IsVectorIcon()) {
+        // Re-tint and size vector icons (e.g., Agent::GetPlaceholderIcon())
+        // directly at kAgentIconSize instead of downscaling a 24px raster.
+        const ui::VectorIconModel vector_icon =
+            showing_agent_icon_.GetVectorIcon();
+        icon_model = ui::ImageModel::FromVectorIcon(
+            *vector_icon.vector_icon(), ui::kColorSysPrimary, kAgentIconSize,
+            vector_icon.badge_icon());
+      } else {
+        icon_model = showing_agent_icon_;
+      }
+      gfx::ImageSkia icon_skia = icon_model.Rasterize(color_provider);
+      const gfx::Size target_size(kAgentIconSize, kAgentIconSize);
+      if (!icon_skia.isNull() && icon_skia.size() != target_size) {
+        icon_skia = gfx::ImageSkiaOperations::CreateResizedImage(
+            icon_skia, skia::ImageOperations::RESIZE_BEST, target_size);
+      }
+      cached_agent_icon_skia_ = std::move(icon_skia);
+      cached_agent_icon_fallback_state_ =
+          using_fallback ? std::make_optional(alert_state) : std::nullopt;
+    }
+    if (!cached_agent_icon_skia_.isNull()) {
+      const int icon_x =
+          std::round(badge_rect.CenterPoint().x() - kAgentIconSize * 0.5f);
+      const int icon_y =
+          std::round(badge_rect.CenterPoint().y() - kAgentIconSize * 0.5f);
+      canvas->DrawImageInt(cached_agent_icon_skia_, icon_x, icon_y);
+    }
+  }
+
+  // Paint bottom-right status dot for Needs Attention (orange) or Done (blue).
+  if (dot_color_id.has_value()) {
+    cc::PaintFlags dot_flags;
+    dot_flags.setAntiAlias(true);
+    dot_flags.setStyle(cc::PaintFlags::kFill_Style);
+    dot_flags.setColor(color_provider->GetColor(*dot_color_id));
+    canvas->DrawCircle(dot_center, kAgentDotRadius, dot_flags);
   }
 }
 

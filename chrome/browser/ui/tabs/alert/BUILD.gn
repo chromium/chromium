@@ -5,6 +5,7 @@
 assert(is_win || is_mac || is_linux || is_chromeos || is_android)
 
 import("//chrome/common/features.gni")
+import("//extensions/buildflags/buildflags.gni")
 
 source_set("tab_alert") {
   public = [
@@ -20,6 +21,7 @@ source_set("tab_alert") {
     "//chrome/browser/vr",
     "//components/tabs:public",
     "//content/public/browser",
+    "//extensions/buildflags",
     "//ui/base/unowned_user_data",
   ]
 
@@ -55,6 +57,13 @@ source_set("impl") {
     "//components/tabs:public",
     "//components/vector_icons",
   ]
+
+  if (enable_extensions_core) {
+    deps += [
+      "//chrome/browser/agents",
+      "//chrome/browser/agents:tab_controller",
+    ]
+  }
 }
 
 source_set("unit_tests") {
@@ -77,9 +86,17 @@ source_set("unit_tests") {
     "//components/contextual_tasks/public:feature_list",
     "//components/tabs:test_support",
     "//content/test:test_support",
+    "//extensions/buildflags",
     "//testing/gmock",
     "//testing/gtest",
   ]
+
+  if (enable_extensions_core) {
+    deps += [
+      "//chrome/browser/agents",
+      "//chrome/browser/agents:tab_controller",
+    ]
+  }
 }
 
 if (!is_android) {

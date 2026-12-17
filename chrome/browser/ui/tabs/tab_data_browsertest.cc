@@ -5,7 +5,9 @@
 #include "chrome/browser/ui/tabs/tab_data.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/byte_size.h"
@@ -662,10 +664,12 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   working_data.agent_activity_state = AgentActivityState::kWorking;
   EXPECT_NE(idle_data, working_data);
 
-  std::vector<AgentActivityState> observed_states;
+  using ObservedUpdate = std::pair<AgentActivityState, std::optional<TabAlert>>;
+  std::vector<ObservedUpdate> observed_updates;
   base::CallbackListSubscription sub = observer.RegisterTabDataChangedCallback(
       base::BindLambdaForTesting([&](TabChangeType, const TabData& data) {
-        observed_states.push_back(data.agent_activity_state);
+        observed_updates.emplace_back(data.agent_activity_state,
+                                      data.alert_state);
       }));
 
   const tabs::TabHandle tab_handle = tab->GetHandle();
@@ -675,6 +679,7 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kWorking);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
   EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
             AgentActivityState::kWorking);
 
@@ -683,8 +688,10 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kViewing);
 
-  // kPausedByUser -> kPausedByAgent both map to kPaused and must not emit a
-  // duplicate TabData change notification.
+  // SetTabStates(kPaused) while user-paused must not emit a duplicate
+  // notification; ResumeTabActuation transitions kPausedByUser ->
+  // kPausedByAgent, keeping AgentActivityState::kPaused while updating
+  // alert_state from kAgentNeedsAttention to kAgentWorking.
   ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
                                     {{tab_handle, TabState::kWorking}}));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
@@ -692,11 +699,13 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   ASSERT_TRUE(service->PauseTabActuation(tab_handle));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kPaused);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentNeedsAttention);
   ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
                                     {{tab_handle, TabState::kPaused}}));
   ASSERT_TRUE(service->ResumeTabActuation(tab_handle));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kPaused);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
 
   ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
                                     {{tab_handle, TabState::kWorking}}));
@@ -706,17 +715,20 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
   ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
   EXPECT_EQ(observer.tab_data().agent_activity_state,
             AgentActivityState::kNone);
+  EXPECT_EQ(observer.tab_data().alert_state, std::nullopt);
   EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
             AgentActivityState::kNone);
 
-  EXPECT_EQ(observed_states, (std::vector<AgentActivityState>{
-                                 AgentActivityState::kWorking,
-                                 AgentActivityState::kViewing,
-                                 AgentActivityState::kWorking,
-                                 AgentActivityState::kPaused,
-                                 AgentActivityState::kWorking,
-                                 AgentActivityState::kNone,
-                             }));
+  EXPECT_EQ(observed_updates,
+            (std::vector<ObservedUpdate>{
+                {AgentActivityState::kWorking, TabAlert::kAgentWorking},
+                {AgentActivityState::kViewing, TabAlert::kAgentWorking},
+                {AgentActivityState::kWorking, TabAlert::kAgentWorking},
+                {AgentActivityState::kPaused, TabAlert::kAgentNeedsAttention},
+                {AgentActivityState::kPaused, TabAlert::kAgentWorking},
+                {AgentActivityState::kWorking, TabAlert::kAgentWorking},
+                {AgentActivityState::kNone, std::nullopt},
+            }));
 
   // Closing a tab with an active task cleanly detaches the agent subscription
   // when TabDataObserver outlives detachment.

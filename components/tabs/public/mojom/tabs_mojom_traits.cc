@@ -77,6 +77,12 @@ MojoTabAlertState EnumTraits<MojoTabAlertState, NativeTabAlertState>::ToMojom(
       return MojoTabAlertState::kActorAccessing;
     case mojo::NativeTabAlertState::kActorWaitingOnUser:
       return MojoTabAlertState::kActorWaitingOnUser;
+    case NativeTabAlertState::kAgentWorking:
+      return MojoTabAlertState::kAgentWorking;
+    case NativeTabAlertState::kAgentNeedsAttention:
+      return MojoTabAlertState::kAgentNeedsAttention;
+    case NativeTabAlertState::kAgentDone:
+      return MojoTabAlertState::kAgentDone;
     case NativeTabAlertState::kGlicAccessing:
       return MojoTabAlertState::kGlicAccessing;
     case NativeTabAlertState::kGlicSharing:
@@ -125,6 +131,12 @@ EnumTraits<MojoTabAlertState, NativeTabAlertState>::FromMojom(
       return NativeTabAlertState::kActorAccessing;
     case MojoTabAlertState::kActorWaitingOnUser:
       return NativeTabAlertState::kActorWaitingOnUser;
+    case MojoTabAlertState::kAgentWorking:
+      return NativeTabAlertState::kAgentWorking;
+    case MojoTabAlertState::kAgentNeedsAttention:
+      return NativeTabAlertState::kAgentNeedsAttention;
+    case MojoTabAlertState::kAgentDone:
+      return NativeTabAlertState::kAgentDone;
     case MojoTabAlertState::kGlicAccessing:
       return NativeTabAlertState::kGlicAccessing;
     case MojoTabAlertState::kGlicSharing:

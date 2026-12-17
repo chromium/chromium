@@ -115,4 +115,23 @@ TEST(ChromeColorMixersTest, AgentTabGroupHeaderTokensDefined) {
   }
 }
 
+TEST(ChromeColorMixersTest, AgentTabAlertIndicatorTokensDefined) {
+  for (ColorMode color_mode : {ColorMode::kLight, ColorMode::kDark}) {
+    ui::ColorProviderKey key;
+    key.color_mode = color_mode;
+    const auto provider = BuildColorProvider(key);
+    const SkColor center = provider->GetColor(kColorTabAlertAgentBadgeCenter);
+    const SkColor edge = provider->GetColor(kColorTabAlertAgentBadgeEdge);
+    const SkColor needs_attention =
+        provider->GetColor(kColorTabAlertAgentNeedsAttentionDot);
+    const SkColor done = provider->GetColor(kColorTabAlertAgentDoneDot);
+    EXPECT_NE(center, gfx::kPlaceholderColor);
+    EXPECT_NE(edge, gfx::kPlaceholderColor);
+    EXPECT_NE(needs_attention, gfx::kPlaceholderColor);
+    EXPECT_NE(done, gfx::kPlaceholderColor);
+    EXPECT_NE(center, edge);
+    EXPECT_NE(needs_attention, done);
+  }
+}
+
 }  // namespace

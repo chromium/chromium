@@ -68,6 +68,21 @@ AgentActivityState ComputeAgentActivityState(
   return AgentActivityState::kNone;
 }
 
+ui::ImageModel ComputeAgentIcon(tabs::TabInterface* tab_interface) {
+  if (!tab_interface) {
+    return ui::ImageModel();
+  }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (agents::AgentTabController* controller =
+          agents::AgentTabController::From(tab_interface)) {
+    return controller->indicator_info().agent_icon;
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+  return ui::ImageModel();
+}
+
 }  // namespace
 
 TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
@@ -102,6 +117,7 @@ TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
     tab_data.alert_state = tab_alert_controller->GetAlertToShow();
   }
   tab_data.agent_activity_state = ComputeAgentActivityState(tab_interface);
+  tab_data.agent_icon = ComputeAgentIcon(tab_interface);
   tab_data.pinned = tab_interface->IsPinned();
   tab_data.blocked = tab_interface->IsBlocked();
 
@@ -151,8 +167,8 @@ bool TabData::operator==(const TabData& other) const {
          last_committed_url == other.last_committed_url &&
          alert_state == other.alert_state &&
          agent_activity_state == other.agent_activity_state &&
-         pinned == other.pinned && blocked == other.blocked &&
-         thumbnail == other.thumbnail &&
+         agent_icon == other.agent_icon && pinned == other.pinned &&
+         blocked == other.blocked && thumbnail == other.thumbnail &&
          tab_resource_usage == other.tab_resource_usage;
 }
 
@@ -190,9 +206,9 @@ TabDataObserver::TabDataObserver(TabInterface* tab_interface)
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (agents::AgentTabController* agent_tab_controller =
           agents::AgentTabController::From(tab_interface_)) {
-    agent_activity_state_subscription_ =
-        agent_tab_controller->RegisterActivityStateChangedCallback(
-            base::BindRepeating(&TabDataObserver::OnAgentActivityStateChanged,
+    agent_indicator_info_subscription_ =
+        agent_tab_controller->RegisterIndicatorInfoChangedCallback(
+            base::BindRepeating(&TabDataObserver::OnAgentIndicatorInfoChanged,
                                 base::Unretained(this)));
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -221,8 +237,18 @@ void TabDataObserver::OnTabUIChange() {
 }
 
 void TabDataObserver::OnAlertsChanged(std::optional<TabAlert> alert_to_show) {
-  if (tab_data_.alert_state != alert_to_show) {
+  // Sync agent fields atomically so listeners do not observe a torn TabData
+  // between TabAlertController and AgentTabController callbacks (and the
+  // subsequent OnAgentIndicatorInfoChanged call is deduplicated).
+  const AgentActivityState updated_activity_state =
+      ComputeAgentActivityState(tab_interface_);
+  const ui::ImageModel updated_agent_icon = ComputeAgentIcon(tab_interface_);
+  if (tab_data_.alert_state != alert_to_show ||
+      tab_data_.agent_activity_state != updated_activity_state ||
+      tab_data_.agent_icon != updated_agent_icon) {
     tab_data_.alert_state = alert_to_show;
+    tab_data_.agent_activity_state = updated_activity_state;
+    tab_data_.agent_icon = updated_agent_icon;
     NotifyTabDataChanged(TabChangeType::kAll);
   }
 }
@@ -270,7 +296,7 @@ void TabDataObserver::OnTabDetached(tabs::TabInterface* tab_interface,
     tab_resource_usage_subscription_ = base::CallbackListSubscription();
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    agent_activity_state_subscription_ = base::CallbackListSubscription();
+    agent_indicator_info_subscription_ = base::CallbackListSubscription();
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
     tab_interface_ = nullptr;
@@ -284,12 +310,14 @@ void TabDataObserver::OnResourceUsageChanged(
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-void TabDataObserver::OnAgentActivityStateChanged(
-    agents::TabActivityState activity_state) {
+void TabDataObserver::OnAgentIndicatorInfoChanged(
+    const agents::TabIndicatorInfo& info) {
   const AgentActivityState updated_activity_state =
-      ToAgentActivityState(activity_state);
-  if (tab_data_.agent_activity_state != updated_activity_state) {
+      ToAgentActivityState(info.state);
+  if (tab_data_.agent_activity_state != updated_activity_state ||
+      tab_data_.agent_icon != info.agent_icon) {
     tab_data_.agent_activity_state = updated_activity_state;
+    tab_data_.agent_icon = info.agent_icon;
     NotifyTabDataChanged(TabChangeType::kAll);
   }
 }

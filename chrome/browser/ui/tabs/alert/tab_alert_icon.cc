@@ -34,6 +34,9 @@ ui::ColorId GetAlertIndicatorColor(TabAlert state,
     case tabs::TabAlert::kAiModeSharing:
     case tabs::TabAlert::kActorWaitingOnUser:
     case tabs::TabAlert::kActorAccessing:
+    case tabs::TabAlert::kAgentWorking:
+    case tabs::TabAlert::kAgentNeedsAttention:
+    case tabs::TabAlert::kAgentDone:
       group = 1;
       break;
     case tabs::TabAlert::kAudioPlaying:
@@ -117,6 +120,10 @@ const gfx::VectorIcon& GetAlertIcon(TabAlert alert_state) {
     case TabAlert::kActorWaitingOnUser:
     case TabAlert::kActorAccessing:
       return kCursorSparkIcon;
+    case TabAlert::kAgentWorking:
+    case TabAlert::kAgentNeedsAttention:
+    case TabAlert::kAgentDone:
+      return vector_icons::kExtensionFilledIcon;
     case TabAlert::kGlicAccessing:
     case TabAlert::kGlicSharing:
     case TabAlert::kAiModeSharing:

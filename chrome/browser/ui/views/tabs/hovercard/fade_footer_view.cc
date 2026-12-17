@@ -50,6 +50,9 @@ ui::ColorId GetTabAlertColor(tabs::TabAlert alert_state) {
     case tabs::TabAlert::kPipPlaying:
     case tabs::TabAlert::kActorAccessing:
     case tabs::TabAlert::kActorWaitingOnUser:
+    case tabs::TabAlert::kAgentWorking:
+    case tabs::TabAlert::kAgentNeedsAttention:
+    case tabs::TabAlert::kAgentDone:
     case tabs::TabAlert::kGlicAccessing:
     case tabs::TabAlert::kGlicSharing:
     case tabs::TabAlert::kAiModeSharing:

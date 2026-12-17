@@ -16048,6 +16048,15 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_TOOLTIP_TAB_ALERT_STATE_AI_MODE_SHARING" desc="Extra tool tip text, when the tab's context is being shared with AI Mode." formatter_data="android_java" translateable="false">
         You're sharing this tab with AI Mode
       </message>
+      <message name="IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_WORKING" desc="Placeholder tooltip text when an agent is working on this tab." formatter_data="android_java" translateable="false">
+        Agent is working on this tab
+      </message>
+      <message name="IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_NEEDS_ATTENTION" desc="Placeholder tooltip text when an agent needs your input on this tab." formatter_data="android_java" translateable="false">
+        Agent needs your input on this tab
+      </message>
+      <message name="IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_DONE" desc="Placeholder tooltip text when an agent finished working on this tab." formatter_data="android_java" translateable="false">
+        Agent finished working on this tab
+      </message>
 
       <!-- Tab accessibility labels -->
       <message name="IDS_TAB_AX_LABEL_MEDIA_RECORDING_FORMAT" is_accessibility_with_no_ui="true" desc="Accessibility label text, when the tab is recording media. Example: 'Google Hangouts - Camera and microphone recording'">
@@ -16067,6 +16076,15 @@ Please help our engineers fix this problem. Tell us what happened right before y
       </message>
       <message name="IDS_TAB_AX_LABEL_AUDIO_PLAYING_FORMAT" desc="Accessibility label text, when the tab is playing audio. Example: 'Google Play Music - Audio playing'">
         <ph name="WINDOW_TITLE">$1<ex>Google Play Music</ex></ph> - Audio playing
+      </message>
+      <message name="IDS_TAB_AX_LABEL_AGENT_WORKING" is_accessibility_with_no_ui="true" desc="Placeholder accessibility label when an agent is working on a tab." translateable="false">
+        <ph name="WINDOW_TITLE">$1<ex>Google</ex></ph> - Agent is working on this tab
+      </message>
+      <message name="IDS_TAB_AX_LABEL_AGENT_NEEDS_ATTENTION" is_accessibility_with_no_ui="true" desc="Placeholder accessibility label when an agent needs input on a tab." translateable="false">
+        <ph name="WINDOW_TITLE">$1<ex>Google</ex></ph> - Agent needs your input
+      </message>
+      <message name="IDS_TAB_AX_LABEL_AGENT_DONE" is_accessibility_with_no_ui="true" desc="Placeholder accessibility label when an agent finished working on a tab." translateable="false">
+        <ph name="WINDOW_TITLE">$1<ex>Google</ex></ph> - Agent finished working on this tab
       </message>
       <message name="IDS_TAB_AX_LABEL_AUDIO_MUTING_FORMAT" desc="Accessibility label text, when all tab audio output is muted. Example: 'Google Play Music - Audio muted'">
         <ph name="WINDOW_TITLE">$1<ex>Google Play Music</ex></ph> - Audio muted

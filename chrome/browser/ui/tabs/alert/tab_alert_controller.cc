@@ -35,6 +35,11 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_tab_controller.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 namespace tabs {
 
 DEFINE_USER_DATA(TabAlertController);
@@ -43,7 +48,7 @@ namespace {
 
 // LINT.IfChange(TabAlertPriority)
 // Alerts are ordered from highest priority to be shown to lowest priority.
-constexpr std::array<TabAlert, 19> kTabAlertPriority = {
+constexpr std::array<TabAlert, 22> kTabAlertPriority = {
     TabAlert::kDesktopCapturing,
     TabAlert::kTabCapturing,
     TabAlert::kMediaRecording,
@@ -59,6 +64,9 @@ constexpr std::array<TabAlert, 19> kTabAlertPriority = {
     TabAlert::kGlicAccessing,
     TabAlert::kGlicSharing,
     TabAlert::kAiModeSharing,
+    TabAlert::kAgentNeedsAttention,
+    TabAlert::kAgentWorking,
+    TabAlert::kAgentDone,
     // NOTE: VR must take priority over the audio alert ones
     // because most VR content has audio and its usage is implied by the
     // VR icon.
@@ -134,6 +142,17 @@ TabAlertController::TabAlertController(TabInterface& tab)
                 &TabAlertController::OnActorTabIndicatorStateChanged,
                 base::Unretained(this)));
   }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (auto* agent_tab_controller = agents::AgentTabController::From(&tab)) {
+    OnAgentActivityStateChanged(agent_tab_controller->activity_state());
+    callback_subscriptions_.emplace_back(
+        agent_tab_controller->RegisterActivityStateChangedCallback(
+            base::BindRepeating(
+                &TabAlertController::OnAgentActivityStateChanged,
+                base::Unretained(this))));
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   glic::GlicTabIndicatorHelper* const glic_tab_indicator_helper =
       glic::GlicTabIndicatorHelper::From(&tab);
@@ -227,6 +246,14 @@ std::u16string TabAlertController::GetTabAlertStateText(
     case TabAlert::kActorWaitingOnUser:
       return l10n_util::GetStringUTF16(
           IDS_TOOLTIP_TAB_ALERT_STATE_ACTOR_ACCESSING);
+    case TabAlert::kAgentWorking:
+      return l10n_util::GetStringUTF16(
+          IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_WORKING);
+    case TabAlert::kAgentNeedsAttention:
+      return l10n_util::GetStringUTF16(
+          IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_NEEDS_ATTENTION);
+    case TabAlert::kAgentDone:
+      return l10n_util::GetStringUTF16(IDS_TOOLTIP_TAB_ALERT_STATE_AGENT_DONE);
     case TabAlert::kGlicAccessing:
       return l10n_util::GetStringUTF16(
           IDS_TOOLTIP_TAB_ALERT_STATE_GLIC_ACCESSING);
@@ -276,6 +303,12 @@ int TabAlertController::GetAccessibleAlertStringId(const TabAlert alert_state) {
     case TabAlert::kActorAccessing:
     case TabAlert::kActorWaitingOnUser:
       return IDS_TAB_AX_LABEL_ACTOR_ACCESSING;
+    case TabAlert::kAgentWorking:
+      return IDS_TAB_AX_LABEL_AGENT_WORKING;
+    case TabAlert::kAgentNeedsAttention:
+      return IDS_TAB_AX_LABEL_AGENT_NEEDS_ATTENTION;
+    case TabAlert::kAgentDone:
+      return IDS_TAB_AX_LABEL_AGENT_DONE;
     case TabAlert::kGlicAccessing:
       return IDS_TAB_AX_LABEL_GLIC_ACCESSING;
     case TabAlert::kGlicSharing:
@@ -311,6 +344,9 @@ void TabAlertController::RecordCloseTabMetrics(const TabAlert alert_state) {
     case TabAlert::kVrPresentingInHeadset:
     case TabAlert::kActorWaitingOnUser:
     case TabAlert::kActorAccessing:
+    case TabAlert::kAgentWorking:
+    case TabAlert::kAgentNeedsAttention:
+    case TabAlert::kAgentDone:
     case TabAlert::kGlicAccessing:
     case TabAlert::kGlicSharing:
     case TabAlert::kAiModeSharing:
@@ -519,6 +555,35 @@ void TabAlertController::OnActorTabIndicatorStateChanged(
       break;
   }
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+void TabAlertController::OnAgentActivityStateChanged(
+    agents::TabActivityState activity_state) {
+  ScopedAlertNotifier notifier(this);
+  bool needs_attention = false;
+  bool agent_working = false;
+  bool agent_done = false;
+  switch (activity_state) {
+    case agents::TabActivityState::kIdle:
+      break;
+    case agents::TabActivityState::kReading:
+    case agents::TabActivityState::kWorking:
+    case agents::TabActivityState::kPausedByAgent:
+      agent_working = true;
+      break;
+    case agents::TabActivityState::kNeedsHumanInput:
+    case agents::TabActivityState::kPausedByUser:
+      needs_attention = true;
+      break;
+    case agents::TabActivityState::kDone:
+      agent_done = true;
+      break;
+  }
+  UpdateAlertState(TabAlert::kAgentNeedsAttention, needs_attention);
+  UpdateAlertState(TabAlert::kAgentWorking, agent_working);
+  UpdateAlertState(TabAlert::kAgentDone, agent_done);
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 void TabAlertController::OnRecentlyAudibleStateChanged(bool was_audible) {
   // Muted alert state also needs to update when audible state changes to ensure

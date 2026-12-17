@@ -1119,6 +1119,10 @@
   E_CPONLY(kColorTabGroupAgentHeaderBackgroundGradientStart) \
   E_CPONLY(kColorTabGroupAgentHeaderBackgroundGradientEnd) \
   E_CPONLY(kColorTabGroupAgentHeaderForeground) \
+  E_CPONLY(kColorTabAlertAgentBadgeCenter) \
+  E_CPONLY(kColorTabAlertAgentBadgeEdge) \
+  E_CPONLY(kColorTabAlertAgentNeedsAttentionDot) \
+  E_CPONLY(kColorTabAlertAgentDoneDot) \
   E_CPONLY(kColorTabStrokeFrameActive) \
   E_CPONLY(kColorTabStrokeFrameInactive) \
   E_CPONLY(kColorTabstripScrollContainerShadow) \

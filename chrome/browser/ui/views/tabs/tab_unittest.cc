@@ -40,15 +40,18 @@
 #include "components/collaboration/public/messaging/message.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_alert.h"
+#include "components/vector_icons/vector_icons.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
@@ -118,6 +121,25 @@ class TabTest : public ChromeViewsTestBase {
 
   static views::ImageButton* GetAlertIndicator(Tab* tab) {
     return tab->alert_indicator_button_;
+  }
+
+  static const ui::ImageModel& GetShowingAgentIcon(
+      const AlertIndicatorButton* indicator) {
+    return indicator->showing_agent_icon_;
+  }
+
+  static bool HasAlertFadeAnimation(const AlertIndicatorButton* indicator) {
+    return indicator->fade_animation_ != nullptr;
+  }
+
+  static void PaintAlertIndicatorContents(AlertIndicatorButton* indicator,
+                                          gfx::Canvas* canvas) {
+    indicator->PaintButtonContents(canvas);
+  }
+
+  static const gfx::ImageSkia& GetCachedAgentIcon(
+      const AlertIndicatorButton* indicator) {
+    return indicator->cached_agent_icon_skia_;
   }
 
   static TabCloseButton* GetCloseButton(Tab* tab) { return tab->close_button_; }
@@ -1676,3 +1698,103 @@ TEST_F(TabTest, ContextMenuFromControlReturnMac) {
   EXPECT_TRUE(menu_controller.opened());
 }
 #endif
+
+TEST_F(TabTest, AgentAlertIndicatorBadgeBehavior) {
+  auto controller = std::make_unique<FakeTabSlotController>();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  Tab* tab = widget->SetContentsView(
+      std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
+  tab->SetBounds(0, 0, 200, GetLayoutConstant(LayoutConstant::kTabHeight));
+
+  AlertIndicatorButton* indicator = tab->alert_indicator_button_for_testing();
+  ASSERT_NE(nullptr, indicator);
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  bitmap.eraseColor(SK_ColorRED);
+  const ui::ImageModel custom_icon =
+      ui::ImageModel::FromImageSkia(gfx::ImageSkia::CreateFrom1xBitmap(bitmap));
+
+  // Entering kAgentWorking uses 20x20 preferred size and displays custom icon.
+  tabs::TabData data;
+  data.alert_state = tabs::TabAlert::kAgentWorking;
+  data.agent_icon = custom_icon;
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(gfx::Size(20, 20), indicator->GetPreferredSize());
+  EXPECT_EQ(tabs::TabAlert::kAgentWorking, indicator->showing_alert_state());
+  EXPECT_EQ(custom_icon, GetShowingAgentIcon(indicator));
+
+  // Transitions between kAgent* states are instant (no fade animation).
+  data.alert_state = tabs::TabAlert::kAgentNeedsAttention;
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(tabs::TabAlert::kAgentNeedsAttention,
+            indicator->showing_alert_state());
+  EXPECT_FALSE(HasAlertFadeAnimation(indicator));
+
+  data.alert_state = tabs::TabAlert::kAgentDone;
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(tabs::TabAlert::kAgentDone, indicator->showing_alert_state());
+  EXPECT_FALSE(HasAlertFadeAnimation(indicator));
+
+  // Painting across all agent states caches the 12x12 resized icon and does not
+  // crash with custom or fallback icons.
+  indicator->SetBounds(0, 0, 20, 20);
+  for (tabs::TabAlert state :
+       {tabs::TabAlert::kAgentWorking, tabs::TabAlert::kAgentNeedsAttention,
+        tabs::TabAlert::kAgentDone}) {
+    data.alert_state = state;
+    tab->SetDataForTesting(data);
+    gfx::Canvas canvas(gfx::Size(20, 20), 1.0f, /*is_opaque=*/false);
+    PaintAlertIndicatorContents(indicator, &canvas);
+    EXPECT_EQ(gfx::Size(12, 12), GetCachedAgentIcon(indicator).size());
+  }
+
+  // Vector icons (e.g., Agent::GetPlaceholderIcon()) are rebuilt directly at
+  // 12x12 in ui::kColorSysPrimary rather than downscaling a 24px raster.
+  data.agent_icon = ui::ImageModel::FromVectorIcon(
+      vector_icons::kExtensionFilledIcon, SK_ColorRED, 24);
+  tab->SetDataForTesting(data);
+  {
+    gfx::Canvas canvas(gfx::Size(20, 20), 1.0f, /*is_opaque=*/false);
+    PaintAlertIndicatorContents(indicator, &canvas);
+    const gfx::ImageSkia expected =
+        ui::ImageModel::FromVectorIcon(vector_icons::kExtensionFilledIcon,
+                                       ui::kColorSysPrimary, 12)
+            .Rasterize(indicator->GetColorProvider());
+    EXPECT_TRUE(gfx::test::AreBitmapsEqual(
+        *expected.bitmap(), *GetCachedAgentIcon(indicator).bitmap()));
+  }
+
+  // Handing off to an agent with an empty icon in the same TabAlert state
+  // updates `showing_agent_icon_` instead of leaving the stale icon stuck.
+  data.agent_icon = ui::ImageModel();
+  tab->SetDataForTesting(data);
+  EXPECT_TRUE(GetShowingAgentIcon(indicator).IsEmpty());
+  {
+    gfx::Canvas canvas(gfx::Size(20, 20), 1.0f, /*is_opaque=*/false);
+    PaintAlertIndicatorContents(indicator, &canvas);
+    EXPECT_EQ(gfx::Size(12, 12), GetCachedAgentIcon(indicator).size());
+  }
+
+  // Clearing the alert to idle preserves the last non-empty icon during
+  // fade-out, then clears it once fade-out completes.
+  data.agent_icon = custom_icon;
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(custom_icon, GetShowingAgentIcon(indicator));
+
+  data.alert_state = std::nullopt;
+  data.agent_icon = ui::ImageModel();
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(tabs::TabAlert::kAgentDone, indicator->showing_alert_state());
+  EXPECT_EQ(custom_icon, GetShowingAgentIcon(indicator));
+
+  StopFadeAnimationIfNecessary(*tab);
+  EXPECT_EQ(std::nullopt, indicator->showing_alert_state());
+  EXPECT_TRUE(GetShowingAgentIcon(indicator).IsEmpty());
+
+  // Non-agent alerts revert to non-20x20 preferred size.
+  data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab->SetDataForTesting(data);
+  EXPECT_NE(gfx::Size(20, 20), indicator->GetPreferredSize());
+}

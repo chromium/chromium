@@ -36,6 +36,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/buildflags/buildflags.h"
 #include "media/mojo/mojom/display_media_information.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -43,6 +44,13 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_tab_controller.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace tabs {
 
@@ -648,5 +656,62 @@ TEST_F(TabAlertControllerTest, AiModeSharingIgnoredWhenRearchitectureDisabled) {
       {tab_interface()->GetHandle()});
   EXPECT_FALSE(tab_alert_controller()->IsAlertActive(TabAlert::kAiModeSharing));
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
+  base::test::ScopedFeatureList rearch_feature_list;
+  rearch_feature_list.InitAndEnableFeature(
+      contextual_tasks::kContextualTasksSidePanelRearchitecture);
+  content::WebContentsTester::For(tab_interface()->GetContents())
+      ->NavigateAndCommit(GURL("https://example.com/"));
+  constexpr char kAgentId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  agents::AgentService agent_service(profile_.get());
+  agents::Agent agent(kAgentId);
+  agents::Agent::Conversation conversation;
+  conversation.id = "c1";
+  agent.conversations.push_back(std::move(conversation));
+  std::vector<agents::Agent> agents;
+  agents.push_back(std::move(agent));
+  agent_service.SetAgentsForTesting(std::move(agents));
+
+  tab_alert_controller_.reset();
+  agents::AgentTabController agent_tab_controller(*mock_tab_, agent_service);
+  tab_alert_controller_ = std::make_unique<TabAlertController>(*mock_tab_);
+
+  const tabs::TabHandle handle = mock_tab_->GetHandle();
+  EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
+
+  // Active task transitions to kAgentWorking.
+  agents::Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {handle};
+  ASSERT_TRUE(agent_service.StartTask(kAgentId, "c1", task));
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentWorking);
+
+  // Needs human input transitions to kAgentNeedsAttention.
+  ASSERT_TRUE(agent_service.SetTabStates(
+      kAgentId, "c1",
+      {{handle,
+        agents::Agent::Conversation::Task::TabState::kNeedsHumanInput}}));
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(),
+            TabAlert::kAgentNeedsAttention);
+
+  // Stopping with `done_tabs` surfaces kAgentDone and clears via
+  // ClearTabDoneIndicator().
+  ASSERT_TRUE(agent_service.StopTask(kAgentId, "c1", {handle}));
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
+
+  // Active 1P sharing privacy indicator outranks post-task kAgentDone.
+  active_task_context_provider_->NotifyContextTabsChanged({handle});
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAiModeSharing);
+  active_task_context_provider_->NotifyContextTabsChanged({});
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
+
+  agent_service.ClearTabDoneIndicator(handle);
+  EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
+
+  // Destroy TabAlertController before AgentTabController tears down.
+  tab_alert_controller_.reset();
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 }  // namespace tabs

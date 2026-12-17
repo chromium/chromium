@@ -156,6 +156,9 @@ function titleAndAlertAriaLabel(tabData: TabData): string {
       case TabAlertState.kDesktopCapturing:
       case TabAlertState.kActorAccessing:
       case TabAlertState.kActorWaitingOnUser:
+      case TabAlertState.kAgentWorking:
+      case TabAlertState.kAgentNeedsAttention:
+      case TabAlertState.kAgentDone:
       case TabAlertState.kGlicAccessing:
       case TabAlertState.kGlicSharing:
       case TabAlertState.kAiModeSharing:

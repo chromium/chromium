@@ -236,6 +236,18 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
       SkColorSetRGB(0xA8, 0xC7, 0xFA)};
   mixer[kColorTabGroupAgentHeaderForeground] = ui::GetColorWithMaxContrast(
       kColorTabGroupAgentHeaderBackgroundGradientStart);
+  mixer[kColorTabAlertAgentBadgeCenter] = {
+      dark_mode ? SkColorSetRGB(0x28, 0x3D, 0x5E)
+                : SkColorSetRGB(0xD3, 0xE4, 0xFC)};
+  mixer[kColorTabAlertAgentBadgeEdge] = {dark_mode
+                                             ? SkColorSetRGB(0x4C, 0x7E, 0xD6)
+                                             : SkColorSetRGB(0x8F, 0xBE, 0xFE)};
+  mixer[kColorTabAlertAgentNeedsAttentionDot] = {
+      dark_mode ? SkColorSetRGB(0xF6, 0xAD, 0x2B)
+                : SkColorSetRGB(0xEE, 0x9A, 0x0A)};
+  mixer[kColorTabAlertAgentDoneDot] = {dark_mode
+                                           ? SkColorSetRGB(0x66, 0x9D, 0xF6)
+                                           : SkColorSetRGB(0x09, 0x57, 0xD0)};
   mixer[kColorTabStripComboButtonSeparator] = {ui::kColorSeparator};
   mixer[kColorTabStripControlButtonInkDrop] = ui::SetAlpha(
       kColorNewTabButtonInkDropFrameActive, std::ceil(0.16f * 255.0f));

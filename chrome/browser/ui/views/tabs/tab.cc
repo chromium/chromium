@@ -1570,6 +1570,7 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
   if (did_alert_state_change) {
     alert_indicator_button_->TransitionToAlertState(data_.alert_state);
   }
+  alert_indicator_button_->SetAgentIcon(data_.agent_icon);
 
   const bool did_pin_state_change = was_pinned != data_.pinned;
   if (did_pin_state_change) {

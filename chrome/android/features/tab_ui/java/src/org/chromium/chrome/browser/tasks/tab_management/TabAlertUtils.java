@@ -22,7 +22,7 @@ import org.chromium.components.tabs.TabAlert;
 public class TabAlertUtils {
     // LINT.IfChange(TabAlertPriority)
     /** The maximum alert priority value returned by {@link #getTabAlertPriority(int)}. */
-    public static final int MAX_TAB_ALERT_PRIORITY = 18;
+    public static final int MAX_TAB_ALERT_PRIORITY = 21;
 
     private TabAlertUtils() {}
 
@@ -36,20 +36,23 @@ public class TabAlertUtils {
     public static int getTabAlertPriority(@TabAlert int alertState) {
         return switch (alertState) {
             case TabAlert.DESKTOP_CAPTURING -> MAX_TAB_ALERT_PRIORITY;
-            case TabAlert.TAB_CAPTURING -> 17;
-            case TabAlert.MEDIA_RECORDING -> 16;
-            case TabAlert.AUDIO_RECORDING -> 15;
-            case TabAlert.VIDEO_RECORDING -> 14;
-            case TabAlert.BLUETOOTH_CONNECTED -> 13;
-            case TabAlert.BLUETOOTH_SCAN_ACTIVE -> 12;
-            case TabAlert.USB_CONNECTED -> 11;
-            case TabAlert.HID_CONNECTED -> 10;
-            case TabAlert.SERIAL_CONNECTED -> 9;
-            case TabAlert.ACTOR_WAITING_ON_USER -> 8;
-            case TabAlert.ACTOR_ACCESSING -> 7;
-            case TabAlert.GLIC_ACCESSING -> 6;
-            case TabAlert.GLIC_SHARING -> 5;
-            case TabAlert.AI_MODE_SHARING -> 4;
+            case TabAlert.TAB_CAPTURING -> 20;
+            case TabAlert.MEDIA_RECORDING -> 19;
+            case TabAlert.AUDIO_RECORDING -> 18;
+            case TabAlert.VIDEO_RECORDING -> 17;
+            case TabAlert.BLUETOOTH_CONNECTED -> 16;
+            case TabAlert.BLUETOOTH_SCAN_ACTIVE -> 15;
+            case TabAlert.USB_CONNECTED -> 14;
+            case TabAlert.HID_CONNECTED -> 13;
+            case TabAlert.SERIAL_CONNECTED -> 12;
+            case TabAlert.ACTOR_WAITING_ON_USER -> 11;
+            case TabAlert.ACTOR_ACCESSING -> 10;
+            case TabAlert.GLIC_ACCESSING -> 9;
+            case TabAlert.GLIC_SHARING -> 8;
+            case TabAlert.AI_MODE_SHARING -> 7;
+            case TabAlert.AGENT_NEEDS_ATTENTION -> 6;
+            case TabAlert.AGENT_WORKING -> 5;
+            case TabAlert.AGENT_DONE -> 4;
             case TabAlert.VR_PRESENTING_IN_HEADSET -> 3;
             case TabAlert.PIP_PLAYING -> 2;
             case TabAlert.AUDIO_MUTING -> 1;
@@ -68,7 +71,11 @@ public class TabAlertUtils {
      */
     public static @DrawableRes int getTabAlertDrawable(@TabAlert int alertState) {
         return switch (alertState) {
-            case TabAlert.ACTOR_ACCESSING, TabAlert.ACTOR_WAITING_ON_USER ->
+            case TabAlert.ACTOR_ACCESSING,
+                    TabAlert.ACTOR_WAITING_ON_USER,
+                    TabAlert.AGENT_WORKING,
+                    TabAlert.AGENT_NEEDS_ATTENTION,
+                    TabAlert.AGENT_DONE ->
                     R.drawable.ic_arrow_selector_spark_24dp;
             case TabAlert.AUDIO_MUTING -> R.drawable.volume_off_24dp;
             case TabAlert.AUDIO_PLAYING -> R.drawable.volume_up_24dp;
@@ -101,6 +108,9 @@ public class TabAlertUtils {
         return switch (alertState) {
             case TabAlert.ACTOR_ACCESSING,
                     TabAlert.ACTOR_WAITING_ON_USER,
+                    TabAlert.AGENT_WORKING,
+                    TabAlert.AGENT_NEEDS_ATTENTION,
+                    TabAlert.AGENT_DONE,
                     TabAlert.AI_MODE_SHARING,
                     TabAlert.GLIC_ACCESSING,
                     TabAlert.GLIC_SHARING ->
@@ -123,6 +133,10 @@ public class TabAlertUtils {
         return switch (alertState) {
             case TabAlert.ACTOR_ACCESSING, TabAlert.ACTOR_WAITING_ON_USER ->
                     R.string.tooltip_tab_alert_state_actor_accessing;
+            case TabAlert.AGENT_WORKING -> R.string.tooltip_tab_alert_state_agent_working;
+            case TabAlert.AGENT_NEEDS_ATTENTION ->
+                    R.string.tooltip_tab_alert_state_agent_needs_attention;
+            case TabAlert.AGENT_DONE -> R.string.tooltip_tab_alert_state_agent_done;
             case TabAlert.AI_MODE_SHARING -> R.string.tooltip_tab_alert_state_ai_mode_sharing;
             case TabAlert.AUDIO_MUTING -> R.string.tooltip_tab_alert_state_audio_muting;
             case TabAlert.AUDIO_PLAYING -> R.string.tooltip_tab_alert_state_audio_playing;
