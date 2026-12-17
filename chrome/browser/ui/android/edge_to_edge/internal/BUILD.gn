@@ -89,7 +89,6 @@ robolectric_library("junit") {
     "//chrome/browser/ui/android/native_page:java",
     "//chrome/browser/ui/side_ui/public:java",
     "//components/browser_ui/display_cutout/android:java",
-    "//components/embedder_support/android:util_java",
     "//content/public/android:content_java",
     "//content/public/test/android:content_java_test_support",
     "//third_party/androidx:androidx_appcompat_appcompat_java",

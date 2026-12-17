@@ -32,7 +32,6 @@ robolectric_library("junit_test_support") {
     "//base:base_java",
     "//chrome/android:chrome_java",
     "//chrome/browser/android/lifecycle:java",
-    "//chrome/browser/profiles/android:java",
     "//chrome/browser/tabmodel:java",
     "//components/payments/content/android:java",
     "//components/payments/content/android:service_impl_java",

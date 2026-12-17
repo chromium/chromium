@@ -90,7 +90,6 @@ robolectric_library("junit") {
     "//components/browser_ui/strings/android:browser_ui_strings_grd",
     "//components/embedder_support/android:util_java",
     "//content/public/android:content_full_java",
-    "//content/public/android:content_main_dex_java",
     "//third_party/android_deps:kotlin_stdlib_java",
     "//third_party/androidx:androidx_constraintlayout_constraintlayout_java",
     "//third_party/androidx:androidx_pdf_pdf_core_java",
@@ -115,14 +114,10 @@ android_library("javatests") {
   sources = [ "../java/src/org/chromium/chrome/browser/pdf/PdfPageTest.java" ]
 
   deps = [
-    ":java",
     "//base:base_java",
     "//base:base_java_test_support",
     "//base/test:public_transit_java",
     "//chrome/browser/flags:java",
-    "//chrome/browser/tab:java",
-    "//chrome/browser/ui/android/native_page:java",
-    "//chrome/browser/ui/android/pdf:java",
     "//chrome/browser/ui/android/pdf:pdf_utils_java",
     "//chrome/test/android:chrome_java_integration_test_support",
     "//chrome/test/android:chrome_java_transit",

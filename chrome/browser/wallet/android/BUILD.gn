@@ -71,9 +71,7 @@ robolectric_library("junit") {
   sources = [ "javatests/src/org/chromium/chrome/browser/wallet/BoardingPassControllerTest.java" ]
   deps = [
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
-    "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/wallet/android:java",
     "//content/public/android:content_java",

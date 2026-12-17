@@ -201,7 +201,6 @@ robolectric_library("junit_tests") {
     "//components/browser_ui/bottomsheet/android:java",
     "//components/browser_ui/bottomsheet/android/test:java",
     "//components/browser_ui/widget/android:java",
-    "//components/embedder_support/android:util_java",
     "//components/feature_engagement/public:public_java",
     "//components/url_formatter/android:url_formatter_java",
     "//third_party/android_deps:espresso_java",

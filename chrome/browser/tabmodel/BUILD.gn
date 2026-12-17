@@ -222,10 +222,8 @@ robolectric_library("test_support_java") {
   testonly = true
   sources = [ "android/java/src/org/chromium/chrome/browser/tabmodel/TabUiUnitTestUtils.java" ]
   deps = [
-    ":java",
     "//base:base_java",
     "//chrome/browser/tab:java",
-    "//content/public/android:content_full_java",
     "//third_party/mockito:mockito_java",
     "//url:url_java",
   ]

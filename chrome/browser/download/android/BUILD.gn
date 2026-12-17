@@ -257,7 +257,6 @@ robolectric_library("junit_tests") {
     "//components/download/public/common:public_java",
     "//components/embedder_support/android:util_java",
     "//components/offline_items_collection/core:core_java",
-    "//components/prefs/android:java",
     "//net/android:net_java",
     "//third_party/androidx:androidx_activity_activity_java",
     "//third_party/androidx:androidx_core_core_java",

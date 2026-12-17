@@ -56,8 +56,6 @@ android_library("javatests") {
     "//chrome/android:chrome_java",
     "//chrome/browser/feedback/android:factory_java",
     "//chrome/browser/feedback/android:java",
-    "//chrome/browser/flags:java",
-    "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/settings:java",
     "//chrome/browser/settings:settings_in_tab_java",
@@ -66,8 +64,6 @@ android_library("javatests") {
     "//components/browser_ui/settings/android:java",
     "//components/browser_ui/widget/android:java",
     "//components/policy/android:policy_java_test_support",
-    "//components/prefs/android:java",
-    "//components/user_prefs/android:java",
     "//content/public/test/android:content_java_test_support",
     "//third_party/android_deps:espresso_java",
     "//third_party/androidx:androidx_fragment_fragment_java",
@@ -76,7 +72,6 @@ android_library("javatests") {
     "//third_party/hamcrest:hamcrest_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
-    "//ui/android:ui_java",
   ]
 }
 

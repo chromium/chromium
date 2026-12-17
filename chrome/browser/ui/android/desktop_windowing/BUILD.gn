@@ -45,7 +45,6 @@ robolectric_library("junit") {
     "//chrome/browser/android/lifecycle:java",
     "//chrome/browser/browser_controls/android:java",
     "//chrome/browser/flags:java",
-    "//chrome/browser/preferences:java",
     "//chrome/browser/ui/android/multiwindow:java",
     "//chrome/browser/ui/android/tabstrip:enums_java",
     "//chrome/browser/ui/side_ui/public:java",

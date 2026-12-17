@@ -94,13 +94,8 @@ android_library("unit_device_javatests") {
     "//base:base_java_test_support",
     "//base:features_java",
     "//chrome/android:chrome_app_java_resources",
-    "//chrome/android:chrome_java",
-    "//chrome/browser/bookmarks/android:java",
-    "//chrome/browser/flags:java",
-    "//chrome/browser/profiles/android:java",
     "//chrome/browser/subscription_eligibility:java",
     "//chrome/test/android:chrome_java_integration_test_support",
-    "//components/browser_ui/util/android:java",
     "//components/signin/public/android:java",
     "//components/signin/public/android:signin_java_test_support",
     "//components/sync/android:sync_java",
@@ -112,7 +107,6 @@ android_library("unit_device_javatests") {
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_java_test_support",
-    "//ui/android:ui_no_recycler_view_java",
   ]
 }
 
@@ -141,13 +135,11 @@ robolectric_library("junit") {
     "//base:promise_java",
     "//base:supplier_java",
     "//chrome/android:chrome_app_java_resources",
-    "//chrome/android:chrome_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/profiles/android:test_support_java",
     "//chrome/browser/subscription_eligibility:java",
-    "//chrome/browser/tab:java",
     "//chrome/test/android:chrome_java_unit_test_support",
     "//components/prefs/android:java",
     "//components/signin/public/android:java",
@@ -202,7 +194,6 @@ android_library("javatests") {
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
-    "//ui/android:ui_java_test_support",
     "//ui/android:ui_no_recycler_view_java",
     "//url:url_java",
   ]

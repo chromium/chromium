@@ -62,7 +62,6 @@ robolectric_library("junit") {
     ":java",
     ":java_resources",
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//chrome/browser/enterprise/util:java",
     "//chrome/browser/preferences:java",

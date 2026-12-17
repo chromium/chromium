@@ -77,10 +77,7 @@ android_library("native_java_unittests") {
   deps = [
     ":java",
     "//base:base_java_test_support",
-    "//chrome/browser/flags:java",
-    "//chrome/browser/profiles/android:java",
     "//components/optimization_guide/proto:optimization_guide_proto_java",
-    "//content/public/android:content_java",
     "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
@@ -100,9 +97,7 @@ robolectric_library("junit") {
   deps = [
     ":java",
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
-    "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
     "//components/optimization_guide/proto:optimization_guide_proto_java",
@@ -123,13 +118,7 @@ android_library("javatests") {
     ":java",
     "//base:base_java",
     "//base:base_java_test_support",
-    "//chrome/android:chrome_test_util_java",
-    "//chrome/browser/flags:java",
-    "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
-    "//chrome/test/android:chrome_java_integration_test_support",
-    "//components/optimization_guide/proto:optimization_guide_proto_java",
-    "//content/public/android:content_java",
     "//content/public/test/android:content_java_test_support",
     "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/androidx:androidx_test_core_java",
@@ -138,6 +127,5 @@ android_library("javatests") {
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
-    "//url:gurl_java",
   ]
 }

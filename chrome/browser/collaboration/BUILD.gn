@@ -96,7 +96,6 @@ if (is_android) {
       "//chrome/browser/collaboration:factory_java",
       "//chrome/browser/flags:java",
       "//chrome/browser/profiles/android:java",
-      "//chrome/test/android:chrome_java_integration_test_support",
       "//chrome/test/android:chrome_java_transit",
       "//components/collaboration/public:java",
       "//components/data_sharing/public:public_java",
@@ -136,7 +135,6 @@ if (is_android) {
       "//components/collaboration/public:java",
       "//components/saved_tab_groups/public:java",
       "//third_party/androidx:androidx_annotation_annotation_java",
-      "//url:url_java",
     ]
     sources = [ "android/java/src/org/chromium/chrome/browser/collaboration/messaging/TestMessagingBackendService.java" ]
   }
@@ -152,7 +150,6 @@ if (is_android) {
       "//base:base_java_test_support",
       "//chrome/browser/flags:java",
       "//chrome/browser/profiles/android:java",
-      "//chrome/test/android:chrome_java_integration_test_support",
       "//chrome/test/android:chrome_java_transit",
       "//components/collaboration/public:java",
       "//third_party/androidx:androidx_test_runner_java",

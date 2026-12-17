@@ -77,7 +77,6 @@ robolectric_library("junit_tests") {
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:base_junit_test_support",
-    "//chrome/browser/flags:java",
     "//chrome/browser/notifications:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/ui/messages/android:java",
