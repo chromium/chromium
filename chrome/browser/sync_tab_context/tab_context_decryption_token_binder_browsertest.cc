@@ -223,6 +223,61 @@ IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
   EXPECT_TRUE(IsApiDefined(GetActiveWebContents()));
 }
 
+// Regression test for crbug.com/597111853: verify that installing
+// `chrome.getContainerDecryptionToken` during
+// `TabContextDecryptionTokenExtension::Install()` does not resolve or mutate a
+// child frame named `chrome`, which could synchronously run page script, detach
+// the frame, and destroy the extension while on the stack.
+IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
+                       ShouldNotRunScriptDuringInstall) {
+  const GURL url = https_server_.GetURL("chromestorage.goog", "/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(IsApiDefined(GetActiveWebContents()));
+
+  constexpr char kScript[] = R"(
+    (async () => {
+      let callbackCalls = 0;
+
+      const target = document.createElement('iframe');
+      target.setAttribute('sandbox', 'allow-same-origin');
+      target.srcdoc =
+          '<iframe srcdoc="<iframe name=below></iframe>"></iframe>';
+      await new Promise(r => {
+        target.onload = r;
+        document.body.appendChild(target);
+      });
+
+      const child = window.open('', 'below').parent;
+      child.name = 'chrome';
+      Object.defineProperty(child, 'getContainerDecryptionToken', {
+        configurable: true,
+        set() {
+          callbackCalls++;
+          target.remove();
+        },
+      });
+
+      // Trigger lazy main-world initialization of `target`.
+      const win = target.contentWindow;
+      const installed =
+          Boolean(Object.getOwnPropertyDescriptor(win, 'chrome')) &&
+          win.chrome !== child &&
+          typeof win.chrome.getContainerDecryptionToken === 'function';
+      target.remove();
+
+      if (!installed) {
+        throw new Error(
+            'chrome.getContainerDecryptionToken was not installed on own ' +
+            'window.chrome property');
+      }
+
+      return callbackCalls;
+    })()
+  )";
+
+  EXPECT_EQ(0, content::EvalJs(GetActiveWebContents(), kScript));
+}
+
 IN_PROC_BROWSER_TEST_F(TabContextDecryptionTokenBinderBrowserTest,
                        ShouldReturnNullOnGaiaIdMismatch) {
   const GURL url = https_server_.GetURL("chromestorage.goog", "/empty.html");

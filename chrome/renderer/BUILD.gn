@@ -473,6 +473,7 @@ if (!is_android) {
       "indigo/indigo_agent_browsertest.cc",
       "media/chrome_speech_recognition_client_browsertest.cc",
       "password_manager/remote_actor_credential_sharing_extension_browsertest.cc",
+      "tab_context_decryption_token_extension_browsertest.cc",
       "translate/translate_agent_browsertest.cc",
       "translate/translate_script_browsertest.cc",
     ]

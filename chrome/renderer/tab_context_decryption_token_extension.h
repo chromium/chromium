@@ -45,6 +45,10 @@ class TabContextDecryptionTokenExtension : public content::RenderFrameObserver {
       v8::Isolate* isolate,
       const std::optional<std::vector<uint8_t>>& token_bytes);
 
+  // Creates a new instance, with ownership transferred to `*frame` (which must
+  // be non-null), and immediately invokes `Install()`.
+  static void CreateAndInstallForTesting(content::RenderFrame* frame);
+
  private:
   explicit TabContextDecryptionTokenExtension(content::RenderFrame* frame);
 

@@ -4,10 +4,13 @@
 
 #include "chrome/renderer/tab_context_decryption_token_extension.h"
 
+#include <tuple>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/uuid.h"
 #include "chrome/common/tab_context_decryption_token_extension.mojom.h"
 #include "components/sync/base/features.h"
@@ -15,6 +18,7 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/chrome_object_extensions_utils.h"
 #include "content/public/renderer/render_frame.h"
+#include "gin/converter.h"
 #include "gin/function_template.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -24,6 +28,8 @@
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 
@@ -46,6 +52,13 @@ TabContextDecryptionTokenExtension::CreateTokenValueForTesting(  // IN-TEST
     v8::Isolate* isolate,
     const std::optional<std::vector<uint8_t>>& token_bytes) {
   return CreateTokenValue(isolate, token_bytes);
+}
+
+// static
+void TabContextDecryptionTokenExtension::CreateAndInstallForTesting(  // IN-TEST
+    content::RenderFrame* frame) {
+  auto* extension = new TabContextDecryptionTokenExtension(frame);
+  extension->Install();
 }
 
 // static
@@ -110,21 +123,44 @@ void TabContextDecryptionTokenExtension::Install() {
     return;
   }
 
+  v8::MicrotasksScope microtasks_scope(
+      context, v8::MicrotasksScope::kDoNotRunMicrotasks);
   v8::Context::Scope context_scope(context);
+
+  // This runs from RenderFrameObserver::DidCreateScriptContext(), while the
+  // frame's window proxy is still being initialized. Author script must not
+  // run here: property operations below could otherwise invoke page-defined
+  // accessors or traps synchronously, which can detach the frame and destroy
+  // `this` while `Install()` is still on the stack (use-after-free). Make V8
+  // throw instead of running script, never CHECK on property operations, and
+  // obtain `weak_this` before any V8 property operation.
+  v8::Isolate::DisallowJavascriptExecutionScope no_script(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::THROW_ON_FAILURE);
+  v8::TryCatch try_catch(isolate);
+
+  const base::WeakPtr<TabContextDecryptionTokenExtension> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
 
   v8::Local<v8::Object> chrome =
       content::GetOrCreateChromeObject(isolate, context);
+  if (chrome.IsEmpty() || chrome == context->Global()) {
+    return;
+  }
 
-  chrome
-      ->Set(
-          context, gin::StringToSymbol(isolate, "getContainerDecryptionToken"),
-          gin::CreateFunctionTemplate(
-              isolate, base::BindRepeating(&TabContextDecryptionTokenExtension::
-                                               GetContainerDecryptionToken,
-                                           weak_ptr_factory_.GetWeakPtr()))
-              ->GetFunction(context)
-              .ToLocalChecked())
-      .Check();
+  v8::Local<v8::Function> function;
+  if (!gin::CreateFunctionTemplate(
+           isolate,
+           base::BindRepeating(
+               &TabContextDecryptionTokenExtension::GetContainerDecryptionToken,
+               weak_this))
+           ->GetFunction(context)
+           .ToLocal(&function)) {
+    return;
+  }
+
+  std::ignore = chrome->CreateDataProperty(
+      context, gin::StringToSymbol(isolate, "getContainerDecryptionToken"),
+      function);
 }
 
 void TabContextDecryptionTokenExtension::GetContainerDecryptionToken(
