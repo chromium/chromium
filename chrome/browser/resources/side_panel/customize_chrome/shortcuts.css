@@ -79,3 +79,37 @@ cr-checkbox {
   margin: var(--sp-card-block-padding) var(--sp-card-inline-padding);
   width: auto;
 }
+
+<if expr="is_android">
+/* Clank list item: options align with the card padding, the trailing control
+ * is vertically centered, and the label uses Clank's TextLarge with a
+ * TextMedium description. */
+:host-context([customize-chrome-refresh]) {
+  .option {
+    align-items: center;
+    padding-block: 12px;
+    padding-inline: var(--sp-card-inline-padding);
+  }
+
+  /* Options nested under the personal shortcuts checkbox keep one level of
+   * indent.
+   * TODO(b/584847717): Confirm with UX; the enterprise mixed state has no
+   * mock. */
+  .sub-options .option {
+    padding-inline-start: calc(2 * var(--sp-card-inline-padding));
+  }
+
+  /* min-width and overflow-wrap keep long words or scaled text from pushing
+   * the trailing control out of a narrow panel. */
+  customize-chrome-button-label {
+    --customize-chrome-button-label-description-font-size: 14px;
+    --customize-chrome-button-label-description-line-height: 20px;
+    --customize-chrome-button-label-description-margin-block-start: 0;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+}
+</if>

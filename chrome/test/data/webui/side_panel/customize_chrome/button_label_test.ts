@@ -47,4 +47,41 @@ suite('ButtonLabelTest', () => {
         assertEquals(
             'bar', buttonLabelElement.$.labelDescription.textContent.trim());
       });
+
+  test(
+      'label description inherits the host typography and has a 4px margin',
+      async () => {
+        // Act.
+        buttonLabelElement.style.fontSize = '13px';
+        buttonLabelElement.style.lineHeight = '17px';
+        buttonLabelElement.labelDescription = 'bar';
+        await microtasksFinished();
+
+        // Assert.
+        assertStyle(buttonLabelElement.$.labelDescription, 'font-size', '13px');
+        assertStyle(
+            buttonLabelElement.$.labelDescription, 'line-height', '17px');
+        assertStyle(buttonLabelElement.$.labelDescription, 'margin-top', '4px');
+      });
+
+  test('host can override the label description typography', async () => {
+    // Act.
+    buttonLabelElement.style.fontSize = '13px';
+    buttonLabelElement.style.lineHeight = '17px';
+    buttonLabelElement.style.setProperty(
+        '--customize-chrome-button-label-description-font-size', '14px');
+    buttonLabelElement.style.setProperty(
+        '--customize-chrome-button-label-description-line-height', '20px');
+    buttonLabelElement.style.setProperty(
+        '--customize-chrome-button-label-description-margin-block-start', '0');
+    buttonLabelElement.labelDescription = 'bar';
+    await microtasksFinished();
+
+    // Assert.
+    assertStyle(buttonLabelElement.$.labelDescription, 'font-size', '14px');
+    assertStyle(buttonLabelElement.$.labelDescription, 'line-height', '20px');
+    assertStyle(buttonLabelElement.$.labelDescription, 'margin-top', '0px');
+    assertStyle(buttonLabelElement.$.label, 'font-size', '13px');
+    assertStyle(buttonLabelElement.$.label, 'line-height', '17px');
+  });
 });
