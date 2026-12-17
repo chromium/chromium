@@ -257,9 +257,6 @@ export const ComposeboxEmbedderMixin =
         accessor willFulfillInAim: boolean = !this.dynamicAimFulfillmentEnabled;
 
         browserTabContextAdded: boolean = false;
-        pendingAutomaticActiveTabUrl: string = '';
-        pendingAutomaticActiveTabTitle: string = '';
-        automaticActiveTab: ComposeboxFile|null = null;
         earlyTerminalUploads: Map<UnguessableToken, ContextUploadStatus> =
             new Map();
         dragAndDropEnabled: boolean =
@@ -462,15 +459,7 @@ export const ComposeboxEmbedderMixin =
                     this.smartTabSharingUpdateGeneration_++;
                     this.smartTabSharingActive = active;
                     if (this.smartTabSharingVisible && !active) {
-                      this.addedTabsIds = this.automaticActiveTab?.tabId ?
-                          new Map([[
-                            this.automaticActiveTab.tabId,
-                            this.automaticActiveTab.uuid,
-                          ]]) :
-                          new Map();
-                      if (this.shouldResetRestoredTabs()) {
-                        this.resetRestoredTabs();
-                      }
+                      this.onSmartTabSharingDeactivated();
                     }
                   });
           this.searchboxListenerIds.push(listenerId);
@@ -1513,23 +1502,22 @@ export const ComposeboxEmbedderMixin =
           // </if>
         }
 
-        clearContextForSmartTabSharingActive() {
-          this.clearManualTabs();
-          if (this.automaticActiveTab) {
-            const uuid = this.automaticActiveTab.uuid;
-            this.automaticActiveTab = null;
-            this.pendingAutomaticActiveTabUrl = '';
-            this.pendingAutomaticActiveTabTitle = '';
-            this.deleteFile(uuid, /*fromUserAction=*/ false);
+        onSmartTabSharingDeactivated() {
+          this.addedTabsIds = new Map();
+          if (this.shouldResetRestoredTabs()) {
+            this.resetRestoredTabs();
           }
         }
 
-        clearManualTabs() {
+        clearContextForSmartTabSharingActive() {
+          this.clearManualTabs();
+        }
+
+        clearManualTabs(excludedUuid?: UnguessableToken) {
           const fileMap = new Map(this.files);
           for (const [uuid, file] of fileMap.entries()) {
             if ((file.type === 'tab' || !!file.tabId) &&
-                (!this.automaticActiveTab ||
-                 file.uuid !== this.automaticActiveTab.uuid)) {
+                uuid !== excludedUuid) {
               this.deleteFile(uuid, /*fromUserAction=*/ false);
             }
           }
@@ -1632,7 +1620,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         async addTabContextHandleCallback(
-            tabUpload: TabUpload, _replaceAutoActiveTabToken: boolean = false,
+            tabUpload: TabUpload,
             onBeforeUpdateFiles?: (attachment: ComposeboxFile) =>
                 void): Promise<ComposeboxFile|null> {
           if (tabUpload.origin !== TabAttachmentSource.kAutoActive) {
@@ -1892,15 +1880,13 @@ export const ComposeboxEmbedderMixin =
                 if (file.origin === TabAttachmentSource.kContextMenu) {
                   this.keepMenuOpenForMultiSelection();
                 }
-                this.addTabContextHandleCallback(
-                    {
-                      tabId: file.tabId,
-                      title: file.title,
-                      url: file.url,
-                      delayUpload: file.delayUpload,
-                      origin: file.origin,
-                    },
-                    /*replaceAutoActiveTabToken=*/ false);
+                this.addTabContextHandleCallback({
+                  tabId: file.tabId,
+                  title: file.title,
+                  url: file.url,
+                  delayUpload: file.delayUpload,
+                  origin: file.origin,
+                });
               } else if ('mimeType' in file) {
                 driveUploads.push(file);
               } else if (isBrowserFileUpload(file)) {
@@ -2185,18 +2171,16 @@ export const ComposeboxEmbedderMixin =
         }
 
         deleteFileContext(
-            uuidToDelete: UnguessableToken,
-            fromAutoSuggestedChip: boolean = false) {
+            uuidToDelete: UnguessableToken, _fromUserAction?: boolean) {
           this.attachedContext =
               new Map([...this.attachedContext.entries()].filter(
                   ([uuid, _]) => uuid !== uuidToDelete));
           this.getSearchboxHandler().deleteContext(
-              uuidToDelete, fromAutoSuggestedChip);
+              uuidToDelete, /*fromAutoSuggestedChip=*/ false);
         }
 
-        deleteFile(
-            uuidToDelete: UnguessableToken, fromUserAction?: boolean,
-            fromAutoSuggestedChip: boolean = false): ComposeboxFile|null {
+        deleteFile(uuidToDelete: UnguessableToken, fromUserAction?: boolean):
+            ComposeboxFile|null {
           const file =
               uuidToDelete ? this.attachedContext.get(uuidToDelete) : null;
 
@@ -2228,7 +2212,7 @@ export const ComposeboxEmbedderMixin =
             recordUserAction(userActionName);
           }
 
-          this.deleteFileContext(uuidToDelete, fromAutoSuggestedChip);
+          this.deleteFileContext(uuidToDelete, fromUserAction);
           this.focusInput();
           return file;
         }
@@ -2246,35 +2230,6 @@ export const ComposeboxEmbedderMixin =
           this.activeQueryId = -1;
           this.lastQueriedInput = '';
           this.getDropdownElement().unselect();
-        }
-
-        clearInputsForNewThread() {
-          this.clearInput();
-          this.getInputElement().resetHeight();
-          this.resetModes();
-          this.resetSmartComposeStats();
-
-          // Delete all manually added files/tabs, keeping the auto-suggested
-          // tab.
-          const fileMap = new Map(this.files);
-          for (const [uuid, file] of fileMap.entries()) {
-            if (!this.automaticActiveTab ||
-                file.uuid !== this.automaticActiveTab.uuid) {
-              this.deleteFile(uuid, /*fromUserAction=*/ false);
-            }
-          }
-
-          // Restored tabs are the tabs submitted in the previous thread. A new
-          // thread starts with no submitted context, so drop them regardless of
-          // `shouldResetRestoredTabs()`.
-          const hadRestoredTabs = this.aimThreadRestoredTabs.length > 0;
-          this.resetRestoredTabs();
-          if (hadRestoredTabs &&
-              this.tabSuggestionsState === TabSuggestionsState.LOADED) {
-            // Restored tabs are merged into (and deduped against) the tab
-            // suggestions, so recompute them without the stale entries.
-            this.refreshTabSuggestions(/*forceRefresh=*/ true);
-          }
         }
 
         clearAllInputs(
@@ -3642,20 +3597,16 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   dynamicAimFulfillmentEnabled: boolean;
   willFulfillInAim: boolean;
   updateComplete: Promise<boolean>;
-  pendingAutomaticActiveTabUrl: string;
-  pendingAutomaticActiveTabTitle: string;
-  automaticActiveTab: ComposeboxFile|null;
+  onSmartTabSharingDeactivated(): void;
   clearContextForSmartTabSharingActive(): void;
-  clearManualTabs(): void;
+  clearManualTabs(excludedUuid?: UnguessableToken): void;
 
   // Embedder-provided methods for DOM and Mojo access
   updateInputPlaceholder(): void;
-  // TODO(crbug.com/486705728): Remove fromAutoSuggestedChip usages.
-  deleteFile(
-      uuidToDelete: UnguessableToken, fromUserAction?: boolean,
-      fromAutoSuggestedChip?: boolean): ComposeboxFile|null;
-  deleteFileContext(
-      uuidToDelete: UnguessableToken, fromAutoSuggestedChip?: boolean): void;
+  deleteFile(uuidToDelete: UnguessableToken, fromUserAction?: boolean):
+      ComposeboxFile|null;
+  deleteFileContext(uuidToDelete: UnguessableToken, fromUserAction?: boolean):
+      void;
   closeMenu(): void;
   closeComposebox(afterSubmit?: boolean): void;
   submitQuery(e?: KeyboardEvent|MouseEvent): void;
@@ -3674,7 +3625,7 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   shouldHandleSuggestionFuseboxActions(): boolean;
   shouldWaitForDelayedTabContext(): boolean;
   addTabContextHandleCallback(
-      tabUpload: TabUpload, replaceAutoActiveTabToken?: boolean,
+      tabUpload: TabUpload,
       onBeforeUpdateFiles?: (attachment: ComposeboxFile) => void):
       Promise<ComposeboxFile|null>;
   getFilteredCarouselFiles(): ComposeboxFile[];
@@ -3762,7 +3713,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   focusInput(): void;
   hasContent(ignoreAutoTab?: boolean): boolean;
   clearInput(): void;
-  clearInputsForNewThread(): void;
   clearAllInputs(
       querySubmitted: boolean, shouldBlockAutoSuggestedTabs: boolean): void;
   handleProcessFilesError(error: ProcessFilesError): void;

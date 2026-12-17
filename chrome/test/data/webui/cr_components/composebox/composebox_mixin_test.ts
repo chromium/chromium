@@ -2446,30 +2446,6 @@ suite('ComposeboxMixinTest', () => {
       });
 
   test(
-      'clearInputsForNewThread resets restored tabs even with' +
-          ' contextManagementInComposeboxEnabled',
-      async () => {
-        element.contextManagementInComposeboxEnabled = true;
-        element.aimThreadRestoredTabs = [{
-          tabId: 1,
-          title: 'Restored Tab',
-          url: 'about:blank?1',
-          showInCurrentTabChip: false,
-          showInPreviousTabChip: false,
-          isLoading: false,
-          recentTab: false,
-          lastActive: {internalValue: 0n},
-        }];
-        element.hasCachedSubmittedTabsThisTurn = true;
-
-        element.clearInputsForNewThread();
-        await microtasksFinished();
-
-        assertEquals(0, element.aimThreadRestoredTabs.length);
-        assertFalse(element.hasCachedSubmittedTabsThisTurn);
-      });
-
-  test(
       'undeletableFiles preserves non-deletable files but' +
           ' after, submitCleanup clears tabs',
       async () => {
@@ -3088,24 +3064,15 @@ suite('ComposeboxMixinTest', () => {
       });
 
   test(
-      'observeSmartTabSharingActive preserves automaticActiveTab in' +
-          ' addedTabsIds when smartTabSharingVisible is true and active' +
-          ' becomes false',
+      'observeSmartTabSharingActive clears addedTabsIds when' +
+          ' smartTabSharingVisible is true and active becomes false',
       async () => {
         const dummyToken = {
           high: 1n,
           low: 1n,
         } as unknown as UnguessableToken;
-        const autoTab = {
-          uuid: dummyToken,
-          tabId: 10,
-          name: 'Auto Tab',
-          type: 'tab',
-          inputType: InputType.kBrowserTab,
-        } as unknown as ComposeboxFile;
 
         element.smartTabSharingVisible = true;
-        element.automaticActiveTab = autoTab;
         element.addedTabsIds = new Map([[10, dummyToken]]);
 
         searchboxCallbackRouterRemote.updateSmartTabSharingActive(false);
@@ -3113,9 +3080,50 @@ suite('ComposeboxMixinTest', () => {
         await microtasksFinished();
 
         assertFalse(element.smartTabSharingActive);
-        assertEquals(1, element.addedTabsIds.size);
-        assertTrue(element.addedTabsIds.has(10));
-        assertEquals(dummyToken, element.addedTabsIds.get(10));
+        assertEquals(0, element.addedTabsIds.size);
+      });
+
+  test(
+      'clearManualTabs deletes tabs except excludedUuid and keeps non-tab' +
+          ' files',
+      () => {
+        const manualTab = ComposeboxFile.createFromTab(
+            'manual-tab-uuid', 1, 'Manual Tab', 'https://example.com/1');
+        const excludedTab = ComposeboxFile.createFromTab(
+            'excluded-tab-uuid', 2, 'Excluded Tab', 'https://example.com/2');
+        const uploadedFile = ComposeboxFile.createFromFile(
+            'file-uuid', {name: 'doc.pdf', type: 'application/pdf'},
+            ContextUploadStatus.kUploadSuccessful);
+
+        element.attachedContext = new Map([
+          [manualTab.uuid, manualTab],
+          [excludedTab.uuid, excludedTab],
+          [uploadedFile.uuid, uploadedFile],
+        ]);
+        element.addedTabsIds = new Map([
+          [1, manualTab.uuid],
+          [2, excludedTab.uuid],
+        ]);
+        searchboxHandler.resetResolver('deleteContext');
+
+        element.clearManualTabs(excludedTab.uuid);
+
+        assertFalse(element.attachedContext.has(manualTab.uuid));
+        assertTrue(element.attachedContext.has(excludedTab.uuid));
+        assertTrue(element.attachedContext.has(uploadedFile.uuid));
+        assertFalse(element.addedTabsIds.has(1));
+        assertTrue(element.addedTabsIds.has(2));
+        assertEquals(1, searchboxHandler.getCallCount('deleteContext'));
+        assertDeepEquals(
+            [manualTab.uuid, false],
+            searchboxHandler.getArgs('deleteContext')[0]);
+
+        element.clearManualTabs();
+
+        assertFalse(element.attachedContext.has(excludedTab.uuid));
+        assertTrue(element.attachedContext.has(uploadedFile.uuid));
+        assertEquals(0, element.addedTabsIds.size);
+        assertEquals(2, searchboxHandler.getCallCount('deleteContext'));
       });
 
   test(
