@@ -83,7 +83,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   void HandleSurfaceConfigure(uint32_t serial) override;
   void OnCloseRequest() override;
   uint32_t DispatchEvent(const PlatformEvent& event) override;
-  void OnSequencePoint(int64_t seq) override;
   void OnFrameCommitted(int64_t seq) override;
   bool IsSurfaceConfigured() override;
   void AckConfigure(uint32_t serial) override;
@@ -135,9 +134,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   bool ShouldUpdateWindowShape() const override;
   bool CanSetDecorationInsets() const override;
   void OnDecorationInsetsChanged() override;
-  void SetOpaqueRegion(
-      std::optional<std::vector<gfx::Rect>> region_px) override;
-  void SetInputRegion(std::optional<std::vector<gfx::Rect>> region_px) override;
   bool IsClientControlledWindowMovementSupported() const override;
   std::optional<bool> GetCompositorEnforcedNativeFrame() const override;
   void SetGtkApplicationDBusProperties(
@@ -198,9 +194,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   }
 
   // WaylandWindow protected overrides:
-  // Calls UpdateWindowShape, set_input_region and set_opaque_region for this
-  // toplevel window.
-  void UpdateWindowMask() override;
   void OnStateRequestApplied(const PlatformWindowDelegate::State& old_state,
                              const PlatformWindowDelegate::State& new_state,
                              int64_t viz_seq,
@@ -397,8 +390,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   // compositor, which may differ.
   bool requested_native_frame_ = false;
 
-  std::optional<std::vector<gfx::Rect>> opaque_region_px_;
-  std::optional<std::vector<gfx::Rect>> input_region_px_;
 
   // Current modal status.
   bool system_modal_ = false;

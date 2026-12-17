@@ -353,12 +353,4 @@ bool WaylandBubble::IsSurfaceConfigured() {
          subsurface_;
 }
 
-void WaylandBubble::UpdateWindowMask() {
-  // Bubble window doesn't have a shape. Update the opaqueness.
-  auto region = IsOpaqueWindow() ? std::optional<std::vector<gfx::Rect>>(
-                                       {gfx::Rect(latched_state().size_px)})
-                                 : std::nullopt;
-  root_surface()->set_opaque_region(region);
-}
-
 }  // namespace ui

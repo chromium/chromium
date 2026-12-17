@@ -52,7 +52,6 @@ class WaylandBubble final : public WaylandWindow {
   bool OnInitialize(PlatformWindowInitProperties properties,
                     PlatformWindowDelegate::State* state) override;
   bool IsSurfaceConfigured() override;
-  void UpdateWindowMask() override;
 
   // Creates (if necessary) and shows a subsurface window in the parent.
   void AddToParentAsSubsurface();

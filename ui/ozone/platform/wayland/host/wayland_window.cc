@@ -884,6 +884,24 @@ bool WaylandWindow::ShouldUpdateWindowShape() const {
   return false;
 }
 
+void WaylandWindow::SetOpaqueRegion(
+    std::optional<std::vector<gfx::Rect>> region_px) {
+  if (!ShouldUpdateWindowShape()) {
+    return;
+  }
+  opaque_region_px_ = region_px;
+  root_surface()->set_opaque_region(region_px);
+}
+
+void WaylandWindow::SetInputRegion(
+    std::optional<std::vector<gfx::Rect>> region_px) {
+  if (!ShouldUpdateWindowShape()) {
+    return;
+  }
+  input_region_px_ = region_px;
+  root_surface()->set_input_region(region_px);
+}
+
 bool WaylandWindow::CanDispatchEvent(const PlatformEvent& event) {
   return CanAcceptEvent(*event);
 }
@@ -1418,6 +1436,34 @@ bool WaylandWindow::GetFallbackActivationState() const {
 
 void WaylandWindow::OnFrameCallbackOcclusionChanged() {}
 
+void WaylandWindow::OnSequencePoint(int64_t seq) {
+  if (!IsVisible()) {
+    return;
+  }
+
+  // `ProcessSequencePoint()` may call `OnStateUpdate()`, which may destroy
+  // `this`.
+  auto weak_this = AsWeakPtr();
+  ProcessSequencePoint(seq);
+  if (!weak_this) {
+    return;
+  }
+  MaybeApplyLatestStateRequest(/*force=*/false);
+}
+
+void WaylandWindow::UpdateWindowMask() {
+  std::vector<gfx::Rect> region{gfx::Rect({}, latched_state().size_px)};
+  root_surface()->set_opaque_region(
+      opaque_region_px_.has_value()
+          ? opaque_region_px_
+          : (IsOpaqueWindow() ? std::optional<std::vector<gfx::Rect>>(region)
+                              : std::nullopt));
+  if (ShouldUpdateWindowShape()) {
+    root_surface()->set_input_region(input_region_px_ ? input_region_px_
+                                                      : region);
+  }
+}
+
 WaylandBubble* WaylandWindow::AsWaylandBubble() {
   return nullptr;
 }
@@ -1800,7 +1846,7 @@ void WaylandWindow::RequestState(PlatformWindowDelegate::State state,
   // raise xdg_wm_base.invalid_surface_state).
   if (state.window_state == PlatformWindowState::kNormal) {
     const gfx::Rect adjusted_bounds_dip =
-        AdjustBoundsToConstraintsDIP(state.bounds_dip);
+        AdjustBoundsToConstraintsDIP(state.bounds_dip, state.ui_scale);
     if (adjusted_bounds_dip.size() != state.bounds_dip.size()) {
       state.geometry_size_dip = BoundsSizeToGeometrySizeDIP(
           adjusted_bounds_dip.size(), state.window_state, state.ui_scale);
@@ -1938,7 +1984,8 @@ gfx::Rect WaylandWindow::AdjustBoundsToConstraintsPx(
 }
 
 gfx::Rect WaylandWindow::AdjustBoundsToConstraintsDIP(
-    const gfx::Rect& bounds_dip) {
+    const gfx::Rect& bounds_dip,
+    float ui_scale) {
   gfx::Rect adjusted_bounds_dip = bounds_dip;
   if (const auto min_size_dip = delegate_->GetMinimumSizeForWindow()) {
     if (min_size_dip->width() > 0 &&

@@ -469,29 +469,6 @@ bool WaylandPopup::ObscuresSecuritySurface(const gfx::Rect& bounds_dip) const {
   return false;
 }
 
-void WaylandPopup::OnSequencePoint(int64_t seq) {
-  if (!xdg_popup()) {
-    return;
-  }
-
-  // `ProcessSequencePoint()` may call `OnStateUpdate()`, which may destroy
-  // `this`.
-  auto weak_this = AsWeakPtr();
-  ProcessSequencePoint(seq);
-  if (!weak_this) {
-    return;
-  }
-  MaybeApplyLatestStateRequest(/*force=*/false);
-}
-
-void WaylandPopup::UpdateWindowMask() {
-  // Popup doesn't have a shape. Update the opaqueness.
-  auto region = IsOpaqueWindow() ? std::optional<std::vector<gfx::Rect>>(
-                                       {gfx::Rect(latched_state().size_px)})
-                                 : std::nullopt;
-  root_surface()->set_opaque_region(region);
-}
-
 base::WeakPtr<WaylandWindow> WaylandPopup::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }

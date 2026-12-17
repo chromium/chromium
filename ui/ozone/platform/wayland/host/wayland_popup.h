@@ -29,7 +29,6 @@ class WaylandPopup final : public WaylandWindow {
   // Configure related:
   void HandleSurfaceConfigure(uint32_t serial) override;
   void HandlePopupConfigure(const gfx::Rect& geometry_dip) override;
-  void OnSequencePoint(int64_t seq) override;
   bool IsSurfaceConfigured() override;
   void AckConfigure(uint32_t serial) override;
 
@@ -40,7 +39,6 @@ class WaylandPopup final : public WaylandWindow {
   bool CanBeXdgPopupParent() const override;
   struct xdg_surface* GetXdgSurface() const override;
   void SetWindowGeometry(const PlatformWindowDelegate::State& state) override;
-  void UpdateWindowMask() override;
   base::WeakPtr<WaylandWindow> AsWeakPtr() override;
 
   // PlatformWindow

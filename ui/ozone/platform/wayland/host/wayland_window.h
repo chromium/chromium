@@ -277,6 +277,10 @@ class WaylandWindow : public PlatformWindow,
                       const gfx::ImageSkia& app_icon) override;
   void SizeConstraintsChanged() override;
   bool ShouldUpdateWindowShape() const override;
+  // Only apply if ShouldUpdateWindowShape().
+  void SetOpaqueRegion(
+      std::optional<std::vector<gfx::Rect>> region_px) override;
+  void SetInputRegion(std::optional<std::vector<gfx::Rect>> region_px) override;
 
   // PlatformEventDispatcher
   bool CanDispatchEvent(const PlatformEvent& event) override;
@@ -336,7 +340,7 @@ class WaylandWindow : public PlatformWindow,
   // Call when we get a new frame produced from viz with |seq| sequence ID.
   // This is used to determine which requests have been fulfilled,
   // and sends the appropriate acks back to the wayland server.
-  virtual void OnSequencePoint(int64_t seq) = 0;
+  virtual void OnSequencePoint(int64_t seq);
 
   // Called after `root_surface_` commits a frame for `seq`.
   virtual void OnFrameCommitted(int64_t seq);
@@ -489,8 +493,10 @@ class WaylandWindow : public PlatformWindow,
   // send a request to the compositor even if the screen coordinate is enabled.
   void UpdateBoundsInDIP(const gfx::Rect& bounds_dip);
 
-  // Updates mask for this window.
-  virtual void UpdateWindowMask() = 0;
+  // Updates mask for this window. Applies the regions from SetOpaqueRegion()
+  // and SetInputRegion(), or the whole window if unset; the input region only
+  // if ShouldUpdateWindowShape().
+  void UpdateWindowMask();
 
   // [Deprecated]
   // If the given |bounds_px| violates size constraints set for this window,
@@ -498,8 +504,10 @@ class WaylandWindow : public PlatformWindow,
   gfx::Rect AdjustBoundsToConstraintsPx(const gfx::Rect& bounds_px);
 
   // If the given |bounds_dip| violates size constraints set for this window,
-  // fixes them so they don't.
-  gfx::Rect AdjustBoundsToConstraintsDIP(const gfx::Rect& bounds_dip);
+  // fixes them so they don't. `ui_scale` is the UI scale of the state that
+  // `bounds_dip` belongs to.
+  virtual gfx::Rect AdjustBoundsToConstraintsDIP(const gfx::Rect& bounds_dip,
+                                                 float ui_scale);
 
   const gfx::Rect& restored_bounds_dip() const { return restored_bounds_dip_; }
 
@@ -781,6 +789,10 @@ class WaylandWindow : public PlatformWindow,
   // Set while HideChildWindows() runs; rejects bubble activation and lets
   // roots reject re-entrant hiding meanwhile.
   bool hiding_children_ = false;
+
+  // Set by SetOpaqueRegion() and SetInputRegion().
+  std::optional<std::vector<gfx::Rect>> opaque_region_px_;
+  std::optional<std::vector<gfx::Rect>> input_region_px_;
 
   // The bounds of the platform window before it went maximized or fullscreen in
   // dip.

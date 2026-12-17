@@ -665,18 +665,6 @@ void WaylandToplevelWindow::OnDecorationInsetsChanged() {
   RequestStateFromClient(state);
 }
 
-void WaylandToplevelWindow::SetOpaqueRegion(
-    std::optional<std::vector<gfx::Rect>> region_px) {
-  opaque_region_px_ = region_px;
-  root_surface()->set_opaque_region(region_px);
-}
-
-void WaylandToplevelWindow::SetInputRegion(
-    std::optional<std::vector<gfx::Rect>> region_px) {
-  input_region_px_ = region_px;
-  root_surface()->set_input_region(region_px);
-}
-
 void WaylandToplevelWindow::UpdateWindowScale(bool update_bounds) {
   auto old_scale = applied_state().window_scale;
   auto old_ui_scale = applied_state().ui_scale;
@@ -952,7 +940,7 @@ void WaylandToplevelWindow::HandleToplevelConfigureWithOrigin(
 
   if (ShouldSetBounds(window_state)) {
     const gfx::Rect adjusted_bounds_dip =
-        AdjustBoundsToConstraintsDIP(bounds_dip);
+        AdjustBoundsToConstraintsDIP(bounds_dip, applied_state().ui_scale);
     if (adjusted_bounds_dip.size() != bounds_dip.size()) {
       // Derived from the adjusted bounds in RequestState().
       pending_configure_state_.geometry_size_dip.reset();
@@ -1037,21 +1025,6 @@ uint32_t WaylandToplevelWindow::DispatchEvent(const PlatformEvent& event) {
     return POST_DISPATCH_STOP_PROPAGATION;
   }
   return WaylandWindow::DispatchEvent(event);
-}
-
-void WaylandToplevelWindow::OnSequencePoint(int64_t seq) {
-  if (!IsVisible()) {
-    return;
-  }
-
-  // `ProcessSequencePoint()` may call `OnStateUpdate()`, which may destroy
-  // `this`.
-  auto weak_this = AsWeakPtr();
-  ProcessSequencePoint(seq);
-  if (!weak_this) {
-    return;
-  }
-  MaybeApplyLatestStateRequest(/*force=*/false);
 }
 
 void WaylandToplevelWindow::OnFrameCommitted(int64_t seq) {
@@ -1692,17 +1665,6 @@ void WaylandToplevelWindow::OnDecorationModeChanged() {
   } else {
     xdg_toplevel_->SetDecoration(XdgToplevel::DecorationMode::kClientSide);
   }
-}
-
-void WaylandToplevelWindow::UpdateWindowMask() {
-  std::vector<gfx::Rect> region{gfx::Rect({}, latched_state().size_px)};
-  root_surface()->set_opaque_region(
-      opaque_region_px_.has_value()
-          ? opaque_region_px_
-          : (IsOpaqueWindow() ? std::optional<std::vector<gfx::Rect>>(region)
-                              : std::nullopt));
-  root_surface()->set_input_region(input_region_px_ ? input_region_px_
-                                                    : region);
 }
 
 void WaylandToplevelWindow::UpdateSessionStateIfNeeded() {
