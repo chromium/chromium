@@ -6,7 +6,6 @@
 
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
-#import "base/notreached.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/banner_promo/model/default_browser_banner_promo_app_agent.h"
@@ -60,7 +59,6 @@
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/legacy_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
@@ -155,18 +153,15 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
                                       ContextualPanelEntrypointCommands,
                                       FullscreenBrowserAgentObserving,
                                       LocationBarBadgeCommands,
+                                      MainToolbarMediatorDelegate,
                                       PageActionMenuEntryPointCommands,
                                       ReaderModeChipCommands,
-                                      LegacyToolbarMediatorDelegate,
                                       ToolbarButtonsMediatorDelegate,
                                       ToolbarCommands,
                                       ToolbarMediatorDelegate>
 
 /// Whether this coordinator has been started.
 @property(nonatomic, assign) BOOL started;
-
-/// Mediator observing WebStateList for toolbars.
-@property(nonatomic, strong) LegacyToolbarMediator* legacyToolbarMediator;
 
 @end
 
@@ -226,21 +221,13 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   Browser* browser = self.browser;
   _browserLayoutState = browser->GetBrowserLayoutState();
   [_browserLayoutState addObserver:self];
-  [browser->GetCommandDispatcher()
-      startDispatchingToTarget:self
-                   forProtocol:@protocol(FakeboxFocuser)];
-
-  WebStateList* webStateList = browser->GetWebStateList();
-  self.legacyToolbarMediator = [[LegacyToolbarMediator alloc]
-      initWithWebStateList:webStateList
-               isIncognito:browser->GetProfile()->IsOffTheRecord()];
-  self.legacyToolbarMediator.delegate = self;
 
   _mainToolbarMediator = [[MainToolbarMediator alloc]
          initWithPrefService:GetApplicationContext()->GetLocalState()
           browserLayoutState:_browserLayoutState
-                webStateList:webStateList
+                webStateList:browser->GetWebStateList()
       readerModeBrowserAgent:ReaderModeBrowserAgent::FromBrowser(browser)];
+  _mainToolbarMediator.delegate = self;
   [browser->GetCommandDispatcher()
       startDispatchingToTarget:self
                    forProtocol:@protocol(ReaderModeChipCommands)];
@@ -357,12 +344,8 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   _bottomTextOnlyLocationBarCoordinator = nil;
   _bottomToolbarViewController = nil;
 
-  [self.legacyToolbarMediator disconnect];
-  self.legacyToolbarMediator.omniboxConsumer = nil;
-  self.legacyToolbarMediator.delegate = nil;
-  self.legacyToolbarMediator = nil;
-
   [_mainToolbarMediator disconnect];
+  _mainToolbarMediator.delegate = nil;
   _mainToolbarMediator = nil;
 
   [_browserLayoutState removeObserver:self];
@@ -433,20 +416,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   _toolbarHeightDelegate = delegate;
   _topToolbarViewController.toolbarHeightDelegate = delegate;
   _bottomToolbarViewController.toolbarHeightDelegate = delegate;
-}
-
-#pragma mark Omnibox and LocationBar
-
-- (BOOL)isOmniboxFirstResponder {
-  NOTREACHED();
-}
-
-- (BOOL)showingOmniboxPopup {
-  NOTREACHED();
-}
-
-- (void)setBottomOmniboxOffsetForPopup:(CGFloat)bottomOffset {
-  [self.legacyToolbarMediator setBottomOmniboxOffsetForPopup:bottomOffset];
 }
 
 #pragma mark ToolbarHeightProviding
@@ -540,26 +509,11 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   return kToolbarHeight;
 }
 
-#pragma mark - FakeboxFocuser
-
-- (void)focusOmniboxFromFakebox:(BOOL)fromFakebox
-                            pinned:(BOOL)pinned
-    fakeboxButtonsSnapshotProvider:
-        (id<FakeboxButtonsSnapshotProvider>)provider {
-  NOTREACHED();
-}
-
 #pragma mark - NewTabPageControllerDelegate
 
 - (void)setScrollProgressForTabletOmnibox:(CGFloat)progress {
   [_topToolbarViewController setNTPScrollProgress:progress];
   [_bottomToolbarViewController setNTPScrollProgress:progress];
-}
-
-#pragma mark - OmniboxStateProvider
-
-- (BOOL)isOmniboxFocused {
-  NOTREACHED();
 }
 
 #pragma mark - PopupMenuUIUpdating
@@ -744,13 +698,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   } else {
     [_bottomLocationBarCoordinator focusOmniboxForVoiceOver];
   }
-}
-
-#pragma mark - LegacyToolbarMediatorDelegate
-
-- (void)transitionOmniboxToToolbarType:(ToolbarType)toolbarType {
-  // The toolbar position is driven by `MainToolbarMediator` through
-  // `BrowserLayoutState`.
 }
 
 #pragma mark - ToolbarMediatorDelegate

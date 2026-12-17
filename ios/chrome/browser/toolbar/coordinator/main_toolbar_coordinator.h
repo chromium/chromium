@@ -6,15 +6,11 @@
 #define IOS_CHROME_BROWSER_TOOLBAR_COORDINATOR_MAIN_TOOLBAR_COORDINATOR_H_
 
 #import "ios/chrome/browser/composebox/public/composebox_animation_base.h"
-#import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_state_provider.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_ui_updating.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/side_swipe_toolbar_snapshot_providing.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_coordinating.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_height_delegate.h"
-
-@protocol OmniboxPopupPresenterDelegate;
 
 /// Coordinator above primary and secondary toolbars. It does not have a
 /// view controller. This object is also an interface between multiple toolbars
@@ -22,8 +18,6 @@
 /// which one specifically send the call.
 @interface MainToolbarCoordinator
     : ChromeCoordinator <ComposeboxAnimationBase,
-                         FakeboxFocuser,
-                         OmniboxStateProvider,
                          PopupMenuUIUpdating,
                          SideSwipeToolbarSnapshotProviding,
                          ToolbarCoordinating>
@@ -31,14 +25,8 @@
 // Redefined as readwrite to be able to set it after the BVC is created.
 @property(weak, nonatomic, readwrite) UIViewController* baseViewController;
 
-/// Delegate for presenting the popup in `locationBarCoordinator`.
-@property(nonatomic, weak) id<OmniboxPopupPresenterDelegate>
-    popupPresenterDelegate;
 /// Delegate that handles the toolbars height.
 @property(nonatomic, weak) id<ToolbarHeightDelegate> toolbarHeightDelegate;
-/// Temporary storing the keyboard height here. Used when updating the bottom
-/// omnibox size while editing.
-@property(nonatomic, assign) CGFloat keyboardHeight;
 /// The vertical sidebar showing the toolbars' control buttons in the system
 /// vertical bar column (iPhone Duo folded), for the caller to host. Created
 /// when the coordinator starts on iPhone Duo, where it's part of the app for
@@ -70,16 +58,6 @@
 /// TODO(crbug.com/40842406): Remove this once toolbar coordinator owns focus
 /// orchestrator.
 - (void)updateToolbar;
-
-#pragma mark Omnibox and LocationBar
-
-/// Whether the omnibox is currently the first responder.
-- (BOOL)isOmniboxFirstResponder;
-/// Whether the omnibox popup is currently presented.
-- (BOOL)showingOmniboxPopup;
-/// Sets the offset to be applied in the bottom of the popup when using the
-/// bottom omnibox.
-- (void)setBottomOmniboxOffsetForPopup:(CGFloat)bottomOffset;
 
 #pragma mark ToolbarHeightProviding
 

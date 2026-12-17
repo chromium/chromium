@@ -5,27 +5,19 @@
 #ifndef IOS_CHROME_BROWSER_LOCATION_BAR_UI_BUNDLED_LOCATION_BAR_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_LOCATION_BAR_UI_BUNDLED_LOCATION_BAR_COORDINATOR_H_
 
-#import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_state_provider.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_commands.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 
 @protocol BrowserCoordinatorCommands;
-@protocol EditViewAnimatee;
-@protocol FakeboxButtonsSnapshotProvider;
-@protocol LocationBarAnimatee;
 @class LocationBarCoordinator;
 @protocol LocationBarContentSizeDelegate;
-@protocol OmniboxPopupPresenterDelegate;
 @protocol ReaderModeChipCommands;
 
 // Location bar coordinator.
 @interface LocationBarCoordinator
     : ChromeCoordinator <ContextualPanelEntrypointCommands,
-                         LocationBarBadgeCommands,
-                         OmniboxCommands,
-                         OmniboxStateProvider>
+                         LocationBarBadgeCommands>
 
 // View controller containing the omnibox.
 @property(nonatomic, strong, readonly)
@@ -44,9 +36,6 @@
 @property(nonatomic, weak) id<LocationBarContentSizeDelegate>
     contentSizeDelegate;
 
-@property(nonatomic, weak) id<OmniboxPopupPresenterDelegate>
-    popupPresenterDelegate;
-
 // Initializes this Coordinator with its `browser` and whether it is text-only.
 - (instancetype)initWithBrowser:(Browser*)browser
                        textOnly:(BOOL)textOnly NS_DESIGNATED_INITIALIZER;
@@ -56,31 +45,11 @@
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
 
-// Indicates if the omnibox currently displays a popup with suggestions.
-- (BOOL)showingOmniboxPopup;
-
-// Indicates when the omnibox is the first responder.
-- (BOOL)isOmniboxFirstResponder;
-
-// Returns the location bar animatee.
-- (id<LocationBarAnimatee>)locationBarAnimatee;
-
-// Returns the edit view animatee.
-- (id<EditViewAnimatee>)editViewAnimatee;
-
-// Target to forward omnibox-related scribble events to.
-- (UIResponder<UITextInput>*)omniboxScribbleForwardingTarget;
-
-// Sets an object to provide a snapshot of the fakebox buttons to be used during
-// focus and defocus transitions.
-- (void)setFakeboxButtonsSnapshotProvider:
-    (id<FakeboxButtonsSnapshotProvider>)provider;
+// Moves the focus of VoiceOver to the steady view.
+- (void)focusOmniboxForVoiceOver;
 
 // Sets whether Lens overlay is currently visible.
 - (void)setLensOverlayVisible:(BOOL)lensOverlayVisible;
-
-// Sets command dispatcher for page action menu entry point.
-- (void)setPageActionMenuEntryPointDispatcher;
 
 // Sets whether this location bar is active or not.
 - (void)setLocationBarActive:(BOOL)active;

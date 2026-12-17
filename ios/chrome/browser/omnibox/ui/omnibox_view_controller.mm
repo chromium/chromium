@@ -602,20 +602,8 @@ UITextRange* FlattenAutocompleteTextForCut(id<OmniboxTextInput> text_input,
   [self.textInput setDefaultPlaceholderText:[self currentPlaceholderText]];
 }
 
-#pragma mark - EditViewAnimatee
-
-- (void)setLeadingIconScale:(CGFloat)scale {
-  [self.view setLeadingImageScale:scale];
-}
-
 - (void)setClearButtonFaded:(BOOL)faded {
   _clearButton.alpha = faded ? 0 : 1;
-}
-
-#pragma mark - LocationBarOffsetProvider
-
-- (CGFloat)xOffsetForString:(NSString*)string {
-  return [self.textInput offsetForString:string];
 }
 
 #pragma mark - private

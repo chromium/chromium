@@ -59,7 +59,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/omnibox/ui",
     "//ios/chrome/browser/omnibox/ui:omnibox_internal",
     "//ios/chrome/browser/omnibox/ui/popup",
-    "//ios/chrome/browser/orchestrator/ui_bundled",
     "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/search_engines/model",
     "//ios/chrome/browser/search_engines/model:search_engines_util",

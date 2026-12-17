@@ -20,9 +20,12 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
 #import "ios/chrome/browser/shared/model/utils/observable_boolean.h"
+#import "ios/chrome/browser/shared/model/web_state_list/active_web_state_observation_forwarder.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_observer_bridge.h"
 
 namespace layout_state {
 class MainToolbarMediatorPassKeyFactory {
@@ -82,6 +85,7 @@ inline LayoutStateToolbarPassKey PassKey() {
 
 @interface MainToolbarMediator () <BooleanObserver,
                                    BrowserLayoutStateObserver,
+                                   CRWWebStateObserver,
                                    FindTabHelperObserving,
                                    ReaderModeBrowserAgentObserving,
                                    WebStateListObserving>
@@ -92,6 +96,10 @@ inline LayoutStateToolbarPassKey PassKey() {
   __weak BrowserLayoutState* _browserLayoutState;
   // The browser's `WebStateList`, non-null until `-disconnect`.
   raw_ptr<WebStateList> _webStateList;
+  // Bridge and forwarder for events of the active `WebState`.
+  std::unique_ptr<web::WebStateObserverBridge> _webStateObserverBridge;
+  std::unique_ptr<ActiveWebStateObservationForwarder>
+      _activeWebStateObservationForwarder;
   // Bridge and scoped observation for active tab changes in `_webStateList`.
   std::unique_ptr<WebStateListObserverBridge> _webStateListObserver;
   std::unique_ptr<base::ScopedObservation<WebStateList, WebStateListObserver>>
@@ -137,6 +145,12 @@ inline LayoutStateToolbarPassKey PassKey() {
         _webStateListObserver.get());
     _webStateListObservation->Observe(_webStateList);
 
+    _webStateObserverBridge =
+        std::make_unique<web::WebStateObserverBridge>(self);
+    _activeWebStateObservationForwarder =
+        std::make_unique<ActiveWebStateObservationForwarder>(
+            _webStateList, _webStateObserverBridge.get());
+
     _findTabHelperObserver =
         std::make_unique<FindTabHelperObserverBridge>(self);
     _findTabHelperObservation = std::make_unique<
@@ -161,6 +175,8 @@ inline LayoutStateToolbarPassKey PassKey() {
 }
 
 - (void)disconnect {
+  _activeWebStateObservationForwarder.reset();
+  _webStateObserverBridge.reset();
   _readerModeObservation.reset();
   _readerModeObserver.reset();
   _findTabHelperObservation.reset();
@@ -189,11 +205,34 @@ inline LayoutStateToolbarPassKey PassKey() {
   [self updateToolbarPosition];
 }
 
+#pragma mark - CRWWebStateObserver
+
+- (void)webStateWasShown:(web::WebState*)webState {
+  [self.delegate updateToolbar];
+}
+
+- (void)webState:(web::WebState*)webState
+    didStartNavigation:(web::NavigationContext*)navigation {
+  [self.delegate updateToolbar];
+}
+
+- (void)webState:(web::WebState*)webState
+    didFinishNavigation:(web::NavigationContext*)navigation {
+  [self.delegate updateToolbar];
+}
+
+- (void)webState:(web::WebState*)webState didLoadPageWithSuccess:(BOOL)success {
+  [self.delegate updateToolbar];
+}
+
 #pragma mark - WebStateListObserving
 
 - (void)didChangeWebStateList:(WebStateList*)webStateList
                        change:(const WebStateListChange&)change
                        status:(const WebStateListStatus&)status {
+  if (status.active_web_state_change() && status.new_active_web_state) {
+    [self.delegate updateToolbar];
+  }
   if (webStateList->IsBatchInProgress()) {
     return;
   }

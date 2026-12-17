@@ -62,7 +62,6 @@
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/legacy_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
@@ -90,8 +89,6 @@
 // order to invoke delegate methods in tests.
 @interface MainToolbarCoordinator (Testing) <ToolbarButtonsMediatorDelegate,
                                              ToolbarMediatorDelegate>
-@property(nonatomic, strong, readonly)
-    LegacyToolbarMediator* legacyToolbarMediator;
 @end
 
 // Window subclass that returns configurable `safeAreaInsets` for testing.
@@ -440,16 +437,6 @@ TEST_F(MainToolbarCoordinatorTest, TestLayoutStateToolbarPositionObservation) {
 
   coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
   [coordinator_ start];
-  UIWindow* window = [[UIWindow alloc]
-      initWithWindowScene:chrome_test_util::GetAnyWindowScene()];
-  window.rootViewController = coordinator_.primaryToolbarViewController;
-  UITraitCollection* compact_regular_traits = [window.traitCollection
-      traitCollectionByModifyingTraits:^(id<UIMutableTraits> traits) {
-        traits.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
-        traits.verticalSizeClass = UIUserInterfaceSizeClassRegular;
-      }];
-  [coordinator_.legacyToolbarMediator
-      toolbarTraitCollectionChangedTo:compact_regular_traits];
   EXPECT_FALSE(observer.positionChangedCalled);
   EXPECT_EQ(browserLayoutState.toolbarPosition, ToolbarPosition::kTop);
 

@@ -23,7 +23,6 @@
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_constants.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_toolbar_consumer.h"
 #import "ios/chrome/browser/omnibox/coordinator/omnibox_coordinator.h"
-#import "ios/chrome/browser/orchestrator/ui_bundled/edit_view_animatee.h"
 #import "ios/chrome/browser/search_engines/model/search_engine_observer_bridge.h"
 #import "ios/chrome/browser/search_engines/model/search_engines_util.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -193,14 +192,14 @@ typedef NS_ENUM(NSUInteger, LensOverlayFilterState) {
   [self.metricsRecorder recordResultsPageOmniboxFocus];
   [self.omniboxCoordinator focusOmnibox];
   [self.toolbarConsumer setOmniboxFocused:YES];
-  [self.omniboxCoordinator.animatee setClearButtonFaded:NO];
+  [self.omniboxCoordinator setClearButtonFaded:NO];
   [self.bottomSheetCommands requestMaximizeBottomSheet];
 }
 
 - (void)defocusOmnibox {
   [self.omniboxCoordinator endEditing];
   [self.toolbarConsumer setOmniboxFocused:NO];
-  [self.omniboxCoordinator.animatee setClearButtonFaded:YES];
+  [self.omniboxCoordinator setClearButtonFaded:YES];
 }
 
 - (void)goBack {

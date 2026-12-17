@@ -195,7 +195,6 @@ allow_circular_includes_from_untriaged = [
   "//ios/chrome/browser/shared/coordinator/scene:scene",
   "//ios/chrome/browser/sync/model:model",
   "//ios/chrome/browser/tab_switcher/ui_bundled:utils",
-  "//ios/chrome/browser/toolbar/legacy/ui_bundled:coordinator",
   "//ios/chrome/browser/translate/model:model",
   "//ios/chrome/browser/variations/model:store",
   "//ios/web/public/test:test",

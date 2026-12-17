@@ -9,7 +9,6 @@
 
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_consumer.h"
 #import "ios/chrome/browser/content_suggestions/ui/user_account_image_update_delegate.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/fakebox_buttons_snapshot_provider.h"
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_consumer.h"
@@ -25,7 +24,6 @@
 // View controller shell for the New Tab Page Redesign.
 @interface NewTabPageRedesignViewController
     : UIViewController <ContentSuggestionsConsumer,
-                        FakeboxButtonsSnapshotProvider,
                         NewTabPageConsumer,
                         NewTabPageHeaderConsumer,
                         SearchEngineLogoConsumer,

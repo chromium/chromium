@@ -1066,7 +1066,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   }
 
   _toolbarCoordinator.baseViewController = viewController;
-  _toolbarCoordinator.popupPresenterDelegate = viewController;
   _toolbarCoordinator.toolbarHeightDelegate = viewController;
   [_toolbarCoordinator start];
 

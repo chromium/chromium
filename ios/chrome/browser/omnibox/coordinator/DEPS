@@ -14,7 +14,6 @@ include_rules = [
   "+ios/chrome/browser/net/model",
   "+ios/chrome/browser/ntp/model",
   "+ios/chrome/browser/ntp/shared/metrics/home_metrics.h",
-  "+ios/chrome/browser/orchestrator/ui_bundled",
   "+ios/chrome/browser/policy/model/policy_util.h",
   "+ios/chrome/browser/prerender/model",
   "+ios/chrome/browser/search_engines/model",

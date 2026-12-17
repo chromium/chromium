@@ -1521,12 +1521,6 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   }
 }
 
-#pragma mark - FakeboxButtonsSnapshotProvider
-
-- (UIView*)fakeboxButtonsSnapshot {
-  return [_buttonStack snapshotViewAfterScreenUpdates:NO];
-}
-
 #pragma mark - Private Fakebox Helpers
 
 - (BOOL)shouldShowPlusButton {

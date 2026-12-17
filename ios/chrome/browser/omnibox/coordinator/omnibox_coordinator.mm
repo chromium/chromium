@@ -341,10 +341,6 @@
   return self.viewController;
 }
 
-- (id<LocationBarOffsetProvider>)offsetProvider {
-  return self.viewController;
-}
-
 - (void)clearSuggestionsWithRestartAutocomplete:(BOOL)restartAutocomplete {
   [_omniboxTextController removePreEditText];
   if (restartAutocomplete) {
@@ -359,12 +355,8 @@
   [self.popupCoordinator toggleOmniboxDebuggerView];
 }
 
-- (id<EditViewAnimatee>)animatee {
-  return self.viewController;
-}
-
-- (id<ToolbarOmniboxConsumer>)toolbarOmniboxConsumer {
-  return self.popupCoordinator.toolbarOmniboxConsumer;
+- (void)setClearButtonFaded:(BOOL)faded {
+  [self.viewController setClearButtonFaded:faded];
 }
 
 - (UIView<TextFieldViewContaining>*)editView {

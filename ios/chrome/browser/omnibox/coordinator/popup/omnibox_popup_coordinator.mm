@@ -40,7 +40,6 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/quick_delete_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -189,10 +188,6 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   self.mediator = nil;
   self.autocompleteController = nullptr;
   _omniboxImageFetcher = nil;
-}
-
-- (id<ToolbarOmniboxConsumer>)toolbarOmniboxConsumer {
-  return self.mediator.presenter;
 }
 
 - (void)toggleOmniboxDebuggerView {

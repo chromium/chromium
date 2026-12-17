@@ -156,14 +156,14 @@ class LensOverlayMediatorTest : public PlatformTest {
   void ExpectOmniboxFocus() {
     OCMExpect([mock_omnibox_coordinator_ focusOmnibox]);
     OCMExpect([mock_toolbar_consumer_ setOmniboxFocused:YES]);
-    OCMExpect([mock_omnibox_coordinator_ animatee]);
+    OCMExpect([mock_omnibox_coordinator_ setClearButtonFaded:NO]);
   }
 
   /// Expects an omnibox defocus event.
   void ExpectOmniboxDefocus() {
     OCMExpect([mock_omnibox_coordinator_ endEditing]);
     OCMExpect([mock_toolbar_consumer_ setOmniboxFocused:NO]);
-    OCMExpect([mock_omnibox_coordinator_ animatee]);
+    OCMExpect([mock_omnibox_coordinator_ setClearButtonFaded:YES]);
   }
 
   /// Simulates omniboxDidAcceptText and returns the generated result.

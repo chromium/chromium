@@ -10,8 +10,6 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_consumer.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.h"
-#import "ios/chrome/browser/orchestrator/ui_bundled/edit_view_animatee.h"
-#import "ios/chrome/browser/orchestrator/ui_bundled/location_bar_offset_provider.h"
 
 @protocol OmniboxMutator;
 @protocol OmniboxKeyboardDelegate;
@@ -19,9 +17,7 @@
 @protocol TextFieldViewContaining;
 @class OmniboxMetricsRecorder;
 
-@interface OmniboxViewController : UIViewController <EditViewAnimatee,
-                                                     LocationBarOffsetProvider,
-                                                     OmniboxConsumer>
+@interface OmniboxViewController : UIViewController <OmniboxConsumer>
 
 /// Mutator of the omnibox.
 @property(nonatomic, weak) id<OmniboxMutator> mutator;
@@ -60,6 +56,9 @@
                          bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
+
+// Fades or unfades the clear button.
+- (void)setClearButtonFaded:(BOOL)faded;
 
 @end
 

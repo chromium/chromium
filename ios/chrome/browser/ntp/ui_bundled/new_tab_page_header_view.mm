@@ -1084,10 +1084,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   }
 }
 
-- (UIView*)fakeboxButtonsSnapshot {
-  return [_buttonStack snapshotViewAfterScreenUpdates:NO];
-}
-
 - (BOOL)shouldShowPlusButton {
   return IsPlusButtonInFakeboxEnabled() && _isAIMAllowed && _fuseboxEligible;
 }

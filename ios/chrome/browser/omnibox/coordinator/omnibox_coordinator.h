@@ -11,12 +11,9 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 class OmniboxClientIOS;
-@protocol EditViewAnimatee;
 @class OmniboxPopupCoordinator;
-@protocol LocationBarOffsetProvider;
 @protocol OmniboxPopupPresenterDelegate;
 @protocol TextFieldViewContaining;
-@protocol ToolbarOmniboxConsumer;
 @protocol OmniboxFocusDelegate;
 
 /// The coordinator for the omnibox.
@@ -36,8 +33,6 @@ class OmniboxClientIOS;
 /// Created and started at `start` and stopped & destroyed at `stop`.
 @property(nonatomic, strong, readonly)
     OmniboxPopupCoordinator* popupCoordinator;
-/// Returns the animatee for the omnibox focus orchestrator.
-@property(nonatomic, strong, readonly) id<EditViewAnimatee> animatee;
 
 /// Positioner for the popup. Has to be configured before calling `start`.
 @property(nonatomic, weak) id<OmniboxPopupPresenterDelegate> presenterDelegate;
@@ -56,9 +51,6 @@ class OmniboxClientIOS;
 /// The view controller managed by this coordinator. The parent of this
 /// coordinator is expected to add it to the responder chain.
 - (UIViewController*)managedViewController;
-
-/// Offset provider for location bar animations.
-- (id<LocationBarOffsetProvider>)offsetProvider;
 
 /// Starts this coordinator. When it starts, it expects to have `textField` and
 /// `locationBar`.
@@ -89,8 +81,8 @@ class OmniboxClientIOS;
 /// thumbnail.
 - (void)setThumbnailImage:(UIImage*)image;
 
-/// Returns the toolbar omnibox consumer.
-- (id<ToolbarOmniboxConsumer>)toolbarOmniboxConsumer;
+/// Fades or unfades the clear button in the omnibox.
+- (void)setClearButtonFaded:(BOOL)faded;
 
 // Clears the omnibox suggestions and optionally restarts autocomplete.
 - (void)clearSuggestionsWithRestartAutocomplete:(BOOL)restartAutocomplete;

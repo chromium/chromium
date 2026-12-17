@@ -51,7 +51,6 @@ source_set("commands") {
     "new_tab_page_commands.h",
     "non_modal_signin_promo_commands.h",
     "notifications_opt_in_commands.h",
-    "omnibox_commands.h",
     "open_lens_input_selection_command.h",
     "open_lens_input_selection_command.mm",
     "open_new_tab_command.h",

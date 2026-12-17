@@ -118,10 +118,8 @@ id<GREYMatcher> ToolbarForwardButton() {
 
 // Returns a matcher for the share button in the toolbar.
 id<GREYMatcher> ToolbarShareButton() {
-  return grey_allOf(
-      grey_anyOf(grey_accessibilityID(kLegacyToolbarShareButtonIdentifier),
-                 grey_accessibilityID(kToolbarShareButtonIdentifier), nil),
-      grey_sufficientlyVisible(), nil);
+  return grey_allOf(grey_accessibilityID(kToolbarShareButtonIdentifier),
+                    grey_sufficientlyVisible(), nil);
 }
 
 // Returns a matcher for the tab grid button.

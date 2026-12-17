@@ -22,7 +22,6 @@ source_set("ui_bundled") {
     ":badges",
     ":constants",
     ":content_size_delegate",
-    ":fakebox_buttons_snapshot",
     ":location_bar_model_delegate",
     ":metrics",
     ":utils",
@@ -71,7 +70,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/menu/ui_bundled",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
-    "//ios/chrome/browser/omnibox/model/omnibox_focus",
     "//ios/chrome/browser/omnibox/model/placeholder_service",
     "//ios/chrome/browser/omnibox/public",
     "//ios/chrome/browser/omnibox/ui:model_interface",
@@ -80,7 +78,6 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/omnibox/ui:omnibox_util",
     "//ios/chrome/browser/omnibox/ui/keyboard_assist",
     "//ios/chrome/browser/omnibox/ui/popup",
-    "//ios/chrome/browser/orchestrator/ui_bundled",
     "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/overlays/model/public/web_content_area",
     "//ios/chrome/browser/reader_mode/coordinator:chip",
@@ -233,10 +230,6 @@ source_set("constants") {
     "Foundation.framework",
     "CoreGraphics.framework",
   ]
-}
-
-source_set("fakebox_buttons_snapshot") {
-  sources = [ "fakebox_buttons_snapshot_provider.h" ]
 }
 
 source_set("unit_tests") {

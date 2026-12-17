@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_entrypoint_view.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/badges_container_view.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/fakebox_buttons_snapshot_provider.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/highlight_utils.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_content_size_delegate.h"
@@ -41,8 +40,6 @@
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
-#import "ios/chrome/browser/omnibox/ui/text_field_view_containing.h"
-#import "ios/chrome/browser/orchestrator/ui_bundled/location_bar_offset_provider.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
@@ -93,10 +90,6 @@ const CGFloat kGeminiLiveIconToLabelSpacing = 8.0;
 // The size of the symbol image.
 const CGFloat kSymbolImagePointSize = 18.;
 
-// Identifier for the omnibox embedded in this location bar as a scribble
-// element.
-const NSString* kScribbleOmniboxElementId = @"omnibox";
-
 // The padding to be added to the bottom of the system share icon to balance
 // the white space on top.
 const CGFloat kShareIconBalancingHeightPadding = 1;
@@ -124,14 +117,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 @end
 
 @interface LocationBarViewController () <LocationBarContentSizeDelegate,
-                                         UIContextMenuInteractionDelegate,
-                                         UIIndirectScribbleInteractionDelegate>
-// The injected edit view.
-@property(nonatomic, strong) UIView<TextFieldViewContaining>* editView;
-
-// The injected text field.
-@property(nonatomic, weak) UIView* textField;
-
+                                         UIContextMenuInteractionDelegate>
 // The injected badge view.
 @property(nonatomic, strong) UIView* badgeView;
 
@@ -189,10 +175,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   BOOL _isNTP;
   BOOL _active;
   BOOL _textOnly;
-  // Stores a snapshot of the fakebox buttons that is overlaid on the Location
-  // Bar and anchored to the trailing edge during focus transitions (when it is
-  // faded out) and defocus transitions (when it is faded in).
-  UIView* _fakeboxButtonsSnapshot;
 
   // The AIM plus button.
   ExtendedTouchTargetButton* _plusButton;
@@ -242,12 +224,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   return [self initWithTextOnly:NO];
 }
 
-- (void)setEditView:(UIView<TextFieldViewContaining>*)editView {
-  DCHECK(!self.editView);
-  _editView = editView;
-  _textField = editView.textFieldView;
-}
-
 - (void)setBadgeView:(UIView*)badgeView {
   DCHECK(!self.badgeView);
   _badgeView = badgeView;
@@ -280,11 +256,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   if (self.isViewLoaded) {
     [self updatePlaceholderView];
   }
-}
-
-- (void)switchToEditing:(BOOL)editing {
-  self.editView.hidden = !editing;
-  self.locationBarSteadyView.hidden = editing;
 }
 
 - (id<PageActionMenuEntryPointCommands>)pageActionMenuEntryPointHandler {
@@ -427,10 +398,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   [_locationBarSteadyView
       addInteraction:[[UIContextMenuInteraction alloc] initWithDelegate:self]];
 
-  UIIndirectScribbleInteraction* scribbleInteraction =
-      [[UIIndirectScribbleInteraction alloc] initWithDelegate:self];
-  [_locationBarSteadyView addInteraction:scribbleInteraction];
-
   [self.view addSubview:self.locationBarSteadyView];
   self.locationBarSteadyView.translatesAutoresizingMaskIntoConstraints = NO;
   AddSameConstraints(self.locationBarSteadyView, self.view);
@@ -488,7 +455,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
   [self updatePlaceholderView];
   [self updateTrailingButtonState];
-  [self switchToEditing:NO];
 
   [self
       registerForTraitChanges:
@@ -641,160 +607,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 - (void)focusSteadyViewForVoiceOver {
   UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,
                                   self.locationBarSteadyView);
-}
-
-#pragma mark - LocationBarAnimatee
-
-- (void)offsetTextFieldToMatchSteadyView {
-  CGAffineTransform offsetTransform =
-      CGAffineTransformMakeTranslation([self targetOffset], 0);
-  self.textField.transform = offsetTransform;
-}
-
-- (void)resetTextFieldOffsetAndOffsetSteadyViewToMatch {
-  self.locationBarSteadyView.transform =
-      CGAffineTransformMakeTranslation(-self.textField.transform.tx, 0);
-  self.textField.transform = CGAffineTransformIdentity;
-}
-
-- (void)offsetSteadyViewToMatchTextField {
-  CGAffineTransform offsetTransform =
-      CGAffineTransformMakeTranslation(-[self targetOffset], 0);
-  self.locationBarSteadyView.transform = offsetTransform;
-}
-
-- (void)resetSteadyViewOffsetAndOffsetTextFieldToMatch {
-  self.textField.transform = CGAffineTransformMakeTranslation(
-      -self.locationBarSteadyView.transform.tx, 0);
-  self.locationBarSteadyView.transform = CGAffineTransformIdentity;
-}
-
-- (void)setSteadyViewFaded:(BOOL)hidden {
-  self.locationBarSteadyView.alpha = hidden ? 0 : 1;
-}
-
-- (void)hideSteadyViewBadgeAndEntrypointViews {
-  self.locationBarSteadyView.badgesContainerView.hidden = YES;
-}
-
-- (void)showSteadyViewBadgeAndEntrypointViews {
-  self.locationBarSteadyView.badgesContainerView.hidden = NO;
-}
-
-- (void)setEditViewFaded:(BOOL)hidden {
-  self.editView.alpha = hidden ? 0 : 1;
-}
-
-- (void)setEditViewHidden:(BOOL)hidden {
-  self.editView.hidden = hidden;
-}
-- (void)setSteadyViewHidden:(BOOL)hidden {
-  self.locationBarSteadyView.hidden = hidden;
-}
-
-- (void)resetTransforms {
-  // Focus/defocus animations only affect translations and not scale. So reset
-  // translation and keep the scale.
-  self.textField.transform = CGAffineTransformMake(
-      self.textField.transform.a, self.textField.transform.b,
-      self.textField.transform.c, self.textField.transform.d, 0, 0);
-  self.locationBarSteadyView.transform =
-      CGAffineTransformMake(self.locationBarSteadyView.transform.a,
-                            self.locationBarSteadyView.transform.b,
-                            self.locationBarSteadyView.transform.c,
-                            self.locationBarSteadyView.transform.d, 0, 0);
-}
-
-- (void)addFakeboxButtonsSnapshot {
-  _fakeboxButtonsSnapshot =
-      [self.fakeboxButtonsSnapshotProvider fakeboxButtonsSnapshot];
-  if (!_fakeboxButtonsSnapshot) {
-    return;
-  }
-
-  _fakeboxButtonsSnapshot.translatesAutoresizingMaskIntoConstraints = NO;
-  _fakeboxButtonsSnapshot.alpha = 0;
-  [self.view addSubview:_fakeboxButtonsSnapshot];
-  CGSize size = _fakeboxButtonsSnapshot.frame.size;
-  [NSLayoutConstraint activateConstraints:@[
-    [_fakeboxButtonsSnapshot.widthAnchor constraintEqualToConstant:size.width],
-    [_fakeboxButtonsSnapshot.heightAnchor
-        constraintEqualToConstant:size.height],
-    [_fakeboxButtonsSnapshot.centerYAnchor
-        constraintEqualToAnchor:self.view.centerYAnchor],
-    [_fakeboxButtonsSnapshot.trailingAnchor
-        constraintEqualToAnchor:self.view.trailingAnchor],
-  ]];
-  [self.view layoutIfNeeded];
-}
-
-- (void)setFakeboxButtonsSnapshotFaded:(BOOL)faded {
-  _fakeboxButtonsSnapshot.alpha = faded ? 0 : 1;
-}
-
-- (void)clearFakeboxButtonsSnapshot {
-  [_fakeboxButtonsSnapshot removeFromSuperview];
-  _fakeboxButtonsSnapshot = nil;
-}
-
-#pragma mark animation helpers
-
-// Computes the target offset for the focus/defocus animation that allows to
-// visually match the position of edit and steady views.
-- (CGFloat)targetOffset {
-  CGFloat offset =
-      _isNTP
-          ? kOmniboxEditOffset
-          : [self.offsetProvider
-                xOffsetForString:self.locationBarSteadyView.locationLabel.text];
-
-  CGRect labelRect = [self.view
-      convertRect:self.locationBarSteadyView.locationLabel.frame
-         fromView:self.locationBarSteadyView.locationLabel.superview];
-  CGRect textFieldRect = self.editView.frame;
-
-  CGFloat targetOffset = labelRect.origin.x - textFieldRect.origin.x - offset;
-  return targetOffset;
-}
-
-#pragma mark - UIIndirectScribbleInteractionDelegate
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-              requestElementsInRect:(CGRect)rect
-                         completion:
-                             (void (^)(NSArray<UIScribbleElementIdentifier>*
-                                           elements))completion {
-  completion(@[ kScribbleOmniboxElementId ]);
-}
-
-- (BOOL)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-                   isElementFocused:
-                       (UIScribbleElementIdentifier)elementIdentifier {
-  DCHECK(elementIdentifier == kScribbleOmniboxElementId);
-  return self.delegate.omniboxScribbleForwardingTarget.isFirstResponder;
-}
-
-- (CGRect)
-    indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-                frameForElement:(UIScribbleElementIdentifier)elementIdentifier {
-  DCHECK(elementIdentifier == kScribbleOmniboxElementId);
-
-  // Imitate the entire location bar being scribblable.
-  return self.view.bounds;
-}
-
-- (void)indirectScribbleInteraction:(UIIndirectScribbleInteraction*)interaction
-               focusElementIfNeeded:
-                   (UIScribbleElementIdentifier)elementIdentifier
-                     referencePoint:(CGPoint)focusReferencePoint
-                         completion:
-                             (void (^)(UIResponder<UITextInput>* focusedInput))
-                                 completion {
-  if (!self.delegate.omniboxScribbleForwardingTarget.isFirstResponder) {
-    [self.delegate locationBarRequestScribbleTargetFocus];
-  }
-
-  completion(self.delegate.omniboxScribbleForwardingTarget);
 }
 
 #pragma mark - private

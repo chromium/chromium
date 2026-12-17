@@ -9,15 +9,12 @@
 
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_consumer.h"
-#import "ios/chrome/browser/orchestrator/ui_bundled/location_bar_animatee.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 
 @protocol ActivityServiceCommands;
 @protocol BadgeViewVisibilityDelegate;
 @protocol BrowserCoordinatorCommands;
 @protocol ContextualPanelEntrypointVisibilityDelegate;
-@protocol FakeboxButtonsSnapshotProvider;
 @protocol GeminiCommands;
 @protocol HelpCommands;
 @protocol IncognitoBadgeViewVisibilityDelegate;
@@ -26,14 +23,12 @@
 @protocol LensOverlayCommands;
 @protocol LocationBarContentSizeDelegate;
 @protocol LocationBarMutator;
-@protocol LocationBarOffsetProvider;
 @class LocationBarViewController;
 @protocol PageActionMenuCommands;
 @protocol PageActionMenuEntryPointCommands;
 class PrefService;
 @protocol ReaderModeChipVisibilityDelegate;
 @protocol SceneCommands;
-@protocol TextFieldViewContaining;
 @protocol VoiceSearchCommands;
 namespace feature_engagement {
 class Tracker;
@@ -43,12 +38,6 @@ class Tracker;
 
 // Notifies the delegate about a tap on the steady-state location bar.
 - (void)locationBarSteadyViewTapped;
-
-// Returns the target that location bar scribble events should be forwarded to.
-- (UIResponder<UITextInput>*)omniboxScribbleForwardingTarget;
-
-// Request the scribble target to be focused.
-- (void)locationBarRequestScribbleTargetFocus;
 
 // Notifies the delegate about a tap on the share button to record metrics.
 - (void)recordShareButtonPressed;
@@ -102,7 +91,6 @@ enum class CustomLeadingViewType;
 @interface LocationBarViewController
     : UIViewController <ContextMenuTransitionStateProviding,
                         FullscreenUIElement,
-                        LocationBarAnimatee,
                         LocationBarConsumer>
 
 @property(nonatomic, assign) BOOL incognito;
@@ -117,7 +105,6 @@ enum class CustomLeadingViewType;
                               BrowserCoordinatorCommands,
                               LensCommands,
                               LensOverlayCommands,
-                              OmniboxCommands,
                               SceneCommands,
                               VoiceSearchCommands>
     dispatcher;
@@ -131,9 +118,6 @@ enum class CustomLeadingViewType;
 
 // Mutator for this location bar view controller.
 @property(nonatomic, weak) id<LocationBarMutator> mutator;
-
-// The offset provider for the edit/steady transition animation.
-@property(nonatomic, weak) id<LocationBarOffsetProvider> offsetProvider;
 
 // The layout guide center to use to refer to the first suggestion label.
 @property(nonatomic, strong) LayoutGuideCenter* layoutGuideCenter;
@@ -163,11 +147,6 @@ enum class CustomLeadingViewType;
 @property(nonatomic, weak, readonly) id<PageActionMenuEntryPointCommands>
     pageActionMenuEntryPointHandler;
 
-// An object to provide a snapshot of the fakebox buttons to be used during
-// focus and defocus transitions.
-@property(nonatomic, weak) id<FakeboxButtonsSnapshotProvider>
-    fakeboxButtonsSnapshotProvider;
-
 // Whether Lens overlay is currently visible.
 @property(nonatomic, assign) BOOL lensOverlayVisible;
 
@@ -189,10 +168,6 @@ enum class CustomLeadingViewType;
 - (instancetype)initWithNibName:(NSString*)nibNameOrNil
                          bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
 
-// Sets the edit view to use in the editing state. This must be set before the
-// view of this view controller is initialized. This must only be called once.
-- (void)setEditView:(UIView<TextFieldViewContaining>*)editView;
-
 // Sets the badge view to display badges. This must be set before the
 // view of this view controller is initialized. This must only be called once.
 - (void)setBadgeView:(UIView*)badgeView;
@@ -210,11 +185,6 @@ enum class CustomLeadingViewType;
 // Sets the Reader Mode Chip view. This must be called only once and set before
 // the view of this view controller is initialized.
 - (void)setReaderModeChipView:(UIView*)readerModeChipView;
-
-// Switches between the two states of the location bar:
-// - editing state, with the textfield;
-// - non-editing state, with location icon and text.
-- (void)switchToEditing:(BOOL)editing;
 
 // Updates the location icon to become `icon` and use the new `statusText` for
 // a11y labeling.

@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/content_suggestions/ui/user_account_image_update_delegate.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/fakebox_buttons_snapshot_provider.h"
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_consumer.h"
 
@@ -26,8 +25,7 @@ enum class SearchEngineLogoState;
 // Header view for the NTP. The header view contains all views that are
 // displayed above the list of most visited sites, which includes the
 // primary toolbar, doodle, and fake omnibox.
-@interface NewTabPageHeaderView : UIView <FakeboxButtonsSnapshotProvider,
-                                          NewTabPageHeaderConsumer,
+@interface NewTabPageHeaderView : UIView <NewTabPageHeaderConsumer,
                                           SearchEngineLogoConsumer,
                                           UserAccountImageUpdateDelegate>
 // Returns the toolbar view.

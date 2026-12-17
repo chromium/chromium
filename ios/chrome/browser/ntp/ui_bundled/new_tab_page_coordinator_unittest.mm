@@ -74,7 +74,6 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -90,7 +89,6 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
@@ -173,9 +171,7 @@ class NewTabPageCoordinatorTest : public PlatformTest {
     PlatformTest::TearDown();
     EXPECT_OCMOCK_VERIFY(application_handler_mock_);
     EXPECT_OCMOCK_VERIFY(help_commands_handler_mock_);
-    EXPECT_OCMOCK_VERIFY(omnibox_commands_handler_mock_);
     EXPECT_OCMOCK_VERIFY(snackbar_commands_handler_mock_);
-    EXPECT_OCMOCK_VERIFY(fakebox_focuser_handler_mock_);
     EXPECT_OCMOCK_VERIFY(lens_handler_mock_);
     EXPECT_OCMOCK_VERIFY(browser_coordinator_handler_mock_);
     EXPECT_OCMOCK_VERIFY(popup_menu_commands_handler_mock_);
@@ -310,11 +306,8 @@ class NewTabPageCoordinatorTest : public PlatformTest {
   void SetupCommandHandlerMocks() {
     application_handler_mock_ = OCMProtocolMock(@protocol(SceneCommands));
     help_commands_handler_mock_ = OCMProtocolMock(@protocol(HelpCommands));
-    omnibox_commands_handler_mock_ =
-        OCMProtocolMock(@protocol(OmniboxCommands));
     snackbar_commands_handler_mock_ =
         OCMProtocolMock(@protocol(SnackbarCommands));
-    fakebox_focuser_handler_mock_ = OCMProtocolMock(@protocol(FakeboxFocuser));
     lens_handler_mock_ = OCMProtocolMock(@protocol(LensCommands));
     browser_coordinator_handler_mock_ =
         OCMProtocolMock(@protocol(BrowserCoordinatorCommands));
@@ -331,14 +324,8 @@ class NewTabPageCoordinatorTest : public PlatformTest {
         startDispatchingToTarget:help_commands_handler_mock_
                      forProtocol:@protocol(HelpCommands)];
     [browser_.get()->GetCommandDispatcher()
-        startDispatchingToTarget:omnibox_commands_handler_mock_
-                     forProtocol:@protocol(OmniboxCommands)];
-    [browser_.get()->GetCommandDispatcher()
         startDispatchingToTarget:snackbar_commands_handler_mock_
                      forProtocol:@protocol(SnackbarCommands)];
-    [browser_.get()->GetCommandDispatcher()
-        startDispatchingToTarget:fakebox_focuser_handler_mock_
-                     forProtocol:@protocol(FakeboxFocuser)];
     [browser_.get()->GetCommandDispatcher()
         startDispatchingToTarget:lens_handler_mock_
                      forProtocol:@protocol(LensCommands)];
@@ -420,9 +407,7 @@ class NewTabPageCoordinatorTest : public PlatformTest {
   UIViewController* base_view_controller_;
   id application_handler_mock_;
   id help_commands_handler_mock_;
-  id omnibox_commands_handler_mock_;
   id snackbar_commands_handler_mock_;
-  id fakebox_focuser_handler_mock_;
   id lens_handler_mock_;
   id browser_coordinator_handler_mock_;
   id popup_menu_commands_handler_mock_;

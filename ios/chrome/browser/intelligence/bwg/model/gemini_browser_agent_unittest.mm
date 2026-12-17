@@ -72,7 +72,6 @@
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -240,10 +239,6 @@ class GeminiBrowserAgentTest : public PlatformTest {
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:mock_gemini_handler_
                      forProtocol:@protocol(GeminiCommands)];
-    mock_omnibox_handler_ = OCMProtocolMock(@protocol(OmniboxCommands));
-    [browser_->GetCommandDispatcher()
-        startDispatchingToTarget:mock_omnibox_handler_
-                     forProtocol:@protocol(OmniboxCommands)];
     mock_location_bar_badge_handler_ =
         OCMProtocolMock(@protocol(LocationBarBadgeCommands));
     [browser_->GetCommandDispatcher()
@@ -303,7 +298,6 @@ class GeminiBrowserAgentTest : public PlatformTest {
     optimization_guide_service_ = nullptr;
     mock_settings_handler_ = nil;
     mock_gemini_handler_ = nil;
-    mock_omnibox_handler_ = nil;
     mock_location_bar_badge_handler_ = nil;
     fake_snapshot_delegate_ = nullptr;
     browser_.reset();
@@ -434,7 +428,6 @@ class GeminiBrowserAgentTest : public PlatformTest {
   raw_ptr<web::FakeWebFrame> fake_main_frame_;
   id mock_settings_handler_;
   id mock_gemini_handler_;
-  id mock_omnibox_handler_;
   id mock_location_bar_badge_handler_;
   FakeSnapshotGeneratorDelegate* fake_snapshot_delegate_;
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_;

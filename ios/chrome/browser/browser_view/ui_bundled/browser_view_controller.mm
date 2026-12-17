@@ -64,7 +64,6 @@
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
-#import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reading_list_add_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -968,8 +967,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 
   CGFloat secondaryToolbarHeightWithInset =
       [self secondaryToolbarHeightWithInset];
-  [self.toolbarCoordinator
-      setBottomOmniboxOffsetForPopup:secondaryToolbarHeightWithInset];
   self.secondaryToolbarHeightConstraint.constant =
       secondaryToolbarHeightWithInset;
   [self updateForFullscreenProgress:self.footerFullscreenProgress];
@@ -1393,8 +1390,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   CGFloat secondaryToolbarBaseHeight = [self secondaryToolbarHeightWithInset];
   self.secondaryToolbarHeightConstraint = [toolbarView.heightAnchor
       constraintEqualToConstant:secondaryToolbarBaseHeight];
-  [self.toolbarCoordinator
-      setBottomOmniboxOffsetForPopup:secondaryToolbarBaseHeight];
   // The bottom toolbar can be constraint to the keyboard in some cases.
   self.secondaryToolbarHeightConstraint.priority = UILayoutPriorityRequired - 1;
   self.secondaryToolbarHeightConstraint.active = YES;
@@ -2960,7 +2955,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   // make sure to check editing to avoid manipulating the toolbar when other
   // textfield is focused.
   if (alreadyInPosition) {
-    [self.toolbarCoordinator setBottomOmniboxOffsetForPopup:offsetRequired];
     return;
   }
 
@@ -2974,8 +2968,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
                    animations:^{
                      self.secondaryToolbarHeightConstraint.constant =
                          offsetRequired;
-                     [self.toolbarCoordinator
-                         setBottomOmniboxOffsetForPopup:offsetRequired];
                      [self.view layoutIfNeeded];
                    }
                    completion:nil];

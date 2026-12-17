@@ -9,7 +9,6 @@
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
-#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/supports_user_data.h"
 #import "components/feature_engagement/public/event_constants.h"
@@ -254,9 +253,9 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.viewController.delegate = self;
   // TODO(crbug.com/40670043): Use HandlerForProtocol after commands
   // protocol clean up.
-  self.viewController.dispatcher = static_cast<id<
-      ActivityServiceCommands, SceneCommands, BrowserCoordinatorCommands,
-      LensCommands, LensOverlayCommands, OmniboxCommands, VoiceSearchCommands>>(
+  self.viewController.dispatcher = static_cast<
+      id<ActivityServiceCommands, SceneCommands, BrowserCoordinatorCommands,
+         LensCommands, LensOverlayCommands, VoiceSearchCommands>>(
       self.browser->GetCommandDispatcher());
   self.viewController.pageActionMenuHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PageActionMenuCommands);
@@ -401,41 +400,13 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.started = NO;
 }
 
-- (BOOL)showingOmniboxPopup {
-  return NO;
-}
-
-- (BOOL)isOmniboxFirstResponder {
-  return NO;
-}
-
-- (id<LocationBarAnimatee>)locationBarAnimatee {
-  return self.viewController;
-}
-
-- (id<EditViewAnimatee>)editViewAnimatee {
-  return nil;
-}
-
-- (UIResponder<UITextInput>*)omniboxScribbleForwardingTarget {
-  return nil;
-}
-
-- (void)setFakeboxButtonsSnapshotProvider:
-    (id<FakeboxButtonsSnapshotProvider>)provider {
-  self.viewController.fakeboxButtonsSnapshotProvider = provider;
+- (void)focusOmniboxForVoiceOver {
+  [self.viewController focusSteadyViewForVoiceOver];
 }
 
 - (void)setLensOverlayVisible:(BOOL)lensOverlayVisible {
   self.badgeViewController.forceDisabled = lensOverlayVisible;
   [self.viewController setLensOverlayVisible:lensOverlayVisible];
-}
-
-- (void)setPageActionMenuEntryPointDispatcher {
-  // Only called by the legacy toolbar, which is never created now. The page
-  // action menu entry point commands are handled by the main toolbar
-  // coordinator.
-  NOTREACHED();
 }
 
 - (void)setLocationBarActive:(BOOL)active {
@@ -457,51 +428,11 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.mediator.topPosition = topPosition;
 }
 
-#pragma mark - OmniboxCommands
-
-- (void)focusOmniboxFromFakebox {
-  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
-  [browserCoordinatorHandler
-      showComposeboxFromEntrypoint:ComposeboxEntrypoint::kNTPFakebox
-                         withQuery:nil];
-}
-
-- (void)insertTextToOmnibox:(NSString*)string {
-  NOTREACHED();
-}
-
-- (void)focusOmniboxForVoiceOver {
-  [self.viewController focusSteadyViewForVoiceOver];
-}
-
-- (void)setCustomLeadingViewType:(CustomLeadingViewType)type {
-  [self.viewController setCustomLeadingViewType:type];
-}
-
-- (void)dismissOmniboxMultimodalActionsMenu {
-  [_composeboxMenuCoordinator dismissMenu];
-}
-
-- (void)cancelOmniboxEdit {
-  NOTREACHED();
-}
-
-- (void)cancelOmniboxEditWithCompletion:(ProceduralBlock)completion {
-  NOTREACHED();
-}
-
 #pragma mark - LocationBarModelDelegateWebStateProvider
 
 - (web::WebState*)webStateForLocationBarModelDelegate:
     (const LocationBarModelDelegateIOS*)locationBarModelDelegate {
   return self.webState;
-}
-
-#pragma mark - OmniboxStateProvider
-
-- (BOOL)isOmniboxFocused {
-  return [self isOmniboxFirstResponder] || [self showingOmniboxPopup];
 }
 
 #pragma mark - LocationBarViewControllerDelegate
@@ -510,10 +441,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   [browserCoordinatorHandler showComposebox];
-}
-
-- (void)locationBarRequestScribbleTargetFocus {
-  // No-op.
 }
 
 - (void)recordShareButtonPressed {
@@ -741,11 +668,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 #pragma mark - URLDragDataSource
 
 - (URLInfo*)URLInfoForView:(UIView*)view {
-  // Disable drag and drop when the omnibox is focused, as it interferes with
-  // text interactions like moving the cursor (crbug.com/1502538).
-  if ([self isOmniboxFirstResponder]) {
-    return nil;
-  }
   if (web::WebState* webState = self.webState) {
     const GURL& visibleURL = webState->GetVisibleURL();
     if (visibleURL.is_valid()) {
