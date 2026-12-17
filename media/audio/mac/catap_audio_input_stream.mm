@@ -1552,9 +1552,7 @@ CatapAudioInputStream::CatapAudioInputStream(
     : catap_api_(std::move(catap_api)),
       params_(params),
       device_id_(device_id),
-      restart_on_device_change_(IsDefaultOutputDeviceLoopback(device_id_) &&
-                                base::FeatureList::IsEnabled(
-                                    features::kMacCatapRestartOnDeviceChange)),
+      restart_on_device_change_(IsDefaultOutputDeviceLoopback(device_id_)),
       close_callback_(std::move(close_callback)),
       log_callback_(log_callback),
 

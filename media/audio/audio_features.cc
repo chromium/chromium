@@ -72,15 +72,6 @@ BASE_FEATURE(kWebAudioRemoveAudioDestinationResampler,
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)
-// If this feature is enabled, and CATap is capturing the default output device,
-// the CATap implementation will handle default output device changes by
-// restarting the system audio capture. The changes we listen for are if
-// default output device is changed to another device, or if the sample rate of
-// the default output device is changed. If the feature is disabled, CATap will
-// keep capturing the same device when default output device is changed, and
-// will report an error if the sample rate is changed.
-BASE_FEATURE(kMacCatapRestartOnDeviceChange, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // If this feature is enabled, the audio process is restarted if the
 // AudioDeviceCreateIOProcID call times out. This is used to recover from
 // permission dialogs that are not responded to.
