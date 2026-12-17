@@ -259,8 +259,8 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // If `remove_root`, remove the root of the subtree, otherwise only
   // descendants are removed.
   // If `notify_parent`, call `ChildrenChanged()` on the parent.
-  // If `dom_children_already_removed` is true, skip the recursive DOM child
-  // traversal (for example, when `ContainerNode::DetachLayoutTree` has already
+  // If `dom_children_already_removed` is true, skip the DOM child traversal
+  // (for example, when `ContainerNode::DetachLayoutTree()` has already
   // detached all DOM children in post-order).
   void RemoveSubtree(const Node*) override;
   void RemoveSubtree(const Node*, bool remove_root) override;
@@ -908,14 +908,12 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   // Helper to clean up any references to the AXObject's AXID.
   void RemoveReferencesToAXID(AXID);
 
-  // Recursive implementation for RemoveSubtree(). |removing_subtree_axids|
-  // is scoped to a single top-level removal and prevents cycles through cached
-  // child references from re-entering the same AXObject.
+  // Implementation of `RemoveSubtree()`. Walks the subtree with an explicit
+  // stack, so the native stack it uses doesn't depend on the DOM depth.
   void RemoveSubtreeInternal(const Node*,
                              bool remove_root,
                              bool notify_parent,
-                             bool dom_children_already_removed,
-                             HashSet<AXID>& removing_subtree_axids);
+                             bool dom_children_already_removed);
 
   HeapMojoRemote<mojom::blink::RenderAccessibilityHost>&
   GetOrCreateRemoteRenderAccessibilityHost();

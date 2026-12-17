@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <optional>
 #include <tuple>
@@ -76,8 +78,11 @@
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/stack_util.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -1288,6 +1293,180 @@ TEST_F(AXObjectCacheSerializationTest,
 
   EXPECT_FALSE(frame_client.updates_.empty());
   EXPECT_TRUE(cache.pending_objects_to_serialize_.empty());
+}
+
+namespace {
+
+// Records the detached AXObjects in order, and the stack position of each one.
+class DetachStackPositionWebFrameClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
+  void HandleAXObjectDetachedForTest(unsigned axid) override;
+
+  Vector<unsigned> detached_axids_;
+  HashMap<unsigned, uintptr_t> stack_positions_;
+};
+
+void DetachStackPositionWebFrameClient::HandleAXObjectDetachedForTest(
+    unsigned axid) {
+  detached_axids_.push_back(axid);
+  stack_positions_.Set(axid, GetCurrentStackPosition());
+}
+
+class AXObjectCacheRemoveSubtreeTest : public SimTest {
+ protected:
+  std::unique_ptr<frame_test_helpers::TestWebFrameClient>
+  CreateWebFrameClientForMainFrame() override;
+};
+
+std::unique_ptr<frame_test_helpers::TestWebFrameClient>
+AXObjectCacheRemoveSubtreeTest::CreateWebFrameClientForMainFrame() {
+  return std::make_unique<DetachStackPositionWebFrameClient>();
+}
+
+}  // namespace
+
+// Removing a subtree uses the same stack for a deeply nested node as for a
+// shallow one, also below an owned child, and goes on to the next owned child.
+TEST_F(AXObjectCacheRemoveSubtreeTest,
+       RemoveSubtreeUsesConstantStackForDOMDepth) {
+  constexpr int kNestingDepth = 50;
+  StringBuilder html;
+  html.Append(
+      "<div id='container' aria-owns='owned owned2'>"
+      "<button id='shallow'></button>"
+      "</div><div id='owned'>");
+  for (int i = 0; i < kNestingDepth; ++i) {
+    html.Append("<div>");
+  }
+  html.Append("<button id='deep'></button>");
+  for (int i = 0; i < kNestingDepth; ++i) {
+    html.Append("</div>");
+  }
+  html.Append("</div><button id='owned2'></button>");
+
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(html.ToString());
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  AXContext ax_context(document, ui::kAXModeDefaultForTests);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+  cache.UpdateAXForAllDocuments();
+  AXObject* container = cache.Get(GetElementById("container"));
+  AXObject* owned = cache.Get(GetElementById("owned"));
+  AXObject* shallow = cache.Get(GetElementById("shallow"));
+  AXObject* deep = cache.Get(GetElementById("deep"));
+  AXObject* owned2 = cache.Get(GetElementById("owned2"));
+  ASSERT_NE(nullptr, container);
+  ASSERT_NE(nullptr, owned);
+  ASSERT_EQ(container, owned->ParentObjectIfPresent());
+  ASSERT_NE(nullptr, owned2);
+  ASSERT_EQ(container, owned2->ParentObjectIfPresent());
+  ASSERT_NE(nullptr, shallow);
+  ASSERT_NE(nullptr, deep);
+  const AXID shallow_id = shallow->AXObjectID();
+  const AXID deep_id = deep->AXObjectID();
+
+  auto& frame_client =
+      static_cast<DetachStackPositionWebFrameClient&>(WebFrameClient());
+  frame_client.stack_positions_.clear();
+  cache.RemoveSubtree(GetElementById("container"));
+
+  ASSERT_TRUE(frame_client.stack_positions_.Contains(shallow_id));
+  ASSERT_TRUE(frame_client.stack_positions_.Contains(deep_id));
+  EXPECT_EQ(frame_client.stack_positions_.at(shallow_id),
+            frame_client.stack_positions_.at(deep_id));
+  EXPECT_TRUE(owned2->IsDetached());
+}
+
+// Owned children are detached in `aria-owns` order and before their owner, even
+// when one of them has owned children of its own.
+TEST_F(AXObjectCacheRemoveSubtreeTest,
+       RemoveSubtreeDetachesNestedOwnedChildrenInOrder) {
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(R"HTML(
+    <div id="outer" role="group" aria-owns="inner b c"></div>
+    <div id="inner" role="group" aria-owns="a1 a2 a3"></div>
+    <button id="a1"></button>
+    <button id="a2"></button>
+    <button id="a3"></button>
+    <button id="b"></button>
+    <button id="c"></button>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  AXContext ax_context(document, ui::kAXModeDefaultForTests);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+  cache.UpdateAXForAllDocuments();
+  Vector<unsigned> expected_axids;
+  for (const char* id : {"a1", "a2", "a3", "inner", "b", "c", "outer"}) {
+    AXObject* object = cache.Get(GetElementById(id));
+    ASSERT_NE(nullptr, object);
+    expected_axids.push_back(object->AXObjectID());
+  }
+
+  auto& frame_client =
+      static_cast<DetachStackPositionWebFrameClient&>(WebFrameClient());
+  frame_client.detached_axids_.clear();
+  cache.RemoveSubtree(GetElementById("outer"));
+
+  EXPECT_EQ(expected_axids, frame_client.detached_axids_);
+}
+
+// An `AXObject` whose DOM children are being removed is skipped when it is
+// reached again through an owned child.
+TEST_F(AXObjectCacheRemoveSubtreeTest,
+       RemoveSubtreeDetachesAriaOwnsCyclesInOrder) {
+  SimRequest request("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  request.Complete(R"HTML(
+    <div id="outer" role="group" aria-owns="child1 child2"></div>
+    <div id="owned1" role="group"></div>
+    <div id="owned2" role="group"></div>
+    <div id="container" role="group">
+      <div id="parent1" role="group">
+        <div id="child1" role="group" aria-owns="owned1"></div>
+      </div>
+      <div id="parent2" role="group">
+        <div id="child2" role="group" aria-owns="owned2"></div>
+      </div>
+    </div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Document& document = GetDocument();
+  AXContext ax_context(document, ui::kAXModeDefaultForTests);
+  auto& cache = *To<AXObjectCacheImpl>(document.ExistingAXObjectCache());
+  cache.UpdateAXForAllDocuments();
+  // A parent can only be owned by `owned1` or `owned2` once its DOM child is
+  // owned by `outer`.
+  GetElementById("owned1")->setAttribute(html_names::kAriaOwnsAttr,
+                                         AtomicString("parent1"));
+  GetElementById("owned2")->setAttribute(html_names::kAriaOwnsAttr,
+                                         AtomicString("parent2"));
+  cache.UpdateAXForAllDocuments();
+  Vector<unsigned> expected_axids;
+  for (const char* id : {"owned1", "child1", "parent1", "owned2", "child2",
+                         "parent2", "container"}) {
+    AXObject* object = cache.Get(GetElementById(id));
+    ASSERT_NE(nullptr, object);
+    expected_axids.push_back(object->AXObjectID());
+  }
+  ASSERT_EQ(cache.Get(GetElementById("owned1")),
+            cache.Get(GetElementById("parent1"))->ParentObjectIfPresent());
+  ASSERT_EQ(cache.Get(GetElementById("owned2")),
+            cache.Get(GetElementById("parent2"))->ParentObjectIfPresent());
+
+  auto& frame_client =
+      static_cast<DetachStackPositionWebFrameClient&>(WebFrameClient());
+  frame_client.detached_axids_.clear();
+  cache.RemoveSubtree(GetElementById("container"));
+
+  EXPECT_EQ(expected_axids, frame_client.detached_axids_);
 }
 
 // A node-less AXObject, like a validation message, with hooks for controlling
@@ -4709,6 +4888,31 @@ TEST_F(PostLayoutCallbackTest,
   AckAndFlush();
   EXPECT_EQ(0u, PendingEventsToSerializeCount(Cache()));
   EXPECT_EQ(0u, PendingObjectsToSerializeCount(Cache()));
+}
+
+// `RemoveSubtree()` removes the AXObjects below a root without an `AXObject`,
+// unless `remove_root` is false.
+TEST_F(AccessibilityTest, RemoveSubtreeWithoutRootObjectRemovesDescendants) {
+  SetBodyInnerHTML(R"HTML(
+      <div id="root"><div id="wrapper"><button id="child"></button></div></div>
+  )HTML");
+
+  AXObjectCacheImpl& cache = GetAXObjectCache();
+  Element* root = GetElementById("root");
+  Element* wrapper = GetElementById("wrapper");
+  AXObject* child = GetAXObjectByElementId("child");
+  ASSERT_NE(nullptr, child);
+  cache.Remove(root, /*notify_parent=*/false);
+  cache.Remove(wrapper, /*notify_parent=*/false);
+  ASSERT_EQ(nullptr, cache.Get(root));
+  ASSERT_EQ(nullptr, cache.Get(wrapper));
+  ASSERT_FALSE(child->IsDetached());
+
+  cache.RemoveSubtree(root, /*remove_root=*/false);
+  EXPECT_FALSE(child->IsDetached());
+
+  cache.RemoveSubtree(root);
+  EXPECT_TRUE(child->IsDetached());
 }
 
 }  // namespace blink
