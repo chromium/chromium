@@ -104,7 +104,8 @@ class CONTENT_EXPORT BlobReader : public BlobEndpoint {
   // Notes on lifetimes:
   //
   // `receivers_` and `data_pipe_getter_receivers_` correspond to mojo
-  // connections to the renderer process. When these are both empty,
+  // connections to the renderer process. `active_reads_` also holds objects
+  // that wrap mojo connections to the renderer. When these are all empty,
   // `registry_blob_` will be reset. This *usually* causes the blob registry
   // to drop the other side of the `BlobDataItemReader` (which is owned by a
   // `ShareableBlobDataItem`), which triggers `this` to be destroyed by running

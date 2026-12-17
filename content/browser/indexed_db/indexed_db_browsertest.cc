@@ -1104,6 +1104,24 @@ IN_PROC_BROWSER_TEST_P(IndexedDBIncognitoTest, BlobHistograms) {
       3);
 }
 
+// Regression test for https://crbug.com/597562252.
+IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest, BlobReadSurvivesBlobGc) {
+  // More than double the pipe capacity means the producer is still blocked
+  // after the first chunk is consumed and the pipe refills.
+  constexpr int kBlobSize = base::MiB(5).InBytes();
+  const GURL test_url = GetTestUrl("indexeddb", "bug_597562252.html");
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  ASSERT_TRUE(ExecJs(shell(), JsReplace("createDatabase($1)", kBlobSize)));
+  const int first_chunk_size = EvalJs(shell(), "readFirstChunk()").ExtractInt();
+  ASSERT_GT(first_chunk_size, 0);
+  ASSERT_LT(first_chunk_size, kBlobSize);
+
+  // The page has dropped the blob reference but held onto the reader, so GC
+  // should not break the reader.
+  ASSERT_TRUE(ExecJs(shell(), "gc()"));
+  EXPECT_EQ(kBlobSize, EvalJs(shell(), "readToEnd()"));
+}
+
 // Regression test for crbug.com/330868483
 // In this test,
 //   1. the page reads a blob

@@ -120,6 +120,7 @@ void BlobReader::ReadFile(
         if (blob_reader) {
           blob_reader->active_reads_.erase(reader);
           blob_reader->on_read_complete_.Run(result);
+          blob_reader->OnMojoDisconnect();
         }
         std::move(callback).Run(result, transferred_bytes);
       },
@@ -168,7 +169,8 @@ void BlobReader::AddReceiver(
 }
 
 void BlobReader::OnMojoDisconnect() {
-  if (!receivers_.empty() || !data_pipe_getter_receivers_.empty()) {
+  if (!receivers_.empty() || !data_pipe_getter_receivers_.empty() ||
+      !active_reads_.empty()) {
     return;
   }
 

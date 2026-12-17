@@ -324,7 +324,8 @@ void ActiveBlobStreamer::AddReceiver(
 }
 
 void ActiveBlobStreamer::OnMojoDisconnect() {
-  if (!receivers_.empty() || !data_pipe_getter_receivers_.empty()) {
+  if (!receivers_.empty() || !data_pipe_getter_receivers_.empty() ||
+      !active_reads_.empty()) {
     return;
   }
 
@@ -389,6 +390,7 @@ void ActiveBlobStreamer::BlobReadComplete(net::Error result) {
   // is what releases the SQLite resources.
   ReleaseDatabaseResources();
   on_read_complete_.Run(result);
+  OnMojoDisconnect();
 }
 
 }  // namespace content::indexed_db::sqlite
