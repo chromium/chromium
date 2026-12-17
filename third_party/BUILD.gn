@@ -2,10 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/buildflag_header.gni")
 import("//build/config/features.gni")
-import("//build/config/freetype/freetype.gni")
-import("//third_party/harfbuzz/harfbuzz.gni")
 import("//third_party/libjpeg.gni")
 
 assert(
@@ -47,12 +44,4 @@ group("jpeg_includes") {
   } else {
     public_configs = [ "//third_party/libjpeg:libjpeg_config" ]
   }
-}
-
-buildflag_header("freetype_buildflags") {
-  header = "freetype_buildflags.h"
-  flags = [
-    "USE_SYSTEM_FREETYPE=$use_system_freetype",
-    "ENABLE_FREETYPE=$enable_freetype",
-  ]
 }
