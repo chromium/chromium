@@ -19,6 +19,7 @@
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
+#import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
@@ -657,15 +658,51 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     EXPECT_EQ(tab_b, moved[1].webContents);
   }
 
-  // Move D (url2) to window2 so window1 has only one url2 tab (B) for the
-  // 1-match `whose` test below: window1 = [C(url1), A(url1), B(url2)],
-  // window2 = [E(url1), D(url2)].
+  // Direct-parameter list straddling the insertion gap in reverse order:
+  // window1 is [C, D, A, B]. Move {tab 4 (B), tab 1 (C)} to before tab 3 (A)
+  // -> [D, B, C, A].
   {
+    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 3).descriptor
+                        atIndex:1];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                        atIndex:2];
+
     MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 1).descriptor,
+        list_desc,
         MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+            MakeTabIndexSpecifier(window1, 2).descriptor, kAEBefore));
     ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_d, tab_b, tab_c, tab_a}),
+              GetTabWebContentsOrder(browser()));
+    NSArray<TabAppleScript*>* moved =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, moved.count);
+    EXPECT_EQ(tab_b, moved[0].webContents);
+    EXPECT_EQ(tab_c, moved[1].webContents);
+  }
+
+  // Duplicate entries in a direct-parameter list are deduplicated: moving
+  // {tab 1 (D), tab 1 (D)} from window1 to end of window2 moves D once.
+  {
+    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
+    NSAppleEventDescriptor* tab1_desc =
+        MakeTabIndexSpecifier(window1, 0).descriptor;
+    [list_desc insertDescriptor:tab1_desc atIndex:1];
+    [list_desc insertDescriptor:tab1_desc atIndex:2];
+
+    MoveEventResult result = ExecuteMoveEvent(
+        list_desc, MakeInsertionLocationDescriptor(
+                       MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_a}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_e, tab_d}),
+              GetTabWebContentsOrder(second_browser));
+    NSArray<TabAppleScript*>* moved =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(1u, moved.count);
+    EXPECT_EQ(tab_d, moved[0].webContents);
   }
 
   NSScriptCommandDescription* move_desc =
@@ -674,7 +711,37 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
                               andAppleEventCode:kAEMove];
   ASSERT_TRUE(move_desc);
 
+  // Empty direct-parameter lists (`{}` via Apple Event and nested `@[@[], @[]]`
+  // via `NSScriptCommand`, e.g. from multi-window `whose` results) to a valid
+  // tab destination are no-ops returning an empty list.
+  {
+    NSAppleEventDescriptor* empty_list =
+        [NSAppleEventDescriptor listDescriptor];
+    MoveEventResult result = ExecuteMoveEvent(
+        empty_list, MakeInsertionLocationDescriptor(
+                        MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* moved =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(0u, moved.count);
+
+    NSScriptCommand* cmd = [move_desc createCommandInstance];
+    cmd.directParameter = @[ @[], @[] ];
+    cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionEnd
+           objectSpecifier:MakeTabsPropertySpecifier(window2)],
+    };
+    id nested_result = [cmd executeCommand];
+    EXPECT_EQ(0, cmd.scriptErrorNumber);
+    NSArray* nested_moved = base::apple::ObjCCast<NSArray>(nested_result);
+    ASSERT_TRUE(nested_moved);
+    EXPECT_EQ(0u, nested_moved.count);
+  }
+
   // `NSWhoseSpecifier` (0 matches, 1 match, and cross-window matches):
+  // window1 is [B(url2), C(url1), A(url1)], window2 is [E(url1), D(url2)].
   auto make_url_whose = [&](NSScriptObjectSpecifier* container_spec,
                             const GURL& target_url) {
     NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
@@ -973,7 +1040,206 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
               second_browser->GetTabStripModel()->GetTabGroupForTab(5));
   }
 
+  // Cross-window mixed [unpinned U0, pinned P0] move to `beginning of tabs of
+  // window2`: P0 goes to index 0 (beginning of pinned), U0 goes to the
+  // beginning of unpinned (before G0, ungrouped).
+  {
+    // Add a spare tab to window1 so it stays open.
+    content::WebContents* spare = chrome::AddSelectedTabWithURL(
+        browser(), url1, ui::PAGE_TRANSITION_TYPED);
+    ASSERT_TRUE(content::WaitForLoadStop(spare));
+    // window1 is [P0(0), U0(1), spare(2)].
+    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 1).descriptor
+                        atIndex:1];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                        atIndex:2];
+
+    MoveEventResult result = ExecuteMoveEvent(
+        list_desc,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEBeginning));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ(
+        (std::vector<content::WebContents*>{p0, p2, p1, u0, g0, u1, g1, u2}),
+        GetTabWebContentsOrder(second_browser));
+    EXPECT_TRUE(second_browser->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_FALSE(second_browser->GetTabStripModel()->IsTabPinned(3));
+    EXPECT_EQ(std::nullopt,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(3));
+  }
+
   CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
+                       NonTabMoveFallsThroughToSuper) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  content::WebContents* tab_a =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* tab_b = chrome::AddSelectedTabWithURL(
+      browser(), GURL("about:blank"), ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+
+  NSScriptCommandDescription* move_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          commandDescriptionWithAppleEventClass:kAECoreSuite
+                              andAppleEventCode:kAEMove];
+  ASSERT_TRUE(move_desc);
+  NSScriptClassDescription* app_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:cApplication];
+  ASSERT_TRUE(app_class_desc);
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  BookmarkFolderAppleScript* bookmarks_bar = [NSApp bookmarksBar];
+  BookmarkFolderAppleScript* other_bookmarks = [NSApp otherBookmarks];
+  ASSERT_TRUE(bookmarks_bar);
+  ASSERT_TRUE(other_bookmarks);
+
+  // Non-tab single specifier (`move bookmark folder 1 of bookmarks bar to
+  // beginning of bookmark folders of other bookmarks`) delegates cleanly to
+  // `NSMoveCommand` and moves the bookmark folder without touching tabs.
+  {
+    BookmarkFolderAppleScript* moved_folder =
+        [[BookmarkFolderAppleScript alloc] init];
+    moved_folder.title = @"MoveMe";
+    NSString* moved_folder_id = [moved_folder.uniqueID copy];
+    [bookmarks_bar insertInBookmarkFolders:moved_folder];
+
+    BookmarkFolderAppleScript* existing_folder =
+        [[BookmarkFolderAppleScript alloc] init];
+    existing_folder.title = @"Existing";
+    [other_bookmarks insertInBookmarkFolders:existing_folder];
+
+    ASSERT_EQ(1u, bookmarks_bar.bookmarkFolders.count);
+    ASSERT_EQ(1u, other_bookmarks.bookmarkFolders.count);
+
+    NSScriptObjectSpecifier* bar_spec = bookmarks_bar.objectSpecifier;
+    NSIndexSpecifier* source_folder_spec = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:bar_spec.keyClassDescription
+                       containerSpecifier:bar_spec
+                                      key:AppleScript::kBookmarkFoldersProperty
+                                    index:0];
+
+    NSScriptObjectSpecifier* other_spec = other_bookmarks.objectSpecifier;
+    NSPropertySpecifier* other_folders_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:other_spec.keyClassDescription
+                       containerSpecifier:other_spec
+                                      key:AppleScript::
+                                              kBookmarkFoldersProperty];
+
+    MoveEventResult result =
+        ExecuteMoveEvent(source_folder_spec.descriptor,
+                         MakeInsertionLocationDescriptor(
+                             other_folders_spec.descriptor, kAEBeginning));
+    EXPECT_EQ(0, result.error_number);
+    EXPECT_EQ(0u, bookmarks_bar.bookmarkFolders.count);
+    ASSERT_EQ(2u, other_bookmarks.bookmarkFolders.count);
+    EXPECT_NSEQ(moved_folder_id, other_bookmarks.bookmarkFolders[0].uniqueID);
+  }
+
+  NSIndexSpecifier* profile1_spec = [[NSIndexSpecifier alloc]
+      initWithContainerClassDescription:app_class_desc
+                     containerSpecifier:nil
+                                    key:AppleScript::kProfilesProperty
+                                  index:0];
+  NSPropertySpecifier* profiles_spec = [[NSPropertySpecifier alloc]
+      initWithContainerClassDescription:app_class_desc
+                     containerSpecifier:nil
+                                    key:AppleScript::kProfilesProperty];
+
+  // Non-tab direct-parameter list (`move {profile 1} to end of profiles`)
+  // falls through to `super`.
+  {
+    NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
+    chrome_cmd.directParameter = @[ profile1_spec ];
+    chrome_cmd.arguments = @{
+      @"ToLocation" :
+          [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                          objectSpecifier:profiles_spec],
+    };
+    id chrome_result = [chrome_cmd executeCommand];
+
+    NSMoveCommand* stock_cmd =
+        [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
+    stock_cmd.directParameter = @[ profile1_spec ];
+    stock_cmd.arguments = @{
+      @"ToLocation" :
+          [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                          objectSpecifier:profiles_spec],
+    };
+    id stock_result = [stock_cmd executeCommand];
+
+    EXPECT_EQ(stock_cmd.scriptErrorNumber, chrome_cmd.scriptErrorNumber);
+    EXPECT_EQ(stock_result == nil, chrome_result == nil);
+  }
+
+  // Empty direct-parameter list targeting non-tab destinations (`before window
+  // 1` and `end of bookmarks bar`) must NOT be intercepted as a tab move.
+  for (NSPositionalSpecifier* (^make_location)(void)in @[
+         ^{
+           return [[NSPositionalSpecifier alloc]
+               initWithPosition:NSPositionBefore
+                objectSpecifier:window1.objectSpecifier];
+         },
+         ^{
+           return [[NSPositionalSpecifier alloc]
+               initWithPosition:NSPositionEnd
+                objectSpecifier:bookmarks_bar.objectSpecifier];
+         },
+       ]) {
+    NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
+    chrome_cmd.directParameter = @[];
+    chrome_cmd.arguments = @{@"ToLocation" : make_location()};
+    id chrome_result = [chrome_cmd executeCommand];
+
+    NSMoveCommand* stock_cmd =
+        [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
+    stock_cmd.directParameter = @[];
+    stock_cmd.arguments = @{@"ToLocation" : make_location()};
+    id stock_result = [stock_cmd executeCommand];
+
+    EXPECT_EQ(stock_cmd.scriptErrorNumber, chrome_cmd.scriptErrorNumber);
+    EXPECT_EQ(stock_result == nil, chrome_result == nil);
+  }
+
+  // Deeply nested empty list targeting a non-tab destination (`before window
+  // 1`) falls through to `super` without crashing or reporting a tab error.
+  {
+    NSArray* deep_empty = @[];
+    for (int depth = 0; depth < 20; ++depth) {
+      deep_empty = @[ deep_empty ];
+    }
+
+    NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
+    chrome_cmd.directParameter = deep_empty;
+    chrome_cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionBefore
+           objectSpecifier:window1.objectSpecifier],
+    };
+    id chrome_result = [chrome_cmd executeCommand];
+
+    NSMoveCommand* stock_cmd =
+        [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
+    stock_cmd.directParameter = deep_empty;
+    stock_cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionBefore
+           objectSpecifier:window1.objectSpecifier],
+    };
+    id stock_result = [stock_cmd executeCommand];
+
+    EXPECT_EQ(stock_cmd.scriptErrorNumber, chrome_cmd.scriptErrorNumber);
+    EXPECT_EQ(stock_result == nil, chrome_result == nil);
+  }
+
+  // None of the non-tab moves mutated browser tabs.
+  EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b}),
+            GetTabWebContentsOrder(browser()));
 }
 
 }  // namespace

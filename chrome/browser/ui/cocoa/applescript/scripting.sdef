@@ -173,7 +173,10 @@
     <command name="move" code="coremove" description="Move object(s) to a new location.">
       <cocoa class="ChromeMoveCommand"/>
       <access-group identifier="*"/>
-      <direct-parameter description="the object(s) to move" type="specifier"/>
+      <direct-parameter description="the object(s) to move">
+        <type type="specifier"/>
+        <type type="specifier" list="yes"/>
+      </direct-parameter>
       <parameter name="to" code="insh" description="The new location for the object(s)." type="location specifier">
         <cocoa key="ToLocation"/>
       </parameter>

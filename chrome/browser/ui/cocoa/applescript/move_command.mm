@@ -33,6 +33,10 @@
 
 namespace {
 
+// Upper bound on nested list depth when flattening direct-parameter lists or
+// evaluated results, preventing stack exhaustion on crafted Apple Events.
+constexpr int kMaxListDepth = 16;
+
 enum class MoveSourceKind {
   // The move command does not target TabAppleScript; defer to NSMoveCommand.
   kNotTab,
@@ -81,15 +85,12 @@ bool CanMutateNormalBrowser(BrowserWindowInterface* browser) {
 }
 
 // Recursively flattens `object` (either a `TabAppleScript` or a nested
-// `NSArray` of them) into `out_tabs`. Returns false if nesting exceeds the
-// maximum depth or any element is neither a `TabAppleScript` nor an `NSArray`.
+// `NSArray` of them) into `out_tabs`. Returns false if nesting exceeds
+// `kMaxListDepth` or any element is neither a `TabAppleScript` nor an
+// `NSArray`.
 bool CollectTabsFromEvaluatedObject(id object,
                                     NSMutableArray<TabAppleScript*>* out_tabs,
                                     int depth = 0) {
-  // Upper bound on nested list depth when flattening evaluated results,
-  // preventing stack exhaustion on crafted Apple Events.
-  static constexpr int kMaxListDepth = 16;
-
   if (depth > kMaxListDepth) {
     return false;
   }
@@ -108,6 +109,85 @@ bool CollectTabsFromEvaluatedObject(id object,
   return false;
 }
 
+// Summary collected by `InspectDirectParameterList` so `ExtractSourceTabs` can
+// decide whether a list direct parameter targets tabs (or should defer to
+// `NSMoveCommand`) without prematurely evaluating specifiers.
+struct DirectParameterListInfo {
+  // True if array nesting exceeded `kMaxListDepth`, causing traversal to stop
+  // descending along that branch.
+  bool exceeds_max_depth = false;
+  // True if at least one non-`NSArray` element was visited (so false means the
+  // list is empty or contains only empty nested arrays such as `@[@[], @[]]`).
+  bool has_leaf = false;
+  // True if any visited leaf is a `TabAppleScript` or a tab specifier.
+  bool mentions_tabs = false;
+};
+
+// Walks a direct-parameter list (and any nested `NSArray`s up to
+// `kMaxListDepth`) in a single pass without evaluating specifiers.
+void InspectDirectParameterList(id object,
+                                DirectParameterListInfo& info,
+                                int depth = 0) {
+  if (info.exceeds_max_depth && info.mentions_tabs) {
+    return;
+  }
+  if (depth > kMaxListDepth) {
+    info.exceeds_max_depth = true;
+    return;
+  }
+  if (NSArray* array = base::apple::ObjCCast<NSArray>(object)) {
+    for (id item in array) {
+      InspectDirectParameterList(item, info, depth + 1);
+    }
+    return;
+  }
+  info.has_leaf = true;
+  if ([object isKindOfClass:[TabAppleScript class]]) {
+    info.mentions_tabs = true;
+  } else if (NSScriptObjectSpecifier* spec =
+                 base::apple::ObjCCast<NSScriptObjectSpecifier>(object)) {
+    if (IsTabSpecifier(spec)) {
+      info.mentions_tabs = true;
+    }
+  }
+}
+
+// Inspects the raw `ToLocation` argument without triggering evaluation of
+// `command.evaluatedArguments` or an `NSPositionalSpecifier` (which would
+// mutate its `_evaluated` flag before falling through to `super`). Used only
+// to decide whether an empty or overly deep direct-parameter list is targeting
+// tabs.
+bool IsTabMoveDestination(id to_location) {
+  if ([to_location isKindOfClass:[WindowAppleScript class]]) {
+    return true;
+  }
+  if (NSScriptObjectSpecifier* spec =
+          base::apple::ObjCCast<NSScriptObjectSpecifier>(to_location)) {
+    return IsWindowSpecifier(spec);
+  }
+  NSPositionalSpecifier* positional =
+      base::apple::ObjCCast<NSPositionalSpecifier>(to_location);
+  if (!positional) {
+    return false;
+  }
+  NSScriptObjectSpecifier* spec = positional.objectSpecifier;
+  if (!spec) {
+    return false;
+  }
+  switch (positional.position) {
+    case NSPositionBefore:
+    case NSPositionAfter:
+      return IsTabSpecifier(spec);
+    case NSPositionReplace:
+      return IsWindowSpecifier(spec);
+    case NSPositionBeginning:
+    case NSPositionEnd:
+      return IsWindowSpecifier(spec) ||
+             [spec.key isEqualToString:AppleScript::kTabsProperty];
+  }
+  return false;
+}
+
 void SetSpecifierEvaluationError(NSScriptCommand* command,
                                  NSInteger specifier_error,
                                  NSInteger fallback_script_error) {
@@ -118,6 +198,55 @@ void SetSpecifierEvaluationError(NSScriptCommand* command,
   if (command.scriptErrorNumber == NSNoScriptError) {
     command.scriptErrorNumber = fallback_script_error;
   }
+}
+
+// Evaluates every item in a direct-parameter list (recursively flattening
+// nested arrays up to `kMaxListDepth`) into `out_tabs`. Returns false after
+// recording an error on `command` if any item is not a tab, nesting is too
+// deep, or evaluation fails.
+bool EvaluateDirectParameterTabList(NSScriptCommand* command,
+                                    NSArray* items,
+                                    NSMutableArray<TabAppleScript*>* out_tabs,
+                                    int depth = 0) {
+  if (depth > kMaxListDepth) {
+    command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    return false;
+  }
+  for (id item in items) {
+    if (TabAppleScript* tab = base::apple::ObjCCast<TabAppleScript>(item)) {
+      [out_tabs addObject:tab];
+    } else if (NSArray* sub_array = base::apple::ObjCCast<NSArray>(item)) {
+      if (!EvaluateDirectParameterTabList(command, sub_array, out_tabs,
+                                          depth + 1)) {
+        return false;
+      }
+    } else if (NSScriptObjectSpecifier* spec =
+                   base::apple::ObjCCast<NSScriptObjectSpecifier>(item)) {
+      if (!IsTabSpecifier(spec)) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        return false;
+      }
+      spec.evaluationErrorNumber = NSNoSpecifierError;
+      id evaluated = spec.objectsByEvaluatingSpecifier;
+      if (spec.evaluationErrorNumber != NSNoSpecifierError) {
+        SetSpecifierEvaluationError(command, spec.evaluationErrorNumber,
+                                    NSKeySpecifierEvaluationScriptError);
+        return false;
+      }
+      if (!evaluated) {
+        AppleScript::SetError(AppleScript::Error::kInvalidTab);
+        return false;
+      }
+      if (!CollectTabsFromEvaluatedObject(evaluated, out_tabs)) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        return false;
+      }
+    } else {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+      return false;
+    }
+  }
+  return true;
 }
 
 MoveSourceResult ExtractSourceTabs(ChromeMoveCommand* command) {
@@ -187,13 +316,52 @@ MoveSourceResult ExtractSourceTabs(ChromeMoveCommand* command) {
     return result;
   }
 
+  id direct_param = command.directParameter;
+
   // While a bare `TabAppleScript` in `directParameter` is not actually hit via
   // Cocoa Scripting today, it is useful for construction during tests, and
   // theoretically it would be valid for Cocoa Scripting to set it, so handle
   // this case.
   if (TabAppleScript* direct_tab =
-          base::apple::ObjCCast<TabAppleScript>(command.directParameter)) {
+          base::apple::ObjCCast<TabAppleScript>(direct_param)) {
     [result.tabs addObject:direct_tab];
+    result.kind = MoveSourceKind::kTabs;
+    return result;
+  }
+
+  // For list direct parameters (`move {tab 1 of window 1, tab 3 of window 1}`
+  // or `set tabset to every tab ...; move tabset to ...`), `keySpecifier` is
+  // nil and `directParameter` holds the list.
+  if (NSArray* direct_array = base::apple::ObjCCast<NSArray>(direct_param)) {
+    DirectParameterListInfo info;
+    InspectDirectParameterList(direct_array, info);
+    id raw_to_location = command.arguments[@"ToLocation"];
+
+    if (info.exceeds_max_depth) {
+      if (info.mentions_tabs || IsTabMoveDestination(raw_to_location)) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        result.kind = MoveSourceKind::kError;
+      }
+      return result;
+    }
+
+    if (!info.has_leaf) {
+      if (IsTabMoveDestination(raw_to_location)) {
+        result.is_multiple = true;
+        result.kind = MoveSourceKind::kTabs;
+      }
+      return result;
+    }
+
+    if (!info.mentions_tabs) {
+      return result;
+    }
+
+    result.is_multiple = true;
+    if (!EvaluateDirectParameterTabList(command, direct_array, result.tabs)) {
+      result.kind = MoveSourceKind::kError;
+      return result;
+    }
     result.kind = MoveSourceKind::kTabs;
     return result;
   }
