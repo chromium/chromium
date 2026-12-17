@@ -7133,7 +7133,7 @@
   {
     "name": "ntp-customize-webui-android",
     "owners": [ "agrieve@chromium.org", "chrome-desktop-ntp@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "ntp-drive-module",
