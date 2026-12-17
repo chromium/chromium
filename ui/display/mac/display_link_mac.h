@@ -108,6 +108,20 @@ class DISPLAY_EXPORT DisplayLinkMac : public base::RefCounted<DisplayLinkMac> {
   static bool SupportsDisplayLinkMacInBrowser();
   static bool SupportsCADisplayLinkInGPU();
 
+  // Experimentally, frames committed within 1.5 ms of a VSync may miss the
+  // latch deadline for that VSync and be deferred to the following tick.
+  static constexpr base::TimeDelta kLatchBufferTime = base::Microseconds(1500);
+
+  // Computes the expected display time for a frame latched at `latch_time`,
+  // given `current_display_time` (the previous VSync callback's
+  // `display_timebase`), `next_display_time` (the latest callback's
+  // `display_timebase`), and `frame_interval`.
+  virtual base::TimeTicks ComputeDisplayTime(
+      base::TimeTicks latch_time,
+      base::TimeTicks current_display_time,
+      base::TimeTicks next_display_time,
+      base::TimeDelta frame_interval) const;
+
   // Register an observer callback.
   // * The specified callback will be called at every VSync tick, until the
   //   returned VSyncCallbackMac object is destroyed.

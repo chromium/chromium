@@ -27,6 +27,12 @@ class ExternalDisplayLinkMac : public DisplayLinkMac {
       CGDirectDisplayID display_id);
 
   // DisplayLinkMac implementation
+  base::TimeTicks ComputeDisplayTime(
+      base::TimeTicks latch_time,
+      base::TimeTicks current_display_time,
+      base::TimeTicks next_display_time,
+      base::TimeDelta frame_interval) const override;
+
   std::unique_ptr<VSyncCallbackMac> RegisterCallback(
       VSyncCallbackMac::Callback callback) override;
 

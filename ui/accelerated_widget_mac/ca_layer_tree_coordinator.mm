@@ -37,9 +37,14 @@ CALayerTreeCoordinator::CALayerTreeCoordinator(
     : allow_remote_layers_(ui::RemoteLayerAPISupported()),
       allow_av_sample_buffer_display_layer_(
           allow_av_sample_buffer_display_layer),
+#if BUILDFLAG(IS_MAC)
+      supports_ca_display_link_in_gpu_(
+          DisplayLinkMac::SupportsCADisplayLinkInGPU()),
+#endif
       buffer_presented_callback_(buffer_presented_callback),
       gl_make_current_callback_(gl_make_current_callback),
-      metal_device_(metal_device) {}
+      metal_device_(metal_device) {
+}
 
 CALayerTreeCoordinator::~CALayerTreeCoordinator() {
   // If the front frame has already been committed, its CALayer tree is active.
@@ -196,7 +201,8 @@ void CALayerTreeCoordinator::EnsureCAContextAndRootLayer() {
 
 void CALayerTreeCoordinator::CommitPresentedFrameToCA(
     base::TimeDelta frame_interval,
-    base::TimeTicks display_time) {
+    base::TimeTicks display_time,
+    const DisplayLinkMac* display_link_mac) {
   // Update the CALayer hierarchy.
   ScopedCAActionDisabler disabler;
 
@@ -277,15 +283,26 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
     }
   }
 
-  gfx::PresentationFeedback feedback(base::TimeTicks::Now(), base::Hertz(60),
-                                     /*flags=*/0);
+  base::TimeTicks now = base::TimeTicks::Now();
+  gfx::PresentationFeedback feedback(now, base::Hertz(60), /*flags=*/0);
   feedback.ca_layer_error_code = frame.ca_layer_error_code;
 
 #if BUILDFLAG(IS_MAC)
   feedback.ready_timestamp = frame.ready_timestamp;
-  feedback.latch_timestamp = base::TimeTicks::Now();
+  feedback.latch_timestamp = now;
   feedback.interval = frame_interval;
   feedback.timestamp = display_time;
+
+  // Adjust `display_time` if CommitScheduledCALayers() runs past the latch
+  // deadline. This is currently gated on SupportsCADisplayLinkInGPU(), so for
+  // CVDisplayLink it only applies on the fallback path.
+  if (supports_ca_display_link_in_gpu_ && display_link_mac) {
+    feedback.timestamp = display_link_mac->ComputeDisplayTime(
+        now, (display_time - frame_interval), display_time, frame_interval);
+  }
+
+  TRACE_EVENT_INSTANT("gpu", "feedback", "now_to_display",
+                      (feedback.timestamp - now).InMicroseconds());
 
   // `update_vsync_params_callback` is not available in
   // SkiaOutputSurfaceImpl::BufferPresented(). Setting kVSync here will not

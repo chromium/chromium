@@ -10,6 +10,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "ui/display/mac/ca_display_link_mac.h"
 #include "ui/display/mac/screen_utils_mac.h"
 
 namespace ui {
@@ -131,6 +132,15 @@ void ExternalDisplayLinkMac::GetRefreshIntervalRange(
 
 base::TimeTicks ExternalDisplayLinkMac::GetCurrentTime() const {
   return base::TimeTicks::Now();
+}
+
+base::TimeTicks ExternalDisplayLinkMac::ComputeDisplayTime(
+    base::TimeTicks latch_time,
+    base::TimeTicks current_display_time,
+    base::TimeTicks next_display_time,
+    base::TimeDelta frame_interval) const {
+  return CADisplayLinkMac::ComputeCADisplayTime(latch_time, next_display_time,
+                                                frame_interval);
 }
 
 void ExternalDisplayLinkMac::OnSuspend() {

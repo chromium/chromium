@@ -87,9 +87,9 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
   std::unique_ptr<ui::CALayerTreeCoordinator> ca_layer_tree_coordinator_;
 
 #if BUILDFLAG(IS_MAC)
-  // The expected display time from CVDisplayLinkCallback for the frame being
+  // The expected display time from the active DisplayLink for the frame being
   // committed.
-  base::TimeTicks GetDisplaytime(base::TimeTicks latch_time);
+  base::TimeTicks GetDisplaytime(base::TimeTicks latch_time) const;
 
   // CGDirectDisplayID of the current monitor used for Creating CVDisplayLink.
   int64_t display_id_ = display::kInvalidDisplayId;
