@@ -1120,6 +1120,11 @@ class GeminiContainerMediatorTabHelperObserver
   [self.containerHandler animateAssistantContainerToDetent:kMedium];
 }
 
+- (void)containerDidTriggerHeaderItemWithIdentifier:(NSString*)identifier {
+  // TODO(crbug.com/583897274): Forward header item taps through
+  // `GeminiContainerHeaderManager`.
+}
+
 #pragma mark - TabGridStateObserving
 
 - (void)willEnterTabGrid {

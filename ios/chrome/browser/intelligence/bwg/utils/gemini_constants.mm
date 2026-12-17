@@ -151,6 +151,9 @@ NSString* const kGeminiModalContentCloseButtonAccessibilityIdentifier =
 NSString* const kGeminiConfirmationCardAccessibilityIdentifier =
     @"GeminiConfirmationCardAccessibilityIdentifier";
 
+NSString* const kGeminiContainerHeaderAccessibilityIdentifier =
+    @"GeminiContainerHeaderAccessibilityIdentifier";
+
 @implementation GeminiStartupState
 
 - (instancetype)initWithEntryPoint:(gemini::EntryPoint)entryPoint {

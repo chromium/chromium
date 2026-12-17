@@ -7,9 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
-@class IntelligenceHeaderConfiguration;
-
 enum class AssistantContainerDetent : NSInteger;
+@class IntelligenceHeaderConfiguration;
 
 // Immutable snapshot of the `IntelligenceHeaderConfiguration` to display at
 // each detent of the Gemini container. Pushed as a single bundle so the
@@ -17,8 +16,8 @@ enum class AssistantContainerDetent : NSInteger;
 // snap heights locally.
 @interface GeminiHeaderConfigurations : NSObject
 
-// Initializes a snapshot with non-nil configurations for all three container
-// detents.
+// Initializes a snapshot with the configurations for the three container
+// detents. A `nil` configuration hides the header at that detent.
 - (instancetype)
     initWithMinimizedConfiguration:
         (IntelligenceHeaderConfiguration*)minimizedConfiguration
@@ -30,7 +29,8 @@ enum class AssistantContainerDetent : NSInteger;
 
 - (instancetype)init NS_UNAVAILABLE;
 
-// Returns the non-nil header configuration to display at `detent`.
+// Returns the header configuration to display at `detent`, or `nil` if the
+// header should be hidden at that detent.
 - (IntelligenceHeaderConfiguration*)configurationForDetent:
     (AssistantContainerDetent)detent;
 

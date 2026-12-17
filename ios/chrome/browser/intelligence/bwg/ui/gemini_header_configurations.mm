@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_header_configurations.h"
 
-#import "base/check.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 
@@ -21,9 +20,6 @@
                    (IntelligenceHeaderConfiguration*)mediumConfiguration
                 largeConfiguration:
                     (IntelligenceHeaderConfiguration*)largeConfiguration {
-  CHECK(minimizedConfiguration);
-  CHECK(mediumConfiguration);
-  CHECK(largeConfiguration);
   self = [super init];
   if (self) {
     _minimizedConfiguration = minimizedConfiguration;

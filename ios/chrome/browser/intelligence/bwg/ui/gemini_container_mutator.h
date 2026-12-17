@@ -24,6 +24,10 @@
 // Called when the user asks to see the pending actuation intervention.
 - (void)containerDidRequestActuationIntervention;
 
+// Called when the user taps an accessory item in the container header.
+// `identifier` is the tapped `IntelligenceHeaderItem`'s `identifier`.
+- (void)containerDidTriggerHeaderItemWithIdentifier:(NSString*)identifier;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_UI_GEMINI_CONTAINER_MUTATOR_H_

@@ -380,4 +380,7 @@ extern NSString* const kGeminiModalContentCloseButtonAccessibilityIdentifier;
 // task.
 extern NSString* const kGeminiConfirmationCardAccessibilityIdentifier;
 
+// The accessibility ID of the persistent header in the Gemini container.
+extern NSString* const kGeminiContainerHeaderAccessibilityIdentifier;
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_BWG_UTILS_GEMINI_CONSTANTS_H_

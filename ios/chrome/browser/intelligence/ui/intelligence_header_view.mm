@@ -298,16 +298,7 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
     return;
   }
   _activity = activity;
-  switch (_activity) {
-    case IntelligenceHeaderActivity::kIdle:
-      [_activityIndicator stop];
-      _activityIndicatorView.hidden = YES;
-      break;
-    case IntelligenceHeaderActivity::kActive:
-      _activityIndicatorView.hidden = NO;
-      [_activityIndicator play];
-      break;
-  }
+  [self updateActivityIndicator];
 }
 
 - (void)setDensity:(IntelligenceHeaderDensity)density {
@@ -372,7 +363,33 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
       (_accessoryStackView.arrangedSubviews.count == 0);
 }
 
+#pragma mark - UIView
+
+- (void)didMoveToWindow {
+  [super didMoveToWindow];
+  [self updateActivityIndicator];
+}
+
 #pragma mark - Private
+
+// Starts `_activityIndicator` only when `self.activity` is active and the view
+// is attached to a window so offscreen sizing views never run animations.
+- (void)updateActivityIndicator {
+  BOOL shouldAnimate = NO;
+  switch (self.activity) {
+    case IntelligenceHeaderActivity::kIdle:
+      break;
+    case IntelligenceHeaderActivity::kActive:
+      shouldAnimate = (self.window != nil);
+      break;
+  }
+  _activityIndicatorView.hidden = !shouldAnimate;
+  if (shouldAnimate) {
+    [_activityIndicator play];
+  } else {
+    [_activityIndicator stop];
+  }
+}
 
 // Creates and configures the subviews including the root horizontal stack.
 - (void)setupSubviews {
@@ -406,12 +423,18 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   _titleLabel.font =
       PreferredFontForTextStyle(UIFontTextStyleSubheadline, UIFontWeightBold);
   _titleLabel.textColor = [UIColor colorNamed:kTextPrimaryColor];
+  [_titleLabel
+      setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                      forAxis:UILayoutConstraintAxisVertical];
 
   _subtitleLabel = [[UILabel alloc] init];
   _subtitleLabel.font =
       [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
   _subtitleLabel.textColor = [UIColor colorNamed:kTextSecondaryColor];
   _subtitleLabel.hidden = YES;
+  [_subtitleLabel
+      setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                      forAxis:UILayoutConstraintAxisVertical];
 
   _textStackView = [[UIStackView alloc]
       initWithArrangedSubviews:@[ _titleLabel, _subtitleLabel ]];

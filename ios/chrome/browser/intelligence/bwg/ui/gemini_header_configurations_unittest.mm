@@ -54,4 +54,25 @@ TEST_F(GeminiHeaderConfigurationsTest, TestConfigurationForDetent) {
       large);
 }
 
+// Tests that `nil` configurations are preserved and returned as `nil`.
+TEST_F(GeminiHeaderConfigurationsTest, TestNilConfigurationForDetent) {
+  IntelligenceHeaderConfiguration* medium =
+      CreateConfiguration(@"Medium", IntelligenceHeaderDensity::kRegular);
+
+  GeminiHeaderConfigurations* configurations =
+      [[GeminiHeaderConfigurations alloc] initWithMinimizedConfiguration:nil
+                                                     mediumConfiguration:medium
+                                                      largeConfiguration:nil];
+
+  EXPECT_EQ([configurations
+                configurationForDetent:AssistantContainerDetent::kMinimized],
+            nil);
+  EXPECT_EQ(
+      [configurations configurationForDetent:AssistantContainerDetent::kMedium],
+      medium);
+  EXPECT_EQ(
+      [configurations configurationForDetent:AssistantContainerDetent::kLarge],
+      nil);
+}
+
 }  // namespace

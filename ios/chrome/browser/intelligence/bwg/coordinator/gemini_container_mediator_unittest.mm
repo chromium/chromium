@@ -130,6 +130,8 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 @property(nonatomic, assign, getter=isActuationActive) BOOL actuationActive;
 @property(nonatomic, assign) CGFloat contentHeight;
 @property(nonatomic, strong) UIViewController* geminiViewController;
+@property(nonatomic, strong) GeminiHeaderConfigurations* headerConfigurations;
+@property(nonatomic, assign) AssistantContainerDetent detent;
 @property(nonatomic, assign) CGFloat actuationMinimizedDetentHeight;
 @property(nonatomic, assign) BOOL hasPadding;
 @end

@@ -39,6 +39,7 @@ using chrome_test_util::FindViewById;
 
 constexpr CGFloat kIconPointSize = 14.0;
 constexpr CGFloat kTestHeaderWidth = 360.0;
+constexpr CGFloat kTestWindowDimension = 300.0;
 
 NSString* const kTestTitle = @"Assistant";
 NSString* const kTestSubtitle = @"Sharing current page";
@@ -81,6 +82,16 @@ class IntelligenceHeaderViewTest : public PlatformTest {
     header_view_.delegate = delegate_;
   }
 
+  // Attaches `header_view_` to a fixture-owned window so it stays retained for
+  // the duration of the test under ARC.
+  void AttachHeaderToWindow() {
+    window_ = [[UIWindow alloc]
+        initWithFrame:CGRectMake(0.0, 0.0, kTestWindowDimension,
+                                 kTestWindowDimension)];
+    [window_ addSubview:header_view_];
+  }
+
+  UIWindow* window_;
   IntelligenceHeaderView* header_view_;
   FakeIntelligenceHeaderViewDelegate* delegate_;
 };
@@ -119,8 +130,10 @@ TEST_F(IntelligenceHeaderViewTest,
   EXPECT_NSNE(icon_view.image, custom_icon);
 }
 
-// Tests that `activity` toggles the activity indicator visibility.
+// Tests that `activity` toggles the activity indicator visibility when
+// attached to a window.
 TEST_F(IntelligenceHeaderViewTest, ActivityTogglesActivityIndicator) {
+  AttachHeaderToWindow();
   UIView* indicator =
       FindViewById(header_view_,
                    kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier);
@@ -133,6 +146,25 @@ TEST_F(IntelligenceHeaderViewTest, ActivityTogglesActivityIndicator) {
 
   header_view_.activity = IntelligenceHeaderActivity::kIdle;
   EXPECT_EQ(header_view_.activity, IntelligenceHeaderActivity::kIdle);
+  EXPECT_TRUE(indicator.hidden);
+}
+
+// Tests that the activity indicator stays hidden while offscreen, becomes
+// visible once attached to a window, and hides again when detached.
+TEST_F(IntelligenceHeaderViewTest,
+       ActivityIndicatorHiddenOffscreenUntilAddedToWindow) {
+  UIView* indicator =
+      FindViewById(header_view_,
+                   kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier);
+  ASSERT_NE(indicator, nil);
+
+  header_view_.activity = IntelligenceHeaderActivity::kActive;
+  EXPECT_TRUE(indicator.hidden);
+
+  AttachHeaderToWindow();
+  EXPECT_FALSE(indicator.hidden);
+
+  [header_view_ removeFromSuperview];
   EXPECT_TRUE(indicator.hidden);
 }
 
@@ -373,6 +405,7 @@ TEST_F(IntelligenceHeaderViewTest, CondensedDensityReducesFittingHeight) {
 // `nil`.
 TEST_F(IntelligenceHeaderViewTest,
        ApplyConfigurationUpdatesFieldsAndReusesButtons) {
+  AttachHeaderToWindow();
   UIImage* custom_icon = SymbolWithPointSize(SymbolPlus, kIconPointSize);
   IntelligenceHeaderItem* primary_v1 =
       [IntelligenceHeaderItem callToActionWithIdentifier:kCallToActionButtonId
