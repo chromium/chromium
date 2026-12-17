@@ -74,6 +74,7 @@ import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabId;
+import org.chromium.chrome.browser.tab.TabIdManager;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab.TabState;
@@ -86,6 +87,7 @@ import org.chromium.chrome.browser.tabmodel.TabPersistentStore.ActiveTabState;
 import org.chromium.chrome.browser.tabmodel.TabPersistentStoreImpl.TabRestoreDetails;
 import org.chromium.chrome.browser.tabmodel.TabPersistentStoreImpl.TabRestoreMethod;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
+import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager.TabModelMetadata;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager.TabModelSelectorMetadata;
 import org.chromium.chrome.browser.tabpersistence.TabStateDirectory;
 import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
@@ -133,6 +135,9 @@ public class TabPersistentStoreUnitTest {
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModelInternal mNormalTabModel;
     @Mock private TabModelInternal mIncognitoTabModel;
+    @Mock private TabModelSelector mOtherTabModelSelector;
+    @Mock private TabModelInternal mOtherNormalTabModel;
+    @Mock private TabModelInternal mOtherIncognitoTabModel;
     @Mock private TabCreatorManager mTabCreatorManager;
     @Mock private TabCreator mNormalTabCreator;
     @Mock private TabCreator mIncognitoTabCreator;
@@ -188,6 +193,8 @@ public class TabPersistentStoreUnitTest {
         }
         AsyncTabParamsManagerSingleton.getInstance().getAsyncTabParams().clear();
         TabStateExtractor.resetTabStatesForTesting();
+        TabStateDirectory.resetTabbedModeStateDirectoryForTesting();
+        TabIdManager.resetInstanceForTesting();
     }
 
     @Test
@@ -3385,5 +3392,84 @@ public class TabPersistentStoreUnitTest {
         Bundle savedBundle = new Bundle();
         mSessionStateCryptor.saveToBundle(savedBundle);
         assertTrue(new SessionStateCryptor().restoreFromBundle(savedBundle));
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testLoadState_updatesMaxTabIdAcrossWindows() {
+        // Window 1 holds the highest saved tab ID, and this store loads window 0.
+        TabStateDirectory.setBaseStateDirectoryForTests(mTemporaryFolder.getRoot());
+        TabStateDirectory.resetTabbedModeStateDirectoryForTesting();
+        TabIdManager.resetInstanceForTesting();
+        writeTabbedMetadataFile(0, new int[] {1}, new int[] {2});
+        writeTabbedMetadataFile(1, new int[] {5}, new int[] {10});
+
+        mPersistentStore = createTabbedModeStore(mTabModelSelector, 0);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mPersistentStore.loadState(false, false);
+
+        // The next generated tab ID is above the highest ID across both windows.
+        assertEquals(11, TabIdManager.getInstance().generateValidId(Tab.INVALID_TAB_ID));
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testLoadState_loadsOnlyOwnWindowWhenNotMerging() {
+        // Two windows hold distinct tab counts on disk, with startup merge disabled.
+        TabStateDirectory.setBaseStateDirectoryForTests(mTemporaryFolder.getRoot());
+        TabStateDirectory.resetTabbedModeStateDirectoryForTesting();
+        writeTabbedMetadataFile(0, new int[] {1, 2, 3}, new int[] {4, 5, 6});
+        writeTabbedMetadataFile(1, new int[] {7, 8}, new int[] {9});
+
+        when(mOtherTabModelSelector.getModel(false)).thenReturn(mOtherNormalTabModel);
+        when(mOtherTabModelSelector.getModel(true)).thenReturn(mOtherIncognitoTabModel);
+        mPersistentStore = createTabbedModeStore(mTabModelSelector, 0);
+        TabPersistentStoreImpl otherStore = createTabbedModeStore(mOtherTabModelSelector, 1);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        mPersistentStore.loadState(false, false);
+        otherStore.loadState(false, false);
+
+        // Each store queues only the tabs from its own window.
+        assertEquals(6, mPersistentStore.getRestoredTabCount());
+        assertEquals(3, otherStore.getRestoredTabCount());
+    }
+
+    private void writeTabbedMetadataFile(
+            int selectorIndex, @TabId int[] normalIds, @TabId int[] incognitoIds) {
+        TabModelMetadata normal = new TabModelMetadata(0);
+        for (int id : normalIds) {
+            normal.ids.add(id);
+            normal.urls.add(REGULAR_TAB_STRING_1 + id);
+        }
+        TabModelMetadata incognito = new TabModelMetadata(0);
+        for (int id : incognitoIds) {
+            incognito.ids.add(id);
+            incognito.urls.add(INCOGNITO_TAB_STRING_1 + id);
+        }
+        File dir = TabStateDirectory.getOrCreateTabbedModeStateDirectory();
+        File file =
+                new File(
+                        dir,
+                        TabbedModeTabPersistencePolicy.getMetadataFileNameForIndex(selectorIndex));
+        assertTrue(
+                TabMetadataFileManager.saveListToFile(
+                        file, new TabModelSelectorMetadata(normal, incognito)));
+    }
+
+    private TabPersistentStoreImpl createTabbedModeStore(
+            TabModelSelector selector, int selectorIndex) {
+        TabbedModeTabPersistencePolicy policy =
+                new TabbedModeTabPersistencePolicy(
+                        selectorIndex, false, true, ObservableSuppliers.createNonNull(false));
+        return new TabPersistentStoreImpl(
+                TabOrchestratorType.TABBED,
+                policy,
+                selector,
+                mTabCreatorManager,
+                mTabWindowManager,
+                mSessionStateCryptor,
+                true,
+                true);
     }
 }
