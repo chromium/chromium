@@ -14,6 +14,7 @@ source_set("download") {
     "background_download_service_factory.h",
     "chrome_download_manager_delegate.h",
     "deferred_client_wrapper.h",
+    "download_auto_open_policy_handler.h",
     "download_completion_blocker.h",
     "download_confirmation_reason.h",
     "download_confirmation_result.h",
@@ -110,7 +111,6 @@ source_set("download") {
   if (!is_android) {
     public += [
       "default_download_dir_policy_handler.h",
-      "download_auto_open_policy_handler.h",
       "download_commands.h",
       "download_dir_policy_handler.h",
       "download_dir_util.h",
@@ -150,6 +150,7 @@ source_set("impl") {
     "background_download_service_factory.cc",
     "chrome_download_manager_delegate.cc",
     "deferred_client_wrapper.cc",
+    "download_auto_open_policy_handler.cc",
     "download_completion_blocker.cc",
     "download_core_service.cc",
     "download_core_service_factory.cc",
@@ -284,7 +285,6 @@ source_set("impl") {
   if (!is_android) {
     sources += [
       "default_download_dir_policy_handler.cc",
-      "download_auto_open_policy_handler.cc",
       "download_commands.cc",
       "download_dir_policy_handler.cc",
       "download_dir_util.cc",
@@ -469,6 +469,7 @@ source_set("unit_tests") {
   sources = [
     "chrome_download_manager_delegate_unittest.cc",
     "deferred_client_wrapper_unittest.cc",
+    "download_auto_open_policy_handler_unittest.cc",
     "download_core_service_impl_unittest.cc",
     "download_history_unittest.cc",
     "download_item_model_unittest.cc",
@@ -512,11 +513,13 @@ source_set("unit_tests") {
     "//components/enterprise/obfuscation/core:enterprise_obfuscation",
     "//components/history/content/browser",
     "//components/offline_items_collection/core/test_support",
+    "//components/policy:generated",
     "//components/policy/core/browser:test_support",
     "//components/policy/core/common",
     "//components/prefs",
     "//components/safe_browsing:buildflags",
     "//components/safe_browsing/core/common",
+    "//components/strings",
     "//components/supervised_user/core/browser:test_support",
     "//components/sync_preferences",
     "//content/public/browser",
@@ -524,6 +527,7 @@ source_set("unit_tests") {
     "//net",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
     "//ui/shell_dialogs",
     "//ui/shell_dialogs:test_support",
     "//url",

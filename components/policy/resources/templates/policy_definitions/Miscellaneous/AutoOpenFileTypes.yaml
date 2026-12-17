@@ -5,6 +5,8 @@ desc: |-
   Files with types that should be automatically opened will still be subject to the enabled safe browsing checks and won't be opened if they fail those checks.
 
   If this policy isn't set, only file types that a user has already specified to automatically be opened will do so when downloaded.
+
+  On Android, Safe Browsing download content scanning only covers .apk files (not other non-dangerous types). Matching downloads whose MIME type is consistent with their file extension open in the default app or internally in <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> (such as PDF or supported media types) once finished, subject to Android OS background-activity-launch restrictions; reduced-mode and system DownloadManager or OMA downloads are unaffected.
 example_value:
 - exe
 - txt
@@ -16,7 +18,7 @@ future_on:
 owners:
 - csharp@chromium.org
 - qinmin@chromium.org
-- pastarmovj@chromium.org
+- ydago@chromium.org
 schema:
   items:
     type: string
@@ -25,4 +27,5 @@ sensitive: true
 supported_on:
 - chrome.*:84-
 - chrome_os:84-
+- android:162-
 tags: []

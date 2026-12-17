@@ -4,6 +4,7 @@
 
 #include "chrome/browser/download/download_auto_open_policy_handler.h"
 
+#include "base/numerics/safe_conversions.h"
 #include "build/build_config.h"
 #include "chrome/common/pref_names.h"
 #include "components/policy/core/browser/policy_error_map.h"
@@ -37,7 +38,7 @@ bool DownloadAutoOpenPolicyHandler::CheckPolicySettings(
         *extension.begin() == base::FilePath::kExtensionSeparator) {
       errors->AddError(policy::key::kAutoOpenFileTypes,
                        IDS_POLICY_INVALID_FILE_EXTENSION_ERROR,
-                       policy::PolicyErrorPath{i});
+                       policy::PolicyErrorPath{base::checked_cast<int>(i)});
     }
   }
 

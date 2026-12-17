@@ -5,7 +5,8 @@
       "mac",
       "linux",
       "chromeos",
-      "fuchsia"
+      "fuchsia",
+      "android"
     ],
     "policy_pref_mapping_tests": [
       {
