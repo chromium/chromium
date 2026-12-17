@@ -287,18 +287,14 @@ public class TabGridViewBinder {
     private static void bindSelectableTabProperties(
             PropertyModel model, ViewLookupCachingFrameLayout view, PropertyKey propertyKey) {
         if (TabProperties.TAB_SELECTION_DELEGATE == propertyKey) {
-            TabListEditorItemSelectionId itemId;
-            if (model.containsKey(TabProperties.TAB_GROUP_SYNC_ID)) {
-                String syncId = model.get(TabProperties.TAB_GROUP_SYNC_ID);
-                itemId = TabListEditorItemSelectionId.createTabGroupSyncId(syncId);
-            } else {
-                int tabId = model.get(TabProperties.TAB_ID);
-                itemId = TabListEditorItemSelectionId.createTabId(tabId);
-            }
-
             ((TabGridView) view)
                     .setSelectionDelegate(model.get(TabProperties.TAB_SELECTION_DELEGATE));
-            ((TabGridView) view).setItem(itemId);
+            ((TabGridView) view).setItem(TabProperties.getSelectionId(model));
+        } else if (TabProperties.TAB_GROUP_HEADER_ID == propertyKey) {
+            if (model.containsKey(TabProperties.TAB_SELECTION_DELEGATE)
+                    && model.get(TabProperties.TAB_SELECTION_DELEGATE) != null) {
+                ((TabGridView) view).setItem(TabProperties.getSelectionId(model));
+            }
         } else if (TabProperties.IS_SELECTED == propertyKey
                 || TabProperties.TAB_ACTION_BUTTON_DATA == propertyKey) {
             updateColorForSelectionToggleButton(

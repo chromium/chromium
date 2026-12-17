@@ -216,6 +216,7 @@ public class TabListEditorAddToGroupActionUnitTest {
                         Arrays.asList(
                                 TabListEditorItemSelectionId.createTabId(1),
                                 TabListEditorItemSelectionId.createTabId(2)));
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new HashSet<>(itemIds));
         when(mSelectionDelegate.getSelectedItemsAsList()).thenReturn(itemIds);
         mAction.configure(
                 mTabModelSupplier, mSelectionDelegate, mActionDelegate, TabListLayoutType.FLAT);
@@ -224,6 +225,7 @@ public class TabListEditorAddToGroupActionUnitTest {
         assertEquals(2, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
 
         itemIds.clear();
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new HashSet<>(itemIds));
         when(mSelectionDelegate.getSelectedItemsAsList()).thenReturn(itemIds);
         mAction.onSelectionStateChange(itemIds);
 
@@ -245,6 +247,7 @@ public class TabListEditorAddToGroupActionUnitTest {
 
         when(mTabGroupSyncService.getGroup(new LocalTabGroupId(mTabGroupId)))
                 .thenReturn(savedTabGroup);
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new HashSet<>(itemIds));
         when(mSelectionDelegate.getSelectedItemsAsList()).thenReturn(itemIds);
         mAction.configure(
                 mTabModelSupplier, mSelectionDelegate, mActionDelegate, TabListLayoutType.FLAT);
@@ -253,11 +256,45 @@ public class TabListEditorAddToGroupActionUnitTest {
         assertEquals(2, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
 
         itemIds.clear();
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new HashSet<>(itemIds));
         when(mSelectionDelegate.getSelectedItemsAsList()).thenReturn(itemIds);
         mAction.onSelectionStateChange(itemIds);
 
         assertFalse(mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
         assertEquals(0, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
+    }
+
+    @Test
+    public void testOnSelectionStateChange_groupedTabGroupId_checksSharedAndClosingTabs() {
+        when(mTab1.getTabGroupId()).thenReturn(mTabGroupId);
+        when(mTab2.getTabGroupId()).thenReturn(mTabGroupId);
+        when(mTab2.isClosing()).thenReturn(true);
+        when(mTabModel.getTabsInGroup(mTabGroupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabCountForGroup(mTabGroupId)).thenReturn(2);
+
+        List<TabListEditorItemSelectionId> itemIds =
+                List.of(TabListEditorItemSelectionId.createTabGroupId(mTabGroupId));
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new HashSet<>(itemIds));
+        when(mSelectionDelegate.getSelectedItemsAsList()).thenReturn(itemIds);
+        mAction.configure(
+                mTabModelSupplier, mSelectionDelegate, mActionDelegate, TabListLayoutType.GROUPED);
+
+        assertTrue(mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
+        assertEquals(2, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
+
+        // When every tab in the selected group is closing, the action is disabled.
+        when(mTab1.isClosing()).thenReturn(true);
+        mAction.onSelectionStateChange(itemIds);
+        assertFalse(mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
+
+        // When a non-closing tab in the group is part of a shared group, the action is disabled.
+        when(mTab1.isClosing()).thenReturn(false);
+        SavedTabGroup savedTabGroup = new SavedTabGroup();
+        savedTabGroup.collaborationId = "collaborationId";
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(mTabGroupId)))
+                .thenReturn(savedTabGroup);
+        mAction.onSelectionStateChange(itemIds);
+        assertFalse(mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
     }
 
     @Test

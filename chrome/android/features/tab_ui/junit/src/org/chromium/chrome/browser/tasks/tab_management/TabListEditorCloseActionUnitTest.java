@@ -217,6 +217,7 @@ public class TabListEditorCloseActionUnitTest {
                         /* tabGroupSyncService= */ null,
                         mSelectionDelegate,
                         tabIdGroups,
+                        TabListLayoutType.GROUPED,
                         true);
 
         assertEquals(3, holder.getSelectedTabs().size());
@@ -287,6 +288,7 @@ public class TabListEditorCloseActionUnitTest {
                         /* tabGroupSyncService= */ null,
                         mSelectionDelegate,
                         tabIdGroups,
+                        TabListLayoutType.FLAT,
                         true);
 
         assertEquals(3, holder.getSelectedTabs().size());

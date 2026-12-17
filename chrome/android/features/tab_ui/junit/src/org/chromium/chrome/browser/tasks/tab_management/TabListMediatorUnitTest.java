@@ -327,6 +327,8 @@ public class TabListMediatorUnitTest {
             TabListEditorItemSelectionId.createTabId(TAB3_ID);
     private static final TabListEditorItemSelectionId ITEM4_ID =
             TabListEditorItemSelectionId.createTabGroupSyncId(SYNC_GROUP_ID1);
+    private static final TabListEditorItemSelectionId ITEM_GROUP_ID =
+            TabListEditorItemSelectionId.createTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
 
     public static final PropertyKey[] TAB_GRID_SELECTABLE_KEYS =
             new PropertyKey[] {
@@ -5196,7 +5198,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.get(2).model.get(TabProperties.IS_SELECTED), equalTo(false));
 
         when(mSelectionDelegate.isItemSelected(ITEM1_ID)).thenReturn(true);
-        when(mSelectionDelegate.isItemSelected(ITEM2_ID)).thenReturn(true);
+        when(mSelectionDelegate.isItemSelected(ITEM_GROUP_ID)).thenReturn(true);
         when(mSelectionDelegate.isItemSelected(ITEM3_ID)).thenReturn(false);
         ThumbnailFetcher fetcher1 = mModelList.get(0).model.get(TabProperties.THUMBNAIL_FETCHER);
         ThumbnailFetcher fetcher2 = mModelList.get(1).model.get(TabProperties.THUMBNAIL_FETCHER);
@@ -5209,6 +5211,37 @@ public class TabListMediatorUnitTest {
         assertEquals(fetcher1, mModelList.get(0).model.get(TabProperties.THUMBNAIL_FETCHER));
         assertNotEquals(fetcher2, mModelList.get(1).model.get(TabProperties.THUMBNAIL_FETCHER));
         assertEquals(fetcher3, mModelList.get(2).model.get(TabProperties.THUMBNAIL_FETCHER));
+    }
+
+    @Test
+    public void testSelectableGroupCardClick_togglesTabGroupId() {
+        mMediator =
+                new MediatorBuilder()
+                        .setTabListItemOnClickListenerProvider(null)
+                        .setTabActionState(TabActionState.SELECTABLE)
+                        .setUndoBarExplicitTrigger(null)
+                        .build();
+        mMediator.registerOrientationListener(mGridLayoutManager);
+        mMediator.initWithNative(mProfile);
+        initAndAssertAllProperties();
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
+        when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(List.of(mTab1));
+        when(mTabModel.getRelatedTabList(TAB3_ID)).thenReturn(List.of(tab3));
+        when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(false);
+        when(mTabModel.isTabInTabGroup(tab3)).thenReturn(false);
+        createTabGroup(List.of(mTab2, tab4), TAB_GROUP_ID);
+        mMediator.resetWithListOfTabs(List.of(mTab1, mTab2, tab3), null, false);
+
+        mModelList
+                .get(1)
+                .model
+                .get(TabProperties.TAB_CLICK_LISTENER)
+                .run(mItemView2, TAB2_ID, /* triggeringMotion= */ null);
+
+        verify(mSelectionDelegate).toggleSelectionForItem(ITEM_GROUP_ID);
+        verify(mSelectionDelegate, never()).toggleSelectionForItem(ITEM2_ID);
+        assertThat(mModelList.get(1).model.get(TabProperties.IS_SELECTED), equalTo(true));
     }
 
     @Test

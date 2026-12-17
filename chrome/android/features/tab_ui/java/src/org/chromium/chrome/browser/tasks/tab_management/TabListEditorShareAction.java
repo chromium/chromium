@@ -122,7 +122,7 @@ public class TabListEditorShareAction extends TabListEditorAction {
     @Override
     public void onSelectionStateChange(List<TabListEditorItemSelectionId> itemIds) {
         boolean enableShare = false;
-        List<Tab> selectedTabs = getTabsOrTabsAndRelatedTabsFromSelection();
+        List<Tab> selectedTabs = getTabsFromSelection();
 
         for (Tab tab : selectedTabs) {
             if (!shouldFilterUrl(tab.getUrl())) {

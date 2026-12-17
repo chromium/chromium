@@ -78,6 +78,7 @@ import org.chromium.ui.test.util.RenderTestRule.Component;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
@@ -285,7 +286,7 @@ public class TabListEditorMenuTest {
                 });
 
         setSelectedItems(
-                new HashSet<>(
+                new LinkedHashSet<>(
                         Arrays.asList(
                                 new TabListEditorItemSelectionId[] {
                                     TabListEditorItemSelectionId.createTabId(TAB_ID_0),
@@ -393,7 +394,7 @@ public class TabListEditorMenuTest {
                     }
                 };
         setSelectedItems(
-                new HashSet<>(
+                new LinkedHashSet<>(
                         Arrays.asList(
                                 new TabListEditorItemSelectionId[] {
                                     TabListEditorItemSelectionId.createTabId(TAB_ID_0),

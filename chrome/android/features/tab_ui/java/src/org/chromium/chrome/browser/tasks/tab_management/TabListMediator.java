@@ -497,8 +497,7 @@ public class TabListMediator implements TabListNotificationHandler {
                     SelectionDelegate<TabListEditorItemSelectionId> selectionDelegate =
                             getTabSelectionDelegate();
                     assert selectionDelegate != null;
-                    selectionDelegate.toggleSelectionForItem(
-                            TabListEditorItemSelectionId.createTabId(tabId));
+                    selectionDelegate.toggleSelectionForItem(TabProperties.getSelectionId(model));
 
                     TabUiMetricsHelper.recordSelectionEditorActionMetrics(
                             wasSelected
@@ -2004,8 +2003,7 @@ public class TabListMediator implements TabListNotificationHandler {
             SelectionDelegate<TabListEditorItemSelectionId> selectionDelegate =
                     getTabSelectionDelegate();
             assert selectionDelegate != null : "Null selection delegate while in SELECTABLE state.";
-            return selectionDelegate.isItemSelected(
-                    TabListEditorItemSelectionId.createTabId(tab.getId()));
+            return selectionDelegate.isItemSelected(TabProperties.getSelectionId(model));
         } else {
             // Check if the tab group card should show as selected. The click listener provider
             // can override this behavior.

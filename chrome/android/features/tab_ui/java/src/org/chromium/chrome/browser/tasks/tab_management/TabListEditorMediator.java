@@ -48,6 +48,7 @@ import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateMa
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager.AppHeaderObserver;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate.SelectionObserver;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 import org.chromium.ui.modelutil.ListModelChangeProcessor;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -492,8 +493,15 @@ class TabListEditorMediator
     @Override
     public void selectAll() {
         Set<TabListEditorItemSelectionId> selectedItemIds = mSelectionDelegate.getSelectedItems();
+        // Group cards in GROUPED layout are keyed by TabGroupId, while FLAT lists show tabs by
+        // tab ID.
         for (Tab tab : mVisibleTabs) {
-            selectedItemIds.add(TabListEditorItemSelectionId.createTabId(tab.getId()));
+            TabGroupId tabGroupId =
+                    mLayoutType == TabListLayoutType.GROUPED ? tab.getTabGroupId() : null;
+            selectedItemIds.add(
+                    tabGroupId != null
+                            ? TabListEditorItemSelectionId.createTabGroupId(tabGroupId)
+                            : TabListEditorItemSelectionId.createTabId(tab.getId()));
         }
         selectTabs(selectedItemIds);
     }

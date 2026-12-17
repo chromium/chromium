@@ -58,6 +58,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
 import org.chromium.base.Callback;
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -79,6 +80,8 @@ import org.chromium.chrome.browser.tasks.tab_management.labels.TabCardLabelType;
 import org.chromium.chrome.browser.tasks.tab_management.labels.TabCardLabelView;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.util.motion.OnPeripheralClickListener;
+import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -852,5 +855,63 @@ public final class TabGridViewBinderUnitTest {
         View cardView = mViewGroup.findViewById(R.id.card_view);
         assertEquals(View.VISIBLE, mAlertIndicatorView.getVisibility());
         assertTrue(mAlertIndicatorView.getRight() <= cardView.getRight());
+    }
+
+    @Test
+    public void testSelectableTabActionState_bindsTabGroupId() {
+        Token groupToken = new Token(1L, 2L);
+        TabListEditorItemSelectionId expectedId =
+                TabListEditorItemSelectionId.createTabGroupId(TabGroupId.fromRawToken(groupToken));
+        SelectionDelegate<TabListEditorItemSelectionId> selectionDelegate =
+                new SelectionDelegate<>();
+        selectionDelegate.toggleSelectionForItem(expectedId);
+
+        mModel.set(TabProperties.TAB_ACTION_STATE, TabActionState.SELECTABLE);
+        mModel.set(TabProperties.TAB_ID, 5);
+        mModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupToken);
+        mModel.set(TabProperties.TAB_SELECTION_DELEGATE, selectionDelegate);
+
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_SELECTION_DELEGATE);
+
+        assertEquals(expectedId, mViewGroup.getItem());
+        assertTrue(mViewGroup.isChecked());
+    }
+
+    @Test
+    public void testSelectableTabActionState_rebindsOnTabGroupHeaderIdChange() {
+        Token groupToken1 = new Token(1L, 2L);
+        Token groupToken2 = new Token(3L, 4L);
+        SelectionDelegate<TabListEditorItemSelectionId> selectionDelegate =
+                new SelectionDelegate<>();
+
+        mModel.set(TabProperties.TAB_ACTION_STATE, TabActionState.SELECTABLE);
+        mModel.set(TabProperties.TAB_ID, 5);
+        mModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupToken1);
+        mModel.set(TabProperties.TAB_SELECTION_DELEGATE, selectionDelegate);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_SELECTION_DELEGATE);
+        assertEquals(
+                TabListEditorItemSelectionId.createTabGroupId(TabGroupId.fromRawToken(groupToken1)),
+                mViewGroup.getItem());
+
+        mModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupToken2);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_GROUP_HEADER_ID);
+        assertEquals(
+                TabListEditorItemSelectionId.createTabGroupId(TabGroupId.fromRawToken(groupToken2)),
+                mViewGroup.getItem());
+
+        mModel.set(TabProperties.TAB_GROUP_HEADER_ID, null);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_GROUP_HEADER_ID);
+        assertEquals(TabListEditorItemSelectionId.createTabId(5), mViewGroup.getItem());
+    }
+
+    @Test
+    public void testSelectableTabActionState_tabGroupHeaderIdWithoutDelegate_noOp() {
+        mModel.set(TabProperties.TAB_ACTION_STATE, TabActionState.SELECTABLE);
+        mModel.set(TabProperties.TAB_ID, 5);
+        mModel.set(TabProperties.TAB_GROUP_HEADER_ID, new Token(1L, 2L));
+
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_GROUP_HEADER_ID);
+
+        assertNull(mViewGroup.getItem());
     }
 }

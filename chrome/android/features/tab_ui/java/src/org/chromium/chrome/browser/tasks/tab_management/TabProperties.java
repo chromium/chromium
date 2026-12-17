@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardProperties.CARD_ALPHA;
 import static org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardProperties.CARD_ANIMATION_STATUS;
 import static org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardProperties.CARD_TYPE;
@@ -29,6 +30,7 @@ import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTa
 import org.chromium.components.browser_ui.util.TextResolver;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -410,5 +412,18 @@ public class TabProperties {
         return isTabOrTabGroup(model) && model.containsKey(TAB_ID)
                 ? model.get(TAB_ID)
                 : Tab.INVALID_TAB_ID;
+    }
+
+    /** Returns the selection ID associated with the given card model. */
+    static TabListEditorItemSelectionId getSelectionId(PropertyModel model) {
+        String syncId = model.containsKey(TAB_GROUP_SYNC_ID) ? model.get(TAB_GROUP_SYNC_ID) : null;
+        if (syncId != null) {
+            return TabListEditorItemSelectionId.createTabGroupSyncId(syncId);
+        }
+        if (isTabGroupHeader(model)) {
+            return TabListEditorItemSelectionId.createTabGroupId(
+                    TabGroupId.fromRawToken(assumeNonNull(model.get(TAB_GROUP_HEADER_ID))));
+        }
+        return TabListEditorItemSelectionId.createTabId(model.get(TAB_ID));
     }
 }

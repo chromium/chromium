@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.tasks.tab_management.TabListEditorActionProperties.DESTROYABLE;
 
 import android.content.res.ColorStateList;
@@ -27,7 +26,6 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.lang.annotation.Retention;
@@ -215,7 +213,7 @@ public abstract class TabListEditorAction {
      * Actions should override this to decide if an action should be enabled and to provide the
      * enabled state and count to the PropertyModel.
      *
-     * @param itemIds the list of selected tab ids for tabs and sync ids for tab groups.
+     * @param itemIds the list of selected tab IDs, tab group IDs, and sync IDs for saved groups.
      */
     public abstract void onSelectionStateChange(List<TabListEditorItemSelectionId> itemIds);
 
@@ -229,8 +227,8 @@ public abstract class TabListEditorAction {
     }
 
     /**
-     * Processes the selected tabs from the selection list; this includes related tabs when the
-     * layout type is {@link TabListLayoutType#GROUPED}.
+     * Processes the selected tabs from the selection list; tab group IDs expand to all tabs in the
+     * group.
      *
      * @param tabs A list of tabs from getTabsFromSelection().
      * @param tabGroupSyncIds A list of tab group sync ids representing {@link SavedTabGroups} that
@@ -268,7 +266,7 @@ public abstract class TabListEditorAction {
         assert mCurrentTabModelSupplier != null;
         assert mSelectionDelegate != null;
 
-        List<Tab> tabs = getTabsOrTabsAndRelatedTabsFromSelection();
+        List<Tab> tabs = getTabsFromSelection();
         if (shouldNotifyObserversOfAction()) {
             for (ActionObserver obs : mObservers) {
                 obs.preProcessSelectedTabs(tabs);
@@ -335,46 +333,37 @@ public abstract class TabListEditorAction {
         mModel.set(TabListEditorActionProperties.ITEM_COUNT, itemCount);
     }
 
-    private List<Tab> getTabsFromSelection() {
+    protected List<Tab> getTabsFromSelection() {
+        TabModel tabModel = getTabModel();
         List<Tab> selectedTabs = new ArrayList<>();
         for (TabListEditorItemSelectionId itemId : mSelectionDelegate.getSelectedItems()) {
-            // Only items of type tabId representing a tab are considered. Synced tab groups
-            // represented by a syncId will be ignored.
+            // Synced tab groups represented by a syncId are returned by
+            // getTabGroupSyncIdsFromSelection().
             if (itemId.isTabId()) {
-                Tab tab = getTabModel().getTabById(itemId.getTabId());
+                Tab tab = tabModel.getTabById(itemId.getTabId());
                 if (tab == null) continue;
 
                 selectedTabs.add(tab);
+            } else if (itemId.isTabGroupId()) {
+                selectedTabs.addAll(tabModel.getTabsInGroup(itemId.getTabGroupId()));
             }
         }
         return selectedTabs;
     }
 
-    private List<Tab> getTabsAndRelatedTabsFromSelection() {
-        TabModel tabModel = mCurrentTabModelSupplier.get();
-        assumeNonNull(tabModel);
-
-        List<Tab> tabs = new ArrayList<>();
-        for (TabListEditorItemSelectionId itemId : mSelectionDelegate.getSelectedItems()) {
-            // Only items of type tabId representing a tab are considered. Synced tab groups
-            // represented by a syncId will be ignored.
-            if (itemId.isTabId()) {
-                tabs.addAll(tabModel.getRelatedTabList(itemId.getTabId()));
+    protected int getSelectedTabCount(List<TabListEditorItemSelectionId> itemIds) {
+        TabModel tabModel = getTabModel();
+        int tabCount = 0;
+        for (TabListEditorItemSelectionId itemId : itemIds) {
+            if (itemId.isTabGroupId()) {
+                tabCount += tabModel.getTabCountForGroup(itemId.getTabGroupId());
+            } else if (itemId.isTabId() || itemId.isTabGroupSyncId()) {
+                tabCount++;
+            } else {
+                assert false : "Unexpected itemId type.";
             }
         }
-        return tabs;
-    }
-
-    protected List<Tab> getTabsOrTabsAndRelatedTabsFromSelection() {
-        return getLayoutType() == TabListLayoutType.GROUPED
-                ? getTabsAndRelatedTabsFromSelection()
-                : getTabsFromSelection();
-    }
-
-    protected int getSelectedTabCount(List<TabListEditorItemSelectionId> itemIds) {
-        return getLayoutType() == TabListLayoutType.GROUPED
-                ? getTabCountIncludingRelatedTabs(getTabModel(), itemIds)
-                : itemIds.size();
+        return tabCount;
     }
 
     private List<String> getTabGroupSyncIdsFromSelection() {
@@ -405,32 +394,5 @@ public abstract class TabListEditorAction {
                 ContextUtils.getApplicationContext()
                         .getResources()
                         .getResourceTypeName(titleResourceId));
-    }
-
-    public static int getTabCountIncludingRelatedTabs(
-            TabModel tabModel, List<TabListEditorItemSelectionId> itemIds) {
-        int tabCount = 0;
-        for (TabListEditorItemSelectionId itemId : itemIds) {
-            if (itemId.isTabId()) {
-                Tab tab = tabModel.getTabById(itemId.getTabId());
-                // TODO(crbug.com/41495189): Find out how we can have a tab ID that is no longer
-                // in the tab model here.
-                if (tab == null) continue;
-
-                @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
-                if (tabGroupId != null) {
-                    tabCount += tabModel.getTabCountForGroup(tabGroupId);
-                } else {
-                    tabCount++;
-                }
-            } else if (itemId.isTabGroupSyncId()) {
-                String syncId = itemId.getTabGroupSyncId();
-                if (syncId == null) continue;
-                tabCount += 1;
-            } else {
-                assert false : "Unexpected itemId type.";
-            }
-        }
-        return tabCount;
     }
 }

@@ -5,8 +5,7 @@
 package org.chromium.chrome.browser.tasks.tab_management;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
@@ -40,12 +39,12 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListL
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.browser_ui.share.ShareParams;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -100,13 +99,6 @@ public class TabListEditorShareActionUnitTest {
                                     }
                                 }));
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
-        doAnswer(
-                        invocation -> {
-                            return Collections.singletonList(
-                                    mTabModel.getTabById(invocation.getArgument(0)));
-                        })
-                .when(mTabModel)
-                .getRelatedTabList(anyInt());
         WebDistillerUrlUtilsJni.setInstanceForTesting(mWebDistillerUrlUtilsJni);
     }
 
@@ -330,6 +322,27 @@ public class TabListEditorShareActionUnitTest {
         mAction.onSelectionStateChange(itemIds);
         Assert.assertEquals(
                 false, mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
+        Assert.assertEquals(
+                2, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
+    }
+
+    @Test
+    public void testShareActionWithTabGroup_groupedLayout() {
+        mAction.configure(
+                () -> mTabModel, mSelectionDelegate, mDelegate, TabListLayoutType.GROUPED);
+        Tab tab4 = mTabModel.addTab(4);
+        Tab tab1 = mTabModel.addTab(1);
+        TabGroupId groupId = TabGroupId.generateNew();
+        doReturn(List.of(tab4, tab1)).when(mTabModel).getTabsInGroup(groupId);
+        doReturn(2).when(mTabModel).getTabCountForGroup(groupId);
+
+        List<TabListEditorItemSelectionId> itemIds =
+                List.of(TabListEditorItemSelectionId.createTabGroupId(groupId));
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(new LinkedHashSet<>(itemIds));
+
+        mAction.onSelectionStateChange(itemIds);
+        Assert.assertEquals(
+                true, mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
         Assert.assertEquals(
                 2, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
     }

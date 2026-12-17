@@ -80,7 +80,7 @@ public class TabListEditorPinAction extends TabListEditorAction {
 
     @Override
     public void onSelectionStateChange(List<TabListEditorItemSelectionId> itemIds) {
-        List<Tab> selectedTabs = getTabsOrTabsAndRelatedTabsFromSelection();
+        List<Tab> selectedTabs = getTabsFromSelection();
         int size = selectedTabs.size();
 
         if (size == 0) {
