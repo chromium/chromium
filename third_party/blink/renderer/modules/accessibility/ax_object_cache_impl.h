@@ -465,13 +465,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
   AXObject* Get(const LayoutObject*,
                 AXObject* parent_for_repair = nullptr) const;
 
-  // Return the object that has been anchored (with css anchor positioning)
-  // to the input object.
-  AXObject* GetPositionedObjectForAnchor(const AXObject*);
-
-  // Return the input object's anchor.
-  AXObject* GetAnchorForPositionedObject(const AXObject*);
-
   void ChildrenChangedWithCleanLayout(Node* optional_node_for_relation_update,
                                       AXObject*);
 

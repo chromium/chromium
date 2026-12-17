@@ -1008,11 +1008,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // is exposed as a name or description instead.
   AXObject* GetRichHintTargetPopover() const;
 
-  // Elements can be positioned relative to other elements with CSS anchor
-  // positioning. This function returns the positioned element that should be
-  // added to the aria-details list.
-  AXObject* GetPositionedObjectForAnchor(ui::AXNodeData* node_data) const;
-
   // Scroll marker pseudo-elements target their originating element which
   // is located under a different parent in the layout tree.
   AXObject* GetScrollMarkerTarget() const;

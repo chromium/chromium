@@ -1440,10 +1440,6 @@ AXObject* AXObjectCacheImpl::Get(
   return result;
 }
 
-AXObject* AXObjectCacheImpl::GetAnchorForPositionedObject(const AXObject* obj) {
-  return relation_cache_->GetAnchorForPositionedObject(obj);
-}
-
 AXObject* AXObjectCacheImpl::GetAXImageForMap(const HTMLMapElement& map) {
   // Find first child node of <map> that has an AXObject and return it's
   // parent, which should be a native image.
