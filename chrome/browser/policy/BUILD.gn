@@ -478,7 +478,11 @@ source_set("policy_specific_browser_tests") {
   }
 
   if (!is_chromeos) {
-    sources += [ "test/network_time_policy_browsertest.cc" ]
+    sources += [
+      # ForcedLanguages is still future_on for chrome_os.
+      "test/forced_languages_policy_browsertest.cc",
+      "test/network_time_policy_browsertest.cc",
+    ]
     deps += [ "//components/variations/service" ]
   }
 

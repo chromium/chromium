@@ -9,6 +9,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -26,6 +33,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -50,11 +58,18 @@ import org.chromium.chrome.browser.translate.FakeTranslateBridgeJni;
 import org.chromium.chrome.browser.translate.TranslateBridgeJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
+import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
+import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /** Robolectric unit tests for {@link ContentLanguagesPreference.LanguageListAdapter}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -65,6 +80,7 @@ public class ContentLanguagesPreferenceTest {
 
     @Mock private Profile mProfile;
     @Mock private PrefService mPrefService;
+    @Mock private ModalDialogManager mModalDialogManager;
 
     private Activity mActivity;
     private RecyclerView mRecyclerView;
@@ -91,11 +107,21 @@ public class ContentLanguagesPreferenceTest {
         TranslateBridgeJni.setInstanceForTesting(mFakeTranslateBridge);
         mLanguagesManager = LanguagesManager.getForProfile(mProfile);
 
-        mAdapter = new LanguageListAdapter(mActivity, mProfile, mPrefService, mLanguagesManager);
+        mAdapter = createAdapter(ModalDialogType.APP);
         mRecyclerView = new RecyclerView(mActivity);
         mRecyclerView.setLayoutManager(new LinearLayoutManager(mActivity));
         mRecyclerView.setAdapter(mAdapter);
         mActivity.setContentView(mRecyclerView);
+    }
+
+    private LanguageListAdapter createAdapter(@ModalDialogType int dialogType) {
+        return new LanguageListAdapter(
+                mActivity,
+                mProfile,
+                mPrefService,
+                mLanguagesManager,
+                () -> mModalDialogManager,
+                dialogType);
     }
 
     @After
@@ -184,7 +210,7 @@ public class ContentLanguagesPreferenceTest {
         TranslateBridgeJni.setInstanceForTesting(mFakeTranslateBridge);
         LanguagesManager.recycle();
         mLanguagesManager = LanguagesManager.getForProfile(mProfile);
-        mAdapter = new LanguageListAdapter(mActivity, mProfile, mPrefService, mLanguagesManager);
+        mAdapter = createAdapter(ModalDialogType.APP);
         mRecyclerView.setAdapter(mAdapter);
 
         mAdapter.onDataUpdated();
@@ -212,8 +238,7 @@ public class ContentLanguagesPreferenceTest {
 
     @Test
     public void testOnDataUpdatedDetachedRecyclerViewDoesNotCrash() {
-        LanguageListAdapter detachedAdapter =
-                new LanguageListAdapter(mActivity, mProfile, mPrefService, mLanguagesManager);
+        LanguageListAdapter detachedAdapter = createAdapter(ModalDialogType.APP);
         mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en"));
 
         detachedAdapter.onDataUpdated();
@@ -236,16 +261,16 @@ public class ContentLanguagesPreferenceTest {
         TranslateBridgeJni.setInstanceForTesting(mFakeTranslateBridge);
         LanguagesManager.recycle();
         mLanguagesManager = LanguagesManager.getForProfile(mProfile);
-        mAdapter = new LanguageListAdapter(mActivity, mProfile, mPrefService, mLanguagesManager);
+        mAdapter = createAdapter(ModalDialogType.APP);
         mRecyclerView.setAdapter(mAdapter);
         mAdapter.onDataUpdated();
 
-        // Position 0: forced ("en").
+        // Position 0: forced ("en"), "Remove" remains enabled to trigger the managed dialog.
         ModelList forcedMenu = mAdapter.buildMenuItems(mAdapter.getItemByPosition(0), 0);
         assertNotNull(findMenuItem(forcedMenu, R.string.languages_item_option_offer_to_translate));
         ListItem forcedRemove = findMenuItem(forcedMenu, R.string.remove);
         assertNotNull(forcedRemove);
-        assertFalse(forcedRemove.model.get(ListMenuItemProperties.ENABLED));
+        assertTrue(forcedRemove.model.get(ListMenuItemProperties.ENABLED));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_to_top));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_up));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_down));
@@ -281,12 +306,12 @@ public class ContentLanguagesPreferenceTest {
         mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en"));
         mAdapter.onDataUpdated();
 
-        // Position 0: forced ("en"), no "Offer to translate", "Remove" disabled, no Move items.
+        // Position 0: forced ("en"), no "Offer to translate", "Remove" enabled, no Move items.
         ModelList forcedMenu = mAdapter.buildMenuItems(mAdapter.getItemByPosition(0), 0);
         assertNull(findMenuItem(forcedMenu, R.string.languages_item_option_offer_to_translate));
         ListItem forcedRemove = findMenuItem(forcedMenu, R.string.remove);
         assertNotNull(forcedRemove);
-        assertFalse(forcedRemove.model.get(ListMenuItemProperties.ENABLED));
+        assertTrue(forcedRemove.model.get(ListMenuItemProperties.ENABLED));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_to_top));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_up));
         assertNull(findMenuItem(forcedMenu, R.string.menu_item_move_down));
@@ -298,5 +323,99 @@ public class ContentLanguagesPreferenceTest {
         assertNull(findMenuItem(firstUnforcedMenu, R.string.menu_item_move_to_top));
         assertNull(findMenuItem(firstUnforcedMenu, R.string.menu_item_move_up));
         assertNotNull(findMenuItem(firstUnforcedMenu, R.string.menu_item_move_down));
+    }
+
+    @Test
+    public void testRemoveDisabledWhenSingleForcedLanguage() {
+        mFakeTranslateBridge =
+                new FakeTranslateBridgeJni(
+                        FakeTranslateBridgeJni.getSimpleLanguageItemList(),
+                        Collections.emptyList(),
+                        Collections.emptyList(),
+                        new ArrayList<>(),
+                        "en");
+        mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en"));
+        TranslateBridgeJni.setInstanceForTesting(mFakeTranslateBridge);
+        LanguagesManager.recycle();
+        mLanguagesManager = LanguagesManager.getForProfile(mProfile);
+        mAdapter = createAdapter(ModalDialogType.APP);
+        mAdapter.onDataUpdated();
+
+        assertEquals(1, mAdapter.getItemCount());
+        ListItem forcedRemove =
+                findMenuItem(
+                        mAdapter.buildMenuItems(mAdapter.getItemByPosition(0), 0), R.string.remove);
+        assertNotNull(forcedRemove);
+        assertFalse(forcedRemove.model.get(ListMenuItemProperties.ENABLED));
+    }
+
+    @Test
+    public void testRemoveForcedLanguageShowsManagedDialog() {
+        mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en"));
+        mAdapter.onDataUpdated();
+
+        ModelList forcedMenu = mAdapter.buildMenuItems(mAdapter.getItemByPosition(0), 0);
+        ListItem forcedRemove = findMenuItem(forcedMenu, R.string.remove);
+        assertNotNull(forcedRemove);
+
+        mAdapter.onMenuItemSelected(forcedRemove.model, mAdapter.getItemByPosition(0), 0);
+        // Repeated trigger while open does not queue a second dialog.
+        mAdapter.onMenuItemSelected(forcedRemove.model, mAdapter.getItemByPosition(0), 0);
+
+        ArgumentCaptor<PropertyModel> modelCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mModalDialogManager, times(1))
+                .showDialog(modelCaptor.capture(), eq(ModalDialogType.APP));
+        PropertyModel dialogModel = modelCaptor.getValue();
+        assertEquals(
+                mActivity.getString(R.string.settings_languages_managed_dialog_title),
+                dialogModel.get(ModalDialogProperties.TITLE));
+        assertNotNull(dialogModel.get(ModalDialogProperties.TITLE_ICON));
+        assertEquals(
+                List.of(mActivity.getString(R.string.settings_languages_managed_dialog_body)),
+                dialogModel.get(ModalDialogProperties.MESSAGE_PARAGRAPHS));
+        assertEquals(
+                mActivity.getString(R.string.ok),
+                dialogModel.get(ModalDialogProperties.POSITIVE_BUTTON_TEXT));
+        assertEquals(
+                ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NO_NEGATIVE,
+                dialogModel.get(ModalDialogProperties.BUTTON_STYLES));
+        assertTrue(dialogModel.get(ModalDialogProperties.CANCEL_ON_TOUCH_OUTSIDE));
+
+        dialogModel
+                .get(ModalDialogProperties.CONTROLLER)
+                .onClick(dialogModel, ModalDialogProperties.ButtonType.POSITIVE);
+        verify(mModalDialogManager)
+                .dismissDialog(dialogModel, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
+        dialogModel
+                .get(ModalDialogProperties.CONTROLLER)
+                .onDismiss(dialogModel, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
+        assertTrue(mFakeTranslateBridge.getUserAcceptLanguages(mProfile).contains("en"));
+
+        // Removing an unforced language does not open the dialog and removes it normally.
+        clearInvocations(mModalDialogManager);
+        ModelList unforcedMenu = mAdapter.buildMenuItems(mAdapter.getItemByPosition(1), 1);
+        ListItem unforcedRemove = findMenuItem(unforcedMenu, R.string.remove);
+        assertNotNull(unforcedRemove);
+        mAdapter.onMenuItemSelected(unforcedRemove.model, mAdapter.getItemByPosition(1), 1);
+        verify(mModalDialogManager, never()).showDialog(any(), anyInt());
+        assertFalse(mFakeTranslateBridge.getUserAcceptLanguages(mProfile).contains("sw"));
+    }
+
+    @Test
+    public void testRemoveForcedLanguageWithTabDialogType() {
+        mFakeTranslateBridge.setForcedLanguages(Arrays.asList("en"));
+        LanguageListAdapter tabAdapter = createAdapter(ModalDialogType.TAB);
+        tabAdapter.onDataUpdated();
+
+        ListItem tabRemove =
+                findMenuItem(
+                        tabAdapter.buildMenuItems(tabAdapter.getItemByPosition(0), 0),
+                        R.string.remove);
+        assertNotNull(tabRemove);
+        tabAdapter.onMenuItemSelected(tabRemove.model, tabAdapter.getItemByPosition(0), 0);
+        verify(mModalDialogManager).showDialog(any(), eq(ModalDialogType.TAB));
+        tabAdapter.destroy();
+        verify(mModalDialogManager)
+                .dismissDialog(any(), eq(DialogDismissalCause.ACTIVITY_DESTROYED));
     }
 }

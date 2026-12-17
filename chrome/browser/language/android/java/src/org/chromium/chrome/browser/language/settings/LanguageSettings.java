@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
+import org.chromium.chrome.browser.settings.SettingsHostUtil;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
 import org.chromium.chrome.browser.settings.search.SettingsIndexDataHolder;
@@ -41,6 +42,8 @@ import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManagerHolder;
 
 /**
  * Settings fragment that displays information about Chrome languages, which allow users to
@@ -71,6 +74,7 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
     private final AppLanguagePreferenceDelegate mAppLanguageDelegate =
             new AppLanguagePreferenceDelegate();
     private PrefChangeRegistrar mPrefChangeRegistrar;
+    private @Nullable ContentLanguagesPreference mContentLanguagesPreference;
     private final SettableMonotonicObservableSupplier<String> mPageTitle =
             ObservableSuppliers.createMonotonic();
 
@@ -156,8 +160,7 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
 
         ContentLanguagesPreference languageListPref =
                 (ContentLanguagesPreference) findPreference(PREFERRED_LANGUAGES_KEY);
-        languageListPref.initialize(this, getProfile(), getPrefService());
-        observeContentLanguages(languageListPref);
+        initializeContentLanguages(languageListPref);
 
         ChromeSwitchPreference translateSwitch =
                 (ChromeSwitchPreference) findPreference(TRANSLATE_SWITCH_KEY);
@@ -205,13 +208,24 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
 
         ContentLanguagesPreference languageListPref =
                 (ContentLanguagesPreference) findPreference(CONTENT_LANGUAGES_KEY);
-        languageListPref.initialize(this, getProfile(), getPrefService());
-        observeContentLanguages(languageListPref);
+        initializeContentLanguages(languageListPref);
 
         setupTranslateSection(languageListPref);
     }
 
-    private void observeContentLanguages(ContentLanguagesPreference languageListPref) {
+    private void initializeContentLanguages(ContentLanguagesPreference languageListPref) {
+        mContentLanguagesPreference = languageListPref;
+        languageListPref.initialize(
+                this,
+                getProfile(),
+                getPrefService(),
+                () ->
+                        getActivity() instanceof ModalDialogManagerHolder holder
+                                ? holder.getModalDialogManager()
+                                : null,
+                SettingsHostUtil.isShownInTab(this)
+                        ? ModalDialogManager.ModalDialogType.TAB
+                        : ModalDialogManager.ModalDialogType.APP);
         mPrefChangeRegistrar.addObserver(
                 Pref.ACCEPT_LANGUAGES, languageListPref::notifyPrefChanged);
         mPrefChangeRegistrar.addObserver(
@@ -341,6 +355,10 @@ public class LanguageSettings extends ChromeBaseSettingsFragment
 
     @Override
     public void onDetach() {
+        if (mContentLanguagesPreference != null) {
+            mContentLanguagesPreference.destroy();
+            mContentLanguagesPreference = null;
+        }
         super.onDetach();
         LanguagesManager.recycle();
         mAppLanguageDelegate.destroy();

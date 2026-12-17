@@ -20,6 +20,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.core.AllOf.allOf;
 
 import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
 
@@ -37,7 +38,9 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeBaseAppCompatActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -50,8 +53,14 @@ import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.translate.TranslateBridge;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
+import org.chromium.components.policy.AbstractAppRestrictionsProvider;
+import org.chromium.components.policy.CombinedPolicyProvider;
+import org.chromium.components.policy.test.annotations.Policies;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.listmenu.ListMenuButton;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for the "Languages" settings screen. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -302,5 +311,168 @@ public class LanguageSettingsTest {
                             .getPrefService()
                             .setBoolean(Pref.OFFER_TRANSLATE_ENABLED, enabledInDefault);
                 });
+    }
+
+    private static boolean isRecyclerViewSettled(RecyclerView recyclerView) {
+        return recyclerView != null
+                && recyclerView.isAttachedToWindow()
+                && !recyclerView.isComputingLayout()
+                && !recyclerView.isAnimating()
+                && !recyclerView.isLayoutRequested();
+    }
+
+    private RecyclerView waitForLanguageListView(boolean detailedMode) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    LanguageSettings fragment = mSettingsActivityTestRule.getFragment();
+                    if (!isRecyclerViewSettled(fragment.getListView())) {
+                        return false;
+                    }
+                    return !detailedMode
+                            || fragment.findPreference(LanguageSettings.CONTENT_LANGUAGES_KEY)
+                                    != null;
+                });
+        if (detailedMode) {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        LanguageSettings fragment = mSettingsActivityTestRule.getFragment();
+                        Assert.assertNotNull(
+                                fragment.findPreference(LanguageSettings.CONTENT_LANGUAGES_KEY));
+                        fragment.scrollToPreference(LanguageSettings.CONTENT_LANGUAGES_KEY);
+                    });
+        }
+        AtomicReference<RecyclerView> listRef = new AtomicReference<>();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    LanguageSettings fragment = mSettingsActivityTestRule.getFragment();
+                    if (!isRecyclerViewSettled(fragment.getListView())) {
+                        return false;
+                    }
+                    View fragmentView = fragment.getView();
+                    RecyclerView acceptLanguageList =
+                            fragmentView == null
+                                    ? null
+                                    : fragmentView.findViewById(R.id.language_list);
+                    if (!isRecyclerViewSettled(acceptLanguageList)
+                            || acceptLanguageList.getAdapter() == null) {
+                        return false;
+                    }
+                    listRef.set(acceptLanguageList);
+                    return true;
+                });
+        RecyclerView acceptLanguageList = listRef.get();
+        Assert.assertNotNull(acceptLanguageList);
+        return acceptLanguageList;
+    }
+
+    private LanguageListBaseAdapter waitForLanguageList(boolean detailedMode) {
+        RecyclerView acceptLanguageList = waitForLanguageListView(detailedMode);
+        LanguageListBaseAdapter adapter =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> (LanguageListBaseAdapter) acceptLanguageList.getAdapter());
+        Assert.assertNotNull(adapter);
+        return adapter;
+    }
+
+    private void waitForForcedLanguages(LanguageListBaseAdapter adapter, String... forcedCodes) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    if (!UserPrefs.get(mProfile).isManagedPreference(Pref.FORCED_LANGUAGES)
+                            || adapter.getForcedItemCount() != forcedCodes.length
+                            || adapter.getItemCount() < forcedCodes.length) {
+                        return false;
+                    }
+                    for (int i = 0; i < forcedCodes.length; i++) {
+                        if (!forcedCodes[i].equals(adapter.getItemByPosition(i).getCode())) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+    }
+
+    @Test
+    @SmallTest
+    @Policies.Add({
+        @Policies.Item(
+                key = "ForcedLanguages",
+                stringArray = {"fr", "de"})
+    })
+    public void testForcedLanguagesPolicyListOrder() {
+        LanguageListBaseAdapter adapter = waitForLanguageList(/* detailedMode= */ false);
+        waitForForcedLanguages(adapter, "fr", "de");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures(ChromeFeatureList.DETAILED_LANGUAGE_SETTINGS)
+    @Policies.Add({
+        @Policies.Item(
+                key = "ForcedLanguages",
+                stringArray = {"fr", "de"})
+    })
+    public void testForcedLanguagesPolicyListOrderDetailedMode() {
+        LanguageListBaseAdapter adapter = waitForLanguageList(/* detailedMode= */ true);
+        waitForForcedLanguages(adapter, "fr", "de");
+    }
+
+    @Test
+    @SmallTest
+    @Policies.Add({
+        @Policies.Item(
+                key = "ForcedLanguages",
+                stringArray = {"fr", "de"})
+    })
+    public void testForcedLanguagesRemoveShowsManagedDialog() {
+        RecyclerView acceptLanguageList = waitForLanguageListView(/* detailedMode= */ false);
+        LanguageListBaseAdapter adapter =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> (LanguageListBaseAdapter) acceptLanguageList.getAdapter());
+        Assert.assertNotNull(adapter);
+        waitForForcedLanguages(adapter, "fr", "de");
+        RecyclerViewTestUtils.waitForView(acceptLanguageList, 0);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    RecyclerView.ViewHolder holder =
+                            acceptLanguageList.findViewHolderForAdapterPosition(0);
+                    Assert.assertNotNull(holder);
+                    holder.itemView.findViewById(R.id.more).performClick();
+                });
+        onView(withText(R.string.remove)).perform(click());
+        onView(withText(R.string.settings_languages_managed_dialog_title))
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.settings_languages_managed_dialog_body))
+                .check(matches(isDisplayed()));
+        onView(withText(R.string.ok)).perform(click());
+        onView(withText(R.string.settings_languages_managed_dialog_title)).check(doesNotExist());
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertEquals("fr", adapter.getItemByPosition(0).getCode());
+                    Assert.assertEquals("de", adapter.getItemByPosition(1).getCode());
+                });
+    }
+
+    @Test
+    @SmallTest
+    public void testForcedLanguagesLiveRefresh() {
+        LanguageListBaseAdapter adapter = waitForLanguageList(/* detailedMode= */ false);
+        CriteriaHelper.pollUiThread(
+                () ->
+                        !UserPrefs.get(mProfile).isManagedPreference(Pref.FORCED_LANGUAGES)
+                                && adapter.getForcedItemCount() == 0);
+
+        try {
+            Bundle updatedRestrictions = new Bundle();
+            updatedRestrictions.putStringArray("ForcedLanguages", new String[] {"es"});
+            AbstractAppRestrictionsProvider.setTestRestrictions(updatedRestrictions);
+            ThreadUtils.runOnUiThreadBlocking(CombinedPolicyProvider.get()::refreshPolicies);
+            waitForForcedLanguages(adapter, "es");
+        } finally {
+            AbstractAppRestrictionsProvider.setTestRestrictions(null);
+            ThreadUtils.runOnUiThreadBlocking(CombinedPolicyProvider.get()::refreshPolicies);
+            CriteriaHelper.pollUiThread(
+                    () -> !UserPrefs.get(mProfile).isManagedPreference(Pref.FORCED_LANGUAGES));
+        }
     }
 }

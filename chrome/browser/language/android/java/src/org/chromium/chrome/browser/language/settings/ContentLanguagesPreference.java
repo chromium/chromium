@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.language.settings;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.components.browser_ui.widget.ListItemBuilder.buildSimpleMenuItem;
 
 import android.content.Context;
@@ -35,12 +36,20 @@ import org.chromium.components.browser_ui.widget.TintedDrawable;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.ui.listmenu.ListMenu;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
+import org.chromium.ui.modaldialog.DialogDismissalCause;
+import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
+import org.chromium.ui.modaldialog.ModalDialogProperties;
+import org.chromium.ui.modaldialog.SimpleModalDialogController;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.modelutil.PropertyModel;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /** A preference that displays the current accept language list. */
 @NullMarked
@@ -59,18 +68,26 @@ public class ContentLanguagesPreference extends Preference {
          */
         private final LanguagesManager mLanguagesManager;
 
+        private final Supplier<@Nullable ModalDialogManager> mModalDialogManagerSupplier;
+        private final @ModalDialogType int mDialogType;
+
         private Set<String> mForcedLanguages = Collections.emptySet();
         private int mForcedItemCount;
+        private @Nullable PropertyModel mManagedDialogModel;
 
         LanguageListAdapter(
                 Context context,
                 Profile profile,
                 PrefService prefService,
-                LanguagesManager languagesManager) {
+                LanguagesManager languagesManager,
+                Supplier<@Nullable ModalDialogManager> modalDialogManagerSupplier,
+                @ModalDialogType int dialogType) {
             super(context, profile);
             mContext = context;
             mPrefService = prefService;
             mLanguagesManager = languagesManager;
+            mModalDialogManagerSupplier = modalDialogManagerSupplier;
+            mDialogType = dialogType;
         }
 
         @Override
@@ -114,12 +131,12 @@ public class ContentLanguagesPreference extends Preference {
             }
 
             int languageCount = getItemCount();
-            // Enable "Remove" option if there are multiple accept languages and the language is
-            // not policy-forced.
+            // Enable "Remove" when there are multiple accept languages; clicking "Remove" on a
+            // policy-forced language shows the managed-language dialog instead of removing it.
             menuItems.add(
                     new ListItemBuilder()
                             .withTitleRes(R.string.remove)
-                            .withEnabled(!isForced && languageCount > 1)
+                            .withEnabled(languageCount > 1)
                             .build());
 
             // Add movement options even if not in accessibility mode https://crbug.com/40909332.
@@ -150,36 +167,7 @@ public class ContentLanguagesPreference extends Preference {
             showDragIndicatorInRow((LanguageRowViewHolder) holder, isForcedLanguage(info));
             ModelList menuItems = buildMenuItems(info, position);
 
-            ListMenu.Delegate delegate =
-                    (model, view) -> {
-                        int textId = model.get(ListMenuItemProperties.TITLE_ID);
-                        if (textId == R.string.languages_item_option_offer_to_translate) {
-                            // Toggle current blocked state of this language.
-                            boolean state = model.get(ListMenuItemProperties.END_ICON_ID) == 0;
-                            TranslateBridge.setLanguageBlockedState(
-                                    getProfile(), info.getCode(), !state);
-                            LanguagesManager.recordAction(
-                                    state
-                                            ? LanguagesManager.LanguageSettingsActionType
-                                                    .ENABLE_TRANSLATE_FOR_SINGLE_LANGUAGE
-                                            : LanguagesManager.LanguageSettingsActionType
-                                                    .DISABLE_TRANSLATE_FOR_SINGLE_LANGUAGE);
-                        } else if (textId == R.string.remove) {
-                            mLanguagesManager.removeFromAcceptLanguages(info.getCode());
-                            LanguagesManager.recordAction(
-                                    LanguagesManager.LanguageSettingsActionType.LANGUAGE_REMOVED);
-                        } else if (textId == R.string.menu_item_move_up) {
-                            mLanguagesManager.moveLanguagePosition(info.getCode(), -1, true);
-                        } else if (textId == R.string.menu_item_move_down) {
-                            mLanguagesManager.moveLanguagePosition(info.getCode(), 1, true);
-                        } else if (textId == R.string.menu_item_move_to_top) {
-                            mLanguagesManager.moveLanguagePosition(info.getCode(), -position, true);
-                        }
-                        // Re-generate list items.
-                        if (textId != R.string.remove) {
-                            notifyDataSetChanged();
-                        }
-                    };
+            ListMenu.Delegate delegate = (model, view) -> onMenuItemSelected(model, info, position);
             ((LanguageRowViewHolder) holder)
                     .setMenuButtonDelegate(
                             () -> {
@@ -189,6 +177,83 @@ public class ContentLanguagesPreference extends Preference {
                                 return BrowserUiListMenuUtils.getBasicListMenu(
                                         mContext, menuItems, delegate);
                             });
+        }
+
+        @VisibleForTesting
+        void onMenuItemSelected(PropertyModel model, LanguageItem info, int position) {
+            int textId = model.get(ListMenuItemProperties.TITLE_ID);
+            if (textId == R.string.languages_item_option_offer_to_translate) {
+                // Toggle current blocked state of this language.
+                boolean state = model.get(ListMenuItemProperties.END_ICON_ID) == 0;
+                TranslateBridge.setLanguageBlockedState(getProfile(), info.getCode(), !state);
+                LanguagesManager.recordAction(
+                        state
+                                ? LanguagesManager.LanguageSettingsActionType
+                                        .ENABLE_TRANSLATE_FOR_SINGLE_LANGUAGE
+                                : LanguagesManager.LanguageSettingsActionType
+                                        .DISABLE_TRANSLATE_FOR_SINGLE_LANGUAGE);
+            } else if (textId == R.string.remove) {
+                if (isForcedLanguage(info)) {
+                    showManagedLanguageDialog();
+                    return;
+                }
+                mLanguagesManager.removeFromAcceptLanguages(info.getCode());
+                LanguagesManager.recordAction(
+                        LanguagesManager.LanguageSettingsActionType.LANGUAGE_REMOVED);
+                return;
+            } else if (textId == R.string.menu_item_move_up) {
+                mLanguagesManager.moveLanguagePosition(info.getCode(), -1, true);
+            } else if (textId == R.string.menu_item_move_down) {
+                mLanguagesManager.moveLanguagePosition(info.getCode(), 1, true);
+            } else if (textId == R.string.menu_item_move_to_top) {
+                mLanguagesManager.moveLanguagePosition(info.getCode(), -position, true);
+            }
+            // Re-generate list items.
+            notifyDataSetChanged();
+        }
+
+        private void showManagedLanguageDialog() {
+            if (mManagedDialogModel != null) return;
+            ModalDialogManager modalDialogManager =
+                    assertNonNull(mModalDialogManagerSupplier.get());
+
+            SimpleModalDialogController controller =
+                    new SimpleModalDialogController(
+                            modalDialogManager, (dismissalCause) -> mManagedDialogModel = null);
+            String body = mContext.getString(R.string.settings_languages_managed_dialog_body);
+            PropertyModel model =
+                    new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
+                            .with(ModalDialogProperties.CONTROLLER, controller)
+                            .with(
+                                    ModalDialogProperties.TITLE,
+                                    mContext.getResources(),
+                                    R.string.settings_languages_managed_dialog_title)
+                            .with(ModalDialogProperties.TITLE_ICON, mContext, R.drawable.ic_domain)
+                            .with(
+                                    ModalDialogProperties.MESSAGE_PARAGRAPHS,
+                                    new ArrayList<>(Collections.singletonList(body)))
+                            .with(
+                                    ModalDialogProperties.POSITIVE_BUTTON_TEXT,
+                                    mContext.getResources(),
+                                    R.string.ok)
+                            .with(
+                                    ModalDialogProperties.BUTTON_STYLES,
+                                    ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NO_NEGATIVE)
+                            .with(ModalDialogProperties.CANCEL_ON_TOUCH_OUTSIDE, true)
+                            .build();
+            mManagedDialogModel = model;
+            modalDialogManager.showDialog(model, mDialogType);
+        }
+
+        void destroy() {
+            if (mManagedDialogModel == null) return;
+            PropertyModel dialogModel = mManagedDialogModel;
+            mManagedDialogModel = null;
+            ModalDialogManager modalDialogManager = mModalDialogManagerSupplier.get();
+            if (modalDialogManager != null) {
+                modalDialogManager.dismissDialog(
+                        dialogModel, DialogDismissalCause.ACTIVITY_DESTROYED);
+            }
         }
 
         @Override
@@ -236,13 +301,26 @@ public class ContentLanguagesPreference extends Preference {
      * @param launcher a launcher for SelectLanguageFragment.
      * @param profile The current {@link Profile} for this session.
      * @param prefService Allows accessing the contextually appropriate prefs.
+     * @param modalDialogManagerSupplier Supplier for the {@link ModalDialogManager}.
+     * @param dialogType The {@link ModalDialogType} for dialogs opened from this preference.
      */
     @Initializer
     void initialize(
-            SelectLanguageFragment.Launcher launcher, Profile profile, PrefService prefService) {
+            SelectLanguageFragment.Launcher launcher,
+            Profile profile,
+            PrefService prefService,
+            Supplier<@Nullable ModalDialogManager> modalDialogManagerSupplier,
+            @ModalDialogType int dialogType) {
         mLauncher = launcher;
         mLanguagesManager = LanguagesManager.getForProfile(profile);
-        mAdapter = new LanguageListAdapter(getContext(), profile, prefService, mLanguagesManager);
+        mAdapter =
+                new LanguageListAdapter(
+                        getContext(),
+                        profile,
+                        prefService,
+                        mLanguagesManager,
+                        modalDialogManagerSupplier,
+                        dialogType);
     }
 
     @Override
@@ -287,5 +365,12 @@ public class ContentLanguagesPreference extends Preference {
     /** Notify LanguageListAdapter of pref changes to update list items. */
     void notifyPrefChanged() {
         mAdapter.onDataUpdated();
+    }
+
+    /** Dismisses any open managed-language dialog when the host fragment detaches. */
+    void destroy() {
+        if (mAdapter != null) {
+            mAdapter.destroy();
+        }
     }
 }

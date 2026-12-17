@@ -6,6 +6,7 @@
       "linux",
       "mac",
       "chromeos",
+      "android",
       "fuchsia"
     ],
     "simple_policy_pref_mapping_test": {
@@ -17,6 +18,22 @@
           "fr-FR"
         ]
       ]
-    }
+    },
+    "policy_pref_mapping_tests": [
+      {
+        "note": "Invalid non-string list entries are rejected by strict schema validation.",
+        "policies": {
+          "ForcedLanguages": [
+            123,
+            "en-US"
+          ]
+        },
+        "prefs": {
+          "intl.forced_languages": {
+            "default_value": []
+          }
+        }
+      }
+    ]
   }
 ]
