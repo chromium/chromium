@@ -77,6 +77,15 @@ NSString* const kUserDefaultsCredentialProviderAutomaticPasskeyUpgradeSetting =
 NSString* const kUserDefaultsCredentialProviderPasskeyLargeBlobSetting =
     @"kUserDefaultsCredentialProviderPasskeyLargeBlobSetting";
 
+// Used to generate the key for the app group user defaults containing whether
+// ECDSA P-384 (ES384) passkey creation is currently enabled.
+NSString* const kUserDefaultsCredentialProviderPasskeyP384CreateSetting =
+    @"kUserDefaultsCredentialProviderPasskeyP384CreateSetting";
+
+// Used to generate the key for the app group user defaults containing whether
+// ECDSA P-384 (ES384) passkey assertion is currently enabled.
+NSString* const kUserDefaultsCredentialProviderPasskeyP384AssertSetting =
+    @"kUserDefaultsCredentialProviderPasskeyP384AssertSetting";
 
 // Used to generate a unique AppGroupPrefix to differentiate between different
 // versions of Chrome running in the same device.
@@ -178,4 +187,16 @@ NSString* AppGroupUserDefaultsCredentialProviderPasskeyLargeBlobEnabled() {
   return [AppGroupPrefix()
       stringByAppendingString:
           kUserDefaultsCredentialProviderPasskeyLargeBlobSetting];
+}
+
+NSString* AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled() {
+  return [AppGroupPrefix()
+      stringByAppendingString:
+          kUserDefaultsCredentialProviderPasskeyP384CreateSetting];
+}
+
+NSString* AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled() {
+  return [AppGroupPrefix()
+      stringByAppendingString:
+          kUserDefaultsCredentialProviderPasskeyP384AssertSetting];
 }

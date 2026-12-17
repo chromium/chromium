@@ -24,7 +24,9 @@
 #import "device/fido/authenticator_data.h"
 #import "device/fido/public/fido_constants.h"
 #import "device/fido/public_key.h"
+#import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
+#import "ios/chrome/common/credential_provider/constants.h"
 #import "ios/chrome/credential_provider_extension/passkey_util_swift.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -125,7 +127,11 @@ class PasskeyUtilTest : public PlatformTest {
 
 void PasskeyUtilTest::SetUp() {}
 
-void PasskeyUtilTest::TearDown() {}
+void PasskeyUtilTest::TearDown() {
+  [app_group::GetGroupUserDefaults()
+      removeObjectForKey:
+          AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+}
 
 // Tests assertion returns valid authenticator data.
 TEST_F(PasskeyUtilTest, AssertionAuthenticatorDataIsValid) {
@@ -271,6 +277,43 @@ TEST_F(PasskeyUtilTest, AssertionSucceedsForP384) {
   EXPECT_TRUE(crypto::sign::Verify(
       crypto::sign::SignatureKind::ECDSA_SHA384, *public_key, signed_data,
       base::apple::NSDataToSpan(assertion_credential.signature)));
+}
+
+// Tests that asserting a P-384 passkey fails when the mirrored P-384 assertion
+// kill switch is disabled, while P-256 assertions continue to succeed.
+TEST_F(PasskeyUtilTest, AssertionBlockedForP384WhenDisabled) {
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  [user_defaults
+      setObject:@NO
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+
+  NSData* client_data_hash = ClientDataHash();
+  ArchivableCredential* p384_credential =
+      TestPasskeyCredentialWithAlgorithm(
+          /*key_version=*/0, device::CoseAlgorithmIdentifier::kEs384)
+          .first;
+  PasskeyAssertionOutput p384_output = PerformPasskeyAssertion(
+      p384_credential, client_data_hash, /*allowed_credentials=*/@[],
+      TrustedVaultKeys(), /*prf_inputs=*/nil, /*did_complete_uv=*/true);
+  EXPECT_NSEQ(p384_output.credential, nil);
+
+  // P-256 assertion must remain unaffected when P-384 assertion is disabled.
+  id<Credential> p256_credential = TestPasskeyCredential();
+  PasskeyAssertionOutput p256_output = PerformPasskeyAssertion(
+      p256_credential, client_data_hash, /*allowed_credentials=*/@[],
+      TrustedVaultKeys(), /*prf_inputs=*/nil, /*did_complete_uv=*/true);
+  EXPECT_NSNE(p256_output.credential, nil);
+
+  // Re-enabling P-384 assertion allows signing again.
+  [user_defaults
+      setObject:@YES
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+  PasskeyAssertionOutput reenabled_p384_output = PerformPasskeyAssertion(
+      p384_credential, client_data_hash, /*allowed_credentials=*/@[],
+      TrustedVaultKeys(), /*prf_inputs=*/nil, /*did_complete_uv=*/true);
+  EXPECT_NSNE(reenabled_p384_output.credential, nil);
 }
 
 // Tests that values passed as the `did_complete_uv` param for

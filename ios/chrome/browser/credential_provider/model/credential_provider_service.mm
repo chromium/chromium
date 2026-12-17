@@ -6,12 +6,15 @@
 
 #import <AuthenticationServices/AuthenticationServices.h>
 
+#import <cstdint>
 #import <unordered_set>
 
 #import "base/check.h"
 #import "base/check_is_test.h"
+#import "base/feature_list.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/bind_post_task.h"
@@ -35,6 +38,9 @@
 #import "components/sync/service/sync_service.h"
 #import "components/sync/service/sync_service_utils.h"
 #import "components/sync/service/sync_user_settings.h"
+#import "components/webauthn/core/browser/passkey_model_utils.h"
+#import "device/fido/public/features.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/chrome/browser/credential_provider/model/archivable_credential+password_form.h"
 #import "ios/chrome/browser/credential_provider/model/credential_provider_util.h"
 #import "ios/chrome/browser/credential_provider/model/features.h"
@@ -153,6 +159,25 @@ void RecordNumberFaviconsFetched(size_t fetched_favicon_count) {
                                 fetched_favicon_count);
 }
 
+// Syncs whether ECDSA P-384 (ES384) passkey creation and assertion are enabled
+// to App Group UserDefaults for the Credential Provider Extension.
+void UpdatePasskeyP384Settings() {
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  bool is_create_enabled = webauthn::passkey_model_utils::IsSupportedAlgorithm(
+      base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384));
+  [user_defaults
+      setObject:[NSNumber numberWithBool:is_create_enabled]
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+
+  bool is_assert_enabled =
+      base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert);
+  [user_defaults
+      setObject:[NSNumber numberWithBool:is_assert_enabled]
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+}
+
 }  // namespace
 
 CredentialProviderService::CredentialProviderService(
@@ -245,6 +270,7 @@ CredentialProviderService::CredentialProviderService(
   UpdatePasswordSyncSetting();
   UpdateAutomaticPasskeyUpgradeSetting();
   UpdatePasskeyLargeBlobSetting();
+  UpdatePasskeyP384Settings();
 }
 
 CredentialProviderService::~CredentialProviderService() {}

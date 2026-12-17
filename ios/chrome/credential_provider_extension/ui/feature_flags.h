@@ -15,6 +15,13 @@ BOOL IsAutomaticPasskeyUpgradeEnabled();
 // Whether passkey Large Blob support is enabled.
 BOOL IsPasskeyLargeBlobEnabled();
 
+// Whether ECDSA P-384 (ES384) passkey creation is enabled.
+BOOL IsPasskeyP384CreateEnabled();
+
+// Whether ECDSA P-384 (ES384) passkey assertion is enabled. Defaults to `YES`
+// when unset in user defaults, matching `kWebAuthnGpmPasskeysP384Assert`.
+BOOL IsPasskeyP384AssertEnabled();
+
 // Whether password creation is enabled for this user by preference.
 BOOL IsPasswordCreationUserEnabled();
 

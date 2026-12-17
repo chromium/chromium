@@ -73,9 +73,15 @@ class PasskeyRequestDetailsTest : public PlatformTest {
 void PasskeyRequestDetailsTest::SetUp() {}
 
 void PasskeyRequestDetailsTest::TearDown() {
-  [app_group::GetGroupUserDefaults()
+  NSUserDefaults* defaults = app_group::GetGroupUserDefaults();
+  [defaults removeObjectForKey:
+                AppGroupUserDefaultsCredentialProviderNewCredentials()];
+  [defaults
       removeObjectForKey:
-          AppGroupUserDefaultsCredentialProviderNewCredentials()];
+          AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  [defaults
+      removeObjectForKey:
+          AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
 }
 
 // Tests that the allowed credentials list works as expected.
@@ -293,11 +299,15 @@ TEST_F(PasskeyRequestDetailsTest, MatchingPasswordTimeConstraints) {
   EXPECT_FALSE([detailsNeverUsed hasMatchingPassword:@[ neverUsedCred ]]);
 }
 
-// Tests that `PasskeyRequestDetails` selects the first supported algorithm and
-// creates a matching passkey, rejecting unsupported or out-of-range values.
+// Tests that `PasskeyRequestDetails` selects the first supported algorithm in
+// relying-party preference order and creates a matching passkey, gating ES384
+// behind `AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()` and
+// rejecting unsupported or out-of-range values.
 TEST_F(PasskeyRequestDetailsTest, SelectsFirstSupportedAlgorithm) {
   constexpr NSInteger kEs256 =
       base::strict_cast<NSInteger>(device::CoseAlgorithmIdentifier::kEs256);
+  constexpr NSInteger kEs384 =
+      base::strict_cast<NSInteger>(device::CoseAlgorithmIdentifier::kEs384);
   constexpr NSInteger kRs256 =
       base::strict_cast<NSInteger>(device::CoseAlgorithmIdentifier::kRs256);
 
@@ -356,7 +366,15 @@ TEST_F(PasskeyRequestDetailsTest, SelectsFirstSupportedAlgorithm) {
         ->algorithm;
   };
 
+  NSUserDefaults* defaults = app_group::GetGroupUserDefaults();
+
+  // With P-384 disabled (default).
+  [defaults
+      removeObjectForKey:
+          AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
   EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs256) ]), kEs256);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384) ]), std::nullopt);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384), @(kEs256) ]), kEs256);
   EXPECT_EQ(create_and_extract_algorithm(@[ @(kRs256), @(kEs256) ]), kEs256);
   EXPECT_EQ(create_and_extract_algorithm(@[ @(kRs256) ]), std::nullopt);
   EXPECT_EQ(create_and_extract_algorithm(@[]), std::nullopt);
@@ -364,6 +382,30 @@ TEST_F(PasskeyRequestDetailsTest, SelectsFirstSupportedAlgorithm) {
   constexpr int64_t kOutOfRangeEs256 = (int64_t{1} << 32) - 7;
   EXPECT_EQ(create_and_extract_algorithm(@[ @(kOutOfRangeEs256) ]),
             std::nullopt);
+
+  // With P-384 enabled, select the first supported algorithm in RP preference
+  // order.
+  [defaults
+      setBool:YES
+       forKey:AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs256) ]), kEs256);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384) ]), kEs384);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384), @(kEs256) ]), kEs384);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs256), @(kEs384) ]), kEs256);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kRs256), @(kEs384) ]), kEs384);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kRs256) ]), std::nullopt);
+  // Out-of-int32_t-range value that would truncate to -35 must be rejected.
+  constexpr int64_t kOutOfRangeEs384 = (int64_t{1} << 32) - 35;
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kOutOfRangeEs384) ]),
+            std::nullopt);
+
+  // With P-384 creation enabled but the P-384 assertion kill switch disabled,
+  // ES384 creation must also be rejected.
+  [defaults
+      setBool:NO
+       forKey:AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384) ]), std::nullopt);
+  EXPECT_EQ(create_and_extract_algorithm(@[ @(kEs384), @(kEs256) ]), kEs256);
 }
 
 }  // namespace credential_provider_extension

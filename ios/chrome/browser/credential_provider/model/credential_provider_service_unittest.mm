@@ -36,6 +36,7 @@
 #import "components/sync/base/user_selectable_type.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/webauthn/core/browser/test_passkey_model.h"
+#import "device/fido/public/features.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/credential_provider/model/credential_provider_test_util.h"
 #import "ios/chrome/browser/credential_provider/model/credential_provider_util.h"
@@ -132,6 +133,13 @@ class CredentialProviderServiceTest : public PlatformTest {
   void TearDown() override {
     SetFaviconsFolderURLForTesting(nil);
     ResetMaxNumberOfFaviconsForTesting();
+    NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+    [user_defaults
+        removeObjectForKey:
+            AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+    [user_defaults
+        removeObjectForKey:
+            AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
 
     if (credential_provider_service_) {
       credential_provider_service_->Shutdown();
@@ -1222,6 +1230,80 @@ TEST_F(CredentialProviderServiceTest,
       objectForKey:
           AppGroupUserDefaulsCredentialProviderAutomaticPasskeyUpgradeEnabled()]
       boolValue]);
+}
+
+// Tests that P-384 passkey creation and assertion eligibility are both mirrored
+// as `YES` to App Group UserDefaults when both flags are enabled.
+TEST_F(CredentialProviderServiceTest, PasskeyP384SettingsEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Create,
+                                 device::kWebAuthnGpmPasskeysP384Assert},
+                                {});
+  CreateCredentialProviderService();
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()],
+      @YES);
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()],
+      @YES);
+}
+
+// Tests that P-384 passkey creation is mirrored as `NO` while assertion remains
+// `YES` in App Group UserDefaults when `kWebAuthnGpmPasskeysP384Create` is
+// disabled.
+TEST_F(CredentialProviderServiceTest, PasskeyP384SettingsCreateDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Assert},
+                                {device::kWebAuthnGpmPasskeysP384Create});
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  [user_defaults
+      setObject:@YES
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  CreateCredentialProviderService();
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()],
+      @NO);
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()],
+      @YES);
+}
+
+// Tests that P-384 passkey creation and assertion are both mirrored as `NO` to
+// App Group UserDefaults when `kWebAuthnGpmPasskeysP384Assert` is disabled.
+TEST_F(CredentialProviderServiceTest, PasskeyP384SettingsAssertDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Create},
+                                {device::kWebAuthnGpmPasskeysP384Assert});
+  NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
+  [user_defaults
+      setObject:@YES
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  [user_defaults
+      setObject:@YES
+         forKey:
+             AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
+  CreateCredentialProviderService();
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()],
+      @NO);
+  EXPECT_NSEQ(
+      [user_defaults
+          objectForKey:
+              AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()],
+      @NO);
 }
 
 }  // namespace

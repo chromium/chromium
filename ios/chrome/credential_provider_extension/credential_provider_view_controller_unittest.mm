@@ -159,6 +159,7 @@ using ::webauthn::PasskeyWelcomeScreenPurpose;
 constexpr int kPasskeyBucket = static_cast<int>(
     BrowserAssistedLoginType::kPasskeyStoredInGPMFacilitatedThroughIOSUI);
 constexpr NSInteger kSupportedAlgorithm = -7;
+constexpr NSInteger kSupportedEs384Algorithm = -35;
 constexpr NSInteger kUnsupportedAlgorithm = 0;
 constexpr size_t kWindowSize = 500;
 
@@ -326,6 +327,12 @@ void CleanStorage() {
   [user_defaults
       removeObjectForKey:
           AppGroupUserDefaulsCredentialProviderAutomaticPasskeyUpgradeEnabled()];
+  [user_defaults
+      removeObjectForKey:
+          AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  [user_defaults
+      removeObjectForKey:
+          AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled()];
   [user_defaults
       removeObjectForKey:HistogramCountKey(kBrowserAssistedLoginHistogram,
                                            kPasskeyBucket)];
@@ -1491,6 +1498,46 @@ TEST_F(
       TestPasskeyCredential(),
       ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged,
       @[ @(kUnsupportedAlgorithm) ]);
+
+  [controller_ prepareInterfaceForPasskeyRegistration:request];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeFailed);
+}
+
+// Tests that `prepareInterfaceForPasskeyRegistration:` succeeds when the
+// request specifies ES384 (-35) and P-384 creation is enabled.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForPasskeyRegistrationWithEs384Succeeds) {
+  ConfigureEligiblePasskeyCreationDefaults();
+  [GetGroupUserDefaults()
+      setBool:YES
+       forKey:AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled()];
+  fake_reauth_module_.canAttemptWithBiometrics = NO;
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+  ASPasskeyCredentialRequest* request = CreatePasskeyRequest(
+      TestPasskeyCredential(),
+      ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged,
+      @[ @(kSupportedEs384Algorithm) ]);
+
+  [controller_ prepareInterfaceForPasskeyRegistration:request];
+
+  ASSERT_TRUE(completed_registration_future_.Wait());
+  EXPECT_TRUE(completed_registration_future_.Get());
+}
+
+// Tests that `prepareInterfaceForPasskeyRegistration:` exits with
+// `ASExtensionErrorCodeFailed` when the request specifies only ES384 (-35) and
+// P-384 creation is disabled.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForPasskeyRegistrationWithEs384FailsWhenDisabled) {
+  ConfigureEligiblePasskeyCreationDefaults();
+  fake_reauth_module_.canAttemptWithBiometrics = NO;
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+  ASPasskeyCredentialRequest* request = CreatePasskeyRequest(
+      TestPasskeyCredential(),
+      ASAuthorizationPublicKeyCredentialUserVerificationPreferenceDiscouraged,
+      @[ @(kSupportedEs384Algorithm) ]);
 
   [controller_ prepareInterfaceForPasskeyRegistration:request];
 

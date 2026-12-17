@@ -120,6 +120,7 @@ source_set("feature_flags") {
     "feature_flags.mm",
   ]
   deps = [
+    "//base",
     "//ios/chrome/common/app_group",
     "//ios/chrome/common/credential_provider",
   ]

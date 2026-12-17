@@ -4,6 +4,7 @@
 
 #import "ios/chrome/credential_provider_extension/passkey_util.h"
 
+#import <optional>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
@@ -16,6 +17,7 @@
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #import "components/webauthn/core/browser/passkey_model_utils.h"
+#import "crypto/keypair.h"
 #import "device/fido/public/fido_constants.h"
 #import "device/fido/public/fido_types.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
@@ -24,6 +26,7 @@
 #import "ios/chrome/common/credential_provider/constants.h"
 #import "ios/chrome/common/credential_provider/credential_provider_migration_notifier.h"
 #import "ios/chrome/common/credential_provider/user_defaults_credential_store.h"
+#import "ios/chrome/credential_provider_extension/ui/feature_flags.h"
 
 using base::SysNSStringToUTF8;
 
@@ -98,9 +101,22 @@ NSData* MakeAuthenticatorDataForAssertion(NSString* rp_id,
 // Generates the signature during the passkey assertion process by decrypting
 // the passkey using the trusted vault key and then using the decrypted
 // passkey to call passkey_model_utils's GenerateEcSignature function.
+// LINT.IfChange(GenerateSignature)
 NSData* GenerateSignature(NSData* authenticator_data,
                           NSData* client_data_hash,
                           const std::string& private_key) {
+  // CPE does not initialize `base::FeatureList`, so `GenerateEcSignature()`
+  // falls back to the compiled default of `kWebAuthnGpmPasskeysP384Assert`.
+  // Reject P-384 keys when the mirrored kill switch is disabled.
+  if (!IsPasskeyP384AssertEnabled()) {
+    std::optional<crypto::keypair::PrivateKey> ec_private_key =
+        crypto::keypair::PrivateKey::FromPrivateKeyInfo(
+            base::as_byte_span(private_key));
+    if (!ec_private_key || ec_private_key->IsEcP384()) {
+      return nil;
+    }
+  }
+
   // Prepare the signed data.
   std::vector<uint8_t> signed_over_data;
   Append(signed_over_data, authenticator_data);
@@ -116,6 +132,7 @@ NSData* GenerateSignature(NSData* authenticator_data,
 
   return [NSData dataWithBytes:signature->data() length:signature->size()];
 }
+// LINT.ThenChange(//components/webauthn/core/browser/passkey_model_utils.cc:GenerateEcSignature)
 
 void SaveToIdentityStore(id<Credential> credential,
                          ProceduralBlock completion) {

@@ -26,7 +26,6 @@
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
-#include "build/build_config.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
@@ -608,6 +607,7 @@ device::AttestationObject MakeAttestationObjectForCreation(
       std::make_unique<device::NoneAttestationStatement>());
 }
 
+// LINT.IfChange(GenerateEcSignature)
 std::optional<std::vector<uint8_t>> GenerateEcSignature(
     base::span<const uint8_t> pkcs8_ec_private_key,
     base::span<const uint8_t> signed_over_data) {
@@ -628,24 +628,23 @@ std::optional<std::vector<uint8_t>> GenerateEcSignature(
   }
   return std::nullopt;
 }
+// LINT.ThenChange(//ios/chrome/credential_provider_extension/passkey_util.mm:GenerateSignature)
 
+// LINT.IfChange(IsSupportedAlgorithm)
 bool IsSupportedAlgorithm(int32_t algorithm) {
   if (algorithm ==
       base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256)) {
     return true;
   }
-#if !BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/595219682): Wire up P-384 creation on iOS and remove the
-  // buildflag guard.
   if (algorithm ==
           base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384) &&
       base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Create) &&
       base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert)) {
     return true;
   }
-#endif
   return false;
 }
+// LINT.ThenChange(//ios/chrome/credential_provider_extension/passkey_request_details.mm:IsAlgorithmSupportedForPasskeyCreation)
 
 base::optional_ref<const DeviceAuthorizationKey>
 FindLatestDeviceAuthorizationKey(const DeviceAuthorizationKeys& keys) {

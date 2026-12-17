@@ -56,6 +56,14 @@ NSString* AppGroupUserDefaulsCredentialProviderAutomaticPasskeyUpgradeEnabled();
 // support is currently enabled.
 NSString* AppGroupUserDefaultsCredentialProviderPasskeyLargeBlobEnabled();
 
+// Key for the app group user defaults containing whether ECDSA P-384 (ES384)
+// passkey creation is currently enabled.
+NSString* AppGroupUserDefaultsCredentialProviderPasskeyP384CreateEnabled();
+
+// Key for the app group user defaults containing whether ECDSA P-384 (ES384)
+// passkey assertion is currently enabled.
+NSString* AppGroupUserDefaultsCredentialProviderPasskeyP384AssertEnabled();
+
 // Key for the app group user defaults indicating if the credentials have been
 // synced with iOS via AuthenticationServices.
 extern NSString* const

@@ -16,7 +16,6 @@
 #import "base/numerics/safe_conversions.h"
 #import "base/time/time.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
-#import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "device/fido/public/fido_constants.h"
 #import "ios/chrome/common/credential_provider/credential.h"
 #import "ios/chrome/common/credential_provider/net_util.h"
@@ -28,6 +27,24 @@ namespace {
 // The maximum time elapsed since a password was used to consider it for a
 // passkey upgrade prompt.
 constexpr base::TimeDelta kPasskeyUpgradeRecencyThreshold = base::Minutes(5);
+
+// Returns whether `algorithm` is supported for passkey creation in CPE.
+// Note: CPE does not initialize `base::FeatureList`, so P-384 creation is
+// gated via `IsPasskeyP384CreateEnabled()` (mirrored from Chrome through App
+// Group UserDefaults) instead of `passkey_model_utils::IsSupportedAlgorithm()`.
+// LINT.IfChange(IsAlgorithmSupportedForPasskeyCreation)
+bool IsAlgorithmSupportedForPasskeyCreation(int32_t algorithm) {
+  if (algorithm ==
+      base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256)) {
+    return true;
+  }
+  if (algorithm ==
+      base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384)) {
+    return IsPasskeyP384CreateEnabled() && IsPasskeyP384AssertEnabled();
+  }
+  return false;
+}
+// LINT.ThenChange(//components/webauthn/core/browser/passkey_model_utils.cc:IsSupportedAlgorithm)
 }  // namespace
 
 @interface PasskeyRequestDetails ()
@@ -128,8 +145,7 @@ constexpr base::TimeDelta kPasskeyUpgradeRecencyThreshold = base::Minutes(5);
       const NSInteger algorithmValue = algorithm.integerValue;
       if (base::IsValueInRangeForNumericType<int32_t>(algorithmValue)) {
         const int32_t coseAlgorithm = static_cast<int32_t>(algorithmValue);
-        if (webauthn::passkey_model_utils::IsSupportedAlgorithm(
-                coseAlgorithm)) {
+        if (IsAlgorithmSupportedForPasskeyCreation(coseAlgorithm)) {
           _selectedAlgorithm =
               static_cast<device::CoseAlgorithmIdentifier>(coseAlgorithm);
           break;
