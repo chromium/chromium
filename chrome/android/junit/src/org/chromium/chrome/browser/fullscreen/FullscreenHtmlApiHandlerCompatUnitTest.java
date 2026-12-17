@@ -46,6 +46,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -118,7 +119,9 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                     .setVisible(WindowInsetsCompat.Type.systemBars(), true)
                     .build();
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public final FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
     @Mock private TabBrowserControlsConstraintsHelper mTabBrowserControlsConstraintsHelper;
@@ -202,13 +205,11 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mContentView = new TestContentView(mActivity);
 
         mHost = new UserDataHost();
-        doReturn(mHost).when(mTab).getUserDataHost();
-        doReturn(ObservableSuppliers.createMonotonic())
-                .when(mTabModelSelector)
-                .getCurrentTabModelSupplier();
-        doReturn(mActionModeCallbackHelper)
-                .when(mSelectionPopupController)
-                .getActionModeCallbackHelper();
+        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+            doReturn(mActionModeCallbackHelper)
+                    .when(mSelectionPopupController)
+                    .getActionModeCallbackHelper();
+        }
 
         mAreControlsHidden = ObservableSuppliers.createNonNull(false);
         mMultiWindowModeStateDispatcher = new MultiWindowModeStateDispatcherImpl(mActivity);
@@ -238,6 +239,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenRequestCanceledAtPendingStateBeforeControlsDisappear() {
         // avoid calling GestureListenerManager/SelectionPopupController
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
@@ -272,6 +274,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenRequestCanceledAtPendingStateAfterControlsDisappear() {
         // Avoid calling GestureListenerManager/SelectionPopupController
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
@@ -299,6 +302,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenAddAndRemoveObserver() {
         // avoid calling GestureListenerManager/SelectionPopupController
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
@@ -331,6 +335,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenObserverCalledOncePerSession() {
         // avoid calling GestureListenerManager/SelectionPopupController
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
@@ -366,10 +371,10 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenObserverCalledOncePerSessionWhenWebContentsNotNull() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
-        doReturn(true).when(mTab).isHidden();
         mContentView.setRootWindowInsets(VISIBLE_SYSTEM_BARS_WINDOW_INSETS.toWindowInsets());
         mAreControlsHidden.set(true);
 
@@ -404,7 +409,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testNoObserverWhenCanceledBeforeBeingInteractable() {
-        doReturn(mWebContents).when(mTab).getWebContents();
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(false).when(mTab).isUserInteractable();
 
         mAreControlsHidden.set(false);
@@ -426,8 +431,12 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenObserverInTabNonInteractableState() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(false).when(mTab).isUserInteractable(); // Tab not interactable at first.
+        doReturn(ObservableSuppliers.createMonotonic())
+                .when(mTabModelSelector)
+                .getCurrentTabModelSupplier();
 
         mAreControlsHidden.set(false);
         mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
@@ -462,6 +471,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                     public void destroySelectActionMode(Tab tab) {}
                 };
 
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -488,10 +498,10 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testFullscreenObserverCalledOnceWhenExitPersistentFullscreenModeCalled() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
-        doReturn(true).when(mTab).isHidden();
         mContentView.setRootWindowInsets(VISIBLE_SYSTEM_BARS_WINDOW_INSETS.toWindowInsets());
         mAreControlsHidden.set(true);
 
@@ -539,6 +549,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                     public void destroySelectActionMode(Tab tab) {}
                 };
 
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -559,6 +570,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
 
     @Test
     public void testNullRootWindowInsetsDoesNotCrash() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -585,6 +597,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testExitFullscreenWhenActiveTabClearedBeforeTabExit() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -626,6 +639,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     }
 
     private void setUpTabForEnteredFullscreen() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -694,6 +708,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
 
     /** Puts the tab in the state where a request is parked until the controls hide. */
     private void setUpTabForParkedFullscreen() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
         mAreControlsHidden.set(false);
@@ -744,10 +759,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testStoreFullscreenOptions_deferred() {
-        doReturn(mWebContents).when(mTab).getWebContents();
-        doReturn(false).when(mTab).isUserInteractable();
-        mAreControlsHidden.set(true);
-        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
+        setUpTabForDeferredFullscreen();
 
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
@@ -869,10 +881,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testStoreFullscreenOptions_deferredThenExit() {
-        doReturn(mWebContents).when(mTab).getWebContents();
-        doReturn(false).when(mTab).isUserInteractable();
-        mAreControlsHidden.set(true);
-        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
+        setUpTabForDeferredFullscreen();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
         assertStoredDisplay(mTab, getActivityDisplayId());
@@ -918,7 +927,8 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         AndroidTaskUtils.MoveTaskDelegate moveTaskDelegate = setUpWindowMove();
         int otherDisplayId = ShadowDisplayManager.addDisplay("w1920dp-h1080dp");
         Assert.assertNotEquals(getActivityDisplayId(), otherDisplayId);
-        setUpTabForEnteredFullscreen();
+        doReturn(mHost).when(mTab).getUserDataHost();
+        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
 
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, otherDisplayId));
@@ -936,15 +946,20 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         assertStoredDisplay(mTab, otherDisplayId);
     }
 
+    /** Returns a tab mock that can hold attributes. */
+    private Tab createTabWithUserDataHost() {
+        Tab tab = Mockito.mock(Tab.class);
+        doReturn(new UserDataHost()).when(tab).getUserDataHost();
+        return tab;
+    }
+
     /** Returns a tab mock that can hold attributes and enter fullscreen. */
     private Tab createTabThatCanEnterFullscreen() {
-        Tab tab = Mockito.mock(Tab.class);
+        Tab tab = createTabWithUserDataHost();
         TestContentView contentView = new TestContentView(mActivity);
         contentView.setRootWindowInsets(VISIBLE_SYSTEM_BARS_WINDOW_INSETS.toWindowInsets());
-        doReturn(new UserDataHost()).when(tab).getUserDataHost();
         doReturn(Mockito.mock(WebContents.class)).when(tab).getWebContents();
         doReturn(contentView).when(tab).getContentView();
-        doReturn(true).when(tab).isUserInteractable();
         return tab;
     }
 
@@ -1038,7 +1053,6 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 "The deferred enter is bound to this handler and must not travel with the tab.",
                 TabAttributes.from(mTab).get(TabAttributeKeys.ENTER_FULLSCREEN));
         assertStoredDisplay(mTab, getActivityDisplayId());
-        doReturn(true).when(mTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onTabInteractable(mTab);
         assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
         verify(observer, never()).onEnterFullscreen(any(), any());
@@ -1047,15 +1061,12 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testStoreFullscreenOptions_supersededPendingTab_clearsPriorTab() {
-        doReturn(mWebContents).when(mTab).getWebContents();
-        doReturn(false).when(mTab).isUserInteractable();
-        mAreControlsHidden.set(true);
-        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
+        setUpTabForDeferredFullscreen();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
         assertStoredDisplay(mTab, getActivityDisplayId());
 
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(true, false, INVALID_DISPLAY));
@@ -1079,7 +1090,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
         assertStoredDisplay(mTab, getActivityDisplayId());
 
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(false, false, otherDisplayId));
 
@@ -1111,7 +1122,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
 
         // A background tab's request is deferred and supersedes the parked one.
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(true, false, INVALID_DISPLAY));
@@ -1157,7 +1168,6 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         setFullscreenAttributes(mTab, 2);
 
         Tab newTab = createTabThatCanEnterFullscreen();
-        doReturn(newTab).when(mTabModelSelector).getCurrentTab();
         mActivityTabProvider.setForTesting(newTab);
 
         assertEquals(newTab, mFullscreenHtmlApiHandlerCompat.getTabInFullscreenForTesting());
@@ -1184,7 +1194,6 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         Tab newTab = createTabThatCanEnterFullscreen();
         TabAttributes.from(newTab)
                 .set(TabAttributeKeys.FULLSCREEN_OPTIONS, new FullscreenOptions(false, false, 42));
-        doReturn(newTab).when(mTabModelSelector).getCurrentTab();
         mActivityTabProvider.setForTesting(newTab);
 
         assertEquals(newTab, mFullscreenHtmlApiHandlerCompat.getTabInFullscreenForTesting());
@@ -1233,7 +1242,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testImmersiveRebind_keepsDeferredPendingTab() {
         enterFullscreenAndSetMockDelegate();
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(true, false, INVALID_DISPLAY));
@@ -1249,23 +1258,23 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
 
     /** Puts mTab in the state where a request is deferred until the tab is interactable. */
     private void setUpTabForDeferredFullscreen() {
-        setUpTabForEnteredFullscreen();
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(false).when(mTab).isUserInteractable();
+        mAreControlsHidden.set(true);
+        mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
     }
 
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testOnExitFullscreen_untrackedTab_clearsEnterFullscreenRunnable() {
-        setUpTabForEnteredFullscreen();
         FullscreenManager.Observer observer = Mockito.mock(FullscreenManager.Observer.class);
         mFullscreenHtmlApiHandlerCompat.addObserver(observer);
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
 
         mFullscreenHtmlApiHandlerCompat.onExitFullscreen(otherTab);
-        doReturn(true).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onTabInteractable(otherTab);
 
         assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
@@ -1275,12 +1284,8 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testOnExitFullscreen_destroyedTab_doesNotCrash() {
-        setUpTabForEnteredFullscreen();
         Tab destroyedTab = Mockito.mock(Tab.class);
-        UserDataHost host = new UserDataHost();
-        doReturn(host).when(destroyedTab).getUserDataHost();
         doReturn(true).when(destroyedTab).isDestroyed();
-        host.destroy();
 
         mFullscreenHtmlApiHandlerCompat.onExitFullscreen(destroyedTab);
     }
@@ -1295,7 +1300,6 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
 
         mFullscreenHtmlApiHandlerCompat.exitPersistentFullscreenMode();
-        doReturn(true).when(mTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onTabInteractable(mTab);
 
         assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
@@ -1310,13 +1314,12 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
         FullscreenManager.Observer observer = Mockito.mock(FullscreenManager.Observer.class);
         mFullscreenHtmlApiHandlerCompat.addObserver(observer);
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(true, false, INVALID_DISPLAY));
 
         mFullscreenHtmlApiHandlerCompat.exitPersistentFullscreenMode();
-        doReturn(true).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onTabInteractable(otherTab);
 
         assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
@@ -1331,12 +1334,11 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mFullscreenHtmlApiHandlerCompat.addObserver(observer);
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
-        Tab otherTab = createTabThatCanEnterFullscreen();
+        Tab otherTab = createTabWithUserDataHost();
         doReturn(false).when(otherTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 otherTab, new FullscreenOptions(true, false, INVALID_DISPLAY));
 
-        doReturn(true).when(mTab).isUserInteractable();
         mFullscreenHtmlApiHandlerCompat.onTabInteractable(mTab);
 
         assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
@@ -1344,12 +1346,10 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     }
 
     private void enterFullscreen() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
-        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
-        Mockito.lenient().doReturn(mTabModel).when(mTabModelSelector).getCurrentModel();
-        Mockito.lenient().doReturn(2).when(mTabModel).getCount();
 
         // Status bar and navigation bar should be visible.
         mContentView.setRootWindowInsets(VISIBLE_SYSTEM_BARS_WINDOW_INSETS.toWindowInsets());
@@ -1357,6 +1357,9 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
 
         mFullscreenHtmlApiHandlerCompat.setTabForTesting(mTab);
         if (mFullscreenHtmlApiHandlerCompat.getTabFullscreenObserverForTesting() == null) {
+            doReturn(ObservableSuppliers.createMonotonic())
+                    .when(mTabModelSelector)
+                    .getCurrentTabModelSupplier();
             mFullscreenHtmlApiHandlerCompat.initialize(mActivityTabProvider, mTabModelSelector);
         }
         FullscreenOptions fullscreenOptions =
@@ -1392,7 +1395,6 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         doReturn(new UserDataHost()).when(newTab).getUserDataHost();
         doReturn(newWebContents).when(newTab).getWebContents();
         doReturn(newContentView).when(newTab).getContentView();
-        doReturn(newTab).when(mTabModelSelector).getCurrentTab();
 
         // Simulate a user switching to a new tab: first the outgoing tab is hidden inside
         // TabModelSelectorImpl.requestToShowTab, and then ActivityTabProvider notifies
@@ -1441,6 +1443,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testOnDidFinishNavigationInPrimaryMainFrame_WithImmersiveModeEnabled() {
         FullscreenManagerDelegate delegate = enterFullscreenAndSetMockDelegate();
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
         NavigationHandle navigation = Mockito.mock(NavigationHandle.class);
         // Navigate to a different document (e.g., clicking a link to a new page) within the same
         // tab.
@@ -1470,6 +1473,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testOnDidFinishNavigationInPrimaryMainFrame_WithImmersiveModeDisabled() {
         FullscreenManagerDelegate delegate = enterFullscreenAndSetMockDelegate();
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
 
         NavigationHandle navigation = Mockito.mock(NavigationHandle.class);
         doReturn(false).when(navigation).isSameDocument();
@@ -1508,6 +1512,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     public void testImmersiveModeMetrics_SessionCountersRecordedOnExit() {
         mFullscreenHtmlApiHandlerCompat.onEnterBrowserImmersiveMode();
         enterFullscreenAndSetMockDelegate();
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
 
         NavigationHandle crossDocNavigation = Mockito.mock(NavigationHandle.class);
         doReturn(false).when(crossDocNavigation).isSameDocument();
@@ -1523,6 +1528,8 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 .onDidFinishNavigationInPrimaryMainFrame(mTab, crossDocNavigation);
 
         // Perform 3 tab switches while remaining in Browser immersive mode.
+        doReturn(mTabModel).when(mTabModelSelector).getCurrentModel();
+        doReturn(2).when(mTabModel).getCount();
         mFullscreenHtmlApiHandlerCompat
                 .getTabFullscreenObserverForTesting()
                 .onHidden(mTab, TabHidingType.CHANGED_TABS);
@@ -1552,11 +1559,11 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     public void testImmersiveModeMetrics_ExcludedNavigationsAndNonTabSwitchHiding_NotCounted() {
         mFullscreenHtmlApiHandlerCompat.onEnterBrowserImmersiveMode();
         enterFullscreenAndSetMockDelegate();
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
 
         // 1. Same-document navigation (e.g. anchor link) should not count.
         NavigationHandle sameDocNavigation = Mockito.mock(NavigationHandle.class);
         doReturn(true).when(sameDocNavigation).isSameDocument();
-        doReturn(true).when(sameDocNavigation).hasCommitted();
         mFullscreenHtmlApiHandlerCompat
                 .getTabFullscreenObserverForTesting()
                 .onDidFinishNavigationInPrimaryMainFrame(mTab, sameDocNavigation);
@@ -1596,6 +1603,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
 
         // 6. Closing the last tab (CHANGED_TABS when the current TabModel is now empty) should not
         // count as a tab switch.
+        doReturn(mTabModel).when(mTabModelSelector).getCurrentModel();
         doReturn(0).when(mTabModel).getCount();
         mFullscreenHtmlApiHandlerCompat
                 .getTabFullscreenObserverForTesting()
@@ -1623,6 +1631,9 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         doReturn(JUnitTestGURLs.EXAMPLE_URL).when(crossDocNavigation).getUrl();
 
         // Session 1: 2 navigations, 1 tab switch, 10000ms duration.
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
+        doReturn(mTabModel).when(mTabModelSelector).getCurrentModel();
+        doReturn(2).when(mTabModel).getCount();
         mFullscreenHtmlApiHandlerCompat.onEnterBrowserImmersiveMode();
         enterFullscreenAndSetMockDelegate();
         mFullscreenHtmlApiHandlerCompat
@@ -1675,10 +1686,10 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     public void testImmersiveModeMetrics_NotRecordedForTabFullscreenSession() {
         // Enter regular HTML5 tab fullscreen (without calling onEnterBrowserImmersiveMode).
         enterFullscreenAndSetMockDelegate();
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
 
         NavigationHandle crossDocNavigation = Mockito.mock(NavigationHandle.class);
         doReturn(false).when(crossDocNavigation).isSameDocument();
-        doReturn(true).when(crossDocNavigation).hasCommitted();
         mFullscreenHtmlApiHandlerCompat
                 .getTabFullscreenObserverForTesting()
                 .onDidFinishNavigationInPrimaryMainFrame(mTab, crossDocNavigation);
@@ -1830,6 +1841,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     }
 
     private void enterFullscreenWithWebContents() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
         doReturn(mContentView).when(mTab).getContentView();
@@ -1871,6 +1883,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testOnActivityStateChangeStopped_configChangeInBrowserImmersive_doesNotExit() {
         FullscreenHtmlApiHandlerCompat handler = createHandler(/* exitFullscreenOnStop= */ true);
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -1900,6 +1913,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testOnActivityStateChangeStopped_normalBackgrounding_exitsFullscreen() {
         FullscreenHtmlApiHandlerCompat handler = createHandler(/* exitFullscreenOnStop= */ true);
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -1944,6 +1958,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testSetRestoreDesktopWindowOnExit_preservedAcrossRestoreAndExitsWindowMode() {
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
@@ -1976,6 +1991,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testOnActivityStateChangeStopped_configChangeInTabFullscreen_exitsFullscreen() {
         FullscreenHtmlApiHandlerCompat handler = createHandler(/* exitFullscreenOnStop= */ true);
+        doReturn(mHost).when(mTab).getUserDataHost();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
