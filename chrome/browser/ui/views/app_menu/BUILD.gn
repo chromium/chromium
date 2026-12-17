@@ -240,6 +240,7 @@ if (toolkit_views) {
       "app_menu_search_controller_unittest.cc",
       "app_menu_search_item_unittest.cc",
       "profile_dynamic_menu_unittest.cc",
+      "send_tab_to_self_dynamic_menu_unittest.cc",
     ]
 
     deps = [

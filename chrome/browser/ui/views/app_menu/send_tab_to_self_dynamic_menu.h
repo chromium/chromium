@@ -5,16 +5,23 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_APP_MENU_SEND_TAB_TO_SELF_DYNAMIC_MENU_H_
 #define CHROME_BROWSER_UI_VIEWS_APP_MENU_SEND_TAB_TO_SELF_DYNAMIC_MENU_H_
 
-#include <string>
+#include <memory>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "components/sync_device_info/device_info.h"
-#include "components/sync_device_info/remote_device_info.h"
-#include "ui/actions/actions.h"
 
-// Class to support the creation of the Send Tab to Self Submenu in the AppMenu.
+class BrowserWindowInterface;
+
+namespace actions {
+class BaseAction;
+}  // namespace actions
+
+namespace send_tab_to_self {
+class SendTabToSelfSubMenuController;
+}  // namespace send_tab_to_self
+
+// Builds the Send Tab to Self submenu of the app menu for the active tab from a
+// `send_tab_to_self::SendTabToSelfSubMenuController`.
 class SendTabToSelfDynamicMenu {
  public:
   explicit SendTabToSelfDynamicMenu(BrowserWindowInterface* browser);
@@ -28,25 +35,16 @@ class SendTabToSelfDynamicMenu {
 
   bool ShouldShowSubmenu() const;
 
+  // Replaces the children of `parent_item`, which must not be null, with the
+  // submenu rows. Rows built by a previous call do nothing once invoked.
   void BuildSendTabToSelfActions(actions::BaseAction* parent_item);
 
  private:
-  static std::u16string GetDeviceItemLabel(
-      const syncer::RemoteDeviceInfo& device);
-
-  void ExecuteDeviceSelection(const std::string& target_device_guid,
-                              const std::string& device_name,
-                              syncer::DeviceInfo::FormFactor form_factor,
-                              actions::ActionItem* item,
-                              actions::ActionInvocationContext context);
-
-  void ExecuteManageDevices(actions::ActionItem* item,
-                            actions::ActionInvocationContext context);
-
-  void ExecuteSignIn(actions::ActionItem* item,
-                     actions::ActionInvocationContext context);
+  std::unique_ptr<send_tab_to_self::SendTabToSelfSubMenuController>
+  CreateController() const;
 
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
+  std::unique_ptr<send_tab_to_self::SendTabToSelfSubMenuController> controller_;
   base::WeakPtrFactory<SendTabToSelfDynamicMenu> weak_ptr_factory_{this};
 };
 

@@ -113,6 +113,10 @@ class SendTabToSelfSubMenuController {
   // Records the target device count when a device list is shown.
   void OnSubmenuWillShow();
 
+  base::WeakPtr<SendTabToSelfSubMenuController> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
   void SetOpenManageDevicesPageCallbackForTesting(
       OpenManageDevicesPageCallback callback);
 
@@ -145,6 +149,7 @@ class SendTabToSelfSubMenuController {
   const std::string target_title_;
   const std::vector<Item> items_;
   OpenManageDevicesPageCallback open_manage_devices_page_callback_;
+  base::WeakPtrFactory<SendTabToSelfSubMenuController> weak_ptr_factory_{this};
 };
 
 }  // namespace send_tab_to_self
