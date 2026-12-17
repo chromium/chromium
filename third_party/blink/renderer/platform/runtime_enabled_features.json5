@@ -8268,7 +8268,7 @@
     },
     {
       name: "ViewTransitionShadowRoots",
-      status: "experimental",
+      status: "stable",
     },
     {
       // Kill switch. Doesn't generate the ::view-transition pseudo-element
