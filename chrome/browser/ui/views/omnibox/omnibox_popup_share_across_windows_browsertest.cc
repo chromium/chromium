@@ -963,12 +963,69 @@ class OmniboxPopupShareFullPopupAcrossWindowsBrowserTest
         .ExtractString();
   }
 
+  // Verifies that the rebuilt searchbox gets replies from its new searchbox
+  // (`getPageClassification()`) and popup (`requestAimHint()`) handlers.
+  static void ExpectRebuiltPopupHandlersRespond(
+      content::WebContents* contents) {
+    EXPECT_TRUE(content::EvalJs(contents, R"(
+      (async () => {
+        const app = document.querySelector('omnibox-full-app');
+        await app.updateComplete;
+        const searchbox =
+            app.shadowRoot.querySelector('omnibox-popup-searchbox');
+        const {metricSource} =
+            await searchbox.pageHandler().getPageClassification();
+        const {hint} = await searchbox.popupPageHandler_.requestAimHint();
+        return metricSource.length > 0 && typeof hint === 'string';
+      })();
+    )")
+                    .ExtractBool());
+  }
+
+  // Waits for the rebuilt searchbox's initial input state, sends `query` from
+  // the page's searchbox, and verifies that the page receives results for it.
+  // If `clear_tab_id` is true, clears `searchbox.getTabId` after initial input
+  // state arrives.
+  static void QueryFullSearchboxAndWaitForResult(content::WebContents* contents,
+                                                 const std::string& query,
+                                                 bool clear_tab_id = false) {
+    EXPECT_TRUE(WaitForInitialInputState(contents));
+    ASSERT_TRUE(content::ExecJs(contents, content::JsReplace(
+                                              R"(
+              const app = document.querySelector('omnibox-full-app');
+              const searchbox =
+                  app.shadowRoot.querySelector('omnibox-popup-searchbox');
+              if ($2) {
+                searchbox.getTabId = () => null;
+              }
+              searchbox.queryAutocomplete(
+                  $1, /*preventInlineAutocomplete=*/false,
+                  /*isOnFocus=*/false);
+            )",
+                                              query, clear_tab_id)));
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return GetFullSearchboxResultInput(contents) == query; }));
+  }
+
+  // Shows and hides `browser`'s full popup so hiding closes its widget and
+  // sends `ClearPopup()`, and verifies that the rebuilt app element replies
+  // through `browser`'s handler so the popup becomes releasable again.
+  static void ExpectClearPopupReplyOnHide(BrowserWindowInterface* browser) {
+    GetPresenter(browser)->Show();
+    ASSERT_TRUE(GetPresenter(browser)->IsShown());
+    GetPresenter(browser)->Hide();
+    EXPECT_FALSE(GetPresenter(browser)->CanReleaseWebUIContents());
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return GetPresenter(browser)->CanReleaseWebUIContents(); }));
+  }
+
  private:
   base::test::ScopedFeatureList full_popup_feature_list_;
 };
 
-// Tests the full WebUI popup with the full WebUI handler, which is bound to
-// the window that loaded the page.
+// Tests that browser windows share the full WebUI popup with
+// `WebuiOmniboxFullHandler`, which `OmniboxPopupWindowSession` rebuilds for
+// each window.
 class OmniboxPopupShareFullHandlerBrowserTest
     : public OmniboxPopupShareFullPopupAcrossWindowsBrowserTest {
  public:
@@ -981,20 +1038,41 @@ class OmniboxPopupShareFullHandlerBrowserTest
   base::test::ScopedFeatureList full_handler_feature_list_;
 };
 
-// Each window keeps its own full popup, since the full handler can't move.
+// A full popup using `WebuiOmniboxFullHandler` moves to another window,
+// rebuilds its app and handler for that window, and keeps working after the
+// old window closes.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupShareFullHandlerBrowserTest,
-                       EachWindowKeepsItsOwnFullPopup) {
+                       SharesFullPopupAcrossWindows) {
   EXPECT_EQ(GetPresenter(browser())->GetSharedPopupKind(),
-            OmniboxPopupState::kNone);
+            OmniboxPopupState::kFull);
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
   content::WebContents* contents = GetPopupContents(browser());
   ASSERT_TRUE(contents);
+  ASSERT_TRUE(content::ExecJs(contents, kMarkAppElementScript));
 
-  BrowserWindowInterface* other_browser = CreateActiveBrowser();
+  ASSERT_TRUE(GetPresenter(other_browser)
+                  ->GetOrCreateWebUIContent(
+                      OmniboxPopupPresenterBase::CreationReason::kShow));
+  ASSERT_EQ(GetPopupContents(other_browser), contents);
+  EXPECT_FALSE(GetPresenter(browser())->GetWebUIContent());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(contents, kHasUnmarkedAppElementScript)
+        .ExtractBool();
+  }));
 
-  content::WebContents* other_contents = GetPopupContents(other_browser);
-  ASSERT_TRUE(other_contents);
-  EXPECT_NE(other_contents, contents);
-  EXPECT_EQ(GetPopupContents(browser()), contents);
+  CloseBrowserSynchronously(browser());
+
+  // The rebuilt searchbox gets replies from the new `WebuiOmniboxFullHandler`
+  // (`getPageClassification()`) and `OmniboxPopupHandler` (`requestAimHint()`).
+  ExpectRebuiltPopupHandlersRespond(contents);
+  // Send a query from the page's searchbox, as typing in the popup would. The
+  // page normally passes its tab id, which `WebuiOmniboxFullHandler` doesn't
+  // handle yet (`SearchboxHandler::QueryAutocomplete()` DCHECKs on it), so
+  // clear `getTabId()` first. This leaves the tab id query path untested.
+  // TODO(crbug.com/537796795): Remove the override once
+  // `WebuiOmniboxFullHandler` handles `tab_id`.
+  QueryFullSearchboxAndWaitForResult(contents, "bar", /*clear_tab_id=*/true);
+  ExpectClearPopupReplyOnHide(other_browser);
 }
 
 // A new window loads no full popup of its own while another window has one,
@@ -1042,27 +1120,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
       contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
   EXPECT_TRUE(popup_ui->omnibox_handler());
   EXPECT_TRUE(popup_ui->popup_handler());
-  // The rebuilt searchbox uses the new searchbox and popup handlers.
-  EXPECT_TRUE(content::EvalJs(contents, R"(
-    (async () => {
-      const app = document.querySelector('omnibox-full-app');
-      await app.updateComplete;
-      const searchbox =
-          app.shadowRoot.querySelector('omnibox-popup-searchbox');
-      const {hint} = await searchbox.popupPageHandler_.requestAimHint();
-      return typeof hint === 'string';
-    })();
-  )")
-                  .ExtractBool());
-  EXPECT_TRUE(WaitForInitialInputState(contents));
-  ASSERT_TRUE(content::ExecJs(contents, R"(
-    const app = document.querySelector('omnibox-full-app');
-    const searchbox = app.shadowRoot.querySelector('omnibox-popup-searchbox');
-    searchbox.queryAutocomplete('bar', /*preventInlineAutocomplete=*/false,
-                                /*isOnFocus=*/false);
-  )"));
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return GetFullSearchboxResultInput(contents) == "bar"; }));
+  ExpectRebuiltPopupHandlersRespond(contents);
+  QueryFullSearchboxAndWaitForResult(contents, "bar");
   EXPECT_EQ(GetLocationBar(other_browser)
                 ->GetOmniboxController()
                 ->autocomplete_controller()
@@ -1072,15 +1131,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
   // Clear the draft that `queryAutocomplete()` wrote to the omnibox so hiding
   // leaves the popup idle once `ClearPopup()` replies.
   GetLocationBar(other_browser)->Revert();
-  // Show the popup so hiding closes its widget and sends `ClearPopup()`, and
-  // verify that the new app element replies through its window's handler.
-  GetPresenter(other_browser)->Show();
-  ASSERT_TRUE(GetPresenter(other_browser)->IsShown());
-  GetPresenter(other_browser)->Hide();
-  EXPECT_FALSE(GetPresenter(other_browser)->CanReleaseWebUIContents());
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return GetPresenter(other_browser)->CanReleaseWebUIContents();
-  }));
+  ExpectClearPopupReplyOnHide(other_browser);
 }
 
 // A draft in the omnibox keeps the full popup in its window.

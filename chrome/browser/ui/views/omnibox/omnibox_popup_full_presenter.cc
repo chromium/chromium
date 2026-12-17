@@ -382,12 +382,7 @@ void OmniboxPopupFullPresenter::DeactivateAndKillFocus() {
 }
 
 OmniboxPopupState OmniboxPopupFullPresenter::GetSharedPopupKind() const {
-  // With `kWebUISearchboxWithoutModelController`, `OmniboxPopupUI` builds a
-  // `WebuiOmniboxFullHandler` whose `ChromeOmniboxClient` is permanently bound
-  // to the window that loaded the page, instead of the detachable
-  // `WebuiOmniboxHandler`.
-  return omnibox::ShouldUseWebUIOmniboxFullHandler() ? OmniboxPopupState::kNone
-                                                     : OmniboxPopupState::kFull;
+  return OmniboxPopupState::kFull;
 }
 
 std::unique_ptr<RoundedOmniboxResultsFrame>
