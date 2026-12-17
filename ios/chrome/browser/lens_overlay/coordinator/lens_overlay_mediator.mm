@@ -7,6 +7,7 @@
 #import <memory>
 
 #import "base/apple/foundation_util.h"
+#import "base/auto_reset.h"
 #import "base/base64url.h"
 #import "base/check.h"
 #import "base/memory/weak_ptr.h"
@@ -79,6 +80,9 @@ typedef NS_ENUM(NSUInteger, LensOverlayFilterState) {
   std::unique_ptr<WebStateListObserverBridge> _webStateListObserverBridge;
   // The web state associated with the Lens Overlay invocation.
   base::WeakPtr<web::WebState> _associatedWebState;
+  // Prevents re-entrant focus/defocus updates when `OmniboxCoordinator`
+  // synchronously notifies `OmniboxFocusDelegate`.
+  BOOL _updatingOmniboxFocus;
 }
 
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
@@ -189,6 +193,10 @@ typedef NS_ENUM(NSUInteger, LensOverlayFilterState) {
 #pragma mark LensToolbarMutator
 
 - (void)focusOmnibox {
+  if (_updatingOmniboxFocus) {
+    return;
+  }
+  base::AutoReset<BOOL> updatingFocus(&_updatingOmniboxFocus, YES);
   [self.metricsRecorder recordResultsPageOmniboxFocus];
   [self.omniboxCoordinator focusOmnibox];
   [self.toolbarConsumer setOmniboxFocused:YES];
@@ -197,6 +205,10 @@ typedef NS_ENUM(NSUInteger, LensOverlayFilterState) {
 }
 
 - (void)defocusOmnibox {
+  if (_updatingOmniboxFocus) {
+    return;
+  }
+  base::AutoReset<BOOL> updatingFocus(&_updatingOmniboxFocus, YES);
   [self.omniboxCoordinator endEditing];
   [self.toolbarConsumer setOmniboxFocused:NO];
   [self.omniboxCoordinator setClearButtonFaded:YES];

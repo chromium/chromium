@@ -287,6 +287,14 @@
   _omniboxMetricsRecorder = nil;
 }
 
+- (void)setFocusDelegate:(id<OmniboxFocusDelegate>)focusDelegate {
+  if (_focusDelegate == focusDelegate) {
+    return;
+  }
+  _focusDelegate = focusDelegate;
+  _omniboxTextController.focusDelegate = focusDelegate;
+}
+
 - (void)updateOmniboxState {
   [_omniboxTextController updateAppearance];
 }

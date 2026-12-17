@@ -319,6 +319,40 @@ TEST_F(LensOverlayMediatorTest, DefocusOmnibox) {
   EXPECT_OCMOCK_VERIFY(mock_toolbar_consumer_);
 }
 
+// Tests that synchronous `OmniboxFocusDelegate` callbacks during `focusOmnibox`
+// do not trigger re-entrant duplicate focus updates.
+TEST_F(LensOverlayMediatorTest, FocusOmniboxIgnoresReentrantFocusDelegate) {
+  LensOverlayMediator* mediator = mediator_;
+  OCMExpect([mock_omnibox_coordinator_ focusOmnibox])
+      .andDo(^(NSInvocation* invocation) {
+        [mediator omniboxDidBecomeFirstResponder];
+      });
+  OCMExpect([mock_toolbar_consumer_ setOmniboxFocused:YES]);
+  OCMExpect([mock_omnibox_coordinator_ setClearButtonFaded:NO]);
+
+  [mediator_ focusOmnibox];
+
+  EXPECT_OCMOCK_VERIFY(mock_omnibox_coordinator_);
+  EXPECT_OCMOCK_VERIFY(mock_toolbar_consumer_);
+}
+
+// Tests that synchronous `OmniboxFocusDelegate` callbacks during
+// `defocusOmnibox` do not trigger re-entrant duplicate defocus updates.
+TEST_F(LensOverlayMediatorTest, DefocusOmniboxIgnoresReentrantFocusDelegate) {
+  LensOverlayMediator* mediator = mediator_;
+  OCMExpect([mock_omnibox_coordinator_ endEditing])
+      .andDo(^(NSInvocation* invocation) {
+        [mediator omniboxDidEndEditing];
+      });
+  OCMExpect([mock_toolbar_consumer_ setOmniboxFocused:NO]);
+  OCMExpect([mock_omnibox_coordinator_ setClearButtonFaded:YES]);
+
+  [mediator_ defocusOmnibox];
+
+  EXPECT_OCMOCK_VERIFY(mock_omnibox_coordinator_);
+  EXPECT_OCMOCK_VERIFY(mock_toolbar_consumer_);
+}
+
 // Tests simulating web navigation.
 TEST_F(LensOverlayMediatorTest, WebNavigation) {
   UpdateLensSelection(/*resultURL=*/GURL("https://some-url.com/1"),

@@ -1426,6 +1426,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
              presentationContext:OmniboxPresentationContext::kLensOverlay];
 
   _omniboxCoordinator.presenterDelegate = _resultViewController;
+  _omniboxCoordinator.focusDelegate = _mediator;
   _omniboxCoordinator.searchOnlyUI = YES;
   [_omniboxCoordinator start];
 
@@ -1441,7 +1442,6 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
 
   _mediator.omniboxCoordinator = _omniboxCoordinator;
   _mediator.toolbarConsumer = _resultViewController;
-  _omniboxCoordinator.focusDelegate = _mediator;
 }
 
 // Exits the fullscreen state.
