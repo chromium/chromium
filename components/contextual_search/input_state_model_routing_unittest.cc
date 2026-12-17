@@ -177,7 +177,7 @@ omnibox::ToolConfig MakeTool(
     std::vector<std::pair<std::string, std::string>> params,
     bool disable_active_model_selection = false) {
   omnibox::ToolConfig config;
-  config.set_tool(tool);
+  config.set_tool_key(tool);
   config.set_disable_active_model_selection(disable_active_model_selection);
   for (const auto& [key, value] : params) {
     auto* param = config.add_aim_url_params();
@@ -191,7 +191,7 @@ omnibox::ModelConfig MakeModel(
     ModelMode model,
     std::vector<std::pair<std::string, std::string>> params) {
   omnibox::ModelConfig config;
-  config.set_model(model);
+  config.set_model_key(model);
   for (const auto& [key, value] : params) {
     auto* param = config.add_aim_url_params();
     param->set_param_key(key);

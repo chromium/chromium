@@ -5,6 +5,10 @@
 #include "components/omnibox/common/input_state.h"
 
 #include "base/trace_event/memory_usage_estimator.h"
+#include "third_party/omnibox_proto/model_config.pb.h"
+#include "third_party/omnibox_proto/model_rule.pb.h"
+#include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "third_party/omnibox_proto/tool_config.pb.h"
 
 namespace omnibox {
 
@@ -62,6 +66,24 @@ ModelKey InputState::GetDefaultModel() const {
     return allowed_models[0];
   }
   return kUnspecifiedModelKey;
+}
+
+void FillMissingKeys(SearchboxConfig& config) {
+  for (ToolConfig& tool_config : *config.mutable_tool_configs()) {
+    if (tool_config.tool_key() == kUnspecifiedToolKey) {
+      tool_config.set_tool_key(tool_config.tool());
+    }
+  }
+  for (ModelConfig& model_config : *config.mutable_model_configs()) {
+    if (model_config.model_key() == kUnspecifiedModelKey) {
+      model_config.set_model_key(model_config.model());
+    }
+    if (model_config.rule().allowed_tool_keys().empty()) {
+      for (int tool : model_config.rule().allowed_tools()) {
+        model_config.mutable_rule()->add_allowed_tool_keys(tool);
+      }
+    }
+  }
 }
 
 }  // namespace omnibox

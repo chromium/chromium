@@ -470,12 +470,14 @@ TEST_F(InputStateModelTest, HidesToolsFromMenu) {
 
 TEST_F(InputStateModelTest, GetAllowedTools) {
   omnibox::SearchboxConfig config;
-  config.add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
-  config.add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
-  config.add_tool_configs()->set_tool(
+  config.add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  config.add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config.add_tool_configs()->set_tool_key(
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD);
   auto* hidden_config = config.add_tool_configs();
-  hidden_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  hidden_config->set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
   hidden_config->set_hide_from_menu(true);
 
   // Hidden tools and `TOOL_MODE_IMAGE_GEN_UPLOAD` are never allowed.
@@ -496,6 +498,58 @@ TEST_F(InputStateModelTest, GetAllowedTools) {
   EXPECT_EQ(
       input_state_model_->get_state_for_testing().allowed_tools,
       InputStateModel::GetAllowedTools(config, /*is_off_the_record=*/false));
+}
+
+// Tests that the model reads the numeric keys, which are all the server sends
+// once it clears the deprecated enum fields, including keys this build doesn't
+// know.
+TEST_F(InputStateModelTest, ReadsUnknownKeysWithoutDeprecatedEnums) {
+  constexpr omnibox::ToolKey kNewTool = 999;
+  constexpr omnibox::ModelKey kNewModel = 998;
+  constexpr omnibox::ModelKey kRegularModel =
+      omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR;
+  omnibox::SearchboxConfig config;
+  auto* tool_config = config.add_tool_configs();
+  tool_config->set_tool_key(kNewTool);
+  tool_config->mutable_rule()->set_allow_all_input_types(true);
+  auto* tool_param = tool_config->add_aim_url_params();
+  tool_param->set_param_key("ntl");
+  tool_param->set_param_value("1");
+
+  // The new model allows the new tool, and the regular model allows no tools.
+  auto* new_model_config = config.add_model_configs();
+  new_model_config->set_model_key(kNewModel);
+  new_model_config->mutable_rule()->set_allow_all_input_types(true);
+  new_model_config->mutable_rule()->add_allowed_tool_keys(kNewTool);
+  auto* model_param = new_model_config->add_aim_url_params();
+  model_param->set_param_key("nem");
+  model_param->set_param_value("200");
+  auto* regular_model_config = config.add_model_configs();
+  regular_model_config->set_model_key(kRegularModel);
+  regular_model_config->mutable_rule()->set_allow_all_input_types(true);
+
+  input_state_model_ = std::make_unique<InputStateModel>(
+      session_handle_, config,
+      GURL("https://www.google.com/search?ntl=1&nem=200"),
+      /*is_off_the_record=*/false, /*is_signed_in=*/false,
+      /*browser_identity_matches_aim_identity=*/false);
+  const auto& state = input_state_model_->get_state_for_testing();
+
+  EXPECT_THAT(state.allowed_tools, testing::ElementsAre(kNewTool));
+  EXPECT_THAT(state.allowed_models,
+              testing::ElementsAre(kNewModel, kRegularModel));
+  // The URL params select the new tool and model.
+  EXPECT_EQ(state.active_tool, kNewTool);
+  EXPECT_EQ(state.active_model, kNewModel);
+  EXPECT_THAT(state.disabled_models, testing::ElementsAre(kRegularModel));
+  EXPECT_THAT(input_state_model_->GetAdditionalQueryParams(),
+              testing::UnorderedElementsAre(testing::Pair("ntl", "1"),
+                                            testing::Pair("nem", "200")));
+
+  input_state_model_->SetActiveTool(omnibox::kUnspecifiedToolKey);
+  EXPECT_THAT(state.disabled_tools, testing::IsEmpty());
+  input_state_model_->SetActiveModel(kRegularModel);
+  EXPECT_THAT(state.disabled_tools, testing::ElementsAre(kNewTool));
 }
 
 TEST_F(InputStateModelTest, UpdateToolFromUrl) {

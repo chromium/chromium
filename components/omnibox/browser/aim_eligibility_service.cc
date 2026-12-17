@@ -22,6 +22,7 @@
 #include "base/time/time.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/logger.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -201,7 +202,7 @@ bool GetResponseFromPrefs(const PrefService* prefs,
 bool IsToolAllowed(const omnibox::SearchboxConfig& config,
                    omnibox::ToolMode tool_mode) {
   for (const auto& tool_config : config.tool_configs()) {
-    if (tool_config.tool() == tool_mode) {
+    if (tool_config.tool_key() == tool_mode) {
       return true;
     }
   }
@@ -967,6 +968,9 @@ void AimEligibilityService::UpdateMostRecentResponse(
   // notify subscribers synchronously. This ensures the in-memory state is
   // correct.
   most_recent_response_ = response_proto;
+  if (most_recent_response_.has_searchbox_config()) {
+    omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
+  }
   most_recent_response_source_ = response_source;
   most_recent_response_auth_method_ = auth_method;
 
@@ -1001,6 +1005,9 @@ void AimEligibilityService::LoadMostRecentResponse() {
   }
 
   most_recent_response_ = prefs_response;
+  if (most_recent_response_.has_searchbox_config()) {
+    omnibox::FillMissingKeys(*most_recent_response_.mutable_searchbox_config());
+  }
   most_recent_response_source_ = EligibilityResponseSource::kPrefs;
 }
 

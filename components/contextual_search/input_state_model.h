@@ -72,7 +72,8 @@ class InputStateModel {
   // Returns the tools from `config` that should be offered to the user, i.e.
   // the tools that end up in `InputState::allowed_tools`. This is independent
   // of any session state, so it can be used by surfaces that need to know
-  // which tools are available before a session is started.
+  // which tools are available before a session is started. Expects `config`
+  // to already have had `omnibox::FillMissingKeys()` applied.
   static std::vector<omnibox::ToolKey> GetAllowedTools(
       const omnibox::SearchboxConfig& config,
       bool is_off_the_record);
