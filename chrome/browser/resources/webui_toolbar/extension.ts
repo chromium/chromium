@@ -19,6 +19,7 @@ import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
 import {ExtensionHoverCardUpdateType} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
+import {ElementMoveObserver} from './element_move_observer.js';
 import {getCss} from './extension.css.js';
 import {getHtml} from './extension.html.js';
 import {OverflowableToolbarActionMixin} from './overflowable_toolbar_action_mixin.js';
@@ -106,18 +107,23 @@ export class ExtensionElement extends ExtensionElementBase {
     window.removeEventListener('pointercancel', this.clearPointerDown_);
   };
 
+  // Watches the request access button for moves. Null for other actions.
+  private moveObserver_: ElementMoveObserver|null = null;
+
   override connectedCallback() {
     super.connectedCallback();
     // Re-sync the pinned-by-default IPH anchor on reconnect or after rendering
     // while detached (no-op on initial connect if updated() already
     // registered).
     this.updatePinnedByDefaultIphAnchorRegistration_();
+    this.updateMoveObserver_();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.clearPointerDown_();
     this.pinnedByDefaultIphTracker_.onDisconnected();
+    this.updateMoveObserver_();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -145,6 +151,7 @@ export class ExtensionElement extends ExtensionElementBase {
     super.updated(changedProperties);
     if (changedProperties.has('state')) {
       this.updatePinnedByDefaultIphAnchorRegistration_();
+      this.updateMoveObserver_();
     }
     if (changedProperties.has('hasHelpBubble')) {
       // The pulsing highlight in help_bubble_anchor.css is keyed off of the
@@ -160,6 +167,20 @@ export class ExtensionElement extends ExtensionElementBase {
         this.state.isPinnedByDefaultIphAnchor ?
             PINNED_BY_DEFAULT_IPH_ELEMENT_ID :
             null);
+  }
+
+  // Watches the request access button for moves, so that clicks right after
+  // one can be ignored.
+  private updateMoveObserver_() {
+    if (!this.isConnected || !isRequestAccessButton(this.state.id)) {
+      this.moveObserver_?.disconnect();
+      this.moveObserver_ = null;
+      return;
+    }
+    if (!this.moveObserver_) {
+      this.moveObserver_ = new ElementMoveObserver(this);
+    }
+    this.moveObserver_.refresh();
   }
 
   // Extensions are hidden on overflow, but not added to the overflow menu.
@@ -246,7 +267,8 @@ export class ExtensionElement extends ExtensionElementBase {
   }
 
   protected onClick_(e: PointerEvent) {
-    if (this.highlightTracker.shouldSkipClick(e)) {
+    if (this.highlightTracker.shouldSkipClick(e) ||
+        this.moveObserver_?.shouldSkipClick(e)) {
       return;
     }
     this.activate_();

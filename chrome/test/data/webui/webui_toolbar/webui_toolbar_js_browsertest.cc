@@ -161,6 +161,10 @@ IN_PROC_BROWSER_TEST_F(WebUiToolbarJsTest, Extensions) {
   RunTest("webui_toolbar/extensions_test.js", "mocha.run();");
 }
 
+IN_PROC_BROWSER_TEST_F(WebUiToolbarJsTest, ElementMoveObserver) {
+  RunTest("webui_toolbar/element_move_observer_test.js", "mocha.run();");
+}
+
 IN_PROC_BROWSER_TEST_F(WebUiToolbarNoReducedMotionJsTest, LocationBar) {
   RunTest("webui_toolbar/location_bar_test.js", "mocha.run();");
 }

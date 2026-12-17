@@ -31,6 +31,7 @@ export {BatterySaverButtonElement} from './battery_saver_button.js';
 export {BrowserProxyImpl, createDefaultLocationBarState, InitialStateReader, INVALID_FOCUS_REQUEST_HANDLE, INVALID_SHOW_SPLIT_TABS_ACTION_MENU_HANDLE, INVALID_TOOLBAR_STATE_LISTENER_HANDLE} from './browser_proxy.js';
 export type {BrowserProxy, FocusRequestHandle, FocusRequestListener, ShowSplitTabsActionMenuHandle, ShowSplitTabsActionMenuListener, ToolbarFlatStateSchema, ToolbarStateListener, ToolbarStateListenerHandle} from './browser_proxy.js';
 export {ContentSettingIconElement} from './content_setting_icon.js';
+export {ElementMoveObserver} from './element_move_observer.js';
 export type {ExtensionsElement} from './extensions.js';
 export type {GlicActorTaskIconElement} from './glic_actor_task_icon.js';
 export {GlicButtonElement} from './glic_button.js';

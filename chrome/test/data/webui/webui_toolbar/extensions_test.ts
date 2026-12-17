@@ -1673,6 +1673,81 @@ suite('Extensions', function() {
   });
 
   test(
+      'Request access button ignores mouse clicks right after it moves',
+      async () => {
+        // Waits until the button's move observer has been notified of the
+        // changes made so far. ResizeObserver notifications are delivered
+        // while the next frame is rendered, and IntersectionObserver
+        // notifications in a task queued after that frame, so this waits for
+        // the frame after next.
+        async function waitForPendingNotifications() {
+          for (let i = 0; i < 2; ++i) {
+            await new Promise<void>(
+                resolve => requestAnimationFrame(() => setTimeout(resolve)));
+          }
+        }
+
+        // Recreate the container with the request access button in its
+        // initial state, so that the button doesn't animate in, which would
+        // count as moving.
+        const states = [
+          ...container.states.slice(0, 2),
+          {
+            id: {requestAccessButton: 1},
+            accessibleName: '',
+            tooltip: 'Request Access Tooltip',
+            isVisible: true,
+            forceVisible: true,
+            icon: {handleId: 0n},
+            isPinnedByDefaultIphAnchor: false,
+            isContextMenuVisible: false,
+            text: 'Allow 1?',
+            flatEdge: FlatEdge.kEnd,
+          },
+          ...container.states.slice(2),
+        ];
+        container.remove();
+        container = document.createElement('webui-toolbar-extensions');
+        container.style.setProperty('--animations-enabled', '0');
+        document.body.appendChild(container);
+        container.states = states;
+        await container.updateComplete;
+        container.markInitialStateRendered();
+        await waitForPendingNotifications();
+
+        const requestAccessButton =
+            Array
+                .from(container.shadowRoot.querySelectorAll(
+                    'webui-toolbar-extension'))
+                .find(
+                    el => el.getAttribute('data-key') ===
+                        'ExtensionsRequestAccessButton');
+        assertTrue(!!requestAccessButton);
+        const button = requestAccessButton.shadowRoot.querySelector(
+            'toolbar-chip-button')!;
+        function click(pointerType: string) {
+          button.dispatchEvent(new PointerEvent(
+              'click', {bubbles: true, composed: true, pointerType}));
+        }
+
+        // A mouse click goes through while the button stays put.
+        click('mouse');
+        assertEquals(1, executeCalls.length);
+
+        // A mouse click right after the button moved, for a reason the
+        // browser doesn't know about, is ignored.
+        container.style.marginLeft = '60px';
+        await waitForPendingNotifications();
+        click('mouse');
+        assertEquals(1, executeCalls.length);
+
+        // A keyboard-initiated click right after the move still goes
+        // through.
+        click('');
+        assertEquals(2, executeCalls.length);
+      });
+
+  test(
       'ArrowDown opens context menu and ArrowUp activates extension action',
       () => {
         const actionElements =
