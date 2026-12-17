@@ -66,7 +66,6 @@ class ArcSplashScreenDialogView : public views::BubbleDialogDelegateView,
   // views::View:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
-  void AddedToWidget() override;
 
   // views::BubbleDialogDelegateView
   gfx::Rect GetBubbleBounds() override;

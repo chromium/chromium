@@ -54,7 +54,6 @@
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "chrome/grit/theme_resources.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 namespace ttc {
@@ -169,12 +168,12 @@ std::unique_ptr<views::View> CreateBody(
 }
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-void AddBanner(views::BubbleDialogModelHost* host) {
+std::unique_ptr<views::View> CreateBanner() {
   auto banner = std::make_unique<views::ImageView>(
       ui::ImageModel::FromResourceId(IDR_TTC_FRE_BANNER));
   banner->SetBorder(
       views::CreateEmptyBorder(gfx::Insets::TLBR(kBannerTopPadding, 0, 0, 0)));
-  CHECK_DEREF(host->GetBubbleFrameView()).SetHeaderView(std::move(banner));
+  return banner;
 }
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
@@ -236,8 +235,7 @@ TtcFreDialog::TtcFreDialog(tabs::TabInterface& tab,
            gfx::Insets::TLBR(layout_provider->GetDistanceMetric(
                                  views::DISTANCE_RELATED_CONTROL_VERTICAL),
                              dialog_insets.left(), 0, dialog_insets.right())});
-  host->RegisterWidgetInitializedCallback(
-      base::BindOnce(&AddBanner, base::Unretained(host.get())));
+  host->SetHeaderView(CreateBanner());
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
   host->SetOwnershipOfNewWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
 

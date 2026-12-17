@@ -72,8 +72,6 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   // views::DialogDelegateView:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& /*available_size*/) const override;
-  void AddedToWidget() override;
-  std::u16string GetWindowTitle() const override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;
   views::View* GetInitiallyFocusedView() override;
   bool Accept() override;
@@ -213,7 +211,6 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
       web_contents_;
   const DesktopMediaPicker::Params::RequestSource request_source_;
   const bool audio_selection_preferred_;
-  const std::u16string app_name_;
   const bool audio_requested_;
   // JS-exposed as systemAudio.
   const bool screen_exclude_system_audio_requested_;

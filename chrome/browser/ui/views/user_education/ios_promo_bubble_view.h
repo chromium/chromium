@@ -54,9 +54,6 @@ class IOSPromoBubbleView : public views::BubbleDialogDelegateView,
   // BubbleDialogDelegate:
   bool Cancel() override;
   bool Accept() override;
-
-  // views::View:
-  void AddedToWidget() override;
   gfx::Rect GetBubbleBounds() override;
 
   // Set the handle to the open url callback for testing.

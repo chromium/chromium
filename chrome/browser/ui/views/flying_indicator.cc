@@ -13,7 +13,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_provider.h"
 #include "ui/gfx/geometry/cubic_bezier.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
@@ -84,6 +83,7 @@ FlyingIndicator::FlyingIndicator(const gfx::VectorIcon& icon,
 
   // Use the default fill layout because there's only one child view.
   bubble_view->SetUseDefaultFillLayout(true);
+  bubble_view->set_corner_radius(kBubbleCornerRadius);
 
   // Create the bubble.
   views::BubbleDialogDelegateView* const bubble_view_ptr = bubble_view.get();
@@ -92,10 +92,7 @@ FlyingIndicator::FlyingIndicator(const gfx::VectorIcon& icon,
   scoped_observation_.Observe(widget_.get());
 
   // Set required frame properties.
-  views::BubbleFrameView* const frame_view =
-      bubble_view_ptr->GetBubbleFrameView();
-  frame_view->set_hit_test_transparent(true);
-  frame_view->SetRoundedCorners(gfx::RoundedCornersF(kBubbleCornerRadius));
+  bubble_view_ptr->GetBubbleFrameView()->set_hit_test_transparent(true);
   widget_->SetZOrderLevel(ui::ZOrderLevel::kFloatingUIElement);
 
   // Set up the initial position and opacity, store the desired size, and start

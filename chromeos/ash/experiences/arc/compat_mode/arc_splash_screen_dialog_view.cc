@@ -41,7 +41,6 @@
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/highlight_path_generator.h"
@@ -173,6 +172,8 @@ ArcSplashScreenDialogView::ArcSplashScreenDialogView(
                      weak_ptr_factory_.GetWeakPtr()));
   set_adjust_if_offscreen(false);
   set_close_on_deactivate(false);
+  constexpr int kCornerRadius = 20;
+  set_corner_radius(kCornerRadius);
 
   // Setup views.
   SetLayoutManager(std::make_unique<views::FlexLayout>())
@@ -279,14 +280,6 @@ gfx::Rect ArcSplashScreenDialogView::GetBubbleBounds() {
   constexpr int kMarginTopDp = 8;
   bubble_bounds.Offset(0, kMarginTopDp);
   return bubble_bounds;
-}
-
-void ArcSplashScreenDialogView::AddedToWidget() {
-  const int kCornerRadius = 20;
-  auto* const frame = GetBubbleFrameView();
-  if (frame) {
-    frame->SetRoundedCorners(gfx::RoundedCornersF(kCornerRadius));
-  }
 }
 
 void ArcSplashScreenDialogView::OnViewIsDeleting(View* observed_view) {

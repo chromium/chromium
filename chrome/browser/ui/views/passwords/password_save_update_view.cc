@@ -823,7 +823,6 @@ void PasswordSaveUpdateView::OnContentChanged() {
 }
 
 void PasswordSaveUpdateView::UpdateFootnote() {
-  CHECK(GetBubbleFrameView(), base::NotFatalUntil::M162);
   SetFootnoteView(CreateFooterView());
 }
 

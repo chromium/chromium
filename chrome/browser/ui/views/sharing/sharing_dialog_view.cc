@@ -33,7 +33,6 @@
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/layout/box_layout.h"
@@ -131,6 +130,20 @@ SharingDialogView::SharingDialogView(views::BubbleAnchor anchor,
   }
 
   SetCloseOnMainFrameOriginNavigation(true);
+
+  if (data_.header_icons) {
+    auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
+        gfx::CreateVectorIcon(*data_.header_icons->light,
+                              gfx::kPlaceholderColor),
+        gfx::CreateVectorIcon(*data_.header_icons->dark,
+                              gfx::kPlaceholderColor),
+        background_color());
+    constexpr gfx::Size kHeaderImageSize(320, 100);
+    image_view->SetPreferredSize(kHeaderImageSize);
+    image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
+
+    SetHeaderView(std::move(image_view));
+  }
 }
 
 SharingDialogView::~SharingDialogView() = default;
@@ -158,22 +171,6 @@ void SharingDialogView::WebContentsDestroyed() {
   // Call the close callback here already so we can log metrics for closed
   // dialogs before the controller is destroyed.
   WindowClosing();
-}
-
-void SharingDialogView::AddedToWidget() {
-  if (GetBubbleFrameView() && data_.header_icons) {
-    auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
-        gfx::CreateVectorIcon(*data_.header_icons->light,
-                              gfx::kPlaceholderColor),
-        gfx::CreateVectorIcon(*data_.header_icons->dark,
-                              gfx::kPlaceholderColor),
-        background_color());
-    constexpr gfx::Size kHeaderImageSize(320, 100);
-    image_view->SetPreferredSize(kHeaderImageSize);
-    image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
-
-    SetHeaderView(std::move(image_view));
-  }
 }
 
 SharingDialogType SharingDialogView::GetDialogType() const {

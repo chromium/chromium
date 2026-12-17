@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/desktop_capture/desktop_media_picker_views.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -56,7 +57,6 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/background.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
@@ -345,6 +345,41 @@ DesktopMediaID::AudioType GetWindowCaptureAudioType(
   return DesktopMediaID::AudioType::kNone;
 }
 
+std::u16string ComputeWindowTitle(
+    const DesktopMediaPicker::Params& params,
+    std::optional<DesktopMediaList::Type> single_source_type) {
+  if (params.request_source == RequestSource::kGetDisplayMedia) {
+    return l10n_util::GetStringFUTF16(IDS_DISPLAY_MEDIA_PICKER_TITLE,
+                                      params.app_name);
+  }
+  if (params.request_source == RequestSource::kGlic) {
+    return l10n_util::GetStringUTF16(IDS_GLIC_SCREEN_PICKER_HEADLINE);
+  }
+  if (params.request_source == RequestSource::kSearchbox) {
+    return l10n_util::GetStringUTF16(IDS_SEARCHBOX_PICKER_HEADLINE);
+  }
+
+  int title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE;
+
+  if (single_source_type.has_value()) {
+    switch (*single_source_type) {
+      case DesktopMediaList::Type::kScreen:
+        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_SCREEN_ONLY;
+        break;
+      case DesktopMediaList::Type::kWindow:
+        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_WINDOW_ONLY;
+        break;
+      case DesktopMediaList::Type::kWebContents:
+        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_WEB_CONTENTS_ONLY;
+        break;
+      default:
+        break;
+    }
+  }
+
+  return l10n_util::GetStringUTF16(title_id);
+}
+
 }  // namespace
 
 bool DesktopMediaPickerDialogView::AudioSupported(
@@ -419,7 +454,6 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
     : web_contents_(params.web_contents),
       request_source_(params.request_source),
       audio_selection_preferred_(params.audio_selection_preferred),
-      app_name_(params.app_name),
       audio_requested_(params.request_audio),
       screen_exclude_system_audio_requested_(params.exclude_system_audio),
       is_screen_audio_offered_(audio_requested_ &&
@@ -650,6 +684,14 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
 
   previously_selected_category_ = GetSelectedTabIndex();
   ConfigureUIForNewPane(previously_selected_category_);
+
+  const std::u16string title = ComputeWindowTitle(
+      params, tabbed_pane_ ? std::nullopt
+                           : std::make_optional(categories_.front().type));
+  SetTitle(title);
+  // Allow breaking the title over multiple lines in order to handle long domain
+  // names.
+  SetTitleView(CreateTitleOriginLabel(title));
 
   bool modal_dialog = MediaPickerCanShowAsWebModal(params.web_contents);
   // Pass `params.context` or fallback to `params.parent` (which Mac callers
@@ -1181,53 +1223,6 @@ gfx::Size DesktopMediaPickerDialogView::CalculatePreferredSize(
   return gfx::Size(
       kDialogViewWidth,
       GetLayoutManager()->GetPreferredHeightForWidth(this, kDialogViewWidth));
-}
-
-void DesktopMediaPickerDialogView::AddedToWidget() {
-  // Allow breaking the title over multiple lines if
-  // DesktopMediaPickerDialogView has a BubbleFrameView in order to handle long
-  // domain names. DesktopMediaPickerDialogView is not guaranteed to have a
-  // BubbleFrameView so this check is needed, but in practice it uses one on all
-  // desktop platforms.
-  //
-  // TODO(420734141): Make DesktopMediaPickerDialogView always have a
-  // BubbleFrameView.
-  if (GetBubbleFrameView()) {
-    SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
-  }
-}
-
-std::u16string DesktopMediaPickerDialogView::GetWindowTitle() const {
-  if (request_source_ == RequestSource::kGetDisplayMedia) {
-    return l10n_util::GetStringFUTF16(IDS_DISPLAY_MEDIA_PICKER_TITLE,
-                                      app_name_);
-  }
-  if (request_source_ == RequestSource::kGlic) {
-    return l10n_util::GetStringUTF16(IDS_GLIC_SCREEN_PICKER_HEADLINE);
-  }
-  if (request_source_ == RequestSource::kSearchbox) {
-    return l10n_util::GetStringUTF16(IDS_SEARCHBOX_PICKER_HEADLINE);
-  }
-
-  int title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE;
-
-  if (!tabbed_pane_) {
-    switch (categories_.front().type) {
-      case DesktopMediaList::Type::kScreen:
-        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_SCREEN_ONLY;
-        break;
-      case DesktopMediaList::Type::kWindow:
-        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_WINDOW_ONLY;
-        break;
-      case DesktopMediaList::Type::kWebContents:
-        title_id = IDS_DESKTOP_MEDIA_PICKER_TITLE_WEB_CONTENTS_ONLY;
-        break;
-      default:
-        break;
-    }
-  }
-
-  return l10n_util::GetStringUTF16(title_id);
 }
 
 bool DesktopMediaPickerDialogView::IsDialogButtonEnabled(

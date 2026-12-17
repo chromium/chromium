@@ -56,7 +56,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/image_view.h"
@@ -353,12 +352,6 @@ void MediaDialogView::Focus() {
 }
 
 void MediaDialogView::AddedToWidget() {
-  int corner_radius = views::LayoutProvider::Get()->GetCornerRadiusMetric(
-      views::Emphasis::kHigh);
-  views::BubbleFrameView* frame = GetBubbleFrameView();
-  if (frame) {
-    frame->SetRoundedCorners(gfx::RoundedCornersF(corner_radius));
-  }
   if (entry_point_ ==
       global_media_controls::GlobalMediaControlsEntryPoint::kPresentation) {
     service_->SetDialogDelegateForWebContents(
@@ -508,6 +501,8 @@ MediaDialogView::MediaDialogView(
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   SetAccessibleTitle(
       l10n_util::GetStringUTF16(IDS_GLOBAL_MEDIA_CONTROLS_DIALOG_NAME));
+  set_corner_radius(views::LayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh));
   CHECK(service_);
 
   if (PlatformMayActivateInactiveWindows()) {

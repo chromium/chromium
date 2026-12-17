@@ -712,7 +712,7 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingConfirmationBubble(
               GetPreviousProfileHighlightColor(profile,
                                                previous_account.GetGaiaId()));
       model_delegate_ptr->SetIllustrationView(illustration_view.get());
-      frame_view->SetHeaderView(std::move(illustration_view));
+      bubble_delegate_ptr->SetHeaderView(std::move(illustration_view));
     }
     bubble_delegate_ptr->SizeToContents();
   }

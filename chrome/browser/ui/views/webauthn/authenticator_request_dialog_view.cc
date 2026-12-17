@@ -35,7 +35,6 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
@@ -292,18 +291,16 @@ void AuthenticatorRequestDialogView::UpdateUIForCurrentSheet() {
     }
   }
 
-  if (GetBubbleFrameView()) {
-    if (model_->step() == Step::kGPMCreatePin ||
-        model_->step() == Step::kGPMCreateArbitraryPin ||
-        model_->step() == Step::kGPMChangePin ||
-        model_->step() == Step::kGPMChangeArbitraryPin ||
-        model_->step() == Step::kGPMEnterPin ||
-        model_->step() == Step::kGPMEnterArbitraryPin) {
-      SetFootnoteView(CreateGpmAccountInfoView(
-          static_cast<AuthenticatorGpmPinSheetModelBase*>(sheet_->model())));
-    } else {
-      SetFootnoteView(nullptr);
-    }
+  if (model_->step() == Step::kGPMCreatePin ||
+      model_->step() == Step::kGPMCreateArbitraryPin ||
+      model_->step() == Step::kGPMChangePin ||
+      model_->step() == Step::kGPMChangeArbitraryPin ||
+      model_->step() == Step::kGPMEnterPin ||
+      model_->step() == Step::kGPMEnterArbitraryPin) {
+    SetFootnoteView(CreateGpmAccountInfoView(
+        static_cast<AuthenticatorGpmPinSheetModelBase*>(sheet_->model())));
+  } else {
+    SetFootnoteView(nullptr);
   }
 
   // Force re-layout of the entire dialog client view, which includes the sheet

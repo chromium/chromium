@@ -323,7 +323,7 @@ void TranslateBubbleView::ResetLanguage() {
 }
 
 void TranslateBubbleView::WindowClosing() {
-  if (GetBubbleFrameView()->GetWidget()->closed_reason() ==
+  if (GetWidget()->closed_reason() ==
       views::Widget::ClosedReason::kCloseButtonClicked) {
     model_->DeclineTranslation();
     model_->ReportUIInteraction(translate::UIInteraction::kCloseUIExplicitly);

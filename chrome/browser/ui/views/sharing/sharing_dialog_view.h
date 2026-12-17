@@ -44,7 +44,6 @@ class SharingDialogView : public SharingDialog,
   std::u16string GetWindowTitle() const override;
   void WindowClosing() override;
   void WebContentsDestroyed() override;
-  void AddedToWidget() override;
 
   static views::BubbleDialogDelegateView* GetAsBubble(SharingDialog* dialog);
 

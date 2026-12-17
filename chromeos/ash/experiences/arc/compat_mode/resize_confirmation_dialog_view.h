@@ -59,7 +59,6 @@ class ResizeConfirmationDialogView : public views::BubbleDialogDelegateView {
   // views::View:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;
-  void AddedToWidget() override;
 
   // views::WidgetDelegate:
   void WindowClosing() override;

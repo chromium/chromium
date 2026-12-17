@@ -44,7 +44,6 @@
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/theme_tracking_image_view.h"
@@ -229,6 +228,35 @@ IOSPromoBubbleView::IOSPromoBubbleView(BrowserWindowInterface* browser,
   SetWidth((config_.with_header || config_.with_banner)
                ? views::DISTANCE_BUBBLE_PREFERRED_WIDTH
                : views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH);
+  if (config_.with_header) {
+    BrowserView* const browser_view =
+        browser_ ? BrowserView::GetBrowserViewForBrowser(browser_) : nullptr;
+    SetHeaderView(std::make_unique<IOSPromoBubbleHeaderView>(
+        l10n_util::GetStringUTF16(config_.bubble_title_id),
+        l10n_util::GetStringUTF16(config_.bubble_subtitle_id), browser_view,
+        GetCornerRadius()));
+  } else if (config_.with_banner && config_.banner_light_id != -1 &&
+             config_.banner_dark_id != -1) {
+    const int vertical_padding =
+        views::LayoutProvider::Get()->GetDistanceMetric(
+            views::DISTANCE_RELATED_CONTROL_VERTICAL);
+    const float top_radius = GetCornerRadius();
+    auto banner_image = std::make_unique<views::ThemeTrackingImageView>(
+        ui::ImageModel::FromResourceId(config_.banner_light_id),
+        ui::ImageModel::FromResourceId(config_.banner_dark_id),
+        ui::kColorSysSurface);
+    banner_image->GetViewAccessibility().SetIsIgnored(true);
+    banner_image->SetBorder(
+        views::CreateEmptyBorder(gfx::Insets::VH(vertical_padding, 0)));
+    banner_image->SetBackground(
+        views::CreateSolidBackground(ui::kColorSysSurface));
+    banner_image->SetPaintToLayer();
+    banner_image->layer()->SetFillsBoundsOpaquely(false);
+    banner_image->layer()->SetRoundedCornerRadius(
+        gfx::RoundedCornersF(top_radius, top_radius, 0, 0));
+    banner_image->layer()->SetIsFastRoundedCorner(true);
+    SetHeaderView(std::move(banner_image));
+  }
   if (config_.with_banner && promo_bubble_type_ == BubbleType::kQRCode) {
     AddChildView(IOSPromoBubble::CreateImageAndBodyTextView(
         config_, promo_bubble_type_,
@@ -259,40 +287,6 @@ IOSPromoBubbleView::IOSPromoBubbleView(BrowserWindowInterface* browser,
 }
 
 IOSPromoBubbleView::~IOSPromoBubbleView() = default;
-
-void IOSPromoBubbleView::AddedToWidget() {
-  BubbleDialogDelegateView::AddedToWidget();
-  if (config_.with_header) {
-    BrowserView* const browser_view =
-        browser_ ? BrowserView::GetBrowserViewForBrowser(browser_) : nullptr;
-    SetHeaderView(std::make_unique<IOSPromoBubbleHeaderView>(
-        l10n_util::GetStringUTF16(config_.bubble_title_id),
-        l10n_util::GetStringUTF16(config_.bubble_subtitle_id), browser_view,
-        GetBubbleFrameView()->GetRoundedCorners().upper_left()));
-  } else if (config_.with_banner && config_.banner_light_id != -1 &&
-             config_.banner_dark_id != -1) {
-    const int vertical_padding =
-        views::LayoutProvider::Get()->GetDistanceMetric(
-            views::DISTANCE_RELATED_CONTROL_VERTICAL);
-    const float top_radius =
-        GetBubbleFrameView()->GetRoundedCorners().upper_left();
-    auto banner_image = std::make_unique<views::ThemeTrackingImageView>(
-        ui::ImageModel::FromResourceId(config_.banner_light_id),
-        ui::ImageModel::FromResourceId(config_.banner_dark_id),
-        ui::kColorSysSurface);
-    banner_image->GetViewAccessibility().SetIsIgnored(true);
-    banner_image->SetBorder(
-        views::CreateEmptyBorder(gfx::Insets::VH(vertical_padding, 0)));
-    banner_image->SetBackground(
-        views::CreateSolidBackground(ui::kColorSysSurface));
-    banner_image->SetPaintToLayer();
-    banner_image->layer()->SetFillsBoundsOpaquely(false);
-    banner_image->layer()->SetRoundedCornerRadius(
-        gfx::RoundedCornersF(top_radius, top_radius, 0, 0));
-    banner_image->layer()->SetIsFastRoundedCorner(true);
-    SetHeaderView(std::move(banner_image));
-  }
-}
 
 gfx::Rect IOSPromoBubbleView::GetBubbleBounds() {
   gfx::Rect bubble_bounds = BubbleDialogDelegateView::GetBubbleBounds();

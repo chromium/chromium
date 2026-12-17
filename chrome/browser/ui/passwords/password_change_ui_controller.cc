@@ -340,9 +340,6 @@ CreateOfferChangePasswordDialogWithPrivateInference(
       dialog_builder.Build(), ui::mojom::ModalType::kChild);
   model_host->RegisterWidgetInitializedCallback(base::BindOnce(
       [](views::BubbleDialogModelHost* host) {
-        if (!host->GetBubbleFrameView()) {
-          return;
-        }
         auto animation_view =
             std::make_unique<views::ThemeTrackingAnimatedImageView>(
                 IDR_PASSWORD_CHANGE_PRIVATE_INFERENCE_LOTTIE,
@@ -351,11 +348,13 @@ CreateOfferChangePasswordDialogWithPrivateInference(
         animation_view->GetViewAccessibility().SetIsIgnored(true);
         auto* animation_view_ptr =
             host->SetHeaderView(std::move(animation_view));
-        animation_view_ptr->Stop();
-        animation_view_ptr->Play(
-            lottie::Animation::PlaybackConfig::CreateWithStyle(
-                lottie::Animation::Style::kLinear,
-                *animation_view_ptr->animated_image()));
+        if (animation_view_ptr->animated_image()) {
+          animation_view_ptr->Stop();
+          animation_view_ptr->Play(
+              lottie::Animation::PlaybackConfig::CreateWithStyle(
+                  lottie::Animation::Style::kLinear,
+                  *animation_view_ptr->animated_image()));
+        }
       },
       base::Unretained(model_host.get())));
 

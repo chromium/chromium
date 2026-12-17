@@ -22,15 +22,14 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/style/typography.h"
@@ -60,6 +59,8 @@ ResizeConfirmationDialogView::ResizeConfirmationDialogView(
   SetAccessibleWindowRole(ax::mojom::Role::kDialog);
   set_adjust_if_offscreen(false);
   set_close_on_deactivate(true);
+  constexpr int kCornerRadius = 20;
+  set_corner_radius(kCornerRadius);
 
   // Setup view.
   auto* layout = SetLayoutManager(std::make_unique<views::BoxLayout>());
@@ -107,14 +108,6 @@ gfx::Size ResizeConfirmationDialogView::CalculatePreferredSize(
   }
   return gfx::Size(width,
                    GetLayoutManager()->GetPreferredHeightForWidth(this, width));
-}
-
-void ResizeConfirmationDialogView::AddedToWidget() {
-  const int kCornerRadius = 20;
-  auto* const frame = GetBubbleFrameView();
-  if (frame) {
-    frame->SetRoundedCorners(gfx::RoundedCornersF(kCornerRadius));
-  }
 }
 
 void ResizeConfirmationDialogView::WindowClosing() {

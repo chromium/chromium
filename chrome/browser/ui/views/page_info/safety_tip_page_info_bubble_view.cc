@@ -20,7 +20,6 @@
 #include "content/public/browser/navigation_handle.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
@@ -56,17 +55,11 @@ SafetyTipPageInfoBubbleView::SafetyTipPageInfoBubbleView(
   views::BubbleDialogDelegateView::CreateBubble(this);
 
   // Replace the original title view with our formatted title.
-  views::Label* original_title =
-      static_cast<views::Label*>(GetBubbleFrameView()->title());
   views::StyledLabel::RangeStyleInfo name_style;
   const auto kSizeDeltaInPixels = 3;
-  name_style.custom_font = original_title->GetDefaultFontList().Derive(
+  name_style.custom_font = views::Label::GetDefaultFontList().Derive(
       kSizeDeltaInPixels, gfx::Font::FontStyle::NORMAL,
       gfx::Font::Weight::BOLD);
-  views::StyledLabel::RangeStyleInfo base_style;
-  base_style.custom_font = original_title->GetDefaultFontList().Derive(
-      kSizeDeltaInPixels, gfx::Font::FontStyle::NORMAL,
-      gfx::Font::Weight::NORMAL);
 
   auto new_title = std::make_unique<views::StyledLabel>();
   new_title->SetText(title_text);
