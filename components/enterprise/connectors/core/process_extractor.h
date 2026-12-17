@@ -59,6 +59,7 @@ struct ProcessTree {
   friend bool operator==(const ProcessTree&, const ProcessTree&) = default;
 
   std::vector<ProcessNode> process_nodes;
+  bool is_truncated = false;
 };
 
 // Extracts the process ancestry starting from `start_pid` up to

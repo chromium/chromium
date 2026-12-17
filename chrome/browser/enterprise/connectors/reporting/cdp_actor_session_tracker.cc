@@ -590,6 +590,19 @@ void CdpActorSessionTracker::StartExtraction(
             base::UmaHistogramBoolean(
                 "Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty",
                 tree.process_nodes.empty());
+            // Exclusive upper bound (exact buckets 0..64 plus overflow),
+            // giving headroom above kMaxProcessAncestryDepth.
+            static constexpr int kProcessTreeNodeCountHistogramExclusiveMax =
+                65;
+            static_assert(kMaxProcessAncestryDepth <
+                          kProcessTreeNodeCountHistogramExclusiveMax);
+            base::UmaHistogramExactLinear(
+                "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount",
+                static_cast<int>(tree.process_nodes.size()),
+                kProcessTreeNodeCountHistogramExclusiveMax);
+            base::UmaHistogramBoolean(
+                "Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated",
+                tree.is_truncated);
             return tree;
           },
           std::move(extractor_task)),

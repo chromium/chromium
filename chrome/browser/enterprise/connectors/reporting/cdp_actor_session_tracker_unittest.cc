@@ -1045,6 +1045,10 @@ TEST_F(CdpActorSessionTrackerTest,
       base::Milliseconds(15), 1);
   histograms.ExpectUniqueSample(
       "Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty", false, 1);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount", 1, 1);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated", false, 1);
 
   // 2. Attach a second Pipe session that hits the cache immediately without
   // spawning a new process tree walk.
@@ -1080,6 +1084,10 @@ TEST_F(CdpActorSessionTrackerTest,
       "Enterprise.CdpAttribution.ProcessTreeWalk.Latency", 30, 1);
   histograms.ExpectUniqueSample(
       "Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty", false, 2);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount", 1, 2);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated", false, 2);
 
   // Querying `EventInitiatorInfo` with 2 resolved active external actors
   // records `BuildLatency2`, `ActorCollisionCount2` (sample = 2), `Category`
@@ -1150,6 +1158,12 @@ TEST_F(CdpActorSessionTrackerTest,
 
   histograms.ExpectBucketCount(
       "Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty", true, 1);
+  histograms.ExpectBucketCount(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount", 0, 1);
+  histograms.ExpectTotalCount(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount", 3);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated", false, 3);
   ASSERT_TRUE(CdpActorSessionTracker::GetEventInitiatorInfo(web_contents())
                   .has_value());
   histograms.ExpectBucketCount(
@@ -1182,6 +1196,50 @@ TEST_F(CdpActorSessionTrackerTest,
   histograms.ExpectTotalCount("Enterprise.CdpAttribution.ActorCollisionCount2",
                               5);
   tracker_->OnClientDetached(&ui_channel);
+}
+
+TEST_F(CdpActorSessionTrackerTest,
+       RecordsTruncatedProcessTreeWalkUmaHistograms) {
+  base::HistogramTester histograms;
+  auto manual_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  tracker_->SetExtractorsForTesting(
+      base::BindLambdaForTesting([]() { return ProcessTree(); }),
+      base::BindLambdaForTesting([](const net::IPEndPoint&) {
+        ProcessTree tree;
+        for (size_t i = 0; i < kMaxProcessAncestryDepth; ++i) {
+          const base::ProcessId pid = static_cast<base::ProcessId>(100 + i);
+          tree.process_nodes.emplace_back(pid, pid + 1, "/usr/bin/node",
+                                          "worker.js");
+        }
+        tree.is_truncated = true;
+        return tree;
+      }),
+      manual_runner);
+
+  auto tab_host =
+      base::MakeRefCounted<FakeDevToolsAgentHost>(web_contents(), profile());
+  const net::IPEndPoint ws_ep = MakeLoopbackEndpoint(3300);
+  const PeerMetadata ws_meta = {
+      .transport_type = PeerMetadata::TransportType::kWebSocket,
+      .peer_address = ws_ep};
+  FakeDevToolsAgentHostClient ws_client("RemoteDebugger", ws_meta);
+  FakeDevToolsChannel ws_channel(tab_host.get(), &ws_client);
+  tracker_->OnClientAttached(&ws_channel);
+  tracker_->OnCommandHandled(&ws_channel);
+
+  manual_runner->RunPendingTasks();
+  task_environment()->FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(tracker_->GetPendingExtractionsCountForTesting(), 0u);
+
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty", false, 1);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount",
+      static_cast<int>(kMaxProcessAncestryDepth), 1);
+  histograms.ExpectUniqueSample(
+      "Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated", true, 1);
+
+  tracker_->OnClientDetached(&ws_channel);
 }
 
 TEST_F(CdpActorSessionTrackerTest,

@@ -914,7 +914,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Enterprise.CdpAttribution.ActorCollisionCount2" units="actors"
     expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records the total number of distinct active Chrome DevTools Protocol (CDP)
     actors (external CDP processes within the 30-second command attribution
@@ -930,7 +930,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Enterprise.CdpAttribution.LastCommandEventDelay" units="ms"
     expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records the time elapsed between when an external Chrome DevTools Protocol
     (CDP) actor last handled a CDP command on a tab and when a subsequent
@@ -944,7 +944,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Enterprise.CdpAttribution.ProcessTreeWalk.IsEmpty"
     enum="BooleanEmpty" expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records whether an asynchronous background OS process tree walk for a Pipe
     or WebSocket Chrome DevTools Protocol (CDP) actor returned an empty
@@ -953,10 +953,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.CdpAttribution.ProcessTreeWalk.IsTruncated"
+    enum="Boolean" expires_after="2027-05-01">
+  <owner>nanibir@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
+  <summary>
+    Records whether an asynchronous background OS process tree walk for a Pipe
+    or WebSocket Chrome DevTools Protocol (CDP) actor stopped at
+    kMaxProcessAncestryDepth while the last resolved process still had a valid,
+    unvisited parent process ID (indicating the true ancestry exceeded the depth
+    cap). Emitted once per completed background process tree walk.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.CdpAttribution.ProcessTreeWalk.Latency" units="ms"
     expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records the execution duration of an asynchronous background OS process tree
     walk task (excluding task queue time) triggered to resolve the external
@@ -965,10 +978,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.CdpAttribution.ProcessTreeWalk.NodeCount"
+    units="nodes" expires_after="2027-05-01">
+  <owner>nanibir@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
+  <summary>
+    Records the number of resolved ProcessNode entries in the ProcessTree
+    returned by an asynchronous background OS process tree walk for a Pipe or
+    WebSocket Chrome DevTools Protocol (CDP) actor. Values 0-64 are recorded in
+    exact linear buckets (0 indicates an empty or failed walk), and counts of 65
+    or more fall into the overflow bucket. Emitted once per completed background
+    process tree walk.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.CdpAttribution.UploadSecurityEvent.BuildLatency2"
     units="microseconds" expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records the synchronous latency of building EventInitiatorInfo for a tab
     with Chrome DevTools Protocol (CDP) actor attribution when preparing an
@@ -982,7 +1009,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Enterprise.CdpAttribution.UploadSecurityEvent.Category"
     enum="CdpSessionCategory" expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records the primary Chrome DevTools Protocol (CDP) session category
     (built-in DevTools UI, external Pipe, or external WebSocket) reported in
@@ -997,7 +1024,7 @@ chromium-metrics-reviews@google.com.
     name="Enterprise.CdpAttribution.UploadSecurityEvent.HasEmptyProcessTree"
     enum="BooleanEmpty" expires_after="2027-05-01">
   <owner>qiand@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Records whether any external Chrome DevTools Protocol (CDP) actor reported
     in EventInitiatorInfo had an empty process tree (no process_nodes) when
@@ -3852,7 +3879,7 @@ chromium-metrics-reviews@google.com.
     enum="ExtensionDownloadAttributionSignal" expires_after="2027-11-10">
   <owner>mingyil@google.com</owner>
   <owner>haihan@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     The strongest signal identifying the extension behind a download, checked in
     order: the chrome.downloads API, a chrome-extension:// request initiator on
@@ -3876,7 +3903,7 @@ chromium-metrics-reviews@google.com.
     enum="ExtensionActorAttributionResult" expires_after="2027-11-10">
   <owner>mingyil@google.com</owner>
   <owner>haihan@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Whether an extension was acting on a tab when Chrome looked up the tab's
     extension actor for an enterprise security event or a real-time URL lookup
@@ -3892,7 +3919,7 @@ chromium-metrics-reviews@google.com.
     enum="ExtensionActorClearReason" expires_after="2027-11-10">
   <owner>mingyil@google.com</owner>
   <owner>haihan@google.com</owner>
-  <owner>cbe-cep-eng@google.com</owner>
+  <owner>chrome-enterprise-threat-protection-team@google.com</owner>
   <summary>
     Why ExtensionActorTracker stopped attributing a tab to an extension: user
     input, a browser-initiated (e.g. omnibox) navigation starting, a

@@ -339,6 +339,10 @@ ProcessTree ExtractProcessTreeWithProvider(
         visited_pids.contains(ppid)) {
       break;
     }
+    if (tree.process_nodes.size() >= kMaxProcessAncestryDepth) {
+      tree.is_truncated = true;
+      break;
+    }
     current_pid = ppid;
   }
   return tree;

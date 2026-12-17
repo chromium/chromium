@@ -424,8 +424,38 @@ TEST_F(ProcessExtractorTest,
   ProcessTree deep_tree =
       internal::ExtractProcessTreeWithProviderForTesting(100, deep_provider);
   EXPECT_EQ(deep_tree.process_nodes.size(), kMaxProcessAncestryDepth);
+  EXPECT_TRUE(deep_tree.is_truncated);
   EXPECT_EQ(deep_tree.process_nodes.front().script_path,
             "/Users/<USER>/worker.js");
+
+  // Exact-depth chain ending at PID 1 (invalid user parent PID) stops without
+  // truncation.
+  auto exact_depth_provider = base::BindRepeating(
+      [](base::ProcessId pid) -> std::optional<internal::RawProcessInfo> {
+        const base::ProcessId root_pid =
+            100 + static_cast<base::ProcessId>(kMaxProcessAncestryDepth) - 1;
+        const base::ProcessId ppid = (pid == root_pid) ? 1 : pid + 1;
+        return internal::RawProcessInfo(ppid, "/usr/local/bin/node", {"node"});
+      });
+  ProcessTree exact_tree = internal::ExtractProcessTreeWithProviderForTesting(
+      100, exact_depth_provider);
+  EXPECT_EQ(exact_tree.process_nodes.size(), kMaxProcessAncestryDepth);
+  EXPECT_FALSE(exact_tree.is_truncated);
+
+  // Cycle encountered at `kMaxProcessAncestryDepth` stops cleanly as a cycle
+  // rather than marking the walk truncated.
+  auto exact_depth_cycle_provider = base::BindRepeating(
+      [](base::ProcessId pid) -> std::optional<internal::RawProcessInfo> {
+        const base::ProcessId root_pid =
+            100 + static_cast<base::ProcessId>(kMaxProcessAncestryDepth) - 1;
+        const base::ProcessId ppid = (pid == root_pid) ? 100 : pid + 1;
+        return internal::RawProcessInfo(ppid, "/usr/local/bin/node", {"node"});
+      });
+  ProcessTree exact_cycle_tree =
+      internal::ExtractProcessTreeWithProviderForTesting(
+          100, exact_depth_cycle_provider);
+  EXPECT_EQ(exact_cycle_tree.process_nodes.size(), kMaxProcessAncestryDepth);
+  EXPECT_FALSE(exact_cycle_tree.is_truncated);
 
   // 2. Cycle detection (`100 -> 200 -> 100`) and self-cycle (`500 -> 500`).
   std::map<base::ProcessId, internal::RawProcessInfo> cycle_map = {
@@ -435,14 +465,14 @@ TEST_F(ProcessExtractorTest,
       {500, internal::RawProcessInfo(500, "/usr/bin/python3", {"python3"})},
   };
   auto cycle_provider = base::BindRepeating(&LookupProcessInMap, cycle_map);
-  EXPECT_EQ(
-      internal::ExtractProcessTreeWithProviderForTesting(100, cycle_provider)
-          .process_nodes.size(),
-      2u);
-  EXPECT_EQ(
-      internal::ExtractProcessTreeWithProviderForTesting(500, cycle_provider)
-          .process_nodes.size(),
-      1u);
+  ProcessTree mutual_cycle_tree =
+      internal::ExtractProcessTreeWithProviderForTesting(100, cycle_provider);
+  EXPECT_EQ(mutual_cycle_tree.process_nodes.size(), 2u);
+  EXPECT_FALSE(mutual_cycle_tree.is_truncated);
+  ProcessTree self_cycle_tree =
+      internal::ExtractProcessTreeWithProviderForTesting(500, cycle_provider);
+  EXPECT_EQ(self_cycle_tree.process_nodes.size(), 1u);
+  EXPECT_FALSE(self_cycle_tree.is_truncated);
 
   // 3. Partial tree retention when parent PID 400 exits mid-walk.
   std::map<base::ProcessId, internal::RawProcessInfo> partial_map = {
@@ -452,6 +482,7 @@ TEST_F(ProcessExtractorTest,
   ProcessTree partial_tree = internal::ExtractProcessTreeWithProviderForTesting(
       300, base::BindRepeating(&LookupProcessInMap, partial_map));
   ASSERT_EQ(partial_tree.process_nodes.size(), 1u);
+  EXPECT_FALSE(partial_tree.is_truncated);
   EXPECT_EQ(partial_tree.process_nodes[0].executable_path,
             "/Users/<USER>/bin/node");
   EXPECT_EQ(partial_tree.process_nodes[0].script_path,
