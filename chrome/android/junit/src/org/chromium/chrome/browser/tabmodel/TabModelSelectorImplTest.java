@@ -909,6 +909,18 @@ public class TabModelSelectorImplTest {
     }
 
     @Test
+    public void testRequestToShowTab_skipsThumbnailCaptureForAlreadyHiddenTab() {
+        Tab tab1 = createAttachedTab();
+        Tab tab2 = createAttachedTab();
+
+        mTabModelSelector.requestToShowTab(tab1, TabSelectionType.FROM_USER);
+        when(tab1.isHidden()).thenReturn(true);
+
+        mTabModelSelector.requestToShowTab(tab2, TabSelectionType.FROM_USER);
+        verify(mMockTabContentManager, never()).cacheTabThumbnail(eq(tab1), anyBoolean());
+    }
+
+    @Test
     public void testRequestToShowTab_skipsDetachedSplitViewPartner() {
         Tab attachedTab = createAttachedTab();
         Tab detachedPartnerTab = mock(Tab.class);

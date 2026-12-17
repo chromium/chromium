@@ -674,7 +674,7 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
             return;
         }
 
-        if (!tab.isInitialized() || tab.needsReload()) {
+        if (!tab.isInitialized() || tab.needsReload() || tab.isHidden()) {
             return;
         }
 
