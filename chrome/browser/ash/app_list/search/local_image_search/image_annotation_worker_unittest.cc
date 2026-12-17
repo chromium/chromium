@@ -107,7 +107,7 @@ class ImageAnnotationWorkerTest : public testing::Test {
         test_directory_.AppendASCII("TrashBin")};
     annotation_worker_ = std::make_unique<ImageAnnotationWorker>(
         test_directory_, std::move(excluded_paths),
-        /*profile=*/nullptr,
+        /*browser_context=*/nullptr,
         /*use_file_watchers=*/false,
         /*use_ocr=*/false,
         /*use_ica=*/false);
@@ -386,7 +386,7 @@ TEST_F(ImageAnnotationWorkerTest, IgnoreWhenLimitReachedTest) {
   std::vector<base::FilePath> excluded_paths = {
       test_directory_.AppendASCII("TrashBin")};
   annotation_worker_ = std::make_unique<ImageAnnotationWorker>(
-      test_directory_, std::move(excluded_paths), /*profile=*/nullptr,
+      test_directory_, std::move(excluded_paths), /*browser_context=*/nullptr,
       /*use_file_watchers=*/false,
       /*use_ocr=*/false,
       /*use_ica=*/false);

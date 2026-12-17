@@ -33,11 +33,11 @@
 #include "chrome/browser/ash/app_list/search/local_image_search/annotation_storage.h"
 #include "chrome/browser/ash/app_list/search/local_image_search/search_utils.h"
 #include "chrome/browser/ash/app_list/search/search_features.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chromeos/ash/components/string_matching/tokenized_string.h"
 #include "chromeos/services/machine_learning/public/mojom/image_content_annotation.mojom.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/accessibility/ocr/optical_character_recognizer.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
 #include "ui/gfx/image/image_skia_operations.h"
@@ -201,7 +201,7 @@ base::TimeDelta SuggestedWaitTimeBeforeReAttempt(uint32_t reattempt_number) {
 ImageAnnotationWorker::ImageAnnotationWorker(
     const base::FilePath& root_path,
     const std::vector<base::FilePath>& excluded_paths,
-    Profile* profile,
+    content::BrowserContext* browser_context,
     bool use_file_watchers,
     bool use_ocr,
     bool use_ica)
@@ -220,11 +220,12 @@ ImageAnnotationWorker::ImageAnnotationWorker(
   DETACH_FROM_SEQUENCE(sequence_checker_);
 
   if (use_ocr_) {
-    CHECK(profile);
+    CHECK(browser_context);
     // `OpticalCharacterRecognizer` should be created on the UI thread.
     optical_character_recognizer_ =
         screen_ai::OpticalCharacterRecognizer::Create(
-            screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(profile),
+            screen_ai::OcrServiceHandlerFactory::GetForBrowserContext(
+                browser_context),
             screen_ai::mojom::OcrClientType::kLocalSearch);
   }
 }

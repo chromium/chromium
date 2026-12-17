@@ -21,10 +21,12 @@
 #include "chrome/browser/ash/app_list/search/local_image_search/search_utils.h"
 #include "components/accessibility/ocr/optical_character_recognizer.h"
 
-class Profile;
-
 namespace base {
 class FilePathWatcher;
+}
+
+namespace content {
+class BrowserContext;
 }
 
 namespace gfx {
@@ -48,7 +50,7 @@ class ImageAnnotationWorker {
   explicit ImageAnnotationWorker(
       const base::FilePath& root_path,
       const std::vector<base::FilePath>& excluded_paths,
-      Profile* profile,
+      content::BrowserContext* browser_context,
       bool use_file_watchers,
       bool use_ocr,
       bool use_ica);
