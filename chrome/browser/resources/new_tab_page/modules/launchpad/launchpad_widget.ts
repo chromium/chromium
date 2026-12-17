@@ -250,6 +250,12 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // fetch.
   override connectedCallback() {
     super.connectedCallback();
+    // Suppress the entry animation when reconnecting an already-loaded widget
+    // (e.g. when moved in the NTP grid) so CSS animations do not replay and
+    // flash the card.
+    if (this.hasLoadedTasks_) {
+      this.toggleAttribute('suppress-entry-animation', true);
+    }
     const {callbackRouter} = launchpadProxyFactory.getInstance();
     this.listenerIds_.push(
         callbackRouter.onTasksChanged.addListener((tasks: LaunchpadTask[]) => {

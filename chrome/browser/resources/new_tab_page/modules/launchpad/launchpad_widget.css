@@ -229,23 +229,27 @@ ntp-module-header {
  * prefers-reduced-motion: reduce, so animate only when animations are
  * enabled. */
 @container not style(--cr-animations-disabled: 1) {
-  #greetingRow:not([hidden]),
-  #emptyStateCard:not([hidden]),
-  #taskList:not([hidden]) {
+  :host(:not([suppress-entry-animation])) #greetingRow:not([hidden]),
+  :host(:not([suppress-entry-animation])) #emptyStateCard:not([hidden]),
+  :host(:not([suppress-entry-animation])) #taskList:not([hidden]) {
     animation: launchpad-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .shimmer-bar {
+    animation: launchpad-loader-colors 1.2s linear infinite;
+  }
+
+  :host(:not([suppress-entry-animation])) .shimmer-bar {
     animation:
         launchpad-bar-grow 800ms cubic-bezier(0.22, 1, 0.36, 1) both,
         launchpad-loader-colors 1.2s linear infinite;
   }
 
-  .shimmer-bar:nth-child(2) {
+  :host(:not([suppress-entry-animation])) .shimmer-bar:nth-child(2) {
     animation-delay: 150ms, 0ms;
   }
 
-  .shimmer-bar:nth-child(3) {
+  :host(:not([suppress-entry-animation])) .shimmer-bar:nth-child(3) {
     animation-delay: 300ms, 0ms;
   }
 }
