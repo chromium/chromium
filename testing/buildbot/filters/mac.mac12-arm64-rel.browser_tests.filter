@@ -170,8 +170,8 @@
 -TranslateModelServiceBrowserTest.LanguageDetectionWithBackgroundTab
 -UsbChooserBrowserTest.InvokeUi_NoDevicesBubble
 -UsbInternalsTest.WebUIValueRenderTest
--All/WebAppBrowserTest.AppInfoOpensPageInfo/*
--All/WebAppBrowserTest.WebAppCreateAndDeleteShortcut/*
+-WebAppBrowserTest.AppInfoOpensPageInfo
+-WebAppBrowserTest.WebAppCreateAndDeleteShortcut
 -WebAppFileHandlingBrowserTest_FeatureSwitchesOff.OsIntegrationIsRemoved
 -WebContentsInteractionTestUtilTest.EvaluateString
 -WelcomeAppChooserTest.All

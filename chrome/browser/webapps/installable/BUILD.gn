@@ -142,7 +142,6 @@ if (!is_android) {
       "//content/test:test_support",
       "//net:test_support",
       "//testing/gmock",
-      "//ui/views:test_support",
     ]
   }
 

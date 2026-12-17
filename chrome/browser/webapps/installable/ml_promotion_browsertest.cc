@@ -82,6 +82,8 @@ using webapps::SiteInstallMetrics;
 using webapps::SiteQualityMetrics;
 using MlInstallResponse = MlInstallResultReporter::MlInstallResponse;
 
+constexpr char kInstallDialogName[] = "WebAppInstallFlowDialog";
+
 segmentation_platform::ClassificationResult CreateClassificationResult(
     std::string label,
     TrainingRequestId request_id) {
@@ -753,7 +755,7 @@ IN_PROC_BROWSER_TEST_F(MLPromotionBrowserTest,
       web_contents());
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       "WebAppInstallFlowDialog");
+                                       kInstallDialogName);
   chrome::ExecuteCommand(browser(), IDC_INSTALL_PWA);
   views::Widget* widget = waiter.WaitIfNeededAndGet();
   EXPECT_TRUE(widget != nullptr);
@@ -839,8 +841,6 @@ class MLPromotionInstallDialogBrowserTest
   ~MLPromotionInstallDialogBrowserTest() = default;
 
  protected:
-  const std::string GetDialogName() const { return "WebAppInstallFlowDialog"; }
-
   const GURL GetUrlBasedOnDialogState() {
     switch (GetParam()) {
       case InstallDialogState::kSimpleInstallDialog:
@@ -918,7 +918,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
       TrainingRequestId(1ll));
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       GetDialogName());
+                                       kInstallDialogName);
   // This calls unblocks the metrics tasks, allowing ML to be called.
   task_runner_->RunPendingTasks();
   views::Widget* widget = waiter.WaitIfNeededAndGet();
@@ -947,7 +947,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
       TrainingRequestId(1ll));
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       GetDialogName());
+                                       kInstallDialogName);
   // This calls unblocks the metrics tasks, allowing ML to be called.
   task_runner_->RunPendingTasks();
   views::Widget* widget = waiter.WaitIfNeededAndGet();
@@ -979,7 +979,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
       TrainingRequestId(1ll));
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       GetDialogName());
+                                       kInstallDialogName);
   // This calls unblocks the metrics tasks, allowing ML to be called.
   task_runner_->RunPendingTasks();
   views::Widget* widget = waiter.WaitIfNeededAndGet();
@@ -1134,7 +1134,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
       TrainingRequestId(1ll));
 
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                       GetDialogName());
+                                       kInstallDialogName);
   // This calls unblocks the metrics tasks, allowing ML to be called.
   task_runner_->RunPendingTasks();
 
@@ -1192,7 +1192,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
   // flow is not shown here.
   {
     views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                         GetDialogName());
+                                         kInstallDialogName);
     // This calls unblocks the metrics tasks, allowing ML to be called.
     task_runner_->RunPendingTasks();
 
@@ -1221,8 +1221,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
   // Test that the guardrail isn't reported when the user completes the install,
   // and instead reports success.
   ExpectTrainingResult(TrainingRequestId(2ll), MlInstallResponse::kAccepted);
-  EXPECT_TRUE(
-      InstallAppFromUserInitiation(/*accept_install=*/true, GetDialogName()));
+  EXPECT_TRUE(InstallAppFromUserInitiation(/*accept_install=*/true));
 }
 
 IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
@@ -1244,7 +1243,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
   // response.
   {
     views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
-                                         GetDialogName());
+                                         kInstallDialogName);
     // This calls unblocks the metrics tasks, allowing ML to be called.
     task_runner_->RunPendingTasks();
 
@@ -1273,8 +1272,7 @@ IN_PROC_BROWSER_TEST_P(MLPromotionInstallDialogBrowserTest,
   // Test that the guardrail isn't reported when the user completes the install,
   // and instead reports success.
   ExpectTrainingResult(TrainingRequestId(2ll), MlInstallResponse::kCancelled);
-  EXPECT_TRUE(
-      InstallAppFromUserInitiation(/*accept_install=*/false, GetDialogName()));
+  EXPECT_TRUE(InstallAppFromUserInitiation(/*accept_install=*/false));
 }
 
 INSTANTIATE_TEST_SUITE_P(

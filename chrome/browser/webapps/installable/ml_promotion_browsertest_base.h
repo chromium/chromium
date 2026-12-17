@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_WEBAPPS_INSTALLABLE_ML_PROMOTION_BROWSERTEST_BASE_H_
 
 #include <optional>
-#include <string>
 
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/webapps/browser/webapps_client.h"
@@ -48,8 +47,7 @@ class MLPromotionBrowserTestBase : public PlatformBrowserTest {
   // install ux. If `accept_install` is true, then this will accept the install
   // & continue. If it is false, then it will cancel the install.
   // Returns if the installation went as expected.
-  bool InstallAppFromUserInitiation(bool accept_install,
-                                    std::string dialog_name);
+  bool InstallAppFromUserInitiation(bool accept_install);
 
   bool NavigateAndAwaitInstallabilityCheck(const GURL& url);
   segmentation_platform::MockSegmentationPlatformService* GetMockSegmentation();

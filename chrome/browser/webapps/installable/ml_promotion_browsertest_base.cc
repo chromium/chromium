@@ -5,7 +5,6 @@
 #include "chrome/browser/webapps/installable/ml_promotion_browsertest_base.h"
 
 #include <memory>
-#include <optional>
 #include <string>
 
 #include "base/functional/callback_helpers.h"
@@ -32,16 +31,12 @@
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_sync_bridge.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
-#include "ui/views/test/dialog_test.h"
-#include "ui/views/test/widget_test.h"
-#include "ui/views/widget/any_widget_observer.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace webapps {
@@ -132,39 +127,20 @@ bool MLPromotionBrowserTestBase::InstallAppForCurrentWebContents(
 }
 
 bool MLPromotionBrowserTestBase::InstallAppFromUserInitiation(
-    bool accept_install,
-    std::string dialog_name) {
+    bool accept_install) {
 #if BUILDFLAG(IS_ANDROID)
   // TODO(b/287255120) : Build functionalities for Android.
   return false;
 #else
   base::test::TestFuture<const webapps::AppId&, InstallResultCode>
       install_future;
-  std::optional<base::AutoReset<web_app::InstallDialogTestResponse>>
-      auto_accept;
-  if (dialog_name == "WebAppInstallFlowDialog") {
-    auto_accept.emplace(web_app::SetPwaInstallationAutoRespondForTesting(
-        accept_install ? web_app::InstallDialogTestResponse::kAcceptAndLaunch
-                       : web_app::InstallDialogTestResponse::kDeny));
-  }
-
-  std::optional<views::NamedWidgetShownWaiter> waiter;
-  if (!auto_accept) {
-    waiter.emplace(views::test::AnyWidgetTestPasskey{}, dialog_name);
-  }
+  base::AutoReset<web_app::InstallDialogTestResponse> auto_accept =
+      web_app::SetPwaInstallationAutoRespondForTesting(
+          accept_install ? web_app::InstallDialogTestResponse::kAcceptAndLaunch
+                         : web_app::InstallDialogTestResponse::kDeny);
   web_app::CreateWebAppFromManifest(
       web_contents(), webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
       install_future.GetCallback(), web_app::PwaInProductHelpState::kNotShown);
-  if (waiter) {
-    views::Widget* widget = waiter->WaitIfNeededAndGet();
-    views::test::WidgetDestroyedWaiter destroyed(widget);
-    if (accept_install) {
-      views::test::AcceptDialog(widget);
-    } else {
-      views::test::CancelDialog(widget);
-    }
-    destroyed.Wait();
-  }
   if (!install_future.Wait()) {
     return false;
   }

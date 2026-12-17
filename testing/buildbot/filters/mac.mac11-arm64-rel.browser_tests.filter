@@ -58,6 +58,6 @@
 -SSLUITest.BadCertFollowedByGoodCert
 -StartupBrowserWithWebAppTest.LastUsedProfilesWithWebApp
 -TabRestoreTest.RestoreTabFromClosedWindowByID
--All/WebAppBrowserTest.WebAppCreateAndDeleteShortcut/*
+-WebAppBrowserTest.WebAppCreateAndDeleteShortcut
 -WebAppFileHandlingBrowserTest_FeatureSwitchesOff.OsIntegrationIsRemoved
 -WorkerDevToolsTest.PauseInSharedWorkerInitialization
