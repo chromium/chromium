@@ -1043,6 +1043,7 @@ if (is_android) {
     # BrowserWindowInterface.
     if (is_desktop_android) {
       deps += [
+        "//chrome/browser/contextual_tasks:android_browsertests",
         "//chrome/browser/ui/android:browser_tests",
         "//chrome/browser/ui/bookmarks/controllers/android:browser_tests",
         "//chrome/browser/ui/browser_window:browser_tests",

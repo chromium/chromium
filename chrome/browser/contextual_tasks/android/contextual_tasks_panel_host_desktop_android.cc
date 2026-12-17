@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/android/jni_android.h"
+#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_container_type.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
@@ -252,16 +253,21 @@ SidePanelUI* ContextualTasksPanelHostDesktopAndroid::GetSidePanelUI() const {
 
 SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
     SidePanelEntryScope& scope) {
-  if (!co_browse_views_bridge_ || !tab_ref_) {
-    if (!MaybeCreateBridge()) {
+  if (!MaybeCreateBridge()) {
+    return nullptr;
+  }
+  base::android::ScopedJavaLocalRef<jobject> co_browse_views =
+      co_browse_views_bridge_->GetCoBrowseViews();
+  if (!co_browse_views) {
+    if (!co_browse_views_bridge_->CreateCoBrowseViews(
+            web_contents_, /*request_focus=*/true)) {
       return nullptr;
     }
-    co_browse_views_bridge_->CreateCoBrowseViews(web_contents_,
-                                                 /*request_focus=*/true);
+    co_browse_views = co_browse_views_bridge_->GetCoBrowseViews();
   }
 
   auto view = context_sharing::CoBrowseViewsBridge::GetViewFromCoBrowseViews(
-      co_browse_views_bridge_->GetCoBrowseViews());
+      co_browse_views);
   if (!view) {
     return nullptr;
   }
