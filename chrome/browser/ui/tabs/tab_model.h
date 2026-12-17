@@ -68,10 +68,6 @@ class TabModel final : public TabInterface,
   void SetBlocked(bool blocked);
   void SetSplit(std::optional<split_tabs::SplitTabId> split);
 
-  void set_will_be_detaching_for_testing(bool will_be_detaching) {
-    will_be_detaching_ = will_be_detaching;
-  }
-
   // Returns the UnownedUserDataHost associated with this tab. This is used to
   // retrieve arbitrary features from the tab without requiring TabModel to have
   // knowledge of them.

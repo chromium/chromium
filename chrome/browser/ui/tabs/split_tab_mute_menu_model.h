@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_TABS_SPLIT_TAB_MUTE_MENU_MODEL_H_
 #define CHROME_BROWSER_UI_TABS_SPLIT_TAB_MUTE_MENU_MODEL_H_
 
-#include <optional>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
@@ -38,10 +37,6 @@ class SplitTabMuteMenuModel : public ui::SimpleMenuModel,
   // must be part of `split_id`.
   SplitTabMuteMenuModel(TabStripModel* tab_strip_model,
                         tabs::TabHandle context_tab,
-                        split_tabs::SplitTabId split_id);
-  // Temporary forwarding constructor:
-  SplitTabMuteMenuModel(TabStripModel* tab_strip_model,
-                        int tab_index,
                         split_tabs::SplitTabId split_id);
   SplitTabMuteMenuModel(const SplitTabMuteMenuModel&) = delete;
   SplitTabMuteMenuModel& operator=(const SplitTabMuteMenuModel&) = delete;

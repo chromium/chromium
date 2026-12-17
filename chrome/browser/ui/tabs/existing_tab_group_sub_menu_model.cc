@@ -100,19 +100,6 @@ ExistingTabGroupSubMenuModel::ExistingTabGroupSubMenuModel(
   Build(IDS_TAB_CXMENU_SUBMENU_NEW_GROUP, menu_item_infos);
 }
 
-ExistingTabGroupSubMenuModel::ExistingTabGroupSubMenuModel(
-    ui::SimpleMenuModel::Delegate* parent_delegate,
-    TabMenuModelDelegate* tab_menu_model_delegate,
-    TabStripModel* model,
-    int context_index)
-    : ExistingTabGroupSubMenuModel(
-          parent_delegate,
-          tab_menu_model_delegate,
-          model,
-          model->ContainsIndex(context_index)
-              ? model->GetTabAtIndex(context_index)->GetHandle()
-              : tabs::TabHandle::Null()) {}
-
 ExistingTabGroupSubMenuModel::~ExistingTabGroupSubMenuModel() = default;
 
 const std::vector<tab_groups::TabGroupId>
@@ -215,19 +202,6 @@ bool ExistingTabGroupSubMenuModel::ShouldShowSubmenu(
   }
 
   return false;
-}
-
-// static
-bool ExistingTabGroupSubMenuModel::ShouldShowSubmenu(
-    TabStripModel* model,
-    int context_index,
-    TabMenuModelDelegate* tab_menu_model_delegate) {
-  return ShouldShowSubmenu(
-      model,
-      model->ContainsIndex(context_index)
-          ? model->GetTabAtIndex(context_index)->GetHandle()
-          : tabs::TabHandle::Null(),
-      tab_menu_model_delegate);
 }
 
 void ExistingTabGroupSubMenuModel::ExecuteExistingCommand(size_t target_index) {

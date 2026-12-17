@@ -32,8 +32,6 @@ class SplitTabSwapMenuModel : public ui::SimpleMenuModel,
 
   explicit SplitTabSwapMenuModel(TabStripModel* tab_strip_model,
                                  tabs::TabHandle context_tab);
-  // Temporary forwarding constructor:
-  explicit SplitTabSwapMenuModel(TabStripModel* tab_strip_model, int tab_index);
   ~SplitTabSwapMenuModel() override;
 
   // ui::SimpleMenuModel::Delegate override

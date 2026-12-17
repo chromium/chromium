@@ -28,11 +28,6 @@ class ExistingTabGroupSubMenuModel : public ExistingBaseSubMenuModel {
                                TabMenuModelDelegate* tab_menu_model_delegate,
                                TabStripModel* model,
                                tabs::TabHandle context_tab);
-  // Temporary forwarding constructor:
-  ExistingTabGroupSubMenuModel(ui::SimpleMenuModel::Delegate* parent_delegate,
-                               TabMenuModelDelegate* tab_menu_model_delegate,
-                               TabStripModel* model,
-                               int context_index);
   ExistingTabGroupSubMenuModel(const ExistingTabGroupSubMenuModel&) = delete;
   ExistingTabGroupSubMenuModel& operator=(const ExistingTabGroupSubMenuModel&) =
       delete;
@@ -43,10 +38,6 @@ class ExistingTabGroupSubMenuModel : public ExistingBaseSubMenuModel {
   // `model`; `model` must outlive this instance.
   static bool ShouldShowSubmenu(TabStripModel* model,
                                 tabs::TabHandle context_tab,
-                                TabMenuModelDelegate* tab_menu_model_delegate);
-  // Temporary forwarding shim:
-  static bool ShouldShowSubmenu(TabStripModel* model,
-                                int context_index,
                                 TabMenuModelDelegate* tab_menu_model_delegate);
 
  private:

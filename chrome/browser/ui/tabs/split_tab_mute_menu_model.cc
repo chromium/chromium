@@ -56,16 +56,6 @@ SplitTabMuteMenuModel::SplitTabMuteMenuModel(TabStripModel* tab_strip_model,
   AddItem(static_cast<int>(CommandId::kToggleEndSiteMuted), std::u16string());
 }
 
-SplitTabMuteMenuModel::SplitTabMuteMenuModel(TabStripModel* tab_strip_model,
-                                             int tab_index,
-                                             split_tabs::SplitTabId split_id)
-    : SplitTabMuteMenuModel(
-          tab_strip_model,
-          tab_strip_model->ContainsIndex(tab_index)
-              ? tab_strip_model->GetTabAtIndex(tab_index)->GetHandle()
-              : tabs::TabHandle::Null(),
-          split_id) {}
-
 SplitTabMuteMenuModel::~SplitTabMuteMenuModel() = default;
 
 bool SplitTabMuteMenuModel::IsItemForCommandIdDynamic(int command_id) const {

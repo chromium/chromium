@@ -30,12 +30,6 @@ class ExistingWindowSubMenuModel : public ExistingBaseSubMenuModel {
       TabMenuModelDelegate* tab_menu_model_delegate,
       TabStripModel* model,
       tabs::TabHandle context_tab);
-  // Temporary forwarding Create:
-  static std::unique_ptr<ExistingWindowSubMenuModel> Create(
-      ui::SimpleMenuModel::Delegate* parent_delegate,
-      TabMenuModelDelegate* tab_menu_model_delegate,
-      TabStripModel* model,
-      int context_index);
 
   // Clients shouldn't directly create instances of ExistingWindowSubMenuModel,
   // but rather use ExistingWindowSubMenuModel::Create().

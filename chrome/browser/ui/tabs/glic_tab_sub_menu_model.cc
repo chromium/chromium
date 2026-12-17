@@ -48,14 +48,6 @@ GlicTabSubMenuModel::GlicTabSubMenuModel(TabStripModel* tab_strip_model,
   }
 }
 
-GlicTabSubMenuModel::GlicTabSubMenuModel(TabStripModel* tab_strip_model,
-                                         int context_index)
-    : GlicTabSubMenuModel(
-          tab_strip_model,
-          tab_strip_model->ContainsIndex(context_index)
-              ? tab_strip_model->GetTabAtIndex(context_index)->GetHandle()
-              : tabs::TabHandle::Null()) {}
-
 GlicTabSubMenuModel::~GlicTabSubMenuModel() = default;
 
 bool GlicTabSubMenuModel::IsCommandIdChecked(int command_id) const {

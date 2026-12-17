@@ -309,16 +309,13 @@ struct TabGroupChange {
   };
 
   struct CloseChange : public Delta {
-    CloseChange(TabGroupClosureReason reason,
-                tabs::TabGroupTabCollection* detached_group);
+    explicit CloseChange(TabGroupClosureReason reason);
     ~CloseChange() override;
 
     TabGroupClosureReason reason() const { return reason_; }
-    std::vector<tabs::TabInterface*> GetDetachedTabs() const;
 
    private:
     TabGroupClosureReason reason_;
-    raw_ptr<tabs::TabGroupTabCollection> detached_group_;
   };
 
   TabGroupChange(TabStripModel* model,

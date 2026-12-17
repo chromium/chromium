@@ -43,17 +43,6 @@ std::unique_ptr<ExistingWindowSubMenuModel> ExistingWindowSubMenuModel::Create(
 #endif
 }
 
-std::unique_ptr<ExistingWindowSubMenuModel> ExistingWindowSubMenuModel::Create(
-    ui::SimpleMenuModel::Delegate* parent_delegate,
-    TabMenuModelDelegate* tab_menu_model_delegate,
-    TabStripModel* model,
-    int context_index) {
-  return Create(parent_delegate, tab_menu_model_delegate, model,
-                model->ContainsIndex(context_index)
-                    ? model->GetTabAtIndex(context_index)->GetHandle()
-                    : tabs::TabHandle::Null());
-}
-
 ExistingWindowSubMenuModel::ExistingWindowSubMenuModel(
     base::PassKey<ExistingWindowSubMenuModel> passkey,
     ui::SimpleMenuModel::Delegate* parent_delegate,

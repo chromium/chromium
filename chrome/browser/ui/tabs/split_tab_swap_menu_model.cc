@@ -37,14 +37,6 @@ SplitTabSwapMenuModel::SplitTabSwapMenuModel(TabStripModel* tab_strip_model,
       kSwapEndTabMenuItem);
 }
 
-SplitTabSwapMenuModel::SplitTabSwapMenuModel(TabStripModel* tab_strip_model,
-                                             int tab_index)
-    : SplitTabSwapMenuModel(
-          tab_strip_model,
-          tab_strip_model->ContainsIndex(tab_index)
-              ? tab_strip_model->GetTabAtIndex(tab_index)->GetHandle()
-              : tabs::TabHandle::Null()) {}
-
 SplitTabSwapMenuModel::~SplitTabSwapMenuModel() = default;
 
 bool SplitTabSwapMenuModel::IsItemForCommandIdDynamic(int command_id) const {

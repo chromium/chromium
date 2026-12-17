@@ -3040,7 +3040,7 @@ void TabStripModel::NotifyTabGroupClosed(const tab_groups::TabGroupId& group) {
   TabGroupChange change(
       this, group,
       TabGroupChange::CloseChange(
-          TabGroupChange::TabGroupClosureReason::kGroupClosed, nullptr));
+          TabGroupChange::TabGroupClosureReason::kGroupClosed));
   for (auto& observer : observers_) {
     observer.OnTabGroupChanged(change);
   }
@@ -3053,8 +3053,7 @@ void TabStripModel::NotifyTabGroupDetached(
   TabGroupChange change(
       this, group_collection->GetTabGroupId(),
       TabGroupChange::CloseChange(
-          TabGroupChange::TabGroupClosureReason::kDetachedToAnotherTabstrip,
-          group_collection));
+          TabGroupChange::TabGroupClosureReason::kDetachedToAnotherTabstrip));
   for (auto& observer : observers_) {
     observer.OnTabGroupChanged(change);
   }

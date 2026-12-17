@@ -192,9 +192,8 @@ TabGroupChange::CreateChange::CreateChange(
 TabGroupChange::CreateChange::~CreateChange() = default;
 
 TabGroupChange::CloseChange::CloseChange(
-    TabGroupChange::TabGroupClosureReason reason,
-    tabs::TabGroupTabCollection* detached_group)
-    : reason_(reason), detached_group_(detached_group) {}
+    TabGroupChange::TabGroupClosureReason reason)
+    : reason_(reason) {}
 TabGroupChange::CloseChange::~CloseChange() = default;
 
 const TabGroupChange::VisualsChange* TabGroupChange::GetVisualsChange() const {
@@ -208,12 +207,6 @@ const TabGroupChange::CreateChange* TabGroupChange::GetCreateChange() const {
 }
 
 std::vector<tabs::TabInterface*> TabGroupChange::CreateChange::GetDetachedTabs()
-    const {
-  CHECK(detached_group_);
-  return detached_group_->GetTabsRecursive();
-}
-
-std::vector<tabs::TabInterface*> TabGroupChange::CloseChange::GetDetachedTabs()
     const {
   CHECK(detached_group_);
   return detached_group_->GetTabsRecursive();

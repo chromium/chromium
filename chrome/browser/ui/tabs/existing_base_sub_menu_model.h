@@ -32,16 +32,8 @@ class ExistingBaseSubMenuModel : public ui::SimpleMenuModel,
                            tabs::TabHandle context_tab,
                            int min_command_id,
                            int parent_new_command_id_);
-  // Temporary forwarding constructor:
-  ExistingBaseSubMenuModel(ui::SimpleMenuModel::Delegate* parent_delegate,
-                           TabStripModel* model,
-                           int context_index,
-                           int min_command_id,
-                           int parent_new_command_id_);
 
   tabs::TabHandle GetContextTab() const;
-  // Temporary shim for unmigrated subclasses:
-  int GetContextIndex() const;
 
   // ui::SimpleMenuModel::Delegate:
   bool IsCommandIdAlerted(int command_id) const override;

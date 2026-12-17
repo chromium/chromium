@@ -186,4 +186,4 @@ example, `mojom::NodeId` is typemapped to a C++ class `tabs_api::NodeId` without
 having to manually convert anything.
 
 Typemaps are configured in the BUILD.gn file. There are various structs already
-typemapped in `//chrome/browser/ui/tabs/tab_strip_api/types`.
+typemapped in `//components/browser_apis/tab_strip/types`.

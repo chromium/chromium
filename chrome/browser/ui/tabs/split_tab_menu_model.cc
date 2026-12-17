@@ -182,18 +182,6 @@ SplitTabMenuModel::SplitTabMenuModel(TabStripModel* tab_strip_model,
   }
 }
 
-SplitTabMenuModel::SplitTabMenuModel(TabStripModel* tab_strip_model,
-                                     MenuSource menu_source,
-                                     std::optional<int> split_tab_index)
-    : SplitTabMenuModel(
-          tab_strip_model,
-          menu_source,
-          (split_tab_index.has_value() &&
-           tab_strip_model->ContainsIndex(split_tab_index.value()))
-              ? tab_strip_model->GetTabAtIndex(split_tab_index.value())
-                    ->GetHandle()
-              : tabs::TabHandle::Null()) {}
-
 SplitTabMenuModel::~SplitTabMenuModel() = default;
 
 bool SplitTabMenuModel::IsItemForCommandIdDynamic(int command_id) const {

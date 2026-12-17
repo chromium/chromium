@@ -20,8 +20,6 @@ class GlicTabSubMenuModel : public ui::SimpleMenuModel,
  public:
   GlicTabSubMenuModel(TabStripModel* tab_strip_model,
                       tabs::TabHandle context_tab);
-  // Temporary forwarding constructor:
-  GlicTabSubMenuModel(TabStripModel* tab_strip_model, int context_index);
   ~GlicTabSubMenuModel() override;
 
   // ui::SimpleMenuModel::Delegate:

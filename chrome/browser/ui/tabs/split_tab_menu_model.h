@@ -6,10 +6,10 @@
 #define CHROME_BROWSER_UI_TABS_SPLIT_TAB_MENU_MODEL_H_
 
 #include <cstddef>
-#include <optional>
 #include <string>
 
 #include "chrome/browser/ui/tabs/existing_base_sub_menu_model.h"
+#include "components/tabs/public/tab_interface.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/menus/simple_menu_model.h"
 
@@ -32,8 +32,6 @@ class SplitTabId;
 enum class SplitTabActiveLocation;
 enum class SplitTabLayout;
 }  // namespace split_tabs
-
-#include "components/tabs/public/tab_interface.h"
 
 class SplitTabMenuModel : public ui::SimpleMenuModel,
                           public ui::SimpleMenuModel::Delegate {
@@ -71,10 +69,6 @@ class SplitTabMenuModel : public ui::SimpleMenuModel,
   SplitTabMenuModel(TabStripModel* tab_strip_model,
                     MenuSource menu_source,
                     tabs::TabHandle split_tab = tabs::TabHandle::Null());
-  // Temporary forwarding constructor:
-  SplitTabMenuModel(TabStripModel* tab_strip_model,
-                    MenuSource menu_source,
-                    std::optional<int> split_tab_index);
   ~SplitTabMenuModel() override;
 
   // ui::SimpleMenuModel::Delegate override

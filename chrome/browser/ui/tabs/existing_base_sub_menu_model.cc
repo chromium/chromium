@@ -21,21 +21,6 @@ ExistingBaseSubMenuModel::ExistingBaseSubMenuModel(
       min_command_id_(min_command_id),
       parent_new_command_id_(parent_new_command_id) {}
 
-ExistingBaseSubMenuModel::ExistingBaseSubMenuModel(
-    ui::SimpleMenuModel::Delegate* parent_delegate,
-    TabStripModel* model,
-    int context_index,
-    int min_command_id,
-    int parent_new_command_id)
-    : ExistingBaseSubMenuModel(
-          parent_delegate,
-          model,
-          model->ContainsIndex(context_index)
-              ? model->GetTabAtIndex(context_index)->GetHandle()
-              : tabs::TabHandle::Null(),
-          min_command_id,
-          parent_new_command_id) {}
-
 bool ExistingBaseSubMenuModel::IsCommandIdAlerted(int command_id) const {
   return IsNewCommand(command_id) &&
          parent_delegate()->IsCommandIdAlerted(parent_new_command_id_);
@@ -125,8 +110,4 @@ void ExistingBaseSubMenuModel::ExecuteExistingCommand(size_t target_index) {}
 
 tabs::TabHandle ExistingBaseSubMenuModel::GetContextTab() const {
   return context_tab_;
-}
-
-int ExistingBaseSubMenuModel::GetContextIndex() const {
-  return model_->GetIndexOfTab(context_tab_.Get());
 }
