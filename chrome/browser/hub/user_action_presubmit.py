@@ -2,14 +2,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-"""Shared non-blocking Java User Action registration presubmit check.
+"""Shared non-blocking Java User Action presubmit checks.
 
 Unregistered Java RecordUserAction literals return PresubmitPromptOrNotify
-(prompts on upload, notifies on commit).
+(prompts on upload, notifies on commit). Missing UserActionTester coverage
+returns PresubmitNotifyResult.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 import re
 import subprocess
 
@@ -128,8 +130,36 @@ def _LoadExpandedActions(
     return None, e
 
 
+def _LoadAddedExpandedActions(
+  input_api,
+  actions_xml_file,
+  expanded_actions: dict,
+) -> tuple[list[str], Exception | None]:
+  """Parses pre-change actions.xml and returns (added_actions, error)."""
+  old_text, read_error = _ReadOldText(actions_xml_file)
+  if read_error is not None:
+    return [], read_error
+
+  old_expanded_actions: dict = {}
+  have_old_baseline = actions_xml_file.Action() == 'A'
+  if not have_old_baseline and old_text:
+    try:
+      action_utils = _LoadActionUtils(input_api)
+      old_actions_dict, _, _ = action_utils.ParseActionFile(old_text)
+      old_expanded_actions = action_utils.CreateActionsFromVariants(
+        old_actions_dict
+      )
+      have_old_baseline = True
+    except Exception as e:  # pylint: disable=broad-exception-caught
+      return [], e
+
+  if not have_old_baseline:
+    return [], None
+  return sorted(expanded_actions.keys() - old_expanded_actions.keys()), None
+
+
 def CheckUserActions(input_api, output_api) -> list:
-  """Runs non-blocking Java User Action registration check.
+  """Runs non-blocking Java User Action registration and test checks.
 
   Args:
     input_api: Depot tools presubmit InputApi.
@@ -153,6 +183,7 @@ def CheckUserActions(input_api, output_api) -> list:
   cl_old_literals: set[str] = set()
   local_added_literals: dict[str, set[str]] = {}
   unread_old_java_files = []
+  candidate_test_files = []
 
   # Phase 1: inspect local non-deleted Java files first so changes with no
   # local User Action additions avoid reading unrelated files across the CL.
@@ -166,7 +197,12 @@ def CheckUserActions(input_api, output_api) -> list:
         actions_xml_file = f
       continue
 
-    if not unix_path.endswith(_JAVA_EXTENSION) or _IsTestFile(unix_path):
+    if not unix_path.endswith(_JAVA_EXTENSION):
+      continue
+
+    if _IsTestFile(unix_path):
+      if not is_deleted:
+        candidate_test_files.append(f)
       continue
 
     if not is_deleted and unix_path.startswith(local_prefix):
@@ -224,30 +260,105 @@ def CheckUserActions(input_api, output_api) -> list:
   if not filtered_local_literals:
     return []
 
+  results = []
   expanded_actions, parse_error = _LoadExpandedActions(
     input_api, actions_xml_file
   )
   if parse_error is not None:
-    return [
+    results.append(
       output_api.PresubmitNotifyResult(
         f'Skipped User Action checks: failed to parse {ACTIONS_XML_PATH}:'
         f' {parse_error}'
       )
-    ]
-
-  missing_items = [
-    f'{path}: "{name}"'
-    for path in sorted(filtered_local_literals)
-    for name in sorted(filtered_local_literals[path])
-    if name not in expanded_actions
-  ]
-  if not missing_items:
-    return []
-  return [
-    output_api.PresubmitPromptOrNotify(
-      f'New User Action literals are missing from {ACTIONS_XML_PATH}.'
-      ' Run tools/metrics/actions/extract_actions.py or add them with'
-      ' owners and a description:',
-      items=missing_items,
     )
-  ]
+    return results
+
+  # 1. New Java User Action literals missing from actions.xml.
+  missing_items = []
+  matched_local_literals: set[str] = set()
+  for path in sorted(filtered_local_literals):
+    for name in sorted(filtered_local_literals[path]):
+      if name not in expanded_actions:
+        missing_items.append(f'{path}: "{name}"')
+      else:
+        matched_local_literals.add(name)
+  if missing_items:
+    results.append(
+      output_api.PresubmitPromptOrNotify(
+        f'New User Action literals are missing from {ACTIONS_XML_PATH}.'
+        ' Run tools/metrics/actions/extract_actions.py or add them with'
+        ' owners and a description:',
+        items=missing_items,
+      )
+    )
+
+  # 2. Added actions.xml entries (including variants) matching a local added
+  #    literal without a new UserActionTester assertion.
+  if actions_xml_file is not None and matched_local_literals:
+    added_expanded_actions, old_xml_error = _LoadAddedExpandedActions(
+      input_api, actions_xml_file, expanded_actions
+    )
+    if old_xml_error is not None:
+      results.append(
+        output_api.PresubmitNotifyResult(
+          f'Skipped User Action test check: failed to read old'
+          f' {ACTIONS_XML_PATH}: {old_xml_error}'
+        )
+      )
+      return results
+    scoped_added = [
+      name for name in added_expanded_actions if name in matched_local_literals
+    ]
+    if scoped_added:
+      test_files_with_tester, test_read_error = _CollectUserActionTests(
+        candidate_test_files
+      )
+      if test_read_error is not None:
+        results.append(
+          output_api.PresubmitNotifyResult(
+            'Skipped User Action test check: failed to read old test'
+            f' contents: {test_read_error}'
+          )
+        )
+        return results
+      untested = [
+        name
+        for name in scoped_added
+        if not _HasAddedUserActionTest(name, test_files_with_tester)
+      ]
+      if untested:
+        results.append(
+          output_api.PresubmitNotifyResult(
+            f'New {ACTIONS_XML_PATH} entries have no matching'
+            ' UserActionTester assertion in modified test files:',
+            items=untested,
+          )
+        )
+
+  return results
+
+
+def _CollectUserActionTests(
+  candidate_test_files: Sequence,
+) -> tuple[list[tuple[str, str]], Exception | None]:
+  test_files_with_tester: list[tuple[str, str]] = []
+  for f in candidate_test_files:
+    new_text = '\n'.join(f.NewContents())
+    if 'UserActionTester' not in new_text:
+      continue
+    old_text, read_error = _ReadOldText(f)
+    if read_error is not None:
+      return [], read_error
+    test_files_with_tester.append((old_text or '', new_text))
+  return test_files_with_tester, None
+
+
+def _HasAddedUserActionTest(
+  action_name: str,
+  test_files_with_tester: Sequence[tuple[str, str]],
+) -> bool:
+  quoted = f'"{action_name}"'
+  for old_text, new_text in test_files_with_tester:
+    if new_text.count(quoted) > old_text.count(quoted):
+      return True
+  return False

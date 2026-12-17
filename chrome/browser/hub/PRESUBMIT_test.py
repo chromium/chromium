@@ -3,7 +3,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-"""Unit tests for Java User Action registration presubmit check."""
+"""Unit tests for Java User Action presubmit checks."""
 
 import os
 import sys
@@ -271,6 +271,49 @@ class UserActionPresubmitTest(unittest.TestCase):
     self.assertEqual(1, len(read_paths))
     self.assertTrue(read_paths[0].endswith(_ACTIONS_XML))
 
+  def testOldActionsXmlNotParsedWhenNoLocalLiteralMatches(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.MissingAction");'],
+        action='A',
+      ),
+      _StrictReadFile(
+        _ACTIONS_XML,
+        _BASE_ACTIONS_XML,
+        action='M',
+        forbid_old=True,
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitPromptOrNotify)
+    self.assertIn('Hub.MissingAction', results[0].items[0])
+
+  def testUnreadableOldActionsXmlStillRunsRegistrationCheck(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        [
+          'RecordUserAction.record("Hub.MissingAction");',
+          'RecordUserAction.record("Hub.ExistingAction");',
+        ],
+        action='A',
+      ),
+      _StrictReadFile(
+        _ACTIONS_XML,
+        _BASE_ACTIONS_XML,
+        action='M',
+        forbid_old=True,
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(2, len(results))
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitPromptOrNotify)
+    self.assertIn('Hub.MissingAction', results[0].items[0])
+    self.assertIsInstance(results[1], MockOutputApi.PresubmitNotifyResult)
+    self.assertIn('failed to read old', results[1].message)
+
   def testMalformedActionsXmlNotifiesWithoutError(self):
     files = [
       MockAffectedFile(
@@ -339,7 +382,129 @@ class UserActionPresubmitTest(unittest.TestCase):
       ['chrome/browser/hub/HubFoo.java: "Hub.AfterMime"'], results[0].items
     )
 
-  def testRegisteredAndVariantExpandedActionsPass(self):
+  def testActionWithMatchingActionsXmlAndUserActionTesterPasses(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.NewButtonClicked">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>New button clicked.</description>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.NewButtonClicked");'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+      _MakeModifiedFile(
+        'chrome/browser/hub/HubFooUnitTest.java',
+        [
+          'UserActionTester mActionTester = new UserActionTester();',
+          'assertEquals(1, mActionTester.getActionCount('
+          '"Hub.NewButtonClicked"));',
+        ],
+        ['UserActionTester mActionTester = new UserActionTester();'],
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testExistingActionNotFlaggedWhenActionsXmlHasUnrelatedEdit(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.UnrelatedNewAction">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Unrelated.</description>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.ExistingAction");'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testEmptyOldActionsXmlDoesNotTreatExistingActionsAsAdded(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.ExistingAction");'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, _BASE_ACTIONS_XML, []),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testExistingTestAssertionCountUnchangedStillNotifies(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.UntestedAction">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Untested action.</description>',
+        '</action>',
+      ]
+    )
+    test_lines = [
+      'UserActionTester tester = new UserActionTester();',
+      'assertEquals(1, tester.getActionCount("Hub.UntestedAction"));',
+    ]
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.UntestedAction");'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+      _MakeModifiedFile(
+        'chrome/browser/hub/HubFooUnitTest.java', test_lines, test_lines
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual(['Hub.UntestedAction'], results[0].items)
+
+  def testTestHelpersUnderJavatestsAndJunitTreatedAsTests(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.HelperTestedAction">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Tested in helper.</description>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.HelperTestedAction");'],
+        action='A',
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/javatests/src/HubRobot.java',
+        ['RecordUserAction.record("Hub.FakeTestOnlyAction");'],
+        action='A',
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/junit/src/HubActionAssertHelper.java',
+        [
+          'UserActionTester tester = new UserActionTester();',
+          'assertEquals(1, tester.getActionCount("Hub.HelperTestedAction"));',
+        ],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testVariantExpandedActionPassesRegistrationAndTestChecks(self):
     new_actions_xml = _ActionsXmlWithExtra(
       [
         '<action name="Hub.{Pane}.Opened">',
@@ -354,18 +519,89 @@ class UserActionPresubmitTest(unittest.TestCase):
     files = [
       MockAffectedFile(
         'chrome/browser/hub/HubFoo.java',
-        [
-          'RecordUserAction.record("Hub.ExistingAction");',
-          'RecordUserAction.record("Hub.History.Opened");',
-        ],
+        ['RecordUserAction.record("Hub.History.Opened");'],
         action='A',
       ),
       _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+      MockAffectedFile(
+        'chrome/browser/hub/HubFooTests.java',
+        [
+          'UserActionTester tester = new UserActionTester();',
+          'assertEquals(1, tester.getActionCount("Hub.History.Opened"));',
+        ],
+        action='A',
+      ),
     ]
     results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
     self.assertEqual([], results)
 
-  def testTestFilesAndDynamicCallsAndCommentsIgnored(self):
+  def testNewVariantOnExistingActionWithoutUserActionTesterNotifies(self):
+    old_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.{Pane}.Opened">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Opened pane.</description>',
+        '  <token key="Pane">',
+        '    <variant name="History" summary="History pane"/>',
+        '  </token>',
+        '</action>',
+      ]
+    )
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.{Pane}.Opened">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Opened pane.</description>',
+        '  <token key="Pane">',
+        '    <variant name="History" summary="History pane"/>',
+        '    <variant name="TabGroups" summary="Tab groups pane"/>',
+        '  </token>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.TabGroups.Opened");'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, old_actions_xml),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    self.assertEqual(['Hub.TabGroups.Opened'], results[0].items)
+
+  def testNewActionsXmlWithoutUserActionTesterNotifies(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.UntestedAction">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Untested action.</description>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['RecordUserAction.record("Hub.UntestedAction");'],
+        action='A',
+      ),
+      _MakeModifiedFile(
+        'chrome/browser/hub/HubFooUnitTest.java',
+        ['String label = "Hub.UntestedAction";'],
+        ['// old'],
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    self.assertEqual(['Hub.UntestedAction'], results[0].items)
+
+  def testDynamicConcatenationAndCommentsIgnored(self):
     files = [
       MockAffectedFile(
         'chrome/browser/hub/HubFoo.java',
@@ -374,16 +610,6 @@ class UserActionPresubmitTest(unittest.TestCase):
           '/* RecordUserAction.record("Hub.BlockCommented"); */',
           'RecordUserAction.record("Hub." + suffix);',
         ],
-        action='A',
-      ),
-      MockAffectedFile(
-        'chrome/browser/hub/javatests/src/HubRobot.java',
-        ['RecordUserAction.record("Hub.FakeTestOnlyAction");'],
-        action='A',
-      ),
-      MockAffectedFile(
-        'chrome/browser/hub/junit/src/HubActionAssertHelper.java',
-        ['RecordUserAction.record("Hub.FakeJunitHelperAction");'],
         action='A',
       ),
       _MakeModifiedFile(_ACTIONS_XML, _BASE_ACTIONS_XML, _BASE_ACTIONS_XML),
@@ -418,12 +644,15 @@ class UserActionPresubmitTest(unittest.TestCase):
     )
     self.assertEqual([['fake_cmd']], run_calls)
 
+    # Skips on --all / no_diffs.
     result, _, get_calls, _ = _RunPresubmitTestsCheck(
       PRESUBMIT, [helper_file], no_diffs=True
     )
     self.assertEqual([], result)
     self.assertEqual([], get_calls)
 
+    # Skips when PRESUBMIT.py, PRESUBMIT_test.py, or a nested file changes,
+    # or when the helper is deleted.
     for case_files in (
       [
         helper_file,
