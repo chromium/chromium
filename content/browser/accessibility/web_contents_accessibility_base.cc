@@ -901,6 +901,10 @@ void WebContentsAccessibilityBase::ConnectInstanceToRootManager(JNIEnv* env) {
 }
 
 void WebContentsAccessibilityBase::UpdateBrowserAccessibilityManager() {
+  // Cross-RFH swaps without `HandleNavigate()` (such as BFCache restore or
+  // prerender activation) change the active root manager, so drop stale tooltip
+  // tracking from the previous page.
+  OnTooltipCleared();
   BrowserAccessibilityManagerAndroid* manager =
       GetRootBrowserAccessibilityManager();
   if (manager) {
@@ -938,6 +942,7 @@ void WebContentsAccessibilityBase::DisableRendererAccessibility(JNIEnv* env) {
   // or frame notifications.
   common_string_cache_.clear();
   ResetContentChangedEventsCounter();
+  OnTooltipCleared();
 
   // Turn off accessibility on the renderer side by resetting the AXMode.
   scoped_accessibility_mode_.reset();
@@ -1528,6 +1533,7 @@ bool WebContentsAccessibilityBase::OnHoverEventNoRenderer(JNIEnv* env,
 void WebContentsAccessibilityBase::HandleNavigate(int32_t root_id) {
   active_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
   last_opened_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
+  OnTooltipCleared();
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
   if (obj.is_null()) {
@@ -1819,7 +1825,7 @@ void WebContentsAccessibilityBase::
       node->IsExpanded(), node->HasNonEmptyValue(),
       !node->GetTextContentUTF16().empty(), node->IsSeekControl(),
       node->IsFormDescendant(), !node->GetAndroidTooltipText().empty(),
-      tooltip_showing_node_id_ == unique_id);
+      tooltip_showing_unique_id_ == unique_id);
 }
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoBaseAttributes(
@@ -2683,7 +2689,7 @@ bool WebContentsAccessibilityBase::ShowTooltip(JNIEnv* env, int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (node) {
     node->manager()->ShowTooltip(*node);
-    tooltip_showing_node_id_ = unique_id;
+    tooltip_showing_unique_id_ = unique_id;
     return true;
   }
   return false;
@@ -2691,18 +2697,35 @@ bool WebContentsAccessibilityBase::ShowTooltip(JNIEnv* env, int32_t unique_id) {
 
 bool WebContentsAccessibilityBase::HideTooltip(JNIEnv* env, int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
+  const bool is_tracked = unique_id != ui::kAXAndroidInvalidViewId &&
+                          tooltip_showing_unique_id_ == unique_id;
+  if (!node && is_tracked) {
+    // `RequestHideTooltipAction()` clears the single tooltip on the root
+    // `RenderWidgetHostViewAndroid`, so the root node works even when the node
+    // is ignored, deleted, or in a child frame. This avoids tracking a separate
+    // tree ID and accepts a narrow cross-process race where an OOPIF clear over
+    // the main-frame pipe arrives before `UpdateTooltipFromKeyboard()` and is
+    // dropped while `tooltip_text_` is still empty.
+    if (BrowserAccessibilityManagerAndroid* root_manager =
+            GetRootBrowserAccessibilityManager()) {
+      node = static_cast<BrowserAccessibilityAndroid*>(
+          root_manager->GetBrowserAccessibilityRoot());
+    }
+  }
+  if (is_tracked) {
+    // Clear tracked state now because `OnTooltipCleared()` arrives async and
+    // is skipped when tooltips are disabled or in snapshot tests.
+    OnTooltipCleared();
+  }
   if (node) {
     node->manager()->HideTooltip(*node);
-    if (tooltip_showing_node_id_ == unique_id) {
-      tooltip_showing_node_id_ = 0;
-    }
     return true;
   }
   return false;
 }
 
 void WebContentsAccessibilityBase::OnTooltipCleared() {
-  tooltip_showing_node_id_ = 0;
+  tooltip_showing_unique_id_ = ui::kAXAndroidInvalidViewId;
 }
 
 int32_t WebContentsAccessibilityBase::FindElementType(

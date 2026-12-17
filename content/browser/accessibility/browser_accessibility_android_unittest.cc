@@ -9,6 +9,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/android/device_info.h"
 #include "base/feature_list.h"
@@ -24,6 +26,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/android/accessibility_state.h"
+#include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
 #include "ui/accessibility/platform/ax_style_data.h"
@@ -65,6 +68,19 @@ class UniqueAXNodeIdDelegate : public ui::AXNodeIdDelegate {
 class FocusedTestDelegate : public ui::TestAXPlatformTreeManagerDelegate {
  public:
   bool AccessibilityViewHasFocus() override { return true; }
+};
+
+class RecordingActionDelegate : public ui::TestAXPlatformTreeManagerDelegate {
+ public:
+  void AccessibilityPerformAction(const ui::AXActionData& data) override {
+    actions_.push_back(data);
+  }
+
+  const std::vector<ui::AXActionData>& actions() const { return actions_; }
+  void clear_actions() { actions_.clear(); }
+
+ private:
+  std::vector<ui::AXActionData> actions_;
 };
 
 // Helper class for building test AXNodeData.
@@ -202,6 +218,14 @@ class MockWebContentsAccessibilityBase : public WebContentsAccessibilityBase {
   MockWebContentsAccessibilityBase() {}
   explicit MockWebContentsAccessibilityBase(int64_t ax_tree_update_ptr)
       : WebContentsAccessibilityBase(ax_tree_update_ptr) {}
+  MockWebContentsAccessibilityBase(
+      const ui::AXTreeUpdate& update,
+      ui::AXPlatformTreeManagerDelegate* delegate) {
+    snapshot_root_manager_ =
+        std::make_unique<BrowserAccessibilityManagerAndroid>(
+            update, GetWeakPtr(), *this, delegate);
+    snapshot_root_manager_->BuildAXTreeHitTestCache();
+  }
 
   MOCK_METHOD(void,
               HandleWindowContentChange,
@@ -226,6 +250,10 @@ class MockWebContentsAccessibilityBase : public WebContentsAccessibilityBase {
   BrowserAccessibilityAndroid* GetAXFromUniqueIDForTesting(
       int32_t unique_id) const {
     return GetAXFromUniqueID(unique_id);
+  }
+
+  void CallBaseHandleNavigate(int32_t root_id) {
+    WebContentsAccessibilityBase::HandleNavigate(root_id);
   }
 };
 
@@ -4952,6 +4980,91 @@ TEST_F(BrowserAccessibilityAndroidTest,
       features::kAccessibilityMapToNewDocumentStructureClassNames,
       features::kAccessibilityDeprecateDocumentStructureRoleDescriptions,
       ui::kAXTermClassname, u"term");
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       TestHideTooltipFallbackAndLifecycleResets) {
+  ui::AXNodeData button1;
+  button1.id = 2;
+  button1.role = ax::mojom::Role::kButton;
+
+  ui::AXNodeData button2;
+  button2.id = 3;
+  button2.role = ax::mojom::Role::kButton;
+
+  ui::AXNodeData button3;
+  button3.id = 4;
+  button3.role = ax::mojom::Role::kButton;
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {button1.id, button2.id, button3.id};
+
+  RecordingActionDelegate delegate;
+  MockWebContentsAccessibilityBase wcax(
+      MakeAXTreeUpdateForTesting(root, button1, button2, button3), &delegate);
+
+  int32_t root_uid = wcax.GetRootId(nullptr);
+  BrowserAccessibilityAndroid* root_node =
+      wcax.GetAXFromUniqueIDForTesting(root_uid);
+  ASSERT_NE(nullptr, root_node);
+  auto get_uid = [&](ui::AXNodeID id) {
+    auto* node = static_cast<BrowserAccessibilityAndroid*>(
+        root_node->manager()->GetFromID(id));
+    EXPECT_NE(nullptr, node);
+    return node ? node->GetUniqueId() : ui::kAXAndroidInvalidViewId;
+  };
+  const int32_t button1_uid = get_uid(button1.id);
+  const int32_t button2_uid = get_uid(button2.id);
+  const int32_t button3_uid = get_uid(button3.id);
+
+  // Invalid and untracked IDs return false without dispatching actions.
+  EXPECT_FALSE(wcax.HideTooltip(nullptr, ui::kAXAndroidInvalidViewId));
+  EXPECT_FALSE(wcax.HideTooltip(nullptr, 999999));
+  EXPECT_TRUE(delegate.actions().empty());
+
+  auto remove_child = [&](std::vector<ui::AXNodeID> remaining_ids) {
+    ui::AXNodeData updated_root = root;
+    updated_root.child_ids = std::move(remaining_ids);
+    ui::AXUpdatesAndEvents updates;
+    updates.updates.resize(1);
+    updates.updates[0].nodes = {updated_root};
+    return root_node->manager()->OnAccessibilityEvents(updates);
+  };
+
+  // Show tooltip on `button1`, remove `button1`, and confirm `HideTooltip()`
+  // falls back to the root node once and clears tracked state.
+  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button1_uid));
+  delegate.clear_actions();
+  ASSERT_TRUE(remove_child({button2.id, button3.id}));
+  ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button1_uid));
+  EXPECT_TRUE(wcax.HideTooltip(nullptr, button1_uid));
+  ASSERT_EQ(1u, delegate.actions().size());
+  EXPECT_EQ(ax::mojom::Action::kHideTooltip, delegate.actions()[0].action);
+  EXPECT_EQ(root.id, delegate.actions()[0].target_node_id);
+
+  delegate.clear_actions();
+  EXPECT_FALSE(wcax.HideTooltip(nullptr, button1_uid));
+  EXPECT_TRUE(delegate.actions().empty());
+
+  // `HandleNavigate()` clears tracked tooltip state.
+  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button2_uid));
+  wcax.CallBaseHandleNavigate(root_uid);
+  delegate.clear_actions();
+  ASSERT_TRUE(remove_child({button3.id}));
+  ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button2_uid));
+  EXPECT_FALSE(wcax.HideTooltip(nullptr, button2_uid));
+  EXPECT_TRUE(delegate.actions().empty());
+
+  // `UpdateBrowserAccessibilityManager()` clears tracked tooltip state.
+  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button3_uid));
+  wcax.UpdateBrowserAccessibilityManager();
+  delegate.clear_actions();
+  ASSERT_TRUE(remove_child({}));
+  ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button3_uid));
+  EXPECT_FALSE(wcax.HideTooltip(nullptr, button3_uid));
+  EXPECT_TRUE(delegate.actions().empty());
 }
 
 }  // namespace content

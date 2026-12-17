@@ -1710,7 +1710,20 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         // that are not (any longer) in the tree.
         if (!isAccessibilityEnabled()
                 || shouldPreventNativeEngineUse()
-                || !WebContentsAccessibilityImplJni.get().isNodeValid(mNativeObj, virtualViewId)) {
+                || virtualViewId == View.NO_ID) {
+            return false;
+        }
+
+        // Handle hiding tooltips before `isNodeValid()` so an active tooltip can still be hidden
+        // when the node is ignored or removed from the tree.
+        if (action == ACTION_HIDE_TOOLTIP.getId()) {
+            boolean handled =
+                    WebContentsAccessibilityImplJni.get().hideTooltip(mNativeObj, virtualViewId);
+            if (handled && mTracker != null) mTracker.addAction(action, arguments);
+            return handled;
+        }
+
+        if (!WebContentsAccessibilityImplJni.get().isNodeValid(mNativeObj, virtualViewId)) {
             return false;
         }
 
@@ -1966,8 +1979,6 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                             /* endOffsetType= */ endOffsetType);
         } else if (action == ACTION_SHOW_TOOLTIP.getId()) {
             return WebContentsAccessibilityImplJni.get().showTooltip(mNativeObj, virtualViewId);
-        } else if (action == ACTION_HIDE_TOOLTIP.getId()) {
-            return WebContentsAccessibilityImplJni.get().hideTooltip(mNativeObj, virtualViewId);
         } else {
             // This should never be hit, so do the equivalent of NOTREACHED;
             assert false : "AccessibilityNodeProvider called performAction with unexpected action.";

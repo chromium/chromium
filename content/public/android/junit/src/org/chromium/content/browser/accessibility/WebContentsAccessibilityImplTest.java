@@ -4,11 +4,16 @@
 
 package org.chromium.content.browser.accessibility;
 
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_HIDE_TOOLTIP;
+
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,6 +59,7 @@ public class WebContentsAccessibilityImplTest {
 
     @Mock private AccessibilityDelegate mDelegate;
     @Mock private AutofillManager mAutofillManager;
+    @Mock private WebContentsAccessibilityImpl.Natives mNatives;
 
     private Context mInitialContext;
     private WebContentsAccessibilityImpl mWebContentsAccessibility;
@@ -158,6 +164,41 @@ public class WebContentsAccessibilityImplTest {
             verify(mAutofillManager, times(3)).hasEnabledAutofillServices();
         } finally {
             activityController.pause().stop().destroy();
+        }
+    }
+
+    @Test
+    public void testPerformAction_hideTooltipBypassesNodeValidityAndTracksOnlyWhenHandled() {
+        WebContentsAccessibilityImplJni.setInstanceForTesting(mNatives);
+        when(mNatives.isAXModeChangeAllowed(1L)).thenReturn(true);
+        WebContentsAccessibilityImpl wcax =
+                new WebContentsAccessibilityImpl(mDelegate) {
+                    @Override
+                    public boolean isAccessibilityEnabled() {
+                        return true;
+                    }
+                };
+        wcax.mNativeObj = 1L;
+        AccessibilityActionAndEventTracker tracker = mock(AccessibilityActionAndEventTracker.class);
+        wcax.setAccessibilityTrackerForTesting(tracker);
+        try {
+            assertFalse(wcax.performAction(View.NO_ID, ACTION_HIDE_TOOLTIP.getId(), null));
+            verify(mNatives, never()).hideTooltip(anyLong(), anyInt());
+            verify(tracker, never()).addAction(ACTION_HIDE_TOOLTIP.getId(), null);
+
+            when(mNatives.hideTooltip(1L, 42)).thenReturn(false);
+            assertFalse(wcax.performAction(42, ACTION_HIDE_TOOLTIP.getId(), null));
+            verify(tracker, never()).addAction(ACTION_HIDE_TOOLTIP.getId(), null);
+
+            when(mNatives.hideTooltip(1L, 42)).thenReturn(true);
+            assertTrue(wcax.performAction(42, ACTION_HIDE_TOOLTIP.getId(), null));
+            verify(tracker, times(1)).addAction(ACTION_HIDE_TOOLTIP.getId(), null);
+            verify(mNatives, never()).isNodeValid(anyLong(), anyInt());
+        } finally {
+            // Clear the fake native pointer so `deleteEarly()` does not hit
+            // `assert mNativeObj == 0` when using a mocked `Natives` instance.
+            wcax.mNativeObj = 0;
+            wcax.destroy();
         }
     }
 }

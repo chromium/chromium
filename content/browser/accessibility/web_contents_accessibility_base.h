@@ -676,7 +676,9 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   std::vector<std::unique_ptr<ScopedAccessibilityMode>>
       inner_scoped_accessibility_modes_;
 
-  int32_t tooltip_showing_node_id_ = 0;
+  // Tracks the unique ID of the node currently showing a tooltip so the
+  // tooltip can still be hidden if the node becomes ignored or deleted.
+  int32_t tooltip_showing_unique_id_ = ui::kAXAndroidInvalidViewId;
 
   int32_t active_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
   int32_t last_opened_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
