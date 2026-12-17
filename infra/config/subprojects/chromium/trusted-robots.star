@@ -33,6 +33,7 @@ luci.bucket(
             roles = "role/scheduler.owner",
             groups = [
                 "mdb/chrome-troopers",
+                "mdb/chops-security-oncallers",
             ],
         ),
         luci.binding(
@@ -61,4 +62,5 @@ ci.defaults.set(
     health_spec = health_spec.default(),
 )
 
+exec("./trusted-robots/crowbar.star")
 exec("./trusted-robots/toolchains.star")
