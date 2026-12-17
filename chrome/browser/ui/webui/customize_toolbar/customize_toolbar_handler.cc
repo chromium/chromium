@@ -252,10 +252,8 @@ side_panel::customize_chrome::mojom::AgentLeftClickAction ToMojoLeftClickAction(
       return MojoAction::kOpenFlyout;
     case agents::prefs::LeftClickAction::kNewFullScreenChat:
       return MojoAction::kNewFullScreenChat;
-    case agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft:
-      return MojoAction::kChatAboutCurrentTabLeft;
-    case agents::prefs::LeftClickAction::kChatAboutCurrentTabRight:
-      return MojoAction::kChatAboutCurrentTabRight;
+    case agents::prefs::LeftClickAction::kChatAboutCurrentTab:
+      return MojoAction::kChatAboutCurrentTab;
   }
   NOTREACHED();
 }
@@ -268,10 +266,29 @@ agents::prefs::LeftClickAction FromMojoLeftClickAction(
       return agents::prefs::LeftClickAction::kOpenFlyout;
     case MojoAction::kNewFullScreenChat:
       return agents::prefs::LeftClickAction::kNewFullScreenChat;
-    case MojoAction::kChatAboutCurrentTabLeft:
-      return agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft;
-    case MojoAction::kChatAboutCurrentTabRight:
-      return agents::prefs::LeftClickAction::kChatAboutCurrentTabRight;
+    case MojoAction::kChatAboutCurrentTab:
+      return agents::prefs::LeftClickAction::kChatAboutCurrentTab;
+  }
+  NOTREACHED();
+}
+
+side_panel::customize_chrome::mojom::AgentSidePanelPosition
+ToMojoSidePanelPosition(bool right_aligned) {
+  using MojoSidePanelPosition =
+      side_panel::customize_chrome::mojom::AgentSidePanelPosition;
+  return right_aligned ? MojoSidePanelPosition::kRight
+                       : MojoSidePanelPosition::kLeft;
+}
+
+bool FromMojoSidePanelPosition(
+    side_panel::customize_chrome::mojom::AgentSidePanelPosition position) {
+  using MojoSidePanelPosition =
+      side_panel::customize_chrome::mojom::AgentSidePanelPosition;
+  switch (position) {
+    case MojoSidePanelPosition::kLeft:
+      return false;
+    case MojoSidePanelPosition::kRight:
+      return true;
   }
   NOTREACHED();
 }
@@ -342,6 +359,8 @@ CustomizeToolbarHandler::CustomizeToolbarHandler(
     pref_change_registrar_.Add(agents::prefs::kAgentsEntryPointPosition,
                                on_agent_settings_changed);
     pref_change_registrar_.Add(agents::prefs::kAgentsLeftClickAction,
+                               on_agent_settings_changed);
+    pref_change_registrar_.Add(agents::prefs::kAgentsSidePanelRightAligned,
                                on_agent_settings_changed);
     pref_change_registrar_.Add(agents::prefs::kAgentsHoverBehavior,
                                on_agent_settings_changed);
@@ -624,6 +643,7 @@ void CustomizeToolbarHandler::ResetAgentSettingsToDefault() {
         &agent_settings_changed_while_suppressed_, &settings_changed);
     prefs()->ClearPref(agents::prefs::kAgentsEntryPointPosition);
     prefs()->ClearPref(agents::prefs::kAgentsLeftClickAction);
+    prefs()->ClearPref(agents::prefs::kAgentsSidePanelRightAligned);
     prefs()->ClearPref(agents::prefs::kAgentsHoverBehavior);
     prefs()->ClearPref(agents::prefs::kAgentsHoverDelayMs);
   }
@@ -652,6 +672,17 @@ void CustomizeToolbarHandler::SetAgentLeftClickAction(
   }
   prefs()->SetInteger(agents::prefs::kAgentsLeftClickAction,
                       static_cast<int>(FromMojoLeftClickAction(action)));
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
+}
+
+void CustomizeToolbarHandler::SetAgentSidePanelPosition(
+    side_panel::customize_chrome::mojom::AgentSidePanelPosition position) {
+  if (!IsAgentsEnabled()) {
+    receiver_.ReportBadMessage("Agents are not enabled for this profile.");
+    return;
+  }
+  prefs()->SetBoolean(agents::prefs::kAgentsSidePanelRightAligned,
+                      FromMojoSidePanelPosition(position));
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
@@ -721,6 +752,8 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
              agents::prefs::kDefaultEntryPointPosition ||
          agents::prefs::GetLeftClickAction(pref_service) !=
              agents::prefs::kDefaultLeftClickAction ||
+         agents::prefs::IsSidePanelRightAligned(pref_service) !=
+             agents::prefs::GetDefaultSidePanelRightAligned() ||
          agents::prefs::GetHoverBehavior(pref_service) !=
              agents::prefs::kDefaultHoverBehavior ||
          agents::prefs::GetHoverDelay(pref_service) !=
@@ -734,6 +767,8 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
       ToMojoEntryPointPosition(
           agents::prefs::GetEntryPointPosition(pref_service)),
       ToMojoLeftClickAction(agents::prefs::GetLeftClickAction(pref_service)),
+      ToMojoSidePanelPosition(
+          agents::prefs::IsSidePanelRightAligned(pref_service)),
       ToMojoHoverBehavior(agents::prefs::GetHoverBehavior(pref_service)),
       agents::prefs::GetHoverDelay(pref_service));
 }

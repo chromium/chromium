@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/i18n/rtl.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 
@@ -20,6 +21,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kAgentsHoverBehavior,
                                 static_cast<int>(kDefaultHoverBehavior));
   registry->RegisterIntegerPref(kAgentsHoverDelayMs, kDefaultHoverDelayMs);
+  registry->RegisterBooleanPref(kAgentsSidePanelRightAligned,
+                                GetDefaultSidePanelRightAligned());
 }
 
 EntryPointPosition GetEntryPointPosition(const PrefService* prefs) {
@@ -62,6 +65,17 @@ base::TimeDelta GetHoverDelay(const PrefService* prefs) {
   const int delay_ms =
       std::clamp(prefs->GetInteger(kAgentsHoverDelayMs), 0, kMaxHoverDelayMs);
   return base::Milliseconds(delay_ms);
+}
+
+bool GetDefaultSidePanelRightAligned() {
+  return base::i18n::IsRTL();
+}
+
+bool IsSidePanelRightAligned(const PrefService* prefs) {
+  if (!prefs || !prefs->HasPrefPath(kAgentsSidePanelRightAligned)) {
+    return GetDefaultSidePanelRightAligned();
+  }
+  return prefs->GetBoolean(kAgentsSidePanelRightAligned);
 }
 
 }  // namespace agents::prefs

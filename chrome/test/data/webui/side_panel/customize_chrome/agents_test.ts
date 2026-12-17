@@ -5,7 +5,7 @@
 import 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
 
 import type {AgentsElement} from 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {AgentSettings, CustomizeToolbarClientRemote, CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import type {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
@@ -26,6 +26,7 @@ suite('CustomizeAgentsTest', () => {
       agentSettings: AgentSettings = {
         entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
         leftClickAction: AgentLeftClickAction.kOpenFlyout,
+        sidePanelPosition: AgentSidePanelPosition.kLeft,
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 300000n},
       },
@@ -70,6 +71,7 @@ suite('CustomizeAgentsTest', () => {
         {
           entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
           leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
+          sidePanelPosition: AgentSidePanelPosition.kRight,
           hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
           hoverDelay: {microseconds: 600000n},
         },
@@ -81,6 +83,9 @@ suite('CustomizeAgentsTest', () => {
         agentsCard.querySelector<CrRadioGroupElement>('#agentPositionGroup')!;
     const leftClickGroup =
         agentsCard.querySelector<CrRadioGroupElement>('#agentLeftClickGroup')!;
+    const sidePanelPositionGroup =
+        agentsCard.querySelector<CrRadioGroupElement>(
+            '#agentSidePanelPositionGroup')!;
     const hoverGroup =
         agentsCard.querySelector<CrRadioGroupElement>('#agentHoverGroup')!;
     const delayRow =
@@ -95,6 +100,7 @@ suite('CustomizeAgentsTest', () => {
 
     assertEquals('left-of-omnibox', positionGroup.selected);
     assertEquals('new-full-screen-chat', leftClickGroup.selected);
+    assertEquals('right', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-not-persistent', hoverGroup.selected);
     assertFalse(delayRow.hidden);
     assertEquals(6, delaySlider.value);
@@ -120,6 +126,7 @@ suite('CustomizeAgentsTest', () => {
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kTabStrip,
       leftClickAction: AgentLeftClickAction.kNewFullScreenChat,
+      sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 600000n},
     });
@@ -128,25 +135,25 @@ suite('CustomizeAgentsTest', () => {
     assertEquals(2, handler.getCallCount('getIsAgentsCustomized'));
     assertFalse(resetButton.disabled);
 
-    // Select Chat about current tab (left & right side panel) left-click
-    // actions.
+    // Select Chat about current tab left-click action.
     leftClickGroup
         .querySelector<CrRadioButtonElement>(
-            'cr-radio-button[name="chat-about-current-tab-left"]')!.click();
+            'cr-radio-button[name="chat-about-current-tab"]')!.click();
     await microtasksFinished();
     assertEquals(1, handler.getCallCount('setAgentLeftClickAction'));
     assertEquals(
-        AgentLeftClickAction.kChatAboutCurrentTabLeft,
+        AgentLeftClickAction.kChatAboutCurrentTab,
         handler.getArgs('setAgentLeftClickAction')[0]);
 
-    leftClickGroup
+    // Select Left side panel position.
+    sidePanelPositionGroup
         .querySelector<CrRadioButtonElement>(
-            'cr-radio-button[name="chat-about-current-tab-right"]')!.click();
+            'cr-radio-button[name="left"]')!.click();
     await microtasksFinished();
-    assertEquals(2, handler.getCallCount('setAgentLeftClickAction'));
+    assertEquals(1, handler.getCallCount('setAgentSidePanelPosition'));
     assertEquals(
-        AgentLeftClickAction.kChatAboutCurrentTabRight,
-        handler.getArgs('setAgentLeftClickAction')[1]);
+        AgentSidePanelPosition.kLeft,
+        handler.getArgs('setAgentSidePanelPosition')[0]);
 
     // Adjust slider to 0.7s (tick index 7 -> 700ms).
     delaySlider.value = 7;
@@ -180,6 +187,7 @@ suite('CustomizeAgentsTest', () => {
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 500000n},
     });
@@ -188,6 +196,7 @@ suite('CustomizeAgentsTest', () => {
 
     assertEquals('right-of-omnibox', positionGroup.selected);
     assertEquals('open-flyout', leftClickGroup.selected);
+    assertEquals('left', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-permanent', hoverGroup.selected);
     assertFalse(delayRow.hidden);
     assertEquals(5, delaySlider.value);
@@ -207,7 +216,8 @@ suite('CustomizeAgentsTest', () => {
     // Newer push arrives before the initial getAgentSettings() resolves.
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kTabStrip,
-      leftClickAction: AgentLeftClickAction.kChatAboutCurrentTabRight,
+      leftClickAction: AgentLeftClickAction.kChatAboutCurrentTab,
+      sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 800000n},
     });
@@ -219,6 +229,7 @@ suite('CustomizeAgentsTest', () => {
       settings: {
         entryPointPosition: AgentEntryPointPosition.kLeftOfOmnibox,
         leftClickAction: AgentLeftClickAction.kOpenFlyout,
+        sidePanelPosition: AgentSidePanelPosition.kLeft,
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 200000n},
       },
@@ -231,9 +242,14 @@ suite('CustomizeAgentsTest', () => {
         agentsCard.querySelector<CrRadioGroupElement>(
                       '#agentPositionGroup')!.selected);
     assertEquals(
-        'chat-about-current-tab-right',
+        'chat-about-current-tab',
         agentsCard.querySelector<CrRadioGroupElement>(
                       '#agentLeftClickGroup')!.selected);
+    assertEquals(
+        'right',
+        agentsCard
+            .querySelector<CrRadioGroupElement>(
+                '#agentSidePanelPositionGroup')!.selected);
     assertEquals(
         'open-flyout-permanent',
         agentsCard.querySelector<CrRadioGroupElement>(
@@ -248,6 +264,7 @@ suite('CustomizeAgentsTest', () => {
     createAgentsElement({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 400000n},
     });
@@ -266,6 +283,7 @@ suite('CustomizeAgentsTest', () => {
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 900000n},
     });
@@ -286,6 +304,7 @@ suite('CustomizeAgentsTest', () => {
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 100000n},
     });
@@ -305,6 +324,7 @@ suite('CustomizeAgentsTest', () => {
     customizeToolbarCallbackRouterRemote.setAgentSettings({
       entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
       leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,
       hoverDelay: {microseconds: 300000n},
     });

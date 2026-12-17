@@ -16,7 +16,7 @@ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {AgentSettings, BrowserProxy} from '../customize_toolbar.mojom-webui.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
 
 import {getCss} from './agents.css.js';
 import {getHtml} from './agents.html.js';
@@ -46,19 +46,26 @@ const POSITION_ENUM_TO_NAME: Record<AgentEntryPointPosition, string> = {
 const LEFT_CLICK_NAME_TO_ENUM: Record<string, AgentLeftClickAction> = {
   'open-flyout': AgentLeftClickAction.kOpenFlyout,
   'new-full-screen-chat': AgentLeftClickAction.kNewFullScreenChat,
-  'chat-about-current-tab-left': AgentLeftClickAction.kChatAboutCurrentTabLeft,
-  'chat-about-current-tab-right':
-      AgentLeftClickAction.kChatAboutCurrentTabRight,
+  'chat-about-current-tab': AgentLeftClickAction.kChatAboutCurrentTab,
 };
 
 const LEFT_CLICK_ENUM_TO_NAME: Record<AgentLeftClickAction, string> = {
   [AgentLeftClickAction.kOpenFlyout]: 'open-flyout',
   [AgentLeftClickAction.kNewFullScreenChat]: 'new-full-screen-chat',
-  [AgentLeftClickAction.kChatAboutCurrentTabLeft]:
-      'chat-about-current-tab-left',
-  [AgentLeftClickAction.kChatAboutCurrentTabRight]:
-      'chat-about-current-tab-right',
+  [AgentLeftClickAction.kChatAboutCurrentTab]: 'chat-about-current-tab',
 };
+
+const SIDE_PANEL_POSITION_NAME_TO_ENUM:
+    Record<string, AgentSidePanelPosition> = {
+      'left': AgentSidePanelPosition.kLeft,
+      'right': AgentSidePanelPosition.kRight,
+    };
+
+const SIDE_PANEL_POSITION_ENUM_TO_NAME:
+    Record<AgentSidePanelPosition, string> = {
+      [AgentSidePanelPosition.kLeft]: 'left',
+      [AgentSidePanelPosition.kRight]: 'right',
+    };
 
 const HOVER_NAME_TO_ENUM: Record<string, AgentHoverBehavior> = {
   'off': AgentHoverBehavior.kOff,
@@ -97,6 +104,7 @@ export class AgentsElement extends AgentsElementBase {
       resetToDefaultDisabled_: {type: Boolean},
       agentEntryPointPosition_: {type: Number},
       agentLeftClickAction_: {type: Number},
+      agentSidePanelPosition_: {type: Number},
       agentHoverBehavior_: {type: Number},
       agentHoverDelayMs_: {type: Number},
     };
@@ -113,6 +121,8 @@ export class AgentsElement extends AgentsElementBase {
       AgentEntryPointPosition.kRightOfOmnibox;
   private accessor agentLeftClickAction_: AgentLeftClickAction =
       AgentLeftClickAction.kOpenFlyout;
+  private accessor agentSidePanelPosition_: AgentSidePanelPosition =
+      AgentSidePanelPosition.kLeft;
   private accessor agentHoverBehavior_: AgentHoverBehavior =
       AgentHoverBehavior.kOff;
   private accessor agentHoverDelayMs_: number = 300;
@@ -166,6 +176,10 @@ export class AgentsElement extends AgentsElementBase {
     return LEFT_CLICK_ENUM_TO_NAME[this.agentLeftClickAction_];
   }
 
+  protected getAgentSidePanelPositionName_(): string {
+    return SIDE_PANEL_POSITION_ENUM_TO_NAME[this.agentSidePanelPosition_];
+  }
+
   protected getAgentHoverBehaviorName_(): string {
     return HOVER_ENUM_TO_NAME[this.agentHoverBehavior_];
   }
@@ -200,6 +214,16 @@ export class AgentsElement extends AgentsElementBase {
     }
     this.agentLeftClickAction_ = action;
     this.apiProxy_.handler.setAgentLeftClickAction(action);
+  }
+
+  protected onAgentSidePanelPositionSelectedChanged_(
+      e: CustomEvent<{value: string}>) {
+    const position = SIDE_PANEL_POSITION_NAME_TO_ENUM[e.detail.value];
+    if (position === undefined || position === this.agentSidePanelPosition_) {
+      return;
+    }
+    this.agentSidePanelPosition_ = position;
+    this.apiProxy_.handler.setAgentSidePanelPosition(position);
   }
 
   protected onAgentHoverBehaviorSelectedChanged_(
@@ -243,6 +267,7 @@ export class AgentsElement extends AgentsElementBase {
   private applyAgentSettings_(settings: AgentSettings) {
     this.agentEntryPointPosition_ = settings.entryPointPosition;
     this.agentLeftClickAction_ = settings.leftClickAction;
+    this.agentSidePanelPosition_ = settings.sidePanelPosition;
     this.agentHoverBehavior_ = settings.hoverBehavior;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(

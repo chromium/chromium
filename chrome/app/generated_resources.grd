@@ -8029,11 +8029,17 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_NEW_CHAT" desc="Radio option for left-clicking an agent button to start a new full-screen chat." translateable="false">
         Start new full screen chat
       </message>
-      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_LEFT" desc="Radio option for left-clicking an agent button to start a chat about the current tab in the left side panel." translateable="false">
-        Chat about current tab (side panel, left)
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB" desc="Radio option for left-clicking an agent button to start a chat about the current tab in the side panel." translateable="false">
+        Chat about current tab
       </message>
-      <message name="IDS_NTP_CUSTOMIZE_AGENTS_LEFT_CLICK_CHAT_ABOUT_TAB_RIGHT" desc="Radio option for left-clicking an agent button to start a chat about the current tab in the right side panel." translateable="false">
-        Chat about current tab (side panel, right)
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_SIDE_PANEL_POSITION_LABEL" desc="Label for choosing which side of the browser window agent side panels open on." translateable="false">
+        Side panel position
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_SIDE_PANEL_LEFT" desc="Radio option to open agent side panels on the left side of the browser window." translateable="false">
+        Left
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_SIDE_PANEL_RIGHT" desc="Radio option to open agent side panels on the right side of the browser window." translateable="false">
+        Right
       </message>
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_LABEL" desc="Label for choosing what hovering over an agent button does." translateable="false">
         Hover behavior

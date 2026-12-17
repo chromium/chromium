@@ -56,11 +56,23 @@ export function getHtml(this: AgentsElement) {
       <cr-radio-button name="new-full-screen-chat"
           label="$i18n{agentsLeftClickNewChat}">
       </cr-radio-button>
-      <cr-radio-button name="chat-about-current-tab-left"
-          label="$i18n{agentsLeftClickChatAboutTabLeft}">
+      <cr-radio-button name="chat-about-current-tab"
+          label="$i18n{agentsLeftClickChatAboutTab}">
       </cr-radio-button>
-      <cr-radio-button name="chat-about-current-tab-right"
-          label="$i18n{agentsLeftClickChatAboutTabRight}">
+    </cr-radio-group>
+  </div>
+  <hr class="sp-hr">
+  <div class="agents-group">
+    <div class="agents-group-label" id="agentsSidePanelPositionLabel">
+      $i18n{agentsSidePanelPositionLabel}
+    </div>
+    <cr-radio-group id="agentSidePanelPositionGroup"
+        aria-labelledby="agentsSidePanelPositionLabel"
+        .selected="${this.getAgentSidePanelPositionName_()}"
+        @selected-changed="${this.onAgentSidePanelPositionSelectedChanged_}">
+      <cr-radio-button name="left" label="$i18n{agentsSidePanelLeft}">
+      </cr-radio-button>
+      <cr-radio-button name="right" label="$i18n{agentsSidePanelRight}">
       </cr-radio-button>
     </cr-radio-group>
   </div>

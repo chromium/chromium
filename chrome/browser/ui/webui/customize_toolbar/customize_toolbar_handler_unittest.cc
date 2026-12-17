@@ -426,6 +426,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   using MojoPosition =
       side_panel::customize_chrome::mojom::AgentEntryPointPosition;
   using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
+  using MojoSidePanel =
+      side_panel::customize_chrome::mojom::AgentSidePanelPosition;
   using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
@@ -456,6 +458,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     ASSERT_TRUE(settings);
     EXPECT_EQ(MojoPosition::kRightOfOmnibox, settings->entry_point_position);
     EXPECT_EQ(MojoClick::kOpenFlyout, settings->left_click_action);
+    EXPECT_EQ(MojoSidePanel::kLeft, settings->side_panel_position);
     EXPECT_EQ(MojoHover::kOff, settings->hover_behavior);
     EXPECT_EQ(base::Milliseconds(300), settings->hover_delay);
   }
@@ -486,12 +489,19 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
-  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTabLeft);
+  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTab);
   expect_agents_customized(true);
-  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft,
+  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTab,
             agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
+
+  handler().SetAgentSidePanelPosition(MojoSidePanel::kRight);
+  expect_agents_customized(true);
+  EXPECT_TRUE(agents::prefs::IsSidePanelRightAligned(profile()->GetPrefs()));
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+  EXPECT_FALSE(agents::prefs::IsSidePanelRightAligned(profile()->GetPrefs()));
 
   handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
   expect_agents_customized(true);
@@ -517,30 +527,32 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_EQ(base::Milliseconds(500),
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
 
-  // Update all four settings together and verify coalesced
+  // Update all five settings together and verify coalesced
   // ResetAgentSettingsToDefault().
   handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
-  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTabRight);
+  handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTab);
+  handler().SetAgentSidePanelPosition(MojoSidePanel::kRight);
   handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
   handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 500ms -> 1000ms.
   mock_page_.FlushForTesting();
 
   EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
             agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
-  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTabRight,
+  EXPECT_EQ(agents::prefs::LeftClickAction::kChatAboutCurrentTab,
             agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
+  EXPECT_TRUE(agents::prefs::IsSidePanelRightAligned(profile()->GetPrefs()));
   EXPECT_EQ(agents::prefs::HoverBehavior::kOpenFlyoutPermanent,
             agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
   EXPECT_EQ(base::Milliseconds(1000),
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
   ASSERT_TRUE(last_notified);
   EXPECT_EQ(MojoPosition::kTabStrip, last_notified->entry_point_position);
-  EXPECT_EQ(MojoClick::kChatAboutCurrentTabRight,
-            last_notified->left_click_action);
+  EXPECT_EQ(MojoClick::kChatAboutCurrentTab, last_notified->left_click_action);
+  EXPECT_EQ(MojoSidePanel::kRight, last_notified->side_panel_position);
   EXPECT_EQ(MojoHover::kOpenFlyoutPermanent, last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(1000), last_notified->hover_delay);
 
-  // ResetAgentSettingsToDefault() clears all four prefs and coalesces into a
+  // ResetAgentSettingsToDefault() clears all five prefs and coalesces into a
   // single IPC.
   notification_count = 0;
   handler().ResetAgentSettingsToDefault();
@@ -550,6 +562,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             agents::prefs::GetEntryPointPosition(profile()->GetPrefs()));
   EXPECT_EQ(agents::prefs::kDefaultLeftClickAction,
             agents::prefs::GetLeftClickAction(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::GetDefaultSidePanelRightAligned(),
+            agents::prefs::IsSidePanelRightAligned(profile()->GetPrefs()));
   EXPECT_EQ(agents::prefs::kDefaultHoverBehavior,
             agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
   EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
@@ -557,6 +571,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   ASSERT_TRUE(last_notified);
   EXPECT_EQ(MojoPosition::kRightOfOmnibox, last_notified->entry_point_position);
   EXPECT_EQ(MojoClick::kOpenFlyout, last_notified->left_click_action);
+  EXPECT_EQ(MojoSidePanel::kLeft, last_notified->side_panel_position);
   EXPECT_EQ(MojoHover::kOff, last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
             last_notified->hover_delay);
@@ -588,6 +603,8 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
   using MojoPosition =
       side_panel::customize_chrome::mojom::AgentEntryPointPosition;
   using MojoClick = side_panel::customize_chrome::mojom::AgentLeftClickAction;
+  using MojoSidePanel =
+      side_panel::customize_chrome::mojom::AgentSidePanelPosition;
   using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
@@ -640,6 +657,9 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
     h->SetAgentLeftClickAction(MojoClick::kNewFullScreenChat);
+  }));
+  expect_bad_message(base::BindOnce([](MojoHandler* h) {
+    h->SetAgentSidePanelPosition(MojoSidePanel::kRight);
   }));
   expect_bad_message(base::BindOnce([](MojoHandler* h) {
     h->SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);

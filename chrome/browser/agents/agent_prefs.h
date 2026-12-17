@@ -27,9 +27,8 @@ enum class EntryPointPosition {
 enum class LeftClickAction {
   kOpenFlyout = 0,
   kNewFullScreenChat = 1,
-  kChatAboutCurrentTabLeft = 2,
-  kChatAboutCurrentTabRight = 3,
-  kMaxValue = kChatAboutCurrentTabRight,
+  kChatAboutCurrentTab = 2,
+  kMaxValue = kChatAboutCurrentTab,
 };
 
 // Persisted as an integer in `kAgentsHoverBehavior`. Do not renumber.
@@ -59,6 +58,12 @@ inline constexpr char kAgentsHoverBehavior[] = "agents.hover_behavior";
 // [0, kMaxHoverDelayMs].
 inline constexpr char kAgentsHoverDelayMs[] = "agents.hover_delay_ms";
 
+// Boolean preference controlling whether agent extension side panels align to
+// the physical right edge (true) or physical left edge (false). When unset,
+// defaults to the leading edge (left in LTR, right in RTL).
+inline constexpr char kAgentsSidePanelRightAligned[] =
+    "agents.side_panel_right_aligned";
+
 inline constexpr EntryPointPosition kDefaultEntryPointPosition =
     EntryPointPosition::kRightOfOmnibox;
 inline constexpr LeftClickAction kDefaultLeftClickAction =
@@ -75,6 +80,15 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 EntryPointPosition GetEntryPointPosition(const PrefService* prefs);
 LeftClickAction GetLeftClickAction(const PrefService* prefs);
 HoverBehavior GetHoverBehavior(const PrefService* prefs);
+
+// Returns the default right-alignment for agent extension side panels (leading
+// edge: false in LTR, true in RTL).
+bool GetDefaultSidePanelRightAligned();
+
+// Returns whether agent extension side panels should align to the physical
+// right edge, falling back to `GetDefaultSidePanelRightAligned()` when `prefs`
+// is null or the preference is unset.
+bool IsSidePanelRightAligned(const PrefService* prefs);
 
 // Returns the configured hover delay clamped to [0, kMaxHoverDelayMs], or
 // `kDefaultHoverDelayMs` when `prefs` is null.

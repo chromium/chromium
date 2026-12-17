@@ -174,17 +174,7 @@ bool IsSidePanelRightAligned(
             ? registry->enabled_extensions().GetByID(*entry_key->extension_id())
             : nullptr;
     if (extension && extensions::AgentInfo::IsAgent(*extension)) {
-      switch (agents::prefs::GetLeftClickAction(&pref_service)) {
-        case agents::prefs::LeftClickAction::kChatAboutCurrentTabLeft:
-          return false;
-        case agents::prefs::LeftClickAction::kChatAboutCurrentTabRight:
-          return true;
-        case agents::prefs::LeftClickAction::kOpenFlyout:
-        case agents::prefs::LeftClickAction::kNewFullScreenChat:
-          // Default agent extension side panels to the leading edge (left in
-          // LTR, right in RTL).
-          return base::i18n::IsRTL();
-      }
+      return agents::prefs::IsSidePanelRightAligned(&pref_service);
     }
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

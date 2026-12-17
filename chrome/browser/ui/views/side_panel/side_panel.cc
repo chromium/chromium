@@ -312,7 +312,7 @@ SidePanel::SidePanel(BrowserView* browser_view) : browser_view_(browser_view) {
                           base::Unretained(this), std::nullopt));
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   pref_change_registrar_.Add(
-      agents::prefs::kAgentsLeftClickAction,
+      agents::prefs::kAgentsSidePanelRightAligned,
       base::BindRepeating(&SidePanel::UpdateHorizontalAlignment,
                           base::Unretained(this), std::nullopt));
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

@@ -40,10 +40,9 @@ bool IsSidePanelRightAligned(const PrefService& pref_service,
 // Returns whether the side panel for `entry_key` is aligned to the right edge
 // of the browser window. This is the physical side in both LTR and RTL. For
 // regular profiles when `features::kAgents` is enabled, extensions declaring
-// the `"agent"` manifest key honor `agents::prefs::kAgentsLeftClickAction` when
-// set to a side-panel option (`kChatAboutCurrentTabLeft` -> physical left,
-// `kChatAboutCurrentTabRight` -> physical right), and otherwise default to the
-// leading edge (left in LTR, right in RTL).
+// the `"agent"` manifest key honor
+// `agents::prefs::kAgentsSidePanelRightAligned` (defaulting to the leading
+// edge: left in LTR, right in RTL).
 bool IsSidePanelRightAligned(Profile& profile,
                              const std::optional<SidePanelEntryKey>& entry_key);
 #endif  // !BUILDFLAG(IS_ANDROID)

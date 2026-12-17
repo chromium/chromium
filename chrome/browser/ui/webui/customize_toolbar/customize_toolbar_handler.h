@@ -56,6 +56,9 @@ class CustomizeToolbarHandler
   void SetAgentLeftClickAction(
       side_panel::customize_chrome::mojom::AgentLeftClickAction action)
       override;
+  void SetAgentSidePanelPosition(
+      side_panel::customize_chrome::mojom::AgentSidePanelPosition position)
+      override;
   void SetAgentHoverBehavior(
       side_panel::customize_chrome::mojom::AgentHoverBehavior behavior)
       override;

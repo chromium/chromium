@@ -81,8 +81,13 @@ enum AgentEntryPointPosition {
 enum AgentLeftClickAction {
   kOpenFlyout,
   kNewFullScreenChat,
-  kChatAboutCurrentTabLeft,
-  kChatAboutCurrentTabRight,
+  kChatAboutCurrentTab,
+};
+
+// Which side of the browser window agent extension side panels open on.
+enum AgentSidePanelPosition {
+  kLeft,
+  kRight,
 };
 
 // Behavior when hovering over an agent entry-point button.
@@ -96,6 +101,7 @@ enum AgentHoverBehavior {
 struct AgentSettings {
   AgentEntryPointPosition entry_point_position;
   AgentLeftClickAction left_click_action;
+  AgentSidePanelPosition side_panel_position;
   AgentHoverBehavior hover_behavior;
   // Hover delay duration, clamped to [0ms, 1000ms].
   mojo_base.mojom.TimeDelta hover_delay;
@@ -149,6 +155,11 @@ interface CustomizeToolbarHandler {
   // called when Agents are enabled for the profile; reports a bad message
   // otherwise.
   SetAgentLeftClickAction(AgentLeftClickAction action);
+
+  // Updates which side of the browser window agent extension side panels open
+  // on. Must only be called when Agents are enabled for the profile; reports a
+  // bad message otherwise.
+  SetAgentSidePanelPosition(AgentSidePanelPosition position);
 
   // Updates what hovering over an agent entry-point button does. Must only be
   // called when Agents are enabled for the profile; reports a bad message
