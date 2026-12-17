@@ -64,97 +64,102 @@ Examples:
 """
 
   parser = argparse.ArgumentParser(
-      formatter_class=argparse.RawTextHelpFormatter, description=description)
+    formatter_class=argparse.RawTextHelpFormatter, description=description
+  )
 
   desktop_archives = sorted(
-      set(arch for build in bisect_builds.PATH_CONTEXT
-          for arch in bisect_builds.PATH_CONTEXT[build]
-          if not arch.startswith(('android', 'ios'))))
+    set(
+      arch
+      for build in bisect_builds.PATH_CONTEXT
+      for arch in bisect_builds.PATH_CONTEXT[build]
+      if not arch.startswith(('android', 'ios'))
+    )
+  )
   parser.add_argument(
-      '-a',
-      '--archive',
-      choices=desktop_archives,
-      metavar='ARCHIVE',
-      help='The buildbot platform to run {%s}.' % ','.join(desktop_archives),
+    '-a',
+    '--archive',
+    choices=desktop_archives,
+    metavar='ARCHIVE',
+    help='The buildbot platform to run {%s}.' % ','.join(desktop_archives),
   )
 
   build_type_group = parser.add_mutually_exclusive_group()
   build_type_group.add_argument(
-      '-s',
-      dest='build_type',
-      action='store_const',
-      const='snapshot',
-      default='snapshot',
-      help='Run Chromium snapshot archive (default).',
+    '-s',
+    dest='build_type',
+    action='store_const',
+    const='snapshot',
+    default='snapshot',
+    help='Run Chromium snapshot archive (default).',
   )
   build_type_group.add_argument(
-      '-r',
-      dest='build_type',
-      action='store_const',
-      const='release',
-      help='Run release Chrome build (internal only).',
+    '-r',
+    dest='build_type',
+    action='store_const',
+    const='release',
+    help='Run release Chrome build (internal only).',
   )
   build_type_group.add_argument(
-      '-o',
-      dest='build_type',
-      action='store_const',
-      const='official',
-      help='Run continuous perf official Chrome build (internal only).',
+    '-o',
+    dest='build_type',
+    action='store_const',
+    const='official',
+    help='Run continuous perf official Chrome build (internal only).',
   )
   build_type_group.add_argument(
-      '-cft',
-      '--cft',
-      dest='build_type',
-      action='store_const',
-      const='cft',
-      help='Run Chrome for Testing (publicly accessible) archive.',
+    '-cft',
+    '--cft',
+    dest='build_type',
+    action='store_const',
+    const='cft',
+    help='Run Chrome for Testing (publicly accessible) archive.',
   )
   build_type_group.add_argument(
-      '--asan',
-      dest='build_type',
-      action='store_const',
-      const='asan',
-      help='Run ASAN build.',
+    '--asan',
+    dest='build_type',
+    action='store_const',
+    const='asan',
+    help='Run ASAN build.',
   )
 
   parser.add_argument(
-      '--version',
-      '--revision',
-      dest='version',
-      type=str,
-      metavar='VERSION',
-      help='The version, commit position, or milestone to run.',
+    '--version',
+    '--revision',
+    dest='version',
+    type=str,
+    metavar='VERSION',
+    help='The version, commit position, or milestone to run.',
   )
   parser.add_argument(
-      '-p',
-      '--profile',
-      '--user-data-dir',
-      type=str,
-      default='%t/profile',
-      help='Profile to use. Defaults to a new, clean profile.',
+    '-p',
+    '--profile',
+    '--user-data-dir',
+    type=str,
+    default='%t/profile',
+    help='Profile to use. Defaults to a new, clean profile.',
   )
   parser.add_argument(
-      '-c',
-      '--command',
-      type=str,
-      default=r'%p %a',
-      help='Command to execute. %%p and %%a refer to Chrome executable and '
-      'specified extra arguments respectively. Use %%t for tempdir where '
-      'Chrome extracted. Defaults to "%%p %%a". Note that any extra paths specified '
-      'should be absolute.',
+    '-c',
+    '--command',
+    type=str,
+    default=r'%p %a',
+    help='Command to execute. %%p and %%a refer to Chrome executable and '
+    'specified extra arguments respectively. Use %%t for tempdir where '
+    'Chrome extracted. Defaults to "%%p %%a". Note that any extra paths '
+    'specified should be absolute.',
   )
   parser.add_argument(
-      '-v',
-      '--verbose',
-      action='store_true',
-      help='Log more verbose information.',
+    '-v',
+    '--verbose',
+    action='store_true',
+    help='Log more verbose information.',
   )
   parser.add_argument(
-      'args',
-      nargs='*',
-      metavar='args',
-      help='Target version/revision (if not specified with --version) followed '
-      'by additional options passed to the process.',
+    'args',
+    nargs='*',
+    metavar='args',
+    help='Target version/revision (if not specified with --version) followed '
+    'by additional options passed to the process.',
   )
   return parser
 
@@ -194,22 +199,23 @@ def ParseCommandLine(args=None):
 
   if opts.archive not in bisect_builds.PATH_CONTEXT[opts.build_type]:
     supported_build_types = [
-        "%s(%s)" %
-        (b, bisect_builds.BuildTypeToCommandLineArgument(b, omit_default=False))
-        for b, context in bisect_builds.PATH_CONTEXT.items()
-        if opts.archive in context
+      "%s(%s)"
+      % (b, bisect_builds.BuildTypeToCommandLineArgument(b, omit_default=False))
+      for b, context in bisect_builds.PATH_CONTEXT.items()
+      if opts.archive in context
     ]
     parser.error(
-        f'Running on {opts.build_type} is only supported on these '
-        'platforms (-a/--archive): '
-        f'{{{",".join(bisect_builds.PATH_CONTEXT[opts.build_type].keys())}}}\n'
-        f'To run for {opts.archive}, please choose from '
-        f'{", ".join(supported_build_types)}')
+      f'Running on {opts.build_type} is only supported on these '
+      'platforms (-a/--archive): '
+      f'{{{",".join(bisect_builds.PATH_CONTEXT[opts.build_type].keys())}}}\n'
+      f'To run for {opts.archive}, please choose from '
+      f'{", ".join(supported_build_types)}'
+    )
 
   if opts.build_type == 'release':
     if not bisect_builds.IsVersionNumber(opts.version):
       parser.error(
-          'For release (-r), you must use a Chrome version (e.g. 120.0.6099.109).'
+        'For release (-r), you must use a Chrome version (e.g. 120.0.6099.109).'
       )
 
   return opts
@@ -236,8 +242,10 @@ def main(args=None):
     download = download_job.wait_for()
   except urllib.error.HTTPError as e:
     if e.code == 404:
-      print(f'Revision/version {target_revision} was not found at '
-            f'{download_job.urls}.')
+      print(
+        f'Revision/version {target_revision} was not found at '
+        f'{download_job.urls}.'
+      )
       return 1
     print(f'HTTP error downloading revision {target_revision}: {e}')
     return 1
@@ -249,10 +257,9 @@ def main(args=None):
   with tempfile.TemporaryDirectory(prefix='run_build_tmp') as tempdir:
     if sys.platform == 'win32' and sys.getwindowsversion().build >= 19041:
       icacls_cmd = ['icacls', tempdir, '/grant', '*S-1-15-2-2:(OI)(CI)(RX)']
-      proc = subprocess.Popen(icacls_cmd,
-                              bufsize=0,
-                              stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE)
+      proc = subprocess.Popen(
+        icacls_cmd, bufsize=0, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+      )
       proc.communicate()
 
     if opts.verbose:
@@ -260,7 +267,8 @@ def main(args=None):
 
     try:
       returncode, stdout, stderr = archive_build.run_revision(
-          download, tempdir, opts.args)
+        download, tempdir, opts.args
+      )
       exit_status = returncode
     except SystemExit as e:
       exit_status = e.code if isinstance(e.code, int) else 1
