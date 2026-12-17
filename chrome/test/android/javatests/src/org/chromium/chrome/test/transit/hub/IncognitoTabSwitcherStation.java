@@ -4,16 +4,11 @@
 
 package org.chromium.chrome.test.transit.hub;
 
-import static androidx.test.espresso.matcher.ViewMatchers.isSelected;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.chromium.base.test.transit.Conditions.booleanCondition;
 
-import static org.chromium.base.test.transit.ViewElement.unscopedOption;
-import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
+import android.view.View;
 
-import androidx.recyclerview.widget.RecyclerView;
-
-import org.chromium.base.test.transit.ViewElementMatchesCondition;
-import org.chromium.chrome.R;
+import org.chromium.base.test.transit.ConditionWithResult;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
@@ -21,30 +16,28 @@ import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 /** Incognito tab switcher pane station. */
 public class IncognitoTabSwitcherStation extends TabSwitcherStation {
 
-    public IncognitoTabSwitcherStation(boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(/* isIncognito= */ true, regularTabsExist, incognitoTabsExist);
+    public IncognitoTabSwitcherStation() {
+        super(/* isIncognito= */ true);
 
         if (!mIsStandaloneIncognitoWindow) {
             assert incognitoTabsButtonElement != null;
+            ConditionWithResult<View> incognitoTabsButton = incognitoTabsButtonElement.present();
+            declareEnterCondition(incognitoTabsButton);
             declareEnterCondition(
-                    new ViewElementMatchesCondition(incognitoTabsButtonElement, isSelected()));
+                    booleanCondition(
+                            "Incognito tabs button is selected",
+                            incognitoTabsButton,
+                            View::isSelected));
         }
-
-        recyclerViewElement =
-                declareView(
-                        paneHostElement.descendant(
-                                RecyclerView.class, withId(R.id.tab_list_recycler_view)),
-                        unscopedOption());
     }
 
+    // TODO(crbug.com/428030649): Remove after migrating callers.
     /**
-     * Build an {@link IncognitoTabSwitcherStation} assuming the tab model doesn't change in the
-     * transition.
+     * @deprecated Use {@link #IncognitoTabSwitcherStation()} instead.
      */
+    @Deprecated
     public static IncognitoTabSwitcherStation from(TabModelSelector selector) {
-        return new IncognitoTabSwitcherStation(
-                getTabCountOnUiThread(selector.getModel(false)) > 0,
-                getTabCountOnUiThread(selector.getModel(true)) > 0);
+        return new IncognitoTabSwitcherStation();
     }
 
     @Override

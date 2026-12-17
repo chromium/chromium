@@ -27,8 +27,8 @@ public class TabGroupPaneStation extends HubBaseStation {
     public @Nullable ViewElement<View> newTabGroupButtonElement;
     public ViewElement<View> searchElement;
 
-    public TabGroupPaneStation(boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(/* isIncognito= */ false, regularTabsExist, incognitoTabsExist);
+    public TabGroupPaneStation() {
+        super(/* isIncognito= */ false);
 
         // TODO(crbug.com/413652567): Handle empty state case.
         recyclerViewElement =

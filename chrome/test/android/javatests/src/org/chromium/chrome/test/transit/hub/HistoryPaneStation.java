@@ -26,8 +26,8 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 
 /** The History pane station. */
 public class HistoryPaneStation extends HubBaseStation {
-    public HistoryPaneStation(boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(/* isIncognito= */ false, regularTabsExist, incognitoTabsExist);
+    public HistoryPaneStation() {
+        super(/* isIncognito= */ false);
     }
 
     @Override

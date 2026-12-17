@@ -16,6 +16,7 @@ import android.view.View;
 import com.google.android.material.tabs.TabLayout;
 
 import org.chromium.base.test.transit.Facility;
+import org.chromium.base.test.transit.OptionalViewElement;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
@@ -40,16 +41,11 @@ public abstract class HubBaseStation
     public ViewElement<View> viewHolderElement;
     public final ViewElement<TabLayout> paneSwitcherElement;
     public final @Nullable ViewElement<View> regularTabsButtonElement;
-    public final @Nullable ViewElement<View> incognitoTabsButtonElement;
+    public final @Nullable OptionalViewElement<View> incognitoTabsButtonElement;
     protected final boolean mIsStandaloneIncognitoWindow;
-    protected final boolean mIncognitoTabsExist;
-    protected final boolean mRegularTabsExist;
 
-    public HubBaseStation(
-            boolean isIncognito, boolean regularTabsExist, boolean incognitoTabsExist) {
+    public HubBaseStation(boolean isIncognito) {
         super(ChromeTabbedActivity.class, isIncognito);
-        mRegularTabsExist = regularTabsExist;
-        mIncognitoTabsExist = incognitoTabsExist;
 
         toolbarElement = declareView(HubToolbarView.class, withId(R.id.hub_toolbar));
         paneHostElement = declareView(withId(R.id.hub_pane_host));
@@ -71,14 +67,12 @@ public abstract class HubBaseStation
                 mIsStandaloneIncognitoWindow
                         ? null
                         : declareView(withContentDescription(containsString("standard tab")));
-        if (mIncognitoTabsExist && !mIsStandaloneIncognitoWindow) {
-            incognitoTabsButtonElement =
-                    declareView(
-                            withContentDescription(
-                                    R.string.accessibility_tab_switcher_incognito_stack));
-        } else {
-            incognitoTabsButtonElement = null;
-        }
+        incognitoTabsButtonElement =
+                mIsStandaloneIncognitoWindow
+                        ? null
+                        : declareOptionalView(
+                                withContentDescription(
+                                        R.string.accessibility_tab_switcher_incognito_stack));
 
         declareEnterCondition(new LayoutTypeVisibleCondition(mActivityElement, LayoutType.HUB));
     }
@@ -103,10 +97,7 @@ public abstract class HubBaseStation
     /** Outcome: the Hub showing the pane |paneId|. */
     private <T extends HubBaseStation> Outcome<T> paneSelected(
             @PaneId int paneId, Class<T> expectedDestination) {
-        return Outcome.enter(
-                expectedDestination.cast(
-                        HubStationUtils.createHubStation(
-                                paneId, mRegularTabsExist, mIncognitoTabsExist)));
+        return Outcome.enter(expectedDestination.cast(HubStationUtils.createHubStation(paneId)));
     }
 
     /** Start a Trip that clicks the button to switch to the pane |paneId|. */

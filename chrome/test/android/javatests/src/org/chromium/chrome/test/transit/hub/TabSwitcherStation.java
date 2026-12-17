@@ -70,14 +70,18 @@ public abstract class TabSwitcherStation extends HubBaseStation {
                                     withParent(instanceOf(TabGridView.class)))),
                     isDisplayed());
 
-    public ViewElement<RecyclerView> recyclerViewElement;
+    public final ViewElement<RecyclerView> recyclerViewElement;
     public ViewElement<View> searchElement;
     public ViewElement<View> newTabButtonElement;
     public ViewElement<View> menuButtonElement;
 
-    public TabSwitcherStation(
-            boolean isIncognito, boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(isIncognito, regularTabsExist, incognitoTabsExist);
+    public TabSwitcherStation(boolean isIncognito) {
+        super(isIncognito);
+
+        recyclerViewElement =
+                declareView(
+                        paneHostElement.descendant(
+                                RecyclerView.class, withId(R.id.tab_list_recycler_view)));
 
         declareElementFactory(
                 mActivityElement,
@@ -226,23 +230,11 @@ public abstract class TabSwitcherStation extends HubBaseStation {
             int index, Class<T> expectedDestination) {
         TabModelSelector tabModelSelector = tabModelSelectorElement.value();
         boolean incognitoModelSelected = tabModelSelector.isOffTheRecordModelSelected();
-        int expectedIncognitoTabs =
-                getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ true));
-        int expectedRegularTabs =
-                getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ false));
-
         // By default stay in the same tab switcher state, unless closing the last incognito tab.
         boolean landInIncognitoSwitcher = false;
         if (getPaneId() == PaneId.INCOGNITO_TAB_SWITCHER) {
             assertTrue(incognitoModelSelected);
-            expectedIncognitoTabs--;
-            if (getTabCountOnUiThread(tabModelSelector.getCurrentModel()) <= 1) {
-                landInIncognitoSwitcher = false;
-            } else {
-                landInIncognitoSwitcher = true;
-            }
-        } else {
-            expectedRegularTabs--;
+            landInIncognitoSwitcher = getTabCountOnUiThread(tabModelSelector.getCurrentModel()) > 1;
         }
 
         T tabSwitcher =
@@ -250,9 +242,7 @@ public abstract class TabSwitcherStation extends HubBaseStation {
                         HubStationUtils.createHubStation(
                                 landInIncognitoSwitcher
                                         ? PaneId.INCOGNITO_TAB_SWITCHER
-                                        : PaneId.TAB_SWITCHER,
-                                expectedRegularTabs > 0,
-                                expectedIncognitoTabs > 0));
+                                        : PaneId.TAB_SWITCHER));
         return clickCloseTabOnCardIndexTo(index)
                 .waitForAnd(
                         new TabCountChangedCondition(

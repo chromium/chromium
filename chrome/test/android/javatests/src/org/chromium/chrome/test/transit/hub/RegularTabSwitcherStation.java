@@ -5,20 +5,17 @@
 package org.chromium.chrome.test.transit.hub;
 
 import static androidx.test.espresso.matcher.ViewMatchers.isSelected;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.junit.Assert.assertEquals;
 
-import static org.chromium.base.test.transit.ViewElement.unscopedOption;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
 import android.view.View;
 
-import androidx.recyclerview.widget.RecyclerView;
-
 import org.hamcrest.Matcher;
 
+import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.Outcome;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.ViewElementMatchesCondition;
@@ -35,32 +32,30 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
     public static final Matcher<View> EMPTY_STATE_TEXT =
             withText(R.string.tabswitcher_no_tabs_empty_state);
 
-    public RegularTabSwitcherStation(boolean regularTabsExist, boolean incognitoTabsExist) {
-        super(/* isIncognito= */ false, regularTabsExist, incognitoTabsExist);
+    public RegularTabSwitcherStation() {
+        super(/* isIncognito= */ false);
 
         assert regularTabsButtonElement != null;
         declareEnterCondition(
                 new ViewElementMatchesCondition(regularTabsButtonElement, isSelected()));
-        if (mRegularTabsExist) {
-            recyclerViewElement =
-                    declareView(
-                            paneHostElement.descendant(
-                                    RecyclerView.class, withId(R.id.tab_list_recycler_view)),
-                            unscopedOption());
-        } else {
-            declareView(EMPTY_STATE_TEXT);
-            recyclerViewElement = null;
-        }
     }
 
+    // TODO(crbug.com/428030649): Remove after migrating callers.
     /**
-     * Build a {@link RegularTabSwitcherStation} assuming the tab model doesn't change in the
-     * transition.
+     * @deprecated Use {@link #RegularTabSwitcherStation()} instead.
      */
+    @Deprecated
+    public RegularTabSwitcherStation(boolean regularTabsExist, boolean incognitoTabsExist) {
+        this();
+    }
+
+    // TODO(crbug.com/428030649): Remove after migrating callers.
+    /**
+     * @deprecated Use {@link #RegularTabSwitcherStation()} instead.
+     */
+    @Deprecated
     public static RegularTabSwitcherStation from(TabModelSelector selector) {
-        return new RegularTabSwitcherStation(
-                getTabCountOnUiThread(selector.getModel(false)) > 0,
-                getTabCountOnUiThread(selector.getModel(true)) > 0);
+        return new RegularTabSwitcherStation();
     }
 
     /**
@@ -70,12 +65,22 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
      * <p>Static because |origin| can be the tab switcher itself.
      */
     public static Outcome<RegularTabSwitcherStation> afterClosingTab(
+            Station<ChromeTabbedActivity> origin) {
+        ChromeTabbedActivity activity = origin.getActivity();
+        return Outcome.enter(new RegularTabSwitcherStation())
+                .andWaitFor(new TabClosingCondition(activity::getCurrentTabModel));
+    }
+
+    // TODO(crbug.com/428030649): Remove after migrating callers.
+    /**
+     * @deprecated Use {@link #afterClosingTab(Station)} instead.
+     */
+    @Deprecated
+    public static Outcome<RegularTabSwitcherStation> afterClosingTab(
             Station<ChromeTabbedActivity> origin,
             boolean regularTabsExist,
             boolean incognitoTabsExist) {
-        ChromeTabbedActivity activity = origin.getActivity();
-        return Outcome.enter(new RegularTabSwitcherStation(regularTabsExist, incognitoTabsExist))
-                .andWaitFor(new TabClosingCondition(activity::getCurrentTabModel));
+        return afterClosingTab(origin);
     }
 
     /**
@@ -86,11 +91,11 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
      */
     public static Outcome<RegularTabSwitcherStation> afterClosingLastTab(CtaPageStation origin) {
         TabModelSelector tabModelSelector = origin.getTabModelSelector();
-        int incognitoTabCount =
-                getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ true));
         int regularTabCount =
                 getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ false));
         if (origin.isIncognito()) {
+            int incognitoTabCount =
+                    getTabCountOnUiThread(tabModelSelector.getModel(/* incognito= */ true));
             incognitoTabCount--;
             assertEquals(
                     "Another incognito tab should be selected instead of entering the tab switcher",
@@ -103,10 +108,7 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
                 "Another regular tab should be selected instead of entering the tab switcher",
                 0,
                 regularTabCount);
-        return afterClosingTab(
-                origin,
-                /* regularTabsExist= */ false,
-                /* incognitoTabsExist= */ incognitoTabCount > 0);
+        return afterClosingTab(origin);
     }
 
     @Override
@@ -130,5 +132,12 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
     public ArchiveMessageCardFacility expectArchiveMessageCard() {
         return noopTo().enterFacility(
                         new ArchiveMessageCardFacility(/* tabSwitcherStation= */ this));
+    }
+
+    /** Expect the empty state view to be displayed when there are no regular tabs. */
+    public Facility<RegularTabSwitcherStation> expectEmptyState() {
+        var emptyState = new Facility<RegularTabSwitcherStation>("EmptyState");
+        emptyState.declareView(EMPTY_STATE_TEXT);
+        return noopTo().enterFacility(emptyState);
     }
 }

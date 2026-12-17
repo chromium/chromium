@@ -6,8 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -112,14 +110,15 @@ public class TabSwitcherPanePublicTransitTest {
         RegularTabSwitcherStation regularTabSwitcher = incognitoTabSwitcher.selectRegularTabsPane();
 
         regularTabSwitcher = regularTabSwitcher.closeTabAtIndex(0, RegularTabSwitcherStation.class);
-        onView(RegularTabSwitcherStation.EMPTY_STATE_TEXT).check(matches(isDisplayed()));
+        regularTabSwitcher.expectEmptyState();
 
         incognitoTabSwitcher = regularTabSwitcher.selectIncognitoTabsPane();
         onView(RegularTabSwitcherStation.EMPTY_STATE_TEXT).check(doesNotExist());
 
         regularTabSwitcher =
                 incognitoTabSwitcher.closeTabAtIndex(0, RegularTabSwitcherStation.class);
-        onView(RegularTabSwitcherStation.EMPTY_STATE_TEXT).check(matches(isDisplayed()));
+        regularTabSwitcher.expectEmptyState();
+        regularTabSwitcher.incognitoTabsButtonElement.checkAbsent();
 
         // Go back to a tab to cleanup tab state
         regularTabSwitcher.openAppMenu().openNewTab();

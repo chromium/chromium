@@ -12,6 +12,7 @@ import static org.junit.Assert.assertNotNull;
 import com.google.errorprone.annotations.CheckReturnValue;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Conditions;
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.Triggers;
@@ -101,10 +102,10 @@ public class ChromeTriggers {
                                     .getTabRemover()
                                     .closeTabs(params, /* allowDialog= */ false);
                         })
-                .arriveAt(
-                        new RegularTabSwitcherStation(
-                                /* regularTabsExist= */ false, /* incognitoTabsExist= */ false),
-                        facilities);
+                .waitForAnd(
+                        Conditions.equalsCondition(
+                                "total tab count", selector::getTotalTabCount, 0))
+                .arriveAt(new RegularTabSwitcherStation(), facilities);
     }
 
     /**

@@ -37,17 +37,16 @@ public class HubStationUtils {
      * @param paneId The pane to create the station for.
      * @return corresponding {@link HubBaseStation} subclass.
      */
-    public static HubBaseStation createHubStation(
-            @PaneId int paneId, boolean regularTabsExist, boolean incognitoTabsExist) {
+    public static HubBaseStation createHubStation(@PaneId int paneId) {
         switch (paneId) {
             case PaneId.TAB_SWITCHER:
-                return new RegularTabSwitcherStation(regularTabsExist, incognitoTabsExist);
+                return new RegularTabSwitcherStation();
             case PaneId.INCOGNITO_TAB_SWITCHER:
-                return new IncognitoTabSwitcherStation(regularTabsExist, incognitoTabsExist);
+                return new IncognitoTabSwitcherStation();
             case PaneId.TAB_GROUPS:
-                return new TabGroupPaneStation(regularTabsExist, incognitoTabsExist);
+                return new TabGroupPaneStation();
             case PaneId.HISTORY:
-                return new HistoryPaneStation(regularTabsExist, incognitoTabsExist);
+                return new HistoryPaneStation();
             default:
                 throw new IllegalArgumentException("No hub station is available for " + paneId);
         }
