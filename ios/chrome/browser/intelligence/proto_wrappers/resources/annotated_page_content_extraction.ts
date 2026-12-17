@@ -2,15 +2,201 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {HAS_BEEN_PASSWORD_SYMBOL} from '//components/autofill/ios/form_util/resources/fill_constants.js';
-import {safeOwnerDocument} from '//components/autofill/ios/form_util/resources/unique_node_id.js';
-import {APC_NODE_DEPTH_COST, ApcCrashPhase, getRemoteFrameRemoteToken, NONCE_ATTR, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
-import {getNodeId, getOrCreateNodeId} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
+import {APC_NODE_DEPTH_COST, ApcCrashPhase, NONCE_ATTR} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_constants.js';
 import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAriaAutocomplete, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
 import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentRangeData, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
 
 // TODO(crbug.com/504261632): Report metrics from here down to the native
 // browser side so they can be uma-reported.
+
+/**
+ * Optional host-provided hooks for platform-specific runtime integrations
+ * (e.g., iOS remote frame registration, persistent DOM node IDs, and Autofill
+ * password tracking). Hooks must be own properties (e.g., on a plain object
+ * literal); prototype methods are ignored and fall back to pure-DOM defaults.
+ * `getNodeId` and `getOrCreateNodeId` share an ID table and must either both
+ * be provided or both be omitted. Production embedders must supply
+ * `hasBeenPassword` to match Blink's `HasBeenPasswordField()` redaction
+ * behavior, since the pure-DOM default returns `false`.
+ */
+export interface AnnotatedPageContentDelegate {
+  getRemoteFrameToken?: (frame: HTMLIFrameElement) => string;
+  getLocalFrameId?: (contentWindow: Window) => string | undefined;
+  getNodeId?: (node: Node) => number | null;
+  getOrCreateNodeId?: (node: Node) => number | null;
+  hasBeenPassword?: (input: HTMLInputElement) => boolean;
+  isActionableOptimizationEnabled?: () => boolean;
+  setCrashPhase?: (phase: ApcCrashPhase) => void;
+}
+
+interface DocumentNodeIdState {
+  ids: WeakMap<Node, number>;
+  nextId: number;
+}
+
+const hasOwnProperty = Object.prototype.hasOwnProperty;
+const defaultDocumentNodeIds = new WeakMap<Document, DocumentNodeIdState>();
+const defaultRemoteFrameTokens = new WeakMap<HTMLIFrameElement, string>();
+let nextDefaultRemoteFrameToken = 1;
+
+function getOrCreateDefaultDocumentNodeIdState(node: Node): DocumentNodeIdState|
+    null {
+  const ownerDoc = safeOwnerDocument(node);
+  if (!ownerDoc) {
+    return null;
+  }
+  let state = defaultDocumentNodeIds.get(ownerDoc);
+  if (!state) {
+    state = {ids: new WeakMap<Node, number>(), nextId: 1};
+    defaultDocumentNodeIds.set(ownerDoc, state);
+  }
+  return state;
+}
+
+function defaultGetRemoteFrameToken(frame: HTMLIFrameElement): string {
+  let token = defaultRemoteFrameTokens.get(frame);
+  if (!token) {
+    token = `frame-${nextDefaultRemoteFrameToken++}`;
+    defaultRemoteFrameTokens.set(frame, token);
+  }
+  return token;
+}
+
+function defaultGetLocalFrameId(_contentWindow: Window): string|undefined {
+  return undefined;
+}
+
+function defaultGetNodeId(node: Node): number|null {
+  const ownerDoc = safeOwnerDocument(node);
+  if (!ownerDoc) {
+    return null;
+  }
+  return defaultDocumentNodeIds.get(ownerDoc)?.ids.get(node) ?? null;
+}
+
+function defaultGetOrCreateNodeId(node: Node): number|null {
+  const state = getOrCreateDefaultDocumentNodeIdState(node);
+  if (!state) {
+    return null;
+  }
+  let id = state.ids.get(node);
+  if (id === undefined) {
+    id = state.nextId++;
+    state.ids.set(node, id);
+  }
+  return id;
+}
+
+function defaultHasBeenPassword(_input: HTMLInputElement): boolean {
+  return false;
+}
+
+function defaultIsActionableOptimizationEnabled(): boolean {
+  return false;
+}
+
+function defaultSetCrashPhase(_phase: ApcCrashPhase): void {}
+
+const DEFAULT_DELEGATE: Required<AnnotatedPageContentDelegate> = {
+  getRemoteFrameToken: defaultGetRemoteFrameToken,
+  getLocalFrameId: defaultGetLocalFrameId,
+  getNodeId: defaultGetNodeId,
+  getOrCreateNodeId: defaultGetOrCreateNodeId,
+  hasBeenPassword: defaultHasBeenPassword,
+  isActionableOptimizationEnabled: defaultIsActionableOptimizationEnabled,
+  setCrashPhase: defaultSetCrashPhase,
+};
+
+let activeDelegate: Required<AnnotatedPageContentDelegate> = DEFAULT_DELEGATE;
+
+function getOwnDelegateHook<K extends keyof AnnotatedPageContentDelegate>(
+    delegate: AnnotatedPageContentDelegate,
+    key: K): AnnotatedPageContentDelegate[K]|undefined {
+  if (!hasOwnProperty.call(delegate, key)) {
+    return undefined;
+  }
+  const value = delegate[key];
+  if (value !== undefined && typeof value !== 'function') {
+    throw new TypeError(
+        `AnnotatedPageContentDelegate.${String(key)} must be a function.`);
+  }
+  return value;
+}
+
+function resolveDelegate(delegate?: AnnotatedPageContentDelegate):
+    Required<AnnotatedPageContentDelegate> {
+  if (!delegate) {
+    return DEFAULT_DELEGATE;
+  }
+  const remoteFrameTokenHook =
+      getOwnDelegateHook(delegate, 'getRemoteFrameToken');
+  const localFrameIdHook = getOwnDelegateHook(delegate, 'getLocalFrameId');
+  const nodeIdHook = getOwnDelegateHook(delegate, 'getNodeId');
+  const createNodeIdHook = getOwnDelegateHook(delegate, 'getOrCreateNodeId');
+  const hasBeenPasswordHook = getOwnDelegateHook(delegate, 'hasBeenPassword');
+  const actionableOptimizationHook =
+      getOwnDelegateHook(delegate, 'isActionableOptimizationEnabled');
+  const setCrashPhaseHook = getOwnDelegateHook(delegate, 'setCrashPhase');
+
+  if (!!nodeIdHook !== !!createNodeIdHook) {
+    throw new Error(
+        'AnnotatedPageContentDelegate must provide both getNodeId and ' +
+        'getOrCreateNodeId or neither.');
+  }
+
+  return {
+    getRemoteFrameToken: remoteFrameTokenHook ?
+        (frame: HTMLIFrameElement) =>
+            remoteFrameTokenHook.call(delegate, frame) :
+        defaultGetRemoteFrameToken,
+    getLocalFrameId: localFrameIdHook ?
+        (contentWindow: Window) =>
+            localFrameIdHook.call(delegate, contentWindow) :
+        defaultGetLocalFrameId,
+    getNodeId: nodeIdHook ? (node: Node) => nodeIdHook.call(delegate, node) :
+                            defaultGetNodeId,
+    getOrCreateNodeId: createNodeIdHook ?
+        (node: Node) => createNodeIdHook.call(delegate, node) :
+        defaultGetOrCreateNodeId,
+    hasBeenPassword: hasBeenPasswordHook ?
+        (input: HTMLInputElement) => hasBeenPasswordHook.call(delegate, input) :
+        defaultHasBeenPassword,
+    isActionableOptimizationEnabled: actionableOptimizationHook ?
+        () => actionableOptimizationHook.call(delegate) :
+        defaultIsActionableOptimizationEnabled,
+    setCrashPhase: setCrashPhaseHook ?
+        (phase: ApcCrashPhase) => setCrashPhaseHook.call(delegate, phase) :
+        defaultSetCrashPhase,
+  };
+}
+
+function getRemoteFrameToken(frame: HTMLIFrameElement): string {
+  return activeDelegate.getRemoteFrameToken(frame);
+}
+
+function getLocalFrameId(contentWindow: Window): string|undefined {
+  return activeDelegate.getLocalFrameId(contentWindow);
+}
+
+function getNodeId(node: Node): number|null {
+  return activeDelegate.getNodeId(node);
+}
+
+function getOrCreateNodeId(node: Node): number|null {
+  return activeDelegate.getOrCreateNodeId(node);
+}
+
+function hasBeenPassword(input: HTMLInputElement): boolean {
+  return activeDelegate.hasBeenPassword(input);
+}
+
+function isPageContextActionableOptimizationEnabled(): boolean {
+  return activeDelegate.isActionableOptimizationEnabled();
+}
+
+function setCrashPhase(phase: ApcCrashPhase): void {
+  activeDelegate.setCrashPhase(phase);
+}
 
 // If a corresponding Blink APC change needs to be done as a follow-up, please
 // add a TODO and/or file a bug to track the work.
@@ -26,12 +212,6 @@ interface HtmlElementWithDisabled extends HTMLElement {
   disabled: boolean;
 }
 
-// An HTMLInputElement that can be tracked with a Symbol property to indicate
-// it has been a password field.
-interface PasswordTrackedElement extends HTMLInputElement {
-  [HAS_BEEN_PASSWORD_SYMBOL]?: boolean;
-}
-
 // Safe getters for prototype properties to prevent DOM stomping/clobbering.
 // DOM stomping is specifically a problem for node types that are
 // `LegacyOverrideBuiltIns`, which only implicates `HTMLFormElement`.
@@ -40,6 +220,8 @@ interface PasswordTrackedElement extends HTMLInputElement {
 // i.e., we call these getters in `safeX` methods instead of `element.nodeType`.
 const nodeTypeGetter =
     Object.getOwnPropertyDescriptor(Node.prototype, 'nodeType')?.get;
+const ownerDocumentGetter =
+    Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument')?.get;
 const parentElementGetter =
     Object.getOwnPropertyDescriptor(Node.prototype, 'parentElement')?.get;
 const tagNameGetter =
@@ -98,6 +280,19 @@ function safeNodeType(node: Node): number {
   return nodeTypeGetter ? nodeTypeGetter.call(node) : node.nodeType;
 }
 
+// Returns the owner document of the node, or the node itself if it is already
+// a Document. Mirrors `safeOwnerDocument` in
+// components/autofill/ios/form_util/resources/unique_node_id.ts: calls the
+// prototype getter to protect against DOM clobbering and checks
+// `nodeType === Node.DOCUMENT_NODE` to work across same-origin frame realms
+// where `instanceof Document` is false.
+function safeOwnerDocument(node: Node): Document|null {
+  if (safeNodeType(node) === Node.DOCUMENT_NODE) {
+    return node as Document;
+  }
+  return ownerDocumentGetter ? ownerDocumentGetter.call(node) :
+                               node.ownerDocument;
+}
 
 // Returns the equivalent of `node.parentElement` but directly calls the `Node`
 // prototype to prevent clobbering. Text directly under a ShadowRoot uses the
@@ -680,14 +875,6 @@ const MAX_CAPTION_CHILD_SEARCH_COUNT = 50;
  * `CSS.supports()` query for CSS anchor positioning.
  */
 const ANCHOR_POSITIONING_SUPPORT_QUERY = 'anchor-name: --a';
-
-/**
- * Returns true if page context actionable optimization is enabled.
- */
-function isPageContextActionableOptimizationEnabled() {
-  return (window as any).gCrWebPlaceholderPageContextActionableOptimization ??
-      false;
-}
 
 /**
  * Whether `filter` creates a containing block for fixed- and absolute-position
@@ -2669,19 +2856,19 @@ function getContentForIframeNode(
 
   // Always register the frame to get a remote token, even for same-origin
   // frames. This allows identification of the frame document in the browser.
-  const remoteToken = getRemoteFrameRemoteToken(iframeElement);
+  const remoteToken = getRemoteFrameToken(iframeElement);
 
   try {
     const contentDoc = iframeElement.contentDocument;
     if (contentDoc && contentDoc.body) {
       const contentWindow = iframeElement.contentWindow;
       if (contentWindow) {
-        localFrameId = (contentWindow as any).__gCrWeb?.getFrameId();
+        localFrameId = getLocalFrameId(contentWindow);
       }
       // Recurse to start a new tree walk on the iframe content when available
       // (i.e. when on the same origin) because the TreeWalker doesn't walk
       // through iframe content.
-      const pageContent = extractAnnotatedPageContent(
+      const pageContent = extractAnnotatedPageContentInternal(
           contentDoc, nonce, depth + APC_NODE_DEPTH_COST, maxDepth,
           actionableMode, paidContentContext.extractPaidContent,
           paidContentContext.attemptPaidContentJsonFixing,
@@ -2980,7 +3167,7 @@ function isCustomPasswordField(
 function isStandardPasswordField(
     domNode: HTMLElement, tagName: string): boolean {
   return tagName === TAG_INPUT &&
-      (Boolean((domNode as PasswordTrackedElement)[HAS_BEEN_PASSWORD_SYMBOL]) ||
+      (hasBeenPassword(domNode as HTMLInputElement) ||
        (domNode as HTMLInputElement).type === PASSWORD_TYPE);
 }
 
@@ -5319,6 +5506,8 @@ function hasContainmentForOverflowPropagation(
  * @param extractPaidContent Whether to extract paid content information.
  * @param attemptPaidContentJsonFixing Whether to attempt fixing JSON data for
  *     paid content.
+ * @param delegate Optional host-provided hooks for platform-specific runtime
+ *     integrations.
  * @return The extracted annotated page content, or null if the depth limit is
  *     reached or body is missing.
  */
@@ -5329,7 +5518,29 @@ export function extractAnnotatedPageContent(
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
     extractPasswordScreenshotRedactions: boolean,
-    isInsideUnreachableOverflowContainer: boolean = false): PageContent|null {
+    delegate?: AnnotatedPageContentDelegate): PageContent|null {
+  const resolvedDelegate = resolveDelegate(delegate);
+  const previousDelegate = activeDelegate;
+  activeDelegate = resolvedDelegate;
+  try {
+    return extractAnnotatedPageContentInternal(
+        document, nonce, depth, maxDepth, actionableMode, extractPaidContent,
+        attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
+        extractAutofillOtpRedactions, extractPasswordScreenshotRedactions,
+        /*isInsideUnreachableOverflowContainer=*/ false);
+  } finally {
+    activeDelegate = previousDelegate;
+  }
+}
+
+function extractAnnotatedPageContentInternal(
+    document: Document, nonce: string, depth: number, maxDepth: number,
+    actionableMode: boolean, extractPaidContent: boolean,
+    attemptPaidContentJsonFixing: boolean,
+    includeSensitivePaymentsForRedaction: boolean,
+    extractAutofillOtpRedactions: boolean,
+    extractPasswordScreenshotRedactions: boolean,
+    isInsideUnreachableOverflowContainer: boolean): PageContent|null {
   if (depth > maxDepth) {
     return null;
   }
@@ -5337,7 +5548,7 @@ export function extractAnnotatedPageContent(
   const isTopLevel = depth === 0;
   const setPhase = (phase: ApcCrashPhase): void => {
     if (isTopLevel) {
-      setApcCrashPhase(phase);
+      setCrashPhase(phase);
     }
   };
   setPhase(ApcCrashPhase.APC_INIT);

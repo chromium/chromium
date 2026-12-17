@@ -5,6 +5,10 @@
 import("//ios/web/public/js_messaging/compile_ts.gni")
 import("//ios/web/public/js_messaging/optimize_ts.gni")
 
+compile_ts("page_content_constants_ts") {
+  sources = [ "resources/page_content_constants.ts" ]
+}
+
 compile_ts("page_content_types_ts") {
   sources = [ "resources/page_content_types.ts" ]
 }
@@ -12,6 +16,7 @@ compile_ts("page_content_types_ts") {
 compile_ts("common_ts") {
   sources = [ "resources/common.ts" ]
   deps = [
+    ":page_content_constants_ts",
     "//components/autofill/ios/form_util:child_frame_registration_ts",
     "//ios/web/public/js_messaging:crash_keys",
   ]
@@ -34,16 +39,9 @@ optimize_ts("dom_node_ids_test_ts") {
 
 compile_ts("annotated_page_content_extraction_ts") {
   sources = [ "resources/annotated_page_content_extraction.ts" ]
-
-  # TODO(crbug.com/491073038): Look into removing the dependency
-  # on autofill components.
   deps = [
-    ":common_ts",
-    ":dom_node_ids_ts",
+    ":page_content_constants_ts",
     ":page_content_types_ts",
-    "//components/autofill/ios/form_util:fill_js_constants",
-    "//components/autofill/ios/form_util:unique_node_id_ts",
-    "//ios/web/public/js_messaging:gcrweb",
   ]
 }
 
@@ -53,8 +51,10 @@ optimize_ts("page_context_extractor_js") {
   deps = [
     ":annotated_page_content_extraction_ts",
     ":common_ts",
-    ":page_content_types_ts",
+    ":dom_node_ids_ts",
+    ":page_content_constants_ts",
     "//components/autofill/ios/form_util:child_frame_registration_ts",
+    "//components/autofill/ios/form_util:fill_js_constants",
     "//ios/web/public/js_messaging:gcrweb",
   ]
 }

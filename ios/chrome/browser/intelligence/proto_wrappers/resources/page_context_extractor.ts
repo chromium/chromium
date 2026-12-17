@@ -2,9 +2,44 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {HAS_BEEN_PASSWORD_SYMBOL} from '//components/autofill/ios/form_util/resources/fill_constants.js';
 import {extractAnnotatedPageContent} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.js';
-import {ApcCrashPhase, clearApcCrashKeys, getRemoteFrameRemoteToken, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR, setApcCrashConfig, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
+import type {AnnotatedPageContentDelegate} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.js';
+import {clearApcCrashKeys, getRemoteFrameRemoteToken, setApcCrashConfig, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
+import {getNodeId, getOrCreateNodeId} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
+import {ApcCrashPhase, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_constants.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
+
+// An HTMLInputElement that can be tracked with a Symbol property to indicate
+// it has been a password field.
+interface PasswordTrackedElement extends HTMLInputElement {
+  [HAS_BEEN_PASSWORD_SYMBOL]?: boolean;
+}
+
+function hasBeenPassword(input: HTMLInputElement): boolean {
+  return Boolean((input as PasswordTrackedElement)[HAS_BEEN_PASSWORD_SYMBOL]);
+}
+
+function getLocalFrameId(contentWindow: Window): string|undefined {
+  return (contentWindow as any).__gCrWeb?.getFrameId?.();
+}
+
+function isActionableOptimizationEnabled(): boolean {
+  // Replaced during FeatureScript placeholder substitution. See
+  // ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.mm.
+  return (window as any).gCrWebPlaceholderPageContextActionableOptimization ??
+      false;
+}
+
+const IOS_APC_DELEGATE: AnnotatedPageContentDelegate = {
+  getRemoteFrameToken: getRemoteFrameRemoteToken,
+  getLocalFrameId,
+  getNodeId,
+  getOrCreateNodeId,
+  hasBeenPassword,
+  isActionableOptimizationEnabled,
+  setCrashPhase: setApcCrashPhase,
+};
 
 // Cache JSON.stringify to protect against website overrides.
 const JSONStringify = JSON.stringify;
@@ -396,7 +431,8 @@ function extractPageContextImpl(
     const apc = extractAnnotatedPageContent(
         document, nonce, 0, maxDepth, actionableMode, extractPaidContent,
         attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
-        extractAutofillOtpRedactions, extractPasswordScreenshotRedactions);
+        extractAutofillOtpRedactions, extractPasswordScreenshotRedactions,
+        IOS_APC_DELEGATE);
     setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
     return JSONStringify(apc);
   }
