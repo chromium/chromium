@@ -5,18 +5,27 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_aim_handler.h"
 
 #include <memory>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller_test_support.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/test/test_web_ui.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/base/models/menu_model.h"
@@ -76,7 +85,7 @@ class OmniboxPopupAimHandlerTest : public ChromeRenderViewHostTestHarness {
     omnibox_popup_ui_ = std::make_unique<OmniboxPopupUI>(&web_ui_);
     handler_ = std::make_unique<TestOmniboxPopupAimHandler>(
         mojo::PendingReceiver<omnibox_popup_aim::mojom::PageHandler>(),
-        page_.BindAndGetRemote());
+        page_.BindAndGetRemote(), web_contents());
     embedder_ = std::make_unique<TestEmbedder>();
     handler_->set_embedder(embedder_->GetWeakPtr());
   }
@@ -187,4 +196,60 @@ TEST_F(OmniboxPopupAimHandlerTest, PreserveContextOnClose) {
   context->text = "added context";
   handler_->AddContext(std::move(context));
   EXPECT_FALSE(handler_->preserve_context_on_close());
+}
+
+// Tests `ExecuteContextMenuInputAction()` under
+// `kWebUIOmniboxPopupWebUIContextMenu`.
+TEST_F(OmniboxPopupAimHandlerTest,
+       ExecuteContextMenuInputActionForwardsToHelper) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  std::vector<omnibox_popup::mojom::ContextMenuActionPtr> actions;
+  OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
+      ->set_context_menu_action_callback(base::BindLambdaForTesting(
+          [&](omnibox_popup::mojom::ContextMenuActionPtr action) {
+            actions.push_back(std::move(action));
+          }));
+
+  handler_->ExecuteContextMenuInputAction(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  handler_->ExecuteContextMenuInputAction(omnibox::InputType::INPUT_TYPE_DRIVE);
+
+  ASSERT_EQ(actions.size(), 2u);
+  ASSERT_TRUE(actions[0]->is_input_type());
+  EXPECT_EQ(actions[0]->get_input_type(),
+            omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  ASSERT_TRUE(actions[1]->is_input_type());
+  EXPECT_EQ(actions[1]->get_input_type(), omnibox::InputType::INPUT_TYPE_DRIVE);
+}
+
+TEST_F(OmniboxPopupAimHandlerTest,
+       ExecuteContextMenuInputActionWithoutCallback) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  // Must not crash.
+  handler_->ExecuteContextMenuInputAction(
+      omnibox::InputType::INPUT_TYPE_LENS_FILE);
+}
+
+TEST_F(OmniboxPopupAimHandlerTest,
+       ExecuteContextMenuInputActionRejectedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  bool called = false;
+  OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
+      ->set_context_menu_action_callback(base::BindLambdaForTesting(
+          [&](omnibox_popup::mojom::ContextMenuActionPtr) { called = true; }));
+
+  mojo::FakeMessageDispatchContext fake_dispatch_context;
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_->ExecuteContextMenuInputAction(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+
+  EXPECT_FALSE(called);
+  EXPECT_TRUE(bad_message_observer.got_bad_message());
 }

@@ -9,10 +9,13 @@
 #include <string_view>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_config.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "extensions/browser/view_type_utils.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -25,6 +28,7 @@
 #include "ui/views/view_observer.h"
 
 class OmniboxContextMenu;
+class OmniboxContextMenuController;
 class OmniboxController;
 class OmniboxPopupContentDelegate;
 class OmniboxPopupContentSizer;
@@ -167,9 +171,19 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   // focus chain.
   void AdvanceFocus(bool reverse);
 
+  // Runs the action for an item picked in the WebUI context menu
+  // (`kWebUIOmniboxPopupWebUIContextMenu`) through the same controller the
+  // native context menu uses.
+  void ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuActionPtr action);
+
  protected:
   // Callback for cleaning up the `context_menu_` field.
   void OnMenuClosed();
+
+  // Returns the AI Mode popup's WebContents, which the context menu acts on,
+  // creating it if needed. Null if the profile isn't eligible for AI Mode.
+  content::WebContents* GetAimWebContentsForContextMenu();
 
   virtual void OnContextMenuClosed() = 0;
 
@@ -218,6 +232,15 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   // browser window.
   void BindContentsToWindow();
 
+  // Runs `action` against `aim_web_contents` through
+  // `webui_context_menu_controller_`.
+  void RunContextMenuAction(content::WebContents* aim_web_contents,
+                            omnibox_popup::mojom::ContextMenuActionPtr action);
+  // Runs `pending_context_menu_action_` once `aim_web_contents` binds its
+  // composebox handler.
+  void RunPendingContextMenuAction(
+      base::WeakPtr<content::WebContents> aim_web_contents);
+
 #if BUILDFLAG(IS_MAC)
   void UpdateAutoFill();
 #endif
@@ -242,6 +265,13 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
 
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents_wrapper_;
   std::unique_ptr<OmniboxContextMenu> context_menu_;
+  // Runs the actions picked in the WebUI context menu. Kept alive after the
+  // action so that asynchronous flows, e.g. the file picker, can complete.
+  std::unique_ptr<OmniboxContextMenuController> webui_context_menu_controller_;
+  // WebUI context menu action waiting for an on-demand AI Mode popup to finish
+  // loading and bind its composebox handler.
+  omnibox_popup::mojom::ContextMenuActionPtr pending_context_menu_action_;
+  base::CallbackListSubscription composebox_handler_ready_subscription_;
 
   std::unique_ptr<OmniboxPopupTabSelectionListener> tab_selection_listener_;
 

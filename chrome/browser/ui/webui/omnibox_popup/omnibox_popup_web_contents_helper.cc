@@ -64,6 +64,7 @@ void OmniboxPopupWebContentsHelper::AttachToWindow(
 void OmniboxPopupWebContentsHelper::DetachFromWindow() {
   omnibox_controller_ = nullptr;
   searchbox_delegate_ = nullptr;
+  context_menu_action_callback_.Reset();
   webui::SetBrowserWindowInterface(&GetWebContents(), nullptr);
 }
 
@@ -72,6 +73,18 @@ OmniboxPopupWebContentsHelper::RegisterTabWindowChanged(
     TabWindowChangedCallback callback) {
   return tab_window_changed_callbacks_.Add(std::move(callback));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+base::CallbackListSubscription
+OmniboxPopupWebContentsHelper::RegisterComposeboxHandlerReady(
+    base::OnceClosure callback) {
+  return composebox_handler_ready_callbacks_.Add(std::move(callback));
+}
+
+void OmniboxPopupWebContentsHelper::NotifyComposeboxHandlerReady() {
+  composebox_handler_ready_callbacks_.Notify();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 void OmniboxPopupWebContentsHelper::ObserveTab(tabs::TabInterface* tab) {
   tab_will_detach_subscription_ = {};

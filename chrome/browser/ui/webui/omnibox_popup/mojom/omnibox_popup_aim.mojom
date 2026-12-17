@@ -5,6 +5,7 @@
 module omnibox_popup_aim.mojom;
 
 import "components/omnibox/browser/searchbox.mojom";
+import "components/omnibox/composebox/composebox_query.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "ui/webui/resources/cr_components/composebox/composebox.mojom";
 import "url/mojom/url.mojom";
@@ -47,6 +48,11 @@ interface PageHandler {
 
   // Opens context menu.
   ShowContextMenu(gfx.mojom.Point point);
+
+  // Runs the browser-side action for an image, file, or Drive upload picked in
+  // the WebUI context menu (see `kWebUIOmniboxPopupWebUIContextMenu`). Only
+  // accepted while that feature is enabled.
+  ExecuteContextMenuInputAction(composebox_query.mojom.InputType input_type);
 };
 
 // The WebUI page for the Omnibox AIM Popup.

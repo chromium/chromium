@@ -5,6 +5,7 @@
 module omnibox_popup.mojom;
 
 import "components/omnibox/browser/searchbox.mojom";
+import "components/omnibox/composebox/composebox_query.mojom";
 import "mojo/public/mojom/base/time.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "ui/gfx/range/mojom/range.mojom";
@@ -87,6 +88,20 @@ struct OmniboxInputState {
   LatencyJourney? latency_journey;
 };
 
+// An item picked in the WebUI context menu.
+union ContextMenuAction {
+  // Add an image, a file or a Drive file.
+  composebox_query.mojom.InputType input_type;
+  // Non-negative server-defined tool key whose well-known values are in
+  // `composebox_query.mojom.ToolMode` (0 is unspecified). Negative values are
+  // rejected as bad messages.
+  int32 tool;
+  // Non-negative server-defined model key whose well-known values are in
+  // `composebox_query.mojom.ModelMode` (0 is unspecified). Negative values are
+  // rejected as bad messages.
+  int32 model;
+};
+
 // Browser-side handler for the Omnibox Popup.
 interface PageHandlerFactory {
   // Creates and binds a new PageHandler to handle calls from the WebUI page.
@@ -137,6 +152,11 @@ enum PlaceholderType {
 interface PageHandler {
   // Opens context menu.
   ShowContextMenu(gfx.mojom.Point point);
+
+  // Runs the action for an item picked in the WebUI context menu
+  // (see `kWebUIOmniboxPopupWebUIContextMenu`). Only accepted while that
+  // feature is enabled.
+  ExecuteContextMenuAction(ContextMenuAction action);
 
   // Closes the Omnibox Popup.
   CloseUI();

@@ -98,6 +98,9 @@ extern const base::FeatureParam<int>
     kOmniboxEverywhereScreenshotNewWindowVerticalOffsetParam;
 BASE_DECLARE_FEATURE(kWebUIOmniboxPopupDebug);
 BASE_DECLARE_FEATURE(kWebUIOmniboxPopupSelectionControl);
+// Renders the add context ("+") menu of the WebUI omnibox popups
+// in WebUI, reusing the NTP composebox menu, instead of as a native menu.
+BASE_DECLARE_FEATURE(kWebUIOmniboxPopupWebUIContextMenu);
 // Caret animation for omnibox
 BASE_DECLARE_FEATURE(kOmniboxAnimatedCaret);
 // Enables energy effect in the omnibox.

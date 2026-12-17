@@ -215,6 +215,9 @@ const base::FeatureParam<bool> kWebUIOmniboxPopupDebugSxSParam{
 // If enabled, the WebUIOmniboxPopup controls its own selection state instead of
 // following that of the OmniboxEditModel.
 BASE_FEATURE(kWebUIOmniboxPopupSelectionControl, DISABLED);
+// Renders the add context ("+") menu of the WebUI omnibox popups
+// in WebUI. Opening the menu grows the popup so the menu drops down below it.
+BASE_FEATURE(kWebUIOmniboxPopupWebUIContextMenu, DISABLED);
 
 // If enabled, animates the caret in the omnibox.
 BASE_FEATURE(kOmniboxAnimatedCaret, ENABLED);

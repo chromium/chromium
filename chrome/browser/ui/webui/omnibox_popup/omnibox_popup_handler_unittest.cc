@@ -12,7 +12,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
@@ -24,9 +26,11 @@
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
 #include "chrome/browser/ui/views/omnibox/test_location_bar.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller_test_support.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -45,6 +49,8 @@
 #include "components/security_state/core/security_state.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/test/test_web_ui.h"
+#include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/cert/cert_status_flags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -147,6 +153,90 @@ TEST_F(OmniboxPopupHandlerTest, ClearPopup) {
 TEST_F(OmniboxPopupHandlerTest, ShowContextMenu) {
   handler_->ShowContextMenu(gfx::Point());
   EXPECT_TRUE(embedder_->context_menu_shown());
+}
+
+// Tests `ExecuteContextMenuAction()` under
+// `kWebUIOmniboxPopupWebUIContextMenu`.
+TEST_F(OmniboxPopupHandlerTest, ExecuteContextMenuActionForwardsToHelper) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  std::vector<omnibox_popup::mojom::ContextMenuActionPtr> actions;
+  OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
+      ->set_context_menu_action_callback(base::BindLambdaForTesting(
+          [&](omnibox_popup::mojom::ContextMenuActionPtr action) {
+            actions.push_back(std::move(action));
+          }));
+
+  handler_->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewTool(
+          omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH));
+  handler_->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewModel(
+          omnibox::ModelMode::MODEL_MODE_GEMINI_PRO));
+
+  ASSERT_EQ(actions.size(), 2u);
+  ASSERT_TRUE(actions[0]->is_tool());
+  EXPECT_EQ(actions[0]->get_tool(), omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  ASSERT_TRUE(actions[1]->is_model());
+  EXPECT_EQ(actions[1]->get_model(), omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+}
+
+TEST_F(OmniboxPopupHandlerTest, ExecuteContextMenuActionWithoutCallback) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  // Must not crash.
+  handler_->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewInputType(
+          omnibox::InputType::INPUT_TYPE_LENS_IMAGE));
+}
+
+TEST_F(OmniboxPopupHandlerTest,
+       ExecuteContextMenuActionRejectedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  bool called = false;
+  OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
+      ->set_context_menu_action_callback(base::BindLambdaForTesting(
+          [&](omnibox_popup::mojom::ContextMenuActionPtr) { called = true; }));
+
+  mojo::FakeMessageDispatchContext fake_dispatch_context;
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_->ExecuteContextMenuAction(
+      omnibox_popup::mojom::ContextMenuAction::NewInputType(
+          omnibox::InputType::INPUT_TYPE_LENS_IMAGE));
+
+  EXPECT_FALSE(called);
+  EXPECT_TRUE(bad_message_observer.got_bad_message());
+}
+
+TEST_F(OmniboxPopupHandlerTest, ExecuteContextMenuActionRejectsNegativeKeys) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kWebUIOmniboxPopupWebUIContextMenu);
+  OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
+  bool called = false;
+  OmniboxPopupWebContentsHelper::FromWebContents(web_contents())
+      ->set_context_menu_action_callback(base::BindLambdaForTesting(
+          [&](omnibox_popup::mojom::ContextMenuActionPtr) { called = true; }));
+
+  {
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    handler_->ExecuteContextMenuAction(
+        omnibox_popup::mojom::ContextMenuAction::NewTool(-1));
+    EXPECT_TRUE(bad_message_observer.got_bad_message());
+  }
+  {
+    mojo::FakeMessageDispatchContext fake_dispatch_context;
+    mojo::test::BadMessageObserver bad_message_observer;
+    handler_->ExecuteContextMenuAction(
+        omnibox_popup::mojom::ContextMenuAction::NewModel(-1));
+    EXPECT_TRUE(bad_message_observer.got_bad_message());
+  }
+  EXPECT_FALSE(called);
 }
 
 TEST_F(OmniboxPopupHandlerTest, SetInputState) {

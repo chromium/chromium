@@ -10209,6 +10209,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "webui-omnibox-popup-webui-context-menu",
+    "owners": [ "kiehl@google.com", "chrome-desktop-search@google.com" ],
+    "expiry_milestone": 164
+  },
+  {
     "name": "webui-omnibox-simplification",
     "owners": [ "caitc@google.com", "chrome-desktop-search@google.com" ],
     "expiry_milestone": 170

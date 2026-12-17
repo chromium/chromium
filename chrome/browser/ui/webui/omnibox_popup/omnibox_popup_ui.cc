@@ -191,6 +191,9 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
   source->AddBoolean("omniboxDogfoodFeedbackEnabled",
                      omnibox::internal::IsWebUIOmniboxFullPopupEnabled() &&
                          omnibox::kWebUIOmniboxFullPopupDogfoodFeedback.Get());
+  source->AddBoolean("webuiContextMenuEnabled",
+                     base::FeatureList::IsEnabled(
+                         omnibox::kWebUIOmniboxPopupWebUIContextMenu));
   source->AddBoolean("webuiOmniboxPopupSelectionControlEnabled",
                      base::FeatureList::IsEnabled(
                          omnibox::kWebUIOmniboxPopupSelectionControl));
