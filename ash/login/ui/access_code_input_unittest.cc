@@ -7,16 +7,23 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/test/ash_test_base.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/base/ime/input_method.h"
 #include "ui/base/ime/text_input_client.h"
+#include "ui/base/ime/text_input_flags.h"
+#include "ui/base/ime/text_input_type.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 namespace ash {
 
@@ -232,6 +239,69 @@ TEST_F(FixedLengthCodeInputTest, ContentsChangedWithNonNumericalStrings) {
   textfield->InsertText(
       u"", ui::TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
   CheckInsertIgnored();
+}
+
+TEST_F(FixedLengthCodeInputTest, TextInputFlagsIncludeHasBeenPassword) {
+  {
+    FixedLengthCodeInput::TestApi visible_api(input_view_.get());
+    FixedLengthCodeInput::TestApi obscure_api(obscure_input_view_.get());
+    for (int i = 0; i < fixed_pin_length; ++i) {
+      views::Textfield* visible_field = visible_api.GetInputTextField(i);
+      EXPECT_EQ(visible_field->GetTextInputType(), ui::TEXT_INPUT_TYPE_NUMBER);
+      EXPECT_NE(visible_field->GetTextInputFlags() &
+                    ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD,
+                0);
+
+      views::Textfield* obscure_field = obscure_api.GetInputTextField(i);
+      EXPECT_EQ(obscure_field->GetTextInputType(),
+                ui::TEXT_INPUT_TYPE_PASSWORD);
+      EXPECT_EQ(obscure_field->GetTextInputFlags() &
+                    ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD,
+                0);
+    }
+  }
+
+  // Focusing a visible PIN field must still report password type to the IME.
+  std::unique_ptr<views::Widget> widget = CreateFramelessTestWidget();
+  auto* input = widget->SetContentsView(std::move(input_view_));
+  widget->Show();
+  input->RequestFocus();
+  EXPECT_EQ(widget->GetInputMethod()->GetTextInputType(),
+            ui::TEXT_INPUT_TYPE_PASSWORD);
+}
+
+using FlexCodeInputTest = AshTestBase;
+
+TEST_F(FlexCodeInputTest, TextInputFlagsIncludeHasBeenPassword) {
+  auto visible_input = std::make_unique<FlexCodeInput>(
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      /*obscure_pin=*/false);
+  ASSERT_EQ(visible_input->children().size(), 1u);
+  auto* visible_field =
+      views::AsViewClass<views::Textfield>(visible_input->children()[0]);
+  ASSERT_TRUE(visible_field);
+  EXPECT_EQ(visible_field->GetTextInputType(), ui::TEXT_INPUT_TYPE_TEXT);
+  EXPECT_NE(visible_field->GetTextInputFlags() &
+                ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD,
+            0);
+
+  std::unique_ptr<views::Widget> widget = CreateFramelessTestWidget();
+  auto* input = widget->SetContentsView(std::move(visible_input));
+  widget->Show();
+  input->RequestFocus();
+  EXPECT_EQ(widget->GetInputMethod()->GetTextInputType(),
+            ui::TEXT_INPUT_TYPE_PASSWORD);
+
+  FlexCodeInput obscure_input(base::DoNothing(), base::DoNothing(),
+                              base::DoNothing(), /*obscure_pin=*/true);
+  ASSERT_EQ(obscure_input.children().size(), 1u);
+  auto* obscure_field =
+      views::AsViewClass<views::Textfield>(obscure_input.children()[0]);
+  ASSERT_TRUE(obscure_field);
+  EXPECT_EQ(obscure_field->GetTextInputType(), ui::TEXT_INPUT_TYPE_PASSWORD);
+  EXPECT_EQ(obscure_field->GetTextInputFlags() &
+                ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD,
+            0);
 }
 
 }  // namespace ash

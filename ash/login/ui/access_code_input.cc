@@ -14,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/base/ime/text_input_flags.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
@@ -118,6 +119,9 @@ FlexCodeInput::FlexCodeInput(OnInputChange on_input_change,
     code_field_->SetObscuredGlyphSpacing(kObscuredGlyphSpacingDp);
   } else {
     code_field_->SetTextInputType(ui::TEXT_INPUT_TYPE_TEXT);
+    // Ensure the input method treats visible code fields like obscured ones.
+    code_field_->SetTextInputFlags(code_field_->GetTextInputFlags() |
+                                   ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
   }
 }
 
@@ -292,6 +296,9 @@ FixedLengthCodeInput::FixedLengthCodeInput(int length,
       field->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
     } else {
       field->SetTextInputType(ui::TEXT_INPUT_TYPE_NUMBER);
+      // Ensure the input method treats visible code fields like obscured ones.
+      field->SetTextInputFlags(field->GetTextInputFlags() |
+                               ui::TEXT_INPUT_FLAG_HAS_BEEN_PASSWORD);
     }
     field->SetTextColorId(text_color_id);
     field->SetFontList(views::Textfield::GetDefaultFontList().Derive(
