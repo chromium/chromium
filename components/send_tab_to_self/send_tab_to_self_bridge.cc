@@ -208,12 +208,17 @@ std::optional<syncer::ModelError> SendTabToSelfBridge::ApplySyncChangesImpl(
     std::unique_ptr<syncer::MetadataChangeList> metadata_change_list,
     syncer::EntityChangeList entity_changes,
     bool is_initial_sync) {
-  std::vector<const SendTabToSelfEntry*> added;
+  // Track notified entries by GUID rather than raw pointers so that a later
+  // deletion in the same batch (or during an earlier notification phase) cannot
+  // leave dangling pointers. Within a single notification loop, observers are
+  // expected not to delete entries (and `SendTabToSelfModel` exposes no delete
+  // API).
+  std::vector<std::string> added_guids;
 
-  // The opened vector will accumulate both added entries that are already
-  // opened as well as existing entries that have been updated to be marked as
-  // opened.
-  std::vector<const SendTabToSelfEntry*> opened;
+  // The `opened_guids` vector will accumulate both added entries that are
+  // already opened as well as existing entries that have been updated to be
+  // marked as opened.
+  std::vector<std::string> opened_guids;
   std::vector<std::string> removed;
   std::unique_ptr<DataTypeStore::WriteBatch> batch =
       store_->CreateWriteBatch(std::move(metadata_change_list));
@@ -295,17 +300,17 @@ std::optional<syncer::ModelError> SendTabToSelfBridge::ApplySyncChangesImpl(
                 batch->GetMetadataChangeList());
           }
           // This remote_entry is new. Add it to the model.
-          added.push_back(remote_entry.get());
+          std::string remote_guid = remote_entry->GetGUID();
+          added_guids.push_back(remote_guid);
           if (remote_entry->IsOpened()) {
-            opened.push_back(remote_entry.get());
+            opened_guids.push_back(remote_guid);
           }
 
           // Write to the store *after* all mutations so the local store has
           // the up-to-date fields.
           batch->WriteData(guid,
                            remote_entry->AsLocalProto().SerializeAsString());
-          std::string remote_guid = remote_entry->GetGUID();
-          entries_[remote_guid] = std::move(remote_entry);
+          entries_[std::move(remote_guid)] = std::move(remote_entry);
         } else {
           // Propagate timestamp fields from the remote entry.
           if (remote_entry->IsReceived() && !local_entry->IsReceived()) {
@@ -314,7 +319,7 @@ std::optional<syncer::ModelError> SendTabToSelfBridge::ApplySyncChangesImpl(
           // Update existing model if entries have been opened.
           if (remote_entry->IsOpened() && !local_entry->IsOpened()) {
             local_entry->MarkOpened(remote_entry->GetOpenedTime());
-            opened.push_back(local_entry);
+            opened_guids.push_back(local_entry->GetGUID());
           }
           if (remote_entry->IsActivated() && !local_entry->IsActivated()) {
             local_entry->MarkActivated(remote_entry->GetActivatedTime());
@@ -331,8 +336,8 @@ std::optional<syncer::ModelError> SendTabToSelfBridge::ApplySyncChangesImpl(
   Commit(std::move(batch));
 
   NotifyRemoteSendTabToSelfEntryDeleted(removed);
-  NotifyRemoteSendTabToSelfEntryAdded(added);
-  NotifyRemoteSendTabToSelfEntryOpened(opened);
+  NotifyRemoteSendTabToSelfEntryAdded(added_guids);
+  NotifyRemoteSendTabToSelfEntryOpened(opened_guids);
 
   commit_tracker_->OnIncrementalSyncComplete();
 
@@ -755,27 +760,33 @@ SendTabToSelfBridge::DestroyAndStealStoreForTest(
 }
 
 void SendTabToSelfBridge::NotifyRemoteSendTabToSelfEntryAdded(
-    base::span<const SendTabToSelfEntry* const> new_entries) {
-  if (new_entries.empty()) {
+    base::span<const std::string> guids) {
+  if (guids.empty()) {
     return;
   }
 
   std::vector<const SendTabToSelfEntry*> new_local_entries;
+  bool has_live_entry = false;
 
   // Only pass along entries that are not dismissed or opened, and are
   // targeted at this device, which is determined by comparing the cache guid
   // associated with the entry to each device's local list of recently used
   // cache_guids
   DCHECK(!change_processor()->TrackedCacheGuid().empty());
-  for (const SendTabToSelfEntry* entry : new_entries) {
+  for (const std::string& guid : guids) {
+    const SendTabToSelfEntry* entry = GetEntryByGUID(guid);
+    if (!entry) {
+      continue;
+    }
+    has_live_entry = true;
     if (IsTargetedToLocalDevice(*entry) && !entry->GetNotificationDismissed() &&
         !entry->IsOpened()) {
       new_local_entries.push_back(entry);
     }
   }
 
-  for (SendTabToSelfModelObserver& observer : observers_) {
-    observer.OnEntriesAddedRemotely(new_local_entries);
+  if (!has_live_entry) {
+    return;
   }
 
 #if BUILDFLAG(IS_IOS)
@@ -784,6 +795,10 @@ void SendTabToSelfBridge::NotifyRemoteSendTabToSelfEntryAdded(
                              new_local_entries.back()->GetURL().spec());
   }
 #endif
+
+  for (SendTabToSelfModelObserver& observer : observers_) {
+    observer.OnEntriesAddedRemotely(new_local_entries);
+  }
 }
 
 void SendTabToSelfBridge::NotifyRemoteSendTabToSelfEntryDeleted(
@@ -798,10 +813,22 @@ void SendTabToSelfBridge::NotifyRemoteSendTabToSelfEntryDeleted(
 }
 
 void SendTabToSelfBridge::NotifyRemoteSendTabToSelfEntryOpened(
-    base::span<const SendTabToSelfEntry* const> opened_entries) {
+    base::span<const std::string> guids) {
+  if (guids.empty()) {
+    return;
+  }
+
+  std::vector<const SendTabToSelfEntry*> opened_entries;
+  opened_entries.reserve(guids.size());
+  for (const std::string& guid : guids) {
+    if (const SendTabToSelfEntry* entry = GetEntryByGUID(guid)) {
+      opened_entries.push_back(entry);
+    }
+  }
   if (opened_entries.empty()) {
     return;
   }
+
   for (SendTabToSelfModelObserver& observer : observers_) {
     observer.OnEntriesOpenedRemotely(opened_entries);
   }

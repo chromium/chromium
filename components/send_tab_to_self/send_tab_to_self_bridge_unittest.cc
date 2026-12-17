@@ -2687,6 +2687,97 @@ TEST_F(SendTabToSelfBridgeTest,
   EXPECT_EQ("guid3", unopened_entries[2]->GetGUID());
 }
 
+TEST_F(SendTabToSelfBridgeTest,
+       ShouldNotNotifyDeletedEntryWhenAddedAndDeletedInSameBatch) {
+  InitializeBridge();
+
+  sync_pb::SendTabToSelfSpecifics deleted_unopened =
+      CreateSpecifics(1, AdvanceAndGetTime());
+  sync_pb::SendTabToSelfSpecifics deleted_opened =
+      CreateSpecifics(2, AdvanceAndGetTime());
+  deleted_opened.set_opened(true);
+  sync_pb::SendTabToSelfSpecifics kept_unopened =
+      CreateSpecifics(3, AdvanceAndGetTime());
+
+  syncer::EntityChangeList changes =
+      EntityAddList({deleted_unopened, deleted_opened, kept_unopened});
+  changes.push_back(syncer::EntityChange::CreateDelete(deleted_unopened.guid(),
+                                                       syncer::EntityData()));
+  changes.push_back(syncer::EntityChange::CreateDelete(deleted_opened.guid(),
+                                                       syncer::EntityData()));
+
+  EXPECT_CALL(*mock_observer(),
+              OnEntriesRemovedRemotely(
+                  ElementsAre(deleted_unopened.guid(), deleted_opened.guid())));
+  EXPECT_CALL(*mock_observer(), OnEntriesAddedRemotely(
+                                    ElementsAre(GuidIs(kept_unopened.guid()))));
+  EXPECT_CALL(*mock_observer(), OnEntriesOpenedRemotely(_)).Times(0);
+
+  bridge()->ApplyIncrementalSyncChanges(bridge()->CreateMetadataChangeList(),
+                                        std::move(changes));
+
+  EXPECT_EQ(nullptr, bridge()->GetEntryByGUID(deleted_unopened.guid()));
+  EXPECT_EQ(nullptr, bridge()->GetEntryByGUID(deleted_opened.guid()));
+  EXPECT_NE(nullptr, bridge()->GetEntryByGUID(kept_unopened.guid()));
+}
+
+TEST_F(SendTabToSelfBridgeTest,
+       ShouldNotNotifyAddedWhenAllAddedEntriesDeletedInSameBatch) {
+  InitializeBridge();
+
+  sync_pb::SendTabToSelfSpecifics deleted_entry =
+      CreateSpecifics(1, AdvanceAndGetTime());
+
+  syncer::EntityChangeList changes = EntityAddList({deleted_entry});
+  changes.push_back(syncer::EntityChange::CreateDelete(deleted_entry.guid(),
+                                                       syncer::EntityData()));
+
+  EXPECT_CALL(*mock_observer(),
+              OnEntriesRemovedRemotely(ElementsAre(deleted_entry.guid())));
+  EXPECT_CALL(*mock_observer(), OnEntriesAddedRemotely(_)).Times(0);
+  EXPECT_CALL(*mock_observer(), OnEntriesOpenedRemotely(_)).Times(0);
+
+  bridge()->ApplyIncrementalSyncChanges(bridge()->CreateMetadataChangeList(),
+                                        std::move(changes));
+
+  EXPECT_EQ(nullptr, bridge()->GetEntryByGUID(deleted_entry.guid()));
+}
+
+TEST_F(SendTabToSelfBridgeTest,
+       ShouldNotNotifyDeletedEntryWhenUpdatedAsOpenedAndDeletedInSameBatch) {
+  InitializeBridge();
+
+  sync_pb::SendTabToSelfSpecifics existing =
+      CreateSpecifics(1, AdvanceAndGetTime());
+  EXPECT_CALL(*mock_observer(),
+              OnEntriesAddedRemotely(ElementsAre(GuidIs(existing.guid()))));
+  bridge()->MergeFullSyncData(bridge()->CreateMetadataChangeList(),
+                              EntityAddList({existing}));
+  ASSERT_NE(nullptr, bridge()->GetEntryByGUID(existing.guid()));
+
+  sync_pb::SendTabToSelfSpecifics opened_update = existing;
+  opened_update.set_opened(true);
+  syncer::EntityData update_data;
+  *update_data.specifics.mutable_send_tab_to_self() = opened_update;
+  update_data.name = opened_update.url();
+
+  syncer::EntityChangeList changes;
+  changes.push_back(syncer::EntityChange::CreateUpdate(opened_update.guid(),
+                                                       std::move(update_data)));
+  changes.push_back(syncer::EntityChange::CreateDelete(opened_update.guid(),
+                                                       syncer::EntityData()));
+
+  EXPECT_CALL(*mock_observer(),
+              OnEntriesRemovedRemotely(ElementsAre(opened_update.guid())));
+  EXPECT_CALL(*mock_observer(), OnEntriesAddedRemotely(_)).Times(0);
+  EXPECT_CALL(*mock_observer(), OnEntriesOpenedRemotely(_)).Times(0);
+
+  bridge()->ApplyIncrementalSyncChanges(bridge()->CreateMetadataChangeList(),
+                                        std::move(changes));
+
+  EXPECT_EQ(nullptr, bridge()->GetEntryByGUID(opened_update.guid()));
+}
+
 }  // namespace
 
 }  // namespace send_tab_to_self
