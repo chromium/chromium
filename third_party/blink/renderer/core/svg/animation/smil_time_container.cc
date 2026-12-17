@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -469,7 +470,7 @@ bool SMILTimeContainer::AnimationsDisabled() const {
 }
 
 void SMILTimeContainer::UpdateDocumentOrderIndexes() {
-  unsigned timing_element_count = 0;
+  wtf_size_t timing_element_count = 0;
   for (SVGSMILElement& element :
        Traversal<SVGSMILElement>::DescendantsOf(OwnerSVGElement()))
     element.SetDocumentOrderIndex(timing_element_count++);

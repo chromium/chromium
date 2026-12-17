@@ -65,8 +65,8 @@ bool SVGAnimationElement::ParseValues(const String& value,
   // http://www.w3.org/TR/SVG11/animate.html#ValuesAttribute
   result.clear();
   Vector<StringView> parse_list = StringView(value).Split(';');
-  unsigned last = parse_list.size() - 1;
-  for (unsigned i = 0; i <= last; ++i) {
+  wtf_size_t last = parse_list.size() - 1;
+  for (wtf_size_t i = 0; i <= last; ++i) {
     parse_list[i] = parse_list[i].StripWhiteSpace(IsHTMLSpace<UChar>);
     if (parse_list[i].empty()) {
       // Tolerate trailing ';'
@@ -92,7 +92,7 @@ static bool ParseKeyTimes(const String& string,
                           bool verify_order) {
   result.clear();
   Vector<StringView> parse_list = StringView(string).Split(';');
-  for (unsigned n = 0; n < parse_list.size(); ++n) {
+  for (wtf_size_t n = 0; n < parse_list.size(); ++n) {
     StringView time_string = parse_list[n].StripWhiteSpace();
     if (time_string.empty()) {
       // Tolerate trailing ';'
@@ -415,7 +415,7 @@ void SVGAnimationElement::CalculateKeyTimesForCalcModePaced() {
   HeapVector<float> calculated_key_times;
   float total_distance = 0;
   calculated_key_times.push_back(0);
-  for (unsigned n = 0; n < values_count - 1; ++n) {
+  for (wtf_size_t n = 0; n < values_count - 1; ++n) {
     const Keyframe keyframe = {n, n + 1};
     // Distance in any units
     float distance = CalculateDistance(keyframe);
@@ -429,7 +429,7 @@ void SVGAnimationElement::CalculateKeyTimesForCalcModePaced() {
     return;
 
   // Normalize.
-  for (unsigned n = 1; n < calculated_key_times.size() - 1; ++n) {
+  for (wtf_size_t n = 1; n < calculated_key_times.size() - 1; ++n) {
     calculated_key_times[n] =
         calculated_key_times[n - 1] + calculated_key_times[n] / total_distance;
   }
@@ -441,9 +441,9 @@ static inline double SolveEpsilon(double duration) {
   return 1 / (200 * duration);
 }
 
-unsigned SVGAnimationElement::CalculateKeyTimesIndex(float percent) const {
-  unsigned index;
-  unsigned key_times_count = KeyTimes().size();
+wtf_size_t SVGAnimationElement::CalculateKeyTimesIndex(float percent) const {
+  wtf_size_t index;
+  wtf_size_t key_times_count = KeyTimes().size();
   // For linear and spline animations, the last value must be '1'. In those
   // cases we don't need to consider the last value, since |percent| is never
   // greater than one.
@@ -458,7 +458,7 @@ unsigned SVGAnimationElement::CalculateKeyTimesIndex(float percent) const {
 
 float SVGAnimationElement::CalculatePercentForSpline(
     float percent,
-    unsigned spline_index) const {
+    wtf_size_t spline_index) const {
   DCHECK_EQ(GetCalcMode(), kCalcModeSpline);
   SECURITY_DCHECK(spline_index < key_splines_.size());
   gfx::CubicBezier bezier = key_splines_[spline_index];
@@ -479,7 +479,7 @@ float SVGAnimationElement::CalculatePercentFromKeyPoints(float percent) const {
   if (percent == 1)
     return key_points_[key_points_.size() - 1];
 
-  unsigned index = CalculateKeyTimesIndex(percent);
+  wtf_size_t index = CalculateKeyTimesIndex(percent);
   float from_key_point = key_points_[index];
 
   if (GetCalcMode() == kCalcModeDiscrete)
@@ -515,10 +515,10 @@ float SVGAnimationElement::CurrentValuesFromKeyPoints(
   DCHECK_EQ(key_points_.size(), KeyTimes().size());
   const wtf_size_t values_count = ValuesCount();
   float effective_percent = CalculatePercentFromKeyPoints(percent);
-  unsigned index =
+  wtf_size_t index =
       effective_percent == 1
           ? values_count - 2
-          : static_cast<unsigned>(effective_percent * (values_count - 1));
+          : static_cast<wtf_size_t>(effective_percent * (values_count - 1));
   keyframe = {index, index + 1};
   return effective_percent;
 }
@@ -543,14 +543,14 @@ float SVGAnimationElement::CurrentValuesForValuesAnimation(
   if (!key_points_.empty() && calc_mode != kCalcModePaced)
     return CurrentValuesFromKeyPoints(percent, keyframe);
 
-  unsigned key_times_count = KeyTimes().size();
+  wtf_size_t key_times_count = KeyTimes().size();
   DCHECK(!key_times_count || values_count == key_times_count);
   DCHECK(!key_times_count || (key_times_count > 1 && !KeyTimes()[0]));
 
-  unsigned index = CalculateKeyTimesIndex(percent);
+  wtf_size_t index = CalculateKeyTimesIndex(percent);
   if (calc_mode == kCalcModeDiscrete) {
     if (!key_times_count)
-      index = static_cast<unsigned>(percent * values_count);
+      index = static_cast<wtf_size_t>(percent * values_count);
     keyframe = {index, index};
     return 0;
   }
@@ -561,7 +561,7 @@ float SVGAnimationElement::CurrentValuesForValuesAnimation(
     from_percent = KeyTimes()[index];
     to_percent = KeyTimes()[index + 1];
   } else {
-    index = static_cast<unsigned>(floorf(percent * (values_count - 1)));
+    index = static_cast<wtf_size_t>(floorf(percent * (values_count - 1)));
     from_percent = static_cast<float>(index) / (values_count - 1);
     to_percent = static_cast<float>(index + 1) / (values_count - 1);
   }
@@ -599,9 +599,9 @@ float SVGAnimationElement::CurrentValuesForPathAnimation(
       return percent;
     }
     wtf_size_t key_times_count = KeyTimes().size();
-    unsigned index = CalculateKeyTimesIndex(percent);
+    wtf_size_t index = CalculateKeyTimesIndex(percent);
     if (!key_times_count) {
-      index = static_cast<unsigned>(percent * keyframe_count);
+      index = static_cast<wtf_size_t>(percent * keyframe_count);
     }
     keyframe = {index, index};
     return percent;

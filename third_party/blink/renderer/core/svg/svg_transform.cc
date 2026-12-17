@@ -214,7 +214,7 @@ bool SVGTransform::Add(const SVGPropertyBase*, const SVGElement*) {
 
 void SVGTransform::CalculateAnimatedValue(const SMILAnimationEffectParameters&,
                                           float,
-                                          unsigned,
+                                          wtf_size_t,
                                           const SVGPropertyBase*,
                                           const SVGPropertyBase*,
                                           const SVGPropertyBase*,

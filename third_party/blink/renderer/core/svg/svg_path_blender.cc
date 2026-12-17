@@ -35,7 +35,7 @@ class SVGPathBlender::BlendState {
   STACK_ALLOCATED();
 
  public:
-  BlendState(float progress, unsigned add_types_count = 0)
+  BlendState(float progress, wtf_size_t add_types_count = 0)
       : progress_(progress),
         add_types_count_(add_types_count),
         is_in_first_half_of_animation_(progress < 0.5f),

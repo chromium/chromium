@@ -257,7 +257,7 @@ SVGSMILElement::Condition::Condition(Type type,
                                      const AtomicString& base_id,
                                      const AtomicString& name,
                                      SMILTime offset,
-                                     unsigned repeat)
+                                     wtf_size_t repeat)
     : type_(type),
       begin_or_end_(begin_or_end),
       base_id_(base_id),
@@ -1393,7 +1393,7 @@ SVGSMILElement::ProgressState SVGSMILElement::CalculateProgressState(
   }
   return {ClampTo<float>(simple_time.InternalValueAsDouble() /
                          simple_duration.InternalValueAsDouble()),
-          ClampTo<unsigned>(repeat)};
+          ClampTo<wtf_size_t>(repeat)};
 }
 
 SMILTime SVGSMILElement::NextProgressTime(SMILTime presentation_time) const {
@@ -1539,14 +1539,14 @@ struct SVGSMILElement::NotifyDependentsInfo {
         repeat_nr(0),
         begin(interval.begin),
         end(interval.end) {}
-  NotifyDependentsInfo(unsigned repeat_nr, SMILTime repeat_time)
+  NotifyDependentsInfo(wtf_size_t repeat_nr, SMILTime repeat_time)
       : origin(SMILTimeOrigin::kRepeat),
         repeat_nr(repeat_nr),
         begin(repeat_time),
         end(SMILTime::Unresolved()) {}
 
   SMILTimeOrigin origin;
-  unsigned repeat_nr;
+  wtf_size_t repeat_nr;
   SMILTime begin;  // repeat time if origin == kRepeat
   SMILTime end;
 };
@@ -1557,7 +1557,7 @@ void SVGSMILElement::NotifyDependentsOnNewInterval(
   NotifyDependents(NotifyDependentsInfo(interval));
 }
 
-void SVGSMILElement::NotifyDependentsOnRepeat(unsigned repeat_nr,
+void SVGSMILElement::NotifyDependentsOnRepeat(wtf_size_t repeat_nr,
                                               SMILTime repeat_time) {
   DCHECK(repeat_nr);
   DCHECK(repeat_time.IsFinite());

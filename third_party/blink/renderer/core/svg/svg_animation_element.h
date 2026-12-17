@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/svg/animation/svg_smil_element.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "ui/gfx/geometry/cubic_bezier.h"
 
 namespace blink {
@@ -172,13 +173,13 @@ class CORE_EXPORT SVGAnimationElement : public SVGSMILElement {
 
   float CalculatePercentFromKeyPoints(float percent) const;
   float CurrentValuesFromKeyPoints(float percent, Keyframe& keyframe) const;
-  float CalculatePercentForSpline(float percent, unsigned spline_index) const;
+  float CalculatePercentForSpline(float percent, wtf_size_t spline_index) const;
   float CalculatePercentForFromTo(float percent) const;
-  unsigned CalculateKeyTimesIndex(float percent) const;
+  wtf_size_t CalculateKeyTimesIndex(float percent) const;
 
   void SetCalcMode(const AtomicString&);
 
-  enum class AnimationValidity : unsigned char {
+  enum class AnimationValidity : uint8_t {
     kUnknown,
     kValid,
     kInvalid,

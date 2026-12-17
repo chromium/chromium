@@ -109,7 +109,7 @@ bool SVGStringListBase::Add(const SVGPropertyBase* other,
 void SVGStringListBase::CalculateAnimatedValue(
     const SMILAnimationEffectParameters&,
     float,
-    unsigned,
+    wtf_size_t,
     const SVGPropertyBase*,
     const SVGPropertyBase*,
     const SVGPropertyBase*,
