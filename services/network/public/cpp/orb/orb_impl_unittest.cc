@@ -2138,4 +2138,42 @@ TEST(CrossOriginReadBlockingTest, NeverSniffedOverridesAudioVideoSafelist) {
   }
 }
 
+TEST(CrossOriginReadBlockingTest, PdfMimeTypeAliases) {
+  static constexpr const char* kPdfContentTypes[] = {
+      "application/pdf",
+      "text/pdf",
+      "application/x-pdf",
+      "text/x-pdf",
+      "application/vnd.pdf",
+      "application/vnd.adobe.pdf",
+      "application/acrobat",
+      "image/pdf",
+      "audio/pdf",
+      "audio/x-pdf",
+      "video/pdf",
+      "video/acrobat",
+      "application/x-pdf; charset=utf-8",
+      "APPLICATION/X-PDF",
+  };
+
+  for (const char* content_type : kPdfContentTypes) {
+    SCOPED_TRACE(content_type);
+    PerFactoryState per_factory_state;
+    auto analyzer = ResponseAnalyzer::Create(&per_factory_state);
+
+    auto response = CreateResponse(
+        "HTTP/1.1 200 OK\n"
+        "Content-Type: " +
+        std::string(content_type) + "\n");
+
+    ResponseAnalyzer::Decision decision =
+        analyzer->Init(GURL("https://target.test/doc.pdf"),
+                       url::Origin::Create(GURL("https://initiator.test")),
+                       mojom::RequestMode::kNoCors,
+                       mojom::RequestDestination::kScript, *response);
+
+    EXPECT_EQ(ResponseAnalyzer::Decision::kBlock, decision);
+  }
+}
+
 }  // namespace network::orb

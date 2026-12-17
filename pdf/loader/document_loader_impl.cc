@@ -50,13 +50,15 @@ bool ResponseStatusSuccess(const URLLoaderWrapper* loader) {
 
 bool IsValidContentType(const std::string& type) {
   return (
+      // LINT.IfChange(PdfMimeTypeSuffixes)
       base::EndsWith(type, "/pdf", base::CompareCase::INSENSITIVE_ASCII) ||
       base::EndsWith(type, ".pdf", base::CompareCase::INSENSITIVE_ASCII) ||
       base::EndsWith(type, "/x-pdf", base::CompareCase::INSENSITIVE_ASCII) ||
+      base::EndsWith(type, "/acrobat", base::CompareCase::INSENSITIVE_ASCII) ||
+      // LINT.ThenChange(//services/network/public/cpp/orb/orb_mimetypes.cc:IsNeverSniffedMimeType)
       base::EndsWith(type, "/*", base::CompareCase::INSENSITIVE_ASCII) ||
       base::EndsWith(type, "/octet-stream",
                      base::CompareCase::INSENSITIVE_ASCII) ||
-      base::EndsWith(type, "/acrobat", base::CompareCase::INSENSITIVE_ASCII) ||
       base::EndsWith(type, "/unknown", base::CompareCase::INSENSITIVE_ASCII));
 }
 

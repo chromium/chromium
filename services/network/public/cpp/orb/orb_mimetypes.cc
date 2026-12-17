@@ -95,6 +95,7 @@ const char kXmlSuffix[] = "+xml";
 // disclosure of "application/zip" even though Chrome doesn't have built-in
 // support for this resource type.  And CORB also wants to protect
 // "application/pdf" even though Chrome happens to support this resource type.
+// LINT.IfChange(IsNeverSniffedMimeType)
 bool IsNeverSniffedMimeType(std::string_view mime_type) {
   static constexpr auto kNeverSniffedMimeTypes = base::MakeFixedFlatSet<
       std::string_view>({
@@ -115,11 +116,12 @@ bool IsNeverSniffedMimeType(std::string_view mime_type) {
       // handled by MimeHandlerView (although we would want to protect them even
       // if Chrome didn't support rendering these content types and/or if there
       // was no such thing as MimeHandlerView).
+      // Note that `application/pdf` and `text/pdf` are covered by `"/pdf"` in
+      // `kNeverSniffedSuffixes` below.
       "application/msexcel",
       "application/mspowerpoint",
       "application/msword",
       "application/msword-template",
-      "application/pdf",
       "application/vnd.ces-quickpoint",
       "application/vnd.ces-quicksheet",
       "application/vnd.ces-quickword",
@@ -146,7 +148,6 @@ bool IsNeverSniffedMimeType(std::string_view mime_type) {
       "application/vnd.spreadsheet-openxml",
       "application/vnd.wordprocessing-openxml",
       "text/csv",
-      "text/pdf",
       // Additional types blocked without sniffing - see
       // https://crbug.com/563877891 and https://crbug.com/565505280:
       "application/proto",
@@ -193,6 +194,15 @@ bool IsNeverSniffedMimeType(std::string_view mime_type) {
       // Covers `application/grpc-web+proto`, `application/grpc+proto`,
       // `application/connect+proto`, etc.
       "+proto",
+      // Covers `application/pdf`, `text/pdf`, and PDF MIME type aliases
+      // accepted by `IsValidContentType` in
+      // `pdf/loader/document_loader_impl.cc` (e.g., `application/vnd.pdf`,
+      // `application/vnd.adobe.pdf`, `application/acrobat`,
+      // `application/x-pdf`, `text/x-pdf`, etc.).
+      ".pdf",
+      "/acrobat",
+      "/pdf",
+      "/x-pdf",
   };
 
   // All items need to be lower-case, to support case-insensitive comparisons
@@ -224,6 +234,7 @@ bool IsNeverSniffedMimeType(std::string_view mime_type) {
   }
   return false;
 }
+// LINT.ThenChange()
 
 }  // namespace
 

@@ -33,6 +33,12 @@ TEST(CrossOriginReadBlockingTest, GetCanonicalMimeType) {
 
       // Other mime types:
       {"application/foobar", MimeType::kOthers},
+      {"application/foobarpdf", MimeType::kOthers},
+      {"application/pdf+blah", MimeType::kOthers},
+      {"application/pdf-other", MimeType::kOthers},
+      {"application/vnd.pdf-other", MimeType::kOthers},
+      {"application/x-pdf-other", MimeType::kOthers},
+      {"application/acrobat-other", MimeType::kOthers},
 
       // Regression tests for https://crbug.com/799155 (prefix/suffix matching):
       {"application/activity+json", MimeType::kJson},
@@ -47,6 +53,9 @@ TEST(CrossOriginReadBlockingTest, GetCanonicalMimeType) {
       {"APPLICATION/JSON", MimeType::kJson},
       {"APPLICATION/ACTIVITY+JSON", MimeType::kJson},
       {"appLICAtion/zIP", MimeType::kNeverSniffed},
+      {"APPLICATION/X-PDF", MimeType::kNeverSniffed},
+      {"Application/Vnd.Pdf", MimeType::kNeverSniffed},
+      {"APPLICATION/ACROBAT", MimeType::kNeverSniffed},
 
       // Images are allowed cross-site, and SVG is an image, so we should
       // classify SVG as "other" instead of "xml" (even though it technically is
@@ -73,6 +82,7 @@ TEST(CrossOriginReadBlockingTest, GetCanonicalMimeType) {
       {"application/xml+blah", MimeType::kOthers},
 
       // Types protected without sniffing.
+      {"application/acrobat", MimeType::kNeverSniffed},
       {"application/connect+proto", MimeType::kNeverSniffed},
       {"application/grpc-web+proto", MimeType::kNeverSniffed},
       {"application/gzip", MimeType::kNeverSniffed},
@@ -81,21 +91,28 @@ TEST(CrossOriginReadBlockingTest, GetCanonicalMimeType) {
       {"application/proto", MimeType::kNeverSniffed},
       {"application/protobuf", MimeType::kNeverSniffed},
       {"application/rtf", MimeType::kNeverSniffed},
+      {"application/vnd.adobe.pdf", MimeType::kNeverSniffed},
       {"application/vnd.google.protobuf", MimeType::kNeverSniffed},
       {"application/vnd.oasis.opendocument.presentation",
        MimeType::kNeverSniffed},
       {"application/vnd.oasis.opendocument.spreadsheet",
        MimeType::kNeverSniffed},
       {"application/vnd.oasis.opendocument.text", MimeType::kNeverSniffed},
+      {"application/vnd.pdf", MimeType::kNeverSniffed},
       {"application/x-7z-compressed", MimeType::kNeverSniffed},
       {"application/x-gzip", MimeType::kNeverSniffed},
+      {"application/x-pdf", MimeType::kNeverSniffed},
       {"application/x-protobuf", MimeType::kNeverSniffed},
       {"application/x-protobuffer", MimeType::kNeverSniffed},
       {"application/x-yaml", MimeType::kNeverSniffed},
       {"application/yaml", MimeType::kNeverSniffed},
       {"application/zip", MimeType::kNeverSniffed},
+      {"audio/pdf", MimeType::kNeverSniffed},
+      {"image/pdf", MimeType::kNeverSniffed},
+      {"image/x-pdf", MimeType::kNeverSniffed},
       {"multipart/byteranges", MimeType::kNeverSniffed},
       {"multipart/signed", MimeType::kNeverSniffed},
+      {"text/acrobat", MimeType::kNeverSniffed},
       {"text/calendar", MimeType::kNeverSniffed},
       {"text/csv", MimeType::kNeverSniffed},
       {"text/event-stream", MimeType::kNeverSniffed},
@@ -103,9 +120,12 @@ TEST(CrossOriginReadBlockingTest, GetCanonicalMimeType) {
       {"text/rtf", MimeType::kNeverSniffed},
       {"text/tab-separated-values", MimeType::kNeverSniffed},
       {"text/vcard", MimeType::kNeverSniffed},
+      {"text/vnd.pdf", MimeType::kNeverSniffed},
+      {"text/x-pdf", MimeType::kNeverSniffed},
       {"text/x-vcard", MimeType::kNeverSniffed},
       {"text/x-yaml", MimeType::kNeverSniffed},
       {"text/yaml", MimeType::kNeverSniffed},
+      {"video/pdf", MimeType::kNeverSniffed},
   };
 
   for (const auto& test : tests) {

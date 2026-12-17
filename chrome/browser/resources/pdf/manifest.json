@@ -18,10 +18,12 @@
   "host_permissions": [
     "chrome://resources/*"
   ],
+  // LINT.IfChange(PdfMimeTypes)
   "mime_types": [
     "application/pdf",
     "text/pdf"
   ],
+  // LINT.ThenChange(//services/network/public/cpp/orb/orb_mimetypes.cc:IsNeverSniffedMimeType)
   "content_security_policy": {
     "extension_pages": "script-src 'self' chrome://resources; object-src 'self'"
   },
