@@ -14,7 +14,7 @@ import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, isLive, markAllDirty, markTimelineDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {drawTimeline, initTimeline, issueSeverity, setLive} from './timeline.js';
+import {drawTimeline, initTimeline, issueSeverity, jumpToTime, setLive} from './timeline.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
@@ -398,6 +398,8 @@ function renderProblems() {
         el('div', {className: 'detail'},
            issue.detail || (issue.textDropped ? TEXT_DROPPED : '')),
         issue.evidence.length ? evidence : null,
+        el('button', {onclick: () => jumpToTime(issue.firstMs)},
+           'Show on timeline'),
         toolCallId !== null ?
             el('button', {onclick: () => showToolCall(toolCallId)},
                `Show tool call #${toolCallId}`) :
@@ -552,7 +554,9 @@ function toolCallDetails(call: ToolCall): HTMLTableRowElement {
                  .join('\n'),
            ],
          ]),
-         actorSteps(call)));
+         actorSteps(call),
+         el('button', {onclick: () => jumpToTime(toMs(call.receivedTime))},
+            'Show on timeline')));
 }
 
 // Makes the details rows of the Tool calls table span the columns that are

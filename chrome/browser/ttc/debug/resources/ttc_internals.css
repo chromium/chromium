@@ -314,8 +314,11 @@ button:hover {
 }
 
 #timeline {
+  cursor: grab;
   display: block;
   height: 320px;
+  /* Vertical touch scrolling still scrolls the page; horizontal drags pan. */
+  touch-action: pan-y;
   width: 100%;
 }
 

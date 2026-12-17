@@ -4,8 +4,9 @@
 
 // The canvas timeline of chrome://ttc-internals.
 
-import {markTimelineDirty, sessionNowMs, state} from './state.js';
-import {ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
+import {playRange} from './audio.js';
+import {isLive, markTimelineDirty, sessionNowMs, state} from './state.js';
+import {AudioStream, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {TimelineEvent} from './ttc_debug.mojom-webui.js';
 import {$, formatClock, toMs, TOOL_STATUS_NAME, toolEffectText} from './util.js';
 
@@ -42,6 +43,8 @@ const MIC_LEVEL_SCALE = 1.6;
 const MIC_LEVEL_INTERVAL_MS = 40;
 // How wide a bar of the audio received lane is, as session time.
 const OUTPUT_BAR_MS = 50;
+// How much input audio a click on the mic lane plays.
+const CLICK_PLAY_MS = 8000;
 
 const SEVERITIES = new Set(['error', 'warning', 'info']);
 const SEVERITY_COLORS: Record<string, string> = {
@@ -86,6 +89,8 @@ const MARKER_COLORS: Record<string, string> = {
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
 let hoverTargets: HoverTarget[] = [];
+let drag: {pointerId: number, startX: number, startEnd: number, moved: boolean}|
+    null = null;
 // Where the plot is on the canvas, right of the lane labels, and the session
 // time at its left edge. Set on each draw.
 let plotLeft = 96;
@@ -130,12 +135,47 @@ function niceStep(ms: number): number {
   return 600000;
 }
 
+// The session time at `clientX`, as of the last draw: the inverse of
+// timeToX().
+function timeAtX(clientX: number): number {
+  const x = clientX - canvas.getBoundingClientRect().left;
+  return viewStart + (x - plotLeft) / plotWidth * state.viewSpanMs;
+}
+
+// Length of the range the view can pan over: the session so far (all of it
+// once it ended), or the visible span if the session is shorter.
+function totalMs(): number {
+  return Math.max(sessionNowMs(), state.viewSpanMs);
+}
+
+// Keeps the view inside [0, totalMs()].
+function clampView() {
+  state.viewEndMs =
+      Math.min(totalMs(), Math.max(state.viewSpanMs, state.viewEndMs));
+}
+
+// Follows the present again once the view reaches the end of a live session.
+function maybeResumeLive() {
+  if (isLive() && state.viewEndMs >= sessionNowMs() - 1) {
+    setLive(true);
+  }
+}
+
 export function setLive(live: boolean) {
   state.live = live;
   const toggle = $('live-toggle');
   toggle.textContent = live ? 'Pause' : 'Live';
   toggle.title = live ? 'Stop following the present' : 'Follow the present';
   markTimelineDirty();
+}
+
+// Pauses the timeline and centers it on `ms`.
+export function jumpToTime(ms: number) {
+  setLive(false);
+  state.viewEndMs = ms + state.viewSpanMs / 2;
+  clampView();
+  markTimelineDirty();
+  canvas.scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 
 // The x coordinate of session time `t` on the canvas.
@@ -478,6 +518,8 @@ export function drawTimeline() {
 
   if (state.live) {
     state.viewEndMs = Math.max(state.viewSpanMs, sessionNowMs());
+  } else {
+    clampView();
   }
   viewStart = state.viewEndMs - state.viewSpanMs;
   drawLaneLabels();
@@ -539,16 +581,74 @@ function updateTooltip(e: MouseEvent) {
   tooltip.style.top = `${e.clientY - card.top + 14}px`;
 }
 
-// Wires up hover. The mouse wheel is left to scroll the page.
+// Wires up drag to pan (mouse, pen or touch), hover and click-to-play. The
+// mouse wheel is left to scroll the page.
 export function initTimeline() {
   canvas = $<HTMLCanvasElement>('timeline');
   ctx = canvas.getContext('2d')!;
 
+  canvas.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0) {
+      return;
+    }
+    drag = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startEnd: state.viewEndMs,
+      moved: false,
+    };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = 'grabbing';
+  });
+
   canvas.addEventListener('pointermove', (e: PointerEvent) => {
+    if (drag && e.pointerId === drag.pointerId) {
+      const rect = canvas.getBoundingClientRect();
+      const dx = e.clientX - drag.startX;
+      if (Math.abs(dx) > 3) {
+        drag.moved = true;
+        setLive(false);
+      }
+      if (drag.moved) {
+        state.viewEndMs = drag.startEnd -
+            dx / Math.max(1, rect.width - plotLeft) * state.viewSpanMs;
+        clampView();
+        markTimelineDirty();
+      }
+      return;
+    }
     if (e.pointerType === 'mouse') {
       updateTooltip(e);
     }
   });
+
+  const endDrag = (e: PointerEvent, cancelled: boolean) => {
+    if (!drag || e.pointerId !== drag.pointerId) {
+      return;
+    }
+    const moved = drag.moved;
+    const wasClick = !moved && !cancelled;
+    drag = null;
+    canvas.style.cursor = 'grab';
+    // A click leaves a paused timeline paused.
+    if (moved) {
+      maybeResumeLive();
+    }
+    if (!wasClick) {
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const micTop = laneTop('mic');
+    if (y >= micTop && y < micTop + lane('mic').height &&
+        e.clientX - rect.left > plotLeft) {
+      const t = Math.max(0, timeAtX(e.clientX));
+      playRange(AudioStream.kInput, {startMs: t, endMs: t + CLICK_PLAY_MS});
+    }
+  };
+  canvas.addEventListener('pointerup', (e: PointerEvent) => endDrag(e, false));
+  canvas.addEventListener(
+      'pointercancel', (e: PointerEvent) => endDrag(e, true));
 
   canvas.addEventListener('pointerleave', () => {
     $('tooltip').hidden = true;
