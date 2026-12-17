@@ -20,6 +20,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -35,7 +36,9 @@ import org.chromium.ui.base.TestActivity;
 /** Unit tests for {@link GlicPromoCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class GlicPromoCoordinatorUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Runnable mOnPositiveButtonClicked;
     @Mock private Runnable mOnDismissed;

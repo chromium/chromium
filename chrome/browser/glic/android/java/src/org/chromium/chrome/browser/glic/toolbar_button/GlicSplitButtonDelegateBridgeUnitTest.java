@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
@@ -39,7 +40,8 @@ import java.util.List;
 public class GlicSplitButtonDelegateBridgeUnitTest {
     private static final long NATIVE_BRIDGE_PTR = 200L;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private GlicSplitButtonDelegate mDelegateMock;
     @Mock private GlicSplitButtonDelegateBridge.Natives mNativesMock;

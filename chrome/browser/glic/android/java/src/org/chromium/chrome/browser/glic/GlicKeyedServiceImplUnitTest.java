@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -51,7 +52,8 @@ public class GlicKeyedServiceImplUnitTest {
     private static final long NATIVE_PTR = 12345L;
     private static final long BROWSER_WINDOW_PTR = 67890L;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private GlicKeyedServiceImpl.Natives mNativesMock;
     @Mock private Profile mProfileMock;
@@ -67,7 +69,6 @@ public class GlicKeyedServiceImplUnitTest {
         GlicKeyedServiceImplJni.setInstanceForTesting(mNativesMock);
         TrackerFactory.setTrackerForTests(mTrackerMock);
         mService = new GlicKeyedServiceImpl(NATIVE_PTR);
-        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         UserPrefs.setPrefServiceForTesting(
                 mProfileMock, AdaptiveToolbarPrefs.createPrefServiceForTesting());
     }
@@ -92,6 +93,7 @@ public class GlicKeyedServiceImplUnitTest {
 
     @Test
     public void testIsGlicShortcutActive_AdaptiveToolbarSelection() {
+        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         setAdaptiveToolbarButton(AdaptiveToolbarButtonVariant.GLIC);
         assertTrue(mService.isGlicShortcutActive(mProfileMock));
 
@@ -102,6 +104,7 @@ public class GlicKeyedServiceImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsGlicShortcutActive_FalseWhenBottomBarEnabled() {
+        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         setAdaptiveToolbarButton(AdaptiveToolbarButtonVariant.GLIC);
         assertFalse(mService.isGlicShortcutActive(mProfileMock));
         assertTrue(mService.isBottomBarEnabled());

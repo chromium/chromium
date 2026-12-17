@@ -13,6 +13,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -22,7 +23,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 /** Unit tests for {@link GlicMetrics}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class GlicMetricsUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mConsumerProfile;
     @Mock private Profile mEnterpriseProfile;
@@ -31,12 +33,11 @@ public class GlicMetricsUnitTest {
     @Before
     public void setUp() {
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
-        when(mGlicMetricsJni.getMetricsInfix(mConsumerProfile)).thenReturn("Consumer");
-        when(mGlicMetricsJni.getMetricsInfix(mEnterpriseProfile)).thenReturn("Enterprise");
     }
 
     @Test
     public void testRecordEntryPointClick_consumerOther() {
+        when(mGlicMetricsJni.getMetricsInfix(mConsumerProfile)).thenReturn("Consumer");
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
@@ -58,6 +59,7 @@ public class GlicMetricsUnitTest {
 
     @Test
     public void testRecordEntryPointClick_enterpriseNtp() {
+        when(mGlicMetricsJni.getMetricsInfix(mEnterpriseProfile)).thenReturn("Enterprise");
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(
@@ -94,6 +96,7 @@ public class GlicMetricsUnitTest {
 
     @Test
     public void testRecordWebContentsContextMenuResult_enterpriseExecuted() {
+        when(mGlicMetricsJni.getMetricsInfix(mEnterpriseProfile)).thenReturn("Enterprise");
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord("Glic.WebContentsContextMenu.Link", 1)
@@ -111,6 +114,7 @@ public class GlicMetricsUnitTest {
 
     @Test
     public void testRecordSendSelectedTextSucceeded_enterprise() {
+        when(mGlicMetricsJni.getMetricsInfix(mEnterpriseProfile)).thenReturn("Enterprise");
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectBooleanRecord("Glic.EntryPoint.SendSelectedTextSucceeded", true)

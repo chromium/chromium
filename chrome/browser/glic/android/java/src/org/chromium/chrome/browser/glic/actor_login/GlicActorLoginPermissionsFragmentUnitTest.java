@@ -29,6 +29,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -52,7 +53,8 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class GlicActorLoginPermissionsFragmentUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<BlankUiTestActivity> mActivityScenarioRule =
@@ -163,16 +165,7 @@ public class GlicActorLoginPermissionsFragmentUnitTest {
 
     @Test
     public void testPopulatePermissions_Empty() {
-        // Mock getAllPermissions to return empty list
-        doAnswer(
-                        invocation -> {
-                            Callback<List<ActorLoginPermission>> callback =
-                                    invocation.getArgument(1);
-                            callback.onResult(new ArrayList<>());
-                            return null;
-                        })
-                .when(mGlicActorLoginBridgeJniMock)
-                .getAllPermissions(any(), any());
+        mTestPermissions = new ArrayList<>();
 
         GlicActorLoginPermissionsFragment fragment = launchFragment();
 
