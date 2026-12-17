@@ -310,4 +310,10 @@ suite('cr-checkbox', function() {
     await whenChange;
     assertDeepEquals(['checked-changed', 'checked-changed', 'change'], events);
   });
+
+  test('CheckmarkSvgIsAriaHidden', () => {
+    const checkmark = checkbox.shadowRoot.querySelector('#checkmark');
+    assertTrue(!!checkmark);
+    assertEquals('true', checkmark.ariaHidden);
+  });
 });
