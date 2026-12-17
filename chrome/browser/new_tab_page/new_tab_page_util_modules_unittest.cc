@@ -252,6 +252,7 @@ class NewTabPageUtilWidgetPlatformParamsDisabledTest
         {{launchpad::features::kLaunchpad, {}},
          {ntp_features::kNtpWidgetPlatform,
           {{ntp_features::kNtpWidgetPlatformDriveParam.name, "false"},
+           {ntp_features::kNtpWidgetPlatformConsumerDriveParam.name, "false"},
            {ntp_features::kNtpWidgetPlatformLaunchpadParam.name, "false"}}}},
         {});
   }
@@ -342,6 +343,8 @@ TEST_P(NewTabPageUtilEnableFlagTest, DriveIsNotManaged) {
 
 TEST_P(NewTabPageUtilTest, DisableDriveWidgetByToT) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
   CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
                     " disabled: default feature flag value");
 }
@@ -361,6 +364,8 @@ TEST_P(NewTabPageUtilEnableFlagTest, EnableDriveWidgetByFlag) {
 
 TEST_P(NewTabPageUtilDisableFlagTest, DisableDriveWidgetByFlag) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
   CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
                     " disabled: feature flag forced off");
 }
@@ -368,11 +373,73 @@ TEST_P(NewTabPageUtilDisableFlagTest, DisableDriveWidgetByFlag) {
 TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledTest,
        DisableDriveWidgetWhenParamDisabled) {
   EXPECT_FALSE(IsDriveWidgetEnabled());
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   CheckInternalsLog(
       std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
       " disabled: param disabled");
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformConsumerDriveParam.name) +
+      " disabled: param disabled");
 #else
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: unsupported os");
+#endif
+}
+
+TEST_P(NewTabPageUtilEnableFlagTest,
+       DriveWidgetEnabledForBothProfilesByDefault) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_TRUE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_TRUE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+#else
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+#endif
+}
+
+TEST_P(NewTabPageUtilTest,
+       DriveWidgetEnabledOnlyForManagedProfileWhenConsumerDriveParamDisabled) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      ntp_features::kNtpWidgetPlatform,
+      {{ntp_features::kNtpWidgetPlatformConsumerDriveParam.name, "false"}});
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_TRUE(IsDriveWidgetEnabled());
+  EXPECT_TRUE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformConsumerDriveParam.name) +
+      " disabled: param disabled");
+#else
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: unsupported os");
+#endif
+}
+
+TEST_P(NewTabPageUtilTest,
+       DriveWidgetEnabledOnlyForUnmanagedProfileWhenDriveParamDisabled) {
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndEnableFeatureWithParameters(
+      ntp_features::kNtpWidgetPlatform,
+      {{ntp_features::kNtpWidgetPlatformDriveParam.name, "false"}});
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_TRUE(IsDriveWidgetEnabled());
+  EXPECT_TRUE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: param disabled");
+#else
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/false));
+  EXPECT_FALSE(IsDriveWidgetEnabledForProfile(/*is_managed_profile=*/true));
   CheckInternalsLog(
       std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
       " disabled: unsupported os");

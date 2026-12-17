@@ -38,6 +38,7 @@ bool IsCartModuleEnabled();
 bool IsDriveModuleEnabled();
 bool IsDriveModuleEnabledForProfile(bool is_managed_profile, Profile* profile);
 bool IsDriveWidgetEnabled();
+bool IsDriveWidgetEnabledForProfile(bool is_managed_profile);
 bool IsEnUSLocaleOnlyFeatureEnabled(const base::Feature& ntp_feature);
 bool IsFeatureEnabled(const base::Feature& feature);
 bool IsFeatureForceEnabled(const base::Feature& feature);

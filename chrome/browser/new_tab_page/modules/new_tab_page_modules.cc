@@ -37,7 +37,7 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
                          IDS_NTP_MODULES_GOOGLE_CALENDAR_TITLE);
   }
 
-  if (IsDriveWidgetEnabled()) {
+  if (IsDriveWidgetEnabledForProfile(is_managed_profile)) {
     details.emplace_back(ntp_modules::kDriveModuleId,
                          IDS_NTP_MODULES_DRIVE_NAME);
   }

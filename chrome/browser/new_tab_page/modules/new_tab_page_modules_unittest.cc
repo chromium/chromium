@@ -252,16 +252,65 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_DriveParamDisabled) {
       {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
 
   const std::vector<ntp::ModuleIdDetail> module_id_details =
-      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/true,
                                /*profile=*/&profile());
   EXPECT_TRUE(
       HasModuleId(module_id_details, ntp_modules::kGoogleCalendarModuleId));
   EXPECT_FALSE(HasModuleId(module_id_details, ntp_modules::kDriveModuleId));
   EXPECT_TRUE(HasModuleId(module_id_details,
                           ntp_modules::kMostRelevantTabResumptionModuleId));
-  EXPECT_TRUE(HasModuleId(module_id_details, ntp_modules::kLaunchpadModuleId));
   EXPECT_TRUE(
       HasModuleId(module_id_details, ntp_modules::kRecentlyClosedModuleId));
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_ConsumerDriveParamEnabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformDriveParam.name, "false"},
+         {ntp_features::kNtpWidgetPlatformConsumerDriveParam.name, "true"}}}},
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, {ntp_features::kNtpWidgetPlatform}));
+
+  const std::vector<ntp::ModuleIdDetail> unmanaged_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_EQ(IsDriveSupportedOnOs(),
+            HasModuleId(unmanaged_details, ntp_modules::kDriveModuleId));
+  if (IsDriveSupportedOnOs()) {
+    auto it = std::ranges::find(unmanaged_details, ntp_modules::kDriveModuleId,
+                                &ntp::ModuleIdDetail::id_);
+    ASSERT_NE(it, unmanaged_details.end());
+    EXPECT_EQ(IDS_NTP_MODULES_DRIVE_NAME, it->name_message_id_);
+    EXPECT_EQ(std::nullopt, it->description_message_id_);
+  }
+
+  const std::vector<ntp::ModuleIdDetail> managed_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/true,
+                               /*profile=*/&profile());
+  EXPECT_FALSE(HasModuleId(managed_details, ntp_modules::kDriveModuleId));
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_ConsumerDriveParamDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformConsumerDriveParam.name, "false"}}}},
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, {ntp_features::kNtpWidgetPlatform}));
+
+  const std::vector<ntp::ModuleIdDetail> unmanaged_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_FALSE(HasModuleId(unmanaged_details, ntp_modules::kDriveModuleId));
+
+  const std::vector<ntp::ModuleIdDetail> managed_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/true,
+                               /*profile=*/&profile());
+  EXPECT_EQ(IsDriveSupportedOnOs(),
+            HasModuleId(managed_details, ntp_modules::kDriveModuleId));
 }
 
 TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_TabResumptionParamDisabled) {

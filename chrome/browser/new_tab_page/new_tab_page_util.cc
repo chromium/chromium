@@ -160,9 +160,33 @@ bool IsDriveWidgetEnabled() {
     return false;
   }
 
-  if (!ntp_features::kNtpWidgetPlatformDriveParam.Get()) {
+  if (!ntp_features::kNtpWidgetPlatformDriveParam.Get() &&
+      !ntp_features::kNtpWidgetPlatformConsumerDriveParam.Get()) {
     LogModuleEnablement(ntp_features::kNtpWidgetPlatformDriveParam.name, false,
                         "param disabled");
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformConsumerDriveParam.name,
+                        false, "param disabled");
+    return false;
+  }
+
+  return true;
+}
+
+bool IsDriveWidgetEnabledForProfile(bool is_managed_profile) {
+  if (!IsDriveWidgetEnabled()) {
+    return false;
+  }
+
+  if (is_managed_profile && !ntp_features::kNtpWidgetPlatformDriveParam.Get()) {
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformDriveParam.name, false,
+                        "param disabled");
+    return false;
+  }
+
+  if (!is_managed_profile &&
+      !ntp_features::kNtpWidgetPlatformConsumerDriveParam.Get()) {
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformConsumerDriveParam.name,
+                        false, "param disabled");
     return false;
   }
 

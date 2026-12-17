@@ -620,6 +620,9 @@ const base::FeatureParam<bool> kNtpWidgetPlatformCalendarParam{
 const base::FeatureParam<bool> kNtpWidgetPlatformDriveParam{
     &ntp_features::kNtpWidgetPlatform, "drive", true};
 
+const base::FeatureParam<bool> kNtpWidgetPlatformConsumerDriveParam{
+    &ntp_features::kNtpWidgetPlatform, "consumer_drive", true};
+
 const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam{
     &ntp_features::kNtpWidgetPlatform, "launchpad", true};
 

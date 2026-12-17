@@ -333,6 +333,10 @@ extern const base::FeatureParam<bool> kNtpWidgetPlatformCalendarParam;
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpWidgetPlatformDriveParam;
 
+// Parameter determining whether the consumer Google Drive widget is enabled
+// when `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformConsumerDriveParam;
+
 // Parameter determining whether the Launchpad widget is enabled when
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam;

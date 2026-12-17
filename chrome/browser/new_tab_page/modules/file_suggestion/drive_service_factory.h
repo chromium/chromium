@@ -11,7 +11,7 @@
 class DriveService;
 class Profile;
 
-class DriveServiceFactory : ProfileKeyedServiceFactory {
+class DriveServiceFactory : public ProfileKeyedServiceFactory {
  public:
   static DriveService* GetForProfile(Profile* profile);
   static DriveServiceFactory* GetInstance();
