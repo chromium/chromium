@@ -4,12 +4,11 @@
 
 package org.chromium.chrome.browser.download;
 
-import android.webkit.MimeTypeMap;
+import android.os.Build;
 
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Shadows;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
@@ -89,12 +88,11 @@ public class MimeUtilsUnitTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
     public void testGetPlatformExtensionForMimeType() {
-        var shadowMimeTypeMap = Shadows.shadowOf(MimeTypeMap.getSingleton());
-        shadowMimeTypeMap.addExtensionMimeTypeMapping("vcf", "text/vcard");
-        shadowMimeTypeMap.addExtensionMimeTypeMapping("txt", "text/plain");
-        Assert.assertEquals("vcf", MimeUtils.getPlatformExtensionForMimeType("text/vcard"));
+        // Robolectric only delegates to Android's full MimeTypeMap table on API 31+.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Assert.assertEquals("vcf", MimeUtils.getPlatformExtensionForMimeType("text/vcard"));
+        }
         Assert.assertEquals("txt", MimeUtils.getPlatformExtensionForMimeType("text/plain"));
         Assert.assertEquals(
                 "txt", MimeUtils.getPlatformExtensionForMimeType("TEXT/PLAIN ; charset=utf-8"));

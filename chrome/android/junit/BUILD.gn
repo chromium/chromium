@@ -648,6 +648,8 @@ if (is_android) {
 
   robolectric_library(
       "chrome_junit_tests_org.chromium.chrome.browser.browserservices") {
+    resources_package = "org.chromium.chrome"
+
     sources = [
       "src/org/chromium/chrome/browser/browserservices/InstalledWebappBroadcastReceiverTest.java",
       "src/org/chromium/chrome/browser/browserservices/InstalledWebappDataRegisterTest.java",
@@ -688,6 +690,7 @@ if (is_android) {
 
     deps = [
       ":chrome_junit_tests_helper",
+      "//chrome/test/android:empty_attribute_set_resources",
       "//components/permissions/android:core_java",
       "//url/mojom:url_mojom_origin_java",
     ]

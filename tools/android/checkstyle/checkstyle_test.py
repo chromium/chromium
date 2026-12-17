@@ -970,6 +970,29 @@ class A {
         self._check()
 
     @java("""
+import org.robolectric.Robolectric;
+class A {
+    void f() {
+        Robolectric.buildAttributeSet().build();
+    }
+}
+""")
+    def test_RobolectricBuildAttributeSet(self):
+        self._check('Robolectric.buildAttributeSet() is deprecated.')
+
+    @java("""
+import org.robolectric.Robolectric;
+class A {
+    // Robolectric.buildAttributeSet() is mentioned in a comment only.
+    void f() {
+        Robolectric.getAttributeSetFromXml(1);
+    }
+}
+""")
+    def test_RobolectricBuildAttributeSet_good(self):
+        self._check()
+
+    @java("""
 import androidx.annotation.Nullable;
 import org.chromium.build.annotations.NullMarked;
 @NullMarked class MarkImportsAsUsed<T extends @Nullable Object> {}

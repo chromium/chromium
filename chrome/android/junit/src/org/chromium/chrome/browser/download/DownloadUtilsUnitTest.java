@@ -27,7 +27,6 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Browser;
 import android.view.ViewConfiguration;
-import android.webkit.MimeTypeMap;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
@@ -714,12 +713,7 @@ public class DownloadUtilsUnitTest {
                 .updateLastAccessTime(eq(TEST_GUID), eq(primaryOtrProfileId));
     }
 
-    @SuppressWarnings("deprecation")
     private void registerAutoOpenMimeHandlers(String filePath, String originalUrl) {
-        var shadowMimeTypeMap = Shadows.shadowOf(MimeTypeMap.getSingleton());
-        shadowMimeTypeMap.addExtensionMimeTypeMapping(
-                "apk", "application/vnd.android.package-archive");
-        shadowMimeTypeMap.addExtensionMimeTypeMapping("txt", "text/plain");
         for (String mimeType :
                 new String[] {"text/plain", "application/vnd.android.package-archive"}) {
             DownloadOpenRequest req =

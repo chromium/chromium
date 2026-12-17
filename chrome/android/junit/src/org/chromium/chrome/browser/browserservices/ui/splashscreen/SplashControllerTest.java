@@ -69,7 +69,8 @@ public class SplashControllerTest {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mCompositorViewHolder =
-                new CompositorViewHolder(mActivity, Robolectric.buildAttributeSet().build());
+                new CompositorViewHolder(
+                        mActivity, Robolectric.getAttributeSetFromXml(R.xml.empty_attribute_set));
         mSplashView = new View(mActivity);
         when(mDelegate.buildSplashView()).thenReturn(mSplashView);
 

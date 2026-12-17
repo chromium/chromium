@@ -332,6 +332,13 @@
       <property name="ignoreComments" value="true"/>
       <property name="message" value="ShadowPowerManager.setIsInteractive() and setIsScreenOn() are deprecated. Use turnScreenOn() instead."/>
     </module>
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="RobolectricBuildAttributeSet"/>
+      <property name="severity" value="warning"/>
+      <property name="format" value="\bRobolectric\.buildAttributeSet\s*\("/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="Robolectric.buildAttributeSet() is deprecated. Use Robolectric.getAttributeSetFromXml() with a test XML resource instead."/>
+    </module>
   </module>
   <module name="RegexpMultiline">
     <property name="id" value="NoNonNull"/>
