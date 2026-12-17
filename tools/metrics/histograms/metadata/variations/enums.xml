@@ -315,6 +315,10 @@ chromium-metrics-reviews@google.com.
     enterprise group membership). Runtime mutability does not support low
     anonymity studies yet.
   </int>
+  <int value="21" label="Controlling Trial Is Overridden">
+    The startup field trial that would be overridden was manually overridden
+    (e.g., via chrome://metrics-internals/#field-trials or --force-fieldtrials).
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//components/variations/metrics.h:VariationsPrepareRuntimeMutableChangesResult) -->

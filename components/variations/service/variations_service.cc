@@ -1676,6 +1676,15 @@ VariationsService::PrepareRuntimeMutableChanges(
     }
     controlling_trial_info = *controlling_trial_infos.begin();
   } else {
+    // Feature-less (no-op) runtime mutable studies are intentionally allowed
+    // without checking `EnableRuntimeMutability()` (e.g. for monitoring and
+    // evaluating saturation time). They cannot mutate any `base::Feature` and
+    // cannot override any feature-bearing startup trial because the
+    // `kControllingTrialHasOtherFeatures` check below enforces exact feature
+    // set equality. Non-overridden non-feature startup trials read directly
+    // via `FindFullName()` or `GetFieldTrialParamValue()` rely on seed config
+    // hygiene rather than a client-side opt-in.
+    //
     // For runtime experiments that do not specify any feature, we consider the
     // "controlling trial" (the trial that this experiment will ultimately be
     // overriding) to be the trial with the same name. It's possible there are
@@ -1768,6 +1777,11 @@ VariationsService::PrepareRuntimeMutableChanges(
     }
   } else {
     trial_to_override = nullptr;
+  }
+  // Do not override a trial that was manually forced at startup (e.g. via
+  // chrome://metrics-internals/#field-trials or --force-fieldtrials).
+  if (trial_to_override && trial_to_override->IsOverridden()) {
+    return base::unexpected(kControllingTrialIsOverridden);
   }
   // If there exists a trial with this runtime mutable trial's name, but we're
   // not overriding it, then we have a collision.

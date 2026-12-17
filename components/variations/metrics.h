@@ -144,7 +144,8 @@ enum class PrepareRuntimeMutableChangesResult {
   kFeatureBothEnabledAndDisabled = 18,
   kInvalidActivationType = 19,
   kLowAnonymityStudy = 20,
-  kMaxValue = kLowAnonymityStudy,
+  kControllingTrialIsOverridden = 21,
+  kMaxValue = kControllingTrialIsOverridden,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/variations/enums.xml:VariationsPrepareRuntimeMutableChangesResult)
 

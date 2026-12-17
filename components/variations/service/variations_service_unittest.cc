@@ -3422,6 +3422,176 @@ TEST_F(VariationsServiceTest,
   }
 }
 
+// Verifies that if a controlling trial was manually overridden at startup (e.g.
+// via chrome://metrics-internals/#field-trials or --force-fieldtrials), runtime
+// mutable configs won't override it.
+TEST_F(VariationsServiceTest,
+       ApplyRuntimeMutableChanges_ControllingTrialIsOverridden) {
+  TestVariationsService service(
+      std::make_unique<web_resource::TestRequestAllowedNotifier>(
+          &prefs_, network_tracker_),
+      &prefs_, GetMetricsStateManager(), true);
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->EnableRuntimeMutability(
+      kTestRuntimeFeatureA,
+      /*pre_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback(),
+      /*post_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback());
+  feature_list->EnableRuntimeMutability(
+      kTestRuntimeFeatureB,
+      /*pre_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback(),
+      /*post_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback());
+  feature_list->EnableRuntimeMutability(
+      kTestRuntimeFeatureC,
+      /*pre_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback(),
+      /*post_mutation_callback=*/
+      base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback());
+  feature_list->InitFromCommandLine(
+      std::string(kTestRuntimeFeatureB.name) + ":param/val", "");
+
+  ASSERT_TRUE(base::FieldTrialList::CreateTrialsFromString(
+      "OverriddenFeatureTrial/ForcedGroup/OverriddenNoOpTrial/ForcedGroup/",
+      base::FieldTrial::OverrideType::kMetricsInternals));
+  ASSERT_TRUE(base::FieldTrialList::CreateTrialsFromString(
+      "CommandLineNoOpTrial/ForcedGroup/",
+      base::FieldTrial::OverrideType::kCommandLine));
+  base::FieldTrial* feature_trial =
+      base::FieldTrialList::Find("OverriddenFeatureTrial");
+  ASSERT_TRUE(feature_trial);
+  ASSERT_TRUE(feature_trial->IsOverridden());
+  feature_list->RegisterFieldTrialOverride(
+      kTestRuntimeFeatureA.name, base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+      feature_trial);
+  base::FieldTrial* noop_trial =
+      base::FieldTrialList::Find("OverriddenNoOpTrial");
+  ASSERT_TRUE(noop_trial);
+  ASSERT_TRUE(noop_trial->IsOverridden());
+  base::FieldTrial* cmdline_noop_trial =
+      base::FieldTrialList::Find("CommandLineNoOpTrial");
+  ASSERT_TRUE(cmdline_noop_trial);
+  ASSERT_TRUE(cmdline_noop_trial->IsOverridden());
+  base::FieldTrial* about_flags_trial = base::FieldTrialList::CreateFieldTrial(
+      "AboutFlagsTrial", "ForcedGroup", /*is_low_anonymity=*/false,
+      base::FieldTrial::OverrideType::kAboutFlags);
+  ASSERT_TRUE(about_flags_trial);
+  ASSERT_TRUE(about_flags_trial->IsOverridden());
+  feature_list->RegisterFieldTrialOverride(
+      kTestRuntimeFeatureC.name, base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+      about_flags_trial);
+
+  scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+
+  // Case 1: Feature-bearing runtime study with the same name as the overridden
+  // controlling trial.
+  {
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed = CreateTestRuntimeMutableSeed(
+        "OverriddenFeatureTrial", "Disabled", {}, {kTestRuntimeFeatureA.name});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestRuntimeFeatureA));
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "OverriddenFeatureTrial"));
+  }
+
+  // Case 2: Feature-bearing runtime study with a different name (e.g. a
+  // killswitch study) targeting the same overridden controlling trial.
+  {
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed = CreateTestRuntimeMutableSeed(
+        "KillswitchStudy", "Disabled", {}, {kTestRuntimeFeatureA.name});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestRuntimeFeatureA));
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "KillswitchStudy"));
+  }
+
+  // Case 3: Feature-less (no-op) runtime study targeting a metrics-internals
+  // overridden no-op startup trial.
+  {
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed =
+        CreateTestRuntimeMutableSeed("OverriddenNoOpTrial", "NewGroup", {}, {});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "OverriddenNoOpTrial"));
+  }
+
+  // Case 4: Feature-less (no-op) runtime study targeting a command-line
+  // overridden (--force-fieldtrials) no-op startup trial.
+  {
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed = CreateTestRuntimeMutableSeed("CommandLineNoOpTrial",
+                                                       "NewGroup", {}, {});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "CommandLineNoOpTrial"));
+  }
+
+  // Case 5: Feature-bearing runtime study targeting a feature overridden via
+  // `--enable-features=Feature:k/v` (whose backing synthetic trial is tagged
+  // `kCommandLine` by `FeatureList::InitFromCommandLine()`).
+  {
+    EXPECT_FALSE(
+        base::FeatureList::GetInstance()->IsFeatureOverriddenFromCommandLine(
+            kTestRuntimeFeatureB.name));
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed = CreateTestRuntimeMutableSeed(
+        "ParamOverrideStudy", "Disabled", {}, {kTestRuntimeFeatureB.name});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestRuntimeFeatureB));
+    EXPECT_EQ("val", base::GetFieldTrialParamValueByFeature(
+                         kTestRuntimeFeatureB, "param"));
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "ParamOverrideStudy"));
+  }
+
+  // Case 6: Feature-bearing runtime study targeting a feature controlled by an
+  // `about://flags` param trial (`OverrideType::kAboutFlags`), which relies on
+  // `trial_to_override->IsOverridden()`.
+  {
+    EXPECT_FALSE(
+        base::FeatureList::GetInstance()->IsFeatureOverriddenFromCommandLine(
+            kTestRuntimeFeatureC.name));
+    base::HistogramTester histogram_tester;
+    VariationsSeed seed = CreateTestRuntimeMutableSeed(
+        "AboutFlagsStudy", "Disabled", {}, {kTestRuntimeFeatureC.name});
+    service.SimulateAndApplyRuntimeMutableChanges(seed);
+    histogram_tester.ExpectUniqueSample(
+        kPrepareRuntimeMutableChangesResultMetric,
+        PrepareRuntimeMutableChangesResult::kControllingTrialIsOverridden, 1);
+    EXPECT_TRUE(base::FeatureList::IsEnabled(kTestRuntimeFeatureC));
+    EXPECT_FALSE(
+        base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+            "AboutFlagsStudy"));
+  }
+}
+
 // Verifies the following scenario:
 // 1. kTestRuntimeFeatureA is enabled by Trial1, kTestRuntimeFeatureB is enabled
 //    by Trial2.
