@@ -38,6 +38,7 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_state_observer.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -46,6 +47,7 @@
 #include "third_party/blink/renderer/core/html/html_head_element.h"
 #include "third_party/blink/renderer/core/html/html_source_element.h"
 #include "third_party/blink/renderer/core/html/media/html_audio_element.h"
+#include "third_party/blink/renderer/core/html/media/html_media_test_helper.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/html/media/media_controls.h"
 #include "third_party/blink/renderer/core/html/media/media_error.h"
@@ -80,6 +82,7 @@
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/partitions.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
@@ -95,6 +98,42 @@ using ::testing::Return;
 namespace blink {
 
 namespace {
+
+class AdoptOnLifecycleStateChangeObserver final
+    : public GarbageCollected<AdoptOnLifecycleStateChangeObserver>,
+      public ExecutionContextLifecycleStateObserver {
+ public:
+  AdoptOnLifecycleStateChangeObserver(ExecutionContext* context,
+                                      Document* target_document,
+                                      HTMLMediaElement* element)
+      : ExecutionContextLifecycleStateObserver(context),
+        target_document_(target_document),
+        element_(element) {
+    UpdateStateIfNeeded();
+  }
+
+  void ContextLifecycleStateChanged(mojom::blink::FrameLifecycleState) final {
+    if (!ran_) {
+      ran_ = true;
+      target_document_->adoptNode(element_, ASSERT_NO_EXCEPTION);
+    }
+  }
+
+  void ContextDestroyed() final {}
+
+  bool ran() const { return ran_; }
+
+  void Trace(Visitor* visitor) const final {
+    ExecutionContextLifecycleStateObserver::Trace(visitor);
+    visitor->Trace(target_document_);
+    visitor->Trace(element_);
+  }
+
+ private:
+  Member<Document> target_document_;
+  Member<HTMLMediaElement> element_;
+  bool ran_ = false;
+};
 
 // Helper to simulate a Mojo IPC message from the Browser process.
 void SimulateRequestPlay(HTMLMediaElement* element, bool triggered_by_user) {
@@ -1064,9 +1103,19 @@ class HTMLMediaElementTestBase : public testing::Test {
     Document& new_document = new_dummy_page_holder->GetDocument();
 
     if (is_old_document_opener) {
-      new_document.GetFrame()->SetOpener(original_document.GetFrame());
+      if (is_new_document_picture_in_picture) {
+        test::SetDocumentPictureInPictureOwnerForTesting(
+            new_document, original_document.domWindow());
+      } else {
+        new_document.GetFrame()->SetOpener(original_document.GetFrame());
+      }
     } else if (is_new_document_opener) {
-      original_document.GetFrame()->SetOpener(new_document.GetFrame());
+      if (is_old_document_picture_in_picture) {
+        test::SetDocumentPictureInPictureOwnerForTesting(
+            original_document, new_document.domWindow());
+      } else {
+        original_document.GetFrame()->SetOpener(new_document.GetFrame());
+      }
     }
 
     // Move the element.
@@ -1081,6 +1130,24 @@ class HTMLMediaElementTestBase : public testing::Test {
     // and make sure that the player is retained.
     original_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
     EXPECT_FALSE(WasPlayerDestroyed());
+  }
+
+  HTMLMediaElement* CreateMediaElement(Document& document) {
+    if (GetMediaTestParam() == MediaTestParam::kAudio) {
+      return MakeGarbageCollected<HTMLAudioElement>(document);
+    }
+    return MakeGarbageCollected<HTMLVideoElement>(document);
+  }
+
+  std::unique_ptr<DummyPageHolder> CreatePictureInPicturePage(
+      const char* origin,
+      LocalDOMWindow* owner,
+      bool with_mock_player = false) {
+    auto holder = CreatePageWithSecurityOrigin(
+        origin, /*is_picture_in_picture=*/true, with_mock_player);
+    test::SetDocumentPictureInPictureOwnerForTesting(holder->GetDocument(),
+                                                     owner);
+    return holder;
   }
 
   bool HasEventListenerRegistered(EventTarget& target,
@@ -3408,9 +3475,7 @@ TEST_P(HTMLMediaElementTest,
   SetSecurityOrigin(origin);
   WaitForPlayer();
   auto new_dummy_page_holder =
-      CreatePageWithSecurityOrigin(origin, /*is_picture_in_picture=*/true);
-  new_dummy_page_holder->GetDocument().GetFrame()->SetOpener(
-      Media()->GetDocument().GetFrame());
+      CreatePictureInPicturePage(origin, Media()->GetDocument().domWindow());
   new_dummy_page_holder->GetDocument().adoptNode(Media(), ASSERT_NO_EXCEPTION);
 
   EXPECT_FALSE(WasPlayerDestroyed());
@@ -3425,10 +3490,9 @@ TEST_P(HTMLMediaElementTest,
   const char* origin = "https://a.com";
   SetSecurityOrigin(origin);
   auto new_dummy_page_holder =
-      CreatePageWithSecurityOrigin(origin, /*is_picture_in_picture=*/true);
+      CreatePictureInPicturePage(origin, Media()->GetDocument().domWindow());
   Document& new_document = new_dummy_page_holder->GetDocument();
   LocalFrame* old_frame = Media()->GetDocument().GetFrame();
-  new_document.GetFrame()->SetOpener(old_frame);
   EXPECT_EQ(old_frame, Media()->LocalFrameForPlayer());
   new_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
   // The element should still use the original frame.
@@ -3449,6 +3513,347 @@ TEST_P(HTMLMediaElementTest,
   new_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
   // The element should no longer use the original frame.
   EXPECT_NE(old_frame, Media()->LocalFrameForPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       RetainsOpenerWindowAcrossDocumentReplacementAndDestroysOnOpenerUnload) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  Document* initial_opener_document = &Media()->GetDocument();
+  LocalFrame* opener_frame = initial_opener_document->GetFrame();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  ASSERT_TRUE(opener_frame);
+  ASSERT_TRUE(opener_window);
+  ASSERT_TRUE(initial_opener_document->IsInitialEmptyDocument());
+
+  auto pip_page_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  Document& pip_document = pip_page_holder->GetDocument();
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+
+  EXPECT_FALSE(WasPlayerDestroyed());
+  EXPECT_EQ(opener_frame, Media()->LocalFrameForPlayer());
+  EXPECT_EQ(opener_window, Media()->GetExecutionContextForPlayer());
+
+  // Simulate committing a same-origin document in the opener frame that reuses
+  // the existing LocalDOMWindow while shutting down the initial empty Document.
+  opener_frame->ForceSynchronousDocumentInstall(
+      AtomicString("text/html"), SegmentedBuffer(), KURL(kOrigin));
+  opener_window->GetSecurityContext().SetSecurityOriginForTesting(
+      SecurityOrigin::CreateFromString(kOrigin));
+  Document* new_opener_document = opener_window->document();
+  ASSERT_NE(initial_opener_document, new_opener_document);
+  ASSERT_EQ(nullptr, initial_opener_document->GetExecutionContext());
+  ASSERT_EQ(nullptr, initial_opener_document->GetFrame());
+
+  // The player remains active and still uses the opener window and frame.
+  EXPECT_FALSE(WasPlayerDestroyed());
+  EXPECT_EQ(opener_frame, Media()->LocalFrameForPlayer());
+  EXPECT_EQ(opener_window, Media()->GetExecutionContextForPlayer());
+
+  // Clearing `Frame::Opener()` (e.g. `pipWindow.opener = null`) must not break
+  // moving back to the true Document Picture-in-Picture owner window.
+  pip_document.GetFrame()->SetOpener(nullptr);
+  new_opener_document->adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(WasPlayerDestroyed());
+  EXPECT_EQ(opener_frame, Media()->LocalFrameForPlayer());
+  EXPECT_EQ(opener_window, Media()->GetExecutionContextForPlayer());
+
+  // Moving back into the Picture-in-Picture document continues to preserve the
+  // player, and destroying the opener window still tears it down.
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(WasPlayerDestroyed());
+  EXPECT_EQ(opener_frame, Media()->LocalFrameForPlayer());
+  EXPECT_EQ(opener_window, Media()->GetExecutionContextForPlayer());
+
+  opener_window->FrameDestroyed();
+  EXPECT_TRUE(WasPlayerDestroyed());
+}
+
+TEST_P(HTMLMediaElementTest,
+       DestroyMediaPlayerWhenFrameOpenerIsRetargetedToNonOwner) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  // Simulate a PiP document legitimately owned by `real_owner_holder`, while
+  // script retargets `pip_document`'s `Frame::Opener()` to `Media()`'s frame
+  // (e.g. a subframe or unrelated popup calling `window.open('', pip.name)`).
+  auto real_owner_holder =
+      CreatePageWithSecurityOrigin(kOrigin, /*is_picture_in_picture=*/false);
+  auto pip_holder = CreatePictureInPicturePage(
+      kOrigin, real_owner_holder->GetDocument().domWindow());
+  Document& pip_document = pip_holder->GetDocument();
+  pip_document.GetFrame()->SetOpener(Media()->GetDocument().GetFrame());
+
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(pip_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(pip_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       DestroyMediaPlayerWhenLeavingPictureInPictureToNonOwner) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  auto pip_holder = CreatePictureInPicturePage(kOrigin, GetDomWindow());
+  Document& pip_document = pip_holder->GetDocument();
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  ASSERT_FALSE(WasPlayerDestroyed());
+
+  // Moving out of PiP to a non-owner whose Frame::Opener() was retargeted must
+  // destroy the player.
+  auto other_holder =
+      CreatePageWithSecurityOrigin(kOrigin, /*is_picture_in_picture=*/false);
+  pip_document.GetFrame()->SetOpener(other_holder->GetDocument().GetFrame());
+  other_holder->GetDocument().adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(other_holder->GetDocument().GetFrame(),
+            Media()->LocalFrameForPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       DestroyMediaPlayerWhenLeavingPictureInPictureAfterOwnerMismatch) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  Document& opener_document = dummy_page_holder_->GetDocument();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  auto pip_holder =
+      CreatePageWithSecurityOrigin(kOrigin, /*is_picture_in_picture=*/true);
+  Document& pip_document = pip_holder->GetDocument();
+  auto* pip_controller = test::SetDocumentPictureInPictureOwnerForTesting(
+      pip_document, opener_window);
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  ASSERT_FALSE(WasPlayerDestroyed());
+
+  // Returning to the original opener when `GetDocumentPictureInPictureOwner()`
+  // no longer matches must not reuse the player even though `OpenerWindow()`
+  // and `Frame::Opener()` still match.
+  pip_controller->SetDocumentPictureInPictureOwner(nullptr);
+  opener_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(opener_document.GetFrame(), Media()->LocalFrameForPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       DestroyMediaPlayerWhenSwitchingBetweenPictureInPictureDocuments) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  Document* initial_opener_document = &Media()->GetDocument();
+  LocalFrame* opener_frame = initial_opener_document->GetFrame();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  auto first_pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  Document& first_pip_document = first_pip_holder->GetDocument();
+  first_pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  ASSERT_FALSE(WasPlayerDestroyed());
+
+  // Replace the initial empty document in the opener frame while reusing its
+  // window, then move the element into a second Picture-in-Picture document
+  // whose `Frame::Opener()` was retargeted to the first PiP frame.
+  opener_frame->ForceSynchronousDocumentInstall(
+      AtomicString("text/html"), SegmentedBuffer(), KURL(kOrigin));
+  opener_window->GetSecurityContext().SetSecurityOriginForTesting(
+      SecurityOrigin::CreateFromString(kOrigin));
+  ASSERT_EQ(nullptr, initial_opener_document->GetExecutionContext());
+
+  auto second_pip_holder =
+      CreatePictureInPicturePage(kOrigin, opener_window,
+                                 /*with_mock_player=*/true);
+  Document& second_pip_document = second_pip_holder->GetDocument();
+  second_pip_document.GetFrame()->SetOpener(first_pip_document.GetFrame());
+  second_pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(second_pip_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(second_pip_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+}
+
+TEST_P(
+    HTMLMediaElementTest,
+    DestroyMediaPlayerWhenInitialDocumentIsPictureInPictureAndMovingToPictureInPicture) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  MoveElementAndTestPlayerDestruction(
+      "https://a.com", "https://a.com",
+      /*should_destroy=*/true,
+      /*is_new_document_picture_in_picture=*/true,
+      /*is_old_document_picture_in_picture=*/true,
+      /*is_new_document_opener=*/false,
+      /*is_old_document_opener=*/true);
+}
+
+TEST_P(HTMLMediaElementTest,
+       DoNotReuseMediaPlayerWhenPictureInPictureIsInBackForwardCache) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  auto bfcache_pip_holder = CreatePictureInPicturePage(kOrigin, GetDomWindow());
+  Document& bfcache_pip_document = bfcache_pip_holder->GetDocument();
+  bfcache_pip_document.domWindow()->SetIsInBackForwardCache(true);
+
+  bfcache_pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(bfcache_pip_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(bfcache_pip_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+  bfcache_pip_document.domWindow()->SetIsInBackForwardCache(false);
+}
+
+TEST_P(HTMLMediaElementTest,
+       DoNotReuseMediaPlayerWhenOpenerIsInBackForwardCache) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  LocalDOMWindow* opener_window = GetDomWindow();
+  auto pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  Document& pip_document = pip_holder->GetDocument();
+  opener_window->SetIsInBackForwardCache(true);
+
+  pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(pip_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(pip_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+  opener_window->SetIsInBackForwardCache(false);
+}
+
+TEST_P(HTMLMediaElementTest,
+       OpenerContextUnavailableWhenObservedOpenerEntersBackForwardCache) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+
+  LocalDOMWindow* opener_window = GetDomWindow();
+  auto pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  pip_holder->GetDocument().adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  ASSERT_EQ(opener_window, Media()->GetExecutionContextForPlayer());
+
+  // Entering BFCache during a PiP close race must not crash; player context and
+  // frame become unavailable and starting a load fails cleanly.
+  opener_window->SetIsInBackForwardCache(true);
+  EXPECT_EQ(nullptr, Media()->GetExecutionContextForPlayer());
+  EXPECT_EQ(nullptr, Media()->LocalFrameForPlayer());
+  Media()->SetSrc(SrcSchemeToURL(TestURLScheme::kHttp));
+  test::RunPendingTasks();
+  EXPECT_EQ(nullptr, Media()->GetWebMediaPlayer());
+  ASSERT_TRUE(Media()->error());
+  EXPECT_EQ(MediaError::kMediaErrSrcNotSupported, Media()->error()->code());
+  opener_window->SetIsInBackForwardCache(false);
+}
+
+TEST_P(HTMLMediaElementTest,
+       DetachOpenerObserverWhileIteratingOpenerObservers) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  LocalFrame* opener_frame = Media()->GetDocument().GetFrame();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  auto pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  pip_holder->GetDocument().adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  ASSERT_FALSE(WasPlayerDestroyed());
+  ASSERT_EQ(opener_frame, Media()->LocalFrameForPlayer());
+
+  // Moving the element to an unrelated document while the opener's observer
+  // list is being iterated calls `OpenerContextObserver::Detach()`, which must
+  // not mutate the opener's observer list mid-iteration; a subsequent opener
+  // shutdown must then ignore the detached observer.
+  auto other_holder =
+      CreatePageWithSecurityOrigin(kOrigin, /*is_picture_in_picture=*/false);
+  Document& other_document = other_holder->GetDocument();
+  auto* reentrant_observer =
+      MakeGarbageCollected<AdoptOnLifecycleStateChangeObserver>(
+          opener_window, &other_document, Media());
+  opener_window->SetLifecycleState(mojom::blink::FrameLifecycleState::kPaused);
+  EXPECT_TRUE(reentrant_observer->ran());
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(other_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(other_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+
+  opener_window->FrameDestroyed();
+}
+
+TEST_P(HTMLMediaElementTest,
+       DetachFromOpenerWhenPictureInPictureContextIsDestroyed) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+
+  LocalFrame* opener_frame = Media()->GetDocument().GetFrame();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  HTMLMediaElement* pip_element =
+      CreateMediaElement(dummy_page_holder_->GetDocument());
+  auto closing_pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  Document& closing_pip_document = closing_pip_holder->GetDocument();
+  closing_pip_document.adoptNode(pip_element, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(opener_frame, pip_element->LocalFrameForPlayer());
+  EXPECT_EQ(opener_window, pip_element->GetExecutionContextForPlayer());
+
+  closing_pip_document.GetFrame()->ForciblyPurgeV8Memory();
+  EXPECT_EQ(closing_pip_document.GetFrame(),
+            pip_element->LocalFrameForPlayer());
+  opener_window->FrameDestroyed();
+}
+
+TEST_P(HTMLMediaElementTest,
+       DoNotReuseMediaPlayerWhenPictureInPictureContextIsDestroyed) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+  WaitForPlayer();
+
+  auto destroyed_pip_holder =
+      CreatePictureInPicturePage(kOrigin, GetDomWindow());
+  Document& destroyed_pip_document = destroyed_pip_holder->GetDocument();
+  destroyed_pip_document.GetFrame()->ForciblyPurgeV8Memory();
+  ASSERT_TRUE(destroyed_pip_document.domWindow()->IsContextDestroyed());
+
+  destroyed_pip_document.adoptNode(Media(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(WasPlayerDestroyed());
+  EXPECT_EQ(destroyed_pip_document.GetFrame(), Media()->LocalFrameForPlayer());
+  EXPECT_EQ(destroyed_pip_document.GetExecutionContext(),
+            Media()->GetExecutionContextForPlayer());
+}
+
+TEST_P(HTMLMediaElementTest,
+       DoNotReuseMediaPlayerWhenOpenerContextIsDestroyed) {
+  ScopedDocumentPictureInPictureAPIForTest scoped_feature(true);
+  constexpr const char* kOrigin = "https://a.com";
+  SetSecurityOrigin(kOrigin);
+
+  LocalFrame* opener_frame = Media()->GetDocument().GetFrame();
+  LocalDOMWindow* opener_window = GetDomWindow();
+  opener_frame->ForciblyPurgeV8Memory();
+  ASSERT_TRUE(opener_window->IsContextDestroyed());
+
+  HTMLMediaElement* post_purge_element =
+      CreateMediaElement(dummy_page_holder_->GetDocument());
+  auto active_pip_holder = CreatePictureInPicturePage(kOrigin, opener_window);
+  Document& active_pip_document = active_pip_holder->GetDocument();
+  active_pip_document.adoptNode(post_purge_element, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(active_pip_document.GetFrame(),
+            post_purge_element->LocalFrameForPlayer());
+  EXPECT_EQ(active_pip_document.GetExecutionContext(),
+            post_purge_element->GetExecutionContextForPlayer());
 }
 
 // A document move that doesn't keep the player (same-origin without

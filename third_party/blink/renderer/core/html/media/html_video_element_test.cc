@@ -58,56 +58,6 @@ namespace blink {
 
 namespace {
 
-class StubPictureInPictureController : public PictureInPictureController {
- public:
-  explicit StubPictureInPictureController(Document& document)
-      : PictureInPictureController(document) {}
-
-  void EnterPictureInPicture(
-      HTMLVideoElement*,
-      ScriptPromiseResolver<PictureInPictureWindow>*) override {}
-  void EnterPictureInPictureImmersive(
-      HTMLVideoElement& video_element) override {
-    enter_immersive_called_ = true;
-  }
-  void ExitPictureInPicture(HTMLVideoElement*,
-                            ScriptPromiseResolver<IDLUndefined>*) override {}
-  Status IsElementAllowed(const HTMLVideoElement&,
-                          bool report_failure) const override {
-    return Status::kEnabled;
-  }
-  void OnExitedPictureInPicture(ScriptPromiseResolver<IDLUndefined>*) override {
-  }
-  void OnPictureInPictureStateChange() override {}
-  void OnMediaPositionStateChanged(
-      const media_session::mojom::blink::MediaPositionPtr&) override {}
-  Element* PictureInPictureElement() const override { return nullptr; }
-  Element* PictureInPictureElement(TreeScope&) const override {
-    return nullptr;
-  }
-  bool PictureInPictureEnabled() const override { return true; }
-  bool IsPictureInPictureRequestTokenActive() const override { return false; }
-  void ActivatePictureInPictureRequestToken() override {}
-  bool ConsumePictureInPictureRequestToken() override { return false; }
-
-  bool enter_immersive_called() const { return enter_immersive_called_; }
-  void reset_enter_immersive_called() { enter_immersive_called_ = false; }
-
- protected:
-  bool IsPictureInPictureElement(const Element*) const override {
-    return false;
-  }
-  LocalDOMWindow* GetDocumentPictureInPictureWindow() const override {
-    return nullptr;
-  }
-  LocalDOMWindow* GetDocumentPictureInPictureOwner() const override {
-    return nullptr;
-  }
-
- private:
-  bool enter_immersive_called_ = false;
-};
-
 class HTMLVideoElementMockMediaPlayer : public EmptyWebMediaPlayer {
  public:
   MOCK_METHOD1(SetIsEffectivelyFullscreen, void(WebFullscreenVideoStatus));
@@ -1012,7 +962,7 @@ TEST_P(HTMLVideoElementTest,
 
   // Set up the stub PictureInPictureController.
   auto* pip_controller =
-      MakeGarbageCollected<StubPictureInPictureController>(GetDocument());
+      MakeGarbageCollected<test::StubPictureInPictureController>(GetDocument());
   Supplement<Document>::ProvideTo(GetDocument(), pip_controller);
 
   // Scenario 1: Transition to effectively fullscreen while first frame has NOT

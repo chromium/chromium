@@ -879,7 +879,8 @@ class ScopedTestWindow {
       local_frame->GetDocument()
           ->domWindow()
           ->set_is_picture_in_picture_window_for_testing(true);
-      local_frame->SetOpener(opener_frame_.Get());
+      test::SetDocumentPictureInPictureOwnerForTesting(
+          *local_frame->GetDocument(), opener_frame_->DomWindow());
     }
     local_frame->GetDocument()->GetPage()->SetVisibilityState(
         initial_visibility, true);

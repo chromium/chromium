@@ -592,38 +592,20 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
   // DocumentPictureInPictureController watches the destruction and navigation
   // of the opener's WebContents.
   if (!ShouldReusePlayer(old_document, GetDocument())) {
-    // Don't worry about notifications from any previous document if we're not
-    // re-using the player.
-    if (opener_context_observer_)
-      opener_context_observer_->SetContextLifecycleNotifier(nullptr);
+    // `AttachToNewFrame()` detaches and clears `opener_context_observer_`.
     AttachToNewFrame();
-  } else if (opener_document_ == GetDocument()) {
-    // The element is moving back to the player's opener, so stop worrying.
-    DCHECK(opener_context_observer_);
-    opener_context_observer_->SetContextLifecycleNotifier(
-        opener_document_->GetExecutionContext());
-    opener_context_observer_ = nullptr;
-    opener_document_ = nullptr;
+  } else if (OpenerWindow() == GetDocument().domWindow()) {
+    // The element is moving back to the player's opener window, so stop
+    // observing it.
+    CHECK(opener_context_observer_);
+    opener_context_observer_.Release()->Detach();
   } else {
-    // Moving to a new document, so make sure that the player's opener is not
-    // closed while we're still using it.
-    if (!opener_context_observer_) {
-      DCHECK(!opener_document_);
-      // Only set this when we're going from "original opener" to "elsewhere",
-      // in case we're moved from one same-origin window to another.
-      //
-      // This assumes that the first move is from the opener to the pip window.
-      // If `ShouldReusePlayer()` lets the first move be in the other direction,
-      // then we'll get this wrong.  Somebody would have to set
-      // `opener_document_` correctly before we get here, so we'd end up in the
-      // case above, instead.  They'd also have to create the context observer.
-      opener_document_ = old_document;
-      CHECK(!opener_document_->domWindow()->IsPictureInPictureWindow());
-      opener_context_observer_ =
-          MakeGarbageCollected<OpenerContextObserver>(this);
-    }
-    opener_context_observer_->SetContextLifecycleNotifier(
-        opener_document_->GetExecutionContext());
+    // Moving from the original opener window into its Document
+    // Picture-in-Picture window, so observe the opener window's
+    // ExecutionContext to ensure the player does not outlive it.
+    CHECK(!opener_context_observer_);
+    opener_context_observer_ = MakeGarbageCollected<OpenerContextObserver>(
+        this, old_document.domWindow());
   }
 
   // Decrement the load event delay count on oldDocument now that
@@ -677,8 +659,16 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
 }
 bool HTMLMediaElement::ShouldReusePlayer(Document& old_document,
                                          Document& new_document) const {
-  // A NULL frame implies a NULL domWindow, so just check one of them
-  if (!old_document.GetFrame() || !new_document.GetFrame()) {
+  LocalDOMWindow* old_window = old_document.domWindow();
+  LocalDOMWindow* new_window = new_document.domWindow();
+  if (!old_window || !new_window || !old_document.GetFrame() ||
+      !new_document.GetFrame()) {
+    return false;
+  }
+
+  if (old_window->IsContextDestroyed() || new_window->IsContextDestroyed() ||
+      old_window->is_in_back_forward_cache() ||
+      new_window->is_in_back_forward_cache()) {
     return false;
   }
 
@@ -704,34 +694,29 @@ bool HTMLMediaElement::ShouldReusePlayer(Document& old_document,
     return false;
   }
 
-  // If we're moving from the opener to pip window, then the player is already
-  // connected to the opener and should stay connected to prevent jank.
-  if (new_document.domWindow()->IsPictureInPictureWindow() &&
-      new_document.GetFrame()->Opener() == old_document.GetFrame()) {
-    return true;
+  // Moving from the owning top-level window to the Document Picture-in-Picture
+  // window it opened: the player is already connected to the owner and should
+  // stay connected to prevent jank. Verify ownership via
+  // `GetDocumentPictureInPictureOwner()` rather than `Frame::Opener()`, which
+  // script can retarget via `window.open()` or clear via `window.opener =
+  // null`.
+  if (new_window->IsPictureInPictureWindow()) {
+    return !opener_context_observer_ &&
+           !old_window->IsPictureInPictureWindow() &&
+           PictureInPictureController::GetDocumentPictureInPictureOwner(
+               new_document) == old_window;
   }
 
-  // If we're moving from the pip window to the opener, then we should only
-  // reuse the player if it's already associated with the opener.  In practice,
-  // this means that `opener_document_` has been set, since
-  // `LocalFrameForOpener()` uses that to decide which frame owns the player.
-  //
-  // Since we don't currently check if the original document is a pip window in
-  // the ctor, that means that creating a video element in the pip window will
-  // not be jankless when moved to the opener the first time.  Once it's in the
-  // opener (either by being moved there or being created there), moves in both
-  // directions will be jankless.
-  //
-  // It could be made jankless in both directions if we noticed (e.g., in the
-  // ctor) that we're being created in a pip document, and set
-  // `opener_document_` correctly and create the context observer for it.
-  //
-  // This logic works whether or not we make the ctor smarter about pip.
-  // However, it can be simiplified to skip the `opener_document_` check if
-  // we're guaranteed that it's always set properly.
-  return (old_document.domWindow()->IsPictureInPictureWindow() &&
-          old_document.GetFrame()->Opener() == new_document.GetFrame()) &&
-         opener_document_ == &new_document;
+  // Moving from the Document Picture-in-Picture window back to the owning
+  // top-level window: only reuse the player if it is already associated with
+  // that owner window.
+  if (old_window->IsPictureInPictureWindow()) {
+    return OpenerWindow() == new_window &&
+           PictureInPictureController::GetDocumentPictureInPictureOwner(
+               old_document) == new_window;
+  }
+
+  return false;
 }
 
 bool HTMLMediaElement::CanPlayWhileHidden() const {
@@ -743,12 +728,9 @@ bool HTMLMediaElement::CanPlayWhileHidden() const {
 }
 
 void HTMLMediaElement::AttachToNewFrame() {
-  // The opener has closed, so definitely nothing else should use this.
-  opener_document_ = nullptr;
-  // Do not ask it to stop notifying us -- if this is a callback from the
-  // listener, then it's ExecutionContext has been destroyed and it's not
-  // allowed to unregister.
-  opener_context_observer_ = nullptr;
+  if (OpenerContextObserver* observer = opener_context_observer_.Release()) {
+    observer->Detach();
+  }
   // Reset mojo state that is coupled to |old_document|'s execution context.
   // NOTE: |media_player_host_remote_| is also coupled to |old_document|'s
   // frame.
@@ -1707,9 +1689,26 @@ void HTMLMediaElement::LoadResource(const WebMediaPlayerSource& source,
   }
 }
 
+LocalDOMWindow* HTMLMediaElement::OpenerWindow() const {
+  LocalDOMWindow* window = opener_context_observer_
+                               ? opener_context_observer_->DomWindow()
+                               : nullptr;
+  // Treat a BFCached opener as unavailable rather than CHECKing: Document PiP
+  // only blocks BFCache while its WebContents exists, and
+  // `WebViewImpl::MojoDisconnected()` defers PiP close asynchronously.
+  if (!window || window->IsContextDestroyed() ||
+      window->is_in_back_forward_cache()) {
+    return nullptr;
+  }
+  return window;
+}
+
 LocalFrame* HTMLMediaElement::LocalFrameForPlayer() {
-  return opener_document_ ? opener_document_->GetFrame()
-                          : GetDocument().GetFrame();
+  if (opener_context_observer_) {
+    LocalDOMWindow* opener_window = OpenerWindow();
+    return opener_window ? opener_window->GetFrame() : nullptr;
+  }
+  return GetDocument().GetFrame();
 }
 
 bool HTMLMediaElement::IsValidBuiltinCommand(HTMLElement& invoker,
@@ -1790,7 +1789,8 @@ void HTMLMediaElement::StartPlayerLoad() {
   // complicated to continue running in this state, so fail.
   // See https://crbug.com/1345473 for more information.
   if (!GetExecutionContext() ||
-      GetDocument().domWindow()->IsContextDestroyed()) {
+      GetDocument().domWindow()->IsContextDestroyed() ||
+      !GetExecutionContextForPlayer()) {
     MediaLoadingFailed(
         WebMediaPlayer::kNetworkStateFormatError,
         BuildElementErrorMessage(
@@ -4623,7 +4623,8 @@ void HTMLMediaElement::
     GetDocument()
         .GetTaskRunner(TaskType::kInternalMedia)
         ->DeleteSoon(FROM_HERE, std::move(web_media_player_));
-    // Do not clear `opener_document_` here; new players might still use it.
+    // Do not clear `opener_context_observer_` here; new players might still
+    // use it.
 
     // The lifetime of the mojo endpoints are tied to the WebMediaPlayer's, so
     // we need to reset those as well.
@@ -4676,6 +4677,10 @@ void HTMLMediaElement::ContextLifecycleStateChanged(
 
 void HTMLMediaElement::ContextDestroyed() {
   DVLOG(3) << "contextDestroyed(" << static_cast<void*>(this) << ")";
+
+  if (OpenerContextObserver* observer = opener_context_observer_.Release()) {
+    observer->Detach();
+  }
 
   // Close the async event queue so that no events are enqueued.
   CancelPendingEventsAndCallbacks();
@@ -5170,7 +5175,6 @@ void HTMLMediaElement::Trace(Visitor* visitor) const {
   visitor->Trace(media_player_host_remote_);
   visitor->Trace(media_player_observer_remote_set_);
   visitor->Trace(media_player_receiver_set_);
-  visitor->Trace(opener_document_);
   visitor->Trace(opener_context_observer_);
   visitor->Trace(remote_playback_client_);
   Supplementable<HTMLMediaElement>::Trace(visitor);
@@ -5876,23 +5880,46 @@ std::string HTMLMediaElement::GetActivePresentationId() {
 }
 
 ExecutionContext* HTMLMediaElement::GetExecutionContextForPlayer() const {
-  return opener_document_ ? opener_document_->GetExecutionContext()
-                          : GetExecutionContext();
+  if (opener_context_observer_) {
+    return OpenerWindow();
+  }
+  return GetExecutionContext();
 }
 
 HTMLMediaElement::OpenerContextObserver::OpenerContextObserver(
-    HTMLMediaElement* element)
-    : element_(element) {}
+    HTMLMediaElement* element,
+    LocalDOMWindow* opener_window)
+    : ExecutionContextLifecycleObserver(opener_window), element_(element) {
+  CHECK(opener_window);
+  CHECK(!opener_window->IsContextDestroyed());
+  CHECK(!opener_window->is_in_back_forward_cache());
+  CHECK(!opener_window->IsPictureInPictureWindow());
+}
 
 HTMLMediaElement::OpenerContextObserver::~OpenerContextObserver() = default;
 
+void HTMLMediaElement::OpenerContextObserver::Detach() {
+  element_ = nullptr;
+  if (ExecutionContext* context = GetExecutionContext();
+      context && !context->IsContextDestroyed() &&
+      !context->ContextLifecycleObserverSet().IsIteratingOverObservers()) {
+    SetExecutionContext(nullptr);
+  }
+}
+
 void HTMLMediaElement::OpenerContextObserver::Trace(Visitor* visitor) const {
-  ContextLifecycleObserver::Trace(visitor);
+  ExecutionContextLifecycleObserver::Trace(visitor);
   visitor->Trace(element_);
 }
 
 void HTMLMediaElement::OpenerContextObserver::ContextDestroyed() {
-  element_->AttachToNewFrame();
+  if (HTMLMediaElement* element = element_.Release()) {
+    // Clear `opener_context_observer_` before `AttachToNewFrame()` so we do not
+    // mutate the opener's `HeapObserverList` while it is iterating.
+    CHECK_EQ(element->opener_context_observer_, this);
+    element->opener_context_observer_ = nullptr;
+    element->AttachToNewFrame();
+  }
 }
 
 STATIC_ASSERT_ENUM(WebMediaPlayer::kReadyStateHaveNothing,
