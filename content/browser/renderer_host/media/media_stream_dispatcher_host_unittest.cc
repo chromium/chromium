@@ -619,9 +619,8 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
   }
 
   // Creates a mock host for the current document of main_rfh() and registers
-  // it the way MediaStreamDispatcherHost::CreateForDocument() registers a real
-  // host. The host is owned by `media_stream_manager_` and reports
-  // `salt_and_origin_`.
+  // it the way MediaStreamDispatcherHost::Create() registers a real host. The
+  // host is owned by `media_stream_manager_` and reports `salt_and_origin_`.
   MockMediaStreamDispatcherHost* CreateRegisteredHost(
       mojo::Remote<blink::mojom::MediaStreamDispatcherHost>& remote) {
     auto host = std::make_unique<MockMediaStreamDispatcherHost>(
@@ -1413,9 +1412,9 @@ TEST_F(MediaStreamDispatcherHostTest,
        RegisterAndUnregisterWithMediaStreamManager) {
   {
     mojo::Remote<blink::mojom::MediaStreamDispatcherHost> client;
-    MediaStreamDispatcherHost::Create(main_rfh()->GetGlobalId(),
-                                      media_stream_manager_.get(),
-                                      client.BindNewPipeAndPassReceiver());
+    MediaStreamDispatcherHost::Create(
+        main_rfh()->GetGlobalId(), media_stream_manager_.get(),
+        main_rfh()->GetDocumentToken(), client.BindNewPipeAndPassReceiver());
     EXPECT_TRUE(client.is_bound());
     EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
   }
@@ -1428,19 +1427,18 @@ TEST_F(MediaStreamDispatcherHostTest,
 
 // A host that is created for a document is closed when MediaStreamManager
 // closes the hosts of that document, even though its pipe is still open.
-TEST_F(MediaStreamDispatcherHostTest,
-       HostCreatedForDocumentIsClosedWithItsDocument) {
+TEST_F(MediaStreamDispatcherHostTest, HostIsClosedWithItsDocument) {
   const blink::DocumentToken document_token = main_rfh()->GetDocumentToken();
   const blink::DocumentToken other_document_token;
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> document_client;
   base::test::TestFuture<void> document_client_closed;
-  MediaStreamDispatcherHost::CreateForDocument(
+  MediaStreamDispatcherHost::Create(
       main_rfh()->GetGlobalId(), media_stream_manager_.get(), document_token,
       document_client.BindNewPipeAndPassReceiver());
   document_client.set_disconnect_handler(document_client_closed.GetCallback());
 
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> other_client;
-  MediaStreamDispatcherHost::CreateForDocument(
+  MediaStreamDispatcherHost::Create(
       main_rfh()->GetGlobalId(), media_stream_manager_.get(),
       other_document_token, other_client.BindNewPipeAndPassReceiver());
   EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);

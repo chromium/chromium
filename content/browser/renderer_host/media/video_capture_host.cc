@@ -107,19 +107,6 @@ VideoCaptureHost::VideoCaptureHost(
 void VideoCaptureHost::Create(
     GlobalRenderFrameHostId render_frame_host_id,
     MediaStreamManager* media_stream_manager,
-    mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
-  DVLOG(1) << __func__;
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-  media_stream_manager->RegisterVideoCaptureHost(
-      std::make_unique<VideoCaptureHost>(render_frame_host_id,
-                                         media_stream_manager),
-      std::move(receiver));
-}
-
-// static
-void VideoCaptureHost::CreateForDocument(
-    GlobalRenderFrameHostId render_frame_host_id,
-    MediaStreamManager* media_stream_manager,
     const blink::DocumentToken& document_token,
     mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
   DVLOG(1) << __func__;

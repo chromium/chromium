@@ -14,9 +14,11 @@
 #include <string>
 #include <vector>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
@@ -1852,8 +1854,7 @@ void MediaStreamManager::CancelAllRequestsForDocument(
   std::vector<base::RepeatingClosure> cancel_callbacks;
   for (const auto& [receiver_id, context] :
        dispatcher_hosts_.GetAllContexts()) {
-    if (context && context->document_token == document_token &&
-        context->cancel_requests_callback) {
+    if (context && context->document_token == document_token) {
       cancel_callbacks.push_back(context->cancel_requests_callback);
     }
   }
@@ -4567,23 +4568,24 @@ void MediaStreamManager::RequestCapturedSurfaceControlPermission(
 void MediaStreamManager::RegisterDispatcherHost(
     std::unique_ptr<blink::mojom::MediaStreamDispatcherHost> host,
     mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
-    std::optional<blink::DocumentToken> document_token,
+    const blink::DocumentToken& document_token,
     base::RepeatingClosure cancel_requests_callback) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
+  CHECK(cancel_requests_callback);
   dispatcher_hosts_.Add(
       std::move(host), std::move(receiver),
       DispatcherHostContext{
-          .document_token = std::move(document_token),
+          .document_token = document_token,
           .cancel_requests_callback = std::move(cancel_requests_callback)});
 }
 
 void MediaStreamManager::RegisterVideoCaptureHost(
     std::unique_ptr<media::mojom::VideoCaptureHost> host,
     mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver,
-    std::optional<blink::DocumentToken> document_token) {
+    const blink::DocumentToken& document_token) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
   video_capture_hosts_.Add(std::move(host), std::move(receiver),
-                           std::move(document_token));
+                           document_token);
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   if (base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
     media_devices_manager_->UpdateVideoCaptureHostsEmptyState(

@@ -12,6 +12,7 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -788,22 +789,22 @@ class MediaStreamManagerTest : public ::testing::Test {
   }
 
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> AddDispatcherHost(
-      std::optional<blink::DocumentToken> document_token,
+      const blink::DocumentToken& document_token,
       base::RepeatingClosure cancel_requests_callback = base::DoNothing()) {
     mojo::Remote<blink::mojom::MediaStreamDispatcherHost> client;
     media_stream_manager_->RegisterDispatcherHost(
         std::make_unique<TestMediaStreamDispatcherHost>(),
-        client.BindNewPipeAndPassReceiver(), std::move(document_token),
+        client.BindNewPipeAndPassReceiver(), document_token,
         std::move(cancel_requests_callback));
     return client;
   }
 
   mojo::Remote<media::mojom::VideoCaptureHost> AddVideoCaptureHost(
-      std::optional<blink::DocumentToken> document_token) {
+      const blink::DocumentToken& document_token) {
     mojo::Remote<media::mojom::VideoCaptureHost> client;
     media_stream_manager_->RegisterVideoCaptureHost(
         std::make_unique<TestVideoCaptureHost>(),
-        client.BindNewPipeAndPassReceiver(), std::move(document_token));
+        client.BindNewPipeAndPassReceiver(), document_token);
     return client;
   }
 
@@ -1990,25 +1991,29 @@ TEST_F(MediaStreamManagerTest, RegisterUnregisterHosts) {
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> dispatcher_client1;
   media_stream_manager_->RegisterDispatcherHost(
       std::make_unique<TestMediaStreamDispatcherHost>(),
-      dispatcher_client1.BindNewPipeAndPassReceiver());
+      dispatcher_client1.BindNewPipeAndPassReceiver(), blink::DocumentToken(),
+      base::DoNothing());
   EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
 
   mojo::Remote<media::mojom::VideoCaptureHost> video_capture_client1;
   media_stream_manager_->RegisterVideoCaptureHost(
       std::make_unique<TestVideoCaptureHost>(),
-      video_capture_client1.BindNewPipeAndPassReceiver());
+      video_capture_client1.BindNewPipeAndPassReceiver(),
+      blink::DocumentToken());
   EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 1u);
 
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> dispatcher_client2;
   media_stream_manager_->RegisterDispatcherHost(
       std::make_unique<TestMediaStreamDispatcherHost>(),
-      dispatcher_client2.BindNewPipeAndPassReceiver());
+      dispatcher_client2.BindNewPipeAndPassReceiver(), blink::DocumentToken(),
+      base::DoNothing());
   EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
 
   mojo::Remote<media::mojom::VideoCaptureHost> video_capture_client2;
   media_stream_manager_->RegisterVideoCaptureHost(
       std::make_unique<TestVideoCaptureHost>(),
-      video_capture_client2.BindNewPipeAndPassReceiver());
+      video_capture_client2.BindNewPipeAndPassReceiver(),
+      blink::DocumentToken());
   EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 2u);
 
   // Closing a pipe unregisters the corresponding host.
@@ -2050,31 +2055,27 @@ TEST_F(MediaStreamManagerTest, CancelAllRequestsForDocument) {
 
   base::MockRepeatingClosure cancel_host_requests;
   base::MockRepeatingClosure cancel_other_host_requests;
-  base::MockRepeatingClosure cancel_no_document_host_requests;
   auto client = AddDispatcherHost(document, cancel_host_requests.Get());
   auto other_client =
       AddDispatcherHost(other_document, cancel_other_host_requests.Get());
-  auto no_document_client =
-      AddDispatcherHost(std::nullopt, cancel_no_document_host_requests.Get());
 
   EXPECT_CALL(cancel_host_requests, Run());
   EXPECT_CALL(cancel_other_host_requests, Run()).Times(0);
-  EXPECT_CALL(cancel_no_document_host_requests, Run()).Times(0);
   media_stream_manager_->CancelAllRequestsForDocument(document);
 
   EXPECT_FALSE(HasRequest(label));
   EXPECT_TRUE(HasRequest(other_label));
   EXPECT_TRUE(HasRequest(no_document_label));
   // The hosts are kept, so that their documents can use them again.
-  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 3u);
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
 
   media_stream_manager_->CancelRequest(other_label);
   media_stream_manager_->CancelRequest(no_document_label);
 }
 
 // Closing the hosts of a document closes them even though their pipes are
-// still open, and cancels the requests of the document. Other documents, and
-// hosts that were not created for a document, are not affected.
+// still open, and cancels the requests of the document. Other documents are
+// not affected.
 TEST_F(MediaStreamManagerTest, CloseHostsAndRequestsForDocument) {
   EXPECT_CALL(*media_observer_, OnMediaRequestStateChanged(_, _, _, _, _, _))
       .Times(testing::AnyNumber());
@@ -2087,10 +2088,8 @@ TEST_F(MediaStreamManagerTest, CloseHostsAndRequestsForDocument) {
 
   auto dispatcher_client = AddDispatcherHost(document);
   auto other_dispatcher_client = AddDispatcherHost(other_document);
-  auto no_document_dispatcher_client = AddDispatcherHost(std::nullopt);
   auto video_capture_client = AddVideoCaptureHost(document);
   auto other_video_capture_client = AddVideoCaptureHost(other_document);
-  auto no_document_video_capture_client = AddVideoCaptureHost(std::nullopt);
   base::test::TestFuture<void> dispatcher_client_closed;
   dispatcher_client.set_disconnect_handler(
       dispatcher_client_closed.GetCallback());
@@ -2100,8 +2099,8 @@ TEST_F(MediaStreamManagerTest, CloseHostsAndRequestsForDocument) {
 
   media_stream_manager_->CloseHostsAndRequestsForDocument(document);
 
-  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
-  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 2u);
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 1u);
   EXPECT_FALSE(HasRequest(label));
   EXPECT_TRUE(HasRequest(other_label));
   EXPECT_TRUE(HasRequest(no_document_label));
@@ -2113,13 +2112,9 @@ TEST_F(MediaStreamManagerTest, CloseHostsAndRequestsForDocument) {
   EXPECT_TRUE(dispatcher_client_closed.Wait());
   EXPECT_TRUE(video_capture_client_closed.Wait());
   other_dispatcher_client.FlushForTesting();
-  no_document_dispatcher_client.FlushForTesting();
   other_video_capture_client.FlushForTesting();
-  no_document_video_capture_client.FlushForTesting();
   EXPECT_TRUE(other_dispatcher_client.is_connected());
-  EXPECT_TRUE(no_document_dispatcher_client.is_connected());
   EXPECT_TRUE(other_video_capture_client.is_connected());
-  EXPECT_TRUE(no_document_video_capture_client.is_connected());
 }
 
 class MediaStreamManagerTestWithWebContents : public MediaStreamManagerTest {

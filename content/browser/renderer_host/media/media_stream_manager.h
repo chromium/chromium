@@ -19,7 +19,6 @@
 #include <vector>
 
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -483,23 +482,23 @@ class CONTENT_EXPORT MediaStreamManager
 #endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE) && !BUILDFLAG(IS_ANDROID) &&
         // !BUILDFLAG(IS_IOS)
 
-  // Registers `host` for `receiver`, optionally associated with
-  // `document_token`. `cancel_requests_callback` must cancel the requests that
-  // `host` holds itself; it is run by `CancelAllRequestsForDocument()` for
-  // hosts registered with a matching `document_token`.
+  // Registers `host` for `receiver`, associated with `document_token`.
+  // `cancel_requests_callback` must cancel the requests that `host` holds
+  // itself; it is run by `CancelAllRequestsForDocument()` for hosts registered
+  // with a matching `document_token`.
   void RegisterDispatcherHost(
       std::unique_ptr<blink::mojom::MediaStreamDispatcherHost> host,
       mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
-      std::optional<blink::DocumentToken> document_token = std::nullopt,
-      base::RepeatingClosure cancel_requests_callback = base::NullCallback());
+      const blink::DocumentToken& document_token,
+      base::RepeatingClosure cancel_requests_callback);
   size_t num_dispatcher_hosts() const { return dispatcher_hosts_.size(); }
 
-  // Registers `host` for `receiver`, optionally associated with
-  // `document_token` so `CloseHostsAndRequestsForDocument()` closes it.
+  // Registers `host` for `receiver`, associated with `document_token` so
+  // `CloseHostsAndRequestsForDocument()` closes it.
   void RegisterVideoCaptureHost(
       std::unique_ptr<media::mojom::VideoCaptureHost> host,
       mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver,
-      std::optional<blink::DocumentToken> document_token = std::nullopt);
+      const blink::DocumentToken& document_token);
   size_t num_video_capture_hosts() const { return video_capture_hosts_.size(); }
 
   bool IsSessionAllowedOnLockScreen(const base::UnguessableToken& session_id);
@@ -568,7 +567,7 @@ class CONTENT_EXPORT MediaStreamManager
 
   // Per-receiver context of `dispatcher_hosts_`.
   struct DispatcherHostContext {
-    std::optional<blink::DocumentToken> document_token;
+    blink::DocumentToken document_token;
     base::RepeatingClosure cancel_requests_callback;
   };
 
@@ -966,8 +965,7 @@ class CONTENT_EXPORT MediaStreamManager
   mojo::UniqueReceiverSet<blink::mojom::MediaStreamDispatcherHost,
                           DispatcherHostContext>
       dispatcher_hosts_;
-  mojo::UniqueReceiverSet<media::mojom::VideoCaptureHost,
-                          std::optional<blink::DocumentToken>>
+  mojo::UniqueReceiverSet<media::mojom::VideoCaptureHost, blink::DocumentToken>
       video_capture_hosts_;
 
   GenerateStreamTestCallback generate_stream_test_callback_;

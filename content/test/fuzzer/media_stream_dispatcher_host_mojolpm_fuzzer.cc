@@ -33,6 +33,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-mojolpm.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/libprotobuf-mutator/src/src/libfuzzer/libfuzzer_macro.h"
@@ -90,6 +91,7 @@ class MediaStreamDispatcherHostTestcase
   std::unique_ptr<media::AudioSystem> audio_system_ = nullptr;
   std::unique_ptr<content::MediaStreamManager> media_stream_manager_ = nullptr;
   raw_ptr<content::TestRenderFrameHost> render_frame_host_ = nullptr;
+  blink::DocumentToken document_token_;
 };
 
 MediaStreamDispatcherHostTestcase::MediaStreamDispatcherHostTestcase(
@@ -166,6 +168,7 @@ void MediaStreamDispatcherHostTestcase::SetUpOnUIThread(
           ->GetPrimaryMainFrame();
 
   render_frame_host_->InitializeRenderFrameIfNeeded();
+  document_token_ = render_frame_host_->GetDocumentToken();
 
   audio_manager_ = media::AudioManager::CreateForTesting(
       std::make_unique<media::AudioThreadImpl>());
@@ -209,10 +212,10 @@ void MediaStreamDispatcherHostTestcase::AddMediaStreamDispatcherHostImpl(
     mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost>&& receiver) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::IO);
 
-  // MediaStreamDispatcherHost is a self-owned receiver.
-  content::MediaStreamDispatcherHost::Create(render_frame_host_->GetGlobalId(),
-                                             media_stream_manager_.get(),
-                                             std::move(receiver));
+  // MediaStreamDispatcherHost is owned by MediaStreamManager.
+  content::MediaStreamDispatcherHost::Create(
+      render_frame_host_->GetGlobalId(), media_stream_manager_.get(),
+      document_token_, std::move(receiver));
 }
 
 // Component(s) which we fuzz

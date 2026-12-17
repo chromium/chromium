@@ -46,14 +46,11 @@ class CONTENT_EXPORT VideoCaptureHost
 
   ~VideoCaptureHost() override;
 
-  static void Create(
-      GlobalRenderFrameHostId render_frame_host_id,
-      MediaStreamManager* media_stream_manager,
-      mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver);
-
   // Creates a host registered under `document_token`, so that
   // `MediaStreamManager::CloseHostsAndRequestsForDocument()` applies to it.
-  static void CreateForDocument(
+  // Production code goes through `DocumentMediaStreamHostTracker`, which makes
+  // that call when the document goes away.
+  static void Create(
       GlobalRenderFrameHostId render_frame_host_id,
       MediaStreamManager* media_stream_manager,
       const blink::DocumentToken& document_token,

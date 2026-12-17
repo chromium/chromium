@@ -44,27 +44,22 @@ class MediaStreamManager;
 class CONTENT_EXPORT MediaStreamDispatcherHost
     : public blink::mojom::MediaStreamDispatcherHost {
  public:
-  MediaStreamDispatcherHost(
-      GlobalRenderFrameHostId render_frame_host_id,
-      MediaStreamManager* media_stream_manager,
-      std::optional<blink::DocumentToken> document_token = std::nullopt);
+  MediaStreamDispatcherHost(GlobalRenderFrameHostId render_frame_host_id,
+                            MediaStreamManager* media_stream_manager,
+                            const blink::DocumentToken& document_token);
 
   MediaStreamDispatcherHost(const MediaStreamDispatcherHost&) = delete;
   MediaStreamDispatcherHost& operator=(const MediaStreamDispatcherHost&) =
       delete;
 
   ~MediaStreamDispatcherHost() override;
-  static void Create(
-      GlobalRenderFrameHostId render_frame_host_id,
-      MediaStreamManager* media_stream_manager,
-      mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver);
 
   // Creates a host registered under `document_token`, so that
   // `MediaStreamManager::CloseHostsAndRequestsForDocument()` and
   // `CancelAllRequestsForDocument()` apply to it. Production code goes through
   // `DocumentMediaStreamHostTracker`, which makes those calls when the document
   // goes away or becomes inactive.
-  static void CreateForDocument(
+  static void Create(
       GlobalRenderFrameHostId render_frame_host_id,
       MediaStreamManager* media_stream_manager,
       const blink::DocumentToken& document_token,
@@ -113,10 +108,10 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
   // Performs UI-thread checks and salt/origin computation for
   // `GenerateStreams()` and `GetOpenDevice()` (`request_all_screens` is always
   // false for `GetOpenDevice()`). Rejects the request if the frame is not
-  // active or (when `document_token` is set) no longer hosts `document_token`.
+  // active or no longer hosts `document_token`.
   static void RunRequestChecksOnUIThread(
       GlobalRenderFrameHostId render_frame_host_id,
-      std::optional<blink::DocumentToken> document_token,
+      const blink::DocumentToken& document_token,
       bool request_all_screens,
       base::OnceCallback<void(MediaDeviceSaltAndOriginCallback)>
           get_salt_and_origin_cb,
@@ -249,7 +244,7 @@ class CONTENT_EXPORT MediaStreamDispatcherHost
   static int next_requester_id_;
 
   const GlobalRenderFrameHostId render_frame_host_id_;
-  const std::optional<blink::DocumentToken> document_token_;
+  const blink::DocumentToken document_token_;
   const int requester_id_;
   raw_ptr<MediaStreamManager> media_stream_manager_;
   mojo::Remote<blink::mojom::MediaStreamDeviceObserver>

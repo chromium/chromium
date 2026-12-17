@@ -48,6 +48,7 @@
 #include "media/capture/video_capture_types.h"
 #include "third_party/blink/public/common/mediastream/media_devices.h"
 #include "third_party/blink/public/common/mediastream/media_stream_controls.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/libprotobuf-mutator/src/src/libfuzzer/libfuzzer_macro.h"
 
@@ -568,7 +569,8 @@ void VideoCaptureHostTestcase::AddVideoCaptureHost(uint32_t id,
       base::BindOnce(
           &content::VideoCaptureHost::Create,
           content::GlobalRenderFrameHostId(render_process_id, routing_id),
-          media_stream_manager_.get(), std::move(receiver)),
+          media_stream_manager_.get(), blink::DocumentToken(),
+          std::move(receiver)),
       run_loop.QuitClosure());
   run_loop.Run();
 

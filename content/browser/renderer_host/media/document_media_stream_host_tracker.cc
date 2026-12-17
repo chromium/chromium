@@ -65,8 +65,8 @@ void BindHostForDocument(RenderFrameHost* render_frame_host,
          blink::DocumentToken document_token,
          mojo::PendingReceiver<Interface> receiver,
          MediaStreamManager* media_stream_manager) {
-        Host::CreateForDocument(render_frame_host_id, media_stream_manager,
-                                document_token, std::move(receiver));
+        Host::Create(render_frame_host_id, media_stream_manager, document_token,
+                     std::move(receiver));
       },
       render_frame_host->GetGlobalId(), render_frame_host->GetDocumentToken(),
       std::move(receiver)));

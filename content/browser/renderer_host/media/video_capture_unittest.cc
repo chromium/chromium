@@ -571,7 +571,8 @@ TEST_F(VideoCaptureTest, RegisterAndUnregisterWithMediaStreamManager) {
     mojo::Remote<media::mojom::VideoCaptureHost> client;
     VideoCaptureHost::Create(
         GlobalRenderFrameHostId() /* render_frame_host_id */,
-        media_stream_manager(), client.BindNewPipeAndPassReceiver());
+        media_stream_manager(), blink::DocumentToken(),
+        client.BindNewPipeAndPassReceiver());
     EXPECT_TRUE(client.is_bound());
     EXPECT_EQ(media_stream_manager()->num_video_capture_hosts(), 1u);
   }
@@ -584,17 +585,19 @@ TEST_F(VideoCaptureTest, RegisterAndUnregisterWithMediaStreamManager) {
 
 // A host that is created for a document is closed when MediaStreamManager
 // closes the hosts of that document, even though its pipe is still open.
-TEST_F(VideoCaptureTest, HostCreatedForDocumentIsClosedWithItsDocument) {
+TEST_F(VideoCaptureTest, HostIsClosedWithItsDocument) {
   const blink::DocumentToken document_token;
+  const blink::DocumentToken other_document_token;
   mojo::Remote<media::mojom::VideoCaptureHost> document_client;
   base::test::TestFuture<void> document_client_closed;
-  VideoCaptureHost::CreateForDocument(
-      GlobalRenderFrameHostId(), media_stream_manager(), document_token,
-      document_client.BindNewPipeAndPassReceiver());
+  VideoCaptureHost::Create(GlobalRenderFrameHostId(), media_stream_manager(),
+                           document_token,
+                           document_client.BindNewPipeAndPassReceiver());
   document_client.set_disconnect_handler(document_client_closed.GetCallback());
 
   mojo::Remote<media::mojom::VideoCaptureHost> other_client;
   VideoCaptureHost::Create(GlobalRenderFrameHostId(), media_stream_manager(),
+                           other_document_token,
                            other_client.BindNewPipeAndPassReceiver());
   EXPECT_EQ(media_stream_manager()->num_video_capture_hosts(), 2u);
 
