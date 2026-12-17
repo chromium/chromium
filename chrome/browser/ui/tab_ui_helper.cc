@@ -10,7 +10,6 @@
 #include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/check_op.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
@@ -26,7 +25,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_utils.h"
-#include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
@@ -120,14 +118,11 @@ TabUIHelper::TabUIHelper(tabs::TabInterface& tab_interface)
   pin_tab_subscription_ = tab().RegisterPinnedStateChanged(base::BindRepeating(
       &TabUIHelper::OnTabPinnedStatusChange, base::Unretained(this)));
 
-  if (!base::FeatureList::IsEnabled(
-          tabs::kSessionRestoreShowThrobberOnVisible)) {
-    tab_did_activate_subscription_ = tab().RegisterDidActivate(
-        base::IgnoreArgs<tabs::TabInterface*>(base::BindRepeating(
-            &TabUIHelper::SetWasActiveAtLeastOnce, base::Unretained(this))));
-    if (tab().IsActivated()) {
-      SetWasActiveAtLeastOnce();
-    }
+  tab_did_activate_subscription_ = tab().RegisterDidActivate(
+      base::IgnoreArgs<tabs::TabInterface*>(base::BindRepeating(
+          &TabUIHelper::SetWasActiveAtLeastOnce, base::Unretained(this))));
+  if (tab().IsActivated()) {
+    SetWasActiveAtLeastOnce();
   }
 }
 
@@ -259,14 +254,6 @@ bool TabUIHelper::ShouldHideThrobber() const {
   return created_by_session_restore_ && !was_active_at_least_once_;
 }
 
-void TabUIHelper::SetWasActiveAtLeastOnce() {
-  const bool was_hiding_throbber = ShouldHideThrobber();
-  was_active_at_least_once_ = true;
-  if (was_hiding_throbber != ShouldHideThrobber()) {
-    tab_ui_change_callbacks_.Notify();
-  }
-}
-
 bool TabUIHelper::IsCrashed() {
   const base::TerminationStatus crashed_status =
       web_contents()->GetCrashedStatus();
@@ -374,14 +361,6 @@ void TabUIHelper::DidStopLoading() {
   // latter navigations are not affected. Note that the prerendered page won't
   // reset the properties because DidStopLoading is not called for prerendering.
   created_by_session_restore_ = false;
-}
-
-void TabUIHelper::OnVisibilityChanged(content::Visibility visiblity) {
-  if (base::FeatureList::IsEnabled(
-          tabs::kSessionRestoreShowThrobberOnVisible) &&
-      visiblity == content::Visibility::VISIBLE) {
-    SetWasActiveAtLeastOnce();
-  }
 }
 
 void TabUIHelper::WasDiscarded() {
@@ -504,4 +483,12 @@ void TabUIHelper::OnTabPinnedStatusChange(tabs::TabInterface* tab_interface,
                                           bool new_pinned_state) {
   CHECK_EQ(&tab(), tab_interface);
   tab_ui_change_callbacks_.Notify();
+}
+
+void TabUIHelper::SetWasActiveAtLeastOnce() {
+  const bool was_hiding_throbber = ShouldHideThrobber();
+  was_active_at_least_once_ = true;
+  if (was_hiding_throbber != ShouldHideThrobber()) {
+    tab_ui_change_callbacks_.Notify();
+  }
 }

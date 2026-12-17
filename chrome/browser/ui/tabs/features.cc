@@ -11,9 +11,6 @@
 
 namespace tabs {
 
-BASE_FEATURE(kSessionRestoreShowThrobberOnVisible,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kTabSearchPerformanceImprovements,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

@@ -229,7 +229,6 @@ if (!is_android) {
       "//chrome/browser/sessions",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/performance_controls",
-      "//chrome/browser/ui/tabs:features",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/web_applications",
       "//chrome/common:constants",

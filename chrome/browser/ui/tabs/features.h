@@ -12,11 +12,6 @@
 
 namespace tabs {
 
-// Whether the throbber should be shown for a restored tab after it becomes
-// visible, instead of when it's active in the tab strip (this signal is known
-// to be broken crbug.com/413080225#comment8).
-BASE_DECLARE_FEATURE(kSessionRestoreShowThrobberOnVisible);
-
 // Enables performance optimizations for Tab Search when large numbers of tabs
 // are open, including asynchronous favicon loading and de-duplicated profile
 // data push on bubble show.

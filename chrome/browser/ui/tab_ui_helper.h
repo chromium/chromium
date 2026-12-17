@@ -74,8 +74,6 @@ class TabUIHelper : public tabs::ContentsObservingTabFeature {
   // Return true if the throbber should be hidden during a page load.
   bool ShouldHideThrobber() const;
 
-  void SetWasActiveAtLeastOnce();
-
   // Returns true if the tab is crashed and false otherwise.
   bool IsCrashed();
 
@@ -107,7 +105,6 @@ class TabUIHelper : public tabs::ContentsObservingTabFeature {
   // tabs::ContentsObservingTabFeature override:
   void TitleWasSet(content::NavigationEntry* entry) override;
   void DidStopLoading() override;
-  void OnVisibilityChanged(content::Visibility visiblity) override;
   void WasDiscarded() override;
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
@@ -158,6 +155,8 @@ class TabUIHelper : public tabs::ContentsObservingTabFeature {
 
   void OnTabPinnedStatusChange(tabs::TabInterface* tab_interface,
                                bool new_pinned_state);
+
+  void SetWasActiveAtLeastOnce();
 
   bool was_active_at_least_once_ = false;
   bool created_by_session_restore_ = false;
