@@ -177,7 +177,8 @@ class ActorTask : public base::SupportsUserData {
     kFailed = 8,
     kMaxValue = kFailed,
   };
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/histograms.xml:ActorTaskState, //tools/metrics/histograms/metadata/actor/enums.xml:ActorTaskState)
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/histograms.xml:ActorTaskState,
+  // //tools/metrics/histograms/metadata/actor/enums.xml:ActorTaskState)
 
   // LINT.IfChange(StoppedReason)
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.actor
@@ -601,7 +602,6 @@ class ActorTask : public base::SupportsUserData {
   // ToolRequests. Always non-null.
   std::unique_ptr<ExecutionEngine> execution_engine_;
 
-
   base::SafeRef<AggregatedJournal> journal_;
 
   // The title does not change for the lifetime of a task.
@@ -639,6 +639,11 @@ class ActorTask : public base::SupportsUserData {
   using DidAddTabsCallback =
       base::CancelableOnceCallback<void(std::vector<mojom::ActionResultPtr>)>;
   DidAddTabsCallback did_add_tabs_callback_;
+
+  using OnFinishedActCallback =
+      base::CancelableOnceCallback<void(std::vector<ToolResultWithLatencyInfo>,
+                                        TabObservationStrategy)>;
+  OnFinishedActCallback on_finished_act_callback_;
 
   // A timer for the current state.
   base::ElapsedTimer current_state_timer_;

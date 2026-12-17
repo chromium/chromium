@@ -549,6 +549,7 @@ void ActorTask::Act(std::vector<std::unique_ptr<ToolRequest>>&& actions,
 void ActorTask::OnFinishedAct(
     std::vector<ToolResultWithLatencyInfo> action_results,
     TabObservationStrategy observation_strategy) {
+  on_finished_act_callback_.Cancel();
   mojom::ActionResultPtr result = MakeOkResult();
   for (const auto& action_result : action_results) {
     if (!action_result.tool_result.Ok()) {
@@ -568,27 +569,15 @@ void ActorTask::OnFinishedAct(
                       .Build());
   }
 
-  // TODO(b/472322151): There's a subtle bug here - when we pause a task
-  // callback_for_act_ is invoked immediately and
-  // ExecutionEngine::CancelOngoingAct is used to terminate ExecutionEngine.
-  // This relies on ActorTask's state not changing until the callback from
-  // ExecutionEngine (this function) is invoked. However, if that takes longer
-  // than expected and the task is resumed and a new action is sent to Act we
-  // could end up here from the canceled call and acting on a new
-  // `callback_for_act_`. Consider using a cancelable callback or specially
-  // handling a pause result code.
-
-  // The callback may already have been called, if the task was stopped or
-  // paused.
+  CHECK(callback_for_act_, base::NotFatalUntil::M165);
   if (callback_for_act_) {
     // A task can finish while still in `kCreated` or `kReflecting` if early tab
-    // addition fails before transitioning to `kActing`. Interruption
-    // (`kWaitingOnUser`) can happen while acting, but completion is deferred
-    // until the task is uninterrupted back to `kActing`.
+    // addition fails before transitioning to `kActing`, or in `kWaitingOnUser`
+    // if cancelled while interrupted.
     // TODO(crbug.com/584658141): CHECK-exclusion: Convert to a CHECK once we
     // are confident it won't be triggered.
     DCHECK(state_ == State::kCreated || state_ == State::kActing ||
-           state_ == State::kReflecting);
+           state_ == State::kReflecting || state_ == State::kWaitingOnUser);
     action_tracker_for_metrics_->OnFinishedAct(*result);
     // Remove surfaces before running the callback, which may call `Act()`
     // again. Take the callback first in case removing a surface stops or pauses
@@ -596,6 +585,12 @@ void ActorTask::OnFinishedAct(
     ActCallback callback = std::move(callback_for_act_);
     base::WeakPtr<ActorTask> weak_this = GetWeakPtr();
     ClearTabStateIfNotRetainingTabs();
+    if (state_ == State::kWaitingOnUser) {
+      if (flow_logger_) {
+        flow_logger_->CancelUserConfirmation();
+      }
+      Uninterrupt(State::kReflecting);
+    }
     std::move(callback).Run(std::move(action_results),
                             std::move(observation_strategy));
     // The callback may have destroyed the task or called Act() again. A new
@@ -788,8 +783,29 @@ bool ActorTask::CancelOngoingActions(mojom::ActionResultCode reason) {
   if (IsCompleted()) {
     return false;
   }
+
   did_add_tabs_callback_.Cancel();
-  execution_engine_->CancelOngoingAct(reason);
+
+  if (!callback_for_act_) {
+    // Stop() and Pause() already consumed `callback_for_act_` synchronously.
+    // Cancel `on_finished_act_callback_` so the posted OnFinishedAct() from
+    // CancelOngoingAct() cannot clobber a subsequent Act() (e.g. after Resume).
+    on_finished_act_callback_.Cancel();
+    execution_engine_->CancelOngoingAct(reason);
+  } else if (!on_finished_act_callback_.IsCancelled()) {
+    // ExecutionEngine::Act() is in flight and will post OnFinishedAct().
+    execution_engine_->CancelOngoingAct(reason);
+  } else {
+    // Still in early tab-add (`did_add_tabs_callback_`); ExecutionEngine::Act()
+    // has not been called, so post OnFinishedAct() directly so all Act()
+    // finalization runs through OnFinishedAct().
+    on_finished_act_callback_.Reset(base::BindOnce(
+        &ActorTask::OnFinishedAct, weak_ptr_factory_.GetWeakPtr()));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(on_finished_act_callback_.callback(),
+                                  MakeResultVector(MakeResult(reason)),
+                                  TabObservationStrategy()));
+  }
 
   switch (reason) {
     case mojom::ActionResultCode::kTaskWentAway:
@@ -1134,9 +1150,10 @@ void ActorTask::DidEarlyAddTabs(
 
   action_tracker_for_metrics_->WillAct(actions);
 
+  on_finished_act_callback_.Reset(base::BindOnce(
+      &ActorTask::OnFinishedAct, weak_ptr_factory_.GetWeakPtr()));
   execution_engine_->Act(std::move(actions), std::move(on_actions_accepted),
-                         base::BindOnce(&ActorTask::OnFinishedAct,
-                                        weak_ptr_factory_.GetWeakPtr()));
+                         on_finished_act_callback_.callback());
 }
 
 void ActorTask::UpdateVisibilityTimes() {

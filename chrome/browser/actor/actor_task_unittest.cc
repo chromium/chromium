@@ -1130,6 +1130,75 @@ TEST_F(ActorTaskTest, StoppedReasonIsSetWhenStopRunsActCallback) {
             ActorTask::StoppedReason::kStoppedByUser);
 }
 
+TEST_F(ActorTaskTest, CancelOngoingActionsWhileWaitingOnUser) {
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(
+      std::make_unique<FakeToolRequest>(on_invoke_future.GetCallback(),
+                                        /*on_destroy=*/base::DoNothing()));
+
+  ExpectStateChangeNotification(ActorTask::State::kActing);
+  ActResultFuture future;
+  task_->Act(std::move(actions), future.GetCallback());
+  ASSERT_TRUE(on_invoke_future.Wait());
+
+  ExpectStateChangeNotification(ActorTask::State::kWaitingOnUser);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  EXPECT_TRUE(
+      task_->CancelOngoingActions(mojom::ActionResultCode::kUserNavigatedAway));
+
+  // Callback is posted asynchronously, not run synchronously.
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(future.Wait());
+  ExpectState(ActorTask::State::kReflecting);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+  EXPECT_EQ(future.Get()[0].tool_result.deprecated_action_result()->code,
+            mojom::ActionResultCode::kUserNavigatedAway);
+}
+
+TEST_F(ActorTaskTest, PauseResumeDoesNotClobberFollowUpAct) {
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(
+      std::make_unique<FakeToolRequest>(on_invoke_future.GetCallback(),
+                                        /*on_destroy=*/base::DoNothing()));
+
+  ExpectStateChangeNotification(ActorTask::State::kActing);
+  ActResultFuture first_future;
+  task_->Act(std::move(actions), first_future.GetCallback());
+  ASSERT_TRUE(on_invoke_future.Wait());
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
+  task_->Pause(/*from_actor=*/true);
+  ASSERT_TRUE(first_future.Wait());
+  EXPECT_EQ(first_future.Get()[0].tool_result.deprecated_action_result()->code,
+            mojom::ActionResultCode::kTaskPaused);
+
+  // Immediately resume and start a follow-up Act() before any posted
+  // ExecutionEngine::OnFinishedAct() from the paused action could run.
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  task_->Resume();
+
+  std::vector<std::unique_ptr<ToolRequest>> follow_up_actions;
+  base::test::TestFuture<DeprecatedToolCallback> follow_up_invoke_future;
+  follow_up_actions.push_back(std::make_unique<FakeToolRequest>(
+      follow_up_invoke_future.GetCallback(), /*on_destroy=*/base::DoNothing()));
+
+  ExpectStateChangeNotification(ActorTask::State::kActing);
+  ActResultFuture follow_up_future;
+  task_->Act(std::move(follow_up_actions), follow_up_future.GetCallback());
+  ASSERT_TRUE(follow_up_invoke_future.Wait());
+  EXPECT_FALSE(follow_up_future.IsReady());
+
+  // Cleanly stop before stack-local futures leave scope.
+  ExpectStopNotification(ActorTask::State::kFinished);
+  task_->Stop(ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_TRUE(follow_up_future.Wait());
+}
 TEST_F(ActorTaskTest, ActEdgeCases) {
   // Case 1: Act when paused.
   ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
@@ -2422,6 +2491,41 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsBeingAddedWhenNotRetainingTabs) {
   ASSERT_TRUE(act_future.Wait());
   EXPECT_EQ(act_future.Get()[0].tool_result.deprecated_action_result()->code,
             mojom::ActionResultCode::kTaskPaused);
+  EXPECT_FALSE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
+}
+
+TEST_F(ActorTaskTest, CancelOngoingActions_RemovesTabsWhenNotRetainingTabs) {
+  auto web_contents = CreateTestWebContents();
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL("about:blank"));
+  TestTabState tab_state(web_contents.get());
+  tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
+
+  ActorTaskOptions options;
+  options.retain_tabs_after_act = false;
+  ActorTask* non_retaining_task =
+      CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
+  ASSERT_NE(non_retaining_task, nullptr);
+
+  // Cancel while still in early tab-add (kCreated) to verify
+  // CancelOngoingActions() posts OnFinishedAct() and clears controlled tabs.
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  actions.push_back(std::make_unique<FakeToolRequest>(
+      base::DoNothing(), /*on_destroy=*/base::DoNothing(),
+      ActorSurfaceHandle::From(tab_handle)));
+  ActResultFuture act_future;
+  non_retaining_task->Act(std::move(actions), act_future.GetCallback());
+  ASSERT_EQ(non_retaining_task->GetState(), ActorTask::State::kCreated);
+  ASSERT_TRUE(non_retaining_task->HasActorSurface(
+      ActorSurfaceHandle::From(tab_handle)));
+
+  EXPECT_TRUE(non_retaining_task->CancelOngoingActions(
+      mojom::ActionResultCode::kUserNavigatedAway));
+  EXPECT_FALSE(act_future.IsReady());
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_EQ(act_future.Get()[0].tool_result.deprecated_action_result()->code,
+            mojom::ActionResultCode::kUserNavigatedAway);
   EXPECT_FALSE(non_retaining_task->HasActorSurface(
       ActorSurfaceHandle::From(tab_handle)));
 }
