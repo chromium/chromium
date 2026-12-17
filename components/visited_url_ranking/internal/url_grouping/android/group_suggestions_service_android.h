@@ -9,6 +9,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "components/visited_url_ranking/public/jni_headers/UserResponseMetadata_shared_jni.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_service.h"
 
 namespace visited_url_ranking {
@@ -19,13 +20,6 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
  public:
   explicit GroupSuggestionsServiceAndroid(GroupSuggestionsService* service);
   ~GroupSuggestionsServiceAndroid() override;
-
-  static UserResponseMetadata ToNativeUserResponse(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_metadata);
-  static jni_zero::ScopedJavaLocalRef<jobject> FromNativeUserResponse(
-      JNIEnv* env,
-      const UserResponseMetadata& metadata);
 
   void DidAddTab(JNIEnv* env, int tab_id, int tab_launch_type);
 
@@ -73,27 +67,14 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
 
 namespace jni_zero {
 
-// Convert from java UserResponseMetadata.java pointer to native
-// UserResponseMetadata object.
 template <>
-inline visited_url_ranking::UserResponseMetadata
-FromJniType<visited_url_ranking::UserResponseMetadata>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_metadata) {
-  return visited_url_ranking::GroupSuggestionsServiceAndroid::
-      ToNativeUserResponse(env, j_metadata);
-}
+struct FromJniTrait<visited_url_ranking::UserResponseMetadata,
+                    JUserResponseMetadata> {
+  static visited_url_ranking::UserResponseMetadata Convert(
+      JNIEnv* env,
+      JavaRef<JUserResponseMetadata> j_metadata);
+};
 
-// Convert from native UserResponseMetadata object to a
-// UserResponseMetadata.java object pointer.
-template <>
-inline ScopedJavaLocalRef<jobject>
-ToJniType<visited_url_ranking::UserResponseMetadata>(
-    JNIEnv* env,
-    const visited_url_ranking::UserResponseMetadata& metadata) {
-  return visited_url_ranking::GroupSuggestionsServiceAndroid::
-      FromNativeUserResponse(env, metadata);
-}
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_VISITED_URL_RANKING_INTERNAL_URL_GROUPING_ANDROID_GROUP_SUGGESTIONS_SERVICE_ANDROID_H_

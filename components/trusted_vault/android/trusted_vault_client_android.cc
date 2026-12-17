@@ -31,14 +31,16 @@
 namespace jni_zero {
 
 template <>
-inline trusted_vault::TrustedVaultKeyAndVersion
-FromJniType<trusted_vault::TrustedVaultKeyAndVersion>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  return trusted_vault::TrustedVaultKeyAndVersion(
-      Java_TrustedVaultKeyAndVersion_getKey(env, j_object),
-      Java_TrustedVaultKeyAndVersion_getVersion(env, j_object));
-}
+struct FromJniTrait<trusted_vault::TrustedVaultKeyAndVersion,
+                    JTrustedVaultKeyAndVersion> {
+  static trusted_vault::TrustedVaultKeyAndVersion Convert(
+      JNIEnv* env,
+      JavaRef<JTrustedVaultKeyAndVersion> j_object) {
+    return trusted_vault::TrustedVaultKeyAndVersion(
+        Java_TrustedVaultKeyAndVersion_getKey(env, j_object),
+        Java_TrustedVaultKeyAndVersion_getVersion(env, j_object));
+  }
+};
 
 }  // namespace jni_zero
 

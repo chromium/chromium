@@ -28,9 +28,4 @@ public class UserResponseMetadata {
     public @UserResponse int getUserResponse() {
         return mUserResponse;
     }
-
-    @CalledByNative
-    private static UserResponseMetadata create(int suggestionId, @UserResponse int userResponse) {
-        return new UserResponseMetadata(suggestionId, userResponse);
-    }
 }

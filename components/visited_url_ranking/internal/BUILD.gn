@@ -94,9 +94,10 @@ static_library("internal_url_grouping") {
       "url_grouping/android/group_suggestions_service_android.h",
     ]
 
+    public_deps = [ "//components/visited_url_ranking/public:jni_headers" ]
+
     deps += [
       ":jni_headers",
-      "//components/visited_url_ranking/public:jni_headers",
       "//url",
     ]
   }

@@ -110,29 +110,31 @@ ScopedJavaLocalRef<jobject> GetJavaSuggestionsFrom(
 
 }  // namespace
 
+}  // namespace visited_url_ranking
+
+namespace jni_zero {
+
 // static
-UserResponseMetadata GroupSuggestionsServiceAndroid::ToNativeUserResponse(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_metadata) {
-  UserResponseMetadata data;
+visited_url_ranking::UserResponseMetadata FromJniTrait<
+    visited_url_ranking::UserResponseMetadata,
+    JUserResponseMetadata>::Convert(JNIEnv* env,
+                                    JavaRef<JUserResponseMetadata> j_metadata) {
+  visited_url_ranking::UserResponseMetadata data;
   int suggestion_id_int = static_cast<int>(
       Java_UserResponseMetadata_getSuggestionId(env, j_metadata));
   data.suggestion_id =
-      UrlGroupingSuggestionId::FromUnsafeValue(suggestion_id_int);
+      visited_url_ranking::UrlGroupingSuggestionId::FromUnsafeValue(
+          suggestion_id_int);
   int response_int = static_cast<int>(
       Java_UserResponseMetadata_getUserResponse(env, j_metadata));
-  data.user_response = ConvertIntToUserResponse(response_int);
+  data.user_response =
+      visited_url_ranking::ConvertIntToUserResponse(response_int);
   return data;
 }
 
-ScopedJavaLocalRef<jobject>
-GroupSuggestionsServiceAndroid::FromNativeUserResponse(
-    JNIEnv* env,
-    const UserResponseMetadata& metadata) {
-  return Java_UserResponseMetadata_create(
-      env, static_cast<int32_t>(metadata.suggestion_id.GetUnsafeValue()),
-      static_cast<int32_t>(metadata.user_response));
-}
+}  // namespace jni_zero
+
+namespace visited_url_ranking {
 
 // Native counterpart of Java DelegateBridge. Observes the native service and
 // sends events to the Java bridge.
@@ -182,7 +184,8 @@ void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::ShowSuggestion(
   JNIEnv* env = AttachCurrentThread();
   Java_DelegateBridge_showSuggestion(
       env, java_obj_, GetJavaSuggestionsFrom(env, group_suggestions),
-      base::android::ToJniCallback<jobject>(std::move(response_callback)));
+      base::android::ToJniCallback<JUserResponseMetadata>(
+          std::move(response_callback)));
 }
 
 void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::
@@ -284,7 +287,7 @@ GroupSuggestionsServiceAndroid::GetCachedSuggestions(JNIEnv* env,
 
   return visited_url_ranking::Java_CachedSuggestions_create(
       env, java_group_suggestions,
-      base::android::ToJniCallback<jobject>(
+      base::android::ToJniCallback<JUserResponseMetadata>(
           std::move(cpp_cached_suggestions->response_callback)));
 }
 

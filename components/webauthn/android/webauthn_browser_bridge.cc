@@ -38,32 +38,34 @@ namespace jni_zero {
 // used by @JniType for the credential list passed to
 // WebauthnBrowserBridge::OnCredentialsDetailsListReceived().
 template <>
-device::DiscoverableCredentialMetadata
-FromJniType<device::DiscoverableCredentialMetadata>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_credential) {
-  device::DiscoverableCredentialMetadata credential;
-  credential.cred_id = webauthn::
-      Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsCredentialId(
-          env, j_credential);
-  credential.user.id =
-      webauthn::Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserId(
-          env, j_credential);
-  credential.user.name =
-      webauthn::Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserName(
-          env, j_credential);
-  credential.user.display_name = webauthn::
-      Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserDisplayName(
-          env, j_credential);
-  int64_t last_used_time_ms = webauthn::
-      Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsLastUsedTimeMs(
-          env, j_credential);
-  if (last_used_time_ms != 0) {
-    credential.last_used_time =
-        base::Time::FromMillisecondsSinceUnixEpoch(last_used_time_ms);
+struct FromJniTrait<device::DiscoverableCredentialMetadata,
+                    JWebauthnCredentialDetails> {
+  static device::DiscoverableCredentialMetadata Convert(
+      JNIEnv* env,
+      JavaRef<JWebauthnCredentialDetails> j_credential) {
+    device::DiscoverableCredentialMetadata credential;
+    credential.cred_id = webauthn::
+        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsCredentialId(
+            env, j_credential);
+    credential.user.id =
+        webauthn::Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserId(
+            env, j_credential);
+    credential.user.name = webauthn::
+        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserName(
+            env, j_credential);
+    credential.user.display_name = webauthn::
+        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserDisplayName(
+            env, j_credential);
+    int64_t last_used_time_ms = webauthn::
+        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsLastUsedTimeMs(
+            env, j_credential);
+    if (last_used_time_ms != 0) {
+      credential.last_used_time =
+          base::Time::FromMillisecondsSinceUnixEpoch(last_used_time_ms);
+    }
+    return credential;
   }
-  return credential;
-}
+};
 
 }  // namespace jni_zero
 

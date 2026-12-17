@@ -23,6 +23,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/test/test_support_android.h"
+#include "components/cronet/android/cronet_test_apk_jni/NativeTestServer_shared_jni.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
 #include "net/socket/socket_test_util.h"
@@ -143,34 +144,28 @@ class CallbackConnectionListener final
 namespace jni_zero {
 
 template <>
-jni_zero::ScopedJavaLocalRef<jobject>
-ToJniType<cronet::NativeTestServerHttpRequest>(
-    JNIEnv* env,
-    const cronet::NativeTestServerHttpRequest& input);
+struct ToJniTrait<JNativeTestServer_HttpRequest,
+                  cronet::NativeTestServerHttpRequest> {
+  static ScopedJavaLocalRef<JNativeTestServer_HttpRequest> Convert(
+      JNIEnv* env,
+      const cronet::NativeTestServerHttpRequest& input);
+};
 
 template <>
-cronet::NativeTestServerRawHttpResponse
-FromJniType<cronet::NativeTestServerRawHttpResponse>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_raw_http_response);
+struct FromJniTrait<cronet::NativeTestServerRawHttpResponse,
+                    JNativeTestServer_RawHttpResponse> {
+  static cronet::NativeTestServerRawHttpResponse Convert(
+      JNIEnv* env,
+      JavaRef<JNativeTestServer_RawHttpResponse> java_raw_http_response);
+};
 
 template <>
-std::unique_ptr<cronet::NativeTestServerHandleRequestCallback>
-FromJniType<std::unique_ptr<cronet::NativeTestServerHandleRequestCallback>>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_handle_request_callback);
-
-template <>
-cronet::NativeTestServerOCSPConfig
-FromJniType<cronet::NativeTestServerOCSPConfig>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_ocsp_config);
-
-template <>
-cronet::NativeTestServerServerCertificateConfig
-FromJniType<cronet::NativeTestServerServerCertificateConfig>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_server_certificate_config);
+struct FromJniTrait<cronet::NativeTestServerOCSPConfig,
+                    JNativeTestServer_OCSPConfig> {
+  static cronet::NativeTestServerOCSPConfig Convert(
+      JNIEnv* env,
+      JavaRef<JNativeTestServer_OCSPConfig> java_ocsp_config);
+};
 
 }  // namespace jni_zero
 
@@ -179,12 +174,11 @@ FromJniType<cronet::NativeTestServerServerCertificateConfig>(
 
 namespace jni_zero {
 
-template <>
-jni_zero::ScopedJavaLocalRef<jobject>
-ToJniType<cronet::NativeTestServerHttpRequest>(
-    JNIEnv* env,
-    const cronet::NativeTestServerHttpRequest&
-        native_test_server_http_request) {
+ScopedJavaLocalRef<JNativeTestServer_HttpRequest>
+ToJniTrait<JNativeTestServer_HttpRequest, cronet::NativeTestServerHttpRequest>::
+    Convert(JNIEnv* env,
+            const cronet::NativeTestServerHttpRequest&
+                native_test_server_http_request) {
   const auto& http_request = native_test_server_http_request.http_request;
   return cronet::Java_NativeTestServer_createHttpRequest(
       env, http_request.relative_url, http_request.headers,
@@ -192,11 +186,11 @@ ToJniType<cronet::NativeTestServerHttpRequest>(
       http_request.content);
 }
 
-template <>
 cronet::NativeTestServerRawHttpResponse
-FromJniType<cronet::NativeTestServerRawHttpResponse>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_raw_http_response) {
+FromJniTrait<cronet::NativeTestServerRawHttpResponse,
+             JNativeTestServer_RawHttpResponse>::
+    Convert(JNIEnv* env,
+            JavaRef<JNativeTestServer_RawHttpResponse> java_raw_http_response) {
   return {.raw_http_response =
               std::make_unique<net::test_server::RawHttpResponse>(
                   cronet::Java_NativeTestServer_getRawHttpResponseHeaders(
@@ -206,19 +200,21 @@ FromJniType<cronet::NativeTestServerRawHttpResponse>(
 }
 
 template <>
-std::unique_ptr<cronet::NativeTestServerHandleRequestCallback>
-FromJniType<std::unique_ptr<cronet::NativeTestServerHandleRequestCallback>>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_handle_request_callback) {
-  return std::make_unique<cronet::NativeTestServerHandleRequestCallback>(
-      java_handle_request_callback);
-}
+struct FromJniTrait<
+    std::unique_ptr<cronet::NativeTestServerHandleRequestCallback>,
+    JNativeTestServer_HandleRequestCallback> {
+  static std::unique_ptr<cronet::NativeTestServerHandleRequestCallback> Convert(
+      JavaRef<JNativeTestServer_HandleRequestCallback>
+          java_handle_request_callback) {
+    return std::make_unique<cronet::NativeTestServerHandleRequestCallback>(
+        java_handle_request_callback);
+  }
+};
 
-template <>
 cronet::NativeTestServerOCSPConfig
-FromJniType<cronet::NativeTestServerOCSPConfig>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_ocsp_config) {
+FromJniTrait<cronet::NativeTestServerOCSPConfig, JNativeTestServer_OCSPConfig>::
+    Convert(JNIEnv* env,
+            JavaRef<JNativeTestServer_OCSPConfig> java_ocsp_config) {
   const auto response_type =
       cronet::Java_NativeTestServer_getOCSPConfigResponseType(env,
                                                               java_ocsp_config);
@@ -234,17 +230,21 @@ FromJniType<cronet::NativeTestServerOCSPConfig>(
 }
 
 template <>
-cronet::NativeTestServerServerCertificateConfig
-FromJniType<cronet::NativeTestServerServerCertificateConfig>(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_server_certificate_config) {
-  cronet::NativeTestServerServerCertificateConfig server_certificate_config;
-  server_certificate_config.server_certificate_config.stapled_ocsp_config =
-      cronet::Java_NativeTestServer_getServerCertificateConfigStapledOCSPConfig(
-          env, java_server_certificate_config)
-          .ocsp_config;
-  return server_certificate_config;
-}
+struct FromJniTrait<cronet::NativeTestServerServerCertificateConfig,
+                    JNativeTestServer_ServerCertificateConfig> {
+  static cronet::NativeTestServerServerCertificateConfig Convert(
+      JNIEnv* env,
+      JavaRef<JNativeTestServer_ServerCertificateConfig>
+          java_server_certificate_config) {
+    cronet::NativeTestServerServerCertificateConfig server_certificate_config;
+    server_certificate_config.server_certificate_config.stapled_ocsp_config =
+        cronet::
+            Java_NativeTestServer_getServerCertificateConfigStapledOCSPConfig(
+                env, java_server_certificate_config)
+                .ocsp_config;
+    return server_certificate_config;
+  }
+};
 
 }  // namespace jni_zero
 
