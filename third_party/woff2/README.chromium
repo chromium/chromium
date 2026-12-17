@@ -1,8 +1,8 @@
 Name: woff2
 URL: https://github.com/google/woff2
 Version: N/A
-Revision: 7b67e12355fe7da148db5c19d4261f0a498a9537
-Update Mechanism: Manual
+Revision: 4edca8e204ce91eb79a0d4064a3801c075bb971e
+Update Mechanism: Autoroll
 License: MIT
 License File: src/LICENSE
 Security Critical: yes
