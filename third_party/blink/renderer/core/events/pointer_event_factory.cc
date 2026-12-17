@@ -379,7 +379,10 @@ PointerEvent* PointerEventFactory::Create(
 
   return PointerEvent::Create(
       type, pointer_event_init, web_pointer_event.TimeStamp(),
-      MouseEvent::kRealOrIndistinguishable,
+      (web_pointer_event.GetModifiers() &
+       WebInputEvent::kIsCompatibilityEventForTouch)
+          ? MouseEvent::kFromTouch
+          : MouseEvent::kRealOrIndistinguishable,
       ui::mojom::blink::MenuSourceType::kNone,
       web_pointer_event.GetPreventCountingAsInteraction());
 }
@@ -492,7 +495,9 @@ PointerEvent* PointerEventFactory::CreatePointerEventFrom(
 
   return MakeGarbageCollected<PointerEvent>(
       pointer_event->ScriptStateFromInit(), type, pointer_event_init,
-      pointer_event->PlatformTimeStamp());
+      pointer_event->PlatformTimeStamp(),
+      pointer_event->FromTouch() ? MouseEvent::kFromTouch
+                                 : MouseEvent::kRealOrIndistinguishable);
 }
 
 PointerEvent* PointerEventFactory::CreatePointerRawUpdateEvent(

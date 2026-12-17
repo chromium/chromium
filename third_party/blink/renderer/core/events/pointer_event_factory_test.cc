@@ -80,6 +80,8 @@ class PointerEventFactoryTestBase {
     EXPECT_EQ(!!(modifiers & WebInputEvent::kAltKey), pointer_event->altKey());
     EXPECT_EQ(!!(modifiers & WebInputEvent::kMetaKey),
               pointer_event->metaKey());
+    EXPECT_EQ(!!(modifiers & WebInputEvent::kIsCompatibilityEventForTouch),
+              pointer_event->FromTouch());
 
     EXPECT_EQ(pointer_event->tiltX(), 2);
     EXPECT_EQ(pointer_event->tiltY(), 1);
@@ -174,6 +176,7 @@ void PointerEventFactoryTestBase::CreateAndCheckPointerTransitionEvent(
   EXPECT_EQ(clone_pointer_event->shiftKey(), pointer_event->shiftKey());
   EXPECT_EQ(clone_pointer_event->altKey(), pointer_event->altKey());
   EXPECT_EQ(clone_pointer_event->metaKey(), pointer_event->metaKey());
+  EXPECT_EQ(clone_pointer_event->FromTouch(), pointer_event->FromTouch());
 }
 
 void PointerEventFactoryTestBase::CheckNonHoveringPointers(
@@ -249,6 +252,17 @@ TEST_F(PointerEventFactoryTest, MousePointer) {
   EXPECT_TRUE(pointer_event_factory_->IsActive(expected_mouse_id_));
   EXPECT_FALSE(
       pointer_event_factory_->IsActiveButtonsState(expected_mouse_id_));
+}
+
+TEST_F(PointerEventFactoryTest, TouchCompatibilityMousePointer) {
+  PointerEvent* compat_event = CreateAndCheckWebPointerEvent(
+      WebPointerProperties::PointerType::kMouse, 0, expected_mouse_id_,
+      /*is_primary=*/true, /*hovering=*/true,
+      WebInputEvent::kIsCompatibilityEventForTouch,
+      WebInputEvent::Type::kPointerMove);
+  EXPECT_TRUE(compat_event->FromTouch());
+  CreateAndCheckPointerTransitionEvent(compat_event,
+                                       event_type_names::kPointerover);
 }
 
 TEST_F(PointerEventFactoryTest, TouchPointerPrimaryRemovedWhileAnotherIsThere) {

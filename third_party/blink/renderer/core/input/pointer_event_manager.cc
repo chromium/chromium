@@ -34,6 +34,7 @@
 #include "third_party/blink/renderer/core/page/pointer_lock_controller.h"
 #include "third_party/blink/renderer/core/page/touch_adjustment.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
+#include "third_party/blink/renderer/core/pointer_type_names.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar.h"
 #include "third_party/blink/renderer/core/timing/event_timing/event_timing.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -237,8 +238,12 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
       HTMLDialogElement::HandleDialogLightDismiss(*pointer_event, *target_node);
     }
 
+    // Both touch checks are required: pointerType() != kTouch excludes direct
+    // touch pointer events (which have FromTouch() == false), and !FromTouch()
+    // excludes synthetic compatibility mouse events from touch gestures.
     if (Element* target_element = DynamicTo<Element>(target_node);
         target_element && !pointer_event->FromTouch() &&
+        pointer_event->pointerType() != pointer_type_names::kTouch &&
         (event_type == event_type_names::kPointerover ||
          event_type == event_type_names::kPointerout)) {
       Node* newly_hovered_node = event_type == event_type_names::kPointerout &&
