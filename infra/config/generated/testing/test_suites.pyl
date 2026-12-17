@@ -2028,28 +2028,6 @@
       },
     },
 
-    'gpu_webgl2_conformance_metal_passthrough_graphite_telemetry_tests': {
-      'webgl2_conformance_metal_passthrough_graphite_tests': {
-        'test_common': {
-          'mixins': [
-            'has_native_resultdb_integration',
-            'gpu_force_command_decoder_passthrough',
-            'gpu_force_angle_metal',
-            'gpu_force_skia_graphite',
-            'gpu_force_high_performance_gpu_for_webgl_metal',
-            'gpu_enable_metal_debug_layers',
-            'gpu_integration_test_webgl2_args',
-            'gpu_integration_test_common_args',
-          ],
-          'module_scheme': 'flat',
-        },
-        'telemetry_test_name': 'webgl2_conformance',
-        'swarming': {
-          'shards': 20,
-        },
-      },
-    },
-
     'gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests': {
       'webgl_conformance_swangle_passthrough_tests': {
         'test_common': {
@@ -2441,6 +2419,26 @@
             'gpu_integration_test_webgl2_args',
             'gpu_integration_test_common_args',
             'legacy_gpu_webgl2_conformance_shards',
+          ],
+          'module_scheme': 'flat',
+        },
+        'telemetry_test_name': 'webgl2_conformance',
+      },
+    },
+
+    'legacy_webgl2_conformance_metal_passthrough_graphite_tests': {
+      'webgl2_conformance_metal_passthrough_graphite_tests': {
+        'test_common': {
+          'mixins': [
+            'has_native_resultdb_integration',
+            'gpu_force_command_decoder_passthrough',
+            'gpu_force_angle_metal',
+            'gpu_force_skia_graphite',
+            'gpu_force_high_performance_gpu_for_webgl_metal',
+            'gpu_enable_metal_debug_layers',
+            'gpu_integration_test_webgl2_args',
+            'gpu_integration_test_common_args',
+            'legacy_gpu_webgl2_conformance_metal_shards',
           ],
           'module_scheme': 'flat',
         },
@@ -3151,7 +3149,6 @@
 
     'gpu_fyi_only_mac_release_telemetry_tests': [
       'gpu_webcodecs_metal_passthrough_graphite_telemetry_test',
-      'gpu_webgl2_conformance_metal_passthrough_graphite_telemetry_tests',
       'gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests',
       'gpu_webrtc_metal_passthrough_graphite_telemetry_test',
       'legacy_context_lost_metal_passthrough_graphite_tests',
@@ -3162,6 +3159,7 @@
       'legacy_pixel_skia_gold_metal_passthrough_graphite_test',
       'legacy_screenshot_sync_metal_passthrough_graphite_tests',
       'legacy_trace_test',
+      'legacy_webgl2_conformance_metal_passthrough_graphite_tests',
       'legacy_webgl_conformance_metal_passthrough_graphite_tests',
     ],
 

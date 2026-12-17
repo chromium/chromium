@@ -3104,6 +3104,7 @@ targets.tests.gpu_telemetry_test(
         "gpu_enable_metal_debug_layers",
         "gpu_integration_test_webgl2_args",
         "gpu_integration_test_common_args",
+        "legacy_gpu_webgl2_conformance_metal_shards",
     ],
     module_scheme = "flat",
 )

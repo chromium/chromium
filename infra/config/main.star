@@ -270,6 +270,7 @@ chromium_luci.configure_targets(
             "use-ios-simulator-cache": True,
             "legacy_gpu_vulkan_pixel_skia_gold_test_args": True,
             "legacy_gpu_webgl_conformance_shards": True,
+            "legacy_gpu_webgl2_conformance_metal_shards": True,
             "legacy_gpu_webgl2_conformance_shards": True,
             "linux_gpu_high_tier_ai_wpt_dimensions": True,
             "long_skylab_timeout": True,

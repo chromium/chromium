@@ -470,6 +470,11 @@
       '--extra-browser-args=--use-vulkan=native --disable-vulkan-fallback-to-gl-for-testing --enable-features=Vulkan --use-gl=angle --use-angle=gl --use-cmd-decoder=passthrough',
     ],
   },
+  'legacy_gpu_webgl2_conformance_metal_shards': {
+    'swarming': {
+      'shards': 20,
+    },
+  },
   'legacy_gpu_webgl2_conformance_shards': {
     'swarming': {
       'shards': 5,
