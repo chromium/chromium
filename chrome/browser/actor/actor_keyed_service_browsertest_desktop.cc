@@ -6,10 +6,12 @@
 #include <optional>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
@@ -24,6 +26,7 @@
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/ui/event_dispatcher.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -499,6 +502,58 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
       flow_delegate.added_tabs().Take();
   EXPECT_EQ(notified_task_id, task->id());
   EXPECT_EQ(notified_tab_handle, tab->GetHandle());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
+                       ActivatesTabBeforeNotifyingObservers) {
+  ActorTask* task = CreateTaskOnHeadlessSurface();
+  ASSERT_TRUE(task);
+  EXPECT_FALSE(task->has_visible_tab());
+
+  bool observer_called = false;
+  base::CallbackListSubscription sub =
+      actor_keyed_service()->AddTaskSurfacesChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& updated) {
+            if (updated.id() != task->id()) {
+              return;
+            }
+            observer_called = true;
+            tabs::TabInterface* promoted_tab = handle_.GetTabHandle().Get();
+            ASSERT_TRUE(promoted_tab);
+            EXPECT_TRUE(promoted_tab->IsActivated());
+            EXPECT_EQ(TabListInterface::From(browser())->GetActiveTab(),
+                      promoted_tab);
+            EXPECT_TRUE(updated.has_visible_tab());
+          }));
+
+  EXPECT_NE(actor_keyed_service()->PromoteHeadlessActorSurface(*headless_,
+                                                               *browser()),
+            nullptr);
+  EXPECT_TRUE(observer_called);
+}
+
+IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
+                       ReturnsNullptrWhenObserverClosesTabDuringPromotion) {
+  ActorTask* task = CreateTaskOnHeadlessSurface();
+  ASSERT_TRUE(task);
+
+  bool closed_tab = false;
+  base::CallbackListSubscription sub =
+      actor_keyed_service()->AddTaskSurfacesChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& updated) {
+            if (closed_tab || updated.id() != task->id()) {
+              return;
+            }
+            closed_tab = true;
+            browser()->tab_strip_model()->DetachAndDeleteWebContents(
+                handle_.GetTabHandle());
+          }));
+
+  EXPECT_EQ(actor_keyed_service()->PromoteHeadlessActorSurface(*headless_,
+                                                               *browser()),
+            nullptr);
+  EXPECT_TRUE(closed_tab);
+  EXPECT_FALSE(handle_.Get());
 }
 
 }  // namespace

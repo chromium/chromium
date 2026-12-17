@@ -382,19 +382,31 @@ tabs::TabInterface* ActorKeyedService::PromoteHeadlessActorSurface(
       /*index=*/-1, std::move(contents), /*should_pin=*/false,
       /*group=*/std::nullopt);
   CHECK(tab);
+  const tabs::TabHandle tab_handle = tab->GetHandle();
   // Creating the tab ran ActorSurfaceTabHelper -> OnTabCreated(), which
   // switched this surface, with its handle, to the tab.
-  CHECK_EQ(surface_registry_->GetForTab(tab->GetHandle()), actor_surface);
+  CHECK_EQ(surface_registry_->GetForTab(tab_handle), actor_surface);
+
+  base::WeakPtr<ActorKeyedService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  // Selects the tab in `window`, but doesn't bring `window` to the front.
+  // Activate before notifying tasks so visibility and surface observers see the
+  // promoted tab as active while `tab_list` and `tab_handle` are still valid.
+  tab_list->ActivateTab(tab_handle);
+  if (!weak_this || !tab_handle.Get()) {
+    return nullptr;
+  }
+
   // Tasks using the surface skipped their tab-only setup while it was
   // headless; run it now.
   for (TaskId id : FindActiveTaskIdsForActorSurface(handle)) {
     if (ActorTask* task = GetTask(id)) {
       task->OnActorSurfacePromoted(handle);
+      if (!weak_this || !tab_handle.Get()) {
+        return nullptr;
+      }
     }
   }
-  // Selects the tab in `window`, but doesn't bring `window` to the front.
-  tab_list->ActivateTab(tab->GetHandle());
-  return tab;
+  return tab_handle.Get();
 }
 
 std::optional<ScopedHeadlessActorSurface>

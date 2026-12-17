@@ -429,8 +429,9 @@ class ActorTask : public base::SupportsUserData {
   // (`ActorKeyedService::PromoteHeadlessActorSurface()`). Runs the tab-only
   // setup that `AddActorSurface()` skips for a headless surface: tells the UI
   // about the tab, even while the task is paused, recomputes tab visibility,
-  // and, while under actor control, follows the tab's contents across
-  // discards. Does nothing if the surface isn't in the set.
+  // and follows the tab's contents across discards for as long as the surface
+  // remains in the task (including while paused). Does nothing if the surface
+  // isn't in the set.
   void OnActorSurfacePromoted(ActorSurfaceHandle actor_surface_handle);
 
   const std::string& step_progress() const { return step_progress_; }

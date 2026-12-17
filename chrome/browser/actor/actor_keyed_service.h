@@ -221,7 +221,8 @@ class ActorKeyedService : public KeyedService,
   // Moves the page of the headless surface owned by `owner` into a new tab at
   // the end of `window`'s tab strip and selects it (`window` isn't activated).
   // The surface keeps its handle. On success, the tab strip owns the page,
-  // `owner` is empty, and the new tab is returned. Returns nullptr and leaves
+  // `owner` is empty, and the new tab is returned (or nullptr if an observer
+  // synchronously closes the tab during promotion). Returns nullptr and leaves
   // `owner` unchanged if `owner` is empty or no longer headless, or if `window`
   // is closing, isn't a normal window, or belongs to another profile.
   // TODO(b/573589111): Make this work on Android, where a failed insert
