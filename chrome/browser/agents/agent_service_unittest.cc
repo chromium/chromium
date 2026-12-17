@@ -1320,15 +1320,12 @@ TEST_F(AgentServiceTest, AgentGetStatusPriority) {
   Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
   EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
 
-  // Failed and already-seen completed conversations do not show a status.
-  Agent::Conversation failed;
-  failed.id = "failed";
-  failed.status = Agent::Conversation::Status::kFailed;
+  // Already-seen completed conversations do not show a status.
   Agent::Conversation seen_finished;
   seen_finished.id = "seen";
   seen_finished.status = Agent::Conversation::Status::kFinished;
   seen_finished.unseen = false;
-  agent.conversations = {failed, seen_finished};
+  agent.conversations = {seen_finished};
   EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
 
   // Unseen completed takes priority over idle.
@@ -1352,6 +1349,17 @@ TEST_F(AgentServiceTest, AgentGetStatusPriority) {
   needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
   agent.conversations.push_back(needs_input);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, agent.GetStatus());
+
+  // Failed takes priority over all other statuses regardless of order.
+  Agent::Conversation failed;
+  failed.id = "failed";
+  failed.status = Agent::Conversation::Status::kFailed;
+  agent.conversations.push_back(failed);
+  EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
+  agent.conversations = {failed, needs_input, ongoing};
+  EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
+  agent.conversations = {failed};
+  EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
 }
 
 TEST_F(AgentServiceTest, TracksAndClearsUnseenCompletedConversations) {

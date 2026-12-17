@@ -187,7 +187,8 @@ struct Agent {
   // Highest-priority status across an agent's conversations, used to drive
   // toolbar iconography and notifications.
   enum class Status {
-    // No active work, pending user input, or unseen completed requests.
+    // No failed conversations, active work, pending user input, or unseen
+    // completed requests.
     kIdle,
     // At least one completed conversation has not yet been seen by the user.
     kUnseenCompleted,
@@ -195,6 +196,8 @@ struct Agent {
     kOngoing,
     // At least one conversation is blocked waiting for user input.
     kNeedsHumanInput,
+    // At least one conversation has failed.
+    kFailed,
   };
 
   // Returns the placeholder icon used while an agent's extension icon is
@@ -209,7 +212,7 @@ struct Agent {
   ~Agent();
 
   // Returns the highest-priority status across `conversations`:
-  // kNeedsHumanInput > kOngoing > kUnseenCompleted > kIdle.
+  // kFailed > kNeedsHumanInput > kOngoing > kUnseenCompleted > kIdle.
   Status GetStatus() const;
 
   extensions::ExtensionId extension_id;

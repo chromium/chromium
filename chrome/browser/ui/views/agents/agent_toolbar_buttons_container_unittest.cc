@@ -500,6 +500,21 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
+  // Failed takes priority over ongoing and needs-human-input.
+  Agent::Conversation failed;
+  failed.id = "c3";
+  failed.title = u"Broken";
+  failed.status = Agent::Conversation::Status::kFailed;
+  ASSERT_TRUE(
+      service_->SetConversations(kExtensionIdA, {ongoing, approval, failed}));
+
+  EXPECT_EQ(Agent::Status::kFailed, button_a->status());
+  EXPECT_EQ(u"Agent A - Failed", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A - Failed",
+            button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+
   // Completing all conversations transitions to unseen completed.
   Agent::Conversation finished;
   finished.id = "c1";
@@ -559,6 +574,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
   const SkColor primary_color = color_provider->GetColor(ui::kColorSysPrimary);
   const SkColor completed_color =
       color_provider->GetColor(ui::kColorAlertLowSeverity);
+  const SkColor error_color = color_provider->GetColor(ui::kColorSysError);
 
   // Idle paints neither the working ring nor corner badges.
   const SkBitmap idle_bitmap = views::test::PaintViewToBitmap(overlay);
@@ -566,6 +582,7 @@ TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
             count_matching_pixels(idle_bitmap, overlay_bounds, primary_color));
   EXPECT_EQ(
       0, count_matching_pixels(idle_bitmap, overlay_bounds, completed_color));
+  EXPECT_EQ(0, count_matching_pixels(idle_bitmap, overlay_bounds, error_color));
 
   // Ongoing paints the primary-colored rotating arc and leading dot.
   Agent::Conversation ongoing;
@@ -596,6 +613,17 @@ TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
   const SkBitmap input_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(
       count_matching_pixels(input_bitmap, bottom_right_quadrant, primary_color),
+      10);
+
+  // Failed paints the error corner badge over the bottom-right corner of the
+  // overlay.
+  Agent::Conversation failed;
+  failed.id = "c1";
+  failed.status = Agent::Conversation::Status::kFailed;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
+  const SkBitmap failed_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(failed_bitmap, bottom_right_quadrant, error_color),
       10);
 }
 
@@ -983,6 +1011,22 @@ TEST_F(AgentToolbarButtonsContainerTest,
   const SkBitmap input_bitmap = views::test::PaintViewToBitmap(overlay);
   EXPECT_GT(
       count_matching_pixels(input_bitmap, bottom_right_quadrant, primary_color),
+      10);
+
+  const SkColor error_color = color_provider->GetColor(ui::kColorSysError);
+  Agent::Conversation failed;
+  failed.id = "c1";
+  failed.status = Agent::Conversation::Status::kFailed;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
+  EXPECT_EQ(Agent::Status::kFailed, button_a->status());
+  EXPECT_EQ(u"Agent A - Failed", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A - Failed",
+            button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_TRUE(overlay->GetVisible());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+  const SkBitmap failed_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(failed_bitmap, bottom_right_quadrant, error_color),
       10);
 }
 

@@ -9124,6 +9124,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_TOOLBAR_BUTTON_NEEDS_INPUT" desc="Placeholder tooltip and accessible name for an agent toolbar button when the agent needs the user's input." translateable="false">
           <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Needs your input
         </message>
+        <message name="IDS_AGENTS_TOOLBAR_BUTTON_FAILED" desc="Placeholder tooltip and accessible name for an agent toolbar button when an agent task has failed." translateable="false">
+          <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Failed
+        </message>
         <message name="IDS_AGENTS_TAKE_OVER_TASK" desc="Placeholder label for the button on the agent actuation overlay that pauses the agent and gives control of the tab to the user." translateable="false">
           Take over task
         </message>

@@ -16,6 +16,7 @@
 #include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "cc/paint/paint_flags.h"
 #include "chrome/browser/agents/agent.h"
@@ -70,6 +71,9 @@ std::u16string FormatButtonLabel(const std::u16string& title,
                                         title);
     case Agent::Status::kNeedsHumanInput:
       return l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_NEEDS_INPUT,
+                                        title);
+    case Agent::Status::kFailed:
+      return l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_FAILED,
                                         title);
   }
 }
@@ -189,6 +193,7 @@ class AgentButtonBase::StatusOverlayView
         return;
       case Agent::Status::kUnseenCompleted:
       case Agent::Status::kNeedsHumanInput:
+      case Agent::Status::kFailed:
         PaintCornerBadge(canvas, *color_provider, button_->status());
         return;
     }
@@ -328,11 +333,25 @@ class AgentButtonBase::StatusOverlayView
                        halo_flags);
 
     const bool is_completed = status == Agent::Status::kUnseenCompleted;
-    const SkColor badge_color = color_provider.GetColor(
-        is_completed ? ui::kColorAlertLowSeverity : ui::kColorSysPrimary);
-    const SkColor glyph_color =
-        is_completed ? color_utils::GetColorWithMaxContrast(badge_color)
-                     : color_provider.GetColor(ui::kColorSysOnPrimary);
+    SkColor badge_color = SK_ColorTRANSPARENT;
+    SkColor glyph_color = SK_ColorTRANSPARENT;
+    switch (status) {
+      case Agent::Status::kUnseenCompleted:
+        badge_color = color_provider.GetColor(ui::kColorAlertLowSeverity);
+        glyph_color = color_utils::GetColorWithMaxContrast(badge_color);
+        break;
+      case Agent::Status::kNeedsHumanInput:
+        badge_color = color_provider.GetColor(ui::kColorSysPrimary);
+        glyph_color = color_provider.GetColor(ui::kColorSysOnPrimary);
+        break;
+      case Agent::Status::kFailed:
+        badge_color = color_provider.GetColor(ui::kColorSysError);
+        glyph_color = color_provider.GetColor(ui::kColorSysOnError);
+        break;
+      case Agent::Status::kIdle:
+      case Agent::Status::kOngoing:
+        NOTREACHED();
+    }
 
     cc::PaintFlags bg_flags;
     bg_flags.setAntiAlias(true);

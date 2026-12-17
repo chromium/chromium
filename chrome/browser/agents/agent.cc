@@ -4,12 +4,47 @@
 
 #include "chrome/browser/agents/agent.h"
 
+#include <numeric>
 #include <utility>
 
 #include "components/vector_icons/vector_icons.h"
 #include "ui/color/color_id.h"
 
 namespace agents {
+
+namespace {
+
+// Higher values take precedence when aggregating status across conversations.
+int StatusPriority(Agent::Status status) {
+  switch (status) {
+    case Agent::Status::kIdle:
+      return 0;
+    case Agent::Status::kUnseenCompleted:
+      return 1;
+    case Agent::Status::kOngoing:
+      return 2;
+    case Agent::Status::kNeedsHumanInput:
+      return 3;
+    case Agent::Status::kFailed:
+      return 4;
+  }
+}
+
+Agent::Status ToAgentStatus(const Agent::Conversation& conversation) {
+  switch (conversation.status) {
+    case Agent::Conversation::Status::kFailed:
+      return Agent::Status::kFailed;
+    case Agent::Conversation::Status::kNeedsHumanInput:
+      return Agent::Status::kNeedsHumanInput;
+    case Agent::Conversation::Status::kOngoing:
+      return Agent::Status::kOngoing;
+    case Agent::Conversation::Status::kFinished:
+      return conversation.unseen ? Agent::Status::kUnseenCompleted
+                                 : Agent::Status::kIdle;
+  }
+}
+
+}  // namespace
 
 TabIndicatorInfo::TabIndicatorInfo() = default;
 TabIndicatorInfo::TabIndicatorInfo(const TabIndicatorInfo&) = default;
@@ -72,31 +107,12 @@ Agent& Agent::operator=(Agent&&) = default;
 Agent::~Agent() = default;
 
 Agent::Status Agent::GetStatus() const {
-  bool has_ongoing = false;
-  bool has_unseen_completed = false;
-  for (const Conversation& conversation : conversations) {
-    switch (conversation.status) {
-      case Conversation::Status::kNeedsHumanInput:
-        return Status::kNeedsHumanInput;
-      case Conversation::Status::kOngoing:
-        has_ongoing = true;
-        break;
-      case Conversation::Status::kFinished:
-        if (conversation.unseen) {
-          has_unseen_completed = true;
-        }
-        break;
-      case Conversation::Status::kFailed:
-        break;
-    }
-  }
-  if (has_ongoing) {
-    return Status::kOngoing;
-  }
-  if (has_unseen_completed) {
-    return Status::kUnseenCompleted;
-  }
-  return Status::kIdle;
+  return std::transform_reduce(
+      conversations.begin(), conversations.end(), Status::kIdle,
+      [](Status a, Status b) {
+        return StatusPriority(a) >= StatusPriority(b) ? a : b;
+      },
+      &ToAgentStatus);
 }
 
 }  // namespace agents
