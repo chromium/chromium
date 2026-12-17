@@ -27,7 +27,6 @@ struct TabData;
 class TabDragContext;
 class TabDragTarget;
 class TabHoverCardController;
-class TabStripObserver;
 
 class ExpandOnHoverLock {
  public:
@@ -113,9 +112,6 @@ class TabStripRegionView : public views::AccessiblePaneView,
   void OnDragEntered(const ui::DropTargetEvent& event) override = 0;
   int OnDragUpdated(const ui::DropTargetEvent& event) override = 0;
   void OnDragExited() override = 0;
-
-  // -- Observers --
-  virtual void SetTabStripObserver(TabStripObserver* observer) = 0;
 
   // -- Locks --
   virtual std::unique_ptr<ExpandOnHoverLock> GetExpandOnHoverLock(

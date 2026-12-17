@@ -66,7 +66,6 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/accessible_pane_view.h"
-#include "ui/views/actions/action_view_controller.h"
 #include "ui/views/border.h"
 #include "ui/views/cascading_property.h"
 #include "ui/views/focus/focus_manager.h"
@@ -190,8 +189,7 @@ std::unique_ptr<TabStrip> CreateTabStrip(
 
 HorizontalTabStripRegionViewOld::HorizontalTabStripRegionViewOld(
     BrowserView* browser_view)
-    : browser_view_(browser_view),
-      action_view_controller_(std::make_unique<views::ActionViewController>()) {
+    : browser_view_(browser_view) {
   views::SetCascadingColorProviderColor(
       this, views::kCascadingBackgroundColor,
       kColorTabBackgroundInactiveFrameInactive);
@@ -585,11 +583,6 @@ views::View* HorizontalTabStripRegionViewOld::GetViewForDrop() {
   return tab_strip_;
 }
 
-void HorizontalTabStripRegionViewOld::SetTabStripObserver(
-    TabStripObserver* observer) {
-  tab_strip_->SetTabStripObserver(observer);
-}
-
 views::View* HorizontalTabStripRegionViewOld::GetTabStripView() {
   return tab_strip_;
 }
@@ -780,7 +773,6 @@ HorizontalTabStripRegionViewNew::HorizontalTabStripRegionViewNew(
           browser_view,
           BrowserActions::From(browser_view->browser())->root_action_item(),
           TabStripOrientation::kHorizontal),
-      action_view_controller_(std::make_unique<views::ActionViewController>()),
       subscription_(
           ui::TouchUiController::Get()->RegisterCallback(base::BindRepeating(
               &HorizontalTabStripRegionViewNew::UpdateButtonBorders,

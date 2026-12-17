@@ -27,14 +27,10 @@ class NewTabButton;
 }
 
 namespace views {
-class ActionViewController;
 class Button;
 }
-class NewTabButton;
 class TabStripActionContainer;
 class TabStripComboButton;
-class TabStrip;
-class TabStripScrollContainer;
 
 // Container for the tabstrip and the other views sharing space with it -
 // with the exception of the caption buttons.
@@ -106,7 +102,6 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
   void OnDragEntered(const ui::DropTargetEvent& event) override;
   int OnDragUpdated(const ui::DropTargetEvent& event) override;
   void OnDragExited() override;
-  void SetTabStripObserver(TabStripObserver* observer) override;
   views::View* GetTabStripView() override;
   TabHoverCardController* GetHoverCardController() override;
   std::unique_ptr<ExpandOnHoverLock> GetExpandOnHoverLock(
@@ -136,14 +131,10 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
 
   raw_ptr<BrowserView> browser_view_ = nullptr;
   raw_ptr<TabStripActionContainer> tab_strip_action_container_ = nullptr;
-  raw_ptr<views::View> tab_strip_container_ = nullptr;
   raw_ptr<views::View> reserved_grab_handle_space_ = nullptr;
   raw_ptr<TabStrip> tab_strip_ = nullptr;
-  raw_ptr<TabStripScrollContainer> tab_strip_scroll_container_ = nullptr;
   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
   raw_ptr<views::Button> new_tab_button_ = nullptr;
-
-  std::unique_ptr<views::ActionViewController> action_view_controller_;
 
   const base::CallbackListSubscription subscription_ =
       ui::TouchUiController::Get()->RegisterCallback(base::BindRepeating(
@@ -198,8 +189,6 @@ class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
   raw_ptr<views::View> reserved_grab_handle_space_ = nullptr;
   raw_ptr<TabStripComboButton> combo_button_ = nullptr;
   raw_ptr<shared::NewTabButton> new_tab_button_ = nullptr;
-
-  std::unique_ptr<views::ActionViewController> action_view_controller_;
 
   base::CallbackListSubscription subscription_;
   base::CallbackListSubscription new_tab_button_pressed_subscription_;

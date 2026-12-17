@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
-#include "chrome/browser/ui/views/tabs/shared/tab_strip_observer.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
@@ -73,38 +72,6 @@ constexpr TabStripUnittestParams kTabStripUnittestParams[] = {
     {true},
 };
 }  // namespace
-
-class TestTabStripObserver : public TabStripObserver {
- public:
-  explicit TestTabStripObserver(TabStrip* tab_strip) : tab_strip_(tab_strip) {
-    tab_strip_->SetTabStripObserver(this);
-  }
-  TestTabStripObserver(const TestTabStripObserver&) = delete;
-  TestTabStripObserver& operator=(const TestTabStripObserver&) = delete;
-  ~TestTabStripObserver() override { tab_strip_->SetTabStripObserver(nullptr); }
-
-  int last_tab_added() const { return last_tab_added_; }
-  int last_tab_removed() const { return last_tab_removed_; }
-  int last_tab_moved_from() const { return last_tab_moved_from_; }
-  int last_tab_moved_to() const { return last_tab_moved_to_; }
-
- private:
-  // TabStripObserver overrides.
-  void OnTabAdded(int index) override { last_tab_added_ = index; }
-
-  void OnTabMoved(int from_index, int to_index) override {
-    last_tab_moved_from_ = from_index;
-    last_tab_moved_to_ = to_index;
-  }
-
-  void OnTabRemoved(int index) override { last_tab_removed_ = index; }
-
-  raw_ptr<TabStrip> tab_strip_;
-  int last_tab_added_ = -1;
-  int last_tab_removed_ = -1;
-  int last_tab_moved_from_ = -1;
-  int last_tab_moved_to_ = -1;
-};
 
 // TabStripTestBase contains no test cases.
 class TabStripTestBase : public ChromeViewsTestBase {
@@ -388,37 +355,29 @@ TEST_P(TabStripTest, tab_count) {
 }
 
 TEST_P(TabStripTest, AddTabAt) {
-  TestTabStripObserver observer(tab_strip_);
   controller_->AddTab(0, TabActive::kInactive);
   ASSERT_EQ(1, tab_strip_->GetTabCount());
-  EXPECT_EQ(0, observer.last_tab_added());
   Tab* tab = tab_strip_->tab_at(0);
   EXPECT_FALSE(tab == nullptr);
 }
 
 TEST_P(TabStripTest, MoveTab) {
-  TestTabStripObserver observer(tab_strip_);
   controller_->AddTab(0, TabActive::kInactive);
   controller_->AddTab(1, TabActive::kInactive);
   controller_->AddTab(2, TabActive::kInactive);
   ASSERT_EQ(3, tab_strip_->GetTabCount());
-  EXPECT_EQ(2, observer.last_tab_added());
   Tab* tab = tab_strip_->tab_at(0);
   controller_->MoveTab(0, 1);
-  EXPECT_EQ(0, observer.last_tab_moved_from());
-  EXPECT_EQ(1, observer.last_tab_moved_to());
   EXPECT_EQ(tab, tab_strip_->tab_at(1));
 }
 
 // Verifies child views are deleted after an animation completes.
 TEST_P(TabStripTest, RemoveTab) {
-  TestTabStripObserver observer(tab_strip_);
   controller_->AddTab(0, TabActive::kInactive);
   controller_->AddTab(1, TabActive::kInactive);
   const size_t num_children = NumTabSlotViews();
   EXPECT_EQ(2, tab_strip_->GetTabCount());
   controller_->RemoveTab(0);
-  EXPECT_EQ(0, observer.last_tab_removed());
   // When removing a tab the tabcount should immediately decrement.
   EXPECT_EQ(1, tab_strip_->GetTabCount());
   // But the number of views should remain the same (it's animatining closed).
@@ -431,7 +390,7 @@ TEST_P(TabStripTest, RemoveTab) {
   // Remove the last tab to make sure things are cleaned up correctly when
   // the TabStrip is destroyed and an animation is ongoing.
   controller_->RemoveTab(0);
-  EXPECT_EQ(0, observer.last_tab_removed());
+  EXPECT_EQ(0, tab_strip_->GetTabCount());
 }
 
 // Tests that the tab close buttons of non-active tabs are hidden when

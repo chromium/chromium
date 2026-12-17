@@ -43,7 +43,6 @@ class Tab;
 class TabGroup;
 class TabHoverCardController;
 class TabStripController;
-class TabStripObserver;
 class TabStyle;
 
 namespace gfx {
@@ -96,9 +95,6 @@ class TabStrip : public views::View,
   // Returns the size needed for the specified views. This is invoked during
   // drag and drop to calculate offsets and positioning.
   static int GetSizeNeededForViews(const std::vector<views::View*>& views);
-
-  // Sets the observer to be notified of changes within this TabStrip.
-  void SetTabStripObserver(TabStripObserver* observer);
 
   void SetIsGlassFrame(bool is_glass);
 
@@ -217,12 +213,11 @@ class TabStrip : public views::View,
   // Returns the Tab view corresponding to `handle`, or nullptr if not found.
   Tab* GetTabForHandle(tabs::TabHandle handle) const;
 
-  // Returns the index of the specified view or tab handle in the model
-  // coordinate system, or std::nullopt if the view is closing, not a tab, or is
-  // not in this tabstrip.
+  // Returns the index of the specified view in the model coordinate system,
+  // or std::nullopt if the view is closing, not a tab, or is not in this
+  // tabstrip.
   // TODO(tbergquist): This should return an optional<size_t>.
   std::optional<int> GetModelIndexOf(const TabSlotView* view) const;
-  std::optional<int> GetModelIndexOf(tabs::TabHandle handle) const;
 
   // Cover method for TabStripController::GetCount.
   int GetModelCount() const;
@@ -431,8 +426,6 @@ class TabStrip : public views::View,
   void AnnounceTabRemovedFromGroup(tab_groups::TabGroupId group_id);
 
   // -- Member Variables ------------------------------------------------------
-
-  raw_ptr<TabStripObserver> observer_;
 
   std::unique_ptr<TabStripController> controller_;
 

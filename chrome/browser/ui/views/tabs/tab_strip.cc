@@ -50,7 +50,6 @@
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
-#include "chrome/browser/ui/views/tabs/shared/tab_strip_observer.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab_container.h"
@@ -1278,13 +1277,6 @@ int TabStrip::GetSizeNeededForViews(const std::vector<views::View*>& views) {
   return width;
 }
 
-void TabStrip::SetTabStripObserver(TabStripObserver* observer) {
-  // Overwriting a non-null delegate with another delegate is likely a logic
-  // bug.
-  CHECK_NE(!!observer_, !!observer);
-  observer_ = observer;
-}
-
 void TabStrip::SetIsGlassFrame(bool is_glass) {
   is_glass_ = is_glass;
 }
@@ -1346,10 +1338,6 @@ void TabStrip::AddTabsAt(const std::vector<AddTabData>& tabs_data) {
     tab->set_context_menu_controller(&context_menu_controller_);
     selected_tabs_.IncrementFrom(tabs_data[index].index);
 
-    if (observer_) {
-      observer_->OnTabAdded(tabs_data[index].index);
-    }
-
     // At the start of AddTabAt() the model and tabs are out of sync. Any
     // queries to find a tab given a model index can go off the end of `tabs_`.
     // As such, it is important that we complete the drag *after* adding the tab
@@ -1393,10 +1381,6 @@ void TabStrip::MoveTab(int from_model_index, int to_model_index) {
   tab_container_->MoveTab(from_model_index, to_model_index);
 
   selected_tabs_.Move(from_model_index, to_model_index, /*length=*/1);
-
-  if (observer_) {
-    observer_->OnTabMoved(from_model_index, to_model_index);
-  }
 }
 
 void TabStrip::RemoveTabAt(content::WebContents* contents,
@@ -1414,10 +1398,6 @@ void TabStrip::RemoveTabAt(content::WebContents* contents,
   UpdateHoverCard(nullptr, HoverCardUpdateType::kTabRemoved);
 
   selected_tabs_.DecrementFrom(model_index);
-
-  if (observer_) {
-    observer_->OnTabRemoved(model_index);
-  }
 
   if (features::IsTabStripDeclutterEnabled() &&
       old_tab_count >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide &&
@@ -1693,12 +1673,6 @@ Tab* TabStrip::GetTabForHandle(tabs::TabHandle handle) const {
     }
   }
   return nullptr;
-}
-
-std::optional<int> TabStrip::GetModelIndexOf(tabs::TabHandle handle) const {
-  const std::optional<int> index = GetTabViewModelIndex(handle);
-  return (index.has_value() && IsValidModelIndex(index.value())) ? index
-                                                                 : std::nullopt;
 }
 
 std::optional<int> TabStrip::GetTabViewModelIndex(

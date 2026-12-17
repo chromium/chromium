@@ -229,10 +229,6 @@ class Tab : public gfx::AnimationDelegate,
 
   void UpdateInsets();
 
-  glic::TabUnderlineView* glic_underline() const {
-    return glic_tab_underline_view_;
-  }
-
  private:
   class TabCloseButtonObserver;
   friend class TabContentsTest;

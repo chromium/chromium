@@ -120,9 +120,6 @@ class TabStripView final : public views::View,
   views::ScrollView* GetUnpinnedTabsScrollViewForTesting() {
     return unpinned_tabs_scroll_view_;
   }
-  views::ScrollView* GetPinnedTabsScrollViewForTesting() {
-    return pinned_tabs_scroll_view_;
-  }
   HorizontalTabStripOverflowIndicatorView*
   GetPinnedLeftOverflowIndicatorForTesting() {
     return pinned_left_overflow_indicator_;

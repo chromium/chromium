@@ -37,10 +37,6 @@ class VerticalTabStripFocusSwipeController : public ui::EventHandler {
   void OnScrollEvent(ui::ScrollEvent* event) override;
 #endif
 
-  bool has_triggered_in_current_gesture_for_testing() const {
-    return has_triggered_in_current_gesture_;
-  }
-
  private:
   enum class GestureState {
     kNone,

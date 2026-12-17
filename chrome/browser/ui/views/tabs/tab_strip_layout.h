@@ -41,14 +41,6 @@ class TabSizer {
   float space_fraction_available_;
 };
 
-// Contains the information needed to freeze the width of each tab.
-struct TabWidthOverride {
-  TabSizer sizer;
-
-  // The number of pixels of extra width that should be distributed.
-  int extra_space;
-};
-
 // Calculates and returns the bounds of the tabs. `width` is the available
 // width to use for tab layout. This never sizes the tabs smaller then the
 // minimum widths in TabSizeInfo, and as a result the calculated bounds may go

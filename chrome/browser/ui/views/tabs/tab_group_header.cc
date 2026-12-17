@@ -718,11 +718,6 @@ TabStyle::SeparatorOpacities TabGroupHeader::GetSeparatorOpacities() const {
       adjacent_tab);
 }
 
-std::u16string_view TabGroupHeader::GetTitleTextForTesting() const {
-  CHECK(title_);
-  return title_->GetText();
-}
-
 void TabGroupHeader::ApplyTabGroupDataForTesting(
     const tabs::TabGroupData& tab_group_data) {
   ApplyTabGroupData(tab_group_data);

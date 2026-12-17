@@ -130,9 +130,6 @@ class TabGroupHeader : public TabSlotView,
   // Returns the separator opacities for testing.
   TabStyle::SeparatorOpacities GetSeparatorOpacitiesForTesting() const;
 
-  // Returns the title text for testing.
-  std::u16string_view GetTitleTextForTesting() const;
-
   bool is_collapsed_for_testing() const { return is_collapsed_; }
   views::View* title_chip_for_testing() const { return title_chip_; }
   const views::ImageView* sync_icon_for_testing() const { return sync_icon_; }
