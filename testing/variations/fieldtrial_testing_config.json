@@ -969,6 +969,7 @@
                         "InitialWebUI",
                         "InitialWebUISurfaceSync",
                         "InitialWebUIWithoutExtensions",
+                        "MemoryCacheStrongReference",
                         "ThemeChangeOptimization",
                         "ThemeChangeOptimizationV2",
                         "TopChromeWebUISharedRenderer",
