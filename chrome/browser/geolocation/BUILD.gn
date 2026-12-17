@@ -49,6 +49,10 @@ source_set("impl") {
     ]
   }
 
+  if (enable_extensions_core && !is_android) {
+    deps += [ "//chrome/browser/ui/location_bar" ]
+  }
+
   if (is_android) {
     deps += [
       "//chrome/browser/android:tabs_public",
@@ -72,9 +76,19 @@ source_set("unit_tests") {
     "//components/permissions",
     "//components/permissions:test_support",
     "//content/public/browser",
+    "//extensions/buildflags",
     "//testing/gtest",
     "//third_party/blink/public/common",
   ]
+  if (enable_extensions_core) {
+    deps += [
+      "//extensions/browser",
+      "//extensions/common",
+    ]
+  }
+  if (enable_extensions_core && !is_android) {
+    deps += [ "//chrome/browser/ui/location_bar" ]
+  }
   if (is_android) {
     deps += [ "//components/location/android:test_support" ]
   }

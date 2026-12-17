@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
@@ -16,8 +17,18 @@
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
+#include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/location_bar/location_bar_override_data.h"
+#endif
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "extensions/browser/view_type_utils.h"
+#include "extensions/common/mojom/view_type.mojom.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/location/android/location_settings_dialog_outcome.h"
@@ -103,8 +114,8 @@ TEST_F(GeolocationPermissionContextDelegateTests, TabContentSettingIsUpdated) {
             run_loop->Quit();
           },
           &run_loop));
-  task_environment()->RunUntilIdle();
-  ASSERT_TRUE(manager->IsRequestInProgress());
+  ASSERT_TRUE(base::test::RunUntil(
+      [manager] { return manager->IsRequestInProgress(); }));
   manager->Accept(/*prompt_options=*/std::monostate());
   run_loop.Run();
   content_settings::PageSpecificContentSettings* content_settings =
@@ -113,3 +124,59 @@ TEST_F(GeolocationPermissionContextDelegateTests, TabContentSettingIsUpdated) {
   EXPECT_TRUE(
       content_settings->IsContentAllowed(ContentSettingsType::GEOLOCATION));
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+TEST_F(GeolocationPermissionContextDelegateTests,
+       ComponentViewWithoutLocationBarOverrideIsDenied) {
+  GURL requesting_frame_url("https://www.example.com/geolocation");
+  auto* manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents());
+  permissions::MockPermissionPromptFactory mock_prompt_factory(manager);
+  extensions::SetViewType(web_contents(),
+                          extensions::mojom::ViewType::kComponent);
+  NavigateAndCommit(requesting_frame_url);
+  manager->DocumentOnLoadCompletedInPrimaryMainFrame();
+
+  base::RunLoop run_loop;
+  RequestPermissionFromCurrentDocument(
+      blink::PermissionType::GEOLOCATION, main_rfh(), /*user_gesture=*/true,
+      base::BindOnce(
+          [](base::RunLoop* run_loop, content::PermissionResult result) {
+            EXPECT_EQ(result.status, blink::mojom::PermissionStatus::DENIED);
+            run_loop->Quit();
+          },
+          &run_loop));
+  run_loop.Run();
+  EXPECT_FALSE(manager->IsRequestInProgress());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(GeolocationPermissionContextDelegateTests,
+       ComponentViewWithLocationBarOverrideCanPrompt) {
+  GURL requesting_frame_url("https://www.example.com/geolocation");
+  auto* manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents());
+  permissions::MockPermissionPromptFactory mock_prompt_factory(manager);
+  extensions::SetViewType(web_contents(),
+                          extensions::mojom::ViewType::kComponent);
+  location_bar::LocationBarOverrideData::CreateForWebContents(
+      web_contents(), /*location_bar=*/nullptr);
+  NavigateAndCommit(requesting_frame_url);
+  manager->DocumentOnLoadCompletedInPrimaryMainFrame();
+
+  base::RunLoop run_loop;
+  RequestPermissionFromCurrentDocument(
+      blink::PermissionType::GEOLOCATION, main_rfh(), /*user_gesture=*/true,
+      base::BindOnce(
+          [](base::RunLoop* run_loop, content::PermissionResult result) {
+            EXPECT_EQ(result.status, blink::mojom::PermissionStatus::GRANTED);
+            run_loop->Quit();
+          },
+          &run_loop));
+  ASSERT_TRUE(base::test::RunUntil(
+      [manager] { return manager->IsRequestInProgress(); }));
+  manager->Accept(/*prompt_options=*/std::monostate());
+  run_loop.Run();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
