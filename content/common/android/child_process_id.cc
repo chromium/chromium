@@ -9,10 +9,11 @@
 
 namespace jni_zero {
 
-template <>
-content::ChildProcessId FromJniType<content::ChildProcessId>(
+// static
+content::ChildProcessId
+FromJniTrait<content::ChildProcessId, JChildProcessId>::Convert(
     JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
+    JavaRef<JChildProcessId> j_object) {
   if (!j_object) {
     return content::ChildProcessId();
   }
@@ -20,8 +21,9 @@ content::ChildProcessId FromJniType<content::ChildProcessId>(
       content::Java_ChildProcessId_getProcessIdForSerialization(env, j_object));
 }
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<content::ChildProcessId>(
+// static
+ScopedJavaLocalRef<JChildProcessId>
+ToJniTrait<JChildProcessId, content::ChildProcessId>::Convert(
     JNIEnv* env,
     const content::ChildProcessId& process_id) {
   // Normalise invalid IDs to kInvalidChildProcessUniqueId (-1).

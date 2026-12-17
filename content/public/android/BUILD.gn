@@ -510,6 +510,17 @@ generate_jar_jni("jar_jni") {
   ]
 }
 
+# Kept separate from content_jni_headers so //content/public/browser and
+# //content/browser can expose only these public API headers via public_deps.
+generate_jni("content_public_browser_jni") {
+  sources = [
+    "java/src/org/chromium/content_public/browser/BackForwardTransitionAnimationManager.java",
+    "java/src/org/chromium/content_public/browser/MessagePayload.java",
+    "java/src/org/chromium/content_public/browser/RenderFrameHost.java",
+    "java/src/org/chromium/content_public/browser/WebContents.java",
+  ]
+}
+
 generate_jni("content_jni_headers") {
   sources = [
     "java/src/org/chromium/content/browser/AdditionalNavigationParamsImpl.java",
@@ -583,6 +594,7 @@ group("browser_jni") {
   public_deps = [
     ":content_jni_headers",
     ":content_main_dex_jni",
+    ":content_public_browser_jni",
     ":jar_jni",
   ]
 }

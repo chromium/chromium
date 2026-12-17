@@ -66,6 +66,7 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/android/child_process_importance.h"
 #include "content/public/browser/android/selection_popup_delegate.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -2010,21 +2011,20 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
 #if BUILDFLAG(IS_ANDROID)
 namespace jni_zero {
 
-// @JniType conversion function.
+// @JniType conversion traits.
 template <>
-inline content::WebContents* FromJniType<content::WebContents*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return content::WebContents::FromJavaWebContents(j_obj);
-}
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
-                                             content::WebContents* obj) {
-  if (!obj) {
-    return nullptr;
+struct FromJniTrait<content::WebContents*, JWebContents> {
+  static content::WebContents* Convert(JavaRef<JWebContents> j_obj) {
+    return content::WebContents::FromJavaWebContents(j_obj);
   }
-  return obj->GetJavaWebContents();
-}
+};
+
+template <>
+struct ToJniTrait<JWebContents, content::WebContents*> {
+  static ScopedJavaLocalRef<JWebContents> Convert(content::WebContents* obj) {
+    return obj ? obj->GetJavaWebContents() : nullptr;
+  }
+};
 
 }  // namespace jni_zero
 #endif

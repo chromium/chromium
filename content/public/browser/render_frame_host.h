@@ -53,6 +53,7 @@
 #include "ui/gfx/native_ui_types.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -923,8 +924,8 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns the Java object of this instance.
-  // Note: It is recommended to use jni_zero::ToJniType() instead. This enables
-  // the use of @JniType for automatic conversion in Java.
+  // Note: It is recommended to use jni_zero::ToJniType<JRenderFrameHost>()
+  // instead. This enables the use of @JniType for automatic conversion in Java.
   virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaRenderFrameHost() = 0;
 
   // Returns an InterfaceProvider for Java-implemented interfaces that are
@@ -1330,18 +1331,21 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
 #if BUILDFLAG(IS_ANDROID)
 namespace jni_zero {
 
-// @JniType conversion function.
+// @JniType conversion traits.
 template <>
-inline content::RenderFrameHost* FromJniType<content::RenderFrameHost*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return content::RenderFrameHost::FromJavaRenderFrameHost(j_obj);
-}
+struct FromJniTrait<content::RenderFrameHost*, JRenderFrameHost> {
+  static content::RenderFrameHost* Convert(JavaRef<JRenderFrameHost> j_obj) {
+    return content::RenderFrameHost::FromJavaRenderFrameHost(j_obj);
+  }
+};
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
-                                             content::RenderFrameHost* obj) {
-  return obj->GetJavaRenderFrameHost();
-}
+struct ToJniTrait<JRenderFrameHost, content::RenderFrameHost*> {
+  static ScopedJavaLocalRef<JRenderFrameHost> Convert(
+      content::RenderFrameHost* obj) {
+    return obj ? obj->GetJavaRenderFrameHost() : nullptr;
+  }
+};
 
 }  // namespace jni_zero
 #endif

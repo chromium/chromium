@@ -10,6 +10,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/navigation_transitions/back_forward_transition_animator.h"
+#include "content/public/android/content_public_browser_jni/BackForwardTransitionAnimationManager_shared_jni.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
 #include "ui/android/window_android.h"
 
@@ -191,12 +192,17 @@ class CONTENT_EXPORT BackForwardTransitionAnimationManagerAndroid
 }  // namespace content
 
 namespace jni_zero {
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    content::BackForwardTransitionAnimationManagerAndroid* manager) {
-  return manager ? manager->GetJavaObject(env) : nullptr;
-}
+struct ToJniTrait<JBackForwardTransitionAnimationManager,
+                  content::BackForwardTransitionAnimationManagerAndroid*> {
+  static ScopedJavaLocalRef<JBackForwardTransitionAnimationManager> Convert(
+      JNIEnv* env,
+      content::BackForwardTransitionAnimationManagerAndroid* manager) {
+    return manager ? manager->GetJavaObject(env) : nullptr;
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // CONTENT_BROWSER_NAVIGATION_TRANSITIONS_BACK_FORWARD_TRANSITION_ANIMATION_MANAGER_ANDROID_H_

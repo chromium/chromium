@@ -8,6 +8,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
 #include "content/public/browser/android/message_payload_type.h"
 #include "third_party/blink/public/common/messaging/string_message_codec.h"
 #include "third_party/blink/public/common/messaging/transferable_message.h"
@@ -34,11 +35,12 @@ CONTENT_EXPORT blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<blink::WebMessagePayload>(
-    JNIEnv* env,
-    const blink::WebMessagePayload& payload) {
-  return content::android::ConvertWebMessagePayloadToJava(payload);
-}
+struct ToJniTrait<JMessagePayload, blink::WebMessagePayload> {
+  static ScopedJavaLocalRef<JMessagePayload> Convert(
+      const blink::WebMessagePayload& payload) {
+    return content::android::ConvertWebMessagePayloadToJava(payload);
+  }
+};
 
 }  // namespace jni_zero
 

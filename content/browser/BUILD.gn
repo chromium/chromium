@@ -3373,6 +3373,7 @@ source_set("browser") {
       "web_contents/web_contents_view_android.h",
     ]
 
+    public_deps += [ "//content/public/android:content_public_browser_jni" ]
     deps += [
       ":fontations_name_table_ffi",
       ":reflection_jni_headers",
