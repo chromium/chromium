@@ -2,13 +2,12 @@
  * Use of this source code is governed by a BSD-style license that can be
  * found in the LICENSE file. */
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {HistoryFilterChipsElement} from './history_filter_chips.js';
 
 export function getHtml(this: HistoryFilterChipsElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="wrapper" style="position: relative;">
   <div class="filter-chip-container" role="group"
       aria-label="$i18n{sourceFilterChipsAriaLabel}">
@@ -89,7 +88,5 @@ export function getHtml(this: HistoryFilterChipsElement) {
       </cr-button>
     ` : ''}
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

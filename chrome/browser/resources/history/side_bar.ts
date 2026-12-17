@@ -12,6 +12,7 @@ import './shared_vars.css.js';
 import '/strings.m.js';
 
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
+import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -36,7 +37,9 @@ export interface HistorySideBarElement {
   };
 }
 
-export class HistorySideBarElement extends CrLitElement {
+const HistorySideBarElementBase = I18nMixinLit(CrLitElement);
+
+export class HistorySideBarElement extends HistorySideBarElementBase {
   static get is() {
     return 'history-side-bar';
   }

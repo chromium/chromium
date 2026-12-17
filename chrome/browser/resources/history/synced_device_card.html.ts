@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {HistorySyncedDeviceCardElement} from './synced_device_card.js';
 
 export function getHtml(this: HistorySyncedDeviceCardElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="history-item-container">
   <div class="card-title" id="cardHeading" @click="${this.onCardHeadingClick_}">
     <div id="title-left-content">
@@ -62,7 +61,5 @@ export function getHtml(this: HistorySyncedDeviceCardElement) {
       `)}
     </div>
   </cr-collapse>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

@@ -139,7 +139,8 @@ content::WebUIDataSource* HistoryUtil::PopulateCommonSourceForHistory(
       prefs->GetInteger(history_clusters::prefs::kLastSelectedTab));
 
   webui::SetupWebUIDataSource(source, kHistoryResources,
-                              IDR_HISTORY_HISTORY_HTML);
+                              IDR_HISTORY_HISTORY_HTML,
+                              /*enable_replace_i18n_in_js=*/false);
 
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {CrInfiniteListElement} from '//resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 import type {HistoryEntry} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 
 import {getHtml as getIllustrationHtml} from './empty_state_illustration.html.js';
@@ -14,8 +14,7 @@ export interface TemplatizedDomNodes {
 }
 
 export function getHtml(this: HistoryListElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="noResults" class="centered-message" ?hidden="${this.hasResults_()}">
   ${this.showEmptyStateIllustration_() ? getIllustrationHtml() : ''}
   ${this.noResultsMessage_()}
@@ -118,7 +117,5 @@ export function getHtml(this: HistoryListElement) {
 
 <cr-toast id="errorToast" duration="5000">
   <span>$i18n{goToGeminiChatError}</span>
-</cr-toast>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-toast>`;
 }

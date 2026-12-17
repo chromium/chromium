@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 // <if expr="not is_chromeos">
 import {HistorySignInState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 
@@ -14,8 +14,7 @@ import {getHtml as getIllustrationHtml} from './empty_state_illustration.html.js
 import type {HistorySyncedDeviceManagerElement} from './synced_device_manager.js';
 
 export function getHtml(this: HistorySyncedDeviceManagerElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <div id="synced-device-list" class="history-cards"
     ?hidden="${!this.syncedDevices_.length}">
   ${this.syncedDevices_.map((item, index) => html`
@@ -154,7 +153,5 @@ ${this.shouldShowHistorySyncOptIn_() ? html`
         `}
       </cr-action-menu>
     `}">
-</cr-lazy-render-lit>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-lazy-render-lit>`;
 }

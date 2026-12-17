@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {HistorySideBarElement} from './side_bar.js';
 
 export function getHtml(this: HistorySideBarElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-menu-selector id="menu" selected="${this.selectedPage}"
     @selected-changed="${this.onSelectorSelectedChanged_}"
     selectable=".page-item" attr-for-selected="path"
@@ -45,13 +44,18 @@ export function getHtml(this: HistorySideBarElement) {
   <div id="google-account-footer" ?hidden="${!this.showGoogleAccountFooter_}"
       @click="${this.onGoogleAccountFooterClick_}">
     <cr-icon icon="cr:info"></cr-icon>
-    <div ?hidden="${!this.showGMAOnly_}">$i18nRaw{sidebarFooterGMAOnly}</div>
-    <div ?hidden="${!this.showGAAOnly_}">$i18nRaw{sidebarFooterGAAOnly}</div>
-    <div ?hidden="${!this.showGMAAndGAA_}"><!--
-      -->$i18nRaw{sidebarFooterGMAAndGAA}<!--
-    --></div>
+    <div ?hidden="${!this.showGMAOnly_}"
+        .innerHTML="${
+            this.i18nAdvanced('sidebarFooterGMAOnly', {attrs: ['id']})}">
+    </div>
+    <div ?hidden="${!this.showGAAOnly_}"
+        .innerHTML="${
+            this.i18nAdvanced('sidebarFooterGAAOnly', {attrs: ['id']})}">
+    </div>
+    <div ?hidden="${!this.showGMAAndGAA_}"
+        .innerHTML="${
+            this.i18nAdvanced('sidebarFooterGMAAndGAA', {attrs: ['id']})}">
+    </div>
   </div>
-</div>
-<!--_html_template_end_-->`;
-  // clang-format on
+</div>`;
 }

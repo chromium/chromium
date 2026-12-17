@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 // The empty state illustration of the history page. The paths are the UX
 // Figma exports, with the colors replaced by --color-sys-illo-* tokens.
@@ -11,9 +11,8 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 // Desktop: the clock face is a hole in the page shape. Figma fills it with
 // the artboard color; here it is merged into the page path with
 // fill-rule="evenodd" so that the actual page background shows through.
-// clang-format off
 export function getHtml() {
-  return html`<!--_html_template_start_-->
+  return html`
 <if expr="is_android">
 <svg id="noResultsIllustration" viewBox="48 48 104 104" fill="none"
     aria-hidden="true">
@@ -163,7 +162,5 @@ export function getHtml() {
       stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
   </path>
 </svg>
-</if>
-<!--_html_template_end_-->`;
+</if>`;
 }
-// clang-format on

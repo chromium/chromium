@@ -10,7 +10,6 @@ import {HistoryCrossDeviceSigninPromoPageReceiver} from 'chrome://resources/cr_c
 import type {HistoryCrossDeviceSigninPromoPageInterface} from 'chrome://resources/cr_components/history/history_cross_device_signin_promo.mojom-webui.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './history_cross_device_signin_promo.css.js';
@@ -24,11 +23,8 @@ export interface HistoryCrossDeviceSigninPromoElement {
   };
 }
 
-const HistoryCrossDeviceSigninPromoElementBase = I18nMixinLit(CrLitElement);
-
-export class HistoryCrossDeviceSigninPromoElement extends
-    HistoryCrossDeviceSigninPromoElementBase implements
-        HistoryCrossDeviceSigninPromoPageInterface {
+export class HistoryCrossDeviceSigninPromoElement extends CrLitElement
+    implements HistoryCrossDeviceSigninPromoPageInterface {
   static get is() {
     return 'history-cross-device-signin-promo';
   }

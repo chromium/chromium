@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html} from '//resources/cr_elements/i18n_html.js';
 
 import type {HistoryToolbarElement} from './history_toolbar.js';
 
 export function getHtml(this: HistoryToolbarElement) {
-  // clang-format off
-  return html`<!--_html_template_start_-->
+  return html`
 <cr-toolbar id="mainToolbar" disable-right-content-grow
     ?has-overlay="${this.itemsSelected_}" page-name="$i18n{title}"
     clear-label="$i18n{clearSearch}" search-prompt="$i18n{searchPrompt}"
@@ -31,7 +30,5 @@ export function getHtml(this: HistoryToolbarElement) {
     $i18n{delete}
   </cr-button>
 
-</cr-toolbar-selection-overlay>
-<!--_html_template_end_-->`;
-  // clang-format on
+</cr-toolbar-selection-overlay>`;
 }
