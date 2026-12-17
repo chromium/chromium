@@ -269,7 +269,7 @@ public class NavigateTest {
     @CommandLineFlags.Add({
         "enable-features=UserAgentClientHint",
         "disable-features=AndroidDesktopUASpoofAsChromeOS,AndroidDesktopUAPlatform,"
-                + "AndroidDesktopUACPUArch"
+                + "AndroidDesktopUACPUArch,AndroidDesktopUAModel"
     })
     // TODO(crbug.com/40612550) Remove switch when UA-CH-* launched.
     public void testRequestDesktopSiteClientHints() throws Exception {
@@ -295,7 +295,7 @@ public class NavigateTest {
     @CommandLineFlags.Add({
         "enable-features=UserAgentClientHint",
         "disable-features=AndroidDesktopUASpoofAsChromeOS,AndroidDesktopUAPlatform,"
-                + "AndroidDesktopUACPUArch"
+                + "AndroidDesktopUACPUArch,AndroidDesktopUAModel"
     })
     @Restriction(DeviceFormFactor.DESKTOP)
     // TODO(crbug.com/40612550) Remove switch when UA-CH-* launched.
@@ -364,7 +364,6 @@ public class NavigateTest {
     @Test
     @MediumTest
     @Feature({"Navigation"})
-    @CommandLineFlags.Add({"enable-features=AndroidDesktopUAModel"})
     @Restriction(DeviceFormFactor.DESKTOP)
     public void testAndroidDesktopUAModelClientHint() throws Exception {
         // Model is only reported on release builds of Android.

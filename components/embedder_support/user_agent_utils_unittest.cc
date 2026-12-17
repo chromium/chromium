@@ -468,20 +468,21 @@ TEST_F(UserAgentUtilsTest, UserAgentMetadataModelForDesktopDevice) {
       &base::android::device_info::reset_is_desktop_for_testing));
   ASSERT_TRUE(base::android::device_info::is_desktop());
 
-  // By default, the model is not exposed on Android desktop.
-  EXPECT_EQ(BuildModelInfo(), "");
-  EXPECT_EQ(GetUserAgentMetadata().model, "");
-
-  // kAndroidDesktopUAModel exposes the model on release builds of Android
-  // desktop.
-  base::test::ScopedFeatureList feature_list(
-      blink::features::kAndroidDesktopUAModel);
+  // By default, kAndroidDesktopUAModel is enabled and exposes the model on
+  // release builds of Android desktop.
   const std::string expected_model =
       base::SysInfo::GetAndroidBuildCodename() == "REL"
           ? base::SysInfo::HardwareModelName()
           : "";
   EXPECT_EQ(BuildModelInfo(), expected_model);
   EXPECT_EQ(GetUserAgentMetadata().model, expected_model);
+
+  // When kAndroidDesktopUAModel is disabled, the model is not exposed on
+  // Android desktop.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kAndroidDesktopUAModel);
+  EXPECT_EQ(BuildModelInfo(), "");
+  EXPECT_EQ(GetUserAgentMetadata().model, "");
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
