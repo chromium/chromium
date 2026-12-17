@@ -143,7 +143,6 @@ class AppMenu final : public views::MenuDelegate,
   static views::View* GetZoomAppMenuViewForTest(views::MenuItemView* root);
 
  private:
-  class CutCopyPasteView;
   class RecentTabsMenuModelDelegate;
   class ZoomView;
 
@@ -169,17 +168,13 @@ class AppMenu final : public views::MenuDelegate,
                                    size_t model_index,
                                    ui::MenuModel::ItemType menu_type);
 
-  // Invoked from the cut/copy/paste menus. Cancels the current active menu and
+  // Invoked from button menu items. Cancels the current active menu and
   // activates the menu item in |model| at |index|.
   void CancelAndEvaluate(ui::ButtonMenuItemModel* model, size_t index);
 
   // Creates the bookmark menu if necessary. Does nothing if already created or
   // the bookmark model isn't loaded.
   void CreateBookmarkMenu();
-
-  // Returns the index of the MenuModel/index pair representing the |command_id|
-  // in |command_id_to_entry_|.
-  size_t ModelIndexFromCommandId(int command_id) const;
 
   std::unique_ptr<views::MenuRunner> menu_runner_;
 

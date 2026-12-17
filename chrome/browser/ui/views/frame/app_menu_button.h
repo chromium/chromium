@@ -68,8 +68,6 @@ class AppMenuButton : public ToolbarButton, public AppMenuControl {
   virtual void OnMenuClosed();
 
   AppMenu* app_menu() { return menu_.get(); }
-  AppMenuModel* app_menu_model() { return menu_model_.get(); }
-  ActionAppMenu* action_app_menu() { return action_menu_.get(); }
 
  protected:
   void RunMenu(std::unique_ptr<AppMenuModel> menu_model,

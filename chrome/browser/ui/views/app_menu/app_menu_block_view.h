@@ -45,6 +45,4 @@ class AppMenuBlockView : public views::BoxLayoutView {
       const views::SizeBounds& available_size) const override;
 };
 
-using AppMenuBlockSectionView = AppMenuBlockView;
-
 #endif  // CHROME_BROWSER_UI_VIEWS_APP_MENU_APP_MENU_BLOCK_VIEW_H_

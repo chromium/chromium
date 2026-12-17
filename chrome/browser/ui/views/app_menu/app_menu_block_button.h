@@ -72,6 +72,4 @@ class AppMenuBlockButton : public views::Button {
   int corner_radius_ = 0;
 };
 
-using AppMenuBlockStyleButton = AppMenuBlockButton;
-
 #endif  // CHROME_BROWSER_UI_VIEWS_APP_MENU_APP_MENU_BLOCK_BUTTON_H_

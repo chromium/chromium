@@ -21,7 +21,6 @@
 #include "ui/menus/simple_menu_model.h"
 
 class AppMenuIconController;
-class BookmarkSubMenuModel;
 class BrowserWindowInterface;
 
 // Values should correspond to 'WrenchMenuAction' enum in enums.xml.
@@ -37,7 +36,7 @@ enum AppMenuAction {
   MENU_ACTION_BOOKMARK_THIS_TAB = 6,
   MENU_ACTION_BOOKMARK_ALL_TABS = 7,
   MENU_ACTION_RESTORE_TAB = 9,
-  MENU_ACTION_DISTILL_PAGE = 13,
+  // MENU_ACTION_DISTILL_PAGE = 13, // DEPRECATED
   MENU_ACTION_SAVE_PAGE = 14,
   MENU_ACTION_FIND = 15,
   MENU_ACTION_PRINT = 16,
@@ -71,7 +70,7 @@ enum AppMenuAction {
   MENU_ACTION_BETA_FORUM = 46,
   MENU_ACTION_COPY_URL = 47,
   MENU_ACTION_OPEN_IN_CHROME = 48,
-  MENU_ACTION_SITE_SETTINGS = 49,
+  // MENU_ACTION_SITE_SETTINGS = 49, // DEPRECATED
   MENU_ACTION_APP_INFO = 50,
   MENU_ACTION_UNINSTALL_APP = 51,
   MENU_ACTION_CHROME_TIPS = 53,
@@ -273,7 +272,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kHelpMenuItem);
 
   // Internal placeholder container command IDs.
-  static constexpr int kEditMenuPlaceholder = IDC_EDIT_MENU;
   static constexpr int kZoomMenuPlaceholder = IDC_ZOOM_MENU;
   static constexpr int kPasswordsAndAutofillMenuPlaceholder =
       IDC_PASSWORDS_AND_AUTOFILL_MENU;
@@ -359,19 +357,12 @@ class AppMenuModel : public ui::SimpleMenuModel,
   // Getters.
   BrowserWindowInterface* browser() const { return browser_; }
 
-  BookmarkSubMenuModel* bookmark_sub_menu_model() const {
-    return bookmark_sub_menu_model_.get();
-  }
-
  protected:
   // Helper function to record the menu action in a UMA histogram.
   virtual void LogMenuAction(AppMenuAction action_id);
 
   // Builds the menu model, adding appropriate menu items.
   virtual void Build();
-
-  // Appends a clipboard menu (without separators).
-  void CreateCutCopyPasteMenu();
 
   // Appends a Find and edit sub-menu (without separators)
   void CreateFindAndEditSubMenu();
@@ -424,14 +415,10 @@ class AppMenuModel : public ui::SimpleMenuModel,
   // (zoom controls) don't dimiss the menu.
   bool uma_action_recorded_;
 
-  // Models for the special menu items with buttons.
-  std::unique_ptr<ui::ButtonMenuItemModel> edit_menu_item_model_;
+  // Model for the zoom menu item with buttons.
   std::unique_ptr<ui::ButtonMenuItemModel> zoom_menu_item_model_;
 
-  // Bookmark submenu.
-  std::unique_ptr<BookmarkSubMenuModel> bookmark_sub_menu_model_;
-
-  // Other submenus.
+  // Submenus.
   std::vector<std::unique_ptr<ui::SimpleMenuModel>> sub_menus_;
 
   raw_ptr<ui::AcceleratorProvider> provider_;  // weak

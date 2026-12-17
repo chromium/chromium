@@ -2316,12 +2316,12 @@ void AppMenuModel::Build() {
   SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_DOWNLOADS).value(),
                          kDownloadsMenuItem);
   if (!browser_->GetProfile()->IsGuestSession()) {
-    bookmark_sub_menu_model_ =
-        std::make_unique<BookmarkSubMenuModel>(this, browser_);
+    sub_menus_.push_back(
+        std::make_unique<BookmarkSubMenuModel>(this, browser_));
 
     AddSubMenuWithStringIdAndVectorIcon(
         this, kBookmarksMenuPlaceholder, IDS_BOOKMARKS_AND_LISTS_MENU,
-        bookmark_sub_menu_model_.get(),
+        sub_menus_.back().get(),
         features::IsRoundedIconsEnabled() ? kStarIcon
                                           : kBookmarksListsMenuOldIcon);
     SetElementIdentifierAt(
@@ -2588,15 +2588,6 @@ void AppMenuModel::Build() {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
   uma_action_recorded_ = false;
-}
-
-void AppMenuModel::CreateCutCopyPasteMenu() {
-  edit_menu_item_model_ =
-      std::make_unique<ui::ButtonMenuItemModel>(IDS_EDIT, this);
-  edit_menu_item_model_->AddGroupItemWithStringId(IDC_CUT, IDS_CUT);
-  edit_menu_item_model_->AddGroupItemWithStringId(IDC_COPY, IDS_COPY);
-  edit_menu_item_model_->AddGroupItemWithStringId(IDC_PASTE, IDS_PASTE);
-  AddButtonItem(kEditMenuPlaceholder, edit_menu_item_model_.get());
 }
 
 void AppMenuModel::CreateFindAndEditSubMenu() {

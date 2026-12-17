@@ -1309,7 +1309,7 @@ chromium-metrics-reviews@google.com.
   <int value="10" label="Win desktop restart"/>
   <int value="11" label="Win8 metro restart"/>
   <int value="12" label="Win chromeos restart"/>
-  <int value="13" label="Distill page"/>
+  <int value="13" label="(Obsolete) Distill page"/>
   <int value="14" label="Save page"/>
   <int value="15" label="Find"/>
   <int value="16" label="Print"/>
@@ -1345,7 +1345,7 @@ chromium-metrics-reviews@google.com.
   <int value="46" label="Beta Forum"/>
   <int value="47" label="Copy URL"/>
   <int value="48" label="Open in Chrome"/>
-  <int value="49" label="Site Settings"/>
+  <int value="49" label="(Obsolete) Site Settings"/>
   <int value="50" label="App Info"/>
   <int value="51" label="Uninstall app"/>
   <int value="52" label="Show Kaleidoscope"/>

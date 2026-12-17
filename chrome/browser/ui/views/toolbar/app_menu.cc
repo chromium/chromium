@@ -106,7 +106,6 @@
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/image_button.h"
-#include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/menu_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/menu/menu_config.h"
@@ -133,7 +132,6 @@ using ui::MenuModel;
 using views::Button;
 using views::ImageButton;
 using views::Label;
-using views::LabelButton;
 using views::MenuConfig;
 using views::MenuItemView;
 using views::View;
@@ -237,32 +235,18 @@ int ComputeTargetProfileRowHeight(int default_margin, ui::MenuModel* model) {
   return target_height;
 }
 
-// Combination border/background for the buttons contained in the menu. The
-// painting of the border/background is done here as LabelButton does not always
-// paint the border.
+// Combination border/background for the buttons contained in the menu.
 class InMenuButtonBackground : public views::Background {
  public:
   enum class ButtonType {
-    // A rectangular button with no drawn border.
+    // A circular button with no drawn border.
     kNoBorder,
 
-    // A rectangular button with a border drawn along the leading (left) side.
+    // A circular button with a border drawn along the leading (left) side.
     kLeadingBorder,
-
-    // A button with no drawn border and a rounded background.
-    kRoundedButton,
   };
 
-  enum class ButtonShape {
-    // A rectagular or rounded rectangular button.
-    kRectangular,
-    // A circular button centered in the bounds.
-    kCircular,
-  };
-
-  explicit InMenuButtonBackground(ButtonType type,
-                                  ButtonShape shape = ButtonShape::kRectangular)
-      : type_(type), shape_(shape) {}
+  explicit InMenuButtonBackground(ButtonType type) : type_(type) {}
   InMenuButtonBackground(const InMenuButtonBackground&) = delete;
   InMenuButtonBackground& operator=(const InMenuButtonBackground&) = delete;
   ~InMenuButtonBackground() override = default;
@@ -306,30 +290,20 @@ class InMenuButtonBackground : public views::Background {
     }
 
     gfx::Rect bounds_rect = bounds;
-    ui::NativeTheme::MenuItemExtraParams menu_item;
-    if (type_ == ButtonType::kRoundedButton) {
-      // Consistent with a hover corner radius (kInkDropSmallCornerRadius).
-      constexpr int kBackgroundCornerRadius = 2;
-      menu_item.corner_radius = kBackgroundCornerRadius;
-    } else if (shape_ == ButtonShape::kCircular) {
-      constexpr int kCircularButtonSize = 28;
-      bounds_rect.ClampToCenteredSize(
-          gfx::Size(kCircularButtonSize, kCircularButtonSize));
-      menu_item.corner_radius = kCircularButtonSize / 2;
-    }
+    constexpr int kCircularButtonSize = 28;
+    bounds_rect.ClampToCenteredSize(
+        gfx::Size(kCircularButtonSize, kCircularButtonSize));
     const auto* const color_provider = view->GetColorProvider();
     cc::PaintFlags flags;
     flags.setColor(
         color_provider->GetColor(state == views::Button::STATE_NORMAL
                                      ? ui::kColorMenuButtonBackground
                                      : ui::kColorMenuButtonBackgroundSelected));
-    canvas->DrawRoundRect(gfx::RectF(bounds_rect), menu_item.corner_radius,
+    canvas->DrawRoundRect(gfx::RectF(bounds_rect), kCircularButtonSize / 2,
                           flags);
-    return;
   }
 
   const ButtonType type_;
-  const ButtonShape shape_;
 };
 
 std::u16string GetAcceleratorTextForAppMenuItem(ButtonMenuItemModel* model,
@@ -355,41 +329,6 @@ std::u16string GetAccessibleNameForAppMenuItem(ButtonMenuItemModel* model,
       /*badge_type=*/std::nullopt);
 }
 
-// A button that lives inside a menu item.
-class InMenuButton : public LabelButton {
-  METADATA_HEADER(InMenuButton, LabelButton)
-
- public:
-  using LabelButton::LabelButton;
-  InMenuButton(const InMenuButton&) = delete;
-  InMenuButton& operator=(const InMenuButton&) = delete;
-  ~InMenuButton() override = default;
-
-  void Init(InMenuButtonBackground::ButtonType type) {
-    // An InMenuButton should always be focusable regardless of the platform.
-    SetFocusBehavior(FocusBehavior::ALWAYS);
-    SetHorizontalAlignment(gfx::ALIGN_CENTER);
-
-    SetBackground(std::make_unique<InMenuButtonBackground>(type));
-    SetBorder(views::CreateEmptyBorder(
-        gfx::Insets::TLBR(0, kHorizontalPadding, 0, kHorizontalPadding)));
-    label()->SetFontList(MenuConfig::instance().font_list);
-
-    SetTextColor(views::Button::STATE_DISABLED,
-                 ui::kColorMenuItemForegroundDisabled);
-    SetTextColor(views::Button::STATE_HOVERED,
-                 ui::kColorMenuItemForegroundSelected);
-    SetTextColor(views::Button::STATE_PRESSED,
-                 ui::kColorMenuItemForegroundSelected);
-    SetTextColor(views::Button::STATE_NORMAL, ui::kColorMenuItemForeground);
-
-    GetViewAccessibility().SetRole(ax::mojom::Role::kMenuItem);
-  }
-};
-
-BEGIN_METADATA(InMenuButton)
-END_METADATA
-
 // A button with an image inside a menu item.
 class InMenuImageButton : public ImageButton {
   METADATA_HEADER(InMenuImageButton, ImageButton)
@@ -398,12 +337,11 @@ class InMenuImageButton : public ImageButton {
   using ImageButton::ImageButton;
 
   void Init(InMenuButtonBackground::ButtonType type,
-            InMenuButtonBackground::ButtonShape shape,
             const gfx::VectorIcon& vector_icon) {
     SetFocusBehavior(FocusBehavior::ALWAYS);
     SetImageHorizontalAlignment(ImageButton::ALIGN_CENTER);
     SetImageVerticalAlignment(ImageButton::ALIGN_MIDDLE);
-    SetBackground(std::make_unique<InMenuButtonBackground>(type, shape));
+    SetBackground(std::make_unique<InMenuButtonBackground>(type));
     SetBorder(views::CreateEmptyBorder(
         gfx::Insets::TLBR(0, kHorizontalPadding, 0, kHorizontalPadding)));
 
@@ -502,7 +440,7 @@ void AddSignedInChipToProfileMenuItem(
   item->GetViewAccessibility().SetName(accessible_name);
 }
 
-// AppMenuView is a view that can contain label buttons.
+// AppMenuView is a view that can contain buttons.
 class AppMenuView : public views::View {
   METADATA_HEADER(AppMenuView, views::View)
 
@@ -514,51 +452,34 @@ class AppMenuView : public views::View {
   AppMenuView& operator=(const AppMenuView&) = delete;
   ~AppMenuView() override = default;
 
-  views::Button* CreateAndConfigureButton(
-      views::Button::PressedCallback callback,
-      int string_id,
-      InMenuButtonBackground::ButtonType type,
-      ButtonMenuItemModel* menu_model,
-      size_t index) {
-    return CreateButtonWithAccessibleName(
-        std::move(callback), string_id, type, menu_model, index, string_id,
-        /*add_accelerator_text=*/true,
-        /*use_accessible_name_as_tooltip_text=*/false);
-  }
-
   views::Button* CreateButtonWithAccessibleName(
       views::Button::PressedCallback callback,
-      int string_id,
       InMenuButtonBackground::ButtonType type,
       ButtonMenuItemModel* menu_model,
       size_t index,
       int accessible_name_id,
       bool add_accelerator_text,
       bool use_accessible_name_as_tooltip_text,
-      const gfx::VectorIcon& vector_icon = gfx::VectorIcon::EmptyIcon()) {
+      const gfx::VectorIcon& vector_icon) {
     // Should only be invoked during construction when |menu_| is valid.
     CHECK(menu_, base::NotFatalUntil::M162);
 
-    std::unique_ptr<views::Button> menu_button;
     auto button = std::make_unique<InMenuImageButton>(std::move(callback));
-    button->Init(type, InMenuButtonBackground::ButtonShape::kCircular,
-                 vector_icon);
-    menu_button = std::move(button);
-    menu_button->GetViewAccessibility().SetName(GetAccessibleNameForAppMenuItem(
+    button->Init(type, vector_icon);
+    button->GetViewAccessibility().SetName(GetAccessibleNameForAppMenuItem(
         menu_model, index, accessible_name_id, add_accelerator_text));
-    menu_button->set_tag(index);
-    menu_button->SetEnabled(menu_model->IsEnabledAt(index));
+    button->set_tag(index);
+    button->SetEnabled(menu_model->IsEnabledAt(index));
     if (use_accessible_name_as_tooltip_text) {
-      menu_button->SetTooltipText(
-          l10n_util::GetStringUTF16(accessible_name_id));
+      button->SetTooltipText(l10n_util::GetStringUTF16(accessible_name_id));
     }
 
     // all buttons on menu should must be a custom button in order for
     // the keyboard navigation work.
-    CHECK(views::IsViewClass<views::Button>(menu_button.get()),
+    CHECK(views::IsViewClass<views::Button>(button.get()),
           base::NotFatalUntil::M162);
 
-    return AddChildView(std::move(menu_button));
+    return AddChildView(std::move(button));
   }
 
  protected:
@@ -598,8 +519,7 @@ class FullscreenButton : public ImageButton {
     SetImageHorizontalAlignment(ImageButton::ALIGN_CENTER);
     SetImageVerticalAlignment(ImageButton::ALIGN_MIDDLE);
     SetBackground(std::make_unique<InMenuButtonBackground>(
-        InMenuButtonBackground::ButtonType::kLeadingBorder,
-        InMenuButtonBackground::ButtonShape::kCircular));
+        InMenuButtonBackground::ButtonType::kLeadingBorder));
     GetViewAccessibility().SetRole(ax::mojom::Role::kMenuItem);
   }
   FullscreenButton(const FullscreenButton&) = delete;
@@ -641,77 +561,6 @@ END_METADATA
 
 }  // namespace
 
-// CutCopyPasteView ------------------------------------------------------------
-
-// CutCopyPasteView is the view containing the cut/copy/paste buttons.
-class AppMenu::CutCopyPasteView : public AppMenuView {
-  METADATA_HEADER(CutCopyPasteView, AppMenuView)
-
- public:
-  CutCopyPasteView(AppMenu* menu,
-                   ButtonMenuItemModel* menu_model,
-                   size_t cut_index,
-                   size_t copy_index,
-                   size_t paste_index)
-      : AppMenuView(menu) {
-    const auto cancel_and_evaluate =
-        [](AppMenu* menu, ButtonMenuItemModel* menu_model, size_t index) {
-          menu->CancelAndEvaluate(menu_model, index);
-        };
-    CreateAndConfigureButton(
-        base::BindRepeating(cancel_and_evaluate, base::Unretained(menu),
-                            menu_model, cut_index),
-        IDS_CUT, InMenuButtonBackground::ButtonType::kLeadingBorder, menu_model,
-        cut_index);
-    CreateAndConfigureButton(
-        base::BindRepeating(cancel_and_evaluate, base::Unretained(menu),
-                            menu_model, copy_index),
-        IDS_COPY, InMenuButtonBackground::ButtonType::kLeadingBorder,
-        menu_model, copy_index);
-    CreateAndConfigureButton(
-        base::BindRepeating(cancel_and_evaluate, base::Unretained(menu),
-                            menu_model, paste_index),
-        IDS_PASTE, InMenuButtonBackground::ButtonType::kLeadingBorder,
-        menu_model, paste_index);
-  }
-  CutCopyPasteView(const CutCopyPasteView&) = delete;
-  CutCopyPasteView& operator=(const CutCopyPasteView&) = delete;
-
-  // Overridden from View.
-  gfx::Size CalculatePreferredSize(
-      const views::SizeBounds& available_size) const override {
-    // Returned height doesn't matter as MenuItemView forces everything to the
-    // height of the menuitemview.
-    return {
-        GetMaxChildViewPreferredWidth() * static_cast<int>(children().size()),
-        0};
-  }
-
-  void Layout(PassKey) override {
-    // All buttons are given the same width.
-    int width = GetMaxChildViewPreferredWidth();
-    int x = 0;
-    for (views::View* child : children()) {
-      child->SetBounds(x, 0, width, height());
-      x += width;
-    }
-  }
-
- private:
-  // Returns the max preferred width of all the children.
-  int GetMaxChildViewPreferredWidth() const {
-    int width = 0;
-    for (const views::View* child : children()) {
-      width = std::max(width, child->GetPreferredSize().width());
-    }
-    return width;
-  }
-};
-
-BEGIN_METADATA(AppMenu, CutCopyPasteView)
-ADD_READONLY_PROPERTY_METADATA(int, MaxChildViewPreferredWidth)
-END_METADATA
-
 // ZoomView --------------------------------------------------------------------
 
 // ZoomView contains the various zoom controls: two buttons to increase/decrease
@@ -745,8 +594,8 @@ class AppMenu::ZoomView : public AppMenuView, public views::WidgetObserver {
     };
     decrement_button_ = CreateButtonWithAccessibleName(
         base::BindRepeating(activate, menu_model, decrement_index),
-        IDS_ZOOM_MINUS2, InMenuButtonBackground::ButtonType::kNoBorder,
-        menu_model, decrement_index, IDS_ACCNAME_ZOOM_MINUS2,
+        InMenuButtonBackground::ButtonType::kNoBorder, menu_model,
+        decrement_index, IDS_ACCNAME_ZOOM_MINUS2,
         /*add_accelerator_text=*/false,
         /*use_accessible_name_as_tooltip_text=*/true,
         /*vector_icon=*/
@@ -782,8 +631,8 @@ class AppMenu::ZoomView : public AppMenuView, public views::WidgetObserver {
 
     increment_button_ = CreateButtonWithAccessibleName(
         base::BindRepeating(activate, menu_model, increment_index),
-        IDS_ZOOM_PLUS2, InMenuButtonBackground::ButtonType::kNoBorder,
-        menu_model, increment_index, IDS_ACCNAME_ZOOM_PLUS2,
+        InMenuButtonBackground::ButtonType::kNoBorder, menu_model,
+        increment_index, IDS_ACCNAME_ZOOM_PLUS2,
         /*add_accelerator_text=*/false,
         /*use_accessible_name_as_tooltip_text=*/true,
         /*vector_icon=*/
@@ -1323,11 +1172,9 @@ bool AppMenu::IsCommandEnabled(int command_id) const {
     return true;
   }
 
-  // The items representing the cut menu (cut/copy/paste), zoom menu
-  // (increment/decrement/reset) and extension toolbar view are always enabled.
-  // The child views of these items enabled state updates appropriately.
-  if (command_id == AppMenuModel::kEditMenuPlaceholder ||
-      command_id == AppMenuModel::kZoomMenuPlaceholder) {
+  // The item representing the zoom menu (increment/decrement/fullscreen) is
+  // always enabled. The child views' enabled state updates appropriately.
+  if (command_id == AppMenuModel::kZoomMenuPlaceholder) {
     return true;
   }
 
@@ -1364,8 +1211,7 @@ void AppMenu::ExecuteCommand(int command_id, int mouse_event_flags) {
     return;
   }
 
-  if (command_id == AppMenuModel::kEditMenuPlaceholder ||
-      command_id == AppMenuModel::kZoomMenuPlaceholder) {
+  if (command_id == AppMenuModel::kZoomMenuPlaceholder) {
     // These items are represented by child views. If ExecuteCommand is invoked
     // it means the user clicked on the area around the buttons and we should
     // not do anyting.
@@ -1400,8 +1246,7 @@ bool AppMenu::GetAccelerator(int command_id,
     return false;
   }
 
-  if (command_id == AppMenuModel::kEditMenuPlaceholder ||
-      command_id == AppMenuModel::kZoomMenuPlaceholder) {
+  if (command_id == AppMenuModel::kZoomMenuPlaceholder) {
     // These have special child views; don't show the accelerator for them.
     return false;
   }
@@ -1679,21 +1524,6 @@ void AppMenu::PopulateMenu(MenuItemView* parent, MenuModel* model) {
         }
         break;
       }
-      case AppMenuModel::kEditMenuPlaceholder: {
-        ui::ButtonMenuItemModel* submodel = model->GetButtonMenuItemAt(i);
-        CHECK_EQ(IDC_CUT, submodel->GetCommandIdAt(0),
-                 base::NotFatalUntil::M162);
-        CHECK_EQ(IDC_COPY, submodel->GetCommandIdAt(1),
-                 base::NotFatalUntil::M162);
-        CHECK_EQ(IDC_PASTE, submodel->GetCommandIdAt(2),
-                 base::NotFatalUntil::M162);
-        item->SetTitle(l10n_util::GetStringUTF16(IDS_EDIT2));
-        item->AddChildView(
-            std::make_unique<CutCopyPasteView>(this, submodel, 0, 1, 2));
-        item->set_children_use_full_width(true);
-        break;
-      }
-
       case AppMenuModel::kZoomMenuPlaceholder: {
         ui::ButtonMenuItemModel* submodel = model->GetButtonMenuItemAt(i);
         CHECK_EQ(IDC_ZOOM_MINUS, submodel->GetCommandIdAt(0),
@@ -1821,12 +1651,6 @@ void AppMenu::CreateBookmarkMenu() {
   bookmark_menu_delegate_ = std::make_unique<AppMenuBookmarkDelegate>(
       browser_, parent, this, BookmarkLaunchLocation::kAppMenu);
   bookmark_menu_delegate_->BuildFullMenu(bookmark_menu_);
-}
-
-size_t AppMenu::ModelIndexFromCommandId(int command_id) const {
-  auto ix = command_id_to_entry_.find(command_id);
-  CHECK(ix != command_id_to_entry_.end());
-  return ix->second.second;
 }
 
 void AppMenu::SetTimerForTesting(base::ElapsedTimer timer) {

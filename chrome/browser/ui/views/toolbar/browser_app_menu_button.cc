@@ -54,9 +54,6 @@ namespace {
 constexpr int kHideTextForFlexPadding = 4;
 }  // namespace
 
-// static
-bool BrowserAppMenuButton::g_open_app_immediately_for_testing = false;
-
 BrowserAppMenuButton::BrowserAppMenuButton(ToolbarView* toolbar_view)
     : AppMenuButton(base::BindRepeating(&BrowserAppMenuButton::ButtonPressed,
                                         base::Unretained(this))),

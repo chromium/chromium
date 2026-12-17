@@ -6,16 +6,10 @@
 #define CHROME_BROWSER_UI_VIEWS_TOOLBAR_BROWSER_APP_MENU_BUTTON_H_
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
 #include "chrome/browser/ui/toolbar/app_menu_icon_controller.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/views/frame/app_menu_button.h"
-#include "components/user_education/common/feature_promo/feature_promo_controller.h"
-#include "components/user_education/common/feature_promo/feature_promo_handle.h"
-#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
-#include "ui/gfx/animation/throb_animation.h"
 #include "ui/views/view.h"
 
 class ToolbarView;
@@ -36,10 +30,6 @@ class BrowserAppMenuButton : public AppMenuButton {
 
   // AppMenuControl:
   void ShowMenuWithFlags(int run_types) override;
-
-  // Opens the app menu immediately during a drag-and-drop operation.
-  // Used only in testing.
-  static bool g_open_app_immediately_for_testing;
 
   void UpdateThemeBasedState();
 
@@ -76,7 +66,6 @@ class BrowserAppMenuButton : public AppMenuButton {
   std::optional<SkColor> GetHighlightColor() const;
 
   SkColor GetForegroundColor(ButtonState state) const override;
-  void SetHasInProductHelpPromo(bool has_in_product_help_promo);
 
   // Sets the padding values depending on whether label is visible.
   void UpdateLayoutInsets();
@@ -88,15 +77,10 @@ class BrowserAppMenuButton : public AppMenuButton {
   // Our owning toolbar view.
   const raw_ptr<ToolbarView> toolbar_view_;
 
-  user_education::FeaturePromoHandle promo_handle_;
-
   base::CallbackListSubscription subscription_ =
       ui::TouchUiController::Get()->RegisterCallback(
           base::BindRepeating(&BrowserAppMenuButton::OnTouchUiChanged,
                               base::Unretained(this)));
-
-  // Used to spawn weak pointers for delayed tasks to open the overflow menu.
-  base::WeakPtrFactory<BrowserAppMenuButton> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_BROWSER_APP_MENU_BUTTON_H_
