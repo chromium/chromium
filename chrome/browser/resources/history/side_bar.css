@@ -21,6 +21,10 @@
 
 <if expr="not is_android">
 :host-context([history-page-refresh-enabled]) {
+  /* Shared by the menu items and the footer notices so that their icons and
+   * text line up. */
+  --side-bar-icon-gap: 16px;
+  --side-bar-item-padding-start: 16px;
   box-sizing: border-box;
   padding-block-start: 10px;
   padding-inline-start: 12px;
@@ -64,8 +68,9 @@ cr-menu-selector > a[disabled] {
   --cr-nav-menu-item-icon-color-selected: var(--color-sys-on-tonal-container);
   border-radius: 999px;
   line-height: 20px;
+  margin-inline-start: 0;
   padding-block: 14px;
-  padding-inline: 16px 24px;
+  padding-inline: var(--side-bar-item-padding-start) 24px;
 }
 
 :host-context([history-page-refresh-enabled]) .cr-nav-menu-item:focus {
@@ -124,7 +129,15 @@ managed-footnote {
 <if expr="not is_android">
 :host-context([history-page-refresh-enabled]) managed-footnote,
 :host-context([history-page-refresh-enabled]) #google-account-footer {
-  padding-inline: 16px 26px;
+  color: var(--color-sys-on-surface, var(--cr-fallback-color-on-surface));
+  font-size: 12px;
+  line-height: 18px;
+  padding-inline: var(--side-bar-item-padding-start) 24px;
+}
+
+:host-context([history-page-refresh-enabled]) managed-footnote {
+  --managed-footnote-icon-padding: var(--side-bar-icon-gap);
+  justify-content: start;
 }
 </if>
 
@@ -136,19 +149,20 @@ managed-footnote {
   width: 20px;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #google-account-footer cr-icon {
+  padding-inline-end: var(--side-bar-icon-gap);
+}
+</if>
+
 #google-account-footer > div {
   /* At large font sizes, prevents the text from wrapping weirdly. */
   overflow-x: hidden;
 }
 
-cr-icon {
-  display: block;
-  margin-inline-end: 20px;
-}
-
 <if expr="not is_android">
 :host-context([history-page-refresh-enabled]) .cr-nav-menu-item cr-icon {
-  margin-inline-end: 16px;
+  margin-inline-end: var(--side-bar-icon-gap);
 }
 </if>
 
