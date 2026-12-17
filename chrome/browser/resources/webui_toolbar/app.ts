@@ -386,6 +386,10 @@ export class ToolbarAppElement extends AppElementBase {
     return this.browserProxy_;
   }
 
+  isLayoutScheduledForTesting(): boolean {
+    return this.layoutIfNeededRafId_ !== null;
+  }
+
   readonly initialBootSnapshotForTesting: {
     backButtonEnabled: boolean,
     forwardButtonEnabled: boolean,

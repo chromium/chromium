@@ -942,17 +942,14 @@ suite('ToolbarAppTest', () => {
     assertTrue(app.toolbarWidthMatchesWindowWidth());
 
     // Verify that the toolbar stops scheduling a layout on every frame once
-    // the animations stop, rather than doing so indefinitely.
-    // `layoutIfNeededRafId_` is the ID of the toolbar's pending animation frame
-    // callback that runs layoutIfNeeded_(), or null if none is pending. Other
-    // updates caused by the transitions finishing (e.g., ResizeObserver
-    // notifications) may still schedule a layout, so allow a few frames for
-    // pending callbacks to run.
-    const layoutScheduled = () => (app as any).layoutIfNeededRafId_ !== null;
-    for (let i = 0; i < 5 && layoutScheduled(); ++i) {
+    // the animations stop, rather than doing so indefinitely. Other updates
+    // caused by the transitions finishing (e.g., ResizeObserver notifications)
+    // may still schedule a layout, so allow a few frames for pending callbacks
+    // to run.
+    for (let i = 0; i < 5 && app.isLayoutScheduledForTesting(); ++i) {
       await waitForAnimationFrame();
     }
-    assertFalse(layoutScheduled());
+    assertFalse(app.isLayoutScheduledForTesting());
   });
 
   test('AvatarButtonAnchorHighlightDoesNotPulse', async () => {
@@ -1327,7 +1324,7 @@ suite('ToolbarAppTest', () => {
 
     app.getAvailableWidth = () =>
         glicButton.hasAttribute('has-label') ? -10 : 100;
-    (app as any).layoutResponsiveControls();
+    app.dispatchEvent(new Event('layout-now'));
     await microtasksFinished();
 
     assertFalse(appMenuButton.hasAttribute('collapsed'));
@@ -1345,7 +1342,7 @@ suite('ToolbarAppTest', () => {
 
     // 3. Restore available width and verify Glic label expands again.
     app.getAvailableWidth = () => 1000;
-    (app as any).layoutResponsiveControls();
+    app.dispatchEvent(new Event('layout-now'));
     await microtasksFinished();
 
     assertFalse(glicButton.hasAttribute('collapsed'));
@@ -1385,7 +1382,7 @@ suite('ToolbarAppTest', () => {
 
     // Make it so nothing fits, so all buttons that can overflow do.
     app.getAvailableWidth = () => -10;
-    (app as any).layoutResponsiveControls();
+    app.dispatchEvent(new Event('layout-now'));
     await microtasksFinished();
 
     const overflowButton = app.shadowRoot.querySelector('#overflow')!;

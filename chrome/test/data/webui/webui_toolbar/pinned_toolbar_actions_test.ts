@@ -890,7 +890,6 @@ suite('PinnedToolbarActions', function() {
     // Verify it is marked as dragging/placeholder locally
     let keyedStates = container.keyedStates;
     assertTrue(!!keyedStates[0]!.dragPlaceholder);
-    assertEquals('1', (container as any).draggedItemId_);
 
     // Set up broadcast listener to verify it broadcasts drag-end
     const receivedMessages: DragChannelMessage[] = [];
@@ -903,7 +902,6 @@ suite('PinnedToolbarActions', function() {
     window.dispatchEvent(new MouseEvent('mousemove'));
 
     // Verify cleanup occurred
-    assertEquals(null, (container as any).draggedItemId_);
     keyedStates = container.keyedStates;
     assertTrue(!keyedStates[0]!.dragPlaceholder);
 
@@ -926,13 +924,11 @@ suite('PinnedToolbarActions', function() {
         // Verify it is marked as dragging/placeholder locally
         let keyedStates = container.keyedStates;
         assertTrue(keyedStates[0]!.dragPlaceholder === true);
-        assertEquals('1', (container as any).draggedItemId_);
 
         // 2. Dispatch a window-level mousemove event with buttons pressed
         window.dispatchEvent(new MouseEvent('mousemove', {buttons: 1}));
 
         // Verify cleanup did NOT occur
-        assertEquals('1', (container as any).draggedItemId_);
         keyedStates = container.keyedStates;
         assertTrue(keyedStates[0]!.dragPlaceholder === true);
       });
@@ -1227,10 +1223,9 @@ suite('PinnedToolbarActions', function() {
         });
         firstActionButton.dispatchEvent(dragStartEvent);
 
-        // Verify Action 1 is marked as placeholder and dragged ID is set
+        // Verify Action 1 is marked as placeholder
         let keyedStates = container.keyedStates;
         assertTrue(!!keyedStates[0]!.dragPlaceholder);
-        assertEquals('1', (container as any).draggedItemId_);
 
         // Verify drag-start was broadcast
         assertEquals(1, receivedMessages.length);
@@ -1244,7 +1239,6 @@ suite('PinnedToolbarActions', function() {
         await microtasksFinished();
 
         // Verify drag is NOT aborted
-        assertEquals('1', (container as any).draggedItemId_);
         keyedStates = container.keyedStates;
         assertEquals(2, keyedStates.length);  // Action 1, Divider
         assertEquals('1', keyedStates[0]!.key);
@@ -1259,7 +1253,6 @@ suite('PinnedToolbarActions', function() {
         await microtasksFinished();
 
         // Verify layout is updated after drag ends
-        assertEquals(null, (container as any).draggedItemId_);
         keyedStates = container.keyedStates;
         assertEquals(2, keyedStates.length);  // Action 1, Divider
         assertFalse(keyedStates[0]!.dragPlaceholder === true);
@@ -1293,7 +1286,7 @@ suite('PinnedToolbarActions', function() {
     });
     firstActionButton.dispatchEvent(dragStartEvent);
 
-    assertEquals('1', (container as any).draggedItemId_);
+    assertTrue(container.keyedStates[0]!.dragPlaceholder === true);
 
     // 2. Simulate removing Action 1 (dragged item)
     container.states = [
@@ -1303,12 +1296,12 @@ suite('PinnedToolbarActions', function() {
     await microtasksFinished();
 
     // Verify drag is aborted immediately and element is set to display: 'none'
-    assertEquals(null, (container as any).draggedItemId_);
     assertEquals('none', firstAction.style.display);
 
     // Verify layout is updated immediately (Action 1 removed)
     const keyedStates = container.keyedStates;
     assertEquals(2, keyedStates.length);  // Action 2, Divider
     assertEquals('2', keyedStates[0]!.key);
+    assertFalse(keyedStates.some(s => !!s.dragPlaceholder));
   });
 });

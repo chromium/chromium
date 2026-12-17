@@ -308,7 +308,6 @@ suite('BackForwardButtonTest', function() {
     await crIcon.updateComplete;
 
     // Should be animating now.
-    assertTrue((backForwardButton as any).animating_);
     assertEquals('webui-toolbar:back_arrow_glow_up', getIcon());
 
     // Simulate animation end
@@ -319,7 +318,6 @@ suite('BackForwardButtonTest', function() {
     await backForwardButton.updateComplete;
 
     // Should return to fallback icon.
-    assertFalse((backForwardButton as any).animating_);
     assertEquals('webui-toolbar:arrow_back', getIcon());
   });
 
@@ -344,7 +342,6 @@ suite('BackForwardButtonTest', function() {
     await backForwardButton.updateComplete;
 
     // Should NOT be animating.
-    assertFalse((backForwardButton as any).animating_);
     assertEquals('webui-toolbar:arrow_back', getIcon());
   });
 
@@ -368,7 +365,6 @@ suite('BackForwardButtonTest', function() {
     await backForwardButton.updateComplete;
 
     // Should NOT be animating.
-    assertFalse((backForwardButton as any).animating_);
     assertEquals('webui-toolbar:arrow_back', getIcon());
   });
 
@@ -396,7 +392,6 @@ suite('BackForwardButtonTest', function() {
     await backForwardButton.updateComplete;
 
     // Should NOT be animating.
-    assertFalse((backForwardButton as any).animating_);
     assertEquals('webui-toolbar:arrow_back', getIcon());
   });
 
@@ -429,11 +424,9 @@ suite('BackForwardButtonTest', function() {
       await backForwardButton.updateComplete;
       await crIcon.updateComplete;
       if (prefersReducedMotion) {
-        assertFalse((backForwardButton as any).animating_);
         assertEquals('webui-toolbar:arrow_back', getIcon());
         assertEquals(0, beginElementCalls);
       } else {
-        assertTrue((backForwardButton as any).animating_);
         assertEquals('webui-toolbar:back_arrow_glow_up', getIcon());
         assertTrue(beginElementCalls > 0);
         const animate = crIcon.shadowRoot.querySelector(
@@ -441,7 +434,7 @@ suite('BackForwardButtonTest', function() {
             'animateTransform[begin="indefinite"]')!;
         animate.dispatchEvent(new CustomEvent('endEvent'));
         await backForwardButton.updateComplete;
-        assertFalse((backForwardButton as any).animating_);
+        assertEquals('webui-toolbar:arrow_back', getIcon());
       }
 
       // Disabling animations via AnimationTracker suppresses glow-up.
@@ -452,7 +445,6 @@ suite('BackForwardButtonTest', function() {
       await browserControlsHandler.whenCalled('back');
       await backForwardButton.updateComplete;
       await crIcon.updateComplete;
-      assertFalse((backForwardButton as any).animating_);
       assertEquals('webui-toolbar:arrow_back', getIcon());
       assertEquals(0, beginElementCalls);
 
@@ -465,7 +457,6 @@ suite('BackForwardButtonTest', function() {
       await backForwardButton.updateComplete;
       await crIcon.updateComplete;
 
-      assertTrue((backForwardButton as any).animating_);
       assertEquals('webui-toolbar:back_arrow_glow_up', getIcon());
       assertTrue(beginElementCalls > 0);
     } finally {

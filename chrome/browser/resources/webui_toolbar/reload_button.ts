@@ -449,6 +449,8 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
       if (!this.isConnected) {
         this.activeAnimation_ = 'none';
         this.pendingAnimation_ = 'none';
+        // Re-render so the animated icon is not stale if reconnected.
+        this.requestUpdate();
         return;
       }
       playIconAnimation(this);

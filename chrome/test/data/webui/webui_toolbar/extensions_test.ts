@@ -505,7 +505,6 @@ suite('Extensions', function() {
     // Verify it is marked as dragging/placeholder locally
     let keyedStates = container.keyedStates;
     assertTrue(!!keyedStates[0]!.dragPlaceholder);
-    assertEquals('action-1', (container as any).draggedItemId_);
 
     // Set up broadcast listener to verify it broadcasts drag-end
     const receivedMessages: DragChannelMessage[] = [];
@@ -518,7 +517,6 @@ suite('Extensions', function() {
     window.dispatchEvent(new MouseEvent('mousemove'));
 
     // Verify cleanup occurred
-    assertEquals(null, (container as any).draggedItemId_);
     keyedStates = container.keyedStates;
     assertTrue(!keyedStates[0]!.dragPlaceholder);
 
@@ -541,13 +539,11 @@ suite('Extensions', function() {
         // Verify it is marked as dragging/placeholder locally
         let keyedStates = container.keyedStates;
         assertTrue(keyedStates[0]!.dragPlaceholder === true);
-        assertEquals('action-1', (container as any).draggedItemId_);
 
         // 2. Dispatch a window-level mousemove event with buttons pressed
         window.dispatchEvent(new MouseEvent('mousemove', {buttons: 1}));
 
         // Verify cleanup did NOT occur
-        assertEquals('action-1', (container as any).draggedItemId_);
         keyedStates = container.keyedStates;
         assertTrue(keyedStates[0]!.dragPlaceholder === true);
       });
@@ -834,7 +830,7 @@ suite('Extensions', function() {
         });
         button.dispatchEvent(dragStartEvent);
 
-        assertEquals('action-1', (container as any).draggedItemId_);
+        assertTrue(container.keyedStates[0]!.dragPlaceholder === true);
 
         // 2. Update state (add action-3)
         container.states = [
@@ -890,10 +886,8 @@ suite('Extensions', function() {
 
         await microtasksFinished();
 
-        // Verify drag is NOT aborted
-        assertEquals('action-1', (container as any).draggedItemId_);
-
-        // Verify update is applied (length is 4) and placeholder is preserved
+        // Verify drag is NOT aborted, update is applied (length is 4), and
+        // placeholder is preserved
         const keyedStates = container.keyedStates;
         assertEquals(4, keyedStates.length);
         assertEquals('action-1', keyedStates[0]!.key);
@@ -913,7 +907,6 @@ suite('Extensions', function() {
         button.dispatchEvent(dragEndEvent);
 
         await microtasksFinished();
-        assertEquals(null, (container as any).draggedItemId_);
         assertFalse(container.keyedStates[0]!.dragPlaceholder === true);
       });
 
@@ -1084,7 +1077,7 @@ suite('Extensions', function() {
         });
         button.dispatchEvent(dragStartEvent);
 
-        assertEquals('action-1', (container as any).draggedItemId_);
+        assertTrue(container.keyedStates[0]!.dragPlaceholder === true);
 
         // 2. Update state changing order (swap action-1 and action-2 in Mojo)
         container.states = [
@@ -1128,11 +1121,8 @@ suite('Extensions', function() {
 
         await microtasksFinished();
 
-        // Verify drag is NOT aborted
-        assertEquals('action-1', (container as any).draggedItemId_);
-
-        // Verify layout is NOT updated immediately to the new Mojo order,
-        // it should preserve local placeholder index 0.
+        // Verify drag is NOT aborted and layout is NOT updated immediately to
+        // the new Mojo order, preserving local placeholder index 0.
         let keyedStates = container.keyedStates;
         assertEquals('action-1', keyedStates[0]!.key);
         assertTrue(keyedStates[0]!.dragPlaceholder === true);
@@ -1154,7 +1144,6 @@ suite('Extensions', function() {
 
         // Verify drag is now ended and layout updated to the deferred Mojo
         // order
-        assertEquals(null, (container as any).draggedItemId_);
         keyedStates = container.keyedStates;
         assertEquals('action-2', keyedStates[0]!.key);
         assertEquals('action-1', keyedStates[1]!.key);
@@ -1181,7 +1170,7 @@ suite('Extensions', function() {
     });
     button.dispatchEvent(dragStartEvent);
 
-    assertEquals('action-1', (container as any).draggedItemId_);
+    assertTrue(container.keyedStates[0]!.dragPlaceholder === true);
 
     // 2. Update state removing action-1
     container.states = [
@@ -1213,13 +1202,12 @@ suite('Extensions', function() {
 
     await microtasksFinished();
 
-    // Verify drag is aborted immediately
-    assertEquals(null, (container as any).draggedItemId_);
-
-    // Verify layout is updated immediately (action-1 removed)
+    // Verify drag is aborted immediately and layout is updated (action-1
+    // removed).
     let keyedStates = container.keyedStates;
     assertEquals(2, keyedStates.length);  // action-2, button
     assertEquals('action-2', keyedStates[0]!.key);
+    assertFalse(keyedStates.some(s => !!s.dragPlaceholder));
 
     // 3. Re-add action-1 to states
     container.states = [

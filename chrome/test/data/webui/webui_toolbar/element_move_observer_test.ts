@@ -185,7 +185,7 @@ suite('ElementMoveObserver', function() {
       startObserving();
       await waitForPendingNotifications();
     } finally {
-      delete (root as any).clientWidth;
+      Reflect.deleteProperty(root, 'clientWidth');
     }
     window.dispatchEvent(new Event('resize'));
     await waitForPendingNotifications();

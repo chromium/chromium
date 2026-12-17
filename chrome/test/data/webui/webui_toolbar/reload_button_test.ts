@@ -144,7 +144,6 @@ suite('ReloadButtonTest', function() {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     // Should be animating 'start' (Reload -> Stop transition) now.
-    assertEquals('start', (reloadButton as any).activeAnimation_);
     assertEquals('webui-toolbar:reload_start_glow_up', getIcon());
     // The button is not disabled during the active animation unless the load
     // finishes early, so it should be false here.
@@ -161,7 +160,6 @@ suite('ReloadButtonTest', function() {
 
     // Animation finished, should show stop icon (since isNavigationLoading is
     // true).
-    assertEquals('none', (reloadButton as any).activeAnimation_);
     assertEquals('webui-toolbar:close', getIcon());
     assertFalse(reloadButton.disabled);
   });
@@ -175,7 +173,7 @@ suite('ReloadButtonTest', function() {
       isNavigationLoading: true,
     };
     await reloadButton.updateComplete;
-    assertTrue((reloadButton as any).showStopIcon);
+    assertTrue(reloadButton.hasAttribute('show-stop-icon'));
 
     assertEquals('webui-toolbar:close', getIcon());
 
@@ -188,7 +186,6 @@ suite('ReloadButtonTest', function() {
     await reloadButton.updateComplete;
     // Yield to let the asynchronous playAnimation_ callback execute.
     await new Promise(resolve => setTimeout(resolve, 0));
-    assertEquals('end', (reloadButton as any).activeAnimation_);
     assertEquals('webui-toolbar:reload_end_glow_up', getIcon());
     // The button is not disabled during the 'end' animation when triggered by
     // explicit click, so it should be false.
@@ -200,7 +197,6 @@ suite('ReloadButtonTest', function() {
     await reloadButton.updateComplete;
 
     // Animation finished, should show reload icon.
-    assertEquals('none', (reloadButton as any).activeAnimation_);
     assertEquals('webui-toolbar:refresh', getIcon());
     assertFalse(reloadButton.disabled);
   });
@@ -225,8 +221,6 @@ suite('ReloadButtonTest', function() {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     // Should play double animation: start with 'start' and queue 'end'.
-    assertEquals('start', (reloadButton as any).activeAnimation_);
-    assertEquals('end', (reloadButton as any).pendingAnimation_);
     assertEquals('webui-toolbar:reload_start_glow_up', getIcon());
 
     // Simulate 'start' animation end.
@@ -238,8 +232,6 @@ suite('ReloadButtonTest', function() {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     // Should transition to 'end' animation because it was pending.
-    assertEquals('end', (reloadButton as any).activeAnimation_);
-    assertEquals('none', (reloadButton as any).pendingAnimation_);
     assertEquals('webui-toolbar:reload_end_glow_up', getIcon());
 
     // Simulate 'end' animation end.
@@ -248,7 +240,6 @@ suite('ReloadButtonTest', function() {
     await reloadButton.updateComplete;
 
     // Should return to idle reload state.
-    assertEquals('none', (reloadButton as any).activeAnimation_);
     assertEquals('webui-toolbar:refresh', getIcon());
   });
 
@@ -370,7 +361,8 @@ suite('ReloadButtonTest', function() {
         isNavigationLoading: true,
       };
       await reloadButton.updateComplete;
-      assertTrue((reloadButton as any).showStopIcon);
+      assertTrue(reloadButton.hasAttribute('show-stop-icon'));
+      assertEquals('webui-toolbar:close', getIcon());
 
       dispatchPointerEvent('pointerdown');
       mockTimer.tick(LONG_PRESS_MS);
@@ -442,12 +434,9 @@ suite('ReloadButtonTest', function() {
       await new Promise(resolve => setTimeout(resolve, 0));
 
       if (prefersReducedMotion) {
-        assertEquals('none', (reloadButton as any).activeAnimation_);
-        assertEquals('none', (reloadButton as any).pendingAnimation_);
         assertEquals('webui-toolbar:close', getIcon());
         assertEquals(0, beginElementCalls);
       } else {
-        assertEquals('start', (reloadButton as any).activeAnimation_);
         assertEquals('webui-toolbar:reload_start_glow_up', getIcon());
         assertTrue(beginElementCalls > 0);
         const animate = getIconAnimation();
@@ -464,7 +453,6 @@ suite('ReloadButtonTest', function() {
       await reloadButton.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      assertEquals('none', (reloadButton as any).activeAnimation_);
       assertEquals('webui-toolbar:refresh', getIcon());
       assertEquals(0, beginElementCalls);
 
@@ -478,8 +466,7 @@ suite('ReloadButtonTest', function() {
       };
       await reloadButton.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEquals('none', (reloadButton as any).activeAnimation_);
-      assertEquals('none', (reloadButton as any).pendingAnimation_);
+      assertEquals('webui-toolbar:refresh', getIcon());
       assertEquals(0, beginElementCalls);
 
       // Enabling animations via AnimationTracker forces glow-up on even
@@ -495,7 +482,6 @@ suite('ReloadButtonTest', function() {
       };
       await reloadButton.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEquals('start', (reloadButton as any).activeAnimation_);
       assertEquals('webui-toolbar:reload_start_glow_up', getIcon());
       assertTrue(beginElementCalls > 0);
 
@@ -524,8 +510,7 @@ suite('ReloadButtonTest', function() {
       };
       await reloadButton.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEquals('start', (reloadButton as any).activeAnimation_);
-      assertEquals('end', (reloadButton as any).pendingAnimation_);
+      assertEquals('webui-toolbar:reload_start_glow_up', getIcon());
 
       AnimationTracker.showAnimations = false;
       beginElementCalls = 0;
@@ -533,8 +518,6 @@ suite('ReloadButtonTest', function() {
       doubleStartAnimate.dispatchEvent(new CustomEvent('endEvent'));
       await reloadButton.updateComplete;
       await new Promise(resolve => setTimeout(resolve, 0));
-      assertEquals('none', (reloadButton as any).activeAnimation_);
-      assertEquals('none', (reloadButton as any).pendingAnimation_);
       assertEquals('webui-toolbar:refresh', getIcon());
       assertEquals(0, beginElementCalls);
     } finally {
@@ -647,7 +630,8 @@ suite('ReloadButtonTest', function() {
       reloadButton.remove();
       mockTimer.tick(1000);
       await reloadButton.updateComplete;
-      assertFalse((reloadButton as any).showStopIcon);
+      assertFalse(reloadButton.hasAttribute('show-stop-icon'));
+      assertEquals('webui-toolbar:refresh', getIcon());
     } finally {
       mockTimer.uninstall();
     }
@@ -669,6 +653,7 @@ suite('ReloadButtonTest', function() {
     reloadButton.remove();
     await reloadButton.updateComplete;
     await new Promise(resolve => setTimeout(resolve, 0));
-    assertEquals('none', (reloadButton as any).activeAnimation_);
+    await reloadButton.updateComplete;
+    assertEquals('webui-toolbar:close', getIcon());
   });
 });
