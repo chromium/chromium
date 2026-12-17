@@ -49,11 +49,13 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.activity.GlicTaskSnackbarDelegate;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -912,5 +914,13 @@ public class GlicHelperUnitTest {
         } finally {
             controller.pause().stop().destroy();
         }
+    }
+
+    @Test
+    public void testGlicTaskSnackbarDelegate_ServiceLoaderResolution() {
+        GlicTaskSnackbarDelegate delegate =
+                ServiceLoaderUtil.maybeCreate(GlicTaskSnackbarDelegate.class);
+        assertNotNull(delegate);
+        assertTrue(delegate instanceof GlicHelper.TaskSnackbarDelegateImpl);
     }
 }

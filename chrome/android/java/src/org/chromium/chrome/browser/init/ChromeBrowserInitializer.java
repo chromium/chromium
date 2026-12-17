@@ -19,6 +19,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.ServiceImpl;
+import org.chromium.chrome.browser.activity.SynchronousStartupDelegate;
 import org.chromium.chrome.browser.download.DownloadBrowserStartupHelper;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -368,6 +369,15 @@ public class ChromeBrowserInitializer {
             ChromeBrowserInitializer initializer = ChromeBrowserInitializer.getInstance();
             initializer.handlePreNativeStartupAndLoadLibraries(parts);
             initializer.handlePostNativeStartup(/* isAsync= */ true, parts);
+        }
+    }
+
+    /** Stateless {@link SynchronousStartupDelegate} implementation for modular activities. */
+    @ServiceImpl(SynchronousStartupDelegate.class)
+    public static final class SynchronousStartupDelegateImpl implements SynchronousStartupDelegate {
+        @Override
+        public void handleSynchronousStartup() {
+            ChromeBrowserInitializer.getInstance().handleSynchronousStartup();
         }
     }
 }

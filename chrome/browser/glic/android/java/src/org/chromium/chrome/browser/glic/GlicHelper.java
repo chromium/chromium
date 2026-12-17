@@ -23,6 +23,8 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
+import org.chromium.chrome.browser.activity.GlicTaskSnackbarDelegate;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorUtils;
@@ -61,6 +63,17 @@ public class GlicHelper {
 
     private static final WeakHashMap<SnackbarManageable, Boolean> sShownSnackbars =
             new WeakHashMap<>();
+
+    /** ServiceLoader implementation for {@link GlicTaskSnackbarDelegate}. */
+    @ServiceImpl(GlicTaskSnackbarDelegate.class)
+    public static final class TaskSnackbarDelegateImpl implements GlicTaskSnackbarDelegate {
+        @Override
+        public void maybeShowForSnackbarActivity(
+                SnackbarManageable snackbarManageable, Profile profile, Context context) {
+            maybeShowGlicTaskInProgressSnackbar(
+                    snackbarManageable, profile, context, Caller.SNACKBAR_ACTIVITY);
+        }
+    }
 
     /**
      * Returns whether this device can run a Glic task in the background, i.e. {@link

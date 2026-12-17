@@ -1865,6 +1865,7 @@ if (is_android) {
       "//base:holder_java",
       "//base:service_loader_java",
       "//chrome/browser/actor/android:java",
+      "//chrome/browser/android/activity:startup_delegate_java",
       "//chrome/browser/android/metrics:base_java",
       "//chrome/browser/automotivetoolbar:java",
       "//chrome/browser/browsing_data/android:java",

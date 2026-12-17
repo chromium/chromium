@@ -39,6 +39,7 @@ import org.robolectric.shadows.ShadowProcess;
 
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.activity.SynchronousStartupDelegate;
 import org.chromium.chrome.browser.download.DownloadBrowserStartupHelper;
 import org.chromium.chrome.browser.language.GlobalAppLocaleController;
 import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
@@ -225,5 +226,17 @@ public class ChromeBrowserInitializerUnitTest {
 
         parts.finishNativeInitialization();
         verify(onNativeInitialized).run();
+    }
+
+    @Test
+    public void testSynchronousStartupDelegate_DelegatesToInitializer() {
+        ChromeBrowserInitializer.setForTesting(mMockInitializer);
+        SynchronousStartupDelegate delegate =
+                ServiceLoaderUtil.maybeCreate(SynchronousStartupDelegate.class);
+        assertNotNull(delegate);
+        assertTrue(delegate instanceof ChromeBrowserInitializer.SynchronousStartupDelegateImpl);
+
+        delegate.handleSynchronousStartup();
+        verify(mMockInitializer).handleSynchronousStartup();
     }
 }
