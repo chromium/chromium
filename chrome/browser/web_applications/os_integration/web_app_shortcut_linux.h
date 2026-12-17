@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -170,6 +171,11 @@ std::string StripNameAndIconFromDesktopFile(std::string_view contents);
 
 std::string GetPortalDesktopFileId(base::Environment* env,
                                    const base::FilePath& shortcut_filename);
+
+// Returns the .directory file name used for the apps submenu by a browser
+// whose desktop file is `desktop_name`.
+base::FilePath GetDirectoryFilenameForDesktopNameForTesting(
+    std::string_view desktop_name);
 
 // Completes an applications menu install after the DynamicLauncher portal's
 // Install call returned `portal_success`. On failure, records

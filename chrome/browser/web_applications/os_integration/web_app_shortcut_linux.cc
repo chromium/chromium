@@ -162,6 +162,40 @@ bool IsValidFlatpakId(std::string_view id) {
   return true;
 }
 
+// The .directory file that all browsers used to share for their apps submenu.
+constexpr char kLegacyDirectoryFilename[] = "chrome-apps.directory";
+
+// Returns the .directory file for the apps submenu given the browser's desktop
+// file name. xdg-desktop-menu names the submenu after this file, so deriving it
+// from the desktop file name gives each channel, Chromium build and fork its
+// own submenu. Chrome Stable keeps the legacy name, so its existing submenu
+// needs no migration.
+base::FilePath GetDirectoryFilenameForDesktopName(
+    std::string_view desktop_name) {
+  std::string_view base_name = desktop_name;
+  if (base_name.ends_with(".desktop")) {
+    base_name.remove_suffix(std::string_view(".desktop").size());
+  }
+  // xdg-desktop-menu requires a vendor prefix matching `[[:alpha:]]*-*`, takes
+  // the menu name from the part before the first '.', and doesn't handle
+  // whitespace. It also writes user-<name>-apps.menu, so cap the name to keep
+  // both files within the 255 byte filename limit.
+  if (base_name == "google-chrome" || base_name.empty() ||
+      base_name.size() > 240 || !base::IsAsciiAlpha(base_name[0])) {
+    return base::FilePath(kLegacyDirectoryFilename);
+  }
+  std::string name;
+  for (char c : base_name) {
+    name.push_back(base::IsAsciiAlphaNumeric(c) || c == '-' ? c : '_');
+  }
+  return base::FilePath(base::StrCat({name, "-apps.directory"}));
+}
+
+base::FilePath GetDirectoryFilename(base::Environment* env) {
+  return GetDirectoryFilenameForDesktopName(
+      version_info::nix::GetDesktopName(*env));
+}
+
 }  // namespace
 
 std::vector<uint8_t> GetShortcutIconBytes(const gfx::ImageFamily& icon_images) {
@@ -331,6 +365,13 @@ bool DeleteShortcutInApplicationsMenuLegacy(
     UpdateDesktopDatabase(env);
     return true;
   }
+  // Older versions installed the shortcut into the shared legacy submenu.
+  if (!directory_filename.empty() &&
+      directory_filename.value() != kLegacyDirectoryFilename) {
+    DeleteShortcutInApplicationsMenuLegacy(
+        env, shortcut_filename, base::FilePath(kLegacyDirectoryFilename));
+  }
+
   std::vector<std::string> argv;
   argv.push_back("xdg-desktop-menu");
   argv.push_back("uninstall");
@@ -350,8 +391,6 @@ bool DeleteShortcutInApplicationsMenuLegacy(
   int exit_code;
   return LaunchXdgUtility(argv, &exit_code);
 }
-
-const char kDirectoryFilename[] = "chrome-apps.directory";
 
 std::string CreateShortcutIcon(base::Environment* env,
                                const gfx::ImageFamily& icon_images,
@@ -1188,8 +1227,13 @@ void CreateDesktopShortcut(const ShortcutInfo& shortcut_info,
     }
 
     if (applications_menu_location != APP_MENU_LOCATION_NONE) {
-      DeleteShortcutInApplicationsMenuLegacy(env, shortcut_filename,
-                                             base::FilePath());
+      // Keep the submenu's .directory file, but move the shortcut out of the
+      // legacy submenu if this browser uses another one.
+      DeleteShortcutInApplicationsMenuLegacy(
+          env, shortcut_filename,
+          GetDirectoryFilename(env).value() == kLegacyDirectoryFilename
+              ? base::FilePath()
+              : base::FilePath(kLegacyDirectoryFilename));
     }
     base::FilePath icon_filename = GetAppIconShortcutFilename(
         shortcut_info.profile_path, shortcut_info.app_id);
@@ -1262,7 +1306,7 @@ void CreateDesktopShortcut(const ShortcutInfo& shortcut_info,
     case APP_MENU_LOCATION_HIDDEN:
       break;
     case APP_MENU_LOCATION_SUBDIR_CHROMEAPPS:
-      directory_filename = base::FilePath(kDirectoryFilename);
+      directory_filename = GetDirectoryFilename(env);
       directory_contents = shell_integration_linux::GetDirectoryFileContents(
           shell_integration::GetAppShortcutsSubdirName(), "");
       break;
@@ -1390,7 +1434,7 @@ void DeleteDesktopShortcuts(const base::FilePath& profile_path,
   CHECK(!shortcut_filename.empty(), base::NotFatalUntil::M162);
 
   bool deleted_from_desktop = DeleteShortcutOnDesktop(env, shortcut_filename);
-  // Delete shortcuts from |kDirectoryFilename|.
+  // Delete shortcuts from the apps submenu.
   // Note that it is possible that shortcuts were not created in the Chrome Apps
   // directory. It doesn't matter: this will still delete the shortcut even if
   // it isn't in the directory.
@@ -1435,7 +1479,7 @@ void DeleteDesktopShortcuts(const base::FilePath& profile_path,
   // TODO(https://crbug.com/332935566): Support this by saving the xdg calls.
   if (!test_override || GetInstalledLaunchXdgUtilityForTesting()) {
     DeleteShortcutInApplicationsMenu(env, shortcut_filename,
-                                     base::FilePath(kDirectoryFilename),
+                                     GetDirectoryFilename(env),
                                      std::move(on_app_menu_deleted));
   } else {
     std::move(on_app_menu_deleted).Run(/*deleted_from_application_menu=*/true);
@@ -1489,7 +1533,7 @@ void DeleteAllDesktopShortcuts(const base::FilePath& profile_path,
     }
   }
 
-  // Delete shortcuts from |kDirectoryFilename|.
+  // Delete shortcuts from the apps submenu.
   base::FilePath applications_menu =
       shell_integration_linux::GetHostXDGDataWriteLocation(env);
   applications_menu = applications_menu.AppendASCII("applications");
@@ -1530,8 +1574,8 @@ void DeleteAllDesktopShortcuts(const base::FilePath& profile_path,
     // Shortcut items aren't fully supported with test_override, so don't fail
     // if it's populated.
     // TODO(https://crbug.com/332935566): Support this by saving the xdg calls.
-    DeleteShortcutInApplicationsMenu(
-        env, menu, base::FilePath(kDirectoryFilename), barrier_callback);
+    DeleteShortcutInApplicationsMenu(env, menu, GetDirectoryFilename(env),
+                                     barrier_callback);
   }
 }
 
@@ -1690,6 +1734,11 @@ std::string StripNameAndIconFromDesktopFile(std::string_view contents) {
 std::string GetPortalDesktopFileId(base::Environment* env,
                                    const base::FilePath& shortcut_filename) {
   return web_app::GetPortalDesktopFileId(env, shortcut_filename);
+}
+
+base::FilePath GetDirectoryFilenameForDesktopNameForTesting(
+    std::string_view desktop_name) {
+  return web_app::GetDirectoryFilenameForDesktopName(desktop_name);
 }
 
 void FinishPortalInstall(base::FilePath applications_dir,
