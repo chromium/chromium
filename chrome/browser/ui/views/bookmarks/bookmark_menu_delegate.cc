@@ -10,7 +10,6 @@
 #include <optional>
 
 #include "base/containers/fixed_flat_set.h"
-#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -245,17 +244,13 @@ BookmarkMenuDelegate::BookmarkFolderOrURL::GetIfNonPermanentNode() const {
   return folder ? folder->as_non_permanent_folder() : GetIfBookmarkURL();
 }
 
-std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>
+std::vector<const BookmarkNode*>
 BookmarkMenuDelegate::BookmarkFolderOrURL::GetUnderlyingNodes(
     const BookmarkMergedSurfaceService* bookmark_merged_service) const {
   if (const BookmarkNode* node = GetIfBookmarkURL(); node) {
     return {node};
   }
-  std::vector<const BookmarkNode*> nodes =
-      bookmark_merged_service->GetUnderlyingNodes(*GetIfBookmarkFolder());
-  return base::ToVector(nodes, [](const BookmarkNode* node) {
-    return raw_ptr<const BookmarkNode, DanglingUntriaged>(node);
-  });
+  return bookmark_merged_service->GetUnderlyingNodes(*GetIfBookmarkFolder());
 }
 
 // static
@@ -367,13 +362,11 @@ void BookmarkMenuDelegate::ExecuteCommand(int id, int mouse_event_flags) {
   RecordBookmarkLaunch(location_,
                        profile_metrics::GetBrowserProfileType(profile_));
 
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> selection =
+  std::vector<const BookmarkNode*> selection =
       menu_id_to_node_map_.find(id)->second.GetUnderlyingNodes(
           GetBookmarkMergedSurfaceService());
-  bookmarks::OpenAllIfAllowed(
-      browser_,
-      std::vector<const BookmarkNode*>(selection.begin(), selection.end()),
-      initial_disposition, context);
+  bookmarks::OpenAllIfAllowed(browser_, selection, initial_disposition,
+                              context);
 }
 
 bool BookmarkMenuDelegate::ShouldExecuteCommandWithoutClosingMenu(
@@ -514,7 +507,7 @@ bool BookmarkMenuDelegate::ShowContextMenu(
   }
 
   const BookmarkFolderOrURL folder_or_url = menu_id_to_node->second;
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes =
+  std::vector<const BookmarkNode*> nodes =
       folder_or_url.GetUnderlyingNodes(GetBookmarkMergedSurfaceService());
   const bool close_on_remove = ShouldCloseOnRemove(folder_or_url);
 
@@ -541,7 +534,7 @@ void BookmarkMenuDelegate::RunContextMenuAt(
     bool close_on_remove,
     bool can_paste) {
   auto* bookmark_model = BookmarkModelFactory::GetForBrowserContext(profile_);
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>> nodes;
+  std::vector<const bookmarks::BookmarkNode*> nodes;
   for (int64_t node_id : node_ids) {
     const BookmarkNode* node = bookmark_model->GetNodeById(node_id);
     if (node) {
@@ -731,8 +724,7 @@ void BookmarkMenuDelegate::UpdateMenuItemFavicon(const BookmarkNode* node,
 }
 
 void BookmarkMenuDelegate::WillRemoveBookmarks(
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        bookmarks) {
+    const std::vector<const BookmarkNode*>& bookmarks) {
   CHECK(!is_mutating_model_, base::NotFatalUntil::M162);
   is_mutating_model_ = true;  // Set to false in DidRemoveBookmarks().
 
@@ -789,7 +781,7 @@ void BookmarkMenuDelegate::RemoveBookmarkNode(const BookmarkNode* node,
       ++i;
       continue;
     }
-    favicon_update_timers_.erase(underlying_nodes[0].get());
+    favicon_update_timers_.erase(underlying_nodes[0]);
     if (i->first.GetIfBookmarkFolder()) {
       built_nodes_.erase(*i->first.GetIfBookmarkFolder());
     }

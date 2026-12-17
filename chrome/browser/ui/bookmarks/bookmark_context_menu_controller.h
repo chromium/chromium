@@ -17,6 +17,10 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/menus/simple_menu_model.h"
 
+namespace base {
+class Location;
+}  // namespace base
+
 class BrowserWindowInterface;
 class Profile;
 
@@ -36,8 +40,7 @@ class BookmarkContextMenuControllerDelegate {
   // Sent before any command from the menu is executed.
   virtual void WillExecuteCommand(
       int command_id,
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& bookmarks) {}
+      const std::vector<const bookmarks::BookmarkNode*>& bookmarks) {}
 
   // Sent after any command from the menu is executed.
   virtual void DidExecuteCommand(int command_id) {}
@@ -49,8 +52,10 @@ class BookmarkContextMenuController
     : public bookmarks::BaseBookmarkModelObserver,
       public ui::SimpleMenuModel::Delegate {
  public:
-  using Selection =
-      std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>;
+  // Represents the bookmark nodes operated on by the context menu. Callers may
+  // treat this alias as interchangeable with
+  // `std::vector<const bookmarks::BookmarkNode*>`.
+  using Selection = std::vector<const bookmarks::BookmarkNode*>;
 
   // Creates the bookmark context menu.
   // `browser` is used to open the bookmark manager and is null in tests.
@@ -125,6 +130,11 @@ class BookmarkContextMenuController
 
   // Overridden from bookmarks::BaseBookmarkModelObserver:
   // Any change to the model results in closing the menu.
+  void OnWillRemoveBookmarks(const bookmarks::BookmarkNode* parent,
+                             size_t old_index,
+                             const bookmarks::BookmarkNode* node,
+                             const base::Location& location) override;
+  void OnWillRemoveAllUserBookmarks(const base::Location& location) override;
   void BookmarkModelChanged() override;
 
   // Returns the node that needs to be focused based on the `selection_`.
@@ -140,11 +150,11 @@ class BookmarkContextMenuController
   const raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<Profile> profile_;
   const BookmarkLaunchLocation opened_from_;
-  Selection selection_;
+  std::vector<raw_ptr<const bookmarks::BookmarkNode>> selection_;
   const raw_ptr<BookmarkMergedSurfaceService> bookmark_service_;
   std::unique_ptr<ui::SimpleMenuModel> menu_model_;
   std::unique_ptr<ui::SimpleMenuModel> submenu_model_;
-  const std::unique_ptr<BookmarkParentFolder> new_nodes_parent_;
+  std::unique_ptr<BookmarkParentFolder> new_nodes_parent_;
   // Whether IDC_PASTE is enabled.
   const bool can_paste_;
   // Used to detect deletion of |this| executing a command.

@@ -428,13 +428,15 @@ ExtensionFunction::ResponseValue ClipboardBookmarkManagerFunction::CopyOrCut(
     return Error(bookmarks_errors::kModifySpecialError);
   }
 
+  std::vector<const BookmarkNode*> target_nodes(nodes.begin(), nodes.end());
+  nodes.clear();
   if (cut) {
     BookmarkUIOperationsHelperNonMergedSurfaces::CutToClipboard(
-        model, nodes, bookmarks::metrics::BookmarkEditSource::kExtension,
+        model, target_nodes, bookmarks::metrics::BookmarkEditSource::kExtension,
         GetProfile()->IsOffTheRecord());
   } else {
     BookmarkUIOperationsHelperNonMergedSurfaces::CopyToClipboard(
-        model, nodes, bookmarks::metrics::BookmarkEditSource::kExtension,
+        model, target_nodes, bookmarks::metrics::BookmarkEditSource::kExtension,
         GetProfile()->IsOffTheRecord());
   }
   return NoArguments();

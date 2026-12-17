@@ -40,8 +40,7 @@ namespace {
 // selected nodes.
 bool HasAncestorInSelectedNodes(
     BookmarkModel* model,
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        selected_nodes,
+    const std::vector<const BookmarkNode*>& selected_nodes,
     const BookmarkNode* node) {
   std::unordered_set selected_nodes_set(selected_nodes.begin(),
                                         selected_nodes.end());
@@ -129,8 +128,7 @@ ui::mojom::DragOperation BookmarkUIOperationsHelper::DropBookmarks(
 // static
 void BookmarkUIOperationsHelper::CopyToClipboard(
     bookmarks::BookmarkModel* model,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
     bookmarks::metrics::BookmarkEditSource source,
     bool is_off_the_record) {
   CopyOrCutToClipboard(model, nodes, /*remove_nodes=*/false, source,
@@ -140,8 +138,7 @@ void BookmarkUIOperationsHelper::CopyToClipboard(
 // static
 void BookmarkUIOperationsHelper::CutToClipboard(
     bookmarks::BookmarkModel* model,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
     bookmarks::metrics::BookmarkEditSource source,
     bool is_off_the_record) {
   CopyOrCutToClipboard(model, nodes, /*remove_nodes=*/true, source,
@@ -151,8 +148,7 @@ void BookmarkUIOperationsHelper::CutToClipboard(
 // static
 void BookmarkUIOperationsHelper::CopyOrCutToClipboard(
     bookmarks::BookmarkModel* model,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
     bool remove_nodes,
     bookmarks::metrics::BookmarkEditSource source,
     bool is_off_the_record) {
@@ -160,20 +156,37 @@ void BookmarkUIOperationsHelper::CopyOrCutToClipboard(
     return;
   }
 
-  // Create array of selected nodes with descendants filtered out.
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> filtered_nodes;
+  // Create array of unique selected nodes with descendants filtered out.
+  std::vector<const BookmarkNode*> filtered_nodes;
+  std::unordered_set<const BookmarkNode*> seen_nodes;
   for (const BookmarkNode* node : nodes) {
-    if (!HasAncestorInSelectedNodes(model, nodes, node->parent())) {
+    if (!HasAncestorInSelectedNodes(model, nodes, node->parent()) &&
+        seen_nodes.insert(node).second) {
       filtered_nodes.push_back(node);
     }
   }
   CHECK(!filtered_nodes.empty());
-  BookmarkNodeData(filtered_nodes).WriteToClipboard(is_off_the_record);
+  {
+    // BookmarkNodeData::ReadFromVector() takes DanglingUntriaged raw_ptrs. Keep
+    // that temporary vector scoped to before nodes are removed below.
+    std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>
+        nodes_for_clipboard(filtered_nodes.begin(), filtered_nodes.end());
+    BookmarkNodeData(nodes_for_clipboard).WriteToClipboard(is_off_the_record);
+  }
 
   if (remove_nodes) {
-    bookmarks::ScopedGroupBookmarkActions group_cut(model);
+    // Resolve by ID before each removal so any re-entrant deletion cannot
+    // dereference a freed BookmarkNode.
+    std::vector<int64_t> node_ids;
+    node_ids.reserve(filtered_nodes.size());
     for (const bookmarks::BookmarkNode* node : filtered_nodes) {
-      model->Remove(node, source, FROM_HERE);
+      node_ids.push_back(node->id());
+    }
+    bookmarks::ScopedGroupBookmarkActions group_cut(model);
+    for (int64_t node_id : node_ids) {
+      if (const bookmarks::BookmarkNode* node = model->GetNodeById(node_id)) {
+        model->Remove(node, source, FROM_HERE);
+      }
     }
   }
 }

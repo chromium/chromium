@@ -8,7 +8,6 @@
 
 #include "base/command_line.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_bar_utils.h"
@@ -47,8 +46,7 @@ BookmarkContextMenu::BookmarkContextMenu(
     BrowserWindowInterface* browser,
     Profile* profile,
     BookmarkLaunchLocation opened_from,
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        selection,
+    const BookmarkContextMenuController::Selection& selection,
     bool close_on_remove,
     bool can_paste)
     : controller_(new BookmarkContextMenuController(
@@ -172,8 +170,7 @@ void BookmarkContextMenu::CloseMenu() {
 
 void BookmarkContextMenu::WillExecuteCommand(
     int command_id,
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        bookmarks) {
+    const BookmarkContextMenuController::Selection& bookmarks) {
   if (IsRemoveBookmarksCommand(command_id)) {
     observers_.Notify(&BookmarkContextMenuObserver::WillRemoveBookmarks,
                       bookmarks);

@@ -50,8 +50,7 @@ using content::WebContents;
 
 namespace {
 
-std::u16string NodesToString(
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>& nodes) {
+std::u16string NodesToString(const std::vector<const BookmarkNode*>& nodes) {
   return std::accumulate(nodes.begin(), nodes.end(), std::u16string{},
                          [](const std::u16string& a, const BookmarkNode* node) {
                            return a + (a.empty() ? u"" : u", ") +
@@ -157,7 +156,7 @@ class BookmarkContextMenuControllerTest : public testing::Test {
 
 // Tests Deleting from the menu.
 TEST_F(BookmarkContextMenuControllerTest, DeleteURL) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
@@ -174,7 +173,7 @@ TEST_F(BookmarkContextMenuControllerTest, DeleteURL) {
 // Tests the enabled state of the menus when supplied a vector with a single
 // url.
 TEST_F(BookmarkContextMenuControllerTest, SingleURL) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
@@ -195,7 +194,7 @@ TEST_F(BookmarkContextMenuControllerTest, SingleURL) {
 // Tests the enabled state of the menus when supplied a vector with multiple
 // urls.
 TEST_F(BookmarkContextMenuControllerTest, MultipleURLs) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[0],
       model_->bookmark_bar_node()->children()[1]->children()[0],
   };
@@ -215,7 +214,7 @@ TEST_F(BookmarkContextMenuControllerTest, MultipleURLs) {
 // Tests the enabled state of the menus when supplied an vector with a single
 // folder.
 TEST_F(BookmarkContextMenuControllerTest, SingleFolder) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[2],
   };
   BookmarkContextMenuController controller(
@@ -235,7 +234,7 @@ TEST_F(BookmarkContextMenuControllerTest, SingleFolder) {
 // Tests the enabled state of the menus when supplied a vector with multiple
 // folders, all of which are empty.
 TEST_F(BookmarkContextMenuControllerTest, MultipleEmptyFolders) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[2],
       model_->bookmark_bar_node()->children()[3],
   };
@@ -255,7 +254,7 @@ TEST_F(BookmarkContextMenuControllerTest, MultipleEmptyFolders) {
 // Tests the enabled state of the menus when supplied a vector with multiple
 // folders, some of which contain URLs.
 TEST_F(BookmarkContextMenuControllerTest, MultipleFoldersWithURLs) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[3],
       model_->bookmark_bar_node()->children()[4],
   };
@@ -283,7 +282,7 @@ TEST_F(BookmarkContextMenuControllerTest, DisableIncognito) {
   bookmarks::test::WaitForBookmarkModelToLoad(model);
   AddTestData(model);
 
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
@@ -297,8 +296,7 @@ TEST_F(BookmarkContextMenuControllerTest, DisableIncognito) {
 // Tests that you can't remove/edit when showing the other node.
 TEST_F(BookmarkContextMenuControllerTest, DisabledItemsWithOtherNode) {
   {
-    std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes{
-        model_->other_node()};
+    std::vector<const BookmarkNode*> nodes{model_->other_node()};
     BookmarkContextMenuController controller(
         gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
         BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
@@ -309,8 +307,8 @@ TEST_F(BookmarkContextMenuControllerTest, DisabledItemsWithOtherNode) {
   model_->CreateAccountPermanentFolders();
   ASSERT_TRUE(model_->account_other_node());
   {
-    std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes{
-        model_->account_other_node(), model_->other_node()};
+    std::vector<const BookmarkNode*> nodes{model_->account_other_node(),
+                                           model_->other_node()};
     BookmarkContextMenuController controller(
         gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
         BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
@@ -326,20 +324,18 @@ TEST_F(BookmarkContextMenuControllerTest,
   model_->CreateAccountPermanentFolders();
   // Test only local or syncable bookmark bar, then both account and local
   // bookmark bar.
-  std::vector<std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>>
-      nodes_selections{
-          {model_->bookmark_bar_node()},
-          {model_->account_bookmark_bar_node(), model_->bookmark_bar_node()},
-          {model_->other_node()},
-          {model_->account_other_node(), model_->other_node()}};
+  std::vector<std::vector<const BookmarkNode*>> nodes_selections{
+      {model_->bookmark_bar_node()},
+      {model_->account_bookmark_bar_node(), model_->bookmark_bar_node()},
+      {model_->other_node()},
+      {model_->account_other_node(), model_->other_node()}};
 
   for (const auto& nodes : nodes_selections) {
     SCOPED_TRACE(NodesToString(nodes));
     BookmarkContextMenuController controller(
         gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
         BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
-    const bool has_urls = bookmarks::HasBookmarkURLs(
-        std::vector<const BookmarkNode*>(nodes.begin(), nodes.end()));
+    const bool has_urls = bookmarks::HasBookmarkURLs(nodes);
     EXPECT_EQ(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_OPEN_ALL),
               has_urls);
     EXPECT_EQ(
@@ -376,8 +372,8 @@ TEST_F(BookmarkContextMenuControllerTest,
                      GURL("http://google.com"));
   const BookmarkNode* local_node = model_->AddURL(
       model_->bookmark_bar_node(), 0, u"Google", GURL("http://google.com"));
-  std::vector<std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>>
-      nodes_selections{{account_node}, {local_node}};
+  std::vector<std::vector<const BookmarkNode*>> nodes_selections{{account_node},
+                                                                 {local_node}};
 
   for (const auto& nodes : nodes_selections) {
     SCOPED_TRACE(NodesToString(nodes));
@@ -397,7 +393,7 @@ TEST_F(BookmarkContextMenuControllerTest,
       model_->AddFolder(model_->bookmark_bar_node(), 1, u"Folder 1");
   const BookmarkNode* node =
       model_->AddURL(folder_node, 0, u"Google", GURL("http://google.com"));
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes{node};
+  std::vector<const BookmarkNode*> nodes{node};
   ASSERT_NE(node->parent()->type(), BookmarkNode::Type::BOOKMARK_BAR);
 
   BookmarkContextMenuController controller(
@@ -411,7 +407,7 @@ TEST_F(BookmarkContextMenuControllerTest,
 
 TEST_F(BookmarkContextMenuControllerTest, CutCopyPasteNode) {
   const BookmarkNode* bb_node = model_->bookmark_bar_node();
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[0],
   };
   std::unique_ptr<BookmarkContextMenuController> controller(
@@ -557,7 +553,7 @@ TEST_F(BookmarkContextMenuControllerTest, GetParentForNewNodesSelectionURL) {
   // Note: Account bookmarks show-up first.
   ASSERT_EQ(merged_surface_service()->GetIndexOf(page), page_index);
   {
-    std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes{page};
+    std::vector<const BookmarkNode*> nodes{page};
     std::unique_ptr<BookmarkParentFolder> parent =
         BookmarkContextMenuController::GetParentForNewNodes(nodes);
     ASSERT_TRUE(parent);
@@ -583,9 +579,9 @@ TEST_F(BookmarkContextMenuControllerTest,
       merged_surface_service()->GetChildrenCount(
           BookmarkParentFolder::OtherFolder());
 
-  std::vector<std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>>
-      nodes_selections{{model_->other_node()},
-                       {model_->account_other_node(), model_->other_node()}};
+  std::vector<std::vector<const BookmarkNode*>> nodes_selections{
+      {model_->other_node()},
+      {model_->account_other_node(), model_->other_node()}};
   for (const auto& nodes : nodes_selections) {
     SCOPED_TRACE(NodesToString(nodes));
     std::unique_ptr<BookmarkParentFolder> parent =
@@ -604,8 +600,7 @@ TEST_F(BookmarkContextMenuControllerTest,
        GetParentForNewNodesSelectionSingleFolder) {
   const BookmarkNode* folder_node =
       model_->AddFolder(model_->bookmark_bar_node(), 0, u"Folder 1");
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes{
-      folder_node};
+  std::vector<const BookmarkNode*> nodes{folder_node};
   std::unique_ptr<BookmarkParentFolder> parent =
       BookmarkContextMenuController::GetParentForNewNodes(nodes);
   ASSERT_TRUE(parent);
@@ -778,7 +773,7 @@ class BookmarkContextMenuControllerIsolatedModeTest
 // Tests isolated mode menu item visibility, enablement, and command execution
 // for a single URL when isolated mode is enabled.
 TEST_F(BookmarkContextMenuControllerIsolatedModeTest, IsolatedModeSingleURL) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
@@ -807,7 +802,7 @@ TEST_F(BookmarkContextMenuControllerIsolatedModeTest, IsolatedModeSingleURL) {
 // Tests that isolated mode menu item is not shown when isolated mode is
 // disabled.
 TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleURL) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children().front(),
   };
   BookmarkContextMenuController controller(
@@ -830,7 +825,7 @@ TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleURL) {
 // for a single folder when isolated mode is enabled.
 TEST_F(BookmarkContextMenuControllerIsolatedModeTest,
        IsolatedModeSingleFolder) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[1],  // F1 folder
   };
   BookmarkContextMenuController controller(
@@ -859,7 +854,7 @@ TEST_F(BookmarkContextMenuControllerIsolatedModeTest,
 // Tests that isolated mode menu item is not shown for folders when isolated
 // mode is disabled.
 TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleFolder) {
-  std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>> nodes = {
+  std::vector<const BookmarkNode*> nodes = {
       model_->bookmark_bar_node()->children()[1],
   };
   BookmarkContextMenuController controller(
@@ -876,4 +871,58 @@ TEST_F(BookmarkContextMenuControllerTest, IsolatedModeDisabledSingleFolder) {
   EXPECT_FALSE(controller.menu_model()
                    ->GetIndexOfCommandId(IDC_BOOKMARK_BAR_OPEN_ALL_ISOLATED)
                    .has_value());
+}
+
+// Verifies that removing a selected node's ancestor directly from the model
+// prunes `selection_` safely without leaving dangling pointers.
+TEST_F(BookmarkContextMenuControllerTest,
+       ExternalRemovalPrunesSelectionWithoutDangling) {
+  const BookmarkNode* f1 = model_->bookmark_bar_node()->children()[1];
+  const BookmarkNode* f1a = f1->children()[0];
+  std::vector<const BookmarkNode*> nodes = {f1a};
+  BookmarkContextMenuController controller(
+      gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
+      BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
+
+  model_->Remove(f1, bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_REMOVE));
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_NEW_FOLDER));
+  EXPECT_FALSE(
+      controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_ADD_NEW_BOOKMARK));
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_PASTE));
+}
+
+// Verifies that removing all user bookmarks prunes non-permanent nodes from
+// `selection_` and resets `new_nodes_parent_` safely without dangling pointers.
+TEST_F(BookmarkContextMenuControllerTest,
+       RemoveAllUserBookmarksPrunesSelectionWithoutDangling) {
+  const BookmarkNode* f1 = model_->bookmark_bar_node()->children()[1];
+  const BookmarkNode* f1a = f1->children()[0];
+  std::vector<const BookmarkNode*> nodes = {f1a};
+  BookmarkContextMenuController controller(
+      gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
+      BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/true);
+
+  model_->RemoveAllUserBookmarks(FROM_HERE);
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_REMOVE));
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_NEW_FOLDER));
+  EXPECT_FALSE(
+      controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_ADD_NEW_BOOKMARK));
+  EXPECT_FALSE(controller.IsCommandIdEnabled(IDC_PASTE));
+}
+
+// Verifies that IDC_BOOKMARK_BAR_REMOVE handles selections containing both a
+// parent folder and its child without double-removing the child.
+TEST_F(BookmarkContextMenuControllerTest, RemoveFolderAndDescendant) {
+  const BookmarkNode* f1 = model_->bookmark_bar_node()->children()[1];
+  const BookmarkNode* f1a = f1->children()[0];
+  GURL child_url = f1a->url();
+  std::vector<const BookmarkNode*> nodes = {f1, f1a};
+  BookmarkContextMenuController controller(
+      gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
+      BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
+
+  ASSERT_TRUE(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_REMOVE));
+  controller.ExecuteCommand(IDC_BOOKMARK_BAR_REMOVE, 0);
+  EXPECT_FALSE(model_->IsBookmarked(child_url));
 }

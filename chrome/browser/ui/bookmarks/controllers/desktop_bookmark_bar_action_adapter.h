@@ -46,8 +46,7 @@ class DesktopBookmarkBarActionAdapter : public bookmark_bar_api::ActionAdapter,
 
   // BookmarkContextMenuObserver overrides:
   void WillRemoveBookmarks(
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& bookmarks) override {}
+      const std::vector<const bookmarks::BookmarkNode*>& bookmarks) override {}
   void DidRemoveBookmarks() override {}
   void OnContextMenuClosed() override;
 

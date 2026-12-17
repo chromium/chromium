@@ -80,8 +80,7 @@ class BookmarksPageHandler::BookmarkContextMenu
   explicit BookmarkContextMenu(
       BrowserWindowInterface* browser_window,
       base::WeakPtr<TopChromeWebUIController::Embedder> embedder,
-      std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-          bookmarks,
+      const std::vector<const bookmarks::BookmarkNode*>& bookmarks,
       const side_panel::mojom::ActionSource& source,
       commerce::ShoppingListContextMenuController* shopping_list_controller,
       bool can_paste)
@@ -98,7 +97,11 @@ class BookmarksPageHandler::BookmarkContextMenu
             bookmarks,
             can_paste))),
         shopping_list_controller_(shopping_list_controller),
-        bookmarks_(bookmarks) {
+        bookmark_model_(BookmarkModelFactory::GetForBrowserContext(
+            browser_window->GetProfile())),
+        first_bookmark_id_(bookmarks.empty()
+                               ? std::nullopt
+                               : std::make_optional(bookmarks.front()->id())) {
     if (bookmarks.size() == 0) {
       mojo::ReportBadMessage("BookmarkContextMenu has empty bookmarks");
       return;
@@ -158,9 +161,19 @@ class BookmarksPageHandler::BookmarkContextMenu
   ~BookmarkContextMenu() override = default;
 
   void ExecuteCommand(int command_id, int event_flags) override {
-    if (shopping_list_controller_ && shopping_list_controller_->ExecuteCommand(
-                                         command_id, bookmarks_.front())) {
-      return;
+    if (shopping_list_controller_ && first_bookmark_id_.has_value()) {
+      const bookmarks::BookmarkNode* bookmark =
+          bookmark_model_->GetNodeById(*first_bookmark_id_);
+      if (!bookmark &&
+          (command_id == IDC_BOOKMARK_BAR_TRACK_PRICE_FOR_SHOPPING_BOOKMARK ||
+           command_id ==
+               IDC_BOOKMARK_BAR_UNTRACK_PRICE_FOR_SHOPPING_BOOKMARK)) {
+        return;
+      }
+      if (bookmark &&
+          shopping_list_controller_->ExecuteCommand(command_id, bookmark)) {
+        return;
+      }
     }
     controller_->ExecuteCommand(command_id, event_flags);
   }
@@ -192,17 +205,16 @@ class BookmarksPageHandler::BookmarkContextMenu
   std::unique_ptr<BookmarkContextMenuController> controller_;
   raw_ptr<commerce::ShoppingListContextMenuController>
       shopping_list_controller_;
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-      bookmarks_;
+  raw_ptr<bookmarks::BookmarkModel> bookmark_model_;
+  std::optional<int64_t> first_bookmark_id_;
 };
 
 namespace {
 
-std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-BookmarksFromNodeIds(const std::vector<int64_t> node_ids,
-                     bookmarks::BookmarkModel* bookmark_model) {
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-      bookmarks = {};
+std::vector<const bookmarks::BookmarkNode*> BookmarksFromNodeIds(
+    const std::vector<int64_t> node_ids,
+    bookmarks::BookmarkModel* bookmark_model) {
+  std::vector<const bookmarks::BookmarkNode*> bookmarks;
   for (const int64_t id : node_ids) {
     const bookmarks::BookmarkNode* bookmark = bookmark_model->GetNodeById(id);
     if (bookmark) {

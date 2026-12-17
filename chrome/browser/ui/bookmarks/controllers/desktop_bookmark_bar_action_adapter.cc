@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/containers/to_vector.h"
 #include "chrome/browser/bookmarks/bookmark_bar_utils.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder.h"
@@ -93,11 +92,7 @@ void DesktopBookmarkBarActionAdapter::CanPasteFromClipboard(
     base::OnceCallback<void(bool)> callback) {
   // Check the same folder that the context menu's Paste command uses.
   std::unique_ptr<BookmarkParentFolder> parent =
-      BookmarkContextMenuController::GetParentForNewNodes(
-          base::ToVector(selection, [](const bookmarks::BookmarkNode* node) {
-            return raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>(
-                node);
-          }));
+      BookmarkContextMenuController::GetParentForNewNodes(selection);
   CHECK(parent);
   BookmarkUIOperationsHelperMergedSurfaces(
       BookmarkMergedSurfaceServiceFactory::GetForProfile(
@@ -118,16 +113,11 @@ void DesktopBookmarkBarActionAdapter::ShowContextMenu(
   }
   on_context_menu_closed_callback_ = std::move(on_close);
 
-  auto raw_selection =
-      base::ToVector(selection, [](const bookmarks::BookmarkNode* node) {
-        return raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>(node);
-      });
-
   context_menu_ = std::make_unique<BookmarkContextMenu>(
       views::Widget::GetWidgetForNativeWindow(
           browser_->GetWindow()->GetNativeWindow()),
       browser_, browser_->GetProfile(), BookmarkLaunchLocation::kAttachedBar,
-      raw_selection, /*close_on_remove=*/true, can_paste);
+      selection, /*close_on_remove=*/true, can_paste);
   context_menu_observation_.Observe(context_menu_.get());
   context_menu_->RunMenuAt(point, source_type);
 }

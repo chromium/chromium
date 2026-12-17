@@ -148,8 +148,7 @@ class BookmarkMenuDelegate : public BookmarkMergedSurfaceServiceObserver,
 
   // BookmarkContextMenuObserver methods.
   void WillRemoveBookmarks(
-      const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                DanglingUntriaged>>& bookmarks) override;
+      const std::vector<const bookmarks::BookmarkNode*>& bookmarks) override;
   void DidRemoveBookmarks() override;
   void OnContextMenuClosed() override;
 
@@ -177,8 +176,7 @@ class BookmarkMenuDelegate : public BookmarkMergedSurfaceServiceObserver,
 
     const bookmarks::BookmarkNode* GetIfNonPermanentNode() const;
 
-    std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-    GetUnderlyingNodes(
+    std::vector<const bookmarks::BookmarkNode*> GetUnderlyingNodes(
         const BookmarkMergedSurfaceService* bookmark_merged_service) const;
 
    private:

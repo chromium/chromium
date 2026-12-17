@@ -55,8 +55,7 @@ class BookmarkUIOperationsHelper {
   // `source`.
   static void CopyToClipboard(
       bookmarks::BookmarkModel* model,
-      const std::vector<
-          raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+      const std::vector<const bookmarks::BookmarkNode*>& nodes,
       bookmarks::metrics::BookmarkEditSource source,
       bool is_off_the_record);
 
@@ -64,8 +63,7 @@ class BookmarkUIOperationsHelper {
   // Pass the calling context through as `source`.
   static void CutToClipboard(
       bookmarks::BookmarkModel* model,
-      const std::vector<
-          raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+      const std::vector<const bookmarks::BookmarkNode*>& nodes,
       bookmarks::metrics::BookmarkEditSource source,
       bool is_off_the_record);
 
@@ -114,8 +112,7 @@ class BookmarkUIOperationsHelper {
 
   static void CopyOrCutToClipboard(
       bookmarks::BookmarkModel* model,
-      const std::vector<
-          raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+      const std::vector<const bookmarks::BookmarkNode*>& nodes,
       bool remove_nodes,
       bookmarks::metrics::BookmarkEditSource source,
       bool is_off_the_record);
