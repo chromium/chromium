@@ -4,16 +4,17 @@
 
 /**
  * @fileoverview chrome://ttc-internals: a live view of the current (or last)
- * TTC session. Shows pipeline health, turns with the exact audio sent and
- * received, the transcript, tool calls traced to their effect, problems
- * detected in real time and the session's events.
+ * TTC session. Shows pipeline health, a timeline, turns with the exact audio
+ * sent and received, the transcript, tool calls traced to their effect,
+ * problems detected in real time and the session's events.
  */
 
 import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
-import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
+import {hasSession, isLive, markAllDirty, markTimelineDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
+import {drawTimeline, initTimeline} from './timeline.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
@@ -45,7 +46,7 @@ const CATEGORY_NAME: Record<IssueCategory, string> = {
   [IssueCategory.kActor]: 'actor',
 };
 // Events too frequent or too detailed for the Events list: the record's
-// frequent events, and actor journal entries.
+// frequent events, and actor journal entries. The timeline shows them.
 const VERBOSE_KINDS =
     new Set(['mic_level', 'output_level', 'chunk_sent', 'playback', 'actor']);
 // Events that mean something went wrong or data was lost. Error problems
@@ -190,6 +191,7 @@ function onUpdate(
     flash($('problems-card'));
     flash($('problems-badge'));
   }
+  markTimelineDirty();
 }
 
 // ---------------------------------------------------------------------------
@@ -866,6 +868,14 @@ function renderDirtyLists() {
 
 function frame() {
   renderDirtyLists();
+  if (state.timelineDirty || (isLive() && state.live)) {
+    state.timelineDirty = false;
+    drawTimeline();
+  }
+  // A live session's timeline moves with the clock.
+  if (isLive()) {
+    scheduleRender();
+  }
 }
 
 function main() {
@@ -885,6 +895,7 @@ function main() {
     requestState();
   });
 
+  initTimeline();
   $('show-frames').addEventListener('change', () => renderEvents());
   // The columns that are shown change with the width of the card.
   new ResizeObserver(updateToolCallDetailsSpan)

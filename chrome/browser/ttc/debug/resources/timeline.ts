@@ -1,0 +1,179 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// The canvas timeline of chrome://ttc-internals.
+
+import {markTimelineDirty, sessionNowMs, state} from './state.js';
+import {$, formatClock} from './util.js';
+
+interface Lane {
+  id: string;
+  label: string;
+  height: number;
+}
+
+const LANES: Lane[] = [
+  {id: 'mic', label: 'Mic level', height: 70},
+];
+// Space between the lane labels and the plot.
+const LABEL_PADDING = 16;
+const AXIS_HEIGHT = 20;
+const MIC_LEVEL_SCALE = 1.6;
+// How often the browser reports the mic level, and so how wide a bar of the
+// mic lane is: TtcDebugSession::kChunkDuration.
+const MIC_LEVEL_INTERVAL_MS = 40;
+
+let canvas: HTMLCanvasElement;
+let ctx: CanvasRenderingContext2D;
+// Where the plot is on the canvas, right of the lane labels, and the session
+// time at its left edge. Set on each draw.
+let plotLeft = 96;
+let plotWidth = 1;
+let viewStart = 0;
+
+function lane(id: string): Lane {
+  const found = LANES.find(l => l.id === id);
+  if (!found) {
+    throw new Error(`Unknown lane ${id}`);
+  }
+  return found;
+}
+
+function laneTop(id: string): number {
+  let top = 0;
+  for (const l of LANES) {
+    if (l.id === id) {
+      return top;
+    }
+    top += l.height;
+  }
+  return top;
+}
+
+function niceStep(ms: number): number {
+  for (const step
+           of [500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000,
+               300000]) {
+    if (step >= ms) {
+      return step;
+    }
+  }
+  return 600000;
+}
+
+// The x coordinate of session time `t` on the canvas.
+function timeToX(t: number): number {
+  return plotLeft + (t - viewStart) / state.viewSpanMs * plotWidth;
+}
+
+// Whether `t` is in view, or close enough for a mark at `t` to reach into it.
+function isVisible(t: number): boolean {
+  return t >= viewStart - 1000 && t <= state.viewEndMs + 1000;
+}
+
+// Sizes the canvas bitmap to its box and the device pixel ratio, and clears
+// it. Returns the size of the canvas in CSS pixels.
+function resizeCanvas(): {width: number, height: number} {
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (canvas.width !== Math.round(width * pixelRatio) ||
+      canvas.height !== Math.round(height * pixelRatio)) {
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+  }
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return {width, height};
+}
+
+// Draws the lane labels in a column sized to fit them, and sets `plotLeft`
+// to where that column ends.
+function drawLaneLabels() {
+  ctx.font = '12px Roboto, system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  plotLeft = Math.ceil(
+      Math.max(...LANES.map(l => ctx.measureText(l.label).width)) + 4 +
+      LABEL_PADDING);
+  ctx.fillStyle = '#5f6368';
+  for (const l of LANES) {
+    ctx.fillText(l.label, 4, laneTop(l.id) + l.height / 2);
+  }
+}
+
+// Draws the events that are single marks in their lane, such as mic levels.
+function drawEventMarks() {
+  const micTop = laneTop('mic');
+  const micHeight = lane('mic').height;
+  const barWidth =
+      Math.max(1, MIC_LEVEL_INTERVAL_MS / state.viewSpanMs * plotWidth - 0.5);
+
+  for (const event of state.events) {
+    if (!isVisible(event.tMs)) {
+      continue;
+    }
+    const ex = timeToX(event.tMs);
+    switch (event.kind) {
+      case 'mic_level': {
+        const h = Math.min(1, Math.sqrt(event.value) * MIC_LEVEL_SCALE) *
+            (micHeight - 4);
+        ctx.fillStyle = event.value < 1e-4 ? '#dadce0' : '#1a73e8';
+        ctx.fillRect(
+            ex - barWidth, micTop + micHeight - 2 - Math.max(1, h), barWidth,
+            Math.max(1, h));
+        break;
+      }
+      default:
+        break;
+    }
+  }
+}
+
+// Draws the time axis: grid lines down to `plotHeight`, and the times below
+// them.
+function drawTimeAxis(plotHeight: number) {
+  const step = niceStep(state.viewSpanMs / 8);
+  ctx.fillStyle = '#5f6368';
+  ctx.strokeStyle = '#e8eaed';
+  ctx.textBaseline = 'top';
+  for (let t = Math.max(0, Math.ceil(viewStart / step) * step);
+       t <= state.viewEndMs; t += step) {
+    const ex = timeToX(t);
+    ctx.beginPath();
+    ctx.moveTo(ex, 0);
+    ctx.lineTo(ex, plotHeight);
+    ctx.stroke();
+    ctx.fillText(formatClock(t), ex + 2, plotHeight + 4);
+  }
+}
+
+export function drawTimeline() {
+  const {width, height} = resizeCanvas();
+
+  if (state.live) {
+    state.viewEndMs = Math.max(state.viewSpanMs, sessionNowMs());
+  }
+  viewStart = state.viewEndMs - state.viewSpanMs;
+  drawLaneLabels();
+  plotWidth = Math.max(1, width - plotLeft);
+
+  // Everything else stays inside the plot, never over the labels.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plotLeft, 0, plotWidth, height);
+  ctx.clip();
+  drawEventMarks();
+  const plotHeight = height - AXIS_HEIGHT;
+  drawTimeAxis(plotHeight);
+  ctx.restore();
+}
+
+export function initTimeline() {
+  canvas = $<HTMLCanvasElement>('timeline');
+  ctx = canvas.getContext('2d')!;
+
+  window.addEventListener('resize', () => {
+    markTimelineDirty();
+  });
+}

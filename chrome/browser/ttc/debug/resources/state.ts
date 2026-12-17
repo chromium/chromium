@@ -29,6 +29,11 @@ interface PageState {
   issues: Map<number, Issue>;
   expandedToolCalls: Set<number>;
   openEvidence: Set<number>;
+  // Whether the timeline follows the present.
+  live: boolean;
+  viewEndMs: number;
+  viewSpanMs: number;
+  timelineDirty: boolean;
   dirty: DirtyLists;
 }
 
@@ -43,6 +48,10 @@ export const state: PageState = {
   issues: new Map(),
   expandedToolCalls: new Set(),
   openEvidence: new Set(),
+  live: true,
+  viewEndMs: 30000,
+  viewSpanMs: 30000,
+  timelineDirty: true,
   dirty: {
     problems: true,
     toolCalls: true,
@@ -60,6 +69,7 @@ export function markAllDirty() {
     transcript: true,
     events: true,
   };
+  state.timelineDirty = true;
 }
 
 let frameCallback = () => {};
@@ -81,6 +91,12 @@ export function scheduleRender() {
     frameRequested = false;
     frameCallback();
   });
+}
+
+// Redraws the timeline in the next animation frame.
+export function markTimelineDirty() {
+  state.timelineDirty = true;
+  scheduleRender();
 }
 
 export function hasSession(): boolean {

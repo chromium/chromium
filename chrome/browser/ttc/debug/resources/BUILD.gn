@@ -19,6 +19,7 @@ build_webui("resources") {
     "audio.ts",
     "browser_proxy.ts",
     "state.ts",
+    "timeline.ts",
     "ttc_internals.ts",
     "util.ts",
   ]

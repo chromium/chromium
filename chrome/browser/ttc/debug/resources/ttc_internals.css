@@ -301,6 +301,12 @@ button:hover {
   margin: 0;
 }
 
+#timeline {
+  display: block;
+  height: 320px;
+  width: 100%;
+}
+
 .columns {
   display: grid;
   gap: 16px;
@@ -803,5 +809,9 @@ button.chip {
 
   .card {
     padding: 12px;
+  }
+
+  #timeline {
+    height: 280px;
   }
 }
