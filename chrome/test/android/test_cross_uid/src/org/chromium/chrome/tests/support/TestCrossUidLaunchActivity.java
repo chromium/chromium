@@ -15,8 +15,6 @@ import android.os.StrictMode;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
-import java.util.ArrayList;
-
 /**
  * Trampoline activity running in org.chromium.chrome.tests.support's UID to initiate cross-UID
  * activity launches with transient ClipData URI grants and without background activity start (BAL)
@@ -26,7 +24,6 @@ import java.util.ArrayList;
 public class TestCrossUidLaunchActivity extends Activity {
     public static final String EXTRA_TARGET_INTENT = "targetIntent";
     public static final String EXTRA_CLIP_URI = "clipUri";
-    public static final String EXTRA_CLIP_URIS = "clipUris";
     public static final String EXTRA_MODE_FLAGS = "modeFlags";
 
     @Override
@@ -40,27 +37,13 @@ public class TestCrossUidLaunchActivity extends Activity {
                         ? intent.getParcelableExtra(EXTRA_TARGET_INTENT, Intent.class)
                         : intent.getParcelableExtra(EXTRA_TARGET_INTENT);
         String clipUri = intent.getStringExtra(EXTRA_CLIP_URI);
-        ArrayList<String> clipUris = intent.getStringArrayListExtra(EXTRA_CLIP_URIS);
         int modeFlags = intent.getIntExtra(EXTRA_MODE_FLAGS, 0);
-
-        if (clipUri != null && clipUris != null) {
-            throw new IllegalArgumentException(
-                    "Cannot specify both " + EXTRA_CLIP_URI + " and " + EXTRA_CLIP_URIS);
-        }
 
         if (targetIntent != null) {
             // Intent Redirect Hardening (INTENT_REDIRECT_EXCEPTION_GRANT_URI_PERMISSION) rejects
-            // URI grants attached to targetIntent by the caller's UID, so apply EXTRA_CLIP_URI /
-            // EXTRA_CLIP_URIS and EXTRA_MODE_FLAGS from the trampoline's own UID across all SDK
-            // levels.
-            if (clipUris != null && !clipUris.isEmpty()) {
-                ClipData clipData =
-                        ClipData.newRawUri("shared", parseNonEmptyClipUri(clipUris.get(0)));
-                for (int i = 1; i < clipUris.size(); i++) {
-                    clipData.addItem(new ClipData.Item(parseNonEmptyClipUri(clipUris.get(i))));
-                }
-                targetIntent.setClipData(clipData);
-            } else if (clipUri != null && !clipUri.isEmpty()) {
+            // URI grants attached to targetIntent by the caller's UID, so apply EXTRA_CLIP_URI
+            // and EXTRA_MODE_FLAGS from the trampoline's own UID across all SDK levels.
+            if (clipUri != null && !clipUri.isEmpty()) {
                 targetIntent.setClipData(ClipData.newRawUri("shared", Uri.parse(clipUri)));
             }
             if (modeFlags != 0) {
@@ -79,13 +62,5 @@ public class TestCrossUidLaunchActivity extends Activity {
         }
 
         finish();
-    }
-
-    private static Uri parseNonEmptyClipUri(@Nullable String uriString) {
-        if (uriString == null || uriString.isEmpty()) {
-            throw new IllegalArgumentException(
-                    EXTRA_CLIP_URIS + " entries must be non-null and non-empty");
-        }
-        return Uri.parse(uriString);
     }
 }

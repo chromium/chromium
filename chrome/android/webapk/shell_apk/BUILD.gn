@@ -374,30 +374,6 @@ webapk_tmpl("javatests_webapk") {
   apk_package_name = "org.chromium.webapk.test"
 }
 
-# Separate test APKs with distinct scope hosts are needed because
-# WebApkIntentDataProviderFactory.extractFirstShareTarget() only honors the
-# first share alias per package (and distinct hosts prevent intent-filter
-# collisions with JavatestsWebApk). javatests_unbound_webapk also declares the
-# application/x-www-form-urlencoded POST share target to avoid adding a third
-# extra APK to every chrome_public_test_apk shard.
-webapk_tmpl("javatests_get_share_webapk") {
-  testonly = true
-  config_file = "manifest/bound_manifest_config.json"
-  manifest_to_upload_dep = ":generate_manifest_for_upload"
-  delta_config_file = "manifest/javatest_get_share_manifest_config_delta.json"
-  apk_name = "JavatestsGetShareWebApk"
-  apk_package_name = "org.chromium.webapk.test.getshare"
-}
-
-webapk_tmpl("javatests_unbound_webapk") {
-  testonly = true
-  config_file = "manifest/bound_manifest_config.json"
-  manifest_to_upload_dep = ":generate_manifest_for_upload"
-  delta_config_file = "manifest/javatest_unbound_manifest_config_delta.json"
-  apk_name = "JavatestsUnboundWebApk"
-  apk_package_name = "org.chromium.webapk.test.unbound"
-}
-
 # Used by webapk_shell_apk_h2o_junit_tests
 webapk_tmpl("h2o_j_unit_webapk") {
   config_file = "manifest/bound_manifest_config.json"

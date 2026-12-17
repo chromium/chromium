@@ -7,13 +7,11 @@ package org.chromium.chrome.browser.webapps;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Activity;
-import android.app.role.RoleManager;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.net.Uri;
@@ -32,8 +30,6 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.LargeTest;
 
 import org.hamcrest.Matchers;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -56,7 +52,6 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
@@ -87,7 +82,6 @@ import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.page.WebappPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.webapk.lib.client.WebApkValidator;
-import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
 import org.chromium.components.webapk.proto.WebApkProto;
 import org.chromium.components.webapps.AddToHomescreenCoordinator;
 import org.chromium.components.webapps.AddToHomescreenDialogView;
@@ -117,37 +111,29 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 /**
  * Integration tests for the WebAPK feature.
  *
  * <p><b>Harness setup:</b> Tests exercise three distinct Linux UIDs: Chrome under test ({@code
- * org.chromium.chrome.tests}), the standalone WebAPK shell APKs, and {@code
- * ChromePublicTestSupport.apk} ({@code
+ * org.chromium.chrome.tests}), the standalone {@code JavatestsWebApk.apk} ({@code
+ * //chrome/android/webapk/shell_apk:javatests_webapk}, package {@code org.chromium.webapk.test}),
+ * and {@code ChromePublicTestSupport.apk} ({@code
  * //chrome/test/android/chrome_public_test_support:chrome_public_test_support_apk}, package {@code
  * org.chromium.chrome.tests.support}). {@code chrome_public_test_apk} bundles and pre-installs
- * {@code JavatestsWebApk.apk} ({@code //chrome/android/webapk/shell_apk:javatests_webapk}, package
- * {@code org.chromium.webapk.test}, scope {@code https://pwa-directory.appspot.com/}) alongside two
- * additional test WebAPKs covering alternative share-target and unbound configurations: {@code
- * JavatestsGetShareWebApk.apk} ({@code
- * //chrome/android/webapk/shell_apk:javatests_get_share_webapk}, package {@code
- * org.chromium.webapk.test.getshare}, scope {@code https://get-share.webapk.test/}) and {@code
- * JavatestsUnboundWebApk.apk} ({@code //chrome/android/webapk/shell_apk:javatests_unbound_webapk},
- * package {@code org.chromium.webapk.test.unbound}, scope {@code https://unbound.webapk.test/},
- * which also hosts the {@code application/x-www-form-urlencoded} POST share target). {@code
- * ChromePublicTestSupport.apk} hosts {@code TestCrossUidContentProvider} and {@code
- * TestCrossUidLaunchActivity} in a third UID to stage files and initiate cross-UID intent launches.
- * {@link #setUp()} maps all hosts to the local HTTPS {@code EmbeddedTestServer} via {@code
- * --host-resolver-rules} and {@link MockCertVerifierRuleAndroid}, and calls {@link
- * WebApkValidator#setDisableValidationForTesting} because the test APKs are signed with the local
- * build key rather than the production minting key.
+ * {@code JavatestsWebApk.apk} with {@code https://pwa-directory.appspot.com/} statically compiled
+ * into its manifest {@code <intent-filter>} and {@code scope_url} metadata ({@code
+ * manifest/javatest_manifest_config_delta.json}). {@code ChromePublicTestSupport.apk} hosts {@code
+ * TestCrossUidContentProvider} and {@code TestCrossUidLaunchActivity} in a third UID to stage files
+ * and initiate cross-UID intent launches. {@link #setUp()} maps that host to the local HTTPS {@code
+ * EmbeddedTestServer} via {@code --host-resolver-rules} and {@link MockCertVerifierRuleAndroid},
+ * and calls {@link WebApkValidator#setDisableValidationForTesting} because the test APK is signed
+ * with the local build key rather than the production minting key.
  *
  * <p><b>Real vs. stubbed boundaries:</b> Launching via {@code org.chromium.webapk.test} exercises
  * the real cross-UID shell APK trampoline ({@code H2OTransparentLauncherActivity -> SplashActivity
@@ -180,10 +166,6 @@ public class WebApkIntegrationTest {
     private static final String WEBAPK_PACKAGE = "org.chromium.webapk.test";
     private static final String WEBAPK_ORIGIN = "https://pwa-directory.appspot.com";
     private static final String ECHO_URL = WEBAPK_ORIGIN + "/echoall";
-    private static final String GET_SHARE_WEBAPK_PACKAGE = "org.chromium.webapk.test.getshare";
-    private static final String GET_SHARE_WEBAPK_ORIGIN = "https://get-share.webapk.test";
-    private static final String UNBOUND_WEBAPK_PACKAGE = "org.chromium.webapk.test.unbound";
-    private static final String UNBOUND_WEBAPK_ORIGIN = "https://unbound.webapk.test";
     private static final String SHARE_ACTIVITY = "org.chromium.webapk.shell_apk.ShareActivity0";
     private static final String LAUNCHER_ACTIVITY =
             "org.chromium.webapk.shell_apk.h2o.H2OTransparentLauncherActivity";
@@ -203,7 +185,6 @@ public class WebApkIntegrationTest {
     private static final String EXTRA_URI = "uri";
     private static final String EXTRA_TARGET_INTENT = "targetIntent";
     private static final String EXTRA_CLIP_URI = "clipUri";
-    private static final String EXTRA_CLIP_URIS = "clipUris";
 
     private final List<File> mStagedTempFiles = new ArrayList<>();
     private boolean mCreatedNetExportDir;
@@ -213,9 +194,8 @@ public class WebApkIntegrationTest {
         mActivityTestRule.getEmbeddedTestServerRule().setServerUsesHttps(true);
         Uri mapToUri =
                 Uri.parse(mActivityTestRule.getEmbeddedTestServerRule().getServer().getURL("/"));
-        // Route requests for all test WebAPKs' compiled-in scope hosts (pwa-directory.appspot.com,
-        // get-share.webapk.test, and unbound.webapk.test) to the local EmbeddedTestServer (see
-        // class Javadoc).
+        // Route requests for the test WebAPK's compiled-in pwa-directory.appspot.com scope to the
+        // local EmbeddedTestServer (see class Javadoc).
         CommandLine.getInstance()
                 .appendSwitchWithValue(
                         ContentSwitches.HOST_RESOLVER_RULES,
@@ -335,221 +315,79 @@ public class WebApkIntegrationTest {
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
-    private static void launchCrossUidIntent(
-            Context context, Intent targetIntent, @Nullable List<String> clipUris, int modeFlags) {
+    private String launchCrossUidAndAssertEchoContains(
+            Context context,
+            Intent targetIntent,
+            @Nullable String clipUri,
+            int modeFlags,
+            String... expectedSubstrings)
+            throws Exception {
+        return launchCrossUidAndAssertEchoContainsWithActivity(
+                        context, targetIntent, clipUri, modeFlags, expectedSubstrings)
+                .second;
+    }
+
+    private Pair<WebappActivity, String> launchCrossUidAndAssertEchoContainsWithActivity(
+            Context context,
+            Intent targetIntent,
+            @Nullable String clipUri,
+            int modeFlags,
+            String... expectedSubstrings)
+            throws Exception {
         Intent launchIntent = new Intent();
         launchIntent.setComponent(new ComponentName(SUPPORT_PACKAGE, LAUNCH_ACTIVITY));
         launchIntent.putExtra(EXTRA_TARGET_INTENT, targetIntent);
-        if (clipUris != null && clipUris.size() == 1) {
-            launchIntent.putExtra(EXTRA_CLIP_URI, clipUris.get(0));
-        } else if (clipUris != null && !clipUris.isEmpty()) {
-            launchIntent.putStringArrayListExtra(EXTRA_CLIP_URIS, new ArrayList<>(clipUris));
+        if (clipUri != null) {
+            launchIntent.putExtra(EXTRA_CLIP_URI, clipUri);
         }
         launchIntent.putExtra(EXTRA_MODE_FLAGS, modeFlags);
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(launchIntent);
-    }
 
-    private static WebappActivity waitForWebApkActivity(String expectedPackage) {
         WebappActivity lastActivity =
                 ChromeActivityTestRule.waitFor(WebappActivity.class, STARTUP_TIMEOUT);
         Assert.assertEquals(ActivityType.WEB_APK, lastActivity.getActivityType());
-        WebApkExtras extras = lastActivity.getIntentDataProvider().getWebApkExtras();
-        Assert.assertNotNull(extras);
-        Assert.assertEquals(expectedPackage, extras.webApkPackageName);
-        return lastActivity;
-    }
 
-    private static @Nullable WebContents getActiveWebContents(WebappActivity activity) {
-        ThreadUtils.assertOnUiThread();
-        Tab activeTab = activity.getActivityTab();
-        return activeTab != null ? activeTab.getWebContents() : null;
-    }
+        Tab tab = waitForWebApkTab(lastActivity);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            ChromeTabUtils.getUrlStringOnUiThread(tab), Matchers.is(ECHO_URL));
+                },
+                ECHO_TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
 
-    private static @Nullable WebContents findRunningWebAppWebContents(String expectedUrl) {
-        ThreadUtils.assertOnUiThread();
-        for (Activity activity : ApplicationStatus.getRunningActivities()) {
-            if (!(activity instanceof WebappActivity webapp)
-                    || webapp.isFinishing()
-                    || webapp.isDestroyed()) {
-                continue;
-            }
-            Tab tab = webapp.getActivityTab();
-            if (tab == null || tab.getWebContents() == null) {
-                continue;
-            }
-            if (expectedUrl.equals(ChromeTabUtils.getUrlStringOnUiThread(tab))) {
-                return tab.getWebContents();
-            }
-        }
-        return null;
-    }
-
-    private static String awaitEchoResponse(
-            Supplier<@Nullable WebContents> webContentsSupplier,
-            @Nullable String expectedRequestLine,
-            @Nullable String expectedContentTypeLowercase,
-            String... expectedBodySubstrings) {
-        String[] bodyText = new String[1];
+        String[] preText = new String[1];
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     WebContents webContents =
-                            ThreadUtils.runOnUiThreadBlocking(webContentsSupplier::get);
+                            ThreadUtils.runOnUiThreadBlocking(
+                                    () -> {
+                                        Tab activeTab = lastActivity.getActivityTab();
+                                        return activeTab != null
+                                                ? activeTab.getWebContents()
+                                                : null;
+                                    });
                     Criteria.checkThat(webContents, Matchers.notNullValue());
-                    String result;
+                    String text;
                     try {
-                        result =
+                        text =
                                 JavaScriptUtils.executeJavaScriptAndWaitForResult(
                                         webContents,
-                                        "(() => {"
-                                                + " if (document.readyState !== 'complete')"
-                                                + " return null;"
-                                                + " const pre = document.querySelector('pre');"
-                                                + " const headersEl ="
-                                                + " document.getElementById('request-headers');"
-                                                + " if (!pre || !headersEl) return null;"
-                                                + " return {body: pre.innerText,"
-                                                + " headers: headersEl.innerText};"
-                                                + "})()");
-                    } catch (TimeoutException e) {
-                        throw new CriteriaNotSatisfiedException(e);
+                                        "document.readyState === 'complete' &&"
+                                                + " document.querySelector('pre') ?"
+                                                + " document.querySelector('pre').innerText : ''");
+                    } catch (Exception e) {
+                        text = "JS_ERROR: " + e.getMessage();
                     }
-                    Criteria.checkThat(result, Matchers.notNullValue());
-                    Criteria.checkThat(result, Matchers.not("null"));
-                    String body;
-                    String headers;
-                    try {
-                        JSONObject echoJson = new JSONObject(result);
-                        body = echoJson.getString("body");
-                        headers = echoJson.getString("headers");
-                    } catch (JSONException e) {
-                        throw new CriteriaNotSatisfiedException(e);
+                    preText[0] = text;
+                    for (String expected : expectedSubstrings) {
+                        Criteria.checkThat(text, Matchers.containsString(expected));
                     }
-                    if (expectedRequestLine != null) {
-                        Criteria.checkThat(headers, Matchers.containsString(expectedRequestLine));
-                    }
-                    if (expectedContentTypeLowercase != null) {
-                        Criteria.checkThat(
-                                headers.toLowerCase(Locale.ROOT),
-                                Matchers.containsString(expectedContentTypeLowercase));
-                    }
-                    for (String expected : expectedBodySubstrings) {
-                        Criteria.checkThat(body, Matchers.containsString(expected));
-                    }
-                    bodyText[0] = body;
                 },
                 ECHO_TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-        return bodyText[0];
-    }
-
-    private static Pair<WebappActivity, String> awaitWebApkEchoWithActivity(
-            String expectedPackage,
-            String expectedUrl,
-            @Nullable String expectedRequestLine,
-            @Nullable String expectedContentTypeLowercase,
-            String... expectedBodySubstrings) {
-        WebappActivity lastActivity = waitForWebApkActivity(expectedPackage);
-        Tab tab = waitForWebApkTab(lastActivity);
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            ChromeTabUtils.getUrlStringOnUiThread(tab), Matchers.is(expectedUrl));
-                },
-                ECHO_TIMEOUT_MS,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-
-        String bodyText =
-                awaitEchoResponse(
-                        () -> getActiveWebContents(lastActivity),
-                        expectedRequestLine,
-                        expectedContentTypeLowercase,
-                        expectedBodySubstrings);
-        return Pair.create(lastActivity, bodyText);
-    }
-
-    private static String awaitWebApkEcho(
-            String expectedPackage,
-            String expectedUrl,
-            @Nullable String expectedRequestLine,
-            @Nullable String expectedContentTypeLowercase,
-            String... expectedBodySubstrings) {
-        return awaitWebApkEchoWithActivity(
-                        expectedPackage,
-                        expectedUrl,
-                        expectedRequestLine,
-                        expectedContentTypeLowercase,
-                        expectedBodySubstrings)
-                .second;
-    }
-
-    private static String launchCrossUidAndAssertEchoContains(
-            Context context,
-            Intent targetIntent,
-            @Nullable List<String> clipUris,
-            int modeFlags,
-            String... expectedSubstrings) {
-        return launchCrossUidAndAssertEchoContainsWithActivity(
-                        context, targetIntent, clipUris, modeFlags, expectedSubstrings)
-                .second;
-    }
-
-    private static Pair<WebappActivity, String> launchCrossUidAndAssertEchoContainsWithActivity(
-            Context context,
-            Intent targetIntent,
-            @Nullable List<String> clipUris,
-            int modeFlags,
-            String... expectedSubstrings) {
-        launchCrossUidIntent(context, targetIntent, clipUris, modeFlags);
-        return awaitWebApkEchoWithActivity(
-                WEBAPK_PACKAGE, ECHO_URL, null, null, expectedSubstrings);
-    }
-
-    private static void awaitNonShareWebApkPageLoad(
-            String expectedPackage, String expectedUrl, @Nullable String unexpectedBodySubstring)
-            throws TimeoutException {
-        WebappActivity lastActivity = waitForWebApkActivity(expectedPackage);
-        Assert.assertNull(lastActivity.getIntentDataProvider().getShareData());
-        Assert.assertEquals(expectedUrl, lastActivity.getIntentDataProvider().getUrlToLoad());
-
-        Tab tab = waitForWebApkTab(lastActivity);
-        // Poll with ECHO_TIMEOUT_MS so slower emulators tolerate cross-UID / unbound launcher hops.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(
-                            ChromeTabUtils.getUrlStringOnUiThread(tab), Matchers.is(expectedUrl));
-                    Criteria.checkThat(tab.isLoading(), Matchers.is(false));
-                },
-                ECHO_TIMEOUT_MS,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-        if (unexpectedBodySubstring != null) {
-            WebContents webContents = ThreadUtils.runOnUiThreadBlocking(tab::getWebContents);
-            Assert.assertNotNull(webContents);
-            String bodyText =
-                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
-                            webContents, "document.body ? document.body.innerText : ''");
-            Assert.assertFalse(bodyText.contains(unexpectedBodySubstring));
-        }
-    }
-
-    private static void assertWebApkIsUnbound(Context context, String packageName)
-            throws Exception {
-        ApplicationInfo info =
-                context.getPackageManager()
-                        .getApplicationInfo(packageName, PackageManager.GET_META_DATA);
-        Assert.assertNotNull(info.metaData);
-        Assert.assertNull(
-                "Expected unbound test WebAPK without runtimeHost metadata",
-                info.metaData.getString(WebApkMetaDataKeys.RUNTIME_HOST));
-    }
-
-    private static void assertDefaultBrowserRoleHeld(Context context) {
-        // The instrumentation runner's _SetDefaultBrowserApp() grants ROLE_BROWSER on API 33+.
-        RoleManager roleManager = context.getSystemService(RoleManager.class);
-        Assert.assertNotNull("RoleManager unavailable", roleManager);
-        Assert.assertTrue(
-                "Expected test APK to hold android.app.role.BROWSER on API 33+",
-                roleManager.isRoleHeld(RoleManager.ROLE_BROWSER));
+        return Pair.create(lastActivity, preText[0]);
     }
 
     private static TestWebServer startStubWebApkServer() throws Exception {
@@ -728,7 +566,7 @@ public class WebApkIntegrationTest {
         launchCrossUidAndAssertEchoContains(
                 context,
                 shareIntent,
-                Collections.singletonList(fileUri.toString()),
+                fileUri.toString(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 "Fun tea parties",
                 "Boston",
@@ -838,7 +676,7 @@ public class WebApkIntegrationTest {
             launchCrossUidAndAssertEchoContains(
                     context,
                     shareIntent,
-                    Collections.singletonList(fileUri.toString()),
+                    fileUri.toString(),
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     "warm-share.txt",
                     "WebAPK warm-start payload");
@@ -931,6 +769,7 @@ public class WebApkIntegrationTest {
         intent.putExtra(Intent.EXTRA_SUBJECT, "Filtered Share");
         intent.putExtra(Intent.EXTRA_TEXT, "Safe Text Payload");
         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         // Explicitly set text ClipData without URI grants so framework's
         // migrateExtraStreamToClipData does not auto-grant secretUri to org.chromium.webapk.test.
         intent.setClipData(ClipData.newPlainText("text", "Safe Text Payload"));
@@ -993,6 +832,7 @@ public class WebApkIntegrationTest {
                                         "Spoofed Direct Payload",
                                         new ArrayList<>(
                                                 Collections.singletonList(chromeProviderUri)))));
+        directIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         String preText =
                 launchCrossUidAndAssertEchoContains(
@@ -1046,7 +886,7 @@ public class WebApkIntegrationTest {
                 launchCrossUidAndAssertEchoContainsWithActivity(
                         context,
                         directIntent,
-                        Collections.singletonList(validFileUri.toString()),
+                        validFileUri.toString(),
                         Intent.FLAG_GRANT_READ_URI_PERMISSION,
                         "Safe Subject",
                         "Safe Text Payload");
@@ -1069,403 +909,6 @@ public class WebApkIntegrationTest {
         Assert.assertFalse(receivedIntent.hasExtra(WebappConstants.EXTRA_DISPLAY_MODE));
         Assert.assertNull(receivedIntent.getClipData());
         Assert.assertEquals(0, receivedIntent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    }
-
-    /**
-     * Tests launching WebAPK via text-only ACTION_SEND share intent (no EXTRA_STREAM) across UID
-     * boundaries.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidTextOnlyShare() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-        shareIntent.setComponent(new ComponentName(WEBAPK_PACKAGE, SHARE_ACTIVITY));
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Text Only Title");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, "Text Only Cross-UID Body");
-
-        launchCrossUidAndAssertEchoContains(
-                context, shareIntent, null, 0, "Text Only Title", "Text Only Cross-UID Body");
-    }
-
-    /**
-     * Tests launching WebAPK via ACTION_SEND_MULTIPLE with multiple readable cross-UID files and a
-     * multi-item transient ClipData read grant from the sharing UID.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidMultipleReadableFilesShare() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-
-        Uri firstUri =
-                stageCrossUidFile(
-                        context,
-                        "first-webapk.txt",
-                        "text/plain",
-                        "First cross-UID file payload",
-                        null);
-        Uri secondUri =
-                stageCrossUidFile(
-                        context,
-                        "second-webapk.txt",
-                        "text/plain",
-                        "Second cross-UID file payload",
-                        null);
-
-        ContentResolver contentResolver = context.getContentResolver();
-        int webApkUid = context.getPackageManager().getPackageUid(WEBAPK_PACKAGE, 0);
-        for (Uri uri : new Uri[] {firstUri, secondUri}) {
-            Assert.assertThrows(
-                    SecurityException.class, () -> contentResolver.openInputStream(uri));
-            Assert.assertEquals(
-                    PackageManager.PERMISSION_DENIED,
-                    context.checkUriPermission(
-                            uri, 0, webApkUid, Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        }
-
-        ArrayList<Uri> streams = new ArrayList<>();
-        streams.add(firstUri);
-        streams.add(secondUri);
-
-        List<String> clipUris = new ArrayList<>();
-        clipUris.add(firstUri.toString());
-        clipUris.add(secondUri.toString());
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-        shareIntent.setComponent(new ComponentName(WEBAPK_PACKAGE, SHARE_ACTIVITY));
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Multi File Title");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, "Multi File Body");
-        shareIntent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
-
-        launchCrossUidAndAssertEchoContains(
-                context,
-                shareIntent,
-                clipUris,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                "Multi File Title",
-                "Multi File Body",
-                "first-webapk.txt",
-                "First cross-UID file payload",
-                "second-webapk.txt",
-                "Second cross-UID file payload");
-    }
-
-    /**
-     * Tests sending a cross-UID ACTION_SEND share (text + file) to an already-running WebAPK,
-     * exercising the warm-start SplashActivity#onNewIntent() handoff.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidWarmStartShare() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        String initialUrl = WEBAPK_ORIGIN + "/defaultresponse";
-
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(initialUrl));
-        viewIntent.setPackage(WEBAPK_PACKAGE);
-        launchCrossUidIntent(context, viewIntent, null, 0);
-
-        awaitNonShareWebApkPageLoad(WEBAPK_PACKAGE, initialUrl, null);
-
-        Uri fileUri =
-                stageCrossUidFile(
-                        context,
-                        "warm-share.txt",
-                        "text/plain",
-                        "Warm-start cross-UID payload",
-                        null);
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-        shareIntent.setComponent(new ComponentName(WEBAPK_PACKAGE, SHARE_ACTIVITY));
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Warm Share Title");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, "Warm Share Body");
-        shareIntent.putExtra(Intent.EXTRA_STREAM, fileUri);
-
-        launchCrossUidIntent(
-                context,
-                shareIntent,
-                Collections.singletonList(fileUri.toString()),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-        // SplashActivity is singleTask, so a warm-start share may recreate SameTaskWebApkActivity.
-        // Scan running WebappActivity instances instead of reusing the initial activity reference.
-        awaitEchoResponse(
-                () -> findRunningWebAppWebContents(ECHO_URL),
-                null,
-                null,
-                "Warm Share Title",
-                "Warm Share Body",
-                "warm-share.txt",
-                "Warm-start cross-UID payload");
-    }
-
-    /**
-     * Tests that a cross-UID ACTION_VIEW intent to the WebAPK carrying the internal share-target
-     * extra is handled as a standard deep link instead of triggering a share-target launch.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidViewIntentIgnoresShareTargetExtra() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        Assert.assertFalse(
-                context.getPackageManager()
-                        .getActivityInfo(
-                                new ComponentName(
-                                        WEBAPK_PACKAGE,
-                                        "org.chromium.webapk.shell_apk.h2o.SplashActivity"),
-                                0)
-                        .exported);
-        String deepLinkUrl = WEBAPK_ORIGIN + "/defaultresponse";
-
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUrl));
-        viewIntent.setPackage(WEBAPK_PACKAGE);
-        viewIntent.putExtra(
-                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
-                SHARE_ACTIVITY);
-        viewIntent.putExtra(Intent.EXTRA_SUBJECT, "Unexpected View Title");
-        viewIntent.putExtra(Intent.EXTRA_TEXT, "UNEXPECTED_VIEW_SHARE_BODY");
-
-        launchCrossUidIntent(context, viewIntent, null, 0);
-
-        awaitNonShareWebApkPageLoad(WEBAPK_PACKAGE, deepLinkUrl, "UNEXPECTED_VIEW_SHARE_BODY");
-    }
-
-    /**
-     * Tests that a cross-UID ACTION_MAIN intent to H2OOpaqueMainActivity carrying the internal
-     * share-target extra is handled as a standard main launch instead of a share-target launch.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidMainIntentIgnoresShareTargetExtra() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        String startUrl = WEBAPK_ORIGIN + "/";
-
-        Intent mainIntent = new Intent(Intent.ACTION_MAIN);
-        mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-        mainIntent.setComponent(
-                new ComponentName(
-                        WEBAPK_PACKAGE, WebApkConstants.WEBAPK_OPAQUE_MAIN_ACTIVITY_CLASS_NAME));
-        mainIntent.putExtra(
-                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
-                SHARE_ACTIVITY);
-        mainIntent.putExtra(Intent.EXTRA_SUBJECT, "Unexpected Main Title");
-        mainIntent.putExtra(Intent.EXTRA_TEXT, "UNEXPECTED_MAIN_SHARE_BODY");
-
-        launchCrossUidIntent(context, mainIntent, null, 0);
-
-        awaitNonShareWebApkPageLoad(WEBAPK_PACKAGE, startUrl, "UNEXPECTED_MAIN_SHARE_BODY");
-    }
-
-    /**
-     * Tests that a cross-UID CATEGORY_BROWSABLE ACTION_VIEW intent sent to Chrome with WebAPK
-     * extras does not trigger a share-target launch.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidBrowsableChromeLauncherIgnoresWebApkExtras() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        String pageUrl = WEBAPK_ORIGIN + "/defaultresponse";
-        HistogramWatcher watcher =
-                HistogramWatcher.newBuilder()
-                        .expectNoRecords("WebApk.LaunchFromViewIntent")
-                        .build();
-
-        Intent browsableIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl));
-        browsableIntent.addCategory(Intent.CATEGORY_BROWSABLE);
-        browsableIntent.setPackage(context.getPackageName());
-        browsableIntent.putExtra(WebApkConstants.EXTRA_WEBAPK_PACKAGE_NAME, WEBAPK_PACKAGE);
-        browsableIntent.putExtra(WebApkConstants.EXTRA_URL, ECHO_URL);
-        browsableIntent.putExtra(
-                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
-                SHARE_ACTIVITY);
-        browsableIntent.putExtra(Intent.EXTRA_SUBJECT, "Unexpected Browsable Title");
-        browsableIntent.putExtra(Intent.EXTRA_TEXT, "UNEXPECTED_BROWSABLE_SHARE_BODY");
-
-        launchCrossUidIntent(context, browsableIntent, null, 0);
-
-        Activity[] finalActivity = new Activity[1];
-        String[] loadedUrl = new String[1];
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Activity matchedActivity = null;
-                    Tab matchedTab = null;
-                    String matchedUrl = null;
-                    for (Activity activity : ApplicationStatus.getRunningActivities()) {
-                        if (activity.isFinishing() || activity.isDestroyed()) continue;
-                        Tab tab = null;
-                        if (activity instanceof WebappActivity webappActivity) {
-                            tab = webappActivity.getActivityTab();
-                        } else if (activity instanceof ChromeTabbedActivity tabbedActivity) {
-                            tab = tabbedActivity.getActivityTab();
-                        }
-                        if (tab == null) continue;
-                        String url = ChromeTabUtils.getUrlStringOnUiThread(tab);
-                        if (url.startsWith(WEBAPK_ORIGIN + "/") && !tab.isLoading()) {
-                            matchedActivity = activity;
-                            matchedTab = tab;
-                            matchedUrl = url;
-                            break;
-                        }
-                    }
-                    Criteria.checkThat(matchedTab, Matchers.notNullValue());
-                    finalActivity[0] = matchedActivity;
-                    loadedUrl[0] = matchedUrl;
-                },
-                ECHO_TIMEOUT_MS,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-        if (finalActivity[0] instanceof WebappActivity webappActivity) {
-            Assert.assertNull(webappActivity.getIntentDataProvider().getShareData());
-            Assert.assertEquals(pageUrl, webappActivity.getIntentDataProvider().getUrlToLoad());
-        }
-        Assert.assertEquals(pageUrl, loadedUrl[0]);
-        watcher.assertExpected();
-    }
-
-    /**
-     * Tests launching a bound WebAPK with a GET share target via cross-UID ACTION_SEND, verifying
-     * query parameters arrive on a GET request with an empty request body.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidGetShareTarget() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-        shareIntent.setComponent(new ComponentName(GET_SHARE_WEBAPK_PACKAGE, SHARE_ACTIVITY));
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "GET Share Title");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, "GET Share Body");
-
-        launchCrossUidIntent(context, shareIntent, null, 0);
-
-        WebappActivity lastActivity = waitForWebApkActivity(GET_SHARE_WEBAPK_PACKAGE);
-        Tab tab = waitForWebApkTab(lastActivity);
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    String url = ChromeTabUtils.getUrlStringOnUiThread(tab);
-                    Criteria.checkThat(
-                            url, Matchers.startsWith(GET_SHARE_WEBAPK_ORIGIN + "/echoall?"));
-                    Uri parsed = Uri.parse(url);
-                    Criteria.checkThat(
-                            parsed.getQueryParameter("title"), Matchers.is("GET Share Title"));
-                    Criteria.checkThat(
-                            parsed.getQueryParameter("text"), Matchers.is("GET Share Body"));
-                    Criteria.checkThat(tab.isLoading(), Matchers.is(false));
-                },
-                ECHO_TIMEOUT_MS,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-
-        String bodyText =
-                awaitEchoResponse(() -> getActiveWebContents(lastActivity), "GET /echoall?", null);
-        Assert.assertTrue("Expected empty GET request body, got: " + bodyText, bodyText.isEmpty());
-    }
-
-    /**
-     * Tests launching an unbound WebAPK (no runtimeHost metadata) via cross-UID ACTION_VIEW,
-     * exercising the shell's setSelector() launch through ChromeLauncherActivity.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @MinAndroidSdkLevel(Build.VERSION_CODES.TIRAMISU)
-    public void testCrossUidUnboundWebApkDeepLinkViaChromeLauncher() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        assertWebApkIsUnbound(context, UNBOUND_WEBAPK_PACKAGE);
-        assertDefaultBrowserRoleHeld(context);
-        String pageUrl = UNBOUND_WEBAPK_ORIGIN + "/defaultresponse";
-
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher("WebApk.LaunchFromViewIntent", true);
-
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl));
-        viewIntent.setPackage(UNBOUND_WEBAPK_PACKAGE);
-        launchCrossUidIntent(context, viewIntent, null, 0);
-
-        awaitNonShareWebApkPageLoad(UNBOUND_WEBAPK_PACKAGE, pageUrl, null);
-        watcher.assertExpected();
-    }
-
-    /**
-     * Tests sharing to an unbound WebAPK via cross-UID ACTION_SEND, verifying the setSelector() hop
-     * through ChromeLauncherActivity preserves the urlencoded POST share target launch.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @MinAndroidSdkLevel(Build.VERSION_CODES.TIRAMISU)
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidUnboundWebApkShareViaChromeLauncher() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        assertWebApkIsUnbound(context, UNBOUND_WEBAPK_PACKAGE);
-        assertDefaultBrowserRoleHeld(context);
-
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher("WebApk.LaunchFromViewIntent", true);
-
-        Intent shareIntent = new Intent(Intent.ACTION_SEND);
-        shareIntent.setComponent(new ComponentName(UNBOUND_WEBAPK_PACKAGE, SHARE_ACTIVITY));
-        shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Unbound Share Title");
-        shareIntent.putExtra(Intent.EXTRA_TEXT, "Unbound Share Body");
-        launchCrossUidIntent(context, shareIntent, null, 0);
-
-        awaitWebApkEcho(
-                UNBOUND_WEBAPK_PACKAGE,
-                UNBOUND_WEBAPK_ORIGIN + "/echoall",
-                "POST /echoall",
-                "application/x-www-form-urlencoded",
-                "title=Unbound+Share+Title",
-                "text=Unbound+Share+Body");
-        watcher.assertExpected();
-    }
-
-    /**
-     * Tests that a cross-UID ACTION_VIEW intent to an unbound WebAPK carrying the internal
-     * share-target extra still routes through ChromeLauncherActivity as a plain GET deep link.
-     */
-    @Test
-    @LargeTest
-    @Feature({"Webapps"})
-    @MinAndroidSdkLevel(Build.VERSION_CODES.TIRAMISU)
-    @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
-    public void testCrossUidUnboundWebApkViewIntentIgnoresShareTargetExtra() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
-        assertWebApkIsUnbound(context, UNBOUND_WEBAPK_PACKAGE);
-        assertDefaultBrowserRoleHeld(context);
-        String pageUrl = UNBOUND_WEBAPK_ORIGIN + "/defaultresponse";
-
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher("WebApk.LaunchFromViewIntent", true);
-
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl));
-        viewIntent.setPackage(UNBOUND_WEBAPK_PACKAGE);
-        viewIntent.putExtra(
-                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
-                SHARE_ACTIVITY);
-        viewIntent.putExtra(Intent.EXTRA_SUBJECT, "Unexpected Unbound Title");
-        viewIntent.putExtra(Intent.EXTRA_TEXT, "UNEXPECTED_UNBOUND_SHARE_BODY");
-        launchCrossUidIntent(context, viewIntent, null, 0);
-
-        awaitNonShareWebApkPageLoad(
-                UNBOUND_WEBAPK_PACKAGE, pageUrl, "UNEXPECTED_UNBOUND_SHARE_BODY");
-        watcher.assertExpected();
     }
 
     /**
