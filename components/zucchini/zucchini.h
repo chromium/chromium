@@ -66,6 +66,11 @@ enum Code {
 
 // Generates an ensemble patch from `old_image` to `new_image` using `options`,
 // writes it to `patch_writer` (must be non-null), and returns a `status::Code`.
+// Returns `status::kStatusInvalidOldImage` or `status::kStatusInvalidNewImage`
+// if the respective image exceeds `kOffsetBound`. Callers should validate
+// image sizes with `IsImageSizeValid()` before constructing
+// `EnsemblePatchWriter` from the images, since its constructor casts the sizes
+// to `uint32_t` and hashes both images.
 status::Code GenerateBuffer(ConstBufferView old_image,
                             ConstBufferView new_image,
                             const GenerateOptions& options,
@@ -87,8 +92,10 @@ status::Code GenerateBufferRaw(ConstBufferView old_image,
                                ConstBufferView new_image,
                                EnsemblePatchWriter* patch_writer);
 
-// Applies `patch_reader` to `old_image` to build `new_image`, which refers to
-// preallocated memory of sufficient size.
+// Applies `patch_reader` to `old_image` and writes `new_image`, which must
+// refer to preallocated memory of exactly `patch_reader.header().new_size`
+// bytes. Returns `status::kStatusSuccess` on success, or a `status::Code`
+// error if validation or patch application fails.
 status::Code ApplyBuffer(ConstBufferView old_image,
                          const EnsemblePatchReader& patch_reader,
                          MutableBufferView new_image);

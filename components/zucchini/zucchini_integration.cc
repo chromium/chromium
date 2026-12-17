@@ -16,6 +16,7 @@
 #include "base/logging.h"
 #include "build/build_config.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/mapped_file.h"
 #include "components/zucchini/patch_reader.h"
 #include "components/zucchini/patch_utils.h"
@@ -68,6 +69,15 @@ status::Code GenerateCommon(base::File old_file,
     LOG(ERROR) << "Error with file " << names.new_name.value() << ": "
                << mapped_new.error();
     return status::kStatusFileReadError;
+  }
+
+  // `GenerateBuffer()` also checks sizes, but the `EnsemblePatchWriter`
+  // constructor below casts them to `uint32_t` and hashes both files first.
+  if (!IsImageSizeValid(mapped_old.region().size(), "old_file")) {
+    return status::kStatusInvalidOldImage;
+  }
+  if (!IsImageSizeValid(mapped_new.region().size(), "new_file")) {
+    return status::kStatusInvalidNewImage;
   }
 
   EnsemblePatchWriter patch_writer(mapped_old.region(), mapped_new.region());

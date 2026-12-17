@@ -20,6 +20,7 @@
 #include "components/zucchini/image_index.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"
+#include "components/zucchini/patch_utils.h"
 #include "components/zucchini/zucchini.h"
 
 namespace zucchini {
@@ -204,6 +205,11 @@ bool ApplyElement(ExecutableType exe_type,
 status::Code ApplyBuffer(ConstBufferView old_image,
                          const EnsemblePatchReader& patch_reader,
                          MutableBufferView new_image) {
+  if (new_image.size() != patch_reader.header().new_size) {
+    LOG(ERROR) << "Invalid new_image: size " << new_image.size()
+               << " != expected " << patch_reader.header().new_size << ".";
+    return status::kStatusInvalidNewImage;
+  }
   if (!patch_reader.CheckOldFile(old_image)) {
     LOG(ERROR) << "Invalid old_image.";
     return status::kStatusInvalidOldImage;

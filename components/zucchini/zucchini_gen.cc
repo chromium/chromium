@@ -449,6 +449,12 @@ status::Code GenerateBuffer(ConstBufferView old_image,
                             ConstBufferView new_image,
                             const GenerateOptions& options,
                             EnsemblePatchWriter* patch_writer) {
+  if (!IsImageSizeValid(old_image.size(), "old_image")) {
+    return status::kStatusInvalidOldImage;
+  }
+  if (!IsImageSizeValid(new_image.size(), "new_image")) {
+    return status::kStatusInvalidNewImage;
+  }
   if (!options.imposed_matches.empty()) {
     if (options.start_scan_at) {
       LOG(WARNING) << "-start-scan-at option is meaningless under -imposed.";

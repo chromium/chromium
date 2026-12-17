@@ -4,6 +4,10 @@
 
 #include "components/zucchini/image_utils.h"
 
+#include <stdint.h>
+
+#include <limits>
+
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace zucchini {
@@ -28,6 +32,14 @@ TEST(ImageUtilsTest, ElementMatchToString) {
       "1000000000+1=0+1000000000",
       (ElementMatch{{{1000000000, 1}, kAnyType}, {{0, 1000000000}, kAnyType}})
           .ToString());
+}
+
+TEST(ImageUtilsTest, IsImageSizeValid) {
+  EXPECT_TRUE(IsImageSizeValid(0, "test"));
+  EXPECT_TRUE(IsImageSizeValid(kOffsetBound, "test"));
+  EXPECT_FALSE(IsImageSizeValid(uint64_t{kOffsetBound} + 1, "test"));
+  EXPECT_FALSE(IsImageSizeValid((uint64_t{1} << 32) + 1, "test"));
+  EXPECT_FALSE(IsImageSizeValid(std::numeric_limits<uint64_t>::max(), "test"));
 }
 
 }  // namespace zucchini

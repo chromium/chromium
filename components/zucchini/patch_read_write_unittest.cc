@@ -5,10 +5,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <limits>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"
@@ -797,6 +799,77 @@ TEST(EnsemblePatchTest, InvalidVersion) {
   };
 
   TestInvalidInitialize<EnsemblePatchReader>(&data);
+}
+
+TEST(EnsemblePatchTest, OversizedOldSize) {
+  auto make_patch = [](uint32_t old_size) {
+    PatchHeader header = {.magic = PatchHeader::kMagic,
+                          .major_version = kMajorVersion,
+                          .minor_version = kMinorVersion,
+                          .old_size = old_size,
+                          .new_size = 1};
+    EnsemblePatchWriter writer(header);
+    PatchElementWriter element(
+        {{{0, 1}, kExeTypeNoOp}, {{0, 1}, kExeTypeNoOp}});
+    EquivalenceSink equivalence_sink;
+    equivalence_sink.PutNext({0, 0, 1});
+    element.SetEquivalenceSink(std::move(equivalence_sink));
+    element.SetExtraDataSink({});
+    element.SetRawDeltaSink({});
+    element.SetReferenceDeltaSink({});
+    writer.AddElement(std::move(element));
+
+    ByteVector patch_bytes(writer.SerializedSize());
+    EXPECT_TRUE(
+        writer.SerializeInto(MutableBufferView(base::span(patch_bytes))));
+    return patch_bytes;
+  };
+
+  ByteVector max_valid_patch = make_patch(kOffsetBound);
+  EXPECT_TRUE(EnsemblePatchReader::Create(
+                  ConstBufferView(base::as_byte_span(max_valid_patch)))
+                  .has_value());
+
+  ByteVector off_by_one_patch = make_patch(kOffsetBound + 1);
+  TestInvalidInitialize<EnsemblePatchReader>(&off_by_one_patch);
+
+  ByteVector uint32_max_patch =
+      make_patch(std::numeric_limits<uint32_t>::max());
+  TestInvalidInitialize<EnsemblePatchReader>(&uint32_max_patch);
+}
+
+TEST(EnsemblePatchTest, OversizedNewSize) {
+  static constexpr uint32_t kOversizedSize = kOffsetBound + 1;
+  auto make_patch = [](uint32_t new_size, const ByteVector& extra_data) {
+    PatchHeader header = {.magic = PatchHeader::kMagic,
+                          .major_version = kMajorVersion,
+                          .minor_version = kMinorVersion,
+                          .old_size = kOffsetBound,
+                          .new_size = new_size};
+    EnsemblePatchWriter writer(header);
+    PatchElementWriter element(
+        {{{0, kOffsetBound}, kExeTypeNoOp}, {{0, new_size}, kExeTypeNoOp}});
+    EquivalenceSink equivalence_sink;
+    equivalence_sink.PutNext({0, 0, kOffsetBound});
+    element.SetEquivalenceSink(std::move(equivalence_sink));
+    element.SetExtraDataSink(ExtraDataSink(extra_data));
+    element.SetRawDeltaSink({});
+    element.SetReferenceDeltaSink({});
+    writer.AddElement(std::move(element));
+
+    ByteVector patch_bytes(writer.SerializedSize());
+    EXPECT_TRUE(
+        writer.SerializeInto(MutableBufferView(base::span(patch_bytes))));
+    return patch_bytes;
+  };
+
+  ByteVector max_valid_patch = make_patch(kOffsetBound, {});
+  EXPECT_TRUE(EnsemblePatchReader::Create(
+                  ConstBufferView(base::as_byte_span(max_valid_patch)))
+                  .has_value());
+
+  ByteVector off_by_one_patch = make_patch(kOversizedSize, {0x00});
+  TestInvalidInitialize<EnsemblePatchReader>(&off_by_one_patch);
 }
 
 }  // namespace zucchini

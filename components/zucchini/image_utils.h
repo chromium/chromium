@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/buffer_view.h"
@@ -24,6 +25,10 @@ using offset_t = uint32_t;
 inline constexpr offset_t kOffsetBound = static_cast<offset_t>(-1) / 2;
 // Use 0xFFFFFFF*E*, since 0xFFFFFFF*F* is a sentinel value for Dex references.
 inline constexpr offset_t kInvalidOffset = static_cast<offset_t>(-2);
+
+// Returns true if `size <= kOffsetBound`, or logs `label`, `size`, and
+// `kOffsetBound` and returns false.
+bool IsImageSizeValid(uint64_t size, std::string_view label);
 
 // key_t is used to identify an offset in a table.
 using key_t = uint32_t;

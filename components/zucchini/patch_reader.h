@@ -260,8 +260,9 @@ class PatchElementReader {
 class EnsemblePatchReader {
  public:
   // Returns a reader for the patch in `buffer`, or `std::nullopt` if the patch
-  // is malformed or unsupported. The reader refers to the bytes in `buffer`;
-  // those bytes must outlive the reader and stay unchanged.
+  // is malformed or unsupported, or if either header image size exceeds
+  // `kOffsetBound`. The reader refers to the bytes in `buffer`; those bytes
+  // must outlive the reader and stay unchanged.
   static std::optional<EnsemblePatchReader> Create(ConstBufferView buffer);
 
   EnsemblePatchReader();
@@ -272,9 +273,10 @@ class EnsemblePatchReader {
   // Reads the patch in `source` (must be non-null), which must contain exactly
   // one patch with no trailing bytes. Call at most once, on a
   // default-constructed reader. Returns false if the patch is malformed or
-  // unsupported; `source` may then be partly consumed and the reader must not
-  // be used. The reader refers to the bytes in `source`; those bytes must
-  // outlive the reader and stay unchanged.
+  // unsupported, or if either header image size exceeds `kOffsetBound`;
+  // `source` may then be partly consumed and the reader must not be used. The
+  // reader refers to the bytes in `source`; those bytes must outlive the reader
+  // and stay unchanged.
   bool Initialize(BufferSource* source);
 
   // Check old / new image file validity, comparing against expected size and

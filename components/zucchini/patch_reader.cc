@@ -399,6 +399,10 @@ bool EnsemblePatchReader::Initialize(BufferSource* source) {
                << kMajorVersion << ", Actual: " << header_.major_version << ".";
     return false;
   }
+  if (!IsImageSizeValid(header_.old_size, "header.old_size") ||
+      !IsImageSizeValid(header_.new_size, "header.new_size")) {
+    return false;
+  }
   // |header_| is assumed to be safe from this point forward.
 
   uint32_t element_count = 0;

@@ -4,15 +4,26 @@
 
 #include "components/zucchini/zucchini_gen.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <deque>
+#include <limits>
+#include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/numerics/safe_conversions.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/equivalence_map.h"
 #include "components/zucchini/image_index.h"
 #include "components/zucchini/image_utils.h"
+#include "components/zucchini/patch_utils.h"
+#include "components/zucchini/patch_writer.h"
 #include "components/zucchini/test_disassembler.h"
+#include "components/zucchini/test_utils.h"
+#include "components/zucchini/version_info.h"
+#include "components/zucchini/zucchini.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace zucchini {
@@ -176,5 +187,71 @@ TEST(ZucchiniGenTest, GenerateReferencesDelta) {
 }
 
 // TODO(huangs): Add more tests.
+
+class ZucchiniGenOversizedImageTest
+    : public ::testing::TestWithParam<uint64_t> {};
+
+TEST_P(ZucchiniGenOversizedImageTest, GenerateBufferRejectsOversizedImages) {
+  const uint64_t size = GetParam();
+  if (size > std::numeric_limits<size_t>::max()) {
+    GTEST_SKIP() << "Size exceeds addressable memory on this platform: "
+                 << size;
+  }
+  std::optional<ScopedVirtualBuffer> oversized =
+      ScopedVirtualBuffer::Create(base::checked_cast<size_t>(size));
+  if (!oversized) {
+    GTEST_SKIP() << "Failed to reserve virtual address space of size " << size;
+  }
+  ConstBufferView oversized_image = oversized->as_const_view();
+
+  static constexpr PatchHeader kDummyHeader = {.magic = PatchHeader::kMagic,
+                                               .major_version = kMajorVersion,
+                                               .minor_version = kMinorVersion};
+  EnsemblePatchWriter patch_writer(kDummyHeader);
+  const size_t baseline_serialized_size = patch_writer.SerializedSize();
+  const std::vector<uint8_t> small_bytes(16, 0);
+  ConstBufferView small_image(base::as_byte_span(small_bytes));
+
+  EXPECT_EQ(status::kStatusInvalidOldImage,
+            GenerateBuffer(oversized_image, small_image, GenerateOptions{},
+                           &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidOldImage,
+            GenerateBuffer(oversized_image, small_image, &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidOldImage,
+            GenerateBufferRaw(oversized_image, small_image, &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidOldImage,
+            GenerateBufferImposed(oversized_image, small_image, "0+1=0+1",
+                                  &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+
+  EXPECT_EQ(status::kStatusInvalidNewImage,
+            GenerateBuffer(small_image, oversized_image, GenerateOptions{},
+                           &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidNewImage,
+            GenerateBuffer(small_image, oversized_image, &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidNewImage,
+            GenerateBufferRaw(small_image, oversized_image, &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+  EXPECT_EQ(status::kStatusInvalidNewImage,
+            GenerateBufferImposed(small_image, oversized_image, "0+1=0+1",
+                                  &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+
+  // Old image is validated before new image.
+  EXPECT_EQ(status::kStatusInvalidOldImage,
+            GenerateBuffer(oversized_image, oversized_image, &patch_writer));
+  EXPECT_EQ(baseline_serialized_size, patch_writer.SerializedSize());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ZucchiniGenOversizedImageTest,
+                         ::testing::Values(uint64_t{kOffsetBound} + 1,
+                                           uint64_t{1} << 32,
+                                           (uint64_t{1} << 32) + 4096));
 
 }  // namespace zucchini

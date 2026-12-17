@@ -212,9 +212,9 @@ Name | Format | Description
 magic | uint32 = kMagic | Magic value.
 major_version | uint16 | Major version number indicating breaking changes.
 minor_version | uint16 | Minor version number indicating possibly breaking changes.
-old_size | uint32 | Size of old file in bytes.
+old_size | uint32 | Size of old file in bytes (must be at most `kOffsetBound`).
 old_crc | uint32 | CRC32 of old file.
-new_size | uint32 | Size of new file in bytes.
+new_size | uint32 | Size of new file in bytes (must be at most `kOffsetBound`).
 new_crc | uint32 | CRC32 of new file.
 
 **kMagic** == `'Z' | ('u' << 8) | ('c' << 16) | ('c' << 24)`

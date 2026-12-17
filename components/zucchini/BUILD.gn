@@ -316,6 +316,7 @@ test("zucchini_unittests") {
     "typed_value_unittest.cc",
     "zucchini_apply_unittest.cc",
     "zucchini_gen_unittest.cc",
+    "zucchini_integration_unittest.cc",
     "zucchini_tools_unittest.cc",
   ]
 

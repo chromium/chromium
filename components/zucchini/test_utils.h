@@ -57,6 +57,12 @@ class ScopedVirtualBuffer {
     return ConstBufferView(span_);
   }
 
+  // Returns a mutable view of the reserved range, or an empty view if
+  // moved-from. Accessing the underlying bytes crashes.
+  MutableBufferView as_mutable_view() LIFETIME_BOUND {
+    return MutableBufferView(span_);
+  }
+
  private:
   explicit ScopedVirtualBuffer(base::span<uint8_t> span);
 
