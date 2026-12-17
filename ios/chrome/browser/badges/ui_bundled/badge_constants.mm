@@ -53,6 +53,13 @@ NSString* const
     kBadgeButtonPermissionsMicrophoneAcceptedAccessibilityIdentifier =
         @"badgeButtonPermissionsMicrophoneAcceptedAXID";
 
+NSString* const kBadgeButtonPermissionsCameraBlockedAccessibilityIdentifier =
+    @"badgeButtonPermissionsCameraBlockedAXID";
+
+NSString* const
+    kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier =
+        @"badgeButtonPermissionsMicrophoneBlockedAXID";
+
 NSString* const kBadgeButtonReaderModeAccessibilityIdentifier =
     @"badgeButtonReaderModeAXID";
 

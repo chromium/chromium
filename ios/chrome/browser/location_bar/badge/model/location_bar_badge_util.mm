@@ -51,6 +51,8 @@ bool IsContextualPanelEntryPointBadgeType(LocationBarBadgeType badge_type) {
     case LocationBarBadgeType::kSaveAddressProfile:
     case LocationBarBadgeType::kPermissionsCamera:
     case LocationBarBadgeType::kPermissionsMicrophone:
+    case LocationBarBadgeType::kPermissionsCameraBlocked:
+    case LocationBarBadgeType::kPermissionsMicrophoneBlocked:
     case LocationBarBadgeType::kGeminiContextualCueChip:
     case LocationBarBadgeType::kGeminiServerContextualCueChip:
       return false;
@@ -69,6 +71,8 @@ bool IsBadgeFromFactory(LocationBarBadgeType badge_type) {
     case LocationBarBadgeType::kSaveAddressProfile:
     case LocationBarBadgeType::kPermissionsCamera:
     case LocationBarBadgeType::kPermissionsMicrophone:
+    case LocationBarBadgeType::kPermissionsCameraBlocked:
+    case LocationBarBadgeType::kPermissionsMicrophoneBlocked:
       return true;
     case LocationBarBadgeType::kNone:
     case LocationBarBadgeType::kContextualPanelEntryPointSample:

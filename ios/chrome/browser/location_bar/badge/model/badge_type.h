@@ -57,8 +57,12 @@ enum class LocationBarBadgeType {
   // TODO(crbug.com/517561797): Rename to `kGeminiContextualCueChip` once the
   // "Ask Gemini" chip is renamed.
   kGeminiServerContextualCueChip = 14,
+  // Badge type for the Permissions Infobar with blocked camera icon.
+  kPermissionsCameraBlocked = 15,
+  // Badge type for the Permissions Infobar with blocked microphone icon.
+  kPermissionsMicrophoneBlocked = 16,
 
-  kMaxValue = kGeminiServerContextualCueChip,
+  kMaxValue = kPermissionsMicrophoneBlocked,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSLocationBarBadgeType)
 

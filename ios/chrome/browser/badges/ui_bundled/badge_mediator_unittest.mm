@@ -10,6 +10,8 @@
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_button_factory.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_constants.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_consumer.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_item.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_type.h"
@@ -40,6 +42,8 @@
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state_user_data.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
+#import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 
@@ -376,3 +380,36 @@ INSTANTIATE_TEST_SUITE_P(/* No InstantiationName */,
                          BadgeMediatorTest,
                          testing::Values(TestParam::kNormal,
                                          TestParam::kOffTheRecord));
+
+using BadgeButtonFactoryBlockedPermissionsTest = PlatformTest;
+
+// Tests that `BadgeButtonFactory` creates blocked permission buttons with their
+// expected accessibility identifiers and `badge_type_util` classifies and maps
+// them to `kInfobarTypePermissions`.
+TEST_F(BadgeButtonFactoryBlockedPermissionsTest,
+       CreatesBlockedButtonsAndMapsTypes) {
+  BadgeButtonFactory* factory = [[BadgeButtonFactory alloc] init];
+  BadgeButton* camera_button =
+      [factory badgeButtonForBadgeType:kBadgeTypePermissionsCameraBlocked
+                          usingInfoBar:nullptr];
+  EXPECT_EQ(kBadgeTypePermissionsCameraBlocked, camera_button.badgeType);
+  EXPECT_NSEQ(kBadgeButtonPermissionsCameraBlockedAccessibilityIdentifier,
+              camera_button.accessibilityIdentifier);
+  EXPECT_TRUE(
+      IsBlockedPermissionsBadgeType(kBadgeTypePermissionsCameraBlocked));
+  EXPECT_EQ(InfobarType::kInfobarTypePermissions,
+            InfobarTypeForBadgeType(kBadgeTypePermissionsCameraBlocked));
+
+  BadgeButton* mic_button =
+      [factory badgeButtonForBadgeType:kBadgeTypePermissionsMicrophoneBlocked
+                          usingInfoBar:nullptr];
+  EXPECT_EQ(kBadgeTypePermissionsMicrophoneBlocked, mic_button.badgeType);
+  EXPECT_NSEQ(kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier,
+              mic_button.accessibilityIdentifier);
+  EXPECT_TRUE(
+      IsBlockedPermissionsBadgeType(kBadgeTypePermissionsMicrophoneBlocked));
+  EXPECT_EQ(InfobarType::kInfobarTypePermissions,
+            InfobarTypeForBadgeType(kBadgeTypePermissionsMicrophoneBlocked));
+  EXPECT_FALSE(IsBlockedPermissionsBadgeType(kBadgeTypePermissionsCamera));
+  EXPECT_FALSE(IsBlockedPermissionsBadgeType(kBadgeTypePermissionsMicrophone));
+}

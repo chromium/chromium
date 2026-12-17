@@ -19,4 +19,8 @@ InfobarType InfobarTypeForBadgeType(BadgeType badge_type);
 // Returns whether `infobar_type` supports a badge.
 bool IsBadgeSupportedForInfobarType(InfobarType infobar_type);
 
+// Returns true if `badge_type` represents a blocked camera or microphone
+// permission badge.
+bool IsBlockedPermissionsBadgeType(BadgeType badge_type);
+
 #endif  // IOS_CHROME_BROWSER_BADGES_UI_BUNDLED_BADGE_TYPE_UTIL_H_

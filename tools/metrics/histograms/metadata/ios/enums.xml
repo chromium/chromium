@@ -1524,6 +1524,8 @@ chromium-metrics-reviews@google.com.
 
   <int value="13" label="GeminiContextualCueChip"/>
   <int value="14" label="GeminiServerContextualCueChip"/>
+  <int value="15" label="PermissionsCameraBlocked"/>
+  <int value="16" label="PermissionsMicrophoneBlocked"/>
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/location_bar/badge/model/badge_type.h:LocationBarBadgeType) -->

@@ -100,6 +100,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
       return LocationBarBadgeType::kPermissionsCamera;
     case BadgeType::kBadgeTypePermissionsMicrophone:
       return LocationBarBadgeType::kPermissionsMicrophone;
+    case BadgeType::kBadgeTypePermissionsCameraBlocked:
+      return LocationBarBadgeType::kPermissionsCameraBlocked;
+    case BadgeType::kBadgeTypePermissionsMicrophoneBlocked:
+      return LocationBarBadgeType::kPermissionsMicrophoneBlocked;
     case BadgeType::kBadgeTypeSaveAddressProfile:
       return LocationBarBadgeType::kSaveAddressProfile;
     case BadgeType::kBadgeTypeOverflow:

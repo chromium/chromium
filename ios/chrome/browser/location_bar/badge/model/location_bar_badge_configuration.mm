@@ -47,6 +47,8 @@
     case LocationBarBadgeType::kSaveAddressProfile:
     case LocationBarBadgeType::kPermissionsCamera:
     case LocationBarBadgeType::kPermissionsMicrophone:
+    case LocationBarBadgeType::kPermissionsCameraBlocked:
+    case LocationBarBadgeType::kPermissionsMicrophoneBlocked:
       return YES;
     default:
       return NO;

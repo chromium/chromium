@@ -65,6 +65,8 @@ TEST_F(LocationBarBadgeUtilTest,
            LocationBarBadgeType::kPasswordSave,
            LocationBarBadgeType::kPermissionsCamera,
            LocationBarBadgeType::kPermissionsMicrophone,
+           LocationBarBadgeType::kPermissionsCameraBlocked,
+           LocationBarBadgeType::kPermissionsMicrophoneBlocked,
            LocationBarBadgeType::kIncognito,
            LocationBarBadgeType::kOverflow,
        }) {

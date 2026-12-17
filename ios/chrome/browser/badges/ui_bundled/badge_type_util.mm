@@ -45,8 +45,9 @@ InfobarType InfobarTypeForBadgeType(BadgeType badge_type) {
     case kBadgeTypeTranslate:
       return InfobarType::kInfobarTypeTranslate;
     case kBadgeTypePermissionsCamera:
-      // Falls through.
     case kBadgeTypePermissionsMicrophone:
+    case kBadgeTypePermissionsCameraBlocked:
+    case kBadgeTypePermissionsMicrophoneBlocked:
       return InfobarType::kInfobarTypePermissions;
     case kBadgeTypeReaderMode:
       return InfobarType::kInfobarTypeReaderMode;
@@ -78,4 +79,9 @@ bool IsBadgeSupportedForInfobarType(InfobarType infobar_type) {
     case InfobarType::kInfobarTypeContextualCue:
       return BadgeTypeForInfobarType(infobar_type) != kBadgeTypeNone;
   }
+}
+
+bool IsBlockedPermissionsBadgeType(BadgeType badge_type) {
+  return badge_type == kBadgeTypePermissionsCameraBlocked ||
+         badge_type == kBadgeTypePermissionsMicrophoneBlocked;
 }

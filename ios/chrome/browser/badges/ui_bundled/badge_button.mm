@@ -121,6 +121,10 @@ const CGFloat kButtonCircularCornerRadiusDivisor = 2.0;
       return accepted
                  ? kBadgeButtonPermissionsMicrophoneAcceptedAccessibilityIdentifier
                  : kBadgeButtonPermissionsMicrophoneAccessibilityIdentifier;
+    case kBadgeTypePermissionsCameraBlocked:
+      return kBadgeButtonPermissionsCameraBlockedAccessibilityIdentifier;
+    case kBadgeTypePermissionsMicrophoneBlocked:
+      return kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier;
     case kBadgeTypeReaderMode:
       return kBadgeButtonReaderModeAccessibilityIdentifier;
   }

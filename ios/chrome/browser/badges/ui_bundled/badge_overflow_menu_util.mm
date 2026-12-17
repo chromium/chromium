@@ -72,6 +72,17 @@ UIAction* GetOverflowMenuElementForBadgeType(
       image = SymbolTemplateWithPointSize(SymbolMicrophone,
                                           kInfobarSymbolPointSize);
       break;
+    case kBadgeTypePermissionsCameraBlocked:
+    case kBadgeTypePermissionsMicrophoneBlocked: {
+      action_identifier = kBadgeButtonPermissionsActionIdentifier;
+      title = l10n_util::GetNSString(
+          IDS_IOS_PERMISSIONS_INFOBAR_OVERFLOW_POPUP_TITLE);
+      const Symbol symbol = badge_type == kBadgeTypePermissionsCameraBlocked
+                                ? SymbolCameraSlash
+                                : SymbolMicrophoneSlash;
+      image = SymbolTemplateWithPointSize(symbol, kInfobarSymbolPointSize);
+      break;
+    }
     case kBadgeTypeReaderMode:
       NOTREACHED() << "Reader Mode badge should not be in overflow menu";
     case kBadgeTypeIncognito:

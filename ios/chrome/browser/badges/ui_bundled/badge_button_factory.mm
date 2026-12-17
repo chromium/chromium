@@ -47,9 +47,29 @@ const CGFloat kInfobarSymbolPointSizeModifier = 4;
     case kBadgeTypeOverflow:
       return [self overflowBadgeButton];
     case kBadgeTypePermissionsCamera:
-      return [self permissionsCameraBadgeButton];
+      return
+          [self permissionsBadgeButtonForType:kBadgeTypePermissionsCamera
+                                       symbol:SymbolCameraFill
+                      accessibilityIdentifier:
+                          kBadgeButtonPermissionsCameraAccessibilityIdentifier];
     case kBadgeTypePermissionsMicrophone:
-      return [self permissionsMicrophoneBadgeButton];
+      return [self
+          permissionsBadgeButtonForType:kBadgeTypePermissionsMicrophone
+                                 symbol:SymbolMicrophoneFill
+                accessibilityIdentifier:
+                    kBadgeButtonPermissionsMicrophoneAccessibilityIdentifier];
+    case kBadgeTypePermissionsCameraBlocked:
+      return [self
+          permissionsBadgeButtonForType:kBadgeTypePermissionsCameraBlocked
+                                 symbol:SymbolCameraSlash
+                accessibilityIdentifier:
+                    kBadgeButtonPermissionsCameraBlockedAccessibilityIdentifier];
+    case kBadgeTypePermissionsMicrophoneBlocked:
+      return [self
+          permissionsBadgeButtonForType:kBadgeTypePermissionsMicrophoneBlocked
+                                 symbol:SymbolMicrophoneSlash
+                accessibilityIdentifier:
+                    kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier];
     case kBadgeTypeReaderMode:
       return [self readerModeBadgeButton];
     case kBadgeTypeNone:
@@ -145,32 +165,19 @@ const CGFloat kInfobarSymbolPointSizeModifier = 4;
   return button;
 }
 
-- (BadgeButton*)permissionsCameraBadgeButton {
-  BadgeButton* button = [self
-      createButtonForType:kBadgeTypePermissionsCamera
-                    image:SymbolTemplateWithPointSize(
-                              SymbolCameraFill, [self infoBarSymbolPointSize])];
-  [button addTarget:self.delegate
-                action:@selector(permissionsBadgeButtonTapped:)
-      forControlEvents:UIControlEventTouchUpInside];
-  button.accessibilityIdentifier =
-      kBadgeButtonPermissionsCameraAccessibilityIdentifier;
-  button.accessibilityLabel =
-      l10n_util::GetNSString(IDS_IOS_INFOBAR_BADGES_PERMISSIONS_HINT);
-  return button;
-}
-
-- (BadgeButton*)permissionsMicrophoneBadgeButton {
+// Creates a tappable permissions badge button rendered with `symbol`.
+- (BadgeButton*)permissionsBadgeButtonForType:(BadgeType)badgeType
+                                       symbol:(Symbol)symbol
+                      accessibilityIdentifier:
+                          (NSString*)accessibilityIdentifier {
   BadgeButton* button =
-      [self createButtonForType:kBadgeTypePermissionsMicrophone
+      [self createButtonForType:badgeType
                           image:SymbolTemplateWithPointSize(
-                                    SymbolMicrophoneFill,
-                                    [self infoBarSymbolPointSize])];
+                                    symbol, [self infoBarSymbolPointSize])];
   [button addTarget:self.delegate
                 action:@selector(permissionsBadgeButtonTapped:)
       forControlEvents:UIControlEventTouchUpInside];
-  button.accessibilityIdentifier =
-      kBadgeButtonPermissionsMicrophoneAccessibilityIdentifier;
+  button.accessibilityIdentifier = accessibilityIdentifier;
   button.accessibilityLabel =
       l10n_util::GetNSString(IDS_IOS_INFOBAR_BADGES_PERMISSIONS_HINT);
   return button;
