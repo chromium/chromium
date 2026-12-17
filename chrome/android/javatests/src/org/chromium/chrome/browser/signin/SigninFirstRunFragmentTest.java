@@ -627,6 +627,25 @@ public class SigninFirstRunFragmentTest {
     @Test
     @MediumTest
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    public void testFragmentWhenChoosingAnotherAccountViaExpandIcon() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mSigninTestRule.addAccount(TestAccounts.TEST_ACCOUNT_NO_NAME);
+        launchActivityWithFragment();
+        checkFragmentWithSelectedAccount(TestAccounts.ACCOUNT1);
+
+        // The expand icon has no click listener of its own. Click the icon to check that the
+        // click reaches the selected account row, which opens the account picker.
+        onScrollToView(withId(R.id.signin_fre_selected_account_expand_icon)).perform(click());
+        onView(SigninMatchers.withFormattedEmailText(TestAccounts.TEST_ACCOUNT_NO_NAME.getEmail()))
+                .inRoot(isDialog())
+                .perform(click());
+
+        checkFragmentWithSelectedAccount(TestAccounts.TEST_ACCOUNT_NO_NAME);
+    }
+
+    @Test
+    @MediumTest
+    @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
     public void testFragmentWithDefaultAccountWhenPolicyAvailableOnDevice() {
         when(mPolicyLoadListenerMock.get()).thenReturn(true);
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
