@@ -22,6 +22,7 @@
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
@@ -505,8 +506,28 @@ INSTANTIATE_TEST_SUITE_P(
           {base::NumberToString(static_cast<int>(info.param)), "x"});
     });
 
+// TODO(crbug.com/598256445): Screenshot capture times out on Windows ASan.
+#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
+#define MAYBE_RedactsCrossOriginIframe DISABLED_RedactsCrossOriginIframe
+#define MAYBE_RedactsLowOpacityCrossOriginIframe \
+  DISABLED_RedactsLowOpacityCrossOriginIframe
+#define MAYBE_RedactsSandboxedOpaqueIframe DISABLED_RedactsSandboxedOpaqueIframe
+#define MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe \
+  DISABLED_RedactsNestedCrossOriginIframeInsideSameOriginIframe
+#define MAYBE_RedactsSameSiteCrossOriginIframe \
+  DISABLED_RedactsSameSiteCrossOriginIframe
+#else
+#define MAYBE_RedactsCrossOriginIframe RedactsCrossOriginIframe
+#define MAYBE_RedactsLowOpacityCrossOriginIframe \
+  RedactsLowOpacityCrossOriginIframe
+#define MAYBE_RedactsSandboxedOpaqueIframe RedactsSandboxedOpaqueIframe
+#define MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe \
+  RedactsNestedCrossOriginIframeInsideSameOriginIframe
+#define MAYBE_RedactsSameSiteCrossOriginIframe RedactsSameSiteCrossOriginIframe
+#endif
+
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       RedactsCrossOriginIframe) {
+                       MAYBE_RedactsCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(NavigateAndWaitForFrames("/cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
   ASSERT_FALSE(bitmap.isNull());
@@ -517,7 +538,7 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
 // Regression test for b/592436054: low-opacity cross-origin iframes must still
 // be redacted in screenshots.
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       RedactsLowOpacityCrossOriginIframe) {
+                       MAYBE_RedactsLowOpacityCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/low_opacity_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
@@ -536,7 +557,7 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       RedactsSandboxedOpaqueIframe) {
+                       MAYBE_RedactsSandboxedOpaqueIframe) {
   ASSERT_NO_FATAL_FAILURE(NavigateAndWaitForFrames("/sandboxed_opaque_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
   ASSERT_FALSE(bitmap.isNull());
@@ -544,8 +565,9 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
   ExpectTargetAndBackground(bitmap, SK_ColorBLACK);
 }
 
-IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       RedactsNestedCrossOriginIframeInsideSameOriginIframe) {
+IN_PROC_BROWSER_TEST_P(
+    ActorGetScreenshotToolRedactionBrowserTest,
+    MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/nested_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
@@ -563,7 +585,7 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       RedactsSameSiteCrossOriginIframe) {
+                       MAYBE_RedactsSameSiteCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/same_site_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
