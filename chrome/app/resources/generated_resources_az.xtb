@@ -1050,7 +1050,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2142826581348795579">Tab qrupu fokusdan çıxarıldı</translation>
 <translation id="2143765403545170146">Tam Ekranda Alətlər Panelini Hər Zaman Göstərin</translation>
 <translation id="2144536955299248197">Sertifikat Oxuducu: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini təzələnir...</translation>
 <translation id="2145688286532368277">Bu sayt üçün JavaScript optimallaşdırılması deaktivdir.</translation>
 <translation id="2146263598007866206">Saytlar vaxtınıza qənaət etmək üçün əlaqəli faylları birlikdə avtomatik olaraq endirə bilər</translation>
 <translation id="2147402320887035428">Bu fayl zərərli proqram ola bilər.<ph name="LINE_BREAK" />Google güvənli baxış bu faylın təhlükəli olub-olmadığını yoxlayır – skan, adətən, bir neçə saniyə çəkir.</translation>
@@ -1611,7 +1610,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2751320815618312249">Daha + <ph name="NUM" /> tab</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> təhlükəsizlik açarınızın ID nömrəsini öyrənmək istəyir. Sayt dəqiqliklə hansı təhlükəsizlik açarını istifadə etdiyinizi biləcək.</translation>
 <translation id="2755367719610958252">Əlçatımlılıq funksiyalarını idarə edin</translation>
-<translation id="2755485474385016903">Edilən dəyişikliklər qrupdakı hər kəs tərəfindən görülür</translation>
 <translation id="2756754491396884324">Bloklamaq və qrupdan çıxmaq istəyirsiniz?</translation>
 <translation id="2756936198272359372">JavaScript istifadəsinə icazə verilməyib</translation>
 <translation id="2757292392033317957">Sağ tərəfdəki saytı səssiz rejimdən çıxarın</translation>
@@ -2868,6 +2866,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Səhifədən Çıxın}other{Səhifələrdən Çıxın}}</translation>
 <translation id="4042941173059740150"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ilə <ph name="SITE_ETLD_PLUS_ONE" /> saytına davam edin</translation>
 <translation id="404493185430269859">Defolt axtarış sistemi</translation>
+<translation id="4045441967987592849">Yenidən açın</translation>
 <translation id="4046013316139505482">Bu artırmaların bu saytdakı məlumatları görməsinə və dəyişməsinə ehtiyac yoxdur.</translation>
 <translation id="4046123991198612571">Növbəti trek</translation>
 <translation id="4046655456159965535">Göstərilən data silinsin?</translation>
@@ -3495,6 +3494,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4745500401920035244">Administrator bəzi köhnə profilləri deaktiv edən sistem dəyişikliyi edib. Bu profilə daxil ola bilməsəniz də, onu silə bilərsiniz</translation>
 <translation id="4746757725581505837">Bu cihazda yadda saxlanılan <ph name="BRAND" /> datanızı silmək üzrəsiniz</translation>
 <translation id="4748783296226936791">Saytlar, adətən, geniş yayılmayan klaviaturalar, oyun kontrollerləri və digər cihazlardan istifadə edən xüsusiyyətlər üçün HID cihazlarına qoşulur</translation>
+<translation id="4750394297954878236">Təkliflər</translation>
 <translation id="475088594373173692">İlk istifadəçi</translation>
 <translation id="4751925628341802838">Digər cihazlarınızdakı tarixçəyə daxil olmaq üçün hesabınıza daxil olun, habelə tarixçənizi və tablarınızı <ph name="EMAIL" /> ilə sinxronlaşdırın. Bütün cihazlarınızda artırmaları və daha çoxunu əldə edəcəksiniz. Ayarlarda sinxronlaşdırmanı istənilən vaxt dayandıra bilərsiniz. Google tarixçənizə əsasən Axtarış və digər xidmətləri fərdiləşdirə bilər.</translation>
 <translation id="4754590344707355551">Brauzeri artırmalarla təkmilləşdirin</translation>
@@ -3779,6 +3779,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5052499409147950210">Sayta düzəliş edin</translation>
 <translation id="5053233576223592551">İstifadəçi adı əlavə edin</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Bunu indi dəyişməlisiniz}other{Bunları indi dəyişməlisiniz}}</translation>
+<translation id="5055015094595227120">Dəqiq məkan</translation>
 <translation id="5057110919553308744">Artırmaya kliklədiyiniz vaxt</translation>
 <translation id="5057480703570202545">Endirmə tarixçəsi</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> kimliyinizi doğrulamaq istəyir</translation>
@@ -4987,7 +4988,6 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="6430202563517028640">Oxu siyahısına keçid əlavə edin</translation>
 <translation id="6430814529589430811">Base64-kodlaşdırılmış ASCII, tək sertifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> bu kompüterin bütün istifadəçiləri üçün avtomatik güncəlləşmələri quraşdıracaq.</translation>
-<translation id="6431556523611594411">Açıq tabları paylaşın</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> cihazındakı tabları əldə etmək üçün daxil olun və tarixçəni sinxronlaşdırın. Bütün cihazlarınızda oxu siyahısını və daha çoxunu əldə edəcəksiniz. Ayarlarda sinxronlaşdırmanı istənilən vaxt dayandıra bilərsiniz. Google tarixçənizə əsasən Axtarış və digər xidmətləri fərdiləşdirə bilər.</translation>
 <translation id="6434309073475700221">Ləğv edin</translation>
 <translation id="6434755719322447931">Xaotik</translation>
@@ -6318,6 +6318,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="784652447248278262">Cari pəncərə</translation>
 <translation id="7848244988854036372">Hamısını (<ph name="URL_COUNT" />) yeni tab qrupunda açın</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> üçün <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">Avtonaviqasiya</translation>
 <translation id="7849264908733290972">Şəkli yeni tabda açın</translation>
 <translation id="784934925303690534">Vaxt aralığı</translation>
 <translation id="7851303446278533774">Yaradın, planlaşdırın, icmallaşdırın</translation>

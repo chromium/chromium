@@ -1051,7 +1051,6 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2142826581348795579">Fokus auf Tabgruppe aufgehoben</translation>
 <translation id="2143765403545170146">Symbolleiste im Vollbildmodus immer einblenden</translation>
 <translation id="2144536955299248197">Zertifikats-Viewer: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini wird aktualisiert…</translation>
 <translation id="2145688286532368277">Die JavaScript-Optimierung ist für diese Website deaktiviert.</translation>
 <translation id="2146263598007866206">Websites laden zusammengehörende Dateien möglicherweise automatisch gemeinsam herunter, damit du Zeit sparst</translation>
 <translation id="2147402320887035428">Diese Datei könnte Malware enthalten.<ph name="LINE_BREAK" />Google Safe Browsing prüft, ob diese Datei unsicher ist. Dies dauert in der Regel einige Sekunden.</translation>
@@ -1609,7 +1608,6 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2751320815618312249">+ <ph name="NUM" /> weitere</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> möchte die ID‑Nummer deines Sicherheitsschlüssels wissen. Die Website weiß dann genau, welchen Sicherheitsschlüssel du verwendest.</translation>
 <translation id="2755367719610958252">Bedienungshilfen verwalten</translation>
-<translation id="2755485474385016903">Änderungen sind für alle Gruppenmitglieder sichtbar</translation>
 <translation id="2756754491396884324">Blockieren und Gruppe verlassen?</translation>
 <translation id="2756936198272359372">Dürfen JavaScript nicht verwenden</translation>
 <translation id="2757292392033317957">Stummschaltung für rechte Website aufheben</translation>
@@ -2865,6 +2863,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Seite verlassen}other{Seiten verlassen}}</translation>
 <translation id="4042941173059740150">Weiter zu <ph name="SITE_ETLD_PLUS_ONE" /> mit <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Standardsuchmaschine</translation>
+<translation id="4045441967987592849">Noch einmal öffnen</translation>
 <translation id="4046013316139505482">Diese Erweiterungen funktionieren, ohne Daten dieser Website abzurufen oder zu verändern.</translation>
 <translation id="4046123991198612571">Nächster Titel</translation>
 <translation id="4046655456159965535">Angezeigte Daten löschen?</translation>
@@ -3496,6 +3495,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4745500401920035244">Dein Administrator hat eine systemweite Änderung vorgenommen, durch die einige alte Profile deaktiviert wurden. Du kannst nicht mehr auf dieses Profil zugreifen, es aber noch entfernen.</translation>
 <translation id="4746757725581505837">Du bist dabei, deine auf diesem Gerät gespeicherten <ph name="BRAND" />-Daten zu löschen</translation>
 <translation id="4748783296226936791">Websites verbinden sich normalerweise für solche Funktionen mit HID-Geräten, für die ungewöhnliche Tastaturen, Gamecontroller und andere Geräte verwendet werden</translation>
+<translation id="4750394297954878236">Vorschläge</translation>
 <translation id="475088594373173692">Erster Nutzer</translation>
 <translation id="4751925628341802838">Wenn du deinen Verlauf von deinen anderen Geräten abrufen möchtest, melde dich an und synchronisiere deinen Verlauf und deine Tabs mit <ph name="EMAIL" />. Du kannst dann auch auf allen deinen Geräten auf deine Erweiterungen und weitere Daten zugreifen. Du kannst die Synchronisierung jederzeit in den Einstellungen beenden. Google kann die Google Suche und andere Dienste auf der Grundlage deines Verlaufs personalisieren.</translation>
 <translation id="4754590344707355551">Browser mit Erweiterungen optimieren</translation>
@@ -3782,6 +3782,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5052499409147950210">Website bearbeiten</translation>
 <translation id="5053233576223592551">Nutzername hinzufügen</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Wir empfehlen, es jetzt zu ändern}other{Wir empfehlen, sie jetzt zu ändern}}</translation>
+<translation id="5055015094595227120">Genauer Standort</translation>
 <translation id="5057110919553308744">Wenn die Erweiterung angeklickt wird</translation>
 <translation id="5057480703570202545">Downloadverlauf</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> möchte deine Identität überprüfen</translation>
@@ -4989,7 +4990,6 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="6430202563517028640">Link zur Leseliste hinzufügen</translation>
 <translation id="6430814529589430811">Base64-codierter ASCII-Code, Einzelzertifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> richtet automatische Updates für alle Nutzer dieses Computers ein.</translation>
-<translation id="6431556523611594411">Geöffnete Tabs teilen</translation>
 <translation id="6431970976661940755">Wenn du deine Tabs von <ph name="DEVICE" /> abrufen möchtest, melde dich an und synchronisiere deinen Verlauf. Du kannst dann auch auf allen deinen Geräten auf deine Leseliste und weitere Daten zugreifen. Du kannst die Synchronisierung jederzeit in den Einstellungen beenden. Google kann die Google Suche und andere Dienste auf der Grundlage deines Verlaufs personalisieren.</translation>
 <translation id="6434309073475700221">Verwerfen</translation>
 <translation id="6434755719322447931">Chaotisch</translation>
@@ -6321,6 +6321,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="784652447248278262">Aktuelles Fenster</translation>
 <translation id="7848244988854036372">Alle (<ph name="URL_COUNT" />) in neuer Tabgruppe öffnen</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> für <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automatisches Browsen</translation>
 <translation id="7849264908733290972">B&amp;ild in neuem Tab öffnen</translation>
 <translation id="784934925303690534">Zeitraum</translation>
 <translation id="7851303446278533774">Erstellen, planen, zusammenfassen</translation>
@@ -6416,6 +6417,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7955672267519272700">„<ph name="TAB_TITLE" />“ schließen</translation>
 <translation id="7956918070009672177">Auf deinem Gerät sind keine Stimmen für <ph name="LANGUAGE" /> vorhanden. Stell eine Internetverbindung her und versuch es noch einmal.</translation>
 <translation id="7957074856830851026">Geräteinformationen wie Seriennummer oder Asset-ID abrufen</translation>
+<translation id="7957681074232350541">Tastenkombinationen bearbeiten</translation>
 <translation id="7958157896921135832">Schrift vergrößern</translation>
 <translation id="7961015016161918242">Nie</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 Passwort}other{{COUNT} Passwörter}}</translation>

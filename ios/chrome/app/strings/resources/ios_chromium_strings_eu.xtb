@@ -93,6 +93,7 @@ Laster-marka batzuk ezabatu arte, ezingo da beste laster-markarik gorde kontuan.
 <translation id="2640367368802736659">Chromium-erako aholkua: bilatu ikusten duzuna Google Lens-ekin</translation>
 <translation id="2650312721222849884">Chromium erabiltzen duzun gailu guztietan zure fitxak eskura izateko, aktibatu sinkronizazioa</translation>
 <translation id="2684230048001240293">Ezarri Chromium arakatzaile lehenetsi gisa fitxak, pasahitzak eta ordainketa-informazioa gailu guztietan sinkronizatzeko</translation>
+<translation id="2718579559592158649">Egin gauzak Chromium-en arakatze automatikoarekin</translation>
 <translation id="2730884209570016437">Chromium-ek ezin du erabili kamera, beste aplikazio bat ari delako hura erabiltzen</translation>
 <translation id="2798503587425057129">Chromium-en Irakurketa-zerrenda irekitzen du.</translation>
 <translation id="28276745681323897"><ph name="BEGIN_LINK" />Chromium-eko zein datu gordetzen diren<ph name="END_LINK" /> kudea dezakezu Google Kontua atalean.
@@ -121,6 +122,7 @@ Chromium-en erabilera hobetzeko datuak erabiltzen dituzten ezarpen gehiago ikust
 Kontua aldatu aurretik, itxaron minutu batzuk. Kontua orain aldatzen baduzu, datuak ezabatu egingo dira.</translation>
 <translation id="3440830787838130530">Partekatu pasahitz baten kopia zure familia-taldearekin modu erraz eta seguruan Google-ren Pasahitz-kudeatzailea zerbitzuaren bitartez</translation>
 <translation id="3445351634096573377">Ireki mezu eta dokumentuetako estekak zuzenean Chromium-en.</translation>
+<translation id="3452692166512968448">Chromium-eko Gemini-k arakatze automatikoa erabiltzen du fitxetan lan egiteko eta ematen dizkiozun zereginak osatzeko. <ph name="BEGIN_LINK" />Lortu informazio gehiago<ph name="END_LINK" /></translation>
 <translation id="3472200483164753384">Ez da bateragarria Chromium Canary-rekin</translation>
 <translation id="347967311580159871">Chromium-en erabilera hobetzeko datuak erabiltzen dituzten ezarpen gehiago ikusteko, joan <ph name="BEGIN_LINK" />Google-ren zerbitzuak<ph name="END_LINK" /> atalera.</translation>
 <translation id="3512168799938877162">Ez da partekatu pasahitza. Egiaztatu Internetera konektatuta zaudela eta ziurtatu Chromium-en saioa hasi duzula. Ondoren, saiatu berriro.</translation>
@@ -364,6 +366,7 @@ Zure pasaesaldia dakitenek soilik irakur ditzakete zure datu enkriptatuak. Googl
 <translation id="8663480472502753423">Mantendu Chromium eguneratuta</translation>
 <translation id="8671588626059602995">Ziurtatu esteka guztiak Chromium-en irekitzen direla beti.</translation>
 <translation id="8685813584220679697">Hasi saioa webgune honetan eta Chromium-en.</translation>
+<translation id="86879825373524322">Chromium-eko Gemini-k arakatze automatikoa erabiltzen du fitxetan lan egiteko eta zuri gauzak egiten laguntzeko; esaterako, hitzorduak erreserbatzen eta erosketa-saskiak sortzen. Egindako urratsak erakutsiko dizkizu, eta zure berrespena eskatzen saiatuko da kontuzko zerbait egin aurretik. Edonoiz geldi dezakezu Gemini, edo zereginaren kontrola hartu.</translation>
 <translation id="8697693743327341604">Iradokizun bat hautatzen edo baztertzen baduzu, Chromium etorkizunean iradokizun egokiagoak erakusteko egokituko da.</translation>
 <translation id="869832267508702259">Edonon arakatzen duzula ere Gemini-ren estatistikak lortzeko, ezarri Chromium arakatzaile lehenetsi gisa</translation>
 <translation id="8698780336333802489">Inportatu Chromium-era</translation>

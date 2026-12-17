@@ -1043,7 +1043,6 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2142826581348795579">Fokusi te grupi i skedave u anulua</translation>
 <translation id="2143765403545170146">Gjithmonë shfaqe "Shiritin e veglave" në ekranin e plotë</translation>
 <translation id="2144536955299248197">Paraqitësi i certifikatës: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini po rifreskohet...</translation>
 <translation id="2145688286532368277">Optimizimi i JavaScript është joaktiv për këtë sajt.</translation>
 <translation id="2146263598007866206">Sajtet mund të shkarkojnë automatikisht skedarë përkatës së bashku për të të kursyer kohë</translation>
 <translation id="2147402320887035428">Ky softuer mund të jetë softuer keqdashës.<ph name="LINE_BREAK" />"Shfletimi i sigurt i Google" po kontrollon nëse ky skedar është i pasigurt - një skanim zakonisht zgjat disa sekonda.</translation>
@@ -1601,7 +1600,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="2751320815618312249">+ <ph name="NUM" /> të tjera</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> dëshiron të mësojë numrin e identifikimit të çelësit tënd të sigurisë. Sajti do të dijë saktësisht se çfarë çelësi sigurie po përdor ti.</translation>
 <translation id="2755367719610958252">Menaxho veçoritë e qasshmërisë</translation>
-<translation id="2755485474385016903">Ndryshimet e bëra shikohen nga të gjithë në grup</translation>
 <translation id="2756754491396884324">Dëshiron ta bllokosh grupin dhe të largohesh?</translation>
 <translation id="2756936198272359372">Nuk lejohen të përdorin JavaScript</translation>
 <translation id="2757292392033317957">Aktivizo zërin e sajtit djathtas</translation>
@@ -2857,6 +2855,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Dil nga faqja}other{Dil nga faqet}}</translation>
 <translation id="4042941173059740150">Vazhdo te <ph name="SITE_ETLD_PLUS_ONE" /> me <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Motori kërkimor me parazgjedhje</translation>
+<translation id="4045441967987592849">Rihap</translation>
 <translation id="4046013316139505482">Këto shtesa nuk kanë nevojë të shikojnë dhe të ndryshojnë informacionet në këtë sajt.</translation>
 <translation id="4046123991198612571">Kënga tjetër</translation>
 <translation id="4046655456159965535">Të fshihen të dhënat e shfaqura?</translation>
@@ -3484,6 +3483,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4745500401920035244">Administratori yt ka bërë një ndryshim në të gjithë sistemin që i çaktivizon disa profile të vjetra. Nuk mund të qasesh më te ky profil por mund ta heqësh atë gjithsesi</translation>
 <translation id="4746757725581505837">Je duke fshirë të dhënat e tua të "<ph name="BRAND" />" që janë ruajtur në këtë pajisje</translation>
 <translation id="4748783296226936791">Sajtet lidhen zakonisht me pajisjet HID për veçoritë që përdorin tastiera jo të zakonshme, kontrollues të lojërave dhe pajisje të tjera</translation>
+<translation id="4750394297954878236">Sugjerime</translation>
 <translation id="475088594373173692">Përdoruesi i parë</translation>
 <translation id="4751925628341802838">Për të marrë historikun nga pajisjet e tua të tjera, identifikohu dhe sinkronizo historikun dhe skedat e tua me <ph name="EMAIL" />. Do të marrësh gjithashtu shtesat dhe më shumë në të gjitha pajisjet e tua. Mund ta ndalosh sinkronizimin në çdo kohë te cilësimet. Google mund t'i personalizojë "Kërko" dhe shërbimet e tjera bazuar në historikun tënd.</translation>
 <translation id="4754590344707355551">Përmirëso shfletuesin tënd me shtesat</translation>
@@ -3767,6 +3767,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5052499409147950210">Modifiko sajtin</translation>
 <translation id="5053233576223592551">Shto emrin e përdoruesit</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Duhet ta ndryshosh tani}other{Duhet t'i ndryshosh këto tani}}</translation>
+<translation id="5055015094595227120">Vendndodhja e saktë</translation>
 <translation id="5057110919553308744">Kur klikon te shtesa</translation>
 <translation id="5057480703570202545">Shkarko historikun</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> kërkon të verifikojë që je ti</translation>
@@ -4970,7 +4971,6 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="6430202563517028640">Shto lidhjen te "Lista e leximit"</translation>
 <translation id="6430814529589430811">ASCII e koduar me Base64, një certifikatë</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> do të caktojë përditësime automatike për të gjithë përdoruesit e këtij kompjuteri.</translation>
-<translation id="6431556523611594411">Ndaj skedat e hapura</translation>
 <translation id="6431970976661940755">Për të marrë skedat nga <ph name="DEVICE" />, identifikohu dhe sinkronizo historikun. Do të marrësh gjithashtu listën e leximit dhe më shumë në të gjitha pajisjet e tua. Mund ta ndalosh sinkronizimin në çdo kohë te cilësimet. Google mund t'i personalizojë "Kërko" dhe shërbimet e tjera bazuar në historikun tënd.</translation>
 <translation id="6434309073475700221">Hidhe</translation>
 <translation id="6434755719322447931">Kaotike</translation>
@@ -6291,6 +6291,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="784652447248278262">Dritarja aktuale</translation>
 <translation id="7848244988854036372">Hapi të gjitha (<ph name="URL_COUNT" />) në një grup të ri skedash</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> për <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Shfletimi automatik</translation>
 <translation id="7849264908733290972">Hape &amp;imazhin në një skedë të re</translation>
 <translation id="784934925303690534">Shtrirja kohore</translation>
 <translation id="7851303446278533774">Krijo, planifiko, përmblidh</translation>

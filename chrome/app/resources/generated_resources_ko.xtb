@@ -1059,7 +1059,6 @@
 <translation id="2142826581348795579">포커스 해제된 탭 그룹</translation>
 <translation id="2143765403545170146">전체화면에서 툴바 항상 표시</translation>
 <translation id="2144536955299248197">인증서 뷰어: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini 새로고침 중…</translation>
 <translation id="2145688286532368277">이 사이트에서 JavaScript 최적화가 사용 중지되었습니다.</translation>
 <translation id="2146263598007866206">시간 절약을 위해 사이트에서 자동으로 여러 관련 파일을 한꺼번에 다운로드할 수 있습니다.</translation>
 <translation id="2147402320887035428">멀웨어일 수 있는 파일입니다.<ph name="LINE_BREAK" />Google 세이프 브라우징에서 이 파일이 안전하지 않은지 확인하고 있습니다. 검사는 보통 몇 초 정도 걸립니다.</translation>
@@ -1620,7 +1619,6 @@
 <translation id="2751320815618312249">+ <ph name="NUM" />개</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" />에서 보안 키의 ID 번호를 알고 싶어 합니다. 사이트에서 내가 사용하는 보안 키를 정확히 알 수 있습니다.</translation>
 <translation id="2755367719610958252">접근성 기능 관리</translation>
-<translation id="2755485474385016903">변경사항은 그룹의 모든 구성원에게 표시됩니다.</translation>
 <translation id="2756754491396884324">차단하고 그룹에서 나가시겠습니까?</translation>
 <translation id="2756936198272359372">JavaScript 사용이 허용되지 않음</translation>
 <translation id="2757292392033317957">오른쪽 사이트 음소거 해제</translation>
@@ -2877,6 +2875,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{페이지 나가기}other{페이지 나가기}}</translation>
 <translation id="4042941173059740150"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />(으)로 <ph name="SITE_ETLD_PLUS_ONE" /> 계속하기</translation>
 <translation id="404493185430269859">기본 검색엔진</translation>
+<translation id="4045441967987592849">다시 열기</translation>
 <translation id="4046013316139505482">이 사이트의 정보를 확인하고 변경할 필요가 없는 확장 프로그램입니다.</translation>
 <translation id="4046123991198612571">다음 트랙</translation>
 <translation id="4046655456159965535">표시된 데이터를 삭제하시겠습니까?</translation>
@@ -3504,6 +3503,7 @@
 <translation id="4745500401920035244">관리자가 시스템 전체에 변경사항을 적용하여 일부 기존 프로필이 비활성화되었습니다. 더 이상 이 프로필에 액세스할 수 없지만 삭제할 수는 있습니다.</translation>
 <translation id="4746757725581505837">이 기기에 저장된 <ph name="BRAND" /> 데이터를 삭제하려고 합니다</translation>
 <translation id="4748783296226936791">사이트에서는 흔히 사용되지 않는 키보드, 게임 컨트롤러, 기타 기기가 필요한 기능을 지원하기 위해 주로 HID 기기에 연결합니다.</translation>
+<translation id="4750394297954878236">추천</translation>
 <translation id="475088594373173692">첫 번째 사용자</translation>
 <translation id="4751925628341802838">다른 기기에서 방문 기록을 가져오려면 로그인하고 방문 기록과 탭을 <ph name="EMAIL" /> 계정과 동기화하세요. 이렇게 하면 모든 기기에서 내 확장 프로그램 등을 사용할 수 있습니다. 언제든지 설정에서 동기화를 중지할 수 있습니다. Google에서는 사용자의 방문 기록을 기반으로 Google 검색 및 기타 서비스를 맞춤설정할 수 있습니다</translation>
 <translation id="4754590344707355551">확장 프로그램을 사용해 브라우저를 개선하세요</translation>
@@ -3788,6 +3788,7 @@
 <translation id="5052499409147950210">사이트 수정</translation>
 <translation id="5053233576223592551">사용자 이름 추가</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{지금 변경해야 합니다}other{지금 변경해야 합니다}}</translation>
+<translation id="5055015094595227120">정확한 위치</translation>
 <translation id="5057110919553308744">확장 프로그램을 클릭할 경우</translation>
 <translation id="5057480703570202545">다운로드 기록</translation>
 <translation id="5058771692413403640"><ph name="SITE" />에서 본인 인증을 요청합니다.</translation>
@@ -4996,7 +4997,6 @@
 <translation id="6430202563517028640">읽기 목록에 링크 추가</translation>
 <translation id="6430814529589430811">Base64-인코딩 ASCII, 단일 인증서</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" />에서 이 컴퓨터의 모든 사용자에 대해 자동 업데이트를 설정합니다.</translation>
-<translation id="6431556523611594411">열린 탭 공유</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" />에서 탭을 가져오려면 로그인하고 방문 기록을 동기화하세요. 이렇게 하면 모든 기기에서 내 읽기 목록 등을 사용할 수 있습니다. 언제든지 설정에서 동기화를 중지할 수 있습니다. Google에서는 사용자의 방문 기록을 기반으로 Google 검색 및 기타 서비스를 맞춤설정할 수 있습니다</translation>
 <translation id="6434309073475700221">삭제</translation>
 <translation id="6434755719322447931">혼란</translation>
@@ -6326,6 +6326,7 @@
 <translation id="784652447248278262">현재 창</translation>
 <translation id="7848244988854036372">새 탭 그룹에서 <ph name="URL_COUNT" />개 모두 열기</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">자동 탐색</translation>
 <translation id="7849264908733290972">새 탭에서 이미지 열기(&amp;I)</translation>
 <translation id="784934925303690534">기간</translation>
 <translation id="7851303446278533774">생성하고 계획하고 요약하세요.</translation>
@@ -6421,6 +6422,7 @@
 <translation id="7955672267519272700"><ph name="TAB_TITLE" /> 닫기</translation>
 <translation id="7956918070009672177">기기에 <ph name="LANGUAGE" /> 음성이 없습니다. 인터넷에 연결하고 다시 시도해 보세요.</translation>
 <translation id="7957074856830851026">일련번호 또는 기기 ID와 같은 기기 정보 보기</translation>
+<translation id="7957681074232350541">바로가기 수정</translation>
 <translation id="7958157896921135832">글꼴 크기 크게</translation>
 <translation id="7961015016161918242">사용하지 않음</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{비밀번호 1개}other{비밀번호 {COUNT}개}}</translation>

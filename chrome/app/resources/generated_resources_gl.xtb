@@ -1041,7 +1041,6 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2142826581348795579">Deixouse de enfocar o grupo de pestanas</translation>
 <translation id="2143765403545170146">Mostrar sempre a barra de ferramentas no modo de pantalla completa</translation>
 <translation id="2144536955299248197">Visualizador de certificados: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini estase actualizando…</translation>
 <translation id="2145688286532368277">A optimización de JavaScript está desactivada para este sitio.</translation>
 <translation id="2146263598007866206">Os sitios poderían descargar automaticamente conxuntos de ficheiros relacionados para aforrarche tempo</translation>
 <translation id="2147402320887035428">Este ficheiro podería conter software malicioso.<ph name="LINE_BREAK" />Navegación segura de Google está comprobando se non é seguro, o que normalmente leva uns segundos.</translation>
@@ -1598,7 +1597,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2751320815618312249">E <ph name="NUM" /> máis</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> quere coñecer o número de identificación da túa chave de seguranza. O sitio saberá que chave de seguranza estás utilizando exactamente.</translation>
 <translation id="2755367719610958252">Xestionar as funcións de accesibilidade</translation>
-<translation id="2755485474385016903">Todos os membros do grupo poden ver os cambios realizados</translation>
 <translation id="2756754491396884324">Queres proceder ao bloqueo e saír do grupo?</translation>
 <translation id="2756936198272359372">Permiso denegado para usar JavaScript</translation>
 <translation id="2757292392033317957">Activar son do sitio da dereita</translation>
@@ -2851,6 +2849,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Páxina de saída}other{Páxinas de saída}}</translation>
 <translation id="4042941173059740150">Continúa ata <ph name="SITE_ETLD_PLUS_ONE" /> con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Motor de busca predeterminado</translation>
+<translation id="4045441967987592849">Volver abrir</translation>
 <translation id="4046013316139505482">Estas extensións non necesitan ver nin cambiar a información deste sitio.</translation>
 <translation id="4046123991198612571">Pista seguinte</translation>
 <translation id="4046655456159965535">Queres eliminar os datos mostrados?</translation>
@@ -3475,6 +3474,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4745500401920035244">A persoa administradora fixo un cambio que afecta a todo o sistema e que desactiva algúns perfís antigos. Xa non podes acceder a este perfil, pero podes quitalo</translation>
 <translation id="4746757725581505837">Vas eliminar os datos de <ph name="BRAND" /> que hai gardados neste dispositivo</translation>
 <translation id="4748783296226936791">Os sitios adoitan conectarse a dispositivos de interface humana para ofrecerche determinadas funcións que utilizan mandos de videoxogos ou teclados pouco comúns, entre outros dispositivos</translation>
+<translation id="4750394297954878236">Suxestións</translation>
 <translation id="475088594373173692">Primeiro usuario</translation>
 <translation id="4751925628341802838">Para ver o teu historial dos teus outros dispositivos, inicia sesión e sincroniza o historial e as pestanas con <ph name="EMAIL" />. Tamén poderás acceder ás túas extensións e moito máis en todos os teus dispositivos. Podes deter a sincronización cando queiras na configuración. Google pode personalizar a Busca e outros servizos en función do teu historial.</translation>
 <translation id="4754590344707355551">Mellora o navegador con extensións</translation>
@@ -3758,6 +3758,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5052499409147950210">Editar sitio</translation>
 <translation id="5053233576223592551">Engadir nome de usuario</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Recomendámosche que o cambies agora}other{Recomendámosche que os cambies agora}}</translation>
+<translation id="5055015094595227120">Localización precisa</translation>
 <translation id="5057110919553308744">Cando fagas clic na extensión</translation>
 <translation id="5057480703570202545">Historial de descargas</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> quere verificar a túa identidade</translation>
@@ -4957,7 +4958,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6430202563517028640">Engadir ligazón á lista de lectura</translation>
 <translation id="6430814529589430811">ASCII con codificación Base64, certificado único</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> configurará actualizacións automáticas para todos os usuarios deste ordenador.</translation>
-<translation id="6431556523611594411">Compartir pestanas abertas</translation>
 <translation id="6431970976661940755">Para ver as túas pestanas de <ph name="DEVICE" />, inicia sesión e sincroniza o historial. Tamén poderás acceder á túa lista de lectura e moito máis en todos os teus dispositivos. Podes deter a sincronización cando queiras na configuración. Google pode personalizar a Busca e outros servizos en función do teu historial.</translation>
 <translation id="6434309073475700221">Descartar</translation>
 <translation id="6434755719322447931">Caótico</translation>
@@ -6275,6 +6275,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="784652447248278262">Ventá actual</translation>
 <translation id="7848244988854036372">Abrir todo (<ph name="URL_COUNT" />) nun grupo de pestanas novo</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> de <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navegación automática</translation>
 <translation id="7849264908733290972">Abrir &amp;imaxe na pestana nova</translation>
 <translation id="784934925303690534">Intervalo de tempo</translation>
 <translation id="7851303446278533774">Creación, planificación e resumos</translation>

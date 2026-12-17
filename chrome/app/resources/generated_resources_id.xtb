@@ -1058,7 +1058,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2142826581348795579">Grup tab yang tidak difokuskan</translation>
 <translation id="2143765403545170146">Selalu Tampilkan Bilah Alat di Layar Penuh</translation>
 <translation id="2144536955299248197">Penampil Sertifikat: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini sedang memuat ulang...</translation>
 <translation id="2145688286532368277">Pengoptimalan JavaScript nonaktif untuk situs ini.</translation>
 <translation id="2146263598007866206">Situs mungkin dapat otomatis mendownload file yang berkaitan sekaligus untuk menghemat waktu Anda</translation>
 <translation id="2147402320887035428">File ini mungkin adalah malware.<ph name="LINE_BREAK" />Google Safe Browsing sedang memeriksa apakah file ini tidak aman — pemindaian biasanya memerlukan waktu beberapa detik.</translation>
@@ -1619,7 +1618,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2751320815618312249">+<ph name="NUM" /> lainnya</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> ingin mengetahui nomor ID kunci keamanan Anda. Situs akan mengetahui secara tepat kunci keamanan mana yang Anda gunakan.</translation>
 <translation id="2755367719610958252">Kelola fitur aksesibilitas</translation>
-<translation id="2755485474385016903">Perubahan yang dilakukan akan terlihat oleh semua orang dalam grup</translation>
 <translation id="2756754491396884324">Blokir dan Keluar dari Grup?</translation>
 <translation id="2756936198272359372">Tidak diizinkan menggunakan JavaScript</translation>
 <translation id="2757292392033317957">Bunyikan Situs Kanan</translation>
@@ -2876,6 +2874,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Keluar dari Halaman}other{Keluar dari Halaman}}</translation>
 <translation id="4042941173059740150">Lanjutkan ke <ph name="SITE_ETLD_PLUS_ONE" /> dengan <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Mesin telusur default</translation>
+<translation id="4045441967987592849">Buka kembali</translation>
 <translation id="4046013316139505482">Ekstensi ini tidak perlu melihat dan mengubah informasi pada situs ini.</translation>
 <translation id="4046123991198612571">Lagu berikutnya</translation>
 <translation id="4046655456159965535">Hapus data yang ditampilkan?</translation>
@@ -3505,6 +3504,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4745500401920035244">Administrator Anda telah melakukan perubahan di seluruh sistem yang menonaktifkan sebagian profil lama. Anda tidak dapat lagi mengakses profil ini, tetapi masih dapat menghapusnya</translation>
 <translation id="4746757725581505837">Anda akan menghapus data <ph name="BRAND" /> Anda yang disimpan di perangkat ini</translation>
 <translation id="4748783296226936791">Situs biasanya terhubung ke perangkat HID untuk fitur yang menggunakan keyboard yang tidak biasa, pengontrol game, dan perangkat lainnya</translation>
+<translation id="4750394297954878236">Saran</translation>
 <translation id="475088594373173692">Pengguna pertama</translation>
 <translation id="4751925628341802838">Untuk mengakses histori dari perangkat lain, login dan sinkronkan histori serta tab Anda ke <ph name="EMAIL" />. Anda juga akan mendapatkan ekstensi dan data lainnya di semua perangkat Anda. Anda dapat berhenti menyinkronkan kapan saja di setelan. Google dapat mempersonalisasi Penelusuran dan layanan lainnya berdasarkan histori Anda.</translation>
 <translation id="4754590344707355551">Tingkatkan browser Anda dengan ekstensi</translation>
@@ -3789,6 +3789,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5052499409147950210">Edit situs</translation>
 <translation id="5053233576223592551">Tambahkan Nama Pengguna</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Anda harus mengubahnya sekarang}other{Anda harus mengubahnya sekarang}}</translation>
+<translation id="5055015094595227120">Lokasi presisi</translation>
 <translation id="5057110919553308744">Saat Anda mengklik ekstensi</translation>
 <translation id="5057480703570202545">Histori Download</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> ingin memverifikasi diri Anda</translation>
@@ -4997,7 +4998,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="6430202563517028640">Tambahkan link ke daftar bacaan</translation>
 <translation id="6430814529589430811">ASCII bersandiaksara Base64, satu sertifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> akan menyiapkan pembaruan otomatis untuk semua pengguna komputer ini.</translation>
-<translation id="6431556523611594411">Bagikan tab terbuka</translation>
 <translation id="6431970976661940755">Untuk mengakses tab dari <ph name="DEVICE" />, login dan sinkronkan histori. Anda juga akan mendapatkan daftar bacaan dan data lainnya di semua perangkat Anda. Anda dapat berhenti menyinkronkan kapan saja di setelan. Google dapat mempersonalisasi Penelusuran dan layanan lainnya berdasarkan histori Anda.</translation>
 <translation id="6434309073475700221">Buang</translation>
 <translation id="6434755719322447931">Tidak teratur</translation>
@@ -6327,6 +6327,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="784652447248278262">Jendela aktif</translation>
 <translation id="7848244988854036372">Buka semua (<ph name="URL_COUNT" />) di grup tab baru</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> untuk <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">Penjelajahan otomatis</translation>
 <translation id="7849264908733290972">Buka Gambar d&amp;i Tab Baru</translation>
 <translation id="784934925303690534">Rentang waktu</translation>
 <translation id="7851303446278533774">Buat, rencanakan, ringkas</translation>
@@ -6422,6 +6423,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7955672267519272700">Tutup <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Tidak ada suara bahasa <ph name="LANGUAGE" /> di perangkat Anda. Hubungkan ke internet, lalu coba lagi.</translation>
 <translation id="7957074856830851026">Melihat informasi perangkat, seperti nomor seri atau ID aset</translation>
+<translation id="7957681074232350541">Edit pintasan</translation>
 <translation id="7958157896921135832">Perbesar ukuran font</translation>
 <translation id="7961015016161918242">Jangan pernah</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 sandi}other{{COUNT} sandi}}</translation>

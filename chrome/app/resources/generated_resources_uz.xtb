@@ -1054,7 +1054,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2142826581348795579">Varaqlar guruhi fokusdan yechildi</translation>
 <translation id="2143765403545170146">Asboblar paneli har doim to‘liq ekran rejimida ko‘rsatilsin</translation>
 <translation id="2144536955299248197">Sertifikatni ko‘rish vositasi: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini yangilanmoqda...</translation>
 <translation id="2145688286532368277">Bu sayt uchun JavaScript optimallash yoqilmagan.</translation>
 <translation id="2146263598007866206">Saytlar vaqtingizni tejash maqsadida tegishli fayllarni avtomatik ravishda birga yuklab olishi mumkin</translation>
 <translation id="2147402320887035428">Bu fayl zararli dastur boʻlishi mumkin.<ph name="LINE_BREAK" />Google Saytlarni xavfsiz kezish tizimi bu fayl xavfsiz ekanligini tekshirmoqda — tekshiruv odatda bir necha soniya vaqt oladi.</translation>
@@ -1615,7 +1614,6 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2751320815618312249">va yana <ph name="NUM" /> ta</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> elektron kalitingiz identifikatori axborotiga ruxsat olmoqchi. Sayt qaysi elektron kalitdan foydalanayotganingizni bilib oladi.</translation>
 <translation id="2755367719610958252">Maxsus imkoniyatlarni sozlash</translation>
-<translation id="2755485474385016903">Oʻzgarishlar guruhning barcha ishtirokchilariga koʻrinadi</translation>
 <translation id="2756754491396884324">Bloklab, tark etilsinmi?</translation>
 <translation id="2756936198272359372">JavaScript ishlatishga ruxsat berilmagan</translation>
 <translation id="2757292392033317957">Oʻngdagi sayt ovozini yoqish</translation>
@@ -2871,6 +2869,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Sahifani yopish}other{Sahifalarni yopish}}</translation>
 <translation id="4042941173059740150"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> bilan <ph name="SITE_ETLD_PLUS_ONE" />ni davom ettirish</translation>
 <translation id="404493185430269859">Birlamchi qidiruv tizimi</translation>
+<translation id="4045441967987592849">Qayta ochish</translation>
 <translation id="4046013316139505482">Bu kengaytmalar mazkur saytdagi maʼlumotlarni koʻrishi va oʻzgartirishi kerak emas.</translation>
 <translation id="4046123991198612571">Keyingi musiqa</translation>
 <translation id="4046655456159965535">Chiqarilgan maʼlumotlar oʻchirilsinmi?</translation>
@@ -3502,6 +3501,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4745500401920035244">Administrator ayrim eski profillarni faolsizlantirdi. Endi bu profilga kira olmaysiz, lekin uni oʻchirishingiz mumkin</translation>
 <translation id="4746757725581505837">Bu qurilmada saqlangan <ph name="BRAND" /> maʼlumotlari oʻchirilish arafasida</translation>
 <translation id="4748783296226936791">Saytlar odatda notanish klaviatura, oʻyin joystiklari va hokazo qurilmalardan foydalanish uchun HID qurilmalarga ulanadi</translation>
+<translation id="4750394297954878236">Takliflar</translation>
 <translation id="475088594373173692">Birinchi foydalanuvchi</translation>
 <translation id="4751925628341802838">Boshqa qurilmalardagi tarixni olish uchun hisobga kirib, tarix va varaqlarni <ph name="EMAIL" /> hisobiga sinxronlang. Shuningdek, kengaytmalar va boshqa maʼlumotlardan barcha qurilmalarda foydalana olasiz. Sinxronlashni istalgan vaqt sozlamalar orqali toʻxtatish mumkin. Brauzer tarixi asosida Google Qidiruv va boshqa xizmatlarni moslashtirishi mumkin.</translation>
 <translation id="4754590344707355551">Brauzer imkoniyatlarini kengaytmalar bilan boyiting</translation>
@@ -3788,6 +3788,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5052499409147950210">Saytni tahrirlash</translation>
 <translation id="5053233576223592551">Foydalanuvchi nomini kiritish</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Buni hoziroq oʻzgartiring}other{Bularni hoziroq oʻzgartiring}}</translation>
+<translation id="5055015094595227120">Aniq joylashuv</translation>
 <translation id="5057110919553308744">Kengaytma bosilganda</translation>
 <translation id="5057480703570202545">Yuklanmalar tarixi</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> shaxsingizni tasdiqlamoqchi</translation>
@@ -4999,7 +5000,6 @@ Ochiq eksponenta (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
 <translation id="6430202563517028640">Havolani saqlangan sahifalarga qoʻshish</translation>
 <translation id="6430814529589430811">Base64 shifrida kodlangan ASCII yagona sertifikati</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> bu kompyuterda barcha foydalanuvchilar uchun avtimatik yangilanishlarni sozlaydi.</translation>
-<translation id="6431556523611594411">Ochiq varaqlarni ulashish</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> qurilmasidagi varaqlarni olish uchun hisobga kiring va tarixni sinxronlang. Shuningdek, saqlangan sahifalar va boshqa maʼlumotlardan barcha qurilmalarda foydalana olasiz. Sinxronlashni istalgan vaqt sozlamalar orqali toʻxtatish mumkin. Brauzer tarixi asosida Google Qidiruv va boshqa xizmatlarni moslashtirishi mumkin.</translation>
 <translation id="6434309073475700221">Bekor qilish</translation>
 <translation id="6434755719322447931">Tartibsiz</translation>
@@ -6332,6 +6332,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="784652447248278262">Joriy oyna</translation>
 <translation id="7848244988854036372">Barchasini (<ph name="URL_COUNT" />) yangi varaqlar guruhida ochish</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> uchun <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">Avtomatik kezish</translation>
 <translation id="7849264908733290972">Tasvirni yangi varaqda ochish</translation>
 <translation id="784934925303690534">Vaqt diapazoni</translation>
 <translation id="7851303446278533774">Yarating, rejalashtiring, xulosalang</translation>

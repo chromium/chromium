@@ -1050,7 +1050,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2142826581348795579">Grupo de pestañas sin enfocar</translation>
 <translation id="2143765403545170146">Siempre mostrar la barra de herramientas en pantalla completa</translation>
 <translation id="2144536955299248197">Visualizador de certificados: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini se está actualizando…</translation>
 <translation id="2145688286532368277">La optimización de JavaScript está desactivada para este sitio.</translation>
 <translation id="2146263598007866206">Es posible que los sitios descarguen automáticamente archivos relacionados de forma conjunta para ahorrar tiempo.</translation>
 <translation id="2147402320887035428">Es posible que este archivo sea software malicioso.<ph name="LINE_BREAK" />La Navegación segura de Google está revisando si el archivo es seguro. El análisis suele tardar unos segundos.</translation>
@@ -1608,7 +1607,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2751320815618312249">Y <ph name="NUM" /> más</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> quiere ver el número de ID de tu llave de seguridad. El sitio sabrá exactamente qué llave de seguridad estás utilizando.</translation>
 <translation id="2755367719610958252">Administrar funciones de accesibilidad</translation>
-<translation id="2755485474385016903">Todos los integrantes del grupo verán los cambios que se realicen</translation>
 <translation id="2756754491396884324">¿Quieres bloquear a ese miembro y salir del grupo?</translation>
 <translation id="2756936198272359372">No puede usar JavaScript</translation>
 <translation id="2757292392033317957">Activar el sonido del sitio de la derecha</translation>
@@ -2865,6 +2863,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Salir de la página}other{Salir de las páginas}}</translation>
 <translation id="4042941173059740150">Continúa usando <ph name="SITE_ETLD_PLUS_ONE" /> con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
 <translation id="404493185430269859">Motor de búsqueda predeterminado</translation>
+<translation id="4045441967987592849">Volver a abrir</translation>
 <translation id="4046013316139505482">Estas extensiones no necesitan ver ni cambiar información en este sitio.</translation>
 <translation id="4046123991198612571">Siguiente pista</translation>
 <translation id="4046655456159965535">¿Quieres borrar los datos que se muestran?</translation>
@@ -3494,6 +3493,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4745500401920035244">Tu administrador hizo un cambio que afecta todo el sistema e inhabilita algunos perfiles antiguos. Si bien ya no puedes acceder este perfil, puedes quitarlo.</translation>
 <translation id="4746757725581505837">Estás a punto de borrar tus datos de <ph name="BRAND" /> guardados en este dispositivo</translation>
 <translation id="4748783296226936791">Por lo general, los sitios se conectan a dispositivos HID para usarlos en funciones que utilizan teclados poco habituales, controles de juegos y otros dispositivos.</translation>
+<translation id="4750394297954878236">Sugerencias</translation>
 <translation id="475088594373173692">Primer usuario</translation>
 <translation id="4751925628341802838">Para obtener el historial de tus otros dispositivos, accede y sincroniza el historial y las pestañas con <ph name="EMAIL" />. También obtendrás tus extensiones y más en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Es posible que Google personalice la Búsqueda y otros servicios en función de tu historial.</translation>
 <translation id="4754590344707355551">Mejora tu navegador con extensiones</translation>
@@ -3778,6 +3778,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5052499409147950210">Editar sitio</translation>
 <translation id="5053233576223592551">Agregar nombre de usuario</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Debes cambiarla ahora}other{Debes cambiarlas ahora}}</translation>
+<translation id="5055015094595227120">Ubicación precisa</translation>
 <translation id="5057110919553308744">Cuando haces clic en la extensión</translation>
 <translation id="5057480703570202545">Historial de descargas</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> quiere verificar tu identidad</translation>
@@ -4986,7 +4987,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="6430202563517028640">Agregar vínculo a la lista de lectura</translation>
 <translation id="6430814529589430811">Certificado único ASCII con codificación Base64</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> configurará actualizaciones automáticas para todos los usuarios de esta computadora.</translation>
-<translation id="6431556523611594411">Compartir pestañas abiertas</translation>
 <translation id="6431970976661940755">Para obtener las pestañas de <ph name="DEVICE" />, accede y sincroniza el historial. También obtendrás tu lista de lectura y más en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Es posible que Google personalice la Búsqueda y otros servicios en función de tu historial.</translation>
 <translation id="6434309073475700221">Descartar</translation>
 <translation id="6434755719322447931">Caótico</translation>
@@ -6318,6 +6318,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="784652447248278262">Ventana actual</translation>
 <translation id="7848244988854036372">Abrir todo (<ph name="URL_COUNT" />) en un grupo nuevo de pestañas</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> para <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navegación automática</translation>
 <translation id="7849264908733290972">Abrir &amp;imagen en una pestaña nueva</translation>
 <translation id="784934925303690534">Período</translation>
 <translation id="7851303446278533774">Crea, planifica y resume</translation>
@@ -6413,6 +6414,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7955672267519272700">Cerrar <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">No hay voces en <ph name="LANGUAGE" /> en tu dispositivo. Conéctate a Internet y vuelve a intentarlo.</translation>
 <translation id="7957074856830851026">Ver información del dispositivo, como el número de serie o la ID del activo</translation>
+<translation id="7957681074232350541">Editar accesos directos</translation>
 <translation id="7958157896921135832">Aumentar el tamaño de la fuente</translation>
 <translation id="7961015016161918242">Nunca</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 contraseña}other{{COUNT} contraseñas}}</translation>

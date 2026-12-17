@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="eu">
+<translation id="1074351264807130949">Chromium-eko Gemini-k arakatze automatikoa erabiltzen du fitxetan lan egiteko eta zuri gauzak egiten laguntzeko; esaterako, hitzorduak erreserbatzen eta erosketa-saskiak sortzen. Egindako urratsak erakutsiko dizkizu, eta zure berrespena eskatzen saiatuko da kontuzko zerbait egin aurretik. Edonoiz geldi dezakezu Gemini, edo zereginaren kontrola hartu.</translation>
 <translation id="1076643793026027628">Chrome-k ezkutuko moduan irekitzen ditu automatikoki YouTube-ko ezkutuko moduko estekak.</translation>
 <translation id="1081114897601629648">Pasahitz hauek ez dira inportatu Google-ren Pasahitz-kudeatzailea zerbitzura, eskakizunak betetzen ez dituztelako.</translation>
 <translation id="1086486568852410168">Bilatu Google Lens bidez</translation>
@@ -163,6 +164,7 @@ Laster-marka batzuk ezabatu arte, ezingo da beste laster-markarik gorde kontuan.
 <translation id="4647910807533196601">Ireki nire azken fitxa Chrome-n.</translation>
 <translation id="4693084815234024320">Chrome-ren ezkutuko moduan zaude</translation>
 <translation id="4713740144985377441">Itzuli Chrome-ra fitxategia kargatzeko</translation>
+<translation id="472030797110265740">Chrome-ko Gemini-k arakatze automatikoa erabiltzen du fitxetan lan egiteko eta ematen dizkiozun zereginak osatzeko. <ph name="BEGIN_LINK" />Lortu informazio gehiago<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Erabili Chrome edonon</translation>
 <translation id="4733290155432110050">Joan zuzenean Chrome-ra</translation>
 <translation id="4738647308035481133">Google Chrome-ko orri bat</translation>
@@ -244,6 +246,7 @@ Kontua aldatu aurretik, itxaron minutu batzuk. Kontua orain aldatzen baduzu, dat
 <translation id="6373751563207403289">Segurtasun-egiaztapenari esker, babestuta egongo zara datuen isilpekotasunaren urratzeen, seguruak ez diren webguneen eta abarren aurrean. Jaso Chrome-k zuretzat hautematen dituen pribatutasun- edo segurtasun-arazoei buruzko alertak.</translation>
 <translation id="6389317667633680932">Arakatu Chrome-ri etekinik handiena ateratzen laguntzen dizuten eginbide berriak.</translation>
 <translation id="6427126399757991875">Zure erakundea Chrome konfiguratzen ari da…</translation>
+<translation id="6453685805545451386">Egin gauzak Chrome-ren arakatze automatikoarekin</translation>
 <translation id="6481963882741794338">Lotu Chrome eta Google-ren beste zerbitzuak pertsonalizaziorako eta bestelako helburuetarako</translation>
 <translation id="6484712497741564393"><ph name="EMAIL" /> gisa hasi duzu saioa.
 

@@ -1057,7 +1057,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2142826581348795579">Nem fókuszált lapcsoport</translation>
 <translation id="2143765403545170146">Eszköztár mindig látható teljes képernyős módban</translation>
 <translation id="2144536955299248197">Tanúsítványmegtekintő: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">A Gemini frissítése folyamatban van…</translation>
 <translation id="2145688286532368277">A JavaScript-optimalizálás ki van kapcsolva ennél a webhelynél.</translation>
 <translation id="2146263598007866206">Előfordulhat, hogy a webhelyek automatikusan együtt töltik le a kapcsolódó fájlokat, hogy időt takarítsanak meg Önnek</translation>
 <translation id="2147402320887035428">Lehet, hogy ez a fájl rosszindulatú program.<ph name="LINE_BREAK" />A Google Biztonságos Böngészés ellenőrzi, hogy a fájl biztonságos-e. A vizsgálat általában néhány másodpercet vesz igénybe.</translation>
@@ -1618,7 +1617,6 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2751320815618312249">+ <ph name="NUM" /> további</translation>
 <translation id="2751883373055093745">A(z) <ph name="WEBSITE" /> szeretné megtudni az Ön biztonsági kulcsának az azonosítószámát. A webhely pontosan tudja majd, hogy Ön melyik biztonsági kulcsot használja.</translation>
 <translation id="2755367719610958252">Kisegítő lehetőségek kezelése</translation>
-<translation id="2755485474385016903">A módosításokat a csoport minden tagja látja</translation>
 <translation id="2756754491396884324">Letiltja a csoportot, és kilép belőle?</translation>
 <translation id="2756936198272359372">Nem használhatnak JavaScriptet</translation>
 <translation id="2757292392033317957">Jobb oldali webhely némításának feloldása</translation>
@@ -2874,6 +2872,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Oldal elhagyása}other{Oldalak elhagyása}}</translation>
 <translation id="4042941173059740150">Folytassa a(z) <ph name="SITE_ETLD_PLUS_ONE" /> használatát a következővel: <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Alapértelmezett keresőmotor</translation>
+<translation id="4045441967987592849">Újbóli megnyitás</translation>
 <translation id="4046013316139505482">Ezeknek a bővítményeknek nincs szükségük az ezen a webhelyen található információk megtekintésére és módosítására.</translation>
 <translation id="4046123991198612571">Következő szám</translation>
 <translation id="4046655456159965535">Törli a megjelenített adatokat?</translation>
@@ -3503,6 +3502,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4745500401920035244">Az adminisztrátor az egész rendszert érintő módosítást végzett el, amely letilt bizonyos régi profilokat. Ön már nem férhet hozzá ehhez a profilhoz, de továbbra is eltávolíthatja.</translation>
 <translation id="4746757725581505837">Az eszközre mentett <ph name="BRAND" />-adatainak törlésére készül</translation>
 <translation id="4748783296226936791">A webhelyek általában olyan funkciók miatt csatlakoznak HID-eszközökhöz, amelyek nem a szokásos billentyűzeteket, játékkontrollereket és egyéb eszközöket használják.</translation>
+<translation id="4750394297954878236">Javaslatok</translation>
 <translation id="475088594373173692">Első felhasználó</translation>
 <translation id="4751925628341802838">Ha a többi eszközén lévő előzményeihez is szeretne hozzáférni, jelentkezzen be, majd szinkronizálja az előzményeit és a lapjait a(z) <ph name="EMAIL" /> fiókkal. Egyebek mellett a bővítményeihez is hozzáférhet bármely eszközén. A beállítások között bármikor leállíthatja a szinkronizálást. A Google az Ön előzményei alapján személyre szabhatja a Keresőt és más szolgáltatásokat.</translation>
 <translation id="4754590344707355551">Tegye hasznosabbá böngészőjét a bővítményekkel</translation>
@@ -3787,6 +3787,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5052499409147950210">Webhely szerkesztése</translation>
 <translation id="5053233576223592551">Felhasználónév megadása</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Azonnal módosítsa}other{Azonnal módosítsa őket}}</translation>
+<translation id="5055015094595227120">Pontos hely</translation>
 <translation id="5057110919553308744">Amikor a bővítményre kattint</translation>
 <translation id="5057480703570202545">Letöltési előzmények</translation>
 <translation id="5058771692413403640">A(z) <ph name="SITE" /> ellenőrizni akarja az Ön személyazonosságát</translation>
@@ -4996,7 +4997,6 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6430202563517028640">Link hozzáadása az Olvasólistához</translation>
 <translation id="6430814529589430811">Base64 kódolású ASCII, egyedüli tanúsítvány</translation>
 <translation id="6431347207794742960">A <ph name="PRODUCT_NAME" /> jelen számítógép összes felhasználója számára beállítja az automatikus frissítéseket.</translation>
-<translation id="6431556523611594411">Megnyitott lapok megosztása</translation>
 <translation id="6431970976661940755">Ha a(z) <ph name="DEVICE" /> eszközén lévő lapokhoz is szeretne hozzáférni, jelentkezzen be, majd szinkronizálja az előzményeit. Egyebek mellett az olvasólistájához is hozzáférhet bármely eszközén. A beállítások között bármikor leállíthatja a szinkronizálást. A Google az Ön előzményei alapján személyre szabhatja a Keresőt és más szolgáltatásokat.</translation>
 <translation id="6434309073475700221">Elvetés</translation>
 <translation id="6434755719322447931">Kaotikus</translation>
@@ -6326,6 +6326,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="784652447248278262">Aktuális ablak</translation>
 <translation id="7848244988854036372">Az összes (<ph name="URL_COUNT" />) megnyitása új lapcsoportban</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> – <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automatikus böngészés</translation>
 <translation id="7849264908733290972">Kép &amp;megnyitása új lapon</translation>
 <translation id="784934925303690534">Időszak</translation>
 <translation id="7851303446278533774">Létrehozás, tervezés, összegzés</translation>
@@ -6421,6 +6422,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7955672267519272700"><ph name="TAB_TITLE" /> bezárása</translation>
 <translation id="7956918070009672177">Nincs <ph name="LANGUAGE" /> nyelvű hang az eszközön. Csatlakozzon az internethez, és próbálja újra.</translation>
 <translation id="7957074856830851026">Eszközadatok megtekintése, például az eszköz sorozatszáma vagy tartalomazonosítója</translation>
+<translation id="7957681074232350541">Parancsikonok szerkesztése</translation>
 <translation id="7958157896921135832">Betűméret növelése</translation>
 <translation id="7961015016161918242">Soha</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 jelszó}other{{COUNT} jelszó}}</translation>

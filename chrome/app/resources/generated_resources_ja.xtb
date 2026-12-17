@@ -1048,7 +1048,6 @@
 <translation id="2142826581348795579">アクティブでないタブグループ</translation>
 <translation id="2143765403545170146">全画面表示でツールバーを常に表示する</translation>
 <translation id="2144536955299248197">証明書ビューア: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini を更新しています...</translation>
 <translation id="2145688286532368277">このサイトでは JavaScript の最適化がオフになっています。</translation>
 <translation id="2146263598007866206">時間節約のために、関連する複数のファイルをまとめて自動的にダウンロードするサイトもあります</translation>
 <translation id="2147402320887035428">このファイルはマルウェアの可能性があります。<ph name="LINE_BREAK" />Google セーフ ブラウジングで、このファイルの安全性を確認しています。通常、スキャンには数秒かかります。</translation>
@@ -1606,7 +1605,6 @@
 <translation id="2751320815618312249">他 <ph name="NUM" /> 個</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> がセキュリティ キーの ID 番号の読み取りを求めています。許可すると、使用しているセキュリティ キーがサイトで認識されます。</translation>
 <translation id="2755367719610958252">ユーザー補助機能の管理</translation>
-<translation id="2755485474385016903">変更内容はグループの全員に表示されます</translation>
 <translation id="2756754491396884324">ブロックしてグループから退出しますか？</translation>
 <translation id="2756936198272359372">JavaScript の使用を許可しないサイト</translation>
 <translation id="2757292392033317957">右のサイトのミュートを解除</translation>
@@ -2861,6 +2859,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{ページを離れる}other{ページを離れる}}</translation>
 <translation id="4042941173059740150">引き続き <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> を使用して <ph name="SITE_ETLD_PLUS_ONE" /> を利用</translation>
 <translation id="404493185430269859">デフォルトの検索エンジン</translation>
+<translation id="4045441967987592849">再度開く</translation>
 <translation id="4046013316139505482">これらの拡張機能は、このサイトの情報の表示、変更を必要としていません。</translation>
 <translation id="4046123991198612571">次のトラック</translation>
 <translation id="4046655456159965535">表示データを削除しますか？</translation>
@@ -3490,6 +3489,7 @@
 <translation id="4745500401920035244">管理者がシステム全体に行った変更により、一部の古いプロフィールが無効になりました。このプロフィールにアクセスすることはできませんが、削除することはできます</translation>
 <translation id="4746757725581505837">このデバイスに保存されている <ph name="BRAND" /> のデータを削除しようとしています</translation>
 <translation id="4748783296226936791">一般的ではないキーボードや、ゲーム コントローラなどのデバイスを使用する機能に対応するために、多くのサイトは HID デバイスに接続します</translation>
+<translation id="4750394297954878236">候補</translation>
 <translation id="475088594373173692">最初のユーザー</translation>
 <translation id="4751925628341802838">他のデバイスの履歴にアクセスできるようにするには、ログインして履歴とタブを <ph name="EMAIL" /> に同期します。同期すると、拡張機能などもすべてのデバイスで使用できるようになります。同期は [設定] でいつでも停止できます。Google では、履歴に基づいて検索やその他のサービスをカスタマイズすることがあります。</translation>
 <translation id="4754590344707355551">拡張機能でブラウザを強化</translation>
@@ -3773,6 +3773,7 @@
 <translation id="5052499409147950210">サイトの編集</translation>
 <translation id="5053233576223592551">ユーザー名を追加</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{今すぐ変更してください}other{今すぐ変更してください}}</translation>
+<translation id="5055015094595227120">正確な位置情報</translation>
 <translation id="5057110919553308744">拡張機能をクリックしたとき</translation>
 <translation id="5057480703570202545">ダウンロード履歴</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> が本人確認を求めています</translation>
@@ -4979,7 +4980,6 @@
 <translation id="6430202563517028640">リーディング リストにリンクを追加</translation>
 <translation id="6430814529589430811">Base64 エンコード ASCII 形式の単一の証明書</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> は、このコンピュータのすべてのユーザーに対して自動更新を設定します。</translation>
-<translation id="6431556523611594411">開いているタブを共有する</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> のタブにアクセスできるようにするには、ログインして履歴を同期します。同期すると、リーディング リストなどもすべてのデバイスで使用できるようになります。同期は [設定] でいつでも停止できます。Google では、履歴に基づいて検索やその他のサービスをカスタマイズすることがあります。</translation>
 <translation id="6434309073475700221">破棄</translation>
 <translation id="6434755719322447931">無秩序</translation>
@@ -6309,6 +6309,7 @@
 <translation id="784652447248278262">現在のウィンドウ</translation>
 <translation id="7848244988854036372">すべて（<ph name="URL_COUNT" /> 個）を新しいタブグループで開く</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> の <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">自動ブラウジング</translation>
 <translation id="7849264908733290972">新しいタブで画像を開く(&amp;I)</translation>
 <translation id="784934925303690534">期間</translation>
 <translation id="7851303446278533774">作成、計画、要約まで</translation>
@@ -6404,6 +6405,7 @@
 <translation id="7955672267519272700"><ph name="TAB_TITLE" /> を閉じる</translation>
 <translation id="7956918070009672177">デバイスに <ph name="LANGUAGE" /> の音声がありません。インターネットに接続してから、もう一度お試しください。</translation>
 <translation id="7957074856830851026">シリアル番号やアセット ID などのデバイス情報を読み取る</translation>
+<translation id="7957681074232350541">ショートカットの編集</translation>
 <translation id="7958157896921135832">フォントサイズを拡大</translation>
 <translation id="7961015016161918242">使用しない</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 件のパスワード}other{{COUNT} 件のパスワード}}</translation>

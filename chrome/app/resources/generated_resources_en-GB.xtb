@@ -1059,7 +1059,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2142826581348795579">Unfocused tab group</translation>
 <translation id="2143765403545170146">Always Show Toolbar in Full Screen</translation>
 <translation id="2144536955299248197">Certificate Viewer: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini is refreshing…</translation>
 <translation id="2145688286532368277">JavaScript optimisation is off for this site.</translation>
 <translation id="2146263598007866206">Sites might automatically download related files together to save you time</translation>
 <translation id="2147402320887035428">This file might be malware.<ph name="LINE_BREAK" />Google Safe Browsing is checking if this file is unsafe – a scan usually takes a few seconds.</translation>
@@ -1620,7 +1619,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2751320815618312249">+ <ph name="NUM" /> more</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> wants to learn the ID number of your security key. The site will know exactly which security key you're using.</translation>
 <translation id="2755367719610958252">Manage accessibility features</translation>
-<translation id="2755485474385016903">Changes made are seen by everyone in the group</translation>
 <translation id="2756754491396884324">Block and leave group?</translation>
 <translation id="2756936198272359372">Not allowed to use JavaScript</translation>
 <translation id="2757292392033317957">Unmute Right Site</translation>
@@ -2877,6 +2875,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Exit Page}other{Exit Pages}}</translation>
 <translation id="4042941173059740150">Continue to <ph name="SITE_ETLD_PLUS_ONE" /> with <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Default search engine</translation>
+<translation id="4045441967987592849">Re-open</translation>
 <translation id="4046013316139505482">These extensions don't need to see and change information on this site.</translation>
 <translation id="4046123991198612571">Next track</translation>
 <translation id="4046655456159965535">Delete displayed data?</translation>
@@ -3506,6 +3505,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4745500401920035244">Your administrator has made a system-wide change that disables some old profiles. You can no longer access this profile but can still remove it</translation>
 <translation id="4746757725581505837">You're about to delete your <ph name="BRAND" /> data saved on this device</translation>
 <translation id="4748783296226936791">Sites usually connect to HID devices for features that use uncommon keyboards, game controllers and other devices</translation>
+<translation id="4750394297954878236">Suggestions</translation>
 <translation id="475088594373173692">First user</translation>
 <translation id="4751925628341802838">To get your history from your other devices, sign in and sync your history and tabs to <ph name="EMAIL" />. You'll also get your extensions and more on all of your devices. You can stop syncing at any time in Settings. Google may personalise Search and other services based on your history.</translation>
 <translation id="4754590344707355551">Enhance your browser with extensions</translation>
@@ -3790,6 +3790,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5052499409147950210">Edit site</translation>
 <translation id="5053233576223592551">Add username</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{You should change it now}other{You should change these now}}</translation>
+<translation id="5055015094595227120">Precise location</translation>
 <translation id="5057110919553308744">When you click the extension</translation>
 <translation id="5057480703570202545">Download history</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> wants to verify that it's you</translation>
@@ -4998,7 +4999,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6430202563517028640">Add link to reading list</translation>
 <translation id="6430814529589430811">Base64-encoded ASCII, single certificate</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> will set up automatic updates for all users of this computer.</translation>
-<translation id="6431556523611594411">Share open tabs</translation>
 <translation id="6431970976661940755">To get your tabs from <ph name="DEVICE" />, sign in and sync history. You'll also get your reading list and more on all of your devices. You can stop syncing at any time in Settings. Google may personalise Search and other services based on your history.</translation>
 <translation id="6434309073475700221">Discard</translation>
 <translation id="6434755719322447931">Chaotic</translation>
@@ -6328,6 +6328,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="784652447248278262">Current window</translation>
 <translation id="7848244988854036372">Open all (<ph name="URL_COUNT" />) in new tab group</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> for <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Auto browse</translation>
 <translation id="7849264908733290972">Open &amp;Image in New Tab</translation>
 <translation id="784934925303690534">Time range</translation>
 <translation id="7851303446278533774">Create, plan, summarise</translation>
@@ -6423,6 +6424,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7955672267519272700">Close <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">There are no <ph name="LANGUAGE" /> voices on your device. Connect to the Internet and try again.</translation>
 <translation id="7957074856830851026">See device information, such as its serial number or asset ID</translation>
+<translation id="7957681074232350541">Edit shortcuts</translation>
 <translation id="7958157896921135832">Increase font size</translation>
 <translation id="7961015016161918242">Never</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 password}other{{COUNT} passwords}}</translation>

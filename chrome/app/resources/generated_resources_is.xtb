@@ -1059,7 +1059,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2142826581348795579">Flipahópur ekki í fókus</translation>
 <translation id="2143765403545170146">Sýna alltaf tækjastiku við birtingu á öllum skjánum</translation>
 <translation id="2144536955299248197">Vottorðaskoðari: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Verið er að endurnýja Gemini...</translation>
 <translation id="2145688286532368277">Slökkt er á fínstillingu JavaScript fyrir þetta vefsvæði.</translation>
 <translation id="2146263598007866206">Vefsvæði gætu sjálfkrafa sótt tengdar skrár saman til að spara þér tíma</translation>
 <translation id="2147402320887035428">Þessi skrá kann að vera spilliforrit.<ph name="LINE_BREAK" />Örugg vefskoðun Google athugar hvort skráin sé óörugg — skönnun tekur almennt nokkrar sekúndur.</translation>
@@ -1620,7 +1619,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2751320815618312249">+ <ph name="NUM" /> í viðbót</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> vill fá upplýsingar um auðkennisnúmer öryggislykilsins þíns. Vefsvæðið fær að vita nákvæmlega hvaða öryggislykil þú notar.</translation>
 <translation id="2755367719610958252">Stjórna aðgengiseiginleikum</translation>
-<translation id="2755485474385016903">Allir í hópnum geta séð breytingar sem gerðar eru</translation>
 <translation id="2756754491396884324">Setja á bannlista og yfirgefa hóp?</translation>
 <translation id="2756936198272359372">Mega ekki nota JavaScript</translation>
 <translation id="2757292392033317957">Kveikja á hljóði á hægra vefsvæði</translation>
@@ -2877,6 +2875,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Loka síðu}one{Loka síðum}other{Loka síðum}}</translation>
 <translation id="4042941173059740150">Haltu áfram á <ph name="SITE_ETLD_PLUS_ONE" /> með <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Sjálfgefin leitarvél</translation>
+<translation id="4045441967987592849">Opna aftur</translation>
 <translation id="4046013316139505482">Þessar viðbætur þurfa ekki að sjá og skiptast á upplýsingum á þessu vefsvæði.</translation>
 <translation id="4046123991198612571">Næsta lag</translation>
 <translation id="4046655456159965535">Eyða birtum gögnum?</translation>
@@ -3506,6 +3505,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4745500401920035244">Kerfisstjórinn þinn hefur gert kerfislæga breytingu sem gerir suma eldri prófíla óvirka. Þú hefur ekki lengur aðgang að þessum prófíl en þú getur enn fjarlægt hann</translation>
 <translation id="4746757725581505837">Þú ert að fara eyða <ph name="BRAND" />-gögnunum þínum í þessu tæki</translation>
 <translation id="4748783296226936791">Yfirleitt tengjast vefsvæði HID-tækjum vegna eiginleika sem nota óalgeng lyklaborð, leikjafjarstýringar og önnur tæki</translation>
+<translation id="4750394297954878236">Tillögur</translation>
 <translation id="475088594373173692">Fyrsti notandi</translation>
 <translation id="4751925628341802838">Til að sækja ferilinn þinn úr öðrum tækjum skaltu skrá þig inn og samstilla ferilinn þinn og flipa við <ph name="EMAIL" />. Þú færð einnig viðbæturnar þínar og fleira í öllum tækjunum þínum. Þú getur stöðvað samstillingu hvenær sem er í stillingunum. Google kann að sérsníða Leit og aðrar þjónustur í samræmi við ferilinn þinn.</translation>
 <translation id="4754590344707355551">Gerðu vafrann þinn enn betri með viðbótum</translation>
@@ -3790,6 +3790,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5052499409147950210">Breyta vefsvæði</translation>
 <translation id="5053233576223592551">Bæta notandanafni við</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Þú ættir að breyta því strax}one{Þú ættir að breyta þeim strax}other{Þú ættir að breyta þeim strax}}</translation>
+<translation id="5055015094595227120">Nákvæm staðsetning</translation>
 <translation id="5057110919553308744">Þegar þú smellir á viðbótina</translation>
 <translation id="5057480703570202545">Niðurhalsferill</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vill staðfesta að þetta sért þú</translation>
@@ -4998,7 +4999,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6430202563517028640">Bæta tengli við leslista</translation>
 <translation id="6430814529589430811">Base64-kóðað ASCII, stakt vottorð</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> mun setja upp sjálfvirkar uppfærslur fyrir alla notendur tölvunnar.</translation>
-<translation id="6431556523611594411">Deila opnum flipum</translation>
 <translation id="6431970976661940755">Til að sækja flipana þína úr <ph name="DEVICE" /> skaltu skrá þig inn og samstilla feril. Þú færð einnig leslistann þinn og fleira í öllum tækjunum þínum. Þú getur stöðvað samstillingu hvenær sem er í stillingunum. Google kann að sérsníða Leit og aðrar þjónustur í samræmi við ferilinn þinn.</translation>
 <translation id="6434309073475700221">Fleygja</translation>
 <translation id="6434755719322447931">Óreiðukennt</translation>
@@ -6329,6 +6329,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="784652447248278262">Núverandi gluggi</translation>
 <translation id="7848244988854036372">Opna allt (<ph name="URL_COUNT" />) í nýjum flipahóp</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> í <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Sjálfvirk vöfrun</translation>
 <translation id="7849264908733290972">Opna mynd í nýjum fl&amp;ipa</translation>
 <translation id="784934925303690534">Tímabil</translation>
 <translation id="7851303446278533774">Búa til, skipuleggja, taka saman</translation>

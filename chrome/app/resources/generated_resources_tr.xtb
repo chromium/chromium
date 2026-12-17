@@ -1049,7 +1049,6 @@
 <translation id="2142826581348795579">Sekme grubunun odağı kaldırıldı</translation>
 <translation id="2143765403545170146">Tam Ekranda Araç Çubuğunu Her Zaman Göster</translation>
 <translation id="2144536955299248197">Sertifika Görüntüleyici: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini yenileniyor...</translation>
 <translation id="2145688286532368277">JavaScript optimizasyonu bu site için devre dışı.</translation>
 <translation id="2146263598007866206">Zamandan tasarruf etmeniz için siteler ilgili dosyaları otomatik olarak indirebilir</translation>
 <translation id="2147402320887035428">Bu dosya kötü amaçlı yazılım olabilir.<ph name="LINE_BREAK" />Google Güvenli Tarama bu dosyanın güvenli olup olmadığını kontrol ediyor. Tarama işlemi genellikle birkaç saniye sürer.</translation>
@@ -1607,7 +1606,6 @@
 <translation id="2751320815618312249">+ <ph name="NUM" /> tane daha</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" />, güvenlik anahtarınızın kimlik numarasını öğrenmek istiyor. Site, tam olarak hangi güvenlik anahtarını kullandığınız bilgisine sahiptir.</translation>
 <translation id="2755367719610958252">Erişilebilirlik özelliklerini yönet</translation>
-<translation id="2755485474385016903">Yapılan değişiklikleri gruptaki herkes görür</translation>
 <translation id="2756754491396884324">Kişiyi engelleyip gruptan ayrılmak istiyor musunuz?</translation>
 <translation id="2756936198272359372">JavaScript kullanmasına izin verilmeyenler</translation>
 <translation id="2757292392033317957">Sağdaki Sitenin Sesini Aç</translation>
@@ -2862,6 +2860,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Sayfadan Çık}other{Sayfalardan Çık}}</translation>
 <translation id="4042941173059740150"><ph name="SITE_ETLD_PLUS_ONE" /> sitesinde <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> kimliğinizle devam edin</translation>
 <translation id="404493185430269859">Varsayılan arama motoru</translation>
+<translation id="4045441967987592849">Yeniden aç</translation>
 <translation id="4046013316139505482">Bu uzantıların bu sitedeki bilgileri görmesi ve değiştirmesi gerekmiyor.</translation>
 <translation id="4046123991198612571">Sonraki parça</translation>
 <translation id="4046655456159965535">Gösterilen veriler silinsin mi?</translation>
@@ -3491,6 +3490,7 @@
 <translation id="4745500401920035244">Yöneticiniz, bazı eski profilleri devre dışı bırakan, sistem çapında bir değişiklik yaptı. Artık bu profile erişemezsiniz ancak profili kaldırabilirsiniz.</translation>
 <translation id="4746757725581505837">Bu cihazda kayıtlı <ph name="BRAND" /> verilerinizi silmek üzeresiniz</translation>
 <translation id="4748783296226936791">Yaygın olmayan klavye, oyun kumandası ve başka cihazları kullanan özellikler için siteler genellikle HID cihazlara bağlanır</translation>
+<translation id="4750394297954878236">Öneriler</translation>
 <translation id="475088594373173692">İlk kullanıcı</translation>
 <translation id="4751925628341802838">Diğer cihazlarınızdaki geçmişinize ulaşmak için oturum açıp geçmişinizi ve sekmelerinizi <ph name="EMAIL" /> ile senkronize edin. Ayrıca, uzantılarınıza ve diğer öğelerinize tüm cihazlarınızdan erişebilirsiniz. Senkronizasyonu istediğiniz zaman ayarlardan durdurabilirsiniz. Google, geçmişinize dayalı olarak Arama'yı ve diğer hizmetleri kişiselleştirebilir.</translation>
 <translation id="4754590344707355551">Uzantıları kullanarak tarayıcınızı geliştirin</translation>
@@ -3775,6 +3775,7 @@
 <translation id="5052499409147950210">Siteyi düzenle</translation>
 <translation id="5053233576223592551">Kullanıcı adı ekle</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Şifrenizi hemen değiştirmelisiniz}other{Bu şifreleri hemen değiştirmelisiniz}}</translation>
+<translation id="5055015094595227120">Tam konum</translation>
 <translation id="5057110919553308744">Uzantıyı tıkladığınızda</translation>
 <translation id="5057480703570202545">İndirme Geçmişi</translation>
 <translation id="5058771692413403640"><ph name="SITE" />, kimliğinizi doğrulamak istiyor</translation>
@@ -4983,7 +4984,6 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6430202563517028640">Bağlantıyı okuma listesine ekle</translation>
 <translation id="6430814529589430811">Base64 kodlu ASCII, tek sertifika</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> bu bilgisayarın tüm kullanıcıları için otomatik güncellemeleri ayarlar.</translation>
-<translation id="6431556523611594411">Açık sekmeleri paylaş</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> cihazındaki sekmelerinize ulaşmak için oturum açıp geçmişi senkronize edin. Ayrıca, tüm cihazlarınızdaki okuma listenize ve diğer öğelere de erişebilirsiniz. Senkronizasyonu istediğiniz zaman ayarlardan durdurabilirsiniz. Google, geçmişinize dayalı olarak Arama'yı ve diğer hizmetleri kişiselleştirebilir.</translation>
 <translation id="6434309073475700221">Kapat</translation>
 <translation id="6434755719322447931">Kaotik</translation>
@@ -6313,6 +6313,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="784652447248278262">Geçerli pencere</translation>
 <translation id="7848244988854036372">Tümünü (<ph name="URL_COUNT" />) yeni sekme grubunda aç</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> için <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">Otomatik gezinme</translation>
 <translation id="7849264908733290972">&amp;Resmi Yeni Sekmede Aç</translation>
 <translation id="784934925303690534">Zaman aralığı</translation>
 <translation id="7851303446278533774">Oluşturun, planlayın, özetleyin</translation>
@@ -6408,6 +6409,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7955672267519272700">Kapat: <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Cihazınızda <ph name="LANGUAGE" /> için ses bulunmuyor. İnternete bağlanıp tekrar deneyin.</translation>
 <translation id="7957074856830851026">Seri numarası veya öğe kimliği gibi cihaz bilgilerini görüntüleyin</translation>
+<translation id="7957681074232350541">Kısayolları düzenle</translation>
 <translation id="7958157896921135832">Yazı tipi boyutunu büyüt</translation>
 <translation id="7961015016161918242">Hiçbir zaman</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 şifre}other{{COUNT} şifre}}</translation>

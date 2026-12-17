@@ -1060,7 +1060,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2142826581348795579">Fokus er fjernet fra fanegruppen</translation>
 <translation id="2143765403545170146">Vis altid værktøjslinjen i fuld skærm</translation>
 <translation id="2144536955299248197">Certifikatfremviser: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini opdateres…</translation>
 <translation id="2145688286532368277">JavaScript-optimering er deaktiveret for dette website.</translation>
 <translation id="2146263598007866206">Websites kan automatisk downloade relaterede filer sammen for at spare tid</translation>
 <translation id="2147402320887035428">Denne fil kan være malware.<ph name="LINE_BREAK" />Google Beskyttet browsing tjekker, om denne fil er usikker – en scanning tager normalt et par sekunder.</translation>
@@ -1621,7 +1620,6 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2751320815618312249">+ <ph name="NUM" /> mere</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> anmoder om din sikkerhedsnøgles id-nummer. Websitet får at vide, præcis hvilken sikkerhedsnøgle du bruger.</translation>
 <translation id="2755367719610958252">Administrer hjælpefunktioner</translation>
-<translation id="2755485474385016903">Alle i gruppen kan se de ændringer, der foretages</translation>
 <translation id="2756754491396884324">Vil du blokere og forlade gruppen?</translation>
 <translation id="2756936198272359372">Har ikke tilladelse til at bruge JavaScript</translation>
 <translation id="2757292392033317957">Slå lyden til på websitet til højre</translation>
@@ -2878,6 +2876,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Forlad side}one{Forlad side}other{Forlad sider}}</translation>
 <translation id="4042941173059740150">Fortsæt til <ph name="SITE_ETLD_PLUS_ONE" /> med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Standardsøgemaskine</translation>
+<translation id="4045441967987592849">Genåbn</translation>
 <translation id="4046013316139505482">Disse udvidelser kan ikke se og ændre oplysninger på dette website.</translation>
 <translation id="4046123991198612571">Næste nummer</translation>
 <translation id="4046655456159965535">Vil du slette de viste data?</translation>
@@ -3507,6 +3506,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4745500401920035244">Din administrator har foretaget en systemændring, der deaktiverer nogle gamle profiler. Du kan ikke længere tilgå denne profil, men du kan stadig fjerne den</translation>
 <translation id="4746757725581505837">Du er ved at slette dine <ph name="BRAND" />-data, der er gemt på denne enhed</translation>
 <translation id="4748783296226936791">Websites opretter normalt forbindelse til HID-enheder i forbindelse med funktioner, der anvender ualmindelige tastaturer, spilcontrollere og andre enheder</translation>
+<translation id="4750394297954878236">Forslag</translation>
 <translation id="475088594373173692">Første bruger</translation>
 <translation id="4751925628341802838">Hvis du vil have adgang til din historik på dine andre enheder, skal du logge ind og synkronisere din historik og dine faner via <ph name="EMAIL" />. Du kan også se dine udvidelser og meget mere på alle dine enheder. Du kan til enhver tid stoppe med at synkronisere ved at gå til indstillingerne. Google kan tilpasse Søgning og andre tjenester baseret på din historik.</translation>
 <translation id="4754590344707355551">Få mere ud af din browser med udvidelser</translation>
@@ -3791,6 +3791,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5052499409147950210">Rediger website</translation>
 <translation id="5053233576223592551">Tilføj brugernavn</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Du bør ændre adgangskoden med det samme}one{Du bør ændre adgangskoden med det samme}other{Du bør ændre adgangskoderne med det samme}}</translation>
+<translation id="5055015094595227120">Præcis lokation</translation>
 <translation id="5057110919553308744">Når du klikker på udvidelsen</translation>
 <translation id="5057480703570202545">Downloadhistorik</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vil gerne verificere din identitet</translation>
@@ -4999,7 +5000,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6430202563517028640">Føj link til læseliste</translation>
 <translation id="6430814529589430811">Base64-kodet ASCII, enkeltcertifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> konfigurerer automatiske opdateringer for alle brugere af denne computer.</translation>
-<translation id="6431556523611594411">Del åbne faner</translation>
 <translation id="6431970976661940755">Log ind, og synkroniser historikken for at få adgang til dine faner fra <ph name="DEVICE" />. Du kan også se din læseliste og meget mere på alle dine enheder. Du kan til enhver tid stoppe med at synkronisere ved at gå til indstillingerne. Google kan tilpasse Søgning og andre tjenester baseret på din historik.</translation>
 <translation id="6434309073475700221">Kassér</translation>
 <translation id="6434755719322447931">Kaotisk</translation>
@@ -6331,6 +6331,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="784652447248278262">Aktuelt vindue</translation>
 <translation id="7848244988854036372">Åbn alle (<ph name="URL_COUNT" />) i en ny fanegruppe</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> til <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automatisk browsing</translation>
 <translation id="7849264908733290972">Åbn &amp;billede på ny fane</translation>
 <translation id="784934925303690534">Tidsinterval</translation>
 <translation id="7851303446278533774">Opret, planlæg, opsummer</translation>
@@ -6426,6 +6427,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7955672267519272700">Luk <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Der er ingen <ph name="LANGUAGE" /> stemmer på din enhed. Opret forbindelse til internettet, og prøv igen.</translation>
 <translation id="7957074856830851026">Se enhedsoplysninger som f.eks. serienummer eller aktiv-id</translation>
+<translation id="7957681074232350541">Rediger genveje</translation>
 <translation id="7958157896921135832">Forøg skriftstørrelse</translation>
 <translation id="7961015016161918242">Aldrig</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 adgangskode}one{{COUNT} adgangskode}other{{COUNT} adgangskoder}}</translation>

@@ -1050,7 +1050,6 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="2142826581348795579">Focus van tabbladgroep verwijderd</translation>
 <translation id="2143765403545170146">Werkbalk altijd tonen op volledig scherm</translation>
 <translation id="2144536955299248197">Certificaatweergave: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini wordt vernieuwd...</translation>
 <translation id="2145688286532368277">JavaScript-optimalisatie staat uit voor deze site.</translation>
 <translation id="2146263598007866206">Sites kunnen gerelateerde bestanden automatisch samen downloaden om tijd te besparen</translation>
 <translation id="2147402320887035428">Dit bestand is misschien malware.<ph name="LINE_BREAK" />Google Safe Browsing checkt of dit bestand onveilig is. Een scan duurt meestal een paar seconden.</translation>
@@ -1608,7 +1607,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="2751320815618312249">+ nog <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> wil het ID-nummer van je beveiligingssleutel weten. De site weet dan precies welke beveiligingssleutel je gebruikt.</translation>
 <translation id="2755367719610958252">Toegankelijkheidsfuncties beheren</translation>
-<translation id="2755485474385016903">Aangebrachte wijzigingen zijn zichtbaar voor iedereen in de groep</translation>
 <translation id="2756754491396884324">Blokkeren en groep verlaten?</translation>
 <translation id="2756936198272359372">Geen toestemming om JavaScript te gebruiken</translation>
 <translation id="2757292392033317957">Geluid van site rechts aanzetten</translation>
@@ -2863,6 +2861,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Pagina afsluiten}other{Pagina's afsluiten}}</translation>
 <translation id="4042941173059740150">Doorgaan naar <ph name="SITE_ETLD_PLUS_ONE" /> met <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Standaard­ zoekmachine</translation>
+<translation id="4045441967987592849">Opnieuw openen</translation>
 <translation id="4046013316139505482">Deze extensies hoeven geen informatie op deze site te bekijken en te wijzigen.</translation>
 <translation id="4046123991198612571">Volgend nummer</translation>
 <translation id="4046655456159965535">Weergegeven gegevens verwijderen?</translation>
@@ -3491,6 +3490,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="4745500401920035244">Je beheerder heeft een wijziging in het systeem aangebracht waardoor sommige oude profielen niet meer kunnen worden gebruikt. Je hebt geen toegang meer tot dit profiel, maar je kunt het nog wel verwijderen.</translation>
 <translation id="4746757725581505837">Je staat op het punt om je gegevens van <ph name="BRAND" /> te verwijderen die zijn opgeslagen op dit apparaat</translation>
 <translation id="4748783296226936791">Sites maken meestal verbinding met HID-apparaten voor functies die ongebruikelijke toetsenborden, gamecontrollers en andere apparaten gebruiken</translation>
+<translation id="4750394297954878236">Suggesties</translation>
 <translation id="475088594373173692">Eerste gebruiker</translation>
 <translation id="4751925628341802838">Log in en synchroniseer je geschiedenis en tabbladen met <ph name="EMAIL" /> om de geschiedenis van je andere apparaten te krijgen. Je kunt ook onder andere je extensies op al je apparaten gebruiken. Je kunt de synchronisatie op elk moment stopzetten via de instellingen. Google kan Zoeken en andere services personaliseren op basis van je geschiedenis.</translation>
 <translation id="4754590344707355551">Breid je browser uit met extensies</translation>
@@ -3774,6 +3774,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5052499409147950210">Site bewerken</translation>
 <translation id="5053233576223592551">Gebruikersnaam toevoegen</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Je moet het nu wijzigen}other{Je moet ze nu wijzigen}}</translation>
+<translation id="5055015094595227120">Exacte locatie</translation>
 <translation id="5057110919553308744">Wanneer je op de extensie klikt</translation>
 <translation id="5057480703570202545">Downloadgeschiedenis</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> wil verifiëren dat jij het bent</translation>
@@ -4978,7 +4979,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="6430202563517028640">Link toevoegen aan leeslijst</translation>
 <translation id="6430814529589430811">Base64 Encoded ASCII, één certificaat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> stelt automatische updates in voor alle gebruikers van deze computer.</translation>
-<translation id="6431556523611594411">Geopende tabbladen delen</translation>
 <translation id="6431970976661940755">Log in en synchroniseer je geschiedenis om de tabbladen van <ph name="DEVICE" /> te krijgen. Je kunt ook onder andere je leeslijst op al je apparaten gebruiken. Je kunt de synchronisatie op elk moment stopzetten via de instellingen. Google kan Zoeken en andere services personaliseren op basis van je geschiedenis.</translation>
 <translation id="6434309073475700221">Verwijderen</translation>
 <translation id="6434755719322447931">Chaotisch</translation>
@@ -6310,6 +6310,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="784652447248278262">Huidig venster</translation>
 <translation id="7848244988854036372">Alles (<ph name="URL_COUNT" />) openen in nieuwe tabbladgroep</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> voor <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automatisch browsen</translation>
 <translation id="7849264908733290972">&amp;Afbeelding openen op nieuw tabblad</translation>
 <translation id="784934925303690534">Periode</translation>
 <translation id="7851303446278533774">Maak, plan en vat samen</translation>
@@ -6405,6 +6406,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7955672267519272700"><ph name="TAB_TITLE" /> sluiten</translation>
 <translation id="7956918070009672177">Er staan geen stemmen voor het <ph name="LANGUAGE" /> op je apparaat. Maak verbinding met internet en probeer het opnieuw.</translation>
 <translation id="7957074856830851026">Apparaatgegevens bekijken, zoals serienummer of item-ID</translation>
+<translation id="7957681074232350541">Snelle links bewerken</translation>
 <translation id="7958157896921135832">Lettergrootte vergroten</translation>
 <translation id="7961015016161918242">Nooit</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 wachtwoord}other{{COUNT} wachtwoorden}}</translation>

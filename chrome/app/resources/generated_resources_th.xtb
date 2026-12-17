@@ -1049,7 +1049,6 @@
 <translation id="2142826581348795579">เลิกโฟกัสกลุ่มแท็บแล้ว</translation>
 <translation id="2143765403545170146">แสดงแถบเครื่องมือทุกครั้งในโหมดเต็มหน้าจอ</translation>
 <translation id="2144536955299248197">ผู้ดูใบรับรอง: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini กำลังรีเฟรช...</translation>
 <translation id="2145688286532368277">การเพิ่มประสิทธิภาพ JavaScript ปิดอยู่สำหรับเว็บไซต์นี้</translation>
 <translation id="2146263598007866206">เว็บไซต์อาจดาวน์โหลดไฟล์ที่เกี่ยวข้องพร้อมกันโดยอัตโนมัติเพื่อช่วยคุณประหยัดเวลา</translation>
 <translation id="2147402320887035428">ไฟล์นี้อาจเป็นมัลแวร์<ph name="LINE_BREAK" />Google Safe Browsing กำลังตรวจสอบว่าไฟล์นี้ไม่ปลอดภัยหรือไม่ โดยปกติแล้ว การสแกนจะใช้เวลา 2-3 วินาที</translation>
@@ -1607,7 +1606,6 @@
 <translation id="2751320815618312249">อีก <ph name="NUM" /> รายการ</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> ต้องการทราบหมายเลขรหัสของคีย์ความปลอดภัย เว็บไซต์จะทราบคีย์ความปลอดภัยที่คุณใช้อยู่</translation>
 <translation id="2755367719610958252">จัดการฟีเจอร์การเข้าถึง</translation>
-<translation id="2755485474385016903">ทุกคนในกลุ่มจะเห็นการเปลี่ยนแปลงที่ทํา</translation>
 <translation id="2756754491396884324">บล็อกและออกจากกลุ่มใช่ไหม</translation>
 <translation id="2756936198272359372">ไม่ได้รับอนุญาตให้ใช้ JavaScript</translation>
 <translation id="2757292392033317957">เปิดเสียงเว็บไซต์ด้านขวา</translation>
@@ -2862,6 +2860,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{หน้าที่ออกไป}other{หน้าที่ออกไป}}</translation>
 <translation id="4042941173059740150">ใช้ <ph name="SITE_ETLD_PLUS_ONE" /> ด้วย <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ต่อไป</translation>
 <translation id="404493185430269859">เครื่องมือค้นหาเริ่มต้น</translation>
+<translation id="4045441967987592849">เปิดอีกครั้ง</translation>
 <translation id="4046013316139505482">ส่วนขยายเหล่านี้ไม่จำเป็นต้องเห็นและเปลี่ยนแปลงข้อมูลในเว็บไซต์นี้</translation>
 <translation id="4046123991198612571">แทร็กถัดไป</translation>
 <translation id="4046655456159965535">ลบข้อมูลที่แสดงใช่ไหม</translation>
@@ -3491,6 +3490,7 @@
 <translation id="4745500401920035244">ผู้ดูแลระบบได้ทำการเปลี่ยนแปลงทั้งระบบซึ่งทำให้มีการปิดใช้โปรไฟล์เก่าบางรายการ คุณยังคงนําโปรไฟล์ออกได้ แม้จะเข้าถึงโปรไฟล์นี้ไม่ได้อีกต่อไปแล้วก็ตาม</translation>
 <translation id="4746757725581505837">คุณกำลังจะลบข้อมูล <ph name="BRAND" /> ที่บันทึกไว้ในอุปกรณ์นี้</translation>
 <translation id="4748783296226936791">โดยปกติแล้วเว็บไซต์จะเชื่อมต่อกับอุปกรณ์ HID เพื่อดำเนินการตามฟีเจอร์ที่ใช้แป้นพิมพ์ ตัวควบคุมเกม และอุปกรณ์อื่นๆ ที่ไม่ใช่แบบที่ใช้กันทั่วไป</translation>
+<translation id="4750394297954878236">คำแนะนำ</translation>
 <translation id="475088594373173692">ผู้ใช้แรก</translation>
 <translation id="4751925628341802838">ลงชื่อเข้าใช้และซิงค์ประวัติการเข้าชมและแท็บกับ <ph name="EMAIL" /> เพื่อรับประวัติการเข้าชมจากอุปกรณ์อื่นๆ นอกจากนี้ คุณยังรับส่วนขยายและข้อมูลอื่นๆ ในอุปกรณ์ทุกเครื่องได้ด้วย คุณหยุดการซิงค์ได้ทุกเมื่อในการตั้งค่า Google อาจปรับเปลี่ยน Search และบริการอื่นๆ ให้เหมาะกับคุณโดยอิงจากประวัติการเข้าชม</translation>
 <translation id="4754590344707355551">เพิ่มประสิทธิภาพเบราว์เซอร์ด้วยส่วนขยาย</translation>
@@ -3774,6 +3774,7 @@
 <translation id="5052499409147950210">แก้ไขเว็บไซต์</translation>
 <translation id="5053233576223592551">เพิ่มชื่อผู้ใช้</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{คุณควรเปลี่ยนรหัสผ่านดังกล่าวตอนนี้เลย}other{คุณควรเปลี่ยนรหัสผ่านดังกล่าวตอนนี้เลย}}</translation>
+<translation id="5055015094595227120">ตำแหน่งที่แน่นอน</translation>
 <translation id="5057110919553308744">เมื่อคุณคลิกส่วนขยาย</translation>
 <translation id="5057480703570202545">ประวัติการดาวน์โหลด</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> ต้องการยืนยันว่าเป็นคุณ</translation>
@@ -4978,7 +4979,6 @@
 <translation id="6430202563517028640">เพิ่มลิงก์ไปยังเรื่องรออ่าน</translation>
 <translation id="6430814529589430811">Base64-encoded ASCII, ใบรับรองเดี่ยว</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> จะติดตั้งการอัปเดตอัตโนมัติสำหรับผู้ใช้ทั้งหมดที่ใช้เครื่องคอมพิวเตอร์นี้</translation>
-<translation id="6431556523611594411">แชร์แท็บที่เปิดอยู่</translation>
 <translation id="6431970976661940755">ลงชื่อเข้าใช้และซิงค์ประวัติการเข้าชมเพื่อรับแท็บจาก <ph name="DEVICE" /> นอกจากนี้ คุณยังรับเรื่องรออ่านและข้อมูลอื่นๆ ในอุปกรณ์ทุกเครื่องได้ด้วย คุณหยุดการซิงค์ได้ทุกเมื่อในการตั้งค่า Google อาจปรับเปลี่ยน Search และบริการอื่นๆ ให้เหมาะกับคุณโดยอิงจากประวัติการเข้าชม</translation>
 <translation id="6434309073475700221">ทิ้ง</translation>
 <translation id="6434755719322447931">วุ่นวาย</translation>
@@ -6308,6 +6308,7 @@
 <translation id="784652447248278262">หน้าต่างปัจจุบัน</translation>
 <translation id="7848244988854036372">เปิดทั้งหมด (<ph name="URL_COUNT" />)ในกลุ่มแท็บใหม่</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" />สำหรับ <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">การท่องเว็บอัตโนมัติ</translation>
 <translation id="7849264908733290972">เปิด&amp;รูปภาพในแท็บใหม่</translation>
 <translation id="784934925303690534">ช่วงเวลา</translation>
 <translation id="7851303446278533774">สร้าง วางแผน สรุป</translation>
@@ -6403,6 +6404,7 @@
 <translation id="7955672267519272700">ปิด <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">ไม่มีเสียงภาษา<ph name="LANGUAGE" />บนอุปกรณ์ของคุณ เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</translation>
 <translation id="7957074856830851026">ดูข้อมูลอุปกรณ์ เช่น หมายเลขซีเรียลหรือรหัสเนื้อหา</translation>
+<translation id="7957681074232350541">แก้ไขทางลัด</translation>
 <translation id="7958157896921135832">เพิ่มขนาดอักษร</translation>
 <translation id="7961015016161918242">ไม่ต้องเลย</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{รหัสผ่าน 1 รายการ}other{รหัสผ่าน {COUNT} รายการ}}</translation>

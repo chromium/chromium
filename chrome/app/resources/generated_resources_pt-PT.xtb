@@ -1052,7 +1052,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2142826581348795579">Grupo de separadores não focado</translation>
 <translation id="2143765403545170146">Mostrar sempre a barra de ferramentas no modo de ecrã inteiro</translation>
 <translation id="2144536955299248197">Visualizador de certificados: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">O Gemini está a atualizar…</translation>
 <translation id="2145688286532368277">A otimização do JavaScript está desativada para este site.</translation>
 <translation id="2146263598007866206">Os sites podem transferir automaticamente ficheiros relacionados em simultâneo para poupar tempo.</translation>
 <translation id="2147402320887035428">Este ficheiro pode ser malware.<ph name="LINE_BREAK" />A Navegação Segura do Google está a verificar se este ficheiro não é seguro. Normalmente, uma análise demora alguns segundos.</translation>
@@ -1610,7 +1609,6 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2751320815618312249">E mais <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> quer saber qual é o número de ID da sua chave de segurança. O site irá saber exatamente qual é a chave de segurança que está a usar.</translation>
 <translation id="2755367719610958252">Gerir funcionalidades de acessibilidade</translation>
-<translation id="2755485474385016903">As alterações feitas são vistas por todos os membros do grupo</translation>
 <translation id="2756754491396884324">Bloquear e sair do grupo?</translation>
 <translation id="2756936198272359372">Sem autorização para usar JavaScript</translation>
 <translation id="2757292392033317957">Reativar som do site do lado direito</translation>
@@ -2868,6 +2866,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Sair da página}other{Sair das páginas}}</translation>
 <translation id="4042941173059740150">Continue para o <ph name="SITE_ETLD_PLUS_ONE" /> com o fornecedor <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Motor de pesquisa predefinido</translation>
+<translation id="4045441967987592849">Reabrir</translation>
 <translation id="4046013316139505482">Estas extensões não precisam de ver nem de alterar informações neste site.</translation>
 <translation id="4046123991198612571">Faixa seguinte</translation>
 <translation id="4046655456159965535">Eliminar os dados apresentados?</translation>
@@ -3499,6 +3498,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="4745500401920035244">O administrador fez uma alteração ao nível do sistema que desativa alguns perfis antigos. Já não pode aceder a este perfil, mas ainda o pode remover</translation>
 <translation id="4746757725581505837">Está prestes a eliminar os dados do <ph name="BRAND" /> guardados neste dispositivo</translation>
 <translation id="4748783296226936791">Normalmente, os sites estabelecem ligação a dispositivos HID para funcionalidades que utilizam teclados, comandos de jogos e outros dispositivos pouco comuns</translation>
+<translation id="4750394297954878236">Sugestões</translation>
 <translation id="475088594373173692">Primeiro utilizador</translation>
 <translation id="4751925628341802838">Para ver o histórico dos seus outros dispositivos, inicie sessão e sincronize o histórico e os separadores com a conta <ph name="EMAIL" />. Também tem acesso às suas extensões e muito mais em todos os seus dispositivos. Pode parar a sincronização em qualquer altura nas definições. A Google pode personalizar a Pesquisa e outros serviços com base no seu histórico.</translation>
 <translation id="4754590344707355551">Melhore o seu navegador com extensões</translation>
@@ -3786,6 +3786,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5052499409147950210">Editar site</translation>
 <translation id="5053233576223592551">Adicionar nome de utilizador</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Deve alterá-la agora}other{Deve alterá-las agora}}</translation>
+<translation id="5055015094595227120">Localização exata</translation>
 <translation id="5057110919553308744">Quando clica na extensão</translation>
 <translation id="5057480703570202545">Histórico de transferências</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> quer validar a sua identidade</translation>
@@ -4998,7 +4999,6 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="6430202563517028640">Adicionar link à Lista de leitura</translation>
 <translation id="6430814529589430811">Certificado único, ASCII codificado em Base64</translation>
 <translation id="6431347207794742960">O <ph name="PRODUCT_NAME" /> irá configurar actualizações automáticas para todos os utilizadores deste computador.</translation>
-<translation id="6431556523611594411">Partilhar separadores abertos</translation>
 <translation id="6431970976661940755">Para ver os separadores do dispositivo <ph name="DEVICE" />, inicie sessão e sincronize o histórico. Também tem acesso à sua Lista de leitura e muito mais em todos os seus dispositivos. Pode parar a sincronização em qualquer altura nas definições. A Google pode personalizar a Pesquisa e outros serviços com base no seu histórico.</translation>
 <translation id="6434309073475700221">Rejeitar</translation>
 <translation id="6434755719322447931">Caótico</translation>
@@ -6332,6 +6332,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="784652447248278262">Janela atual</translation>
 <translation id="7848244988854036372">Abra todos (<ph name="URL_COUNT" />) num novo grupo de separadores</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> por <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navegação automática</translation>
 <translation id="7849264908733290972">Abrir &amp;imagem num novo separador</translation>
 <translation id="784934925303690534">Intervalo de tempo</translation>
 <translation id="7851303446278533774">Crie, planeie e resuma</translation>
@@ -6427,6 +6428,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7955672267519272700">Fechar <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Não existem vozes em <ph name="LANGUAGE" /> no dispositivo. Ligue-se à Internet e tente novamente.</translation>
 <translation id="7957074856830851026">Ver informações do dispositivo, como o respetivo número de série ou ID do recurso</translation>
+<translation id="7957681074232350541">Editar atalhos</translation>
 <translation id="7958157896921135832">Aumentar tamanho do tipo de letra</translation>
 <translation id="7961015016161918242">Nunca</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 palavra-passe}other{{COUNT} palavras-passe}}</translation>

@@ -1050,7 +1050,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2142826581348795579">Valimata vahelehegrupp</translation>
 <translation id="2143765403545170146">Kuva täisekraanil alati tööriistariba</translation>
 <translation id="2144536955299248197">Sertifikaadi vaataja: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Geminit värskendatakse…</translation>
 <translation id="2145688286532368277">JavaScripti optimeerimine on selle saidi jaoks välja lülitatud.</translation>
 <translation id="2146263598007866206">Saidid võivad seotud faile koos automaatselt alla laadida, et teie aega säästa</translation>
 <translation id="2147402320887035428">See fail võib olla pahavara.<ph name="LINE_BREAK" />GGoogle'i ohutu sirvimine kontrollib, kas see fail on ebaturvaline – skannimiseks kulub tavaliselt mõni sekund.</translation>
@@ -1611,7 +1610,6 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2751320815618312249">+ veel <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> soovib teada saada teie turvavõtme ID-numbrit. Sait teab täpselt, millist turvavõtit kasutate.</translation>
 <translation id="2755367719610958252">Juurdepääsetavuse funktsioonide haldamine</translation>
-<translation id="2755485474385016903">Tehtud muudatusi näevad kõik grupi liikmed</translation>
 <translation id="2756754491396884324">Kas blokeerida ja grupist lahkuda?</translation>
 <translation id="2756936198272359372">Pole lubatud kasutada JavaScripti</translation>
 <translation id="2757292392033317957">Tühista parempoolse saidi vaigistus</translation>
@@ -2868,6 +2866,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Välju lehelt}other{Välju lehtedelt}}</translation>
 <translation id="4042941173059740150">Minge saidile <ph name="SITE_ETLD_PLUS_ONE" /> kontoga <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Vaikeotsingumootor</translation>
+<translation id="4045441967987592849">Ava uuesti</translation>
 <translation id="4046013316139505482">Need laiendused ei pea sellel saidil olevat teavet nägema ega saama seda muuta.</translation>
 <translation id="4046123991198612571">Järgmine lugu</translation>
 <translation id="4046655456159965535">Kas kustutada kuvatavad andmed?</translation>
@@ -3497,6 +3496,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="4745500401920035244">Teie administraator tegi süsteemiülese muudatuse, mis keelab mõned vanad profiilid. Te ei pääse sellele profiilile enam juurde, kuid saate selle siiski eemaldada</translation>
 <translation id="4746757725581505837">Kustutate oma teenuse <ph name="BRAND" /> andmed, mis on salvestatud sellesse seadmesse</translation>
 <translation id="4748783296226936791">Saidid loovad HID-seadmetega ühenduse tavaliselt funktsioonide jaoks, mis kasutavad tavapäratuid klaviatuure, mängupulte ja muid seadmeid.</translation>
+<translation id="4750394297954878236">Soovitused</translation>
 <translation id="475088594373173692">Esimene kasutaja</translation>
 <translation id="4751925628341802838">Oma ajaloo hankimiseks teistest seadmetest logige sisse ning sünkroonige oma ajalugu ja vahelehed kontoga <ph name="EMAIL" />. Lisaks pääsete kõigis seadmetes juurde oma laiendustele ja muule. Sünkroonimise võite seadetes igal ajal lõpetada. Google võib Otsingut ja muid teenuseid teie ajaloo alusel isikupärastada.</translation>
 <translation id="4754590344707355551">Täiustage oma brauserit laiendustega</translation>
@@ -3781,6 +3781,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5052499409147950210">Saidi muutmine</translation>
 <translation id="5053233576223592551">Lisa kasutajanimi</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Peaksite seda kohe muutma}other{Peaksite neid kohe muutma}}</translation>
+<translation id="5055015094595227120">Täpne asukoht</translation>
 <translation id="5057110919553308744">Laiendusel klõpsamisel</translation>
 <translation id="5057480703570202545">Allalaadimiste ajalugu</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> soovib teie isiku kinnitada</translation>
@@ -4989,7 +4990,6 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="6430202563517028640">Lingi lisamine lugemisloendisse</translation>
 <translation id="6430814529589430811">Base64 kodeeritud ASCII, üks sertifikaat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> seadistab automaatsed värskendused selle arvuti kõikide kasutajate jaoks.</translation>
-<translation id="6431556523611594411">Avatud vahelehtede jagamine</translation>
 <translation id="6431970976661940755">Oma vahelehtede hankimiseks seadmest <ph name="DEVICE" /> logige sisse ja sünkroonige ajalugu. Lisaks pääsete kõigis seadmetes juurde oma lugemisloendile ja muule. Sünkroonimise võite seadetes igal ajal lõpetada. Google võib Otsingut ja muid teenuseid teie ajaloo alusel isikupärastada.</translation>
 <translation id="6434309073475700221">Loobu</translation>
 <translation id="6434755719322447931">Kaootiline</translation>
@@ -6319,6 +6319,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="784652447248278262">Praegune aken</translation>
 <translation id="7848244988854036372">Ava kõik (<ph name="URL_COUNT" />) uues vahelehegrupis</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> – <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automaatne sirvimine</translation>
 <translation id="7849264908733290972">Ava &amp;pilt uuel vahelehel</translation>
 <translation id="784934925303690534">Ajavahemik</translation>
 <translation id="7851303446278533774">Looge, kavandage, tehke kokkuvõte</translation>
@@ -6414,6 +6415,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7955672267519272700">Sule <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Seadmest puuduvad järgmises keeles hääled: <ph name="LANGUAGE" />. Looge internetiühendus ja proovige uuesti.</translation>
 <translation id="7957074856830851026">Seadme teabe (nt seerianumbri või vara ID) vaatamine</translation>
+<translation id="7957681074232350541">Muuda otseteid</translation>
 <translation id="7958157896921135832">Fondi suuruse suurendamine</translation>
 <translation id="7961015016161918242">Mitte kunagi</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 parool}other{{COUNT} parooli}}</translation>

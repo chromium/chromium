@@ -1059,7 +1059,6 @@
 <translation id="2142826581348795579">Välilehtiryhmän tarkennus lopetettu</translation>
 <translation id="2143765403545170146">Näytä työkalupalkki aina koko näytön tilassa</translation>
 <translation id="2144536955299248197">Varmennetiedot: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini päivittyy…</translation>
 <translation id="2145688286532368277">JavaScript-optimointi on pois päältä tällä sivustolla.</translation>
 <translation id="2146263598007866206">Sivustot voivat ladata toisiinsa liittyviä tiedostoja automaattisesti yhdessä säästääkseen aikaa</translation>
 <translation id="2147402320887035428">Tämä tiedosto saattaa olla haittaohjelma.<ph name="LINE_BREAK" />Googlen selaussuoja tarkistaa, onko tiedosto vaarallinen – tarkistuksessa kuluu yleensä muutama sekunti.</translation>
@@ -1620,7 +1619,6 @@
 <translation id="2751320815618312249">+ <ph name="NUM" /> muuta</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> haluaa tietää suojausavaimesi tunnuksen. Sivusto saa tietää tarkalleen, mitä suojausavainta käytät.</translation>
 <translation id="2755367719610958252">Hallinnoi saavutettavuusominaisuuksia</translation>
-<translation id="2755485474385016903">Muutokset näkyvät kaikille ryhmän jäsenille</translation>
 <translation id="2756754491396884324">Estetäänkö ja poistutaanko ryhmästä?</translation>
 <translation id="2756936198272359372">JavaScriptin käyttö kielletty</translation>
 <translation id="2757292392033317957">Poista oikeanpuoleisen sivuston mykistys</translation>
@@ -2874,6 +2872,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Sulje sivu}other{Sulje sivut}}</translation>
 <translation id="4042941173059740150">Jatka sovellukseen <ph name="SITE_ETLD_PLUS_ONE" /> kumppanin <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> kanssa</translation>
 <translation id="404493185430269859">Oletushakukone</translation>
+<translation id="4045441967987592849">Avaa uudelleen</translation>
 <translation id="4046013316139505482">Näiden laajennusten ei tarvitse nähdä tai muokata sivuston tietoja.</translation>
 <translation id="4046123991198612571">Seuraava kappale</translation>
 <translation id="4046655456159965535">Poistetaanko näkyvä data?</translation>
@@ -3503,6 +3502,7 @@
 <translation id="4745500401920035244">Järjestelmänvalvoja on tehnyt koko järjestelmän laajuisen muutoksen, joka poistaa joitain vanhoja profiileja käytöstä. Et voi enää käyttää tätä profiilia, mutta voit edelleen poistaa sen</translation>
 <translation id="4746757725581505837">Olet poistamassa tälle laitteelle tallennettua <ph name="BRAND" /> ‑dataa</translation>
 <translation id="4748783296226936791">Sivustot yhdistävät yleensä HID-laitteisiin esim. käyttääkseen epätavallisia näppäimistöjä, peliohjaimia tai muita laitteita</translation>
+<translation id="4750394297954878236">Ehdotukset</translation>
 <translation id="475088594373173692">Ensimmäinen käyttäjä</translation>
 <translation id="4751925628341802838">Jos haluat nähdä historian muilta laitteilta, kirjaudu sisään ja synkronoi historia ja välilehdet tilille <ph name="EMAIL" />. Voit myös käyttää laajennuksia ja muita ominaisuuksia kaikilla laitteillasi. Voit lopettaa synkronoinnin milloin tahansa asetuksista. Google voi personoida Hakua ja muita palveluita historiasi perusteella.</translation>
 <translation id="4754590344707355551">Selaimen tehostaminen laajennuksilla</translation>
@@ -3787,6 +3787,7 @@
 <translation id="5052499409147950210">Muokkaa sivustoa</translation>
 <translation id="5053233576223592551">Lisää käyttäjätunnus</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Vaihda se nyt}other{Vaihda ne nyt}}</translation>
+<translation id="5055015094595227120">Tarkka sijainti</translation>
 <translation id="5057110919553308744">Kun klikkaat laajennusta</translation>
 <translation id="5057480703570202545">Lataushistoria</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> haluaa vahvistaa henkilöllisyytesi</translation>
@@ -4995,7 +4996,6 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6430202563517028640">Lisää linkki lukulistalle</translation>
 <translation id="6430814529589430811">Base64-koodattu ASCII, yksittäinen varmenne</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> ottaa käyttöön automaattiset päivitykset kaikille tämän tietokoneen käyttäjille.</translation>
-<translation id="6431556523611594411">Jaa avoimet välilehdet</translation>
 <translation id="6431970976661940755">Jos haluat käyttää välilehtiä (<ph name="DEVICE" />), kirjaudu sisään ja synkronoi historia. Voit myös käyttää esimerkiksi lukulistaa kaikilla laitteillasi. Voit lopettaa synkronoinnin milloin tahansa asetuksista. Google voi personoida Hakua ja muita palveluita historiasi perusteella.</translation>
 <translation id="6434309073475700221">Hylkää</translation>
 <translation id="6434755719322447931">Kaoottinen</translation>
@@ -6327,6 +6327,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="784652447248278262">Nykyinen ikkuna</translation>
 <translation id="7848244988854036372">Avaa kaikki (<ph name="URL_COUNT" />) uudelle välilehtiryhmälle</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" />, <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Automaattiselaus</translation>
 <translation id="7849264908733290972">Avaa kuva uudessa väl&amp;ilehdessä</translation>
 <translation id="784934925303690534">Aikaväli</translation>
 <translation id="7851303446278533774">Luo, suunnittele ja tee yhteenvetoja</translation>
@@ -6422,6 +6423,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7955672267519272700">Sulje <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Laitteella ei ole ääniä (<ph name="LANGUAGE" />). Muodosta internetyhteys ja yritä uudelleen.</translation>
 <translation id="7957074856830851026">Katso laitteen tietoja, esim. sarjanumero tai sisältökohteen tunnus</translation>
+<translation id="7957681074232350541">Muokkaa pikapainikkeita</translation>
 <translation id="7958157896921135832">Suurenna fonttikokoa</translation>
 <translation id="7961015016161918242">Ei koskaan</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 salasana}other{{COUNT} salasanaa}}</translation>

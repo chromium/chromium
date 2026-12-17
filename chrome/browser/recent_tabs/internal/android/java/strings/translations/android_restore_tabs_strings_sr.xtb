@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Изабрано је</translation>
 <translation id="1356944128023012143">Затворен је ток рада листа синхронизованих уређаја и изабраних картица са тих уређаја које треба вратити новим враћањем.</translation>
 <translation id="1816430105422765050">Пређите на друге синхронизоване уређаје у оквиру ове ставке менија.</translation>
+<translation id="2279895109976596821">Изаберите групу картица <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">Можете да вратите картице са уређаја наведеног у наставку</translation>
 <translation id="3575801299326994724">Прегледајте изабране картице које желите да вратите са тренутно изабраног уређаја.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> картица, последњи пут ажурирана: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> картица, последњи пут ажурирана: <ph name="TIME_SINCE_MODIFIED" />}few{<ph name="TABS_COUNT_MANY" /> картице, последњи пут ажуриране: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> картица, последњи пут ажуриране: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Није изабрано</translation>
 <translation id="8003146088970081079">Одаберите уређај са ког желите да враћате картице</translation>
 <translation id="8019269305087157499">Отворите са</translation>
+<translation id="8534376667493353823">Већ је отворена</translation>
 </translationbundle>

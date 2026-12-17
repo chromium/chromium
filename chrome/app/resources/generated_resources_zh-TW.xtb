@@ -1042,7 +1042,6 @@
 <translation id="2142826581348795579">已將焦點移出分頁群組</translation>
 <translation id="2143765403545170146">啟用全螢幕模式時一律顯示工具列</translation>
 <translation id="2144536955299248197">憑證檢視者：<ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini 正在重新整理...</translation>
 <translation id="2145688286532368277">這個網站已關閉 JavaScript 最佳化功能。</translation>
 <translation id="2146263598007866206">網站可能會自動一併下載相關檔案，為你節省時間</translation>
 <translation id="2147402320887035428">這個檔案可能有惡意軟體。<ph name="LINE_BREAK" />Google 安全瀏覽功能正在檢查這個檔案是否安全，掃描程序通常需要幾秒鐘的時間。</translation>
@@ -1599,7 +1598,6 @@
 <translation id="2751320815618312249">和另外 <ph name="NUM" /> 個</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> 想取得安全金鑰的 ID，該網站將可完全瞭解你正在使用的安全金鑰。</translation>
 <translation id="2755367719610958252">管理無障礙功能</translation>
-<translation id="2755485474385016903">群組成員都會看到所做的變更</translation>
 <translation id="2756754491396884324">要封鎖成員並退出群組嗎？</translation>
 <translation id="2756936198272359372">不允許使用 JavaScript</translation>
 <translation id="2757292392033317957">將右側網站取消靜音</translation>
@@ -2849,6 +2847,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{離開網頁}other{離開網頁}}</translation>
 <translation id="4042941173059740150">繼續透過 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 使用 <ph name="SITE_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">預設搜尋引擎</translation>
+<translation id="4045441967987592849">重新開啟</translation>
 <translation id="4046013316139505482">這些擴充功能不需要查看和變更這個網站上的資訊。</translation>
 <translation id="4046123991198612571">下一首曲目</translation>
 <translation id="4046655456159965535">要刪除顯示的資料嗎？</translation>
@@ -3470,6 +3469,7 @@
 <translation id="4745500401920035244">你的管理員變更了系統設定，部分舊設定檔因此停用。你無法再存取這個設定檔，但可將其移除</translation>
 <translation id="4746757725581505837">你即將刪除儲存在這部裝置上的 <ph name="BRAND" /> 資料</translation>
 <translation id="4748783296226936791">網站通常會連線至 HID 裝置，是因為有功能需要使用非標準鍵盤、遊戲控制器和其他裝置。</translation>
+<translation id="4750394297954878236">建議</translation>
 <translation id="475088594373173692">第一位使用者</translation>
 <translation id="4751925628341802838">如要存取其他裝置的歷史記錄，請登入帳戶，並將歷史記錄和分頁同步到 <ph name="EMAIL" />。這樣一來，擴充功能和其他資料也能同步到所有裝置。你隨時可以前往設定停止同步。Google 可能會根據你的歷史記錄，在 Google 搜尋和其他服務提供個人化體驗。</translation>
 <translation id="4754590344707355551">用擴充功能強化瀏覽器</translation>
@@ -3752,6 +3752,7 @@
 <translation id="5052499409147950210">編輯網站</translation>
 <translation id="5053233576223592551">新增使用者名稱</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{建議你立即變更}other{建議你立即變更}}</translation>
+<translation id="5055015094595227120">精確位置</translation>
 <translation id="5057110919553308744">當你點選擴充功能時</translation>
 <translation id="5057480703570202545">下載記錄</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> 想驗證身分</translation>
@@ -4950,7 +4951,6 @@
 <translation id="6430202563517028640">將連結加入閱讀清單</translation>
 <translation id="6430814529589430811">Base64-編碼 ASCII，單一憑證</translation>
 <translation id="6431347207794742960">「<ph name="PRODUCT_NAME" />」將為這部電腦的所有使用者設定自動更新。</translation>
-<translation id="6431556523611594411">分享已開啟的分頁</translation>
 <translation id="6431970976661940755">如要存取「<ph name="DEVICE" />」的分頁，請登入並同步歷史記錄。這樣一來，閱讀清單和其他資料也能同步到所有裝置。你隨時可以前往設定停止同步。Google 可能會根據你的歷史記錄，在 Google 搜尋和其他服務提供個人化體驗。</translation>
 <translation id="6434309073475700221">捨棄</translation>
 <translation id="6434755719322447931">混亂</translation>
@@ -6269,6 +6269,7 @@
 <translation id="784652447248278262">目前的視窗</translation>
 <translation id="7848244988854036372">在新分頁群組中開啟所有書籤 (<ph name="URL_COUNT" /> 個)</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> 的<ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">自動瀏覽</translation>
 <translation id="7849264908733290972">在新分頁中開啟圖片(&amp;I)</translation>
 <translation id="784934925303690534">時間範圍</translation>
 <translation id="7851303446278533774">建立、規劃、重點摘要</translation>
@@ -6364,6 +6365,7 @@
 <translation id="7955672267519272700">關閉「<ph name="TAB_TITLE" />」</translation>
 <translation id="7956918070009672177">裝置上沒有<ph name="LANGUAGE" />語音。請連線至網際網路，然後再試一次。</translation>
 <translation id="7957074856830851026">查看裝置資訊，例如裝置序號或資產 ID</translation>
+<translation id="7957681074232350541">編輯捷徑</translation>
 <translation id="7958157896921135832">放大字體</translation>
 <translation id="7961015016161918242">一律不要</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 組密碼}other{{COUNT} 組密碼}}</translation>

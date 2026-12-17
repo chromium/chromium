@@ -1050,7 +1050,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2142826581348795579">S'ha tret el focus del grup de pestanyes</translation>
 <translation id="2143765403545170146">Mostra sempre la barra d'eines en el mode de pantalla completa</translation>
 <translation id="2144536955299248197">Lector de certificats: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini s'està actualitzant...</translation>
 <translation id="2145688286532368277">L'optimització de JavaScript està desactivada per a aquest lloc web.</translation>
 <translation id="2146263598007866206">És possible que els llocs web baixin automàticament fitxers relacionats en grup per estalviar-te temps</translation>
 <translation id="2147402320887035428">És possible que aquest fitxer sigui programari maliciós.<ph name="LINE_BREAK" />Navegació segura de Google està comprovant si el fitxer no és segur. La cerca sol tardar uns quants segons.</translation>
@@ -1608,7 +1607,6 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2751320815618312249">i <ph name="NUM" /> més</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> vol saber el número d'identificador de la teva clau de seguretat. El lloc web sabrà quina clau de seguretat estàs fent servir exactament.</translation>
 <translation id="2755367719610958252">Gestiona les funcions d'accessibilitat</translation>
-<translation id="2755485474385016903">Tothom del grup podrà veure els canvis que es facin</translation>
 <translation id="2756754491396884324">Vols bloquejar aquest membre i sortir del grup?</translation>
 <translation id="2756936198272359372">Sense permís per utilitzar JavaScript</translation>
 <translation id="2757292392033317957">Deixa de silenciar el lloc web de la dreta</translation>
@@ -2862,6 +2860,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Surt de la pàgina}other{Surt de les pàgines}}</translation>
 <translation id="4042941173059740150">Continua a <ph name="SITE_ETLD_PLUS_ONE" /> amb <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Motor de cerca predeterminat</translation>
+<translation id="4045441967987592849">Torna a obrir</translation>
 <translation id="4046013316139505482">Aquestes extensions no necessiten veure ni modificar la informació d'aquest lloc web.</translation>
 <translation id="4046123991198612571">Pista següent</translation>
 <translation id="4046655456159965535">Vols suprimir les dades mostrades?</translation>
@@ -3491,6 +3490,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4745500401920035244">L'administrador ha fet un canvi que desactiva alguns perfils antics en tot el sistema. Ja no pots accedir a aquest perfil, però encara el pots suprimir.</translation>
 <translation id="4746757725581505837">Estàs a punt de suprimir les dades de <ph name="BRAND" /> desades en aquest dispositiu</translation>
 <translation id="4748783296226936791">Els llocs web solen connectar-se a dispositius HID per a funcions que utilitzen teclats, comandaments de joc i altres dispositius poc habituals</translation>
+<translation id="4750394297954878236">Suggeriments</translation>
 <translation id="475088594373173692">Primer usuari</translation>
 <translation id="4751925628341802838">Per accedir a l'historial dels teus altres dispositius, inicia la sessió i sincronitza l'historial i les pestanyes amb <ph name="EMAIL" />. També obtindràs les extensions i altres dades en tots els teus dispositius. Pots aturar la sincronització en qualsevol moment a la configuració. És possible que Google personalitzi la Cerca i altres serveis en funció del teu historial.</translation>
 <translation id="4754590344707355551">Millora el navegador amb extensions</translation>
@@ -3774,6 +3774,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5052499409147950210">Edita el lloc</translation>
 <translation id="5053233576223592551">Afegeix el nom d'usuari</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Hauries de canviar-la ara}other{Hauries de canviar-les ara}}</translation>
+<translation id="5055015094595227120">Ubicació precisa</translation>
 <translation id="5057110919553308744">Quan facis clic a l'extensió</translation>
 <translation id="5057480703570202545">Historial de baixades</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vol verificar la teva identitat</translation>
@@ -4980,7 +4981,6 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6430202563517028640">Afegeix l'enllaç a la llista de lectura</translation>
 <translation id="6430814529589430811">ASCII codificat en Base64, certificat únic</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> configurarà les actualitzacions automàtiques per a tots els usuaris d'aquest equip.</translation>
-<translation id="6431556523611594411">Comparteix les pestanyes obertes</translation>
 <translation id="6431970976661940755">Per accedir a les pestanyes <ph name="DEVICE" />, inicia la sessió i sincronitza l'historial. També obtindràs la llista de lectura i altres dades en tots els teus dispositius. Pots aturar la sincronització en qualsevol moment a la configuració. És possible que Google personalitzi la Cerca i altres serveis en funció del teu historial.</translation>
 <translation id="6434309073475700221">Descarta els canvis</translation>
 <translation id="6434755719322447931">Caòtic</translation>
@@ -6312,6 +6312,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="784652447248278262">Finestra actual</translation>
 <translation id="7848244988854036372">Obre'ls tots (<ph name="URL_COUNT" />) en un grup de pestanyes nou</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> per a <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navegació automàtica</translation>
 <translation id="7849264908733290972">Obre la &amp;imatge en una pestanya nova</translation>
 <translation id="784934925303690534">Interval de temps</translation>
 <translation id="7851303446278533774">Crea, planifica i resumeix</translation>
@@ -6407,6 +6408,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7955672267519272700">Tanca <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">No hi ha cap veu en <ph name="LANGUAGE" /> al teu dispositiu. Connecta't a Internet i torna-ho a provar.</translation>
 <translation id="7957074856830851026">Mostra la informació del dispositiu, com ara el número de sèrie o l'identificador de recurs</translation>
+<translation id="7957681074232350541">Edita les dreceres</translation>
 <translation id="7958157896921135832">Augmenta el cos de font</translation>
 <translation id="7961015016161918242">Mai</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 contrasenya}other{{COUNT} contrasenyes}}</translation>

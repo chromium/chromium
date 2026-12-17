@@ -868,6 +868,7 @@ Ne možete da sačuvate nove obeleživače na nalogu dok ne izbrišete neke. Ako
 <translation id="93760716455950538">Restartujte Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Opozovi deljenje kartice sa Google pretragom}one{Opozovi deljenje # kartice sa Google pretragom}few{Opozovi deljenje # kartice sa Google pretragom}other{Opozovi deljenje # kartica sa Google pretragom}}</translation>
 <translation id="945522503751344254">Pošalji povratne informacije</translation>
+<translation id="977913350136942227">Zatvori Google objektiv</translation>
 <translation id="983803489796659991">Instalacija nije uspela zato što server za ažuriranje nema nikakve heširane podatke za aplikaciju.</translation>
 <translation id="989816563149873169">Pomoću prečice <ph name="SHORTCUT" /> možete da prelazite sa jednog Chrome profila na drugi</translation>
 </translationbundle>

@@ -1057,7 +1057,6 @@
 <translation id="2142826581348795579">קבוצת הכרטיסיות לא נמצאת במיקוד</translation>
 <translation id="2143765403545170146">הצגה תמיד של סרגל הכלים במצב מסך מלא</translation>
 <translation id="2144536955299248197">מציג האישורים: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">‏‫Gemini מתרענן…</translation>
 <translation id="2145688286532368277">‏האופטימיזציה של JavaScript מושבתת באתר הזה.</translation>
 <translation id="2146263598007866206">כדי לחסוך זמן, אתרים עשויים להוריד קבצים קשורים יחד, באופן אוטומטי</translation>
 <translation id="2147402320887035428">‏יכול להיות שהקובץ הזה הוא תוכנה זדונית.<ph name="LINE_BREAK" />הגלישה הבטוחה של Google בודקת אם הקובץ הזה לא בטוח – הסריקה נמשכת בדרך כלל כמה שניות.</translation>
@@ -1618,7 +1617,6 @@
 <translation id="2751320815618312249">ועוד <ph name="NUM" /></translation>
 <translation id="2751883373055093745">האתר <ph name="WEBSITE" /> מבקש לשמור את המספר המזהה של מפתח האבטחה שלך. האתר יוכל לדעת בדיוק איזה מפתח אבטחה משמש אותך.</translation>
 <translation id="2755367719610958252">ניהול של תכונות הנגישות</translation>
-<translation id="2755485474385016903">כל חברי הקבוצה יכולים לראות את השינויים</translation>
 <translation id="2756754491396884324">לחסום את הקבוצה ולצאת ממנה?</translation>
 <translation id="2756936198272359372">‏לא מורשים להשתמש ב-JavaScript</translation>
 <translation id="2757292392033317957">ביטול ההשתקה של האתר שבצד ימין</translation>
@@ -2874,6 +2872,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{יציאה מהדף}one{יציאה מהדפים}two{יציאה מהדפים}other{יציאה מהדפים}}</translation>
 <translation id="4042941173059740150">יש לך אפשרות להמשיך לאתר <ph name="SITE_ETLD_PLUS_ONE" /> עם החשבון <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">מנוע החיפוש המוגדר כברירת מחדל</translation>
+<translation id="4045441967987592849">פתיחה מחדש</translation>
 <translation id="4046013316139505482">לתוספים האלה לא דרושה יכולת לראות את המידע באתר הזה ולשנות אותו.</translation>
 <translation id="4046123991198612571">הרצועה הבאה</translation>
 <translation id="4046655456159965535">למחוק את הנתונים המוצגים?</translation>
@@ -3503,6 +3502,7 @@
 <translation id="4745500401920035244">בעקבות עריכה של האדמין בכלל המערכת, חלק מהפרופילים הישנים מושבתים. אין לך יותר גישה לפרופיל הזה, אבל יש לך אפשרות להסיר אותו</translation>
 <translation id="4746757725581505837">בחרת למחוק את הנתונים של <ph name="BRAND" /> ששמורים במכשיר הזה</translation>
 <translation id="4748783296226936791">‏בדרך כלל, אתרים מתחברים למכשירי HID כדי לתמוך בתכונות שמשתמשות במקלדות, בשלטים רחוקים למשחקים ובמכשירים אחרים שאינם נפוצים</translation>
+<translation id="4750394297954878236">הצעות</translation>
 <translation id="475088594373173692">משתמש ראשון</translation>
 <translation id="4751925628341802838">‏כדי להעביר את ההיסטוריה מהמכשירים האחרים שלך, צריך להיכנס לחשבון <ph name="EMAIL" /> ולסנכרן אליו את ההיסטוריה והכרטיסיות. גם התוספים ופריטים נוספים יופיעו בכל המכשירים שלך. תמיד אפשר להיכנס להגדרות ולהפסיק את הסנכרון. יכול להיות ש-Google תתאים לך אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="4754590344707355551">משפרים את פעילות הדפדפן עם תוספים</translation>
@@ -3787,6 +3787,7 @@
 <translation id="5052499409147950210">עריכת אתר</translation>
 <translation id="5053233576223592551">הוספת שם משתמש</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{עליך לשנות את הסיסמה הזו עכשיו}one{עליך לשנות את הסיסמאות האלה עכשיו}two{עליך לשנות את הסיסמאות האלה עכשיו}other{עליך לשנות את הסיסמאות האלה עכשיו}}</translation>
+<translation id="5055015094595227120">מיקום מדויק</translation>
 <translation id="5057110919553308744">בלחיצה על התוסף</translation>
 <translation id="5057480703570202545">היסטוריית ההורדות</translation>
 <translation id="5058771692413403640">האתר <ph name="SITE" /> רוצה לאמת את זהותך</translation>
@@ -4994,7 +4995,6 @@
 <translation id="6430202563517028640">הוספת הקישור לרשימת הקריאה</translation>
 <translation id="6430814529589430811">‏ASCII בקידוד Base64, אישור יחיד</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> יגדיר עדכונים אוטומטיים לכל המשתמשים במחשב זה.</translation>
-<translation id="6431556523611594411">שיתוף הכרטיסיות הפתוחות</translation>
 <translation id="6431970976661940755">‏כדי להעביר את הכרטיסיות מ<ph name="DEVICE" />, צריך להיכנס לחשבון ולסנכרן את ההיסטוריה. גם רשימת הקריאה ופריטים נוספים יופיעו בכל המכשירים שלך. תמיד אפשר להיכנס להגדרות ולהפסיק את הסנכרון. יכול להיות ש-Google תתאים לך אישית את החיפוש ושירותים נוספים על סמך ההיסטוריה שלך.</translation>
 <translation id="6434309073475700221">מחיקה</translation>
 <translation id="6434755719322447931">כאוטי</translation>
@@ -6327,6 +6327,7 @@
 <translation id="784652447248278262">חלון נוכחי</translation>
 <translation id="7848244988854036372">פתיחת כל הכתובות (<ph name="URL_COUNT" />) בקבוצת כרטיסיות חדשה</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> של <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">פעולות אוטומטיות בדפדפן</translation>
 <translation id="7849264908733290972">פתיחת &amp;תמונה בכרטיסייה חדשה</translation>
 <translation id="784934925303690534">טווח זמן</translation>
 <translation id="7851303446278533774">יצירה, תכנון, סיכום</translation>
@@ -6422,6 +6423,7 @@
 <translation id="7955672267519272700">סגירת <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">אין קולות ב<ph name="LANGUAGE" /> במכשיר. צריך להתחבר לאינטרנט ולנסות שוב.</translation>
 <translation id="7957074856830851026">הצגה של פרטי המכשיר, כמו המספר הסידורי או מזהה הנכס שלו</translation>
+<translation id="7957681074232350541">ערוך קיצורים</translation>
 <translation id="7958157896921135832">הגדלת הגופן</translation>
 <translation id="7961015016161918242">אף פעם</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{סיסמה אחת}one{‫{COUNT} סיסמאות}two{‫{COUNT} סיסמאות}other{‫{COUNT} סיסמאות}}</translation>

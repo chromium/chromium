@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Փակել քարտը։</translation>
 <translation id="4861953997778766866">Ցանկացած օգտատեր կարող է փոփոխություններ կատարել ներդիրների ընդհանուր խմբերում</translation>
 <translation id="4871719318659334896">Փակել խումբը</translation>
+<translation id="4873349390401707819">Ավելացրեք ներդիրներ ձեր որոնմանը</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Վերականգնել և բացել ներդիրների «<ph name="TITLE_OF_GROUP" />» խումբը։ Այն <ph name="COLOR_NAME" /> է և ունի <ph name="TABS_COUNT_ONE" /> ներդիր։}one{Վերականգնել և բացել ներդիրների «<ph name="TITLE_OF_GROUP" />» խումբը։ Այն <ph name="COLOR_NAME" /> է և ունի <ph name="TABS_COUNT_MANY" /> ներդիր։}other{Վերականգնել և բացել ներդիրների «<ph name="TITLE_OF_GROUP" />» խումբը։ Այն <ph name="COLOR_NAME" /> է և ունի <ph name="TABS_COUNT_MANY" /> ներդիր։}}</translation>
 <translation id="4881695831933465202">Բացել</translation>
 <translation id="4894777338623123366">Ցուցադրվում է ներդիրի էկրանը</translation>

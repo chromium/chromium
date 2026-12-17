@@ -1059,7 +1059,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2142826581348795579">Grupo de guias sem foco</translation>
 <translation id="2143765403545170146">Sempre mostrar a barra de ferramentas em tela cheia</translation>
 <translation id="2144536955299248197">Visualizador do certificado: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">O Gemini está atualizando…</translation>
 <translation id="2145688286532368277">A otimização do JavaScript está desativada para este site.</translation>
 <translation id="2146263598007866206">Os sites podem fazer baixar automaticamente arquivos relacionados em conjunto para economizar tempo</translation>
 <translation id="2147402320887035428">Esse arquivo pode ser um malware.<ph name="LINE_BREAK" />A Navegação segura do Google está analisando se o arquivo é seguro. A verificação geralmente leva alguns segundos.</translation>
@@ -1620,7 +1619,6 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2751320815618312249">Mais <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> quer saber o número ID da sua chave de segurança. O site saberá exatamente qual chave de segurança você está usando.</translation>
 <translation id="2755367719610958252">Gerenciar recursos de acessibilidade</translation>
-<translation id="2755485474385016903">As mudanças feitas são vistas por todos no grupo</translation>
 <translation id="2756754491396884324">Bloquear e sair do grupo?</translation>
 <translation id="2756936198272359372">Bloquear o uso do JavaScript</translation>
 <translation id="2757292392033317957">Ativar Som do Site à Direita</translation>
@@ -2877,6 +2875,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Sair da página}one{Sair da página}other{Sair das páginas}}</translation>
 <translation id="4042941173059740150">Acesse <ph name="SITE_ETLD_PLUS_ONE" /> com <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Mecanismo de pesquisa padrão</translation>
+<translation id="4045441967987592849">Reabrir</translation>
 <translation id="4046013316139505482">Estas extensões não precisam acessar e mudar as informações neste site.</translation>
 <translation id="4046123991198612571">Próxima faixa</translation>
 <translation id="4046655456159965535">Excluir os dados exibidos?</translation>
@@ -3506,6 +3505,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4745500401920035244">Seu administrador fez uma mudança no sistema como um todo que desativa alguns perfis antigos. Você não tem mais acesso a esse perfil, mas ainda pode removê-lo.</translation>
 <translation id="4746757725581505837">Você está prestes a excluir seus dados do <ph name="BRAND" /> salvos neste dispositivo</translation>
 <translation id="4748783296226936791">Os sites geralmente se conectam a dispositivos HID para recursos que usam teclados diferentes, controles de jogos e outros dispositivos</translation>
+<translation id="4750394297954878236">Sugestões</translation>
 <translation id="475088594373173692">Primeiro usuário</translation>
 <translation id="4751925628341802838">Para acessar o histórico dos seus outros dispositivos, faça login e sincronize esse registro e as guias com <ph name="EMAIL" />. Você também terá acesso às suas extensões e muito mais em todos os seus aparelhos. É possível parar a sincronização a qualquer momento nas configurações. Com base no histórico, o Google pode personalizar a Pesquisa e outros serviços para você.</translation>
 <translation id="4754590344707355551">Deixe seu navegador ainda melhor com extensões</translation>
@@ -3790,6 +3790,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5052499409147950210">Editar site</translation>
 <translation id="5053233576223592551">Adicionar um nome de usuário</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Mude essa senha imediatamente}one{Mude essa senha imediatamente}other{Mude essas senhas imediatamente}}</translation>
+<translation id="5055015094595227120">Local exato</translation>
 <translation id="5057110919553308744">Quando você clicar na extensão</translation>
 <translation id="5057480703570202545">Histórico de downloads</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> quer confirmar sua identidade</translation>
@@ -4999,7 +5000,6 @@ Não exponha nenhuma informação confidencial.</translation>
 <translation id="6430202563517028640">Adicionar link à lista de leitura</translation>
 <translation id="6430814529589430811">ASCII codificado na Base64, certificado único</translation>
 <translation id="6431347207794742960">O <ph name="PRODUCT_NAME" /> irá configurar as atualizações automáticas para todos os usuários deste computador.</translation>
-<translation id="6431556523611594411">Compartilhar guias abertas</translation>
 <translation id="6431970976661940755">Para acessar suas guias do <ph name="DEVICE" />, faça login e sincronize o histórico. Você também terá acesso à sua Lista de Leitura e muito mais em todos os seus aparelhos. É possível parar a sincronização a qualquer momento nas configurações. Com base no histórico, o Google pode personalizar a Pesquisa e outros serviços para você.</translation>
 <translation id="6434309073475700221">Descartar</translation>
 <translation id="6434755719322447931">Caótico</translation>
@@ -6331,6 +6331,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="784652447248278262">Janela atual</translation>
 <translation id="7848244988854036372">Abrir tudo (<ph name="URL_COUNT" />) em um novo grupo de guias</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> de <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navegação automática</translation>
 <translation id="7849264908733290972">Abrir &amp;imagem em uma nova guia</translation>
 <translation id="784934925303690534">Período</translation>
 <translation id="7851303446278533774">Crie, planeje, resuma</translation>
@@ -6426,6 +6427,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7955672267519272700">Fechar <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Não há vozes em <ph name="LANGUAGE" /> no seu dispositivo. Conecte-se à Internet e tente de novo.</translation>
 <translation id="7957074856830851026">Ver informações do dispositivo, como o número de série ou o ID do recurso</translation>
+<translation id="7957681074232350541">Editar atalhos</translation>
 <translation id="7958157896921135832">Aumentar tamanho da fonte</translation>
 <translation id="7961015016161918242">Nunca</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 senha}one{{COUNT} senha}other{{COUNT} senhas}}</translation>

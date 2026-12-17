@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> памти како сте се пријавили и аутоматски вас пријављује када је то могуће. Када је искључен, од вас ће се тражити потврда сваки пут.</translation>
 <translation id="1008557486741366299">Не сада</translation>
 <translation id="100881991356161927">Назив сајта</translation>
+<translation id="1009435228598430690">Дељене картице: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Страница се не одазива}one{Странице се не одазивају}few{Странице се не одазивају}other{Странице се не одазивају}}</translation>
 <translation id="1011431628606634753">Промените PIN за враћање приступа налогу за Google менаџер лозинки</translation>
 <translation id="1015318665228971643">Измените назив директоријума</translation>
@@ -238,6 +239,7 @@
 <translation id="1227260640693522019">Замак</translation>
 <translation id="1227660082540388410">Измените приступни кôд</translation>
 <translation id="1227993798763400520">Пребацивање није успело. Пробајте поново.</translation>
+<translation id="123061949293974774">Назад на <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">Страница није на језику <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">Страница није на језику <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Сајтови могу да траже да снимају и користе унос мишем</translation>
@@ -487,6 +489,7 @@
 <translation id="1512642802859169995">Датотека <ph name="FILE_NAME" /> је шифрована. Затражите од власника да је дешифрује.</translation>
 <translation id="151501797353681931">Увоз из прегледача Safari</translation>
 <translation id="1517467582299994451">Да бисте пребацивали помоћу кода, укључите подешавања синхронизације Chrome прегледача</translation>
+<translation id="1518936887781519196">Измењено · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Управљај сертификатима</translation>
 <translation id="1524903662136734524">Додај са Диска</translation>
 <translation id="1526274304859009691">Пријавите се да бисте преузели додатке и друго са уређаја <ph name="DEVICE" /></translation>
@@ -804,6 +807,7 @@
 <translation id="1869433484041798909">Дугме обележивача</translation>
 <translation id="1871098866036088250">Отвори у прегледачу Chrome</translation>
 <translation id="1871131409931646355">Комплетна историја преузимања</translation>
+<translation id="1871706713528993521">Оквир за претрагу и пречице</translation>
 <translation id="1872846000961079826">Током промене лозинке садржај са страница с лозинкама и сродне информације шаљу се Google-у и могу да их прегледају људи ради побољшања квалитета ове функције</translation>
 <translation id="1873513359268939357">Outlook Calendar</translation>
 <translation id="1873920700418191231">Поново омогућите дозволе за <ph name="WEBSITE" /></translation>
@@ -1045,7 +1049,6 @@
 <translation id="2142826581348795579">Група картица без фокуса</translation>
 <translation id="2143765403545170146">Увек приказуј траку с алаткама у режиму целог екрана</translation>
 <translation id="2144536955299248197">Приказивач сертификата: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini се освежава…</translation>
 <translation id="2145688286532368277">Оптимизација JavaScript-а је искључена за овај сајт.</translation>
 <translation id="2146263598007866206">Сајтови могу аутоматски да преузимају сродне фајлове заједно да би вам штедели време</translation>
 <translation id="2147402320887035428">Овај фајл је можда малвер.<ph name="LINE_BREAK" />Google безбедно прегледање проверава да ли je фајл нeбезбедан – скенирање обично траје неколико секунди.</translation>
@@ -1542,6 +1545,7 @@
 <translation id="268053382412112343">Hi&amp;story (Историја)</translation>
 <translation id="2683638487103917598">Фолдер је сортиран</translation>
 <translation id="2690024944919328218">Приказуј опције језика</translation>
+<translation id="2691456337999647108">Заштићени видео не може да се пребаци</translation>
 <translation id="2692901429679246677">Тиркизна</translation>
 <translation id="2694330288297637442">Радим на задатку. Питајте Gemini</translation>
 <translation id="2695943520968279338">Откријте додатке</translation>
@@ -1602,7 +1606,6 @@
 <translation id="2751320815618312249">и још <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> жели да сазна ИД број вашег безбедносног кључа. Сајт ће тачно знати који безбедносни кључ користите.</translation>
 <translation id="2755367719610958252">Управљај функцијама приступачности</translation>
-<translation id="2755485474385016903">Сви у групи виде унете промене</translation>
 <translation id="2756754491396884324">Желите да блокирате члана и напустите групу?</translation>
 <translation id="2756936198272359372">Није им дозвољено да користе JavaScript</translation>
 <translation id="2757292392033317957">Укључи звук сајта са десне стране</translation>
@@ -2859,6 +2862,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Затвори страницу}one{Затвори странице}few{Затвори странице}other{Затвори странице}}</translation>
 <translation id="4042941173059740150">Наставите на <ph name="SITE_ETLD_PLUS_ONE" /> уз <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Подразумевани претраживач</translation>
+<translation id="4045441967987592849">Поново отвори</translation>
 <translation id="4046013316139505482">Ови додаци не морају да виде и мењају информације на овом сајту.</translation>
 <translation id="4046123991198612571">Следећа песма</translation>
 <translation id="4046655456159965535">Желите да избришете приказане податке?</translation>
@@ -3284,6 +3288,7 @@
 <translation id="4531451811601110068">Можете да пробате поново или да се обратите администратору за помоћ</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 приступни кључ}one{{COUNT} приступни кључ}few{{COUNT} приступна кључа}other{{COUNT} приступних кључева}}</translation>
 <translation id="4532646538815530781">Овај сајт користи сензоре за покрет.</translation>
+<translation id="4533776209722472459">Задржи: <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">CPU време</translation>
 <translation id="4535127706710932914">Подразумевани профил</translation>
 <translation id="4538417792467843292">Брисање речи</translation>
@@ -3487,6 +3492,7 @@
 <translation id="4745500401920035244">Администратор је унео промену која се односи на цео систем и која је онемогућила неке старе профиле. Више не можете да приступите овом профилу, али и даље можете да га уклоните</translation>
 <translation id="4746757725581505837">Избрисаћете податке из услуге <ph name="BRAND" /> сачуване на овом уређају</translation>
 <translation id="4748783296226936791">Сајтови се обично повезују са HID уређајима за потребе функција које користе неуобичајене тастатуре, контролере за игре и друге уређаје</translation>
+<translation id="4750394297954878236">Предлози</translation>
 <translation id="475088594373173692">Први корисник</translation>
 <translation id="4751925628341802838">Да бисте преузели историју са других уређаја, пријавите се и синхронизујте историју и картице са <ph name="EMAIL" />. Моћи ћете да преузмете и додатке и друго на свим уређајима. Увек можете да зауставите синхронизацију у подешавањима. Google може да персонализује Претрагу и друге услуге на основу историје.</translation>
 <translation id="4754590344707355551">Побољшајте прегледач помоћу додатака</translation>
@@ -3771,6 +3777,7 @@
 <translation id="5052499409147950210">Измените сајт</translation>
 <translation id="5053233576223592551">Додај корисничко име</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Одмах то промените}one{Одмах их промените}few{Одмах их промените}other{Одмах их промените}}</translation>
+<translation id="5055015094595227120">Прецизна локација</translation>
 <translation id="5057110919553308744">Када кликнете на додатак</translation>
 <translation id="5057480703570202545">Историја преузимања</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> жели да потврди ваш идентитет</translation>
@@ -4052,6 +4059,7 @@
 <translation id="5376169624176189338">Кликните да бисте отишли назад, кликните задржите се да бисте видели историју</translation>
 <translation id="5376931455988532197">Датотека је превелика</translation>
 <translation id="5379140238605961210">Настави да блокираш приступ микрофону</translation>
+<translation id="5382844068579584645">Нови изгледи и картице за ову страницу, усклађени са темом. Виџети остају одмах испод, баш онакви какви јесу.</translation>
 <translation id="5386856927586721327">Поставите питање о екрану помоћу <ph name="LENS_ICON" />Google објектива</translation>
 <translation id="5387116558048951800">Измените акредитив <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Смернице за предузећа су промењене. Дугме за експерименте је додато у траку с алаткама. Кликните на дугме да бисте отворили дијалог и омогућили експерименте.</translation>
@@ -4734,6 +4742,7 @@
 <translation id="6155141482566063812">Картица у позадини дели екран</translation>
 <translation id="6156323911414505561">Прикажи траку са обележивачима</translation>
 <translation id="6156863943908443225">Кеш скрипте</translation>
+<translation id="6157917544115107235">Можда ћете морати да освежите картице за неке Google апликације, као што су Gmail или YouTube.</translation>
 <translation id="615930144153753547">Сајтови могу да приказују слике</translation>
 <translation id="6160625263637492097">Достављај сертификате за потврду аутентичности</translation>
 <translation id="6160887111111841751">Сачуване информације ће се приказивати овде</translation>
@@ -4944,6 +4953,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{Ниједан}=1{За <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> и још 1}one{За <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> и још {COUNT}}few{За <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> и још {COUNT}}other{За <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> и још {COUNT}}}</translation>
 <translation id="6393156038355142111">Предложи јаку лозинку</translation>
 <translation id="6393550101331051049">Дозвољено им је приказивање небезбедног садржаја</translation>
+<translation id="6394271730634470150">Изабери са овог екрана</translation>
 <translation id="6394634179843537518">Додајте фајл</translation>
 <translation id="6395423953133416962">Шаљи <ph name="BEGIN_LINK1" />информације<ph name="END_LINK1" /> и <ph name="BEGIN_LINK2" />показатеље<ph name="END_LINK2" /> о систему</translation>
 <translation id="6397487714290370018">Поново покрените да бисте почели да прегледате помоћу Gemini Enterprise-а у Chrome-у</translation>
@@ -4976,7 +4986,6 @@
 <translation id="6430202563517028640">Додај линк на листу за читање</translation>
 <translation id="6430814529589430811">ASCII датотека шифрована методом „Base64“, један сертификат</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> ће подесити аутоматска ажурирања за све кориснике овог рачунара.</translation>
-<translation id="6431556523611594411">Дели отворене картице</translation>
 <translation id="6431970976661940755">Да бисте преузели картице са уређаја <ph name="DEVICE" />, пријавите се и синхронизујте историју. Моћи ћете да преузмете и листу за читање и друго на свим уређајима. Увек можете да зауставите синхронизацију у подешавањима. Google може да персонализује Претрагу и друге услуге на основу историје.</translation>
 <translation id="6434309073475700221">Одбаци</translation>
 <translation id="6434755719322447931">Хаотично</translation>
@@ -5289,6 +5298,7 @@
 <translation id="6756882635793733911">Поставите питање о било чему на екрану</translation>
 <translation id="6757615605516049275">Откључајте: <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">Упозорење: Овај сајт може да види измене које уносите</translation>
+<translation id="6760445870754327294">Ново на страници Нова картица</translation>
 <translation id="676158322851696513"><ph name="EXTENSION_NAME" /></translation>
 <translation id="6761623907967804682">Подаци о сајтовима на уређају нису дозвољени</translation>
 <translation id="6762861159308991328">Можете да промените начин отварања линкова у подешавањима апликације</translation>
@@ -5352,6 +5362,7 @@
 <translation id="6815787852028615386">Овај фајл је обмањујући и може да направи неочекиване промене на уређају</translation>
 <translation id="6816637904848970547">Крећите се по листи помоћу тастера са стрелицама нагоре и надоле.</translation>
 <translation id="6818198425579322765">Језик странице са ког желите да преводите</translation>
+<translation id="6819620738406509436">Да бисте почели да користите овај додатак, отворите мени са додацима на траци с алаткама и кликните на овај додатак</translation>
 <translation id="6820107710950761542">Обратите се администратору или потражите више информација на <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /></translation>
 <translation id="6821439254917412979">Откачите <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">Стил малог фокуса</translation>
@@ -5757,6 +5768,7 @@
 <translation id="7235873936132740888">Сајтови могу да обављају посебне задатке када кликнете на одређени тип линкова. На пример, могу да саставе нову поруку у имејл клијенту или да додају нове догађаје у онлајн календар</translation>
 <translation id="7237454422623102448">Системска подешавања</translation>
 <translation id="7237820815228048635">За <ph name="EXAMPLE_DOMAIN_1" /> и <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Синхронизуј историју и прикажи картице са других уређаја</translation>
 <translation id="7239401402533584029">Помаже вам да пишете било шта на вебу уз мало додатних савета или креативне инспирације</translation>
 <translation id="7241763419756062043">Одаберите квалитет претраге и прегледања</translation>
 <translation id="7243092385765551741">Желите да избришете приступни кључ?</translation>
@@ -5879,6 +5891,7 @@
 <translation id="7364796246159120393">Одабери фајл</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – закачено је</translation>
 <translation id="7366415735885268578">Додајте сајт</translation>
+<translation id="7368269419268714200">Поделите овај екран да бисте изабрали област</translation>
 <translation id="7368695150573390554">Сви офлајн подаци ће бити избрисани</translation>
 <translation id="736877393389250337">Прегледач <ph name="ALTERNATIVE_BROWSER_NAME" /> није успео да отвори <ph name="URL" />. Контактирајте администратора система.</translation>
 <translation id="7368927539449986686">Измените претрагу сајта</translation>
@@ -6023,6 +6036,7 @@
 <translation id="7508707215237589321">Желите да избришете сертификат <ph name="CERT_NAME" />?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Желите да затворите картицу и избришете групу?}=1{Желите да затворите картице и избришете групу?}one{Желите да затворите картице и избришете групе?}few{Желите да затворите картице и избришете групе?}other{Желите да затворите картице и избришете групе?}}</translation>
 <translation id="7509539379068593709">Деинсталирај апликацију</translation>
+<translation id="7511089201454813690">Задржи страницу каква јесте</translation>
 <translation id="7513438205469584978">Предлози засновани на вашим <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google активностима<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Преузми</translation>
 <translation id="7515139121338932179">Да бисте делили прозор, користите системски бирач прозора</translation>
@@ -6057,6 +6071,7 @@
 <translation id="7552196109089297786">Одјавите се из Microsoft-а</translation>
 <translation id="7552846755917812628">Испробајте следеће савете:</translation>
 <translation id="7554791636758816595">Нова картица</translation>
+<translation id="755673540429820145">Испробај задато подешавање: <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">Увек</translation>
 <translation id="7563576896417108627">Прилагодите и контролишите апликацију <ph name="APP_NAME" />. Доступно је ажурирање.</translation>
 <translation id="756445078718366910">Отвори прозор прегледача</translation>
@@ -6078,6 +6093,7 @@
 <translation id="7586498138629385861">Chrome ће наставити да ради док су Chrome апликације отворене.</translation>
 <translation id="7587297195142686341">Gemini може да се пријави уместо вас</translation>
 <translation id="7589448773774086276">Нови подељени приказ са актуелном картицом</translation>
+<translation id="7592220421768782272">Нема виџета</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (кôд грешке <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Отворите из траке менија на Mac-у</translation>
 <translation id="7600054753482800821">&amp;Управљајте претраживачима и претрагом сајта</translation>
@@ -6303,6 +6319,7 @@
 <translation id="784652447248278262">Актуелни прозор</translation>
 <translation id="7848244988854036372">Отвори све (<ph name="URL_COUNT" />) у новој групи картица</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> за <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Аутоматско прегледање</translation>
 <translation id="7849264908733290972">Отвори &amp;слику на новој картици</translation>
 <translation id="784934925303690534">Временски опсег</translation>
 <translation id="7851303446278533774">Правите, планирајте, резимирајте</translation>
@@ -6398,6 +6415,7 @@
 <translation id="7955672267519272700">Затвори картицу <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Нема гласова (<ph name="LANGUAGE" />) на уређају. Повежите се на интернет и пробајте поново.</translation>
 <translation id="7957074856830851026">Преглед информација о уређају, као што је серијски број или ИД дела</translation>
+<translation id="7957681074232350541">Уређивање пречица</translation>
 <translation id="7958157896921135832">Повећајте величину фонта</translation>
 <translation id="7961015016161918242">Никад</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 лозинка}one{{COUNT} лозинка}few{{COUNT} лозинке}other{{COUNT} лозинки}}</translation>
@@ -7196,6 +7214,7 @@
 <translation id="8805140816472474147">Потврдите подешавања синхронизације да бисте започели синхронизацију.</translation>
 <translation id="8805255531353778052">Огромне уштеде</translation>
 <translation id="8805385115381080995">Прегледање је брже јер је мања вероватноћа да ће сајт затражити да потврдите да сте стварна особа</translation>
+<translation id="8806541647632154365">Да бисте почели да користите овај додатак, кликните на његову икону на траци с алаткама или га изаберите у менију додатака</translation>
 <translation id="8808478386290700967">Веб-продавница</translation>
 <translation id="8808686172382650546">Мачка</translation>
 <translation id="8809147117840417135">Светлотиркизна</translation>
@@ -7460,6 +7479,7 @@
 <translation id="909554839118732438">Затвори прозоре без архивирања</translation>
 <translation id="9095819602391364796">Не дозвољавајте сајтовима да контролишу и репрограмирају MIDI уређаје</translation>
 <translation id="9096776523567481218">није локално инсталирано</translation>
+<translation id="9097305144250507866">Достигнут је максималан број дељених картица</translation>
 <translation id="9099383880226822604">Прашума</translation>
 <translation id="9100765901046053179">Напредна подешавања</translation>
 <translation id="9100928301185810363">Фокусирано је на групу без назива – <ph name="GROUP_CONTENTS" /></translation>

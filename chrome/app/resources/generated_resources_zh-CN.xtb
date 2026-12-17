@@ -1049,7 +1049,6 @@
 <translation id="2142826581348795579">未聚焦的标签页组</translation>
 <translation id="2143765403545170146">在全屏模式下始终显示工具栏</translation>
 <translation id="2144536955299248197">证书查看者：<ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini 正在刷新…</translation>
 <translation id="2145688286532368277">此网站已关闭 JavaScript 优化功能。</translation>
 <translation id="2146263598007866206">网站可能会自动将相关文件一起下载，从而为您节省时间</translation>
 <translation id="2147402320887035428">此文件可能是恶意软件。<ph name="LINE_BREAK" />Google 安全浏览功能正在检查此文件是否不安全，扫描通常需要几秒钟的时间。</translation>
@@ -1607,7 +1606,6 @@
 <translation id="2751320815618312249">以及另外 <ph name="NUM" /> 个</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> 想知道您的安全密钥的 ID 编号。此网站将会确切地知道您正在使用哪个安全密钥。</translation>
 <translation id="2755367719610958252">管理无障碍功能</translation>
-<translation id="2755485474385016903">分组中的所有人都会看到所做的更改</translation>
 <translation id="2756754491396884324">要屏蔽并退出分组吗？</translation>
 <translation id="2756936198272359372">不允许使用 JavaScript</translation>
 <translation id="2757292392033317957">将右侧网站取消静音</translation>
@@ -2861,6 +2859,7 @@
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{退出网页}other{退出网页}}</translation>
 <translation id="4042941173059740150">继续通过 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 使用 <ph name="SITE_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">默认搜索引擎</translation>
+<translation id="4045441967987592849">重新打开</translation>
 <translation id="4046013316139505482">这些扩展程序不需要查看和更改此网站上的信息。</translation>
 <translation id="4046123991198612571">下一首</translation>
 <translation id="4046655456159965535">删除显示的数据？</translation>
@@ -3490,6 +3489,7 @@
 <translation id="4745500401920035244">您的管理员做了一项系统级更改，致使一些旧个人资料遭到停用。您无法再访问此个人资料，但仍然可以将其移除</translation>
 <translation id="4746757725581505837">您即将删除保存在此设备上的 <ph name="BRAND" />数据</translation>
 <translation id="4748783296226936791">网站通常会连接到 HID 设备以实现某些需要使用非标准键盘、游戏控制器和其他设备的功能</translation>
+<translation id="4750394297954878236">建议</translation>
 <translation id="475088594373173692">第 1 位用户</translation>
 <translation id="4751925628341802838">如需获取其他设备上的历史记录，请登录并将历史记录和标签页同步到 <ph name="EMAIL" />。这样一来，您还可在所有设备上获取扩展程序等内容。您可以随时在设置中停止同步。Google 可能会根据历史记录在 Google 搜索及其他服务中提供个性化的体验。</translation>
 <translation id="4754590344707355551">使用扩展程序增强浏览器</translation>
@@ -3773,6 +3773,7 @@
 <translation id="5052499409147950210">修改网站</translation>
 <translation id="5053233576223592551">添加用户名</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{您应立即更改该密码}other{您应立即更改这些密码}}</translation>
+<translation id="5055015094595227120">精确位置信息</translation>
 <translation id="5057110919553308744">当您点击此扩展程序时</translation>
 <translation id="5057480703570202545">下载记录</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> 想验证您的身份</translation>
@@ -4977,7 +4978,6 @@
 <translation id="6430202563517028640">将链接添加到阅读清单</translation>
 <translation id="6430814529589430811">Base64 编码 ASCII，单一证书</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" />将为此计算机上的所有用户设置自动更新。</translation>
-<translation id="6431556523611594411">分享已打开的标签页</translation>
 <translation id="6431970976661940755">如需获取<ph name="DEVICE" />上的标签页，请登录并同步历史记录。这样一来，您还可在所有设备上获取阅读清单等内容。您可以随时在设置中停止同步。Google 可能会根据历史记录在 Google 搜索及其他服务中提供个性化的体验。</translation>
 <translation id="6434309073475700221">舍弃</translation>
 <translation id="6434755719322447931">混乱</translation>
@@ -6307,6 +6307,7 @@
 <translation id="784652447248278262">当前窗口</translation>
 <translation id="7848244988854036372">在新标签页分组中打开所有（<ph name="URL_COUNT" /> 个）网址</translation>
 <translation id="7848892492535275379"><ph name="USER_EMAIL" /> 的<ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="7848926355794727168">自动浏览</translation>
 <translation id="7849264908733290972">在新标签页中打开图片(&amp;I)</translation>
 <translation id="784934925303690534">时间范围</translation>
 <translation id="7851303446278533774">创建、规划、总结</translation>
@@ -6402,6 +6403,7 @@
 <translation id="7955672267519272700">关闭 <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">您的设备上没有<ph name="LANGUAGE" />语音包。请联网，然后重试。</translation>
 <translation id="7957074856830851026">查看设备信息，例如设备的序列号或资产 ID</translation>
+<translation id="7957681074232350541">修改快捷方式</translation>
 <translation id="7958157896921135832">放大字体</translation>
 <translation id="7961015016161918242">一律不</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 个密码}other{{COUNT} 个密码}}</translation>

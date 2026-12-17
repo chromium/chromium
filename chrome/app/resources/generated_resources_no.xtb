@@ -1056,7 +1056,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2142826581348795579">Fokuseringen på fanegruppen er avsluttet</translation>
 <translation id="2143765403545170146">Vis alltid verktøyraden i fullskjerm</translation>
 <translation id="2144536955299248197">Visningsprogram for sertifikat: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini lastes inn på nytt …</translation>
 <translation id="2145688286532368277">JavaScript-optimalisering er av for dette nettstedet.</translation>
 <translation id="2146263598007866206">Nettsteder kan automatisk laste ned beslektede filer sammen for å spare tid</translation>
 <translation id="2147402320887035428">Denne filen kan være skadelig programvare.<ph name="LINE_BREAK" />Google Safe Browsing sjekker om filen er utrygg. Skanningen tar vanligvis noen sekunder.</translation>
@@ -1617,7 +1616,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2751320815618312249">+ <ph name="NUM" /> til</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> vil vite ID-nummeret for sikkerhetsnøkkelen din. Nettstedet får vite nøyaktig hvilken sikkerhetsnøkkel du bruker.</translation>
 <translation id="2755367719610958252">Administrer tilgjengelighetsfunksjoner</translation>
-<translation id="2755485474385016903">Alle i gruppen ser endringene du gjør</translation>
 <translation id="2756754491396884324">Vil du blokkere og forlate gruppen?</translation>
 <translation id="2756936198272359372">Nettsteder som ikke har lov til å bruke JavaScript</translation>
 <translation id="2757292392033317957">Slå på lyden for nettstedet til høyre</translation>
@@ -2872,6 +2870,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Lukk siden}other{Lukk sidene}}</translation>
 <translation id="4042941173059740150">Fortsett til <ph name="SITE_ETLD_PLUS_ONE" /> med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Standard søkemotor</translation>
+<translation id="4045441967987592849">Gjenåpne</translation>
 <translation id="4046013316139505482">Disse utvidelsene trenger ikke å se og endre informasjonen på dette nettstedet.</translation>
 <translation id="4046123991198612571">Neste spor</translation>
 <translation id="4046655456159965535">Vil du slette dataene som vises?</translation>
@@ -3501,6 +3500,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="4745500401920035244">Administratoren din har gjort en endring for hele systemet som deaktiverer enkelte gamle profiler. Du har ikke lenger tilgang til denne profilen, men du kan fortsatt fjerne den</translation>
 <translation id="4746757725581505837">Du er i ferd med å slette <ph name="BRAND" />-dataene som er lagret på denne enheten</translation>
 <translation id="4748783296226936791">Nettsteder kobler vanligvis til HID-enheter for å kunne tilby funksjoner som bruker uvanlige tastaturer, spillkontrollere og andre enheter</translation>
+<translation id="4750394297954878236">Forslag</translation>
 <translation id="475088594373173692">Første bruker</translation>
 <translation id="4751925628341802838">Logg på og synkroniser loggen og fanene til <ph name="EMAIL" /> for å få loggen fra de andre enhetene. Du får også utvidelsene med mer på alle enheter. Du kan når som helst stoppe synkroniseringen i innstillingene. Google kan gi Søk og andre tjenester personlig preg basert på loggen.</translation>
 <translation id="4754590344707355551">Oppgrader nettleseren med utvidelser</translation>
@@ -3784,6 +3784,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5052499409147950210">Rediger nettstedet</translation>
 <translation id="5053233576223592551">Legg til et brukernavn</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Du bør endre det nå}other{Du bør endre disse nå}}</translation>
+<translation id="5055015094595227120">Nøyaktig posisjon</translation>
 <translation id="5057110919553308744">Når du klikker på utvidelsen</translation>
 <translation id="5057480703570202545">Nedlastingslogg</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vil bekrefte at det er deg</translation>
@@ -4991,7 +4992,6 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="6430202563517028640">Legg til linken på leselisten</translation>
 <translation id="6430814529589430811">Base64-kodede ASCII, enkelt sertifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> velger automatiske oppdateringer for alle brukerne på datamaskinen.</translation>
-<translation id="6431556523611594411">Del åpne faner</translation>
 <translation id="6431970976661940755">Logg på og synkroniser loggen for å få fanene fra <ph name="DEVICE" />. Du får også leselisten med mer på alle enheter. Du kan når som helst stoppe synkroniseringen i innstillingene. Google kan gi Søk og andre tjenester personlig preg basert på loggen.</translation>
 <translation id="6434309073475700221">Forkast</translation>
 <translation id="6434755719322447931">Kaotisk</translation>
@@ -6321,6 +6321,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="784652447248278262">Gjeldende vindu</translation>
 <translation id="7848244988854036372">Åpne alle (<ph name="URL_COUNT" />) i en ny fanegruppe</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> for <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Auto-navigere</translation>
 <translation id="7849264908733290972">Åpne b&amp;ilde i ny fane</translation>
 <translation id="784934925303690534">Tidsperiode</translation>
 <translation id="7851303446278533774">Lag, planlegg, oppsummer</translation>
@@ -6416,6 +6417,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7955672267519272700">Lukk <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Det finnes ingen stemmer på <ph name="LANGUAGE" /> på enheten din. Koble til internett, og prøv på nytt.</translation>
 <translation id="7957074856830851026">Se informasjon om enheten, som for eksempel serienummeret eller element-ID-en</translation>
+<translation id="7957681074232350541">Rediger snarveier</translation>
 <translation id="7958157896921135832">Øk skriftstørrelsen</translation>
 <translation id="7961015016161918242">Aldri</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 passord}other{{COUNT} passord}}</translation>

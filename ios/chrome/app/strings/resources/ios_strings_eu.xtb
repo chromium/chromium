@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Goitizena</translation>
 <translation id="169048873465870056">Fitxa kendu, eta taldea ezabatu nahi duzu?</translation>
 <translation id="1692115862433274081">Erabili beste kontu bat</translation>
+<translation id="1692775886887472370">Berrikusi arakatze automatikoko plana</translation>
 <translation id="1698090540708020240">Inportatu pasahitzak…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> hautatu dira</translation>
 <translation id="1702583479431863204">Kendu zaio aingura webguneari</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Ezabatu hilabete barru</translation>
 <translation id="2161446265348023004">Erabili irekita dagoen leihoa</translation>
 <translation id="2164946989711475905">Hasi saioa…</translation>
+<translation id="2169879829959363619">Gemini-k zeregina osatzeko zein webgune erabili aukeratzen du, eta baliteke zure informazio pertsonala partekatzea. Zeu zara Gemini-k zereginak osatzean egiten duenaren erantzule.</translation>
 <translation id="2175927920773552910">QR kodea</translation>
 <translation id="2180338296831857171">Ezabatu helbidea</translation>
 <translation id="218350106843433823">Bete automatikoki pasahitzak eta sarbide-gakoak</translation>
@@ -734,6 +736,7 @@
 <translation id="3254806613790954367">Gailu guztien artean azkenekoz ireki duzun fitxa</translation>
 <translation id="325717987950204592">Sakatu "Pribatutasuna eta segurtasuna".</translation>
 <translation id="3259451381796379533">Kontu honek ez du funtzionatuko Gemini-rekin. Hasi saioa Google-ko beste kontu batekin.</translation>
+<translation id="3265340268770723962">Onartu plana</translation>
 <translation id="3265736395246760288">Hasi saioa bizkorrago sinkronizatutako edozein gailutatik.</translation>
 <translation id="3268166994745151153">Orain arte egindakoa galduko duzu</translation>
 <translation id="3272527697863656322">Utzi</translation>
@@ -1495,6 +1498,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Kudeatu aplikazio konektatuak</translation>
 <translation id="567881659373499783"><ph name="PRODUCT_VERSION" /> bertsioa</translation>
+<translation id="5681317534997853121">Erabili Gemini kontu handiz eta <ph name="BEGIN_LINK" />segurtasunez<ph name="END_LINK" />. Zeu zara Gemini-k zereginak gauzatzean egiten duenaren erantzule, baita akatsak egiten baditu eta <ph name="BEGIN_LINK" />ustekabeko emaitzak<ph name="END_LINK" /> (adibidez, erosketak) lortzen baditu ere.</translation>
 <translation id="5683499062697987550">Pasahitzak Google-ko kontuan erabiltzeko eta gordetzeko, egiaztatu zeu zarela.</translation>
 <translation id="5684761169742812828">Pasahitza ikusgai ezarri da Interneten, datuen isilpekotasunaren urratze baten ondorioz. Une honetan ezin baduzu aldatu, abisu hau mantentzea gomendatzen du Google-k, beranduago gogora dezazun.</translation>
 <translation id="5691020463738411542">Sinkronizatu arakatze seguruaren hobespenak gailu guztietan</translation>
@@ -2564,6 +2568,7 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="8900845556227858314">Arakatzaile-aplikazioa</translation>
 <translation id="8903042868629070803">18 urte edo gehiago badituzu, Google-k <ph name="BEGIN_LINK" />AA generatiboko ereduak trebatzeko<ph name="END_LINK" /> ere erabiltzen du zure historia. Nahi duzunean <ph name="BEGIN_LINK" />desaktiba dezakezu aukera hori<ph name="END_LINK" /> etorkizuneko elkarrizketetarako.</translation>
 <translation id="890565330728586731">Atzera</translation>
+<translation id="8907218563710492903">Beti</translation>
 <translation id="8907722425137681851">Bilatu orrian…</translation>
 <translation id="8909135823018751308">Partekatu…</translation>
 <translation id="8909459547399237818">Hautatu Pasahitz-kudeatzailea eta, gero, sakatu Gehitu widgeta</translation>

@@ -416,6 +416,7 @@ Orri honek espero bezala funtzionatzen ez badu, eman optimizatzeko baimena.</tra
 <translation id="5152381187352661267">Chrome-ko trebetasunak</translation>
 <translation id="5163087008893166964">Ongi etorri Chrome-ra; beste leiho bat ireki da arakatzailean</translation>
 <translation id="5166439563123238795">Chrome-k zure eskuen jarraipena egiteko baimena behar du</translation>
+<translation id="5168954962162525521">Egin orri honi buruzko galdera bat</translation>
 <translation id="5169778651486082413">Erabili pasahitzak telefonoan Chrome-rekin</translation>
 <translation id="5170938038195470297">Ezin da profila erabili Google Chrome-ren bertsio berriago batekoa delako.
 
@@ -866,6 +867,7 @@ Laster-marka batzuk ezabatu arte, ezingo da beste laster-markarik gorde kontuan.
 <translation id="93760716455950538">Berrabiarazi ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Utzi fitxa Google Bilaketa zerbitzuarekin partekatzeari}other{Utzi # fitxa Google Bilaketa zerbitzuarekin partekatzeari}}</translation>
 <translation id="945522503751344254">Bidali oharrak</translation>
+<translation id="977913350136942227">Itxi Google Lens</translation>
 <translation id="983803489796659991">Instalazioak huts egin du, eguneratze-zerbitzariak aplikaziorako hash-daturik ez duelako.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> da Chrome-ko profil batetik bestera aldatzeko lasterbidea</translation>
 </translationbundle>

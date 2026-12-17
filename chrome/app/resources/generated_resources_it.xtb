@@ -1048,7 +1048,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2142826581348795579">Gruppo di schede non selezionato</translation>
 <translation id="2143765403545170146">Mostra sempre la barra degli strumenti a schermo intero</translation>
 <translation id="2144536955299248197">Visualizzatore certificati: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini si sta aggiornando…</translation>
 <translation id="2145688286532368277">L'ottimizzazione di JavaScript è disattivata per questo sito.</translation>
 <translation id="2146263598007866206">I siti potrebbero scaricare automaticamente file correlati per aiutarti a risparmiare tempo</translation>
 <translation id="2147402320887035428">Questo file potrebbe essere un malware.<ph name="LINE_BREAK" />Google Navigazione sicura sta controllando se il file non è sicuro. In genere l'analisi richiede alcuni secondi.</translation>
@@ -1606,7 +1605,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2751320815618312249">+ altri <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> vuole accedere al numero ID del tuo token di sicurezza. Il sito saprà esattamente quale token di sicurezza stai usando.</translation>
 <translation id="2755367719610958252">Gestisci funzioni di accessibilità</translation>
-<translation id="2755485474385016903">Le modifiche apportate sono visibili a tutti i membri del gruppo</translation>
 <translation id="2756754491396884324">Bloccare e uscire dal gruppo?</translation>
 <translation id="2756936198272359372">Non possono utilizzare JavaScript</translation>
 <translation id="2757292392033317957">Riattiva l'audio del sito a destra</translation>
@@ -2863,6 +2861,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Esci dalla pagina}other{Esci dalle pagine}}</translation>
 <translation id="4042941173059740150">Continua su <ph name="SITE_ETLD_PLUS_ONE" /> con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Motore di ricerca predefinito</translation>
+<translation id="4045441967987592849">Riapri</translation>
 <translation id="4046013316139505482">Queste estensioni non devono vedere e modificare le informazioni su questo sito.</translation>
 <translation id="4046123991198612571">Traccia successiva</translation>
 <translation id="4046655456159965535">Vuoi eliminare i dati visualizzati?</translation>
@@ -3492,6 +3491,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4745500401920035244">L'amministratore ha apportato una modifica a livello di sistema che disattiva alcuni vecchi profili. Non puoi più accedere a questo profilo, ma puoi comunque rimuoverlo</translation>
 <translation id="4746757725581505837">Stai per eliminare i dati relativi a <ph name="BRAND" /> salvati su questo dispositivo</translation>
 <translation id="4748783296226936791">Solitamente i siti si connettono ai dispositivi HID per funzionalità che usano tastiere insolite, controller di gioco e altri dispositivi</translation>
+<translation id="4750394297954878236">Suggerimenti</translation>
 <translation id="475088594373173692">Primo utente</translation>
 <translation id="4751925628341802838">Per recuperare la cronologia dagli altri tuoi dispositivi, accedi e sincronizza la cronologia e le schede con <ph name="EMAIL" />. Potrai anche accedere alle estensioni e molto altro su tutti i tuoi dispositivi. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
 <translation id="4754590344707355551">Migliora il browser con le estensioni</translation>
@@ -3775,6 +3775,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5052499409147950210">Modifica del sito</translation>
 <translation id="5053233576223592551">Aggiungi nome utente</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Dovresti cambiarla subito}other{Dovresti cambiarle subito}}</translation>
+<translation id="5055015094595227120">Posizione esatta</translation>
 <translation id="5057110919553308744">Quando fai clic sull'estensione</translation>
 <translation id="5057480703570202545">Cronologia dei download</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vuole verificare la tua identità</translation>
@@ -4980,7 +4981,6 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6430202563517028640">Aggiungi link all'elenco di lettura</translation>
 <translation id="6430814529589430811">ASCII con codifica Base64, singolo certificato</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> imposterà gli aggiornamenti automatici per tutti gli utenti di questo computer.</translation>
-<translation id="6431556523611594411">Condividi schede aperte</translation>
 <translation id="6431970976661940755">Accedi e sincronizza la cronologia per recuperare le schede dal <ph name="DEVICE" />. Potrai anche accedere all'elenco di lettura e molto altro su tutti i tuoi dispositivi. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
 <translation id="6434309073475700221">Elimina</translation>
 <translation id="6434755719322447931">Caotico</translation>
@@ -6310,6 +6310,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="784652447248278262">Finestra corrente</translation>
 <translation id="7848244988854036372">Apri tutto (<ph name="URL_COUNT" />) in un nuovo gruppo di schede</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> per <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Navigazione automatica</translation>
 <translation id="7849264908733290972">Apri &amp;immagine in un'altra scheda</translation>
 <translation id="784934925303690534">Intervallo di tempo</translation>
 <translation id="7851303446278533774">Crea, pianifica, riepiloga</translation>
@@ -6405,6 +6406,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7955672267519272700">Chiudi <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Non sono presenti voci in <ph name="LANGUAGE" /> sul tuo dispositivo. Connettiti a internet e riprova.</translation>
 <translation id="7957074856830851026">Visualizzazione di informazioni del dispositivo, ad esempio numero di serie o ID asset</translation>
+<translation id="7957681074232350541">Modifica scorciatoie</translation>
 <translation id="7958157896921135832">Aumenta dimensioni carattere</translation>
 <translation id="7961015016161918242">Mai</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 password}other{{COUNT} password}}</translation>

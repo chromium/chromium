@@ -1060,7 +1060,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2142826581348795579">Flikgrupp utan fokus</translation>
 <translation id="2143765403545170146">Visa alltid verktygsfältet i helskärmsläge</translation>
 <translation id="2144536955299248197">Certifikatvisare: <ph name="CERTIFICATE_NAME" /></translation>
-<translation id="2145468727756963476">Gemini uppdateras …</translation>
 <translation id="2145688286532368277">JavaScript-optimering är inaktiverat för den här webbplatsen.</translation>
 <translation id="2146263598007866206">Webbplatser kan automatiskt ladda ned relaterade filer samtidigt så att du sparar tid</translation>
 <translation id="2147402320887035428">Den här filen kan innehålla skadlig kod.<ph name="LINE_BREAK" />Google Säker webbsökning kontrollerar om filen är osäker. Genomsökningen tar vanligtvis några sekunder.</translation>
@@ -1621,7 +1620,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2751320815618312249">+ <ph name="NUM" /> till</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> vill få tillgång till id-numret på din säkerhetsnyckel. Webbplatsen får reda på exakt vilken säkerhetsnyckel du använder.</translation>
 <translation id="2755367719610958252">Hantera tillgänglighetsfunktioner</translation>
-<translation id="2755485474385016903">Alla i gruppen ser ändringar som görs</translation>
 <translation id="2756754491396884324">Vill du blockera och lämna gruppen?</translation>
 <translation id="2756936198272359372">Får inte använda JavaScript</translation>
 <translation id="2757292392033317957">Slå på ljudet för webbplatsen till höger</translation>
@@ -2878,6 +2876,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4042863763121826131">{NUM_PAGES,plural, =1{Lämna sidan}other{Lämna sidorna}}</translation>
 <translation id="4042941173059740150">Fortsätt till <ph name="SITE_ETLD_PLUS_ONE" /> med <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="404493185430269859">Standardsökmotor</translation>
+<translation id="4045441967987592849">Öppna igen</translation>
 <translation id="4046013316139505482">De här tilläggen behöver inte se och ändra information på den här webbplatsen.</translation>
 <translation id="4046123991198612571">Nästa spår</translation>
 <translation id="4046655456159965535">Vill du radera datan som visas?</translation>
@@ -3507,6 +3506,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4745500401920035244">Vissa äldre profiler har inaktiverats på grund av en ändring i systemet som administratören gjort. Du har inte längre åtkomst till profilen men kan fortfarande ta bort den.</translation>
 <translation id="4746757725581505837">Du håller på att radera din data för <ph name="BRAND" /> som har sparats på den här enheten</translation>
 <translation id="4748783296226936791">Åtkomst till HID-enheter brukar kunna behövas för funktioner som använder ovanliga tangentbord, handkontroller och andra enheter</translation>
+<translation id="4750394297954878236">Förslag</translation>
 <translation id="475088594373173692">Första användare</translation>
 <translation id="4751925628341802838">Logga in och synkronisera flikar och historik med <ph name="EMAIL" /> om du vill få tillgång till historiken från dina andra enheter. Du får även dina tillägg med mera på alla dina enheter. Du kan sluta synkronisera när som helst i inställningarna. Google kan anpassa Sök och andra tjänster utifrån din historik.</translation>
 <translation id="4754590344707355551">Förbättra webbläsaren med tillägg</translation>
@@ -3791,6 +3791,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5052499409147950210">Redigera webbplats</translation>
 <translation id="5053233576223592551">Lägg till användarnamn</translation>
 <translation id="5054634168672649013">{COUNT,plural, =1{Du bör ändra det nu}other{Du bör ändra dessa nu}}</translation>
+<translation id="5055015094595227120">Exakt plats</translation>
 <translation id="5057110919553308744">När du klickar på tillägget</translation>
 <translation id="5057480703570202545">Nedladdningshistorik</translation>
 <translation id="5058771692413403640"><ph name="SITE" /> vill verifiera din identitet</translation>
@@ -4999,7 +5000,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6430202563517028640">Lägg till länken i läslistan</translation>
 <translation id="6430814529589430811">Base64-kodad ASCII, enstaka certifikat</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> konfigurerar automatiska uppdateringar för alla användare på den här datorn.</translation>
-<translation id="6431556523611594411">Dela öppna flikar</translation>
 <translation id="6431970976661940755">Logga in och synkronisera historik om du vill få tillgång till flikarna från <ph name="DEVICE" />. Du får även din läslista med mera på alla dina enheter. Du kan sluta synkronisera när som helst i inställningarna. Google kan anpassa Sök och andra tjänster utifrån din historik.</translation>
 <translation id="6434309073475700221">Släng</translation>
 <translation id="6434755719322447931">Kaotisk</translation>
@@ -6331,6 +6331,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="784652447248278262">Aktuellt fönster</translation>
 <translation id="7848244988854036372">Öppna alla (<ph name="URL_COUNT" />) i en ny flikgrupp</translation>
 <translation id="7848892492535275379"><ph name="CREDENTIAL_TYPE" /> för <ph name="USER_EMAIL" /></translation>
+<translation id="7848926355794727168">Aautomatisk webbsökning</translation>
 <translation id="7849264908733290972">Öppna &amp;bild i ny flik</translation>
 <translation id="784934925303690534">Tidsintervall</translation>
 <translation id="7851303446278533774">Skapa, planera, sammanfatta</translation>
@@ -6426,6 +6427,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7955672267519272700">Stäng <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">Det finns inga <ph name="LANGUAGE" /> röster på enheten. Anslut till internet och försök igen.</translation>
 <translation id="7957074856830851026">Visa enhetsinformation, t.ex. serienummer eller tillgångs-id</translation>
+<translation id="7957681074232350541">Redigera genvägar</translation>
 <translation id="7958157896921135832">Öka teckenstorleken</translation>
 <translation id="7961015016161918242">Aldrig</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 lösenord}other{{COUNT} lösenord}}</translation>
