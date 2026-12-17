@@ -945,6 +945,10 @@ DecodeStatus AV1VaapiVideoDecoderDelegate::SubmitDecode(
   const auto* vaapi_pic = static_cast<const VaapiAV1Picture*>(&pic);
   const bool success = vaapi_wrapper_->MapAndCopyAndExecute(
       vaapi_pic->reconstruct_va_surface_id(), buffers);
+  // Destroy local VABuffers before NeedsProtectedSessionRecovery(), which may
+  // destroy the VAContextID.
+  encoded_data.reset();
+  slice_params_va_buffers.clear();
   if (!success && NeedsProtectedSessionRecovery())
     return DecodeStatus::kTryAgain;
 

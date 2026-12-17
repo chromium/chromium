@@ -3600,10 +3600,8 @@ VaapiWrapper::VaapiWrapper(VADisplayStateHandle va_display_state_handle,
 
 VaapiWrapper::~VaapiWrapper() {
   VAAPI_CHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Destroy ScopedVABuffer before VaapiWrappers are destroyed to ensure
-  // VADisplay is valid on ScopedVABuffer's destruction.
-  va_buffer_for_vpp_.reset();
-  DestroyPendingBuffers();
+  // DestroyContext() resets |va_buffer_for_vpp_| and destroys
+  // |pending_va_buffers_| before destroying the context and VADisplay.
   DestroyContext();
   Deinitialize();
   if (mode_ == kDecode) {
@@ -3717,6 +3715,13 @@ void VaapiWrapper::DestroyContext() {
 
   base::AutoLockMaybe auto_lock(va_lock_.get());
   DVLOG(2) << "Destroying context";
+
+  // Destroy pending buffers before destroying the context. Drivers such as
+  // Intel iHD free context-associated slice buffers inside vaDestroyContext()
+  // and recycle their VABufferIDs across contexts sharing the VADisplay, so
+  // calling vaDestroyBuffer() on them afterward could destroy buffers now
+  // owned by another context.
+  DestroyPendingBuffers_Locked();
 
   if (va_context_id_ != VA_INVALID_ID) {
 #if BUILDFLAG(IS_CHROMEOS)

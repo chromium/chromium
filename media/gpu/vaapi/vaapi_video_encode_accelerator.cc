@@ -15,6 +15,7 @@
 #include <variant>
 
 #include "base/bits.h"
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -369,6 +370,7 @@ void VaapiVideoEncodeAccelerator::InitializeTask(const Config& config) {
         return;
     }
 
+    CHECK(!vaapi_wrapper_);
     vaapi_wrapper_ =
         VaapiWrapper::CreateForVideoCodec(
             mode, config.output_profile, EncryptionScheme::kUnencrypted,
@@ -1217,6 +1219,13 @@ void VaapiVideoEncodeAccelerator::DestroyTask() {
         FROM_HERE, base::BindOnce(std::move(flush_callback_), false));
   }
 
+  // Note ScopedVABuffer owned by EncodeResults must be destroyed before
+  // |vaapi_wrapper_|'s context and |vaapi_wrapper_| itself are destroyed to
+  // ensure both the VAContextID and VADisplay are valid on the
+  // ScopedVABuffer's destruction.
+  DCHECK(vaapi_wrapper_ || pending_encode_results_.empty());
+  pending_encode_results_ = {};
+
   // Clean up members that are to be accessed on the encoder thread only.
   // Call DestroyContext() explicitly to make sure it's destroyed before
   // VA surfaces.
@@ -1230,12 +1239,6 @@ void VaapiVideoEncodeAccelerator::DestroyTask() {
 
   available_bitstream_buffers_ = {};
   input_queue_ = {};
-
-  // Note ScopedVABuffer owned by EncodeResults must be destroyed before
-  // |vaapi_wrapper_| is destroyed to ensure VADisplay is valid on the
-  // ScopedVABuffer's destruction.
-  DCHECK(vaapi_wrapper_ || pending_encode_results_.empty());
-  pending_encode_results_ = {};
 
   encoder_.reset();
 

@@ -9,6 +9,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -145,6 +146,7 @@ void VaapiJpegEncodeAccelerator::Encoder::Initialize(
     return;
   }
 
+  CHECK(!vaapi_wrapper_);
   vaapi_wrapper_ =
       VaapiWrapper::Create(
           VaapiWrapper::kEncodeConstantBitrate, VAProfileJPEGBaseline,
@@ -202,6 +204,9 @@ void VaapiJpegEncodeAccelerator::Encoder::EncodeWithDmaBufTask(
   uint32_t va_format = VaapiWrapper::SharedImageFormatToVARTFormat(si_format);
   bool context_changed = input_size != input_size_ || va_format != va_format_;
   if (context_changed) {
+    // Destroy |cached_output_buffer_| before destroying the context it belongs
+    // to.
+    cached_output_buffer_.reset();
     vaapi_wrapper_->DestroyContextAndSurfaces(
         std::vector<VASurfaceID>({va_surface_id_}));
     va_surface_id_ = VA_INVALID_SURFACE;
@@ -422,6 +427,9 @@ void VaapiJpegEncodeAccelerator::Encoder::EncodeTask(
   bool context_changed =
       input_size != input_size_ || va_surface_id_ == VA_INVALID_SURFACE;
   if (context_changed) {
+    // Destroy |cached_output_buffer_| before destroying the context it belongs
+    // to.
+    cached_output_buffer_.reset();
     vaapi_wrapper_->DestroyContextAndSurfaces(
         std::vector<VASurfaceID>({va_surface_id_}));
     va_surface_id_ = VA_INVALID_SURFACE;

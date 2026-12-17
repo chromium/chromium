@@ -412,7 +412,8 @@ class MEDIA_GPU_EXPORT VaapiWrapper
   // Returns true iff a VAContextID has been created and hasn't been destroyed.
   bool HasContext() const;
 
-  // Destroys the context identified by |va_context_id_|.
+  // Destroys any pending buffers and the context identified by
+  // |va_context_id_|.
   virtual void DestroyContext();
 
   // Requests |num_surfaces| ScopedVASurfaces of size |size|, |va_rt_format| and
@@ -637,6 +638,8 @@ class MEDIA_GPU_EXPORT VaapiWrapper
   FRIEND_TEST_ALL_PREFIXES(VaapiUtilsTest, ScopedVAImage);
   FRIEND_TEST_ALL_PREFIXES(VaapiUtilsTest, BadScopedVAImage);
   FRIEND_TEST_ALL_PREFIXES(VaapiUtilsTest, BadScopedVABufferMapping);
+  FRIEND_TEST_ALL_PREFIXES(VaapiUtilsTest,
+                           DestroyContextDestroysPendingBuffers);
   FRIEND_TEST_ALL_PREFIXES(VaapiMinigbmTest, AllocateAndCompareWithMinigbm);
 
   // There's a limit to the number of simultaneous decoder instances a given SoC

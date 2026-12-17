@@ -152,6 +152,52 @@ TEST_F(VaapiUtilsTest, BadScopedVABufferMapping) {
   EXPECT_FALSE(scoped_buffer);
 }
 
+// Verifies that DestroyContext() destroys pending VABuffers before destroying
+// the VAContext, so subsequent VaapiWrapper destruction cannot destroy a
+// VABufferID that another context may have reused.
+TEST_F(VaapiUtilsTest, DestroyContextDestroysPendingBuffers) {
+  constexpr gfx::Size kCodedSize(64, 64);
+  constexpr uint8_t kSliceData[64] = {};
+
+  ASSERT_TRUE(vaapi_wrapper_->CreateContext(kCodedSize));
+  ASSERT_TRUE(vaapi_wrapper_->SubmitBuffer(VASliceDataBufferType,
+                                           sizeof(kSliceData), kSliceData));
+  vaapi_wrapper_->DestroyContext();
+  {
+    VAAPI_CHECK_CALLED_ON_VALID_SEQUENCE(vaapi_wrapper_->sequence_checker_);
+    EXPECT_TRUE(vaapi_wrapper_->pending_va_buffers_.empty());
+  }
+
+  auto other_wrapper =
+      VaapiWrapper::Create(VaapiWrapper::kDecode, VAProfileJPEGBaseline,
+                           EncryptionScheme::kUnencrypted,
+                           base::BindRepeating([](VaapiFunctions function) {
+                             LOG(FATAL) << "Oh noes! Decoder failed";
+                           }))
+          .value_or(nullptr);
+  ASSERT_TRUE(other_wrapper);
+  ASSERT_TRUE(other_wrapper->CreateContext(kCodedSize));
+  auto other_buffer =
+      other_wrapper->CreateVABuffer(VASliceDataBufferType, sizeof(kSliceData));
+  ASSERT_TRUE(other_buffer);
+
+  // Destroying the first wrapper must not affect the buffer owned by
+  // |other_wrapper|.
+  vaapi_wrapper_.reset();
+
+  {
+    VAAPI_CHECK_CALLED_ON_VALID_SEQUENCE(other_wrapper->sequence_checker_);
+    base::AutoLockMaybe auto_lock(other_wrapper->va_lock_.get());
+    auto mapping = ScopedVABufferMapping::Create(other_wrapper->va_lock_,
+                                                 other_wrapper->va_display_,
+                                                 other_buffer->id());
+    EXPECT_TRUE(mapping);
+  }
+
+  other_buffer.reset();
+  other_wrapper->DestroyContext();
+}
+
 // This test exercises the creation of a valid ScopedVASurface.
 TEST_F(VaapiUtilsTest, ScopedVASurface) {
   const gfx::Size coded_size(64, 64);

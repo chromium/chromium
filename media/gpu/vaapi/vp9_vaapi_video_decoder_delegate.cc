@@ -282,6 +282,9 @@ DecodeStatus VP9VaapiVideoDecoderDelegate::SubmitDecode(
   const VaapiVP9Picture* vaapi_pic = pic->AsVaapiVP9Picture();
   const bool success =
       vaapi_wrapper_->MapAndCopyAndExecute(vaapi_pic->va_surface_id(), buffers);
+  // Destroy the local VABuffer before NeedsProtectedSessionRecovery(), which
+  // may destroy the VAContextID.
+  encoded_data.reset();
   if (!success && NeedsProtectedSessionRecovery())
     return DecodeStatus::kTryAgain;
 

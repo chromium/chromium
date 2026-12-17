@@ -159,6 +159,25 @@ TEST_F(VaapiWrapperTest, FailOnSubmitBuffers) {
   EXPECT_EQ(GetPendingBuffersSize(), 0u);
 }
 
+// This test ensures DestroyContext() calls DestroyPendingBuffers_Locked() so
+// pending VABuffers are destroyed before the VAContext is destroyed.
+TEST_F(VaapiWrapperTest, DestroyContextDestroysPendingBuffers) {
+  constexpr size_t kNumBuffers = 2;
+  auto va_buffer = CreateVABufferDescriptor();
+
+  ::testing::InSequence s;
+  EXPECT_CALL(*mock_vaapi_wrapper_, SubmitBuffer_Locked(_)).Times(kNumBuffers);
+  EXPECT_CALL(*mock_vaapi_wrapper_, DestroyPendingBuffers_Locked);
+  for (size_t i = 0; i < kNumBuffers; ++i) {
+    EXPECT_TRUE(mock_vaapi_wrapper_->SubmitBuffer(
+        va_buffer.type, va_buffer.size, va_buffer.data));
+  }
+  EXPECT_EQ(GetPendingBuffersSize(), kNumBuffers);
+
+  mock_vaapi_wrapper_->DestroyContext();
+  EXPECT_EQ(GetPendingBuffersSize(), 0u);
+}
+
 TEST(VaapiEncodeFramerateTest, FallsBackToDefaultWhenProcessingRateZero) {
   const gfx::Size min_res(321, 241);
   const gfx::Size max_res(4096, 4096);
