@@ -8,7 +8,7 @@
 #include <string>
 
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
-#include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/proto/android_solution_config.pb.h"
 
 namespace optimization_guide {
 
@@ -17,8 +17,8 @@ class FakeAndroidManifestAsset {
  public:
   FakeAndroidManifestAsset();
   ~FakeAndroidManifestAsset();
-  void AddSolutionConfig(const std::string& use_case,
-                         proto::SolutionConfig config);
+  void AddAndroidSolutionConfig(const std::string& use_case,
+                                proto::AndroidSolutionConfig config);
   AndroidManifest CreateManifest() const;
 
  private:

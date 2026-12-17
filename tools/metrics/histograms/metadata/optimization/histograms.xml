@@ -1224,7 +1224,8 @@ chromium-metrics-reviews@google.com.
   <token key="ModelExecutionFeature" variants="ModelExecutionFeature"/>
 </histogram>
 
-<histogram name="OptimizationGuide.ModelExecution.AndroidConfigCompatibility"
+<histogram
+    name="OptimizationGuide.ModelExecution.AndroidConfigCompatibility.{ModelExecutionFeature}"
     enum="OptimizationGuideAndroidConfigCompatibility"
     expires_after="2027-05-02">
   <owner>holte@chromium.org</owner>
@@ -1232,9 +1233,11 @@ chromium-metrics-reviews@google.com.
   <owner>feich@microsoft.com</owner>
   <summary>
     Records whether the Android solution config delivered by Component Updater
-    matches the AICore model. Recorded for each selection attempt with a
-    component config; repeated attempts can record the same result.
+    for {ModelExecutionFeature} matches the AICore model. Recorded for the first
+    comparison per feature and when the manifest snapshot ID or AICore model
+    name or version changes.
   </summary>
+  <token key="ModelExecutionFeature" variants="ModelExecutionFeature"/>
 </histogram>
 
 <histogram name="OptimizationGuide.ModelExecution.AndroidManifestLoadResult"

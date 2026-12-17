@@ -26,6 +26,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/optimization_guide/core/model_execution/test/fake_android_manifest_asset.h"
+#include "components/optimization_guide/proto/android_solution_config.pb.h"
 #else
 #include "components/optimization_guide/core/model_execution/test/fake_model_assets.h"
 #endif
@@ -176,8 +177,10 @@ void AITestUtils::AITestBase::SetupBroker() {
 void AITestUtils::AITestBase::SetSolutionConfig(
     SolutionConfig solution_config) {
   const std::string use_case = GetUseCaseForSolutionConfig(solution_config);
+  optimization_guide::proto::AndroidSolutionConfig android_config;
+  *android_config.mutable_solution_config() = std::move(solution_config);
   auto asset = std::make_unique<optimization_guide::FakeAndroidManifestAsset>();
-  asset->AddSolutionConfig(use_case, std::move(solution_config));
+  asset->AddAndroidSolutionConfig(use_case, std::move(android_config));
   fake_broker_->UpdateManifest(std::move(asset));
   ai_manager_ =
       std::make_unique<AIManager>(main_rfh()->GetBrowserContext(), main_rfh());

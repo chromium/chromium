@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/barrier_closure.h"
@@ -20,6 +21,7 @@
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -301,6 +303,14 @@ class ModelBrokerAndroid::SolutionFactory final
       base::expected<AICoreModelSpec, OnDeviceModelEligibilityReason>>
       base_model_specs_;
 
+  struct RecordedSelection {
+    base::Token manifest_id;
+    AICoreModelSpec model_spec;
+  };
+  // Each use case records at most once for the same manifest and model spec.
+  absl::flat_hash_map<mojom::OnDeviceFeature, RecordedSelection>
+      recorded_selections_;
+
   // Map from AICore feature to the downloader for the base model. The
   // downloader is not null if and only if a download is ongoing.
   absl::flat_hash_map<AICoreFeature,
@@ -449,15 +459,30 @@ ModelBrokerAndroid::SolutionFactory::MakeSolution(
   // factory. Add a CHECK to ensure the manifest exists.
   CHECK(parent_->manifest_);
   const AICoreModelSpec& spec = spec_it->second.value();
-  const auto* config =
+  const auto selected =
       parent_->manifest_->SelectConfig(ToUseCaseName(feature), spec);
-  if (!config) {
+  if (selected.compatibility) {
+    const auto previous = recorded_selections_.find(feature);
+    if (previous == recorded_selections_.end() ||
+        !parent_->IsManifestActive(previous->second.manifest_id) ||
+        !parent_->IsModelSpecActive(*aicore_feature,
+                                    previous->second.model_spec)) {
+      recorded_selections_.insert_or_assign(
+          feature, RecordedSelection{parent_->manifest_->id(), spec});
+      base::UmaHistogramEnumeration(
+          base::StrCat(
+              {"OptimizationGuide.ModelExecution.AndroidConfigCompatibility.",
+               GetVariantName(feature)}),
+          *selected.compatibility);
+    }
+  }
+  if (!selected.config) {
     return base::unexpected(
         OnDeviceModelEligibilityReason::kConfigNotAvailableForFeature);
   }
 
   return std::make_unique<SolutionImpl>(parent_->weak_ptr_factory_.GetWeakPtr(),
-                                        *config, *aicore_feature, spec,
+                                        *selected.config, *aicore_feature, spec,
                                         parent_->manifest_->id());
 }
 

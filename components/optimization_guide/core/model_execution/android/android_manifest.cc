@@ -11,7 +11,6 @@
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/configs/summarize_solution_config.h"
@@ -127,29 +126,26 @@ AndroidManifest::GetFeatureRoutingConfigs() {
   return configs;
 }
 
-const proto::SolutionConfig* AndroidManifest::SelectConfig(
+AndroidManifest::SelectedConfig AndroidManifest::SelectConfig(
     const std::string& use_case_name,
     const AICoreModelSpec& model_spec) const {
+  SelectedConfig selected;
   // Prefer a compatible component config over the built-in fallback.
-  auto component = component_configs_.find(use_case_name);
+  const auto component = component_configs_.find(use_case_name);
   if (component != component_configs_.end()) {
-    auto compatibility =
+    selected.compatibility =
         GetCompatibility(component->second.model_requirements(), model_spec);
-    // TODO(crbug.com/592051714): Record compatibility only when the selection
-    // changes.
-    base::UmaHistogramEnumeration(
-        "OptimizationGuide.ModelExecution.AndroidConfigCompatibility",
-        compatibility);
-    if (compatibility == ConfigCompatibility::kCompatible) {
-      return &component->second.solution_config();
+    if (*selected.compatibility == ConfigCompatibility::kCompatible) {
+      selected.config = &component->second.solution_config();
+      return selected;
     }
   }
 
-  auto builtin = builtin_configs_.find(use_case_name);
+  const auto builtin = builtin_configs_.find(use_case_name);
   if (builtin != builtin_configs_.end()) {
-    return &builtin->second.solution_config();
+    selected.config = &builtin->second.solution_config();
   }
-  return nullptr;
+  return selected;
 }
 
 }  // namespace optimization_guide

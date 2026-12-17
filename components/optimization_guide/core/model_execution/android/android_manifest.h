@@ -5,10 +5,12 @@
 #ifndef COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_ANDROID_ANDROID_MANIFEST_H_
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_ANDROID_ANDROID_MANIFEST_H_
 
+#include <optional>
 #include <string>
 
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/memory/raw_ptr.h"
 #include "base/token.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/proto/android_solution_config.pb.h"
@@ -58,6 +60,11 @@ class AndroidManifest {
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OptimizationGuideAndroidConfigCompatibility)
 
+  struct SelectedConfig {
+    raw_ptr<const proto::SolutionConfig> config = nullptr;
+    std::optional<ConfigCompatibility> compatibility;
+  };
+
   AndroidManifest(const AndroidManifest&);
   AndroidManifest& operator=(const AndroidManifest&);
   AndroidManifest(AndroidManifest&&);
@@ -78,8 +85,10 @@ class AndroidManifest {
   static FeatureRoutingConfigMap GetFeatureRoutingConfigs();
 
   // Selects a compatible component config for the use case, or its built-in
-  // fallback. Returns null when neither is available.
-  const proto::SolutionConfig* SelectConfig(
+  // fallback. Returns a `SelectedConfig` struct where `config` is null when
+  // neither is available and `compatibility` is set to the component comparison
+  // result, or nullopt when there is no component config.
+  SelectedConfig SelectConfig(
       const std::string& use_case_name,
       const ::on_device_model::AICoreModelSpec& model_spec) const;
 

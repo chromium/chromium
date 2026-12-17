@@ -4,13 +4,13 @@
 
 #include "components/optimization_guide/core/model_execution/android/android_manifest.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/test/metrics/histogram_tester.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/configs/summarize_solution_config.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
@@ -79,27 +79,33 @@ TEST(AndroidManifestTest, ComponentManifestRetainsBuiltinFallbacks) {
   auto manifest = AndroidManifest::CreateFromComponent(std::move(configs));
 
   // Summarizer falls back to its built-in config.
-  EXPECT_TRUE(manifest.SelectConfig(
-      ToUseCaseName(mojom::OnDeviceFeature::kSummarize), TestModelSpec()));
+  EXPECT_TRUE(
+      manifest
+          .SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
+                        TestModelSpec())
+          .config);
   // The test feature uses the component config.
-  EXPECT_TRUE(manifest.SelectConfig(
-      ToUseCaseName(mojom::OnDeviceFeature::kTest), TestModelSpec()));
+  EXPECT_TRUE(manifest
+                  .SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kTest),
+                                TestModelSpec())
+                  .config);
   // An unregistered use case returns neither config.
-  EXPECT_FALSE(manifest.SelectConfig("unknown use case", TestModelSpec()));
+  EXPECT_FALSE(
+      manifest.SelectConfig("unknown use case", TestModelSpec()).config);
 }
 
 TEST(AndroidManifestTest, EmptyComponentConfigsUseBuiltinConfig) {
   // An empty override map still produces a manifest with built-in configs.
   auto manifest =
       AndroidManifest::CreateFromComponent(AndroidManifest::ConfigMap{});
-  const auto* config = manifest.SelectConfig(
+  const auto selected = manifest.SelectConfig(
       ToUseCaseName(mojom::OnDeviceFeature::kSummarize), TestModelSpec());
-  ASSERT_TRUE(config);
-  EXPECT_EQ(config->feature().feature(),
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().feature(),
             proto::MODEL_EXECUTION_FEATURE_SUMMARIZE);
-  EXPECT_EQ(config->feature().input_config().max_execute_tokens(),
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
             kAndroidMaxExecuteTokens);
-  EXPECT_EQ(config->feature().output_config().max_output_tokens(),
+  EXPECT_EQ(selected.config->feature().output_config().max_output_tokens(),
             kAndroidMaxOutputTokens);
 }
 
@@ -242,26 +248,28 @@ TEST(AndroidManifestTest, SelectsConfigBasedOnModelSpec) {
   config.mutable_model_requirements()->set_model_version("1");
   auto manifest = MakeManifest(std::move(config));
 
-  const auto* selected =
+  const auto selected =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "model", .version = "1"});
-  ASSERT_TRUE(selected);
-  EXPECT_EQ(selected->feature().input_config().max_execute_tokens(), 1234u);
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
+            1234u);
 
   // A mismatched model name or version selects the built-in config.
-  const auto* fallback_for_name_mismatch =
+  const auto fallback_for_name_mismatch =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "other", .version = "1"});
-  ASSERT_TRUE(fallback_for_name_mismatch);
-  EXPECT_EQ(
-      fallback_for_name_mismatch->feature().input_config().max_execute_tokens(),
-      kAndroidMaxExecuteTokens);
+  ASSERT_TRUE(fallback_for_name_mismatch.config);
+  EXPECT_EQ(fallback_for_name_mismatch.config->feature()
+                .input_config()
+                .max_execute_tokens(),
+            kAndroidMaxExecuteTokens);
 
-  const auto* fallback_for_version_mismatch =
+  const auto fallback_for_version_mismatch =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "model", .version = "2"});
-  ASSERT_TRUE(fallback_for_version_mismatch);
-  EXPECT_EQ(fallback_for_version_mismatch->feature()
+  ASSERT_TRUE(fallback_for_version_mismatch.config);
+  EXPECT_EQ(fallback_for_version_mismatch.config->feature()
                 .input_config()
                 .max_execute_tokens(),
             kAndroidMaxExecuteTokens);
@@ -280,11 +288,11 @@ TEST(AndroidManifestTest,
 
   // Required model version is specified, but the reported version is
   // unavailable. Falls back to the built-in config.
-  const auto* selected =
+  const auto selected =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "model", .version = ""});
-  ASSERT_TRUE(selected);
-  EXPECT_EQ(selected->feature().input_config().max_execute_tokens(),
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
             kAndroidMaxExecuteTokens);
 }
 
@@ -297,18 +305,20 @@ TEST(AndroidManifestTest, NameOnlyRequirementMatchesAnyModelSpecVersion) {
       ->set_max_execute_tokens(1234);
   auto manifest = MakeManifest(std::move(config));
   // Name-only requirement matches empty version.
-  const auto* selected =
+  auto selected =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "model", .version = ""});
-  ASSERT_TRUE(selected);
-  EXPECT_EQ(selected->feature().input_config().max_execute_tokens(), 1234u);
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
+            1234u);
 
   // Name-only requirement matches version "1".
   selected =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "model", .version = "1"});
-  ASSERT_TRUE(selected);
-  EXPECT_EQ(selected->feature().input_config().max_execute_tokens(), 1234u);
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
+            1234u);
 }
 
 TEST(AndroidManifestTest, EmptyRequirementsMatchAnyModel) {
@@ -318,49 +328,47 @@ TEST(AndroidManifestTest, EmptyRequirementsMatchAnyModel) {
       ->mutable_input_config()
       ->set_max_execute_tokens(1234);
   auto manifest = MakeManifest(std::move(config));
-  const auto* selected =
+  const auto selected =
       manifest.SelectConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
                             {.name = "another", .version = "2"});
-  ASSERT_TRUE(selected);
-  EXPECT_EQ(selected->feature().input_config().max_execute_tokens(), 1234u);
+  ASSERT_TRUE(selected.config);
+  EXPECT_EQ(selected.config->feature().input_config().max_execute_tokens(),
+            1234u);
 }
 
-TEST(AndroidManifestTest, RecordsComponentConfigCompatibility) {
-  base::HistogramTester histogram_tester;
-  constexpr char kHistogram[] =
-      "OptimizationGuide.ModelExecution.AndroidConfigCompatibility";
+TEST(AndroidManifestTest, ReportsComponentConfigCompatibility) {
   const auto use_case = ToUseCaseName(mojom::OnDeviceFeature::kSummarize);
+  using ConfigCompatibility = AndroidManifest::ConfigCompatibility;
 
-  auto builtin = AndroidManifest::CreateFromBuiltin();
-  EXPECT_TRUE(builtin.SelectConfig(use_case, TestModelSpec()));
-  histogram_tester.ExpectTotalCount(kHistogram, 0);
+  auto builtin_manifest = AndroidManifest::CreateFromBuiltin();
+  const auto built_result =
+      builtin_manifest.SelectConfig(use_case, TestModelSpec());
+  EXPECT_TRUE(built_result.config);
+  EXPECT_FALSE(built_result.compatibility);
 
   auto config = MakeAndroidConfig();
   config.mutable_model_requirements()->set_model_name("model");
   config.mutable_model_requirements()->set_model_version("1");
   auto manifest = MakeManifest(std::move(config));
-  EXPECT_TRUE(manifest.SelectConfig(use_case, TestModelSpec()));
-  EXPECT_TRUE(
-      manifest.SelectConfig(use_case, {.name = "other", .version = "1"}));
-  EXPECT_TRUE(
-      manifest.SelectConfig(use_case, {.name = "model", .version = "2"}));
-  EXPECT_TRUE(
-      manifest.SelectConfig(use_case, {.name = "model", .version = ""}));
-
-  histogram_tester.ExpectBucketCount(
-      kHistogram, AndroidManifest::ConfigCompatibility::kCompatible,
-      /*expected_count=*/1);
-  histogram_tester.ExpectBucketCount(
-      kHistogram, AndroidManifest::ConfigCompatibility::kModelNameMismatch,
-      /*expected_count=*/1);
-  histogram_tester.ExpectBucketCount(
-      kHistogram, AndroidManifest::ConfigCompatibility::kModelVersionMismatch,
-      /*expected_count=*/1);
-  histogram_tester.ExpectBucketCount(
-      kHistogram,
-      AndroidManifest::ConfigCompatibility::kModelVersionUnavailable,
-      /*expected_count=*/1);
-  histogram_tester.ExpectTotalCount(kHistogram, 4);
+  const auto compatible_result =
+      manifest.SelectConfig(use_case, TestModelSpec());
+  EXPECT_TRUE(compatible_result.config);
+  EXPECT_EQ(compatible_result.compatibility, ConfigCompatibility::kCompatible);
+  const auto name_mismatch_result =
+      manifest.SelectConfig(use_case, {.name = "other", .version = "1"});
+  EXPECT_TRUE(name_mismatch_result.config);
+  EXPECT_EQ(name_mismatch_result.compatibility,
+            ConfigCompatibility::kModelNameMismatch);
+  const auto version_mismatch_result =
+      manifest.SelectConfig(use_case, {.name = "model", .version = "2"});
+  EXPECT_TRUE(version_mismatch_result.config);
+  EXPECT_EQ(version_mismatch_result.compatibility,
+            ConfigCompatibility::kModelVersionMismatch);
+  const auto version_unavailable_result =
+      manifest.SelectConfig(use_case, {.name = "model", .version = ""});
+  EXPECT_TRUE(version_unavailable_result.config);
+  EXPECT_EQ(version_unavailable_result.compatibility,
+            ConfigCompatibility::kModelVersionUnavailable);
 }
 
 }  // namespace

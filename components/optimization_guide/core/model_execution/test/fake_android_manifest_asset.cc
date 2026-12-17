@@ -17,14 +17,14 @@ namespace optimization_guide {
 FakeAndroidManifestAsset::FakeAndroidManifestAsset() = default;
 FakeAndroidManifestAsset::~FakeAndroidManifestAsset() = default;
 
-void FakeAndroidManifestAsset::AddSolutionConfig(const std::string& use_case,
-                                                 proto::SolutionConfig config) {
+void FakeAndroidManifestAsset::AddAndroidSolutionConfig(
+    const std::string& use_case,
+    proto::AndroidSolutionConfig config) {
   auto feature = GetFeatureForUseCase(use_case);
   CHECK(feature);
-  CHECK_EQ(config.feature().feature(), ToModelExecutionFeatureProto(*feature));
-  proto::AndroidSolutionConfig android_config;
-  *android_config.mutable_solution_config() = std::move(config);
-  configs_.insert_or_assign(use_case, std::move(android_config));
+  CHECK_EQ(config.solution_config().feature().feature(),
+           ToModelExecutionFeatureProto(*feature));
+  configs_.insert_or_assign(use_case, std::move(config));
 }
 
 AndroidManifest FakeAndroidManifestAsset::CreateManifest() const {

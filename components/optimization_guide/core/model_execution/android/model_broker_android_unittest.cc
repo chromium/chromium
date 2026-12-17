@@ -80,23 +80,26 @@ proto::OnDeviceModelExecutionFeatureConfig UnsafeFeatureConfig(
 
 std::unique_ptr<FakeAndroidManifestAsset> MakeFeatureManifestAsset(
     mojom::OnDeviceFeature feature) {
-  proto::SolutionConfig config;
-  *config.mutable_feature() = UnsafeFeatureConfig(feature);
+  proto::AndroidSolutionConfig config;
+  *config.mutable_solution_config()->mutable_feature() =
+      UnsafeFeatureConfig(feature);
   auto asset = std::make_unique<FakeAndroidManifestAsset>();
-  asset->AddSolutionConfig(ToUseCaseName(feature), std::move(config));
+  asset->AddAndroidSolutionConfig(ToUseCaseName(feature), std::move(config));
   return asset;
 }
 
 std::unique_ptr<FakeAndroidManifestAsset> MakeSummarizerManifestAsset(
     uint32_t max_tokens) {
-  proto::SolutionConfig config;
-  *config.mutable_feature() =
+  proto::AndroidSolutionConfig config;
+  *config.mutable_solution_config()->mutable_feature() =
       UnsafeFeatureConfig(mojom::OnDeviceFeature::kSummarize);
-  config.mutable_feature()->mutable_input_config()->set_max_execute_tokens(
-      max_tokens);
+  config.mutable_solution_config()
+      ->mutable_feature()
+      ->mutable_input_config()
+      ->set_max_execute_tokens(max_tokens);
   auto asset = std::make_unique<FakeAndroidManifestAsset>();
-  asset->AddSolutionConfig(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
-                           std::move(config));
+  asset->AddAndroidSolutionConfig(
+      ToUseCaseName(mojom::OnDeviceFeature::kSummarize), std::move(config));
   return asset;
 }
 
@@ -545,6 +548,111 @@ TEST_F(ExampleProtoModelBrokerAndroidTest,
   EXPECT_EQ(response.value(), "component input");
 }
 
+TEST_F(ModelBrokerAndroidTest, RecordsConfigCompatibilityHistogram) {
+  constexpr char kHistogramPrefix[] =
+      "OptimizationGuide.ModelExecution.AndroidConfigCompatibility.";
+  constexpr char kSummarizeHistogram[] =
+      "OptimizationGuide.ModelExecution.AndroidConfigCompatibility.Summarize";
+  base::HistogramTester histograms;
+
+  // Built-in config selection does not record a sample.
+  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
+  auto session =
+      DownloadModelAndCreateSession(client, mojom::OnDeviceFeature::kSummarize);
+  ASSERT_TRUE(session);
+  EXPECT_TRUE(histograms.GetTotalCountsForPrefix(kHistogramPrefix).empty());
+
+  // Delivering a component manifest records compatibility for the use case.
+  auto make_manifest = [](const std::string& model_name,
+                          const std::string& model_version) {
+    auto asset = std::make_unique<FakeAndroidManifestAsset>();
+    proto::AndroidSolutionConfig config;
+    *config.mutable_solution_config()->mutable_feature() =
+        UnsafeFeatureConfig(mojom::OnDeviceFeature::kSummarize);
+    config.mutable_model_requirements()->set_model_name(model_name);
+    config.mutable_model_requirements()->set_model_version(model_version);
+    asset->AddAndroidSolutionConfig(
+        ToUseCaseName(mojom::OnDeviceFeature::kSummarize), std::move(config));
+    return asset;
+  };
+  auto& subscriber = client.GetSubscriber(mojom::OnDeviceFeature::kSummarize);
+  ASSERT_TRUE(subscriber.client());
+  auto previous_client = subscriber.client()->GetWeakPtr();
+  fake_broker_.UpdateManifest(make_manifest(spec_.name, spec_.version));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !previous_client && subscriber.client(); }));
+  histograms.ExpectBucketCount(
+      kSummarizeHistogram, AndroidManifest::ConfigCompatibility::kCompatible,
+      1);
+  histograms.ExpectTotalCount(kSummarizeHistogram, 1);
+
+  // A download failure clears the solution without recording a sample.
+  previous_client = subscriber.client()->GetWeakPtr();
+  const std::string use_case =
+      ToUseCaseName(mojom::OnDeviceFeature::kSummarize);
+  fake_broker_.broker().SetUseCaseRequested(use_case, false);
+  fake_broker_.broker().SetUseCaseRequested(use_case, true);
+  fake_broker_.java_helper().TriggerDownloaderOnUnavailable(
+      on_device_model::ModelDownloaderAndroid::DownloadFailureReason::
+          kUnknownError);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !previous_client && subscriber.unavailable_reason() ==
+                                   mojom::ModelUnavailableReason::kNotSupported;
+  }));
+  histograms.ExpectTotalCount(kSummarizeHistogram, 1);
+
+  // Re-delivering the same spec rebuilds the solution without recording again.
+  SimulateModelDownload(fake_broker_, mojom::OnDeviceFeature::kSummarize,
+                        spec_);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return subscriber.client() != nullptr; }));
+  histograms.ExpectTotalCount(kSummarizeHistogram, 1);
+
+  // A new valid manifest records again even with the same model spec because
+  // the manifest ID has changed.
+  previous_client = subscriber.client()->GetWeakPtr();
+  fake_broker_.UpdateManifest(make_manifest(spec_.name, spec_.version));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !previous_client && subscriber.client(); }));
+  histograms.ExpectBucketCount(
+      kSummarizeHistogram, AndroidManifest::ConfigCompatibility::kCompatible,
+      2);
+  histograms.ExpectTotalCount(kSummarizeHistogram, 2);
+
+  // Name mismatch should be recorded.
+  previous_client = subscriber.client()->GetWeakPtr();
+  SimulateModelDownload(fake_broker_, mojom::OnDeviceFeature::kSummarize,
+                        {.name = "other", .version = spec_.version});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !previous_client && subscriber.client(); }));
+  histograms.ExpectBucketCount(
+      kSummarizeHistogram,
+      AndroidManifest::ConfigCompatibility::kModelNameMismatch, 1);
+  histograms.ExpectTotalCount(kSummarizeHistogram, 3);
+
+  // Version mismatch should be recorded.
+  previous_client = subscriber.client()->GetWeakPtr();
+  SimulateModelDownload(fake_broker_, mojom::OnDeviceFeature::kSummarize,
+                        {.name = spec_.name, .version = "0.0.2"});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !previous_client && subscriber.client(); }));
+  histograms.ExpectBucketCount(
+      kSummarizeHistogram,
+      AndroidManifest::ConfigCompatibility::kModelVersionMismatch, 1);
+  histograms.ExpectTotalCount(kSummarizeHistogram, 4);
+
+  // Version unavailable should be recorded.
+  previous_client = subscriber.client()->GetWeakPtr();
+  SimulateModelDownload(fake_broker_, mojom::OnDeviceFeature::kSummarize,
+                        {.name = spec_.name, .version = ""});
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !previous_client && subscriber.client(); }));
+  histograms.ExpectBucketCount(
+      kSummarizeHistogram,
+      AndroidManifest::ConfigCompatibility::kModelVersionUnavailable, 1);
+  histograms.ExpectTotalCount(kSummarizeHistogram, 5);
+}
+
 // When a new component snapshot omits the Summarizer override, new sessions
 // should use the built-in config for the omitted feature.
 TEST_F(ModelBrokerAndroidTest,
@@ -561,11 +669,11 @@ TEST_F(ModelBrokerAndroidTest,
 
   // The next component snapshot still has configs, but no Summarizer override.
   auto asset = std::make_unique<FakeAndroidManifestAsset>();
-  proto::SolutionConfig config;
-  *config.mutable_feature() =
+  proto::AndroidSolutionConfig config;
+  *config.mutable_solution_config()->mutable_feature() =
       UnsafeFeatureConfig(mojom::OnDeviceFeature::kTest);
-  asset->AddSolutionConfig(ToUseCaseName(mojom::OnDeviceFeature::kTest),
-                           std::move(config));
+  asset->AddAndroidSolutionConfig(ToUseCaseName(mojom::OnDeviceFeature::kTest),
+                                  std::move(config));
   fake_broker_.UpdateManifest(std::move(asset));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return !old_client && subscriber.client() &&
