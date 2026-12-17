@@ -1149,6 +1149,7 @@ clang_tot_linux_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         # Enable debug info, as on official builders, to catch issues with
