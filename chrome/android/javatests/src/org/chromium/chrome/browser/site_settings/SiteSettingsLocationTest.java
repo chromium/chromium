@@ -108,7 +108,8 @@ public class SiteSettingsLocationTest {
     @Before
     public void setUp() throws TimeoutException {
         try {
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                    mActivityTestRule.getProfile(/* incognito= */ false));
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
@@ -122,7 +123,8 @@ public class SiteSettingsLocationTest {
                         mActivityTestRule.getActivityTab().removeObserver(mPermissionUpdateWaiter);
                     });
         }
-        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false), new CallbackHelper());
     }
 
     private void initializeUpdateWaiter(final boolean expectGranted) {
@@ -165,12 +167,12 @@ public class SiteSettingsLocationTest {
                         true)
                 .withExpectedPrefKeysAtStart(SingleCategorySettings.INFO_TEXT_KEY)
                 .run();
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         Assert.assertTrue(
                                 "Location should be allowed.",
-                                WebsitePreferenceBridge.areAllLocationSettingsEnabled(
-                                        SiteSettingsTestHelper.getBrowserContextHandle())));
+                                WebsitePreferenceBridge.areAllLocationSettingsEnabled(profile)));
 
         initializeUpdateWaiter(/* expectGranted= */ true);
 
@@ -197,12 +199,12 @@ public class SiteSettingsLocationTest {
                         false)
                 .withExpectedPrefKeysAtStart(SingleCategorySettings.INFO_TEXT_KEY)
                 .run();
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         Assert.assertFalse(
                                 "Location should be blocked.",
-                                WebsitePreferenceBridge.areAllLocationSettingsEnabled(
-                                        SiteSettingsTestHelper.getBrowserContextHandle())));
+                                WebsitePreferenceBridge.areAllLocationSettingsEnabled(profile)));
 
         // Launch a page that uses geolocation. No permission prompt is expected.
         initializeUpdateWaiter(/* expectGranted= */ false);
@@ -467,11 +469,12 @@ public class SiteSettingsLocationTest {
     }
 
     void setGeolocationSetting(String url, GeolocationSetting setting) {
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationSettingForOrigin(
-                                        SiteSettingsTestHelper.getBrowserContextHandle(),
+                                        profile,
                                         ContentSettingsType.GEOLOCATION_WITH_OPTIONS,
                                         url,
                                         "*",
@@ -480,11 +483,10 @@ public class SiteSettingsLocationTest {
     }
 
     GeolocationSetting getGeolocationSetting(String url) {
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         WebsitePreferenceBridge.getGeolocationSettingForOrigin(
-                                SiteSettingsTestHelper.getBrowserContextHandle(),
-                                url,
-                                "https://example.com"));
+                                profile, url, "https://example.com"));
     }
 }

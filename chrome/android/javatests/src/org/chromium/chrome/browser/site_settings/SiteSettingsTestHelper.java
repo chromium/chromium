@@ -32,7 +32,7 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.notifications.channels.SiteChannelsManager;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.site_settings.BinaryStatePermissionPreference;
@@ -69,10 +69,6 @@ public class SiteSettingsTestHelper {
             new String[] {"info_text", "binary_radio_button", "os_permissions_warning_extra"};
     public static final String[] CLEAR_BROWSING_DATA_LINK = {"clear_browsing_data_link"};
 
-    public static BrowserContextHandle getBrowserContextHandle() {
-        return ProfileManager.getLastUsedRegularProfile();
-    }
-
     public static void cleanUpRunningActivities() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -85,7 +81,7 @@ public class SiteSettingsTestHelper {
                 });
     }
 
-    public static void cleanUpContentSettingsAndExceptions(CallbackHelper helper)
+    public static void cleanUpContentSettingsAndExceptions(Profile profile, CallbackHelper helper)
             throws TimeoutException {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -93,13 +89,13 @@ public class SiteSettingsTestHelper {
                     for (int t = 0; t < SiteSettingsCategory.Type.NUM_ENTRIES; t++) {
                         if (SiteSettingsCategory.contentSettingsType(t) >= 0) {
                             WebsitePreferenceBridge.setDefaultContentSetting(
-                                    getBrowserContextHandle(),
+                                    profile,
                                     SiteSettingsCategory.contentSettingsType(t),
                                     ContentSetting.DEFAULT);
                         }
                     }
                     // Clean up content setting exceptions.
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(profile)
                             .clearBrowsingData(
                                     helper::notifyCalled,
                                     new int[] {BrowsingDataType.SITE_SETTINGS},
@@ -109,17 +105,17 @@ public class SiteSettingsTestHelper {
         cleanUpRunningActivities();
     }
 
-    public static void createCookieExceptions() {
+    public static void createCookieExceptions(BrowserContextHandle browserContextHandle) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.COOKIES,
                             "*",
                             "secondary.com",
                             ContentSetting.ALLOW);
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.COOKIES,
                             "primary.com",
                             "*",
@@ -127,23 +123,23 @@ public class SiteSettingsTestHelper {
                 });
     }
 
-    public static void createStorageAccessExceptions() {
+    public static void createStorageAccessExceptions(BrowserContextHandle browserContextHandle) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.STORAGE_ACCESS,
                             "primary.com",
                             "secondary.com",
                             ContentSetting.ALLOW);
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.STORAGE_ACCESS,
                             "primary.com",
                             "secondary3.com",
                             ContentSetting.ALLOW);
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.STORAGE_ACCESS,
                             "primary2.com",
                             "secondary2.com",
@@ -388,7 +384,10 @@ public class SiteSettingsTestHelper {
                     exceptionString,
                     mIsCategoryEnabled,
                     WebsitePreferenceBridge.isCategoryEnabled(
-                            getBrowserContextHandle(), mContentSettingsType));
+                            singleCategorySettings
+                                    .getSiteSettingsDelegate()
+                                    .getBrowserContextHandle(),
+                            mContentSettingsType));
         }
 
         /** Verify {@link ContentSettingsResources} is set correctly. */

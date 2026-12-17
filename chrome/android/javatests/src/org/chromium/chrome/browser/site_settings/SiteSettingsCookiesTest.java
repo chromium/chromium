@@ -113,17 +113,19 @@ public class SiteSettingsCookiesTest {
 
     private static final String SECONDARY_PATTERN_WITH_WILDCARD = "http://[*.]secondary.com";
 
-    private static void createCookieExceptionsWithWildcards() {
+    private void createCookieExceptionsWithWildcards() {
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            SiteSettingsTestHelper.getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.COOKIES,
                             "*",
                             SECONDARY_PATTERN_WITH_WILDCARD,
                             ContentSetting.ALLOW);
                     WebsitePreferenceBridge.setContentSettingCustomScope(
-                            SiteSettingsTestHelper.getBrowserContextHandle(),
+                            browserContextHandle,
                             ContentSettingsType.COOKIES,
                             PRIMARY_PATTERN_WITH_WILDCARD,
                             "*",
@@ -177,7 +179,8 @@ public class SiteSettingsCookiesTest {
     @Before
     public void setUp() throws TimeoutException {
         try {
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                    mActivityTestRule.getProfile(/* incognito= */ false));
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
@@ -190,7 +193,8 @@ public class SiteSettingsCookiesTest {
 
     @After
     public void tearDown() throws Exception {
-        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false), new CallbackHelper());
     }
 
     private void setCookiesEnabled(final SettingsActivity settingsActivity, final boolean enabled) {
@@ -259,6 +263,8 @@ public class SiteSettingsCookiesTest {
     }
 
     private void checkDefaultCookiesSettingManaged(boolean expected) {
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertEquals(
@@ -266,8 +272,7 @@ public class SiteSettingsCookiesTest {
                                     + (expected ? "managed" : "unmanaged"),
                             expected,
                             WebsitePreferenceBridge.isContentSettingManaged(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
-                                    ContentSettingsType.COOKIES));
+                                    browserContextHandle, ContentSettingsType.COOKIES));
                 });
     }
 
@@ -759,7 +764,8 @@ public class SiteSettingsCookiesTest {
     @SmallTest
     @Feature({"Preferences"})
     public void testOnlyExpectedExceptionsSiteData() {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         SiteSettingsTestUtils.startSiteSettingsCategory(SiteSettingsCategory.Type.SITE_DATA);
 
         onView(withText("primary.com")).check(matches(isDisplayed()));
@@ -770,7 +776,8 @@ public class SiteSettingsCookiesTest {
     @SmallTest
     @Feature({"Preferences"})
     public void testOnlyExpectedExceptionsThirdPartyCookies() {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         SiteSettingsTestUtils.startSiteSettingsCategory(
                 SiteSettingsCategory.Type.THIRD_PARTY_COOKIES);
 
@@ -817,7 +824,8 @@ public class SiteSettingsCookiesTest {
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511287320
     @DisabledTest(message = "https://crbug.com/433576895")
     public void testExpectedExceptionsStorageAccess() {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        SiteSettingsTestHelper.createStorageAccessExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         SiteSettingsTestUtils.startSiteSettingsCategory(SiteSettingsCategory.Type.STORAGE_ACCESS);
 
         onView(withText("primary.com")).check(matches(isDisplayed()));
@@ -838,7 +846,9 @@ public class SiteSettingsCookiesTest {
     @Feature({"Preferences"})
     @DisabledTest(message = "https://crbug.com/433576895")
     public void testResetExceptionGroupStorageAccess() {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
+        SiteSettingsTestHelper.createStorageAccessExceptions(browserContextHandle);
         SiteSettingsTestUtils.startSiteSettingsCategory(SiteSettingsCategory.Type.STORAGE_ACCESS);
 
         onView(withText("primary.com")).check(matches(isDisplayed()));
@@ -854,21 +864,21 @@ public class SiteSettingsCookiesTest {
                     assertEquals(
                             ContentSetting.ASK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary.com")));
                     assertEquals(
                             ContentSetting.ASK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary3.com")));
                     assertEquals(
                             ContentSetting.ALLOW,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary2.com"),
                                     new GURL("https://secondary2.com")));
@@ -882,7 +892,9 @@ public class SiteSettingsCookiesTest {
     @Feature({"Preferences"})
     @DisabledTest(message = "https://crbug.com/433576895")
     public void testBlockExceptionGroupStorageAccess() {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
+        SiteSettingsTestHelper.createStorageAccessExceptions(browserContextHandle);
         SiteSettingsTestUtils.startSiteSettingsCategory(SiteSettingsCategory.Type.STORAGE_ACCESS);
 
         onView(withText("primary.com")).check(matches(isDisplayed()));
@@ -900,21 +912,21 @@ public class SiteSettingsCookiesTest {
                     assertEquals(
                             ContentSetting.BLOCK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary.com")));
                     assertEquals(
                             ContentSetting.BLOCK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary3.com")));
                     assertEquals(
                             ContentSetting.ALLOW,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary2.com"),
                                     new GURL("https://secondary2.com")));
@@ -925,7 +937,9 @@ public class SiteSettingsCookiesTest {
     @SmallTest
     @Feature({"Preferences"})
     public void testStorageAccessSubpage() {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
+        SiteSettingsTestHelper.createStorageAccessExceptions(browserContextHandle);
         final SettingsActivity settingsActivity =
                 SiteSettingsTestUtils.startStorageAccessSettingsActivity(
                         SiteSettingsTestHelper.getStorageAccessSite());
@@ -941,14 +955,14 @@ public class SiteSettingsCookiesTest {
                     assertEquals(
                             ContentSetting.ASK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary1.com")));
                     assertEquals(
                             ContentSetting.ALLOW,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary3.com")));
@@ -965,7 +979,7 @@ public class SiteSettingsCookiesTest {
                     assertEquals(
                             ContentSetting.ASK,
                             WebsitePreferenceBridge.getContentSetting(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    browserContextHandle,
                                     ContentSettingsType.STORAGE_ACCESS,
                                     new GURL("https://primary.com"),
                                     new GURL("https://secondary3.com")));
@@ -1075,10 +1089,10 @@ public class SiteSettingsCookiesTest {
         SettingsActivity settingsActivity =
                 SiteSettingsTestUtils.startSiteSettingsCategory(
                         SiteSettingsCategory.Type.THIRD_PARTY_COOKIES);
+        BrowserContextHandle browserContextHandle =
+                mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    BrowserContextHandle browserContextHandle =
-                            SiteSettingsTestHelper.getBrowserContextHandle();
                     Assert.assertEquals(
                             CookieControlsMode.OFF,
                             UserPrefs.get(browserContextHandle).getInteger(COOKIE_CONTROLS_MODE));

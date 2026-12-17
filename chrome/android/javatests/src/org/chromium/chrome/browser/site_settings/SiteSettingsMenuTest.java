@@ -80,7 +80,8 @@ public class SiteSettingsMenuTest {
     @Before
     public void setUp() throws TimeoutException {
         try {
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                    mActivityTestRule.getProfile(/* incognito= */ false));
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
@@ -88,7 +89,8 @@ public class SiteSettingsMenuTest {
 
     @After
     public void tearDown() throws Exception {
-        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false), new CallbackHelper());
     }
 
     /** Test that showing the Site Settings menu doesn't crash (crbug.com/40468610). */

@@ -188,7 +188,9 @@ public class SiteSettingsTest {
                     exceptionString,
                     mIsCategoryEnabled,
                     WebsitePreferenceBridge.isCategoryEnabled(
-                            SiteSettingsTestHelper.getBrowserContextHandle(),
+                            singleCategorySettings
+                                    .getSiteSettingsDelegate()
+                                    .getBrowserContextHandle(),
                             mContentSettingsType));
         }
 
@@ -247,7 +249,8 @@ public class SiteSettingsTest {
     @Before
     public void setUp() throws TimeoutException {
         try {
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                    mActivityTestRule.getProfile(/* incognito= */ false));
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
@@ -262,7 +265,8 @@ public class SiteSettingsTest {
                         mActivityTestRule.getActivityTab().removeObserver(mPermissionUpdateWaiter);
                     });
         }
-        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false), new CallbackHelper());
         waitForSiteChannelsCleared();
         ContextUtils.getAppSharedPreferences()
                 .edit()
@@ -1063,10 +1067,11 @@ public class SiteSettingsTest {
     public void testOsBlocksJavascriptOptimizer() {
         String pageOrigin = mPermissionTestRule.getOrigin();
 
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            SiteSettingsTestHelper.getBrowserContextHandle(),
+                            profile,
                             ContentSettingsType.JAVASCRIPT_OPTIMIZER,
                             new GURL(pageOrigin),
                             new GURL(pageOrigin),
@@ -1240,10 +1245,11 @@ public class SiteSettingsTest {
         final String pageUrl = mPermissionTestRule.getURL("/chrome/test/data/android/simple.html");
         String pageOrigin = mPermissionTestRule.getOrigin();
 
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebsitePreferenceBridge.setContentSettingDefaultScope(
-                            SiteSettingsTestHelper.getBrowserContextHandle(),
+                            profile,
                             ContentSettingsType.JAVASCRIPT_OPTIMIZER,
                             new GURL(pageOrigin),
                             new GURL(pageOrigin),
@@ -1336,7 +1342,8 @@ public class SiteSettingsTest {
     @SmallTest
     @Feature({"Preferences"})
     public void testEmbargoedNotificationCategorySiteSettings() throws Exception {
-        SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
+        SiteSettingsTestUtils.cleanUpCookiesAndPermissions(profile);
 
         final String urlToEmbargo =
                 mPermissionTestRule.getURLWithHostName(
@@ -1353,7 +1360,7 @@ public class SiteSettingsTest {
                 () -> {
                     WebsitePreferenceBridgeJni.get()
                             .setPermissionSettingForOrigin(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    profile,
                                     ContentSettingsType.NOTIFICATIONS,
                                     urlToBlock,
                                     urlToBlock,
@@ -1368,9 +1375,7 @@ public class SiteSettingsTest {
                     () -> {
                         boolean blockedByEmbargo =
                                 WebsitePreferenceBridgeJni.get()
-                                        .isNotificationEmbargoedForOrigin(
-                                                SiteSettingsTestHelper.getBrowserContextHandle(),
-                                                urlToEmbargo);
+                                        .isNotificationEmbargoedForOrigin(profile, urlToEmbargo);
                         Assert.assertTrue(blockedByEmbargo);
 
                         final String blockedGroupKey = "blocked_group";
@@ -1393,7 +1398,7 @@ public class SiteSettingsTest {
                     });
         } finally {
             ApplicationTestUtils.finishActivity(settingsActivity);
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(profile);
         }
     }
 
@@ -1561,7 +1566,7 @@ public class SiteSettingsTest {
                             preferences.findPreference(
                                     SingleCategorySettings.DESKTOP_SITE_WINDOW_TOGGLE_KEY);
                     PrefService prefService =
-                            UserPrefs.get(SiteSettingsTestHelper.getBrowserContextHandle());
+                            UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false));
                     preferences.onPreferenceChange(windowSettingPref, true);
                     Assert.assertTrue(
                             "Window setting should be ON.",
@@ -1583,10 +1588,11 @@ public class SiteSettingsTest {
         HistogramWatcher histogramExpectation =
                 HistogramWatcher.newSingleRecordWatcher(
                         SiteSettings.PERMISSION_AUTOREVOCATION_HISTOGRAM_NAME, true);
+        var profile = mActivityTestRule.getProfile(/* incognito= */ false);
         // Set the initial toggle state.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(SiteSettingsTestHelper.getBrowserContextHandle())
+                    UserPrefs.get(profile)
                             .setBoolean(Pref.UNUSED_SITE_PERMISSIONS_REVOCATION_ENABLED, false);
                 });
 
@@ -1608,7 +1614,7 @@ public class SiteSettingsTest {
                 () -> {
                     Assert.assertTrue(
                             "Unused site permission revocation should be enabled.",
-                            UserPrefs.get(SiteSettingsTestHelper.getBrowserContextHandle())
+                            UserPrefs.get(profile)
                                     .getBoolean(Pref.UNUSED_SITE_PERMISSIONS_REVOCATION_ENABLED));
                 });
         histogramExpectation.assertExpected();
@@ -1941,7 +1947,7 @@ public class SiteSettingsTest {
                             binaryRadioButton.findRadioButton(ContentSetting.BLOCK).isChecked());
                     Assert.assertTrue(
                             WebsitePreferenceBridge.isCategoryEnabled(
-                                    SiteSettingsTestHelper.getBrowserContextHandle(),
+                                    mActivityTestRule.getProfile(/* incognito= */ false),
                                     ContentSettingsType.COOKIES));
                 });
 

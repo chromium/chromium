@@ -74,7 +74,8 @@ public class SiteSettingsRenderTest {
     @Before
     public void setUp() throws TimeoutException {
         try {
-            SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+            SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                    mActivityTestRule.getProfile(/* incognito= */ false));
         } catch (TimeoutException e) {
             // Sometimes there's a callback timeout here. Doesn't seem to impact test results.
         }
@@ -82,14 +83,16 @@ public class SiteSettingsRenderTest {
 
     @After
     public void tearDown() throws Exception {
-        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(new CallbackHelper());
+        SiteSettingsTestHelper.cleanUpContentSettingsAndExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false), new CallbackHelper());
     }
 
     @Test
     @SmallTest
     @Feature({"RenderTest"})
     public void testRenderStorageAccessPage() throws Exception {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        SiteSettingsTestHelper.createStorageAccessExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         renderCategoryPage(
                 SiteSettingsCategory.Type.STORAGE_ACCESS, "site_settings_storage_access_page");
     }
@@ -98,7 +101,8 @@ public class SiteSettingsRenderTest {
     @SmallTest
     @Feature({"RenderTest"})
     public void testRenderStorageAccessSubpage() throws Exception {
-        SiteSettingsTestHelper.createStorageAccessExceptions();
+        SiteSettingsTestHelper.createStorageAccessExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         final SettingsActivity settingsActivity =
                 SiteSettingsTestUtils.startStorageAccessSettingsActivity(
                         SiteSettingsTestHelper.getStorageAccessSite());
@@ -109,7 +113,8 @@ public class SiteSettingsRenderTest {
     @SmallTest
     @Feature({"RenderTest"})
     public void testRenderSiteDataPage() throws Exception {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         renderCategoryPage(SiteSettingsCategory.Type.SITE_DATA, "site_settings_site_data_page");
     }
 
@@ -117,7 +122,8 @@ public class SiteSettingsRenderTest {
     @SmallTest
     @Feature({"RenderTest"})
     public void testRenderThirdPartyCookiesPage() throws Exception {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         renderCategoryPage(
                 SiteSettingsCategory.Type.THIRD_PARTY_COOKIES,
                 "site_settings_third_party_cookies_page");
@@ -148,7 +154,8 @@ public class SiteSettingsRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures(ChromeFeatureList.PERMISSION_DEDICATED_CPSS_SETTING_ANDROID)
     public void testRenderLocationPage() throws Exception {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         renderCategoryPage(
                 SiteSettingsCategory.Type.DEVICE_LOCATION, "site_settings_location_page");
     }
@@ -157,7 +164,8 @@ public class SiteSettingsRenderTest {
     @SmallTest
     @Feature({"RenderTest"})
     public void testRenderProtectedMediaPage() throws Exception {
-        SiteSettingsTestHelper.createCookieExceptions();
+        SiteSettingsTestHelper.createCookieExceptions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         renderCategoryPage(
                 SiteSettingsCategory.Type.PROTECTED_MEDIA, "site_settings_protected_media_page");
     }

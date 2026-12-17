@@ -99,7 +99,8 @@ public class AllSiteSettingsTest {
     @Before
     public void setUp() throws TimeoutException {
         mActivityTestRule.startOnBlankPage();
-        SiteSettingsTestUtils.cleanUpCookiesAndPermissions();
+        SiteSettingsTestUtils.cleanUpCookiesAndPermissions(
+                mActivityTestRule.getProfile(/* incognito= */ false));
     }
 
     @Test
