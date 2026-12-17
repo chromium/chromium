@@ -150,6 +150,8 @@ void FileInputType::RestoreFormControlState(const FormControlState& state) {
 }
 
 void FileInputType::AppendToFormData(FormData& form_data) const {
+  DCHECK(!SupportsDirname())
+      << "Types supporting dirname must call AppendDirnameToFormData().";
   FileList* file_list = GetElement().files();
   unsigned num_files = file_list->length();
   ExecutionContext* context = GetElement().GetExecutionContext();

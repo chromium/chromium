@@ -1194,6 +1194,10 @@ bool HTMLInputElement::IsAutoDirectionalityFormAssociated() const {
   return input_type_->IsAutoDirectionalityFormAssociated();
 }
 
+bool HTMLInputElement::SupportsDirname() const {
+  return input_type_->SupportsDirname();
+}
+
 void HTMLInputElement::UpdateHasBeenPasswordField(
     const AtomicString& new_type_name) {
   bool new_value =

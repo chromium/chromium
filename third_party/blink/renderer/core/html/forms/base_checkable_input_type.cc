@@ -75,6 +75,8 @@ void BaseCheckableInputType::RestoreFormControlState(
 }
 
 void BaseCheckableInputType::AppendToFormData(FormData& form_data) const {
+  DCHECK(!SupportsDirname())
+      << "Types supporting dirname must call AppendDirnameToFormData().";
   if (GetElement().Checked())
     form_data.AppendFromElement(GetElement().GetName(), GetElement().Value());
 }

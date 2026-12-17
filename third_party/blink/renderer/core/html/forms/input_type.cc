@@ -283,14 +283,7 @@ void InputType::AppendToFormData(FormData& form_data) const {
   if (!IsSubmitInputType()) {
     form_data.AppendFromElement(GetElement().GetName(), GetElement().Value());
   }
-  if (IsAutoDirectionalityFormAssociated()) {
-    const AtomicString& dirname_attr_value =
-        GetElement().FastGetAttribute(html_names::kDirnameAttr);
-    if (!dirname_attr_value.IsNull()) {
-      form_data.AppendFromElement(dirname_attr_value,
-                                  GetElement().DirectionForFormData());
-    }
-  }
+  GetElement().AppendDirnameToFormData(form_data);
 }
 
 String InputType::ResultForDialogSubmit() const {

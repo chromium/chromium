@@ -368,11 +368,7 @@ void HTMLTextAreaElement::AppendToFormData(FormData& form_data) {
   const String& text =
       (wrap_ == kHardWrap) ? ValueWithHardLineBreaks() : Value();
   form_data.AppendFromElement(GetName(), text);
-
-  const AtomicString& dirname_attr_value =
-      FastGetAttribute(html_names::kDirnameAttr);
-  if (!dirname_attr_value.IsNull())
-    form_data.AppendFromElement(dirname_attr_value, DirectionForFormData());
+  AppendDirnameToFormData(form_data);
 }
 
 void HTMLTextAreaElement::ResetImpl() {

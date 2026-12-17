@@ -142,6 +142,7 @@ class CORE_EXPORT HTMLTextAreaElement final : public TextControlElement {
 
   bool IsTextControl() const override { return true; }
   bool IsAutoDirectionalityFormAssociated() const final { return true; }
+  bool SupportsDirname() const final { return true; }
   int scrollWidth() override;
   int scrollHeight() override;
   double scrollLeft() override;

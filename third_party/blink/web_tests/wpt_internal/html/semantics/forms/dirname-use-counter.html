@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-dirname">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script type="module">
+import {WebDXFeature} from "/gen/third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom.m.js";
+
+const kDirname = WebDXFeature.kDirname;
+
+const applicableInputTypes = [
+  "hidden",
+  "text",
+  "search",
+  "tel",
+  "url",
+  "email",
+  "password",
+  "submit",
+];
+
+const nonApplicableInputTypes = [
+  "date",
+  "month",
+  "week",
+  "time",
+  "datetime-local",
+  "number",
+  "range",
+  "color",
+  "checkbox",
+  "radio",
+  "file",
+  "image",
+  "reset",
+  "button",
+];
+
+function isCounted() {
+  return internals.isWebDXFeatureUseCounted(document, kDirname);
+}
+
+function resetCounter() {
+  internals.clearWebDXFeatureUseCounter(document, kDirname);
+  assert_false(isCounted());
+}
+
+function parseHtml(t, html) {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+  return container.firstElementChild;
+}
+
+test(() => {
+  assert_false(isCounted());
+}, "dirname use counter is not initially counted");
+
+test(t => {
+  resetCounter();
+  for (const tag of ["div", "select", "button", "form"]) {
+    parseHtml(t, `<${tag} dirname="x.dir"></${tag}>`);
+    const el = document.createElement(tag);
+    el.setAttribute("dirname", "x.dir");
+  }
+  assert_false(isCounted());
+}, "dirname on non-applicable elements is not counted");
+
+test(t => {
+  resetCounter();
+  parseHtml(t, `<textarea dirname="comment.dir"></textarea>`);
+  assert_true(isCounted());
+
+  resetCounter();
+  const ta = document.createElement("textarea");
+  assert_equals(ta.dirName, "");
+  assert_false(isCounted(), "Reading dirName getter must not count");
+  ta.dirName = "";
+  assert_false(isCounted(), "Setting empty dirName must not count");
+  ta.setAttribute("dirname", "");
+  assert_false(isCounted(), "Setting empty dirname attribute must not count");
+
+  ta.dirName = "comment.dir";
+  assert_true(isCounted(), "Setting non-empty dirName must count");
+
+  resetCounter();
+  ta.removeAttribute("dirname");
+  assert_false(isCounted(), "Removing dirname attribute must not count");
+
+  parseHtml(t, `<textarea dirname=""></textarea>`);
+  assert_false(isCounted(),
+      "Parsed empty dirname attribute on textarea must not count");
+}, "dirname use counter on textarea");
+
+test(t => {
+  resetCounter();
+  parseHtml(t, `<input dirname="x.dir">`);
+  assert_true(isCounted(), "Default input type (text) must count");
+
+  resetCounter();
+  parseHtml(t, `<input type="unknown" dirname="x.dir">`);
+  assert_true(isCounted(), "Unknown input type falling back to text must count");
+
+  resetCounter();
+  const input = document.createElement("input");
+  assert_equals(input.dirName, "");
+  assert_false(isCounted(), "Reading dirName getter on input must not count");
+  input.dirName = "";
+  assert_false(isCounted(), "Setting empty dirName on input must not count");
+  parseHtml(t, `<input type="text" dirname="">`);
+  assert_false(isCounted(), "Parsed empty dirname on input must not count");
+}, "dirname use counter edge cases on input");
+
+for (const type of applicableInputTypes) {
+  test(t => {
+    resetCounter();
+    parseHtml(t, `<input type="${type}" dirname="${type}.dir">`);
+    assert_true(isCounted(),
+        `Parsed <input type="${type}" dirname="..."> must count`);
+
+    resetCounter();
+    parseHtml(t, `<input dirname="${type}.dir" type="${type}">`);
+    assert_true(isCounted(),
+        `Parsed <input dirname="..." type="${type}"> must count`);
+
+    resetCounter();
+    const input = document.createElement("input");
+    input.type = type;
+    input.dirName = `${type}.dir`;
+    assert_true(isCounted(),
+        `Script-created input type="${type}" with dirName must count`);
+
+    resetCounter();
+    input.removeAttribute("dirname");
+    assert_false(isCounted(),
+        `Removing dirname on input type="${type}" must not count`);
+  }, `dirname use counter on applicable input type="${type}"`);
+}
+
+for (const type of nonApplicableInputTypes) {
+  test(t => {
+    resetCounter();
+    parseHtml(t, `<input type="${type}" dirname="${type}.dir">`);
+    assert_false(isCounted(),
+        `Parsed <input type="${type}" dirname="..."> must not count`);
+
+    resetCounter();
+    parseHtml(t, `<input dirname="${type}.dir" type="${type}">`);
+    assert_false(isCounted(),
+        `Parsed <input dirname="..." type="${type}"> must not count`);
+
+    resetCounter();
+    const input = document.createElement("input");
+    input.type = type;
+    input.dirName = `${type}.dir`;
+    assert_false(isCounted(),
+        `Script-created input type="${type}" with dirName must not count`);
+  }, `dirname use counter on non-applicable input type="${type}"`);
+}
+</script>
+</body>

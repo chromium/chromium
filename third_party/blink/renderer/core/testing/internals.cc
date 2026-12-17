@@ -3515,6 +3515,15 @@ void Internals::clearUseCounter(Document* document, uint32_t feature) {
   document->ClearUseCounterForTesting(static_cast<WebFeature>(feature));
 }
 
+void Internals::clearWebDXFeatureUseCounter(Document* document,
+                                            uint32_t feature) {
+  if (feature > static_cast<int32_t>(WebDXFeature::kMaxValue)) {
+    return;
+  }
+  document->ClearWebDXFeatureCounterForTesting(
+      static_cast<WebDXFeature>(feature));
+}
+
 Vector<String> Internals::getCSSPropertyLonghands() const {
   Vector<String> result;
   for (CSSPropertyID property : CSSPropertyIDList()) {

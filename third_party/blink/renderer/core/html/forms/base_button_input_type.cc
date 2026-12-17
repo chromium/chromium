@@ -77,7 +77,10 @@ bool BaseButtonInputType::IsAutoDirectionalityFormAssociated() const {
   return true;
 }
 
-void BaseButtonInputType::AppendToFormData(FormData&) const {}
+void BaseButtonInputType::AppendToFormData(FormData&) const {
+  DCHECK(!SupportsDirname())
+      << "Types supporting dirname must call AppendDirnameToFormData().";
+}
 
 AppearanceValue BaseButtonInputType::AutoAppearance() const {
   return AppearanceValue::kPushButton;

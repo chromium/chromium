@@ -9503,6 +9503,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="488" label="TextIndentHanging"/>
   <int value="489" label="Autocorrect"/>
   <int value="490" label="ScopedCustomElementRegistries"/>
+  <int value="491" label="Dirname"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->

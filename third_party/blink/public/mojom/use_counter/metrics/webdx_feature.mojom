@@ -552,6 +552,7 @@ enum WebDXFeature {
   kTextIndentHanging = 488,
   kAutocorrect = 489,
   kScopedCustomElementRegistries = 490,
+  kDirname = 491,
 
   // Add new features immediately above this line. Don't change assigned
   // numbers of any item, and don't reuse removed slots.

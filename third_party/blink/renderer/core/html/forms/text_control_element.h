@@ -178,10 +178,15 @@ class CORE_EXPORT TextControlElement : public HTMLFormControlElementWithState {
   static bool IsPlaceholderBreakElement(const Node* node);
 
   String DirectionForFormData() const;
+  // Appends the `dirname` form data entry if this control supports `dirname`
+  // and has the attribute set.
+  void AppendDirnameToFormData(FormData&) const;
   // https://html.spec.whatwg.org/#auto-directionality-form-associated-elements
   // Check if, when dir=auto, we should use the value to define text direction.
   // For example, when value contains a bidirectional character.
   virtual bool IsAutoDirectionalityFormAssociated() const = 0;
+  // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-dirname
+  virtual bool SupportsDirname() const = 0;
 
   // Returns whether this element is or has ever been identified as a custom
   // password field via JS masking heuristics.

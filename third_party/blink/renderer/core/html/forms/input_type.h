@@ -168,6 +168,10 @@ class CORE_EXPORT InputType : public GarbageCollected<InputType> {
   bool IsTextFieldInputType() const {
     return IsBaseTextInputType() || IsNumberInputType();
   }
+  // https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-dirname
+  bool SupportsDirname() const {
+    return IsBaseTextInputType() || IsHiddenInputType() || IsSubmitInputType();
+  }
 
   bool IsValidValue(const String&) const;
 

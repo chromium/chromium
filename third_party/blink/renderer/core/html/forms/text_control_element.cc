@@ -52,6 +52,7 @@
 #include "third_party/blink/renderer/core/editing/visible_position.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/custom_password_heuristics.h"
+#include "third_party/blink/renderer/core/html/forms/form_data.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_inner_elements.h"
@@ -972,6 +973,10 @@ void TextControlElement::ParseAttribute(
     UpdatePlaceholderText();
     UpdatePlaceholderVisibility();
     UseCounter::Count(GetDocument(), WebFeature::kPlaceholderAttribute);
+  } else if (params.name == html_names::kDirnameAttr) {
+    if (!params.new_value.empty() && SupportsDirname()) {
+      UseCounter::CountWebDXFeature(GetDocument(), WebDXFeature::kDirname);
+    }
   } else if (params.name == html_names::kReadonlyAttr ||
              params.name == html_names::kDisabledAttr) {
     DisabledOrReadonlyAttributeChanged(params.name);
@@ -1395,6 +1400,17 @@ String TextControlElement::DirectionForFormData() const {
   }
 
   return "ltr";
+}
+
+void TextControlElement::AppendDirnameToFormData(FormData& form_data) const {
+  if (!SupportsDirname()) {
+    return;
+  }
+  const AtomicString& dirname_attr_value =
+      FastGetAttribute(html_names::kDirnameAttr);
+  if (!dirname_attr_value.IsNull()) {
+    form_data.AppendFromElement(dirname_attr_value, DirectionForFormData());
+  }
 }
 
 void TextControlElement::SetAutofillValue(const String& value,

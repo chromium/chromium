@@ -56,6 +56,8 @@ bool ImageInputType::IsFormDataAppendable() const {
 }
 
 void ImageInputType::AppendToFormData(FormData& form_data) const {
+  DCHECK(!SupportsDirname())
+      << "Types supporting dirname must call AppendDirnameToFormData().";
   if (!GetElement().IsActivatedSubmit())
     return;
   const AtomicString& name = GetElement().GetName();

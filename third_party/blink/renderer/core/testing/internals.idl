@@ -342,6 +342,7 @@ interface Internals {
     boolean isCSSPropertyUseCounted(Document document, DOMString propertyName);
     boolean isAnimatedCSSPropertyUseCounted(Document document, DOMString propertyName);
     void clearUseCounter(Document document, unsigned long feature);
+    void clearWebDXFeatureUseCounter(Document document, unsigned long feature);
 
     sequence<DOMString> getCSSPropertyLonghands();
     sequence<DOMString> getCSSPropertyShorthands();
