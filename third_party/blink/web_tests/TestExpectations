@@ -2234,8 +2234,15 @@ crbug.com/334063352 [ Webview ] external/wpt/picture-in-picture/idlharness.windo
 crbug.com/526319415 [ Android ] external/wpt/picture-in-picture/idlharness.window.html [ Failure Pass ]
 crbug.com/421921 [ Webview ] external/wpt/push-api/idlharness.https.any.serviceworker.html [ Failure ]
 
-# Timeout on Android but flakes on other platforms
-crbug.com/477638183 external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+# Leaks an unclosed popup on Android Desktop 17, hanging the next WPT test;
+# flakes on other platforms.
+crbug.com/598248222 [ Android ] external/wpt/visual-viewport/resize-event-order.html [ Failure Skip Timeout ]
+crbug.com/477638183 [ Fuchsia ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+crbug.com/477638183 [ Linux ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+crbug.com/477638183 [ Mac ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+crbug.com/477638183 [ Webview ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+crbug.com/477638183 [ Win ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
+crbug.com/477638183 [ iOS26-simulator ] external/wpt/visual-viewport/resize-event-order.html [ Failure Pass Timeout ]
 
 # Other failing/timeout tests
 [ Android ] external/wpt/pointerevents/pointerevent_pointerleave_after_pointercancel_touch.html [ Failure ]
