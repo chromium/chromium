@@ -4,10 +4,12 @@
 
 #import "ios/testing/earl_grey_mcp/eg_mcp_runtime_dispatcher.h"
 
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
 #import <cmath>
+#import <cstdint>
 
 #import "base/strings/sys_string_conversions.h"
 #import "ios/testing/earl_grey_mcp/eg_mcp_app_introspector.h"
@@ -15,6 +17,13 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+
+// Struct without marshaling support, used to test that unsupported struct
+// arguments and return values are reported as errors.
+struct EGMCPUnsupportedTestStruct {
+  double first;
+  double second;
+};
 
 // Fake opaque matcher object used to test typed handle creation and chaining.
 @interface EGMCPFakeMatcherObject : NSObject
@@ -36,6 +45,10 @@
 + (instancetype)invokedFromFile:(NSString*)fileName lineNumber:(int)lineNumber;
 + (void)_privateMethod;
 + (NSString*)sampleClassMethodWithText:(NSString*)text count:(NSInteger)count;
++ (NSString*)concatenatePrefix:(NSString*)prefix
+                     withCount:(NSInteger)count
+                     uppercase:(BOOL)uppercase;
++ (CGPoint)offsetPoint:(CGPoint)point byDelta:(CGSize)delta;
 + (EGMCPFakeMatcherObject*)matcherForIdentifier:(NSString*)identifier;
 + (BOOL)verifyMatcher:(EGMCPFakeMatcherObject*)matcher
           matchesItem:(NSString*)item;
@@ -47,6 +60,27 @@
 + (BOOL)fillNonErrorOutput:(NSString**)output;
 + (NSNumber*)nonFiniteNumber;
 + (void*)opaquePointerWithError:(NSError**)error;
++ (EGMCPUnsupportedTestStruct)unsupportedStruct;
++ (void)applyUnsupportedStruct:(EGMCPUnsupportedTestStruct)value;
++ (char)echoChar:(char)value;
++ (uint8_t)echoUnsignedChar:(uint8_t)value;
++ (int16_t)echoShort:(int16_t)value;
++ (uint16_t)echoUnsignedShort:(uint16_t)value;
++ (int)echoInt:(int)value;
++ (uint32_t)echoUnsignedInt:(uint32_t)value;
++ (uint64_t)echoUnsignedLongLong:(uint64_t)value;
++ (int64_t)echoLongLong:(int64_t)value;
++ (float)echoFloat:(float)value;
++ (double)echoDouble:(double)value;
++ (const char*)echoCString:(const char*)value;
++ (NSString*)nameOfSelector:(SEL)selector;
++ (SEL)echoSelector:(SEL)selector;
++ (CGVector)echoVector:(CGVector)value;
++ (CGSize)echoSize:(CGSize)value;
++ (CGRect)echoRect:(CGRect)value;
++ (NSRange)echoRange:(NSRange)value;
++ (double)nonFiniteDouble;
++ (CGRect)nullRect;
 - (void)sampleInstanceMethod;
 @end
 
@@ -58,6 +92,17 @@
 }
 + (NSString*)sampleClassMethodWithText:(NSString*)text count:(NSInteger)count {
   return nil;
+}
+
++ (NSString*)concatenatePrefix:(NSString*)prefix
+                     withCount:(NSInteger)count
+                     uppercase:(BOOL)uppercase {
+  NSString* combined = [NSString stringWithFormat:@"%@-%zd", prefix, count];
+  return uppercase ? combined.uppercaseString : combined;
+}
+
++ (CGPoint)offsetPoint:(CGPoint)point byDelta:(CGSize)delta {
+  return CGPointMake(point.x + delta.width, point.y + delta.height);
 }
 
 + (EGMCPFakeMatcherObject*)matcherForIdentifier:(NSString*)identifier {
@@ -126,6 +171,72 @@
                userInfo:@{NSLocalizedDescriptionKey : @"Pointer failure"}];
   }
   return nullptr;
+}
+
++ (EGMCPUnsupportedTestStruct)unsupportedStruct {
+  return EGMCPUnsupportedTestStruct{};
+}
+
++ (void)applyUnsupportedStruct:(EGMCPUnsupportedTestStruct)value {
+}
++ (char)echoChar:(char)value {
+  return value;
+}
++ (uint8_t)echoUnsignedChar:(uint8_t)value {
+  return value;
+}
++ (int16_t)echoShort:(int16_t)value {
+  return value;
+}
++ (uint16_t)echoUnsignedShort:(uint16_t)value {
+  return value;
+}
++ (int)echoInt:(int)value {
+  return value;
+}
++ (uint32_t)echoUnsignedInt:(uint32_t)value {
+  return value;
+}
++ (uint64_t)echoUnsignedLongLong:(uint64_t)value {
+  return value;
+}
++ (int64_t)echoLongLong:(int64_t)value {
+  return value;
+}
++ (float)echoFloat:(float)value {
+  return value;
+}
++ (double)echoDouble:(double)value {
+  return value;
+}
++ (const char*)echoCString:(const char*)value {
+  return value;
+}
++ (NSString*)nameOfSelector:(SEL)selector {
+  return NSStringFromSelector(selector);
+}
++ (SEL)echoSelector:(SEL)selector {
+  return selector;
+}
++ (CGVector)echoVector:(CGVector)value {
+  return value;
+}
++ (CGSize)echoSize:(CGSize)value {
+  return value;
+}
++ (CGRect)echoRect:(CGRect)value {
+  return value;
+}
++ (NSRange)echoRange:(NSRange)value {
+  return value;
+}
++ (double)nonFiniteDouble {
+  return INFINITY;
+}
++ (CGRect)nullRect {
+  // Same value as `CGRectNull`, spelled out so that the test does not need to
+  // link `CoreGraphics.framework` for the constant.
+  return CGRectMake(INFINITY, INFINITY, 0, 0);
 }
 
 - (void)sampleInstanceMethod {
@@ -338,6 +449,104 @@ TEST_F(EGMCPRuntimeDispatcherTest,
   EXPECT_NSEQ(response[@"result"], @YES);
 }
 
+// Tests that `EGMCPRuntimeDispatcher` invokes class methods with primitive,
+// string, and CoreGraphics struct arguments.
+TEST_F(EGMCPRuntimeDispatcherTest,
+       DispatchesClassMethodsWithPrimitivesAndStructs) {
+  NSDictionary<NSString*, id>* string_response =
+      [EGMCPRuntimeDispatcher executeInvocationPayload:@{
+        @"target" : @"EGMCPFakeAppInterface",
+        @"selector" : @"concatenatePrefix:withCount:uppercase:",
+        @"args" : @[ @"tab", @3, @YES ],
+      }
+                                           objectStore:object_store_];
+  EXPECT_NSEQ(string_response[@"ok"], @YES);
+  EXPECT_NSEQ(string_response[@"result"], @"TAB-3");
+
+  NSDictionary<NSString*, id>* point_response =
+      [EGMCPRuntimeDispatcher executeInvocationPayload:@{
+        @"target" : @"EGMCPFakeAppInterface",
+        @"selector" : @"offsetPoint:byDelta:",
+        @"args" : @[
+          @{@"x" : @10.5,
+            @"y" : @20.0},
+          @{@"width" : @4.5,
+            @"height" : @-5.0}
+        ],
+      }
+                                           objectStore:object_store_];
+  EXPECT_NSEQ(point_response[@"ok"], @YES);
+  NSDictionary<NSString*, id>* result_point = point_response[@"result"];
+  ASSERT_NE(result_point, nil);
+  EXPECT_NSEQ(result_point[@"x"], @15.0);
+  EXPECT_NSEQ(result_point[@"y"], @15.0);
+}
+
+// Tests that each scalar, C string, selector and struct type survives a round
+// trip as an argument and as a return value.
+TEST_F(EGMCPRuntimeDispatcherTest, RoundTripsScalarAndStructValues) {
+  // Each entry is a selector, its argument and the expected result.
+  NSArray<NSArray*>* cases = @[
+    @[ @"echoChar:", @-100, @-100 ],
+    @[ @"echoUnsignedChar:", @200, @200 ],
+    @[ @"echoShort:", @-1234, @-1234 ],
+    @[ @"echoUnsignedShort:", @60000, @60000 ],
+    @[ @"echoInt:", @-70000, @-70000 ],
+    @[ @"echoUnsignedInt:", @4000000000, @4000000000 ],
+    @[ @"echoUnsignedLongLong:", @(UINT64_MAX), @(UINT64_MAX) ],
+    @[ @"echoLongLong:", @(INT64_MIN), @(INT64_MIN) ],
+    @[ @"echoFloat:", @1.5, @1.5 ],
+    @[ @"echoDouble:", @-2.25, @-2.25 ],
+    @[ @"echoCString:", @"c_string", @"c_string" ],
+    @[ @"echoCString:", [NSNull null], [NSNull null] ],
+    @[ @"nameOfSelector:", @"viewDidLoad", @"viewDidLoad" ],
+    @[ @"echoSelector:", @"viewDidLoad", @"viewDidLoad" ],
+    @[ @"echoSelector:", [NSNull null], [NSNull null] ],
+    @[ @"echoVector:",
+       @{@"dx" : @1,
+         @"dy" : @2},
+       @{@"dx" : @1,
+         @"dy" : @2} ],
+    @[
+      @"echoRect:",
+      @{@"x" : @1,
+        @"y" : @2,
+        @"width" : @3,
+        @"height" : @4},
+      @{@"x" : @1,
+        @"y" : @2,
+        @"width" : @3,
+        @"height" : @4}
+    ],
+    @[
+      @"echoSize:",
+      @{@"width" : @3,
+        @"height" : @4},
+      @{@"width" : @3,
+        @"height" : @4}
+    ],
+    @[
+      @"echoRange:",
+      @{@"location" : @5,
+        @"length" : @6},
+      @{@"location" : @5,
+        @"length" : @6}
+    ],
+  ];
+  for (NSArray* test_case in cases) {
+    SCOPED_TRACE(base::SysNSStringToUTF8(test_case.description));
+    NSDictionary<NSString*, id>* response =
+        [EGMCPRuntimeDispatcher executeInvocationPayload:@{
+          @"target" : @"EGMCPFakeAppInterface",
+          @"selector" : test_case[0],
+          @"args" : @[ test_case[1] ],
+        }
+                                             objectStore:object_store_];
+    EXPECT_NSEQ(response[@"ok"], @YES);
+    EXPECT_NSEQ(response[@"result"], test_case[2]);
+  }
+}
+
 // Tests that non-JSON return objects are stored as handles and can be passed as
 // arguments or used as invocation targets.
 TEST_F(EGMCPRuntimeDispatcherTest,
@@ -496,6 +705,37 @@ TEST_F(EGMCPRuntimeDispatcherTest, ReportsErrorsForInvalidInvocations) {
         @"selector" : @"opaquePointerWithError:",
       },
       @"Pointer failure"
+    ],
+    @[
+      @{
+        @"target" : @"EGMCPFakeAppInterface",
+        @"selector" : @"unsupportedStruct",
+      },
+      @"return value could not be converted"
+    ],
+    @[
+      @{
+        @"target" : @"EGMCPFakeAppInterface",
+        @"selector" : @"applyUnsupportedStruct:",
+        @"args" : @[ @{} ],
+      },
+      @"Unsupported struct/pointer argument encoding"
+    ],
+    @[
+      @{
+        @"target" : @"EGMCPFakeAppInterface",
+        @"selector" : @"echoRect:",
+        @"args" : @[ @{@"x" : [NSNull null]} ],
+      },
+      @"Failed to bind argument 0"
+    ],
+    @[
+      @{@"target" : @"EGMCPFakeAppInterface", @"selector" : @"nonFiniteDouble"},
+      @"return value could not be converted"
+    ],
+    @[
+      @{@"target" : @"EGMCPFakeAppInterface", @"selector" : @"nullRect"},
+      @"return value could not be converted"
     ],
   ];
   for (NSArray* test_case in cases) {

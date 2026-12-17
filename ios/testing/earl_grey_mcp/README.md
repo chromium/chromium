@@ -200,6 +200,24 @@ and `//ios/testing/earl_grey/` tool surface:
   `EGMCPRuntimeDispatcher` dynamically fetches its remote `EDOObject` class
   proxy. The proxy responds to `-methodSignatureForSelector:` and forwards
   `NSInvocation` calls to the main thread of the host application process.
+- **Scalar, C-String, Selector & Struct Marshaling**: `EGMCPRuntimeDispatcher`
+  reads the Objective-C runtime type encoding of every parameter and return
+  value and converts between JSON and native values:
+  - `BOOL`, integer, and floating-point scalars map to JSON booleans and
+    numbers.
+  - `const char*` and `SEL` map to JSON strings; JSON `null` stands for a null
+    pointer or selector.
+  - `CGPoint` maps to `{"x", "y"}`, `CGVector` to `{"dx", "dy"}`, `CGSize` to
+    `{"width", "height"}`, `CGRect` to `{"x", "y", "width", "height"}`, and
+    `NSRange` to `{"location", "length"}`.
+  - Any other struct type is rejected with an error, and a return value that
+    JSON cannot represent (NaN or an infinite number, such as the origin of
+    `CGRectNull`) is reported as an error instead of being returned.
+  - Argument binding is lenient: a scalar of the wrong JSON type binds zero, a
+    struct argument that is not a dictionary binds zeroed fields, and a
+    non-string passed for a C string or selector is converted to its
+    description. A struct field that cannot be converted to a number is reported
+    as an error. Arguments are validated on the host by each tool's JSON Schema.
 - **Generic C++ Value-Type Marshaling**: Test-side `*EarlGreyImpl` methods
   occasionally accept Chromium C++ value types (`const GURL&`,
   `base::TimeDelta`, `const std::string&`). Objective-C++ runtime type encodings
