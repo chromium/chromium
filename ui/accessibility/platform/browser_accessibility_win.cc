@@ -6,6 +6,7 @@
 
 #include "base/memory/ptr_util.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/accessibility/platform/browser_accessibility_manager_win.h"

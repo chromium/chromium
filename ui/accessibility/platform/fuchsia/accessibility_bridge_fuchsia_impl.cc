@@ -4,6 +4,7 @@
 
 #include "ui/accessibility/platform/fuchsia/accessibility_bridge_fuchsia_impl.h"
 
+#include "base/logging.h"
 #include "base/strings/stringprintf.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/platform/fuchsia/accessibility_bridge_fuchsia_registry.h"

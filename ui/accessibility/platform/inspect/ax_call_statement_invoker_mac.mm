@@ -7,6 +7,7 @@
 #import <Accessibility/Accessibility.h>
 
 #include "base/apple/foundation_util.h"
+#include "base/logging.h"
 #include "base/strings/sys_string_conversions.h"
 #include "ui/accessibility/platform/ax_platform_node_cocoa.h"
 #include "ui/accessibility/platform/ax_utils_mac.h"

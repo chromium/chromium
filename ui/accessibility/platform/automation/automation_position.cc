@@ -6,6 +6,7 @@
 
 #include "gin/arguments.h"
 #include "gin/object_template_builder.h"
+#include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_node.h"
 
 namespace ui {
