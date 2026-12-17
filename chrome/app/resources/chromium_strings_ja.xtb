@@ -38,6 +38,7 @@
 <translation id="1330562121671411446">検出言語</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{高度な保護機能を使用している場合は、アップデートを適用するために Chromium を再起動する必要があります。シークレット ウィンドウまたはアイソレート ウィンドウが開いていますが、再起動後は自動的には開きません。}other{高度な保護機能を使用している場合は、アップデートを適用するために Chromium を再起動する必要があります。プロファイル全体で # 個のシークレット ウィンドウとアイソレート ウィンドウが開いていますが、再起動後は自動的には開きません。}}</translation>
 <translation id="1345251407431278948">固定しました。ツールバーの新しいボタンから、画像検索にアクセスできます</translation>
+<translation id="1371721670344140302">Chromium で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、スマートフォンで前回の続きから作業を再開できなくなります。</translation>
 <translation id="1383876407941801731">検索</translation>
 <translation id="141901961143729572">ご意見をお聞かせください</translation>
 <translation id="1465192221147974788">ウィンドウを共有するには、[システム設定] で Chromium に画面の録画を許可してください。</translation>
@@ -162,6 +163,7 @@
 <translation id="2635452620547538388">アカウント「<ph name="ACCOUNT_EMAIL" />」で Chromium のデータを使用、保存するには、本人確認を行ってください</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{高度な保護機能を使用している場合は、アップデートを適用するために Chromium を再起動する必要があります}=1{高度な保護機能を使用している場合は、アップデートを適用するために Chromium を再起動する必要があります。シークレット ウィンドウは、再起動後は自動的には開きません。}other{高度な保護機能を使用している場合は、アップデートを適用するために Chromium を再起動する必要があります。現在開いている # 個のシークレット ウィンドウは、再起動後は自動的には開きません。}}</translation>
 <translation id="263863604136125912">Chromium を起動</translation>
+<translation id="2640178793698001348">Chromium で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のデバイスで前回の続きから作業を再開できなくなります。</translation>
 <translation id="2648074677641340862">インストール中にオペレーティング システム エラーが発生しました。Chromium をダウンロードし直してください。</translation>
 <translation id="2676569452213089702">Chromium を最小化している場合でも、デバイスのさまざまな場所から Gemini in Chromium にすばやくアクセスできます。</translation>
 <translation id="2711502716910134313">Chromium タブ</translation>
@@ -255,6 +257,7 @@
 <translation id="3728124580182886854">パーソナライズなどの目的で、Chromium と他の Google サービスをリンクします</translation>
 <translation id="3729187154190517324">[タブなどを追加] ボタンを使用して複数のタブ、ファイル、ツールを追加すると、対象を掘り下げて検索できます。</translation>
 <translation id="3751920144677881410">ツールバーの [検索サイドパネル] ボタンから、検索サイドパネルを再度開いて、ブラウジング中に質問できます</translation>
+<translation id="3752825155028161026">Google サービス全体で閲覧履歴を他のデータと関連付けて使用する方法を管理します。よりパーソナライズされたサービスを利用するには、[ウェブとアプリのアクティビティ] をオンにして、Chromium の履歴とアクティビティを含めます。</translation>
 <translation id="3788675262216168505">Chromium プロファイルを管理</translation>
 <translation id="3790262771324122253">Chromium で一部のダウンロードがブロックされる理由</translation>
 <translation id="3793196697433239004">デバイスのストレージを使用します。45 日間使用されていない場合やストレージが不足している場合は、AI モデルを削除します</translation>
@@ -333,6 +336,7 @@
 <translation id="4549180975214802957">有害と思われるサイトを報告すると、他のユーザーのオンライン セキュリティの向上に役立てられます。</translation>
 <translation id="4570813286784708942">このダウンロードは Chromium でブロックされました。セーフ ブラウジングがオフになっており、ファイルを確認できません</translation>
 <translation id="4583692638088316420">スマートフォンの Chromium で Google レンズを試す</translation>
+<translation id="4585792140112663256">Chromium で両方のアカウントを使用するには、新しいプロファイルを作成してください。</translation>
 <translation id="4594305310729380060">このデバイスのパスワード マネージャーに保存</translation>
 <translation id="459535195905078186">Chromium アプリ</translation>
 <translation id="4598116752460667024">リストからプロセスを検索します。</translation>
@@ -346,6 +350,7 @@
 <translation id="4673151026126227699">Chromium の使用状況レポートを送信する場合は、アクセスした URL がこのレポートに含められます</translation>
 <translation id="4673710618874938871"><ph name="USER_NAME" />（メンバーシップ）としてログインしています。アカウント メニューを開く</translation>
 <translation id="4677944499843243528">プロフィールは、別のコンピュータ（<ph name="HOST_NAME" />）の別の Chromium プロセス（<ph name="PROCESS_ID" />）で使用されているようです。Chromium はプロフィールが破損しないようにプロフィールをロックしています。他のプロセスがこのプロフィールを使用していないことが確実であれば、プロフィールのロックを解除して Chromium を再起動できます。</translation>
+<translation id="4678301364380025386">Chromium で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、タブレットで前回の続きから作業を再開できなくなります。</translation>
 <translation id="4680828127924988555">インストールをキャンセル</translation>
 <translation id="4708193446201257833">Chromium にログイン中は、Google アカウントのパスワードやその他の設定を使用できます。<ph name="SHORTCUT" /> キーを押すと Google サービスの設定を変更できます。</translation>
 <translation id="4708774505295300557">前回このパソコンで別のユーザー（<ph name="ACCOUNT_EMAIL_LAST" />）が Chromium にログインしました。情報を個別に保持するには、新しい Chromium ユーザーを作成してください。</translation>
@@ -384,6 +389,7 @@
 <translation id="5289287148052354622">Chromium アプリを入手</translation>
 <translation id="5294316920224716406">シークレット モードでブラウジングする際、Chromium で安全でない接続を使用してサイトを読み込む前に警告を表示します</translation>
 <translation id="5296581118566748922">Chromium で検索</translation>
+<translation id="5296599232588824197">Chromium で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のパソコンで前回の続きから作業を再開できなくなります。</translation>
 <translation id="5313228254328109263">Chromium Updater 内部サービス</translation>
 <translation id="5324450571874973775">Chromium の他の Gemini 機能と組み合わせて使用できます</translation>
 <translation id="5346389065299425353">複数のタブ、ファイル、ツールを追加し、対象を掘り下げて検索します</translation>
@@ -533,6 +539,7 @@
 <translation id="6637855549677695722">次回 <ph name="DEVICE_TYPE" /> で Chromium を開いたときに、Chromium の最高の安全機能を使用するよう促すメッセージが表示されます。</translation>
 <translation id="6637908313088374648">Windows の起動時に Chromium を自動で起動して、すぐにブラウジングを開始できるようになりました。この動作は設定でオフにできます。</translation>
 <translation id="6644846457769259194">デバイスを更新しています（<ph name="PROGRESS_PERCENT" />）</translation>
+<translation id="6651251230970242022">Chromium のアカウントを <ph name="USER_EMAIL" /> に戻しますか？</translation>
 <translation id="665732753414869868">周囲の 3D マップを作成するには、Chromium にカメラの使用を許可する必要があります</translation>
 <translation id="6669284030132180248">ブックマークを Google アカウントにも保存している場合は、Chromium で商品価格をトラッキングして、値下げがあったときに通知を受け取ることができます</translation>
 <translation id="6676384891291319759">インターネットにアクセス</translation>
@@ -603,6 +610,7 @@
 <translation id="7252276985725323153">すぐにブラウジングを開始: Windows の起動時に Chromium を自動で起動できるようになりました。</translation>
 <translation id="7274695763216404502">固定しました。ツールバーから画像検索を使用できます</translation>
 <translation id="7288567540154601580">タブと拡張機能</translation>
+<translation id="7292471077214270524">Chromium で <ph name="USER_EMAIL" /> をアカウントとして使用するのを停止すると、他のデバイスで前回の続きから作業を再開できなくなります。</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{削除することをおすすめします}other{削除することをおすすめします}}</translation>
 <translation id="7296334833518879294">システム音声を共有するには、[システム設定] を開き、Chromium に [システムオーディオ録音のみ] を許可してください。その後、Chromium を再起動する必要があります。</translation>
 <translation id="7299899569525778554">デスクトップから検索</translation>

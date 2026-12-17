@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">後でページを読み込む</translation>
 <translation id="1010225406377140704">送信者に連絡して新しいリンクをリクエストしてください</translation>
 <translation id="1011206368273183593">ファイルを準備しています</translation>
+<translation id="1014131330798096362">このパターンは、有効なメールアドレスのドメインと一致しないようです。ユーザーがログインできなくなったり、ログアウトされたりする可能性があります。</translation>
 <translation id="1014509239502131234">結果を元に戻しています</translation>
 <translation id="1015730422737071372">詳細を報告する</translation>
 <translation id="1016671033299705843">運転免許証を安全に追加</translation>
@@ -2212,6 +2213,7 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">バーチャル リアリティ（VR）</translation>
 <translation id="4671339777629075741">DL 封筒</translation>
+<translation id="4673368870541813206">ウェブページによるデータの送信</translation>
 <translation id="4675391562155186035">パスキー • Chrome プロフィール</translation>
 <translation id="467662567472608290">このサーバーが <ph name="DOMAIN" /> であることを確認できませんでした。このサーバーのセキュリティ証明書にはエラーがあります。原因としては、不適切な設定や、悪意のあるユーザーによる接続妨害が考えられます。</translation>
 <translation id="4677585247300749148"><ph name="URL" /> から、ユーザー補助機能のイベントに応答する許可を求められています</translation>
@@ -4480,6 +4482,7 @@
 <translation id="8406071103346257942">パスワード入力で画面ロックを使用するのをやめようとしています</translation>
 <translation id="8407618705357144341">Microsoft Entra 参加:</translation>
 <translation id="8409413588194360210">支払いハンドラ</translation>
+<translation id="8410622133567216434">特定のウェブサイトでアクセスしたページから送信されるコンテンツ（バックグラウンド リクエスト、フォーム入力、プロンプトなど）は、分析のため Google Cloud または第三者に送信されます。組織のポリシーに基づき、データに機密コンテンツが含まれていないかスキャンされたり、管理者が確認できるように保存されたりする場合があります。</translation>
 <translation id="8410956920192583322">月払いまたは 4 回の分割払い</translation>
 <translation id="8412145213513410671">障害数（<ph name="CRASH_COUNT" />）</translation>
 <translation id="8412392972487953978">同じパスフレーズを 2 回入力する必要があります。</translation>
