@@ -29,12 +29,18 @@ When to add something here:
     to call `Cleanup()` or to change the state that `Cleanup()` reads. An
     asynchronous cleanup lets other callers read the RPH state too late in its
     lifecycle.
-*   All `RenderProcessHostImpl` state changes happen synchronously in
-    `Cleanup()`. The only deferred UI-thread step is the final
-    `DeleteSoon(this)`. It is deferred so that tasks already queued on the UI
-    thread, such as IPC handlers that need the `RenderProcessHost` or its
-    `ChildProcessSecurityPolicyImpl` state, can still run. Do not add other
-    deferred steps.
+*   Most `RenderProcessHostImpl` state changes happen synchronously in
+    `Cleanup()`. The only deferred UI-thread steps are:
+    *   The final `DeleteSoon(this)` during full cleanup. It is deferred so
+        that tasks already queued on the UI thread, such as IPC handlers that
+        need the `RenderProcessHost` or its `ChildProcessSecurityPolicyImpl`
+        state, can still run.
+    *   `MaybeFastShutdownForNonLiveRenderFrameHosts()` when only non-live
+        `RenderFrameHost`s remain (`!are_ref_counts_disabled_`). The
+        `RenderProcessHost` stays alive for its non-live listeners, so posting
+        `FastShutdown()` avoids re-entrant `RenderProcessExited()` observers
+        while re-checking cleanup preconditions on `instance_weak_factory_`.
+    Do not add other deferred steps.
 *   Note: if `Cleanup()` is called from a
     `RenderProcessExited` observer, `ProcessDied()` defers it with
     `delayed_cleanup_needed_` and calls it again after all observers have
