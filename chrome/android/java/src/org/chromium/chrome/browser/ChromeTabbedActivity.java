@@ -245,6 +245,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteControllerProvider;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteDelegateImpl;
@@ -1697,11 +1698,37 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     @Override
     protected OneshotSupplier<ProfileProvider> createProfileProvider() {
-        // TODO(crbug.com/565217500): Restore the token after a reboot on devices that persist
-        // tasks across reboots: the restored Intent is not trusted anymore, so the Activity falls
-        // back to the last used regular profile. Handled with the multi-instance persistence work.
+        String intentToken = ProfileTokenUtils.getProfileToken(getIntent());
+        String persistedToken = null;
+        if (ChromeFeatureList.sAndroidMultiprofile.isEnabled()) {
+            assert mWindowId != INVALID_WINDOW_ID;
+            persistedToken = MultiWindowUtils.getProfileTokenForWindow(mWindowId);
+        }
         return new ActivityProfileProvider(
-                getLifecycleDispatcher(), ProfileTokenUtils.getProfileToken(getIntent()));
+                getLifecycleDispatcher(), resolveProfileToken(intentToken, persistedToken));
+    }
+
+    @VisibleForTesting
+    static @Nullable String resolveProfileToken(
+            @Nullable String intentToken, @Nullable String persistedToken) {
+        if (!ChromeFeatureList.sAndroidMultiprofile.isEnabled()
+                || TextUtils.isEmpty(persistedToken)) {
+            return intentToken;
+        }
+        ProfileToken persistedProto = ProfileTokenUtils.parseProfileToken(persistedToken);
+        if (persistedProto == null || !persistedProto.getOtrProfileId().isEmpty()) {
+            Log.e(TAG, "Persisted window profile token is invalid or off-the-record.");
+            assert false : "Persisted window profile token is invalid or off-the-record.";
+            return intentToken;
+        }
+        String persistedBaseName = persistedProto.getRelativePath();
+        if (intentToken != null) {
+            String intentBaseName = ProfileTokenUtils.getOriginalProfileBaseName(intentToken);
+            if (!persistedBaseName.equals(intentBaseName)) {
+                Log.e(TAG, "Intent profile token does not match persisted window profile token.");
+            }
+        }
+        return persistedToken;
     }
 
     @Override

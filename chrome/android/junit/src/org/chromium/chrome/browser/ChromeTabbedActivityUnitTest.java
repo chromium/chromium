@@ -87,6 +87,7 @@ import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -115,6 +116,7 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 /** Unit tests for {@link ChromeTabbedActivity}. */
@@ -1688,6 +1690,93 @@ public class ChromeTabbedActivityUnitTest {
         assertFalse(activity.getHadCipherDataForTesting());
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_persistedTokenTakesPrecedence() {
+        String persistedToken = encodeProfileToken("Profile 1", null);
+        String regularIntentToken = encodeProfileToken("Profile 1", null);
+        String otrIntentToken = encodeProfileToken("Profile 1", "PrimaryOTR");
+
+        assertEquals(
+                persistedToken,
+                ChromeTabbedActivity.resolveProfileToken(regularIntentToken, persistedToken));
+        assertEquals(
+                persistedToken,
+                ChromeTabbedActivity.resolveProfileToken(otrIntentToken, persistedToken));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_nullIntent_returnsPersistedToken() {
+        String persistedToken = encodeProfileToken("Profile 1", null);
+
+        assertEquals(
+                persistedToken,
+                ChromeTabbedActivity.resolveProfileToken(/* intentToken= */ null, persistedToken));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_mismatchedIntentAndPersisted_returnsPersistedToken() {
+        String intentToken = encodeProfileToken("Profile 2", null);
+        String persistedToken = encodeProfileToken("Profile 1", null);
+
+        assertEquals(
+                persistedToken,
+                ChromeTabbedActivity.resolveProfileToken(intentToken, persistedToken));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_nullOrEmptyPersisted_fallsBackToIntentToken() {
+        String intentToken = encodeProfileToken("Profile 2", null);
+
+        assertEquals(intentToken, ChromeTabbedActivity.resolveProfileToken(intentToken, null));
+        assertEquals(intentToken, ChromeTabbedActivity.resolveProfileToken(intentToken, ""));
+        assertNull(ChromeTabbedActivity.resolveProfileToken(null, null));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_invalidPersisted_asserts() {
+        String intentToken = encodeProfileToken("Profile 2", null);
+
+        assertThrows(
+                AssertionError.class,
+                () ->
+                        ChromeTabbedActivity.resolveProfileToken(
+                                intentToken, "not-a-valid-token!!!"));
+        assertThrows(
+                AssertionError.class,
+                () -> ChromeTabbedActivity.resolveProfileToken(null, "not-a-valid-token!!!"));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_otrPersisted_asserts() {
+        String intentToken = encodeProfileToken("Profile 1", null);
+        String otrPersistedToken = encodeProfileToken("Profile 1", "primary_otr");
+
+        assertThrows(
+                AssertionError.class,
+                () -> ChromeTabbedActivity.resolveProfileToken(intentToken, otrPersistedToken));
+        assertThrows(
+                AssertionError.class,
+                () ->
+                        ChromeTabbedActivity.resolveProfileToken(
+                                /* intentToken= */ null, otrPersistedToken));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testResolveProfileToken_multiProfileDisabled_returnsIntentToken() {
+        String intentToken = encodeProfileToken("Profile 2", null);
+        String persistedToken = encodeProfileToken("Profile 1", null);
+
+        assertEquals(
+                intentToken, ChromeTabbedActivity.resolveProfileToken(intentToken, persistedToken));
+    }
+
     private static byte[] createSavedCryptorBundle(
             byte[] plaintext, byte[] tabStateKey, Bundle outSavedState) {
         SessionStateCryptor source = new SessionStateCryptor();
@@ -1734,5 +1823,15 @@ public class ChromeTabbedActivityUnitTest {
         when(otrProfile.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
         when(otrProfile.getOriginalProfile()).thenReturn(regularProfile);
         return otrProfile;
+    }
+
+    private static String encodeProfileToken(String relativePath, String otrProfileId) {
+        ProfileToken.Builder builder = ProfileToken.newBuilder().setRelativePath(relativePath);
+        if (otrProfileId != null) {
+            builder.setOtrProfileId(otrProfileId);
+        }
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(builder.build().toByteArray());
     }
 }
