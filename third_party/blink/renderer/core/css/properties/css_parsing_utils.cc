@@ -977,8 +977,8 @@ bool IsImageSet(const CSSValueID id) {
   return id == CSSValueID::kWebkitImageSet || id == CSSValueID::kImageSet;
 }
 
-// Consumes a single param(<dashed-ident>: <declaration-value>?) function
-// from `stream`. Returns a CSSParamValue on success.
+// Consumes a single param() function from `stream`. Returns a CSSParamValue on
+// success.
 CSSParamValue* ConsumeParam(CSSParserTokenStream& stream,
                             const CSSParserContext& context) {
   if (stream.Peek().FunctionId() != CSSValueID::kParam) {
@@ -991,39 +991,47 @@ CSSParamValue* ConsumeParam(CSSParserTokenStream& stream,
     CSSParserTokenStream::RestoringBlockGuard guard(stream);
     stream.ConsumeWhitespace();
 
-    // Parse <dashed-ident>.
-    if (stream.Peek().GetType() != kIdentToken ||
-        !stream.Peek().Value().starts_with(kTwoDashes)) {
+    bool require_value = false;
+    if (stream.Peek().Id() == CSSValueID::kColor) {
+      stream.ConsumeIncludingWhitespace();
+      name = GetCSSValueNameAs<AtomicString>(CSSValueID::kColor);
+    } else if (stream.Peek().GetType() == kIdentToken &&
+               stream.Peek().Value().starts_with(kTwoDashes)) {
+      name = stream.ConsumeIncludingWhitespace().Value().ToAtomicString();
+      require_value = true;
+    } else {
       return nullptr;
     }
-    name = stream.ConsumeIncludingWhitespace().Value().ToAtomicString();
 
     // A parameter name and explicit value are separated by a colon per
     // https://github.com/w3c/csswg-drafts/issues/14275.
-    if (stream.Peek().GetType() != kColonToken) {
+    if (stream.Peek().GetType() == kColonToken) {
+      stream.Consume();
+
+      // Parse <declaration-value>? using existing variable parser
+      // infrastructure.
+      bool important = false;
+      CSSVariableData* data = CSSVariableParser::ConsumeUnparsedDeclaration(
+          stream,
+          /*allow_important_annotation=*/false,
+          /*is_animation_tainted=*/false,
+          /*must_contain_variable_reference=*/false,
+          /*restricted_value=*/false,
+          /*comma_ends_declaration=*/false, important, context);
+      if (!data || data->NeedsVariableResolution()) {
+        return nullptr;
+      }
+      value = MakeGarbageCollected<CSSUnparsedDeclarationValue>(data, &context);
+    } else if (require_value) {
       return nullptr;
     }
-    stream.Consume();
 
-    // Parse <declaration-value>? using existing variable parser
-    // infrastructure.
-    bool important = false;
-    CSSVariableData* data = CSSVariableParser::ConsumeUnparsedDeclaration(
-        stream,
-        /*allow_important_annotation=*/false,
-        /*is_animation_tainted=*/false,
-        /*must_contain_variable_reference=*/false,
-        /*restricted_value=*/false,
-        /*comma_ends_declaration=*/false, important, context);
-    if (!data || data->NeedsVariableResolution()) {
+    if (!guard.Release()) {
       return nullptr;
     }
-    value = MakeGarbageCollected<CSSUnparsedDeclarationValue>(data, &context);
-
-    guard.Release();
   }
   stream.ConsumeWhitespace();
-  return MakeGarbageCollected<CSSParamValue>(name, *value);
+  return MakeGarbageCollected<CSSParamValue>(name, value);
 }
 
 }  // namespace

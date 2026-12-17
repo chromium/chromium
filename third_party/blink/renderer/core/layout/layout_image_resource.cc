@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/layout/layout_image.h"
 #include "third_party/blink/renderer/core/layout/natural_sizing_info.h"
+#include "third_party/blink/renderer/core/style/style_link_parameters.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_for_container.h"
 #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -228,12 +229,13 @@ scoped_refptr<Image> LayoutImageResource::GetImage(
   auto preferred_color_scheme = layout_object_->GetDocument()
                                     .GetStyleEngine()
                                     .ResolveColorSchemeForEmbedding(&style);
-  const LinkParameterList* link_parameter_list =
+  const StyleLinkParameters* link_parameters =
       RuntimeEnabledFeatures::CSSLinkParametersPropertyEnabled()
           ? style.LinkParameters()
           : nullptr;
   const SVGImageViewInfo* view_info = SVGImageForContainer::CreateViewInfo(
-      *svg_image, layout_object_->GetNode(), link_parameter_list);
+      *svg_image, layout_object_->GetNode(),
+      link_parameters ? link_parameters->Resolve(style) : nullptr);
 
   return SVGImageForContainer::Create(*svg_image, container_size,
                                       style.EffectiveZoom(), view_info,

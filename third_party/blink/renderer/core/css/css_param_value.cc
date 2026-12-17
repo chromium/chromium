@@ -14,8 +14,8 @@
 namespace blink {
 
 CSSParamValue::CSSParamValue(const AtomicString& name,
-                             const CSSUnparsedDeclarationValue& value)
-    : CSSValue(kParamClass), name_(name), value_(&value) {
+                             const CSSUnparsedDeclarationValue* value)
+    : CSSValue(kParamClass), name_(name), value_(value) {
   CHECK(!name_.empty());
 }
 
@@ -23,8 +23,10 @@ String CSSParamValue::CustomCSSText() const {
   StringBuilder result;
   result.Append("param(");
   SerializeIdentifier(name_, result);
-  result.Append(": ");
-  result.Append(value_->CssText());
+  if (value_) {
+    result.Append(": ");
+    result.Append(value_->CssText());
+  }
   result.Append(')');
   return result.ReleaseString();
 }
@@ -34,7 +36,7 @@ bool CSSParamValue::Equals(const CSSParamValue& other) const {
 }
 
 bool CSSParamValue::HasRandomFunctions() const {
-  return value_->HasRandomFunctions();
+  return value_ && value_->HasRandomFunctions();
 }
 
 void CSSParamValue::TraceAfterDispatch(blink::Visitor* visitor) const {

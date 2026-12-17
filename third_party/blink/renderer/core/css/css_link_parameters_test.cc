@@ -40,7 +40,8 @@ const CSSValueList* ParseAsList(StringView input) {
 
 // Extracts the value string from a CSSParamValue.
 String GetValue(const CSSParamValue& param) {
-  return param.Value().CustomCSSText();
+  const CSSUnparsedDeclarationValue* value = param.Value();
+  return value ? value->CustomCSSText() : String();
 }
 
 struct Param {
@@ -67,12 +68,24 @@ TEST_P(CSSLinkParametersValidParseTest, ParsesSuccessfully) {
     const auto& param = To<CSSParamValue>(result->Item(i));
     EXPECT_EQ(param.Name(), test_case.expected_params[i].name)
         << "Param " << i << " name mismatch";
-    EXPECT_EQ(GetValue(param), test_case.expected_params[i].value)
-        << "Param " << i << " value mismatch";
+    if (test_case.expected_params[i].value) {
+      EXPECT_EQ(GetValue(param), test_case.expected_params[i].value)
+          << "Param " << i << " value mismatch";
+    } else {
+      EXPECT_EQ(param.Value(), nullptr)
+          << "Param " << i << " should have an omitted value";
+    }
   }
 }
 
 const auto kValidParseCases = std::to_array<ValidParseTestCase>({
+    {"ColorFromElement", "param(color)", {{"color", nullptr}}},
+    {"ColorWithValue", "param(color: red)", {{"color", "red"}}},
+    {"ColorWithCurrentColor",
+     "param(color: currentcolor)",
+     {{"color", "currentcolor"}}},
+    {"ColorWithEmptyValue", "param(color: )", {{"color", ""}}},
+    {"ColorWithInvalidColorTokens", "param(color: 10px)", {{"color", "10px"}}},
     {"SingleParamWithValue", "param(--color: red)", {{"--color", "red"}}},
     {"SingleParamEmptyValue", "param(--color: )", {{"--color", ""}}},
     {"SingleParamEmptyValueNoSpace", "param(--color:)", {{"--color", ""}}},
@@ -135,7 +148,9 @@ TEST_P(CSSLinkParametersInvalidParseTest, ReturnsNullptr) {
 
 const auto kInvalidParseCases = std::to_array<InvalidParseTestCase>({
     {"Empty", ""},
-    {"NotDashedIdent", "param(color: red)"},
+    {"NotDashedIdent", "param(foo: red)"},
+    {"AccentColor", "param(accent-color: red)"},
+    {"ColorMissingColon", "param(color red)"},
     {"SingleDash", "param(-color: red)"},
     {"NotFunction", "param --color: red"},
     {"WrongFunction", "env(--color: red)"},
@@ -170,13 +185,23 @@ TEST(CSSLinkParametersTest, Serialization) {
   EXPECT_EQ(result->CssText(), "param(--color: red), param(--bg: )");
 }
 
+TEST(CSSLinkParametersTest, ColorSerialization) {
+  test::TaskEnvironment task_environment;
+  const CSSValueList* result =
+      ParseAsList("param(color), param(color: blue), param(color: invalid)");
+  ASSERT_NE(result, nullptr);
+  EXPECT_EQ(result->CssText(),
+            "param(color), param(color: blue), param(color: invalid)");
+}
+
 TEST(CSSLinkParametersTest, SerializationRoundTrip) {
   test::TaskEnvironment task_environment;
   const CSSValueList* result =
-      ParseAsList("param(--a: hello), param(--b\\:c: world)");
+      ParseAsList("param(--a: hello), param(--b\\:c: world), param(color)");
   ASSERT_NE(result, nullptr);
   String serialized = result->CssText();
-  EXPECT_EQ(serialized, "param(--a: hello), param(--b\\:c: world)");
+  EXPECT_EQ(serialized,
+            "param(--a: hello), param(--b\\:c: world), param(color)");
 
   // Parse the serialized output again.
   const CSSValueList* reparsed = ParseAsList(serialized);
@@ -209,6 +234,18 @@ TEST(CSSLinkParametersTest, EqualsDifferentCount) {
   ASSERT_NE(a, nullptr);
   ASSERT_NE(b, nullptr);
   EXPECT_NE(*a, *b);
+}
+
+TEST(CSSLinkParametersTest, EqualsOmittedValue) {
+  test::TaskEnvironment task_environment;
+  const CSSValueList* omitted_value = ParseAsList("param(color)");
+  const CSSValueList* empty_value = ParseAsList("param(color: )");
+  const CSSValueList* explicit_value = ParseAsList("param(color: blue)");
+  ASSERT_NE(omitted_value, nullptr);
+  ASSERT_NE(empty_value, nullptr);
+  ASSERT_NE(explicit_value, nullptr);
+  EXPECT_NE(*omitted_value, *empty_value);
+  EXPECT_NE(*omitted_value, *explicit_value);
 }
 
 }  // namespace

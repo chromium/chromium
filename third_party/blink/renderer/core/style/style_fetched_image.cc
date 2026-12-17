@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/style/style_link_parameters.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_for_container.h"
 #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -238,12 +239,13 @@ scoped_refptr<Image> StyleFetchedImage::GetImage(
   if (!svg_image) {
     return image;
   }
-  const LinkParameterList* link_parameter_list =
+  const StyleLinkParameters* link_parameters =
       RuntimeEnabledFeatures::CSSLinkParametersPropertyEnabled()
           ? style.LinkParameters()
           : nullptr;
   const SVGImageViewInfo* view_info = SVGImageForContainer::CreateViewInfo(
-      *svg_image, url_, link_parameter_list);
+      *svg_image, url_,
+      link_parameters ? link_parameters->Resolve(style) : nullptr);
 
   return SVGImageForContainer::Create(
       *svg_image, target_size, style.EffectiveZoom(), view_info,

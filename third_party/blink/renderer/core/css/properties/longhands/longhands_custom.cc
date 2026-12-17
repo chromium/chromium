@@ -3,7 +3,10 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/values_equivalent.h"
 #include "base/numerics/clamped_math.h"
 #include "third_party/blink/public/strings/grit/blink_strings.h"
@@ -31,12 +34,15 @@
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/css/css_param_value.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
+#include "third_party/blink/renderer/core/css/css_property_name.h"
+#include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/css_quad_value.h"
 #include "third_party/blink/renderer/core/css/css_ratio_value.h"
 #include "third_party/blink/renderer/core/css/css_reflect_value.h"
 #include "third_party/blink/renderer/core/css/css_resolution_units.h"
 #include "third_party/blink/renderer/core/css/css_scoped_keyword_value.h"
 #include "third_party/blink/renderer/core/css/css_string_value.h"
+#include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/css_symbols_value.h"
 #include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
 #include "third_party/blink/renderer/core/css/css_uri_value.h"
@@ -51,6 +57,7 @@
 #include "third_party/blink/renderer/core/css/parser/css_parser_mode.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_save_point.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_token.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
 #include "third_party/blink/renderer/core/css/parser/css_property_parser.h"
 #include "third_party/blink/renderer/core/css/parser/font_variant_alternates_parser.h"
 #include "third_party/blink/renderer/core/css/parser/font_variant_east_asian_parser.h"
@@ -65,8 +72,10 @@
 #include "third_party/blink/renderer/core/css/style_caret_color.h"
 #include "third_party/blink/renderer/core/css/style_color.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/css/zoom_adjusted_pixel_value.h"
 #include "third_party/blink/renderer/core/css_value_keywords.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -79,13 +88,13 @@
 #include "third_party/blink/renderer/core/style/coord_box_offset_path_operation.h"
 #include "third_party/blink/renderer/core/style/geometry_box_clip_path_operation.h"
 #include "third_party/blink/renderer/core/style/grid_area.h"
-#include "third_party/blink/renderer/core/style/link_parameter_list.h"
 #include "third_party/blink/renderer/core/style/paint_order_array.h"
 #include "third_party/blink/renderer/core/style/reference_clip_path_operation.h"
 #include "third_party/blink/renderer/core/style/reference_offset_path_operation.h"
 #include "third_party/blink/renderer/core/style/shape_clip_path_operation.h"
 #include "third_party/blink/renderer/core/style/shape_offset_path_operation.h"
 #include "third_party/blink/renderer/core/style/style_border_shape.h"
+#include "third_party/blink/renderer/core/style/style_link_parameters.h"
 #include "third_party/blink/renderer/core/style/style_overflow_clip_margin.h"
 #include "third_party/blink/renderer/core/style/style_svg_resource.h"
 #include "third_party/blink/renderer/core/style/text_decoration_inset.h"
@@ -96,10 +105,14 @@
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 #include "third_party/blink/renderer/platform/text/quotes_data.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 // Implementations of methods in Longhand subclasses that aren't generated.
@@ -6753,6 +6766,40 @@ const CSSValue* LineHeight::CSSValueFromComputedStyleInternal(
   return ComputedStyleUtils::ValueForLineHeight(style);
 }
 
+namespace {
+
+const StyleLinkParameters::Parameter* CreateColorLinkParameter(
+    const StyleResolverState& state,
+    const AtomicString& name,
+    const CSSUnparsedDeclarationValue* unparsed_value) {
+  if (!unparsed_value) {
+    return StyleLinkParameters::CreateColorParameter(
+        name, StyleColor::CurrentColor(), /*specified_value=*/nullptr);
+  }
+  CSSVariableData* data = unparsed_value->VariableDataValue();
+  const CSSParserContext* parser_context = unparsed_value->ParserContext();
+  if (!parser_context) {
+    // Values created from ComputedStyle have no parser context. Fall back to
+    // the document's parser context.
+    parser_context =
+        state.GetDocument().ElementSheet().Contents()->ParserContext();
+  }
+  CSSParserTokenStream stream(data->OriginalText());
+  stream.ConsumeWhitespace();
+  CSSParserLocalContext local_context(
+      CSSPropertyName(CSSPropertyID::kLinkParameters), CSSPropertyID::kInvalid);
+  const CSSValue* parsed_color =
+      css_parsing_utils::ConsumeColor(stream, *parser_context, local_context);
+  if (!parsed_color || !stream.AtEnd()) {
+    return StyleLinkParameters::CreateIgnoredParameter(name, data);
+  }
+  return StyleLinkParameters::CreateColorParameter(
+      name, StyleBuilderConverter::ConvertStyleColor(state, *parsed_color),
+      data);
+}
+
+}  // namespace
+
 const CSSValue* LinkParameters::ParseSingleValue(
     CSSParserTokenStream& stream,
     const CSSParserContext& context,
@@ -6764,24 +6811,64 @@ const CSSValue* LinkParameters::ParseSingleValue(
   return css_parsing_utils::ConsumeLinkParameters(stream, context);
 }
 
+void LinkParameters::ApplyInherit(StyleResolverState& state) const {
+  const StyleLinkParameters* parent_params =
+      state.ParentStyle()->LinkParameters();
+  if (!parent_params) {
+    state.StyleBuilder().SetLinkParameters(nullptr);
+    return;
+  }
+  // Rather than using the previously resolved `parent_params` as-is, we convert
+  // back to a CSSValue and re-apply it. This allows us to resolve link
+  // parameters (e.g., `param(color: light-dark(...))`) against the child's
+  // color-scheme.
+  ApplyValue(state, *parent_params->ToCSSValue(),
+             static_cast<ValueModeFlags>(ValueMode::kNormal));
+}
+
+void LinkParameters::ApplyValue(StyleResolverState& state,
+                                const CSSValue& value,
+                                ValueModeFlags) const {
+  if (const auto* ident = DynamicTo<CSSIdentifierValue>(value)) {
+    CHECK_EQ(ident->GetValueID(), CSSValueID::kNone);
+    state.StyleBuilder().SetLinkParameters(nullptr);
+    return;
+  }
+  const auto& list = To<CSSValueList>(value);
+  StyleLinkParameters::ParameterVector params;
+  params.ReserveInitialCapacity(list.length());
+  for (const Member<const CSSValue>& item : list) {
+    const auto& param = To<CSSParamValue>(*item);
+    const AtomicString& name = param.Name();
+    const CSSUnparsedDeclarationValue* unparsed_value = param.Value();
+    if (name == GetCSSValueNameAs<StringView>(CSSValueID::kColor)) {
+      params.push_back(CreateColorLinkParameter(state, name, unparsed_value));
+      continue;
+    }
+    CHECK(unparsed_value);
+    params.push_back(StyleLinkParameters::CreateUntypedParameter(
+        name, unparsed_value->VariableDataValue()));
+  }
+  state.StyleBuilder().SetLinkParameters(
+      MakeGarbageCollected<StyleLinkParameters>(std::move(params)));
+}
+
 const CSSValue* LinkParameters::CSSValueFromComputedStyleInternal(
     const ComputedStyle& style,
     const LayoutObject*,
     bool allow_visited_style,
     CSSValuePhase value_phase) const {
-  const LinkParameterList* params = style.LinkParameters();
+  const StyleLinkParameters* params = style.LinkParameters();
   if (!params) {
     return CSSIdentifierValue::Create(CSSValueID::kNone);
   }
+  return params->ToCSSValue();
+}
 
-  CSSValueList* list = CSSValueList::CreateCommaSeparated();
-  for (const LinkParameterList::Parameter& parameter : params->Parameters()) {
-    CSSUnparsedDeclarationValue* value =
-        MakeGarbageCollected<CSSUnparsedDeclarationValue>(parameter.Value());
-    list->Append(
-        *MakeGarbageCollected<CSSParamValue>(parameter.Name(), *value));
-  }
-  return list;
+bool LinkParameters::IsAffectedByCurrentColor(
+    const ComputedStyle& style) const {
+  const StyleLinkParameters* params = style.LinkParameters();
+  return params && params->DependsOnCurrentColor();
 }
 
 const CSSValue* ListStyleImage::CSSValueFromComputedStyleInternal(

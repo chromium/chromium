@@ -21,11 +21,11 @@ class CSSUnparsedDeclarationValue;
 // Spec: https://drafts.csswg.org/css-link-params/
 class CORE_EXPORT CSSParamValue final : public CSSValue {
  public:
-  CSSParamValue(const AtomicString& name,
-                const CSSUnparsedDeclarationValue& value);
+  explicit CSSParamValue(const AtomicString& name,
+                         const CSSUnparsedDeclarationValue* value = nullptr);
 
   const AtomicString& Name() const { return name_; }
-  const CSSUnparsedDeclarationValue& Value() const { return *value_; }
+  const CSSUnparsedDeclarationValue* Value() const { return value_.Get(); }
 
   String CustomCSSText() const;
   bool Equals(const CSSParamValue& other) const;
@@ -34,6 +34,7 @@ class CORE_EXPORT CSSParamValue final : public CSSValue {
 
  private:
   const AtomicString name_;
+  // Null when the value is omitted, e.g. param(color).
   const Member<const CSSUnparsedDeclarationValue> value_;
 };
 

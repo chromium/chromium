@@ -234,7 +234,9 @@ CORE_EXPORT CSSURLPatternValue* ConsumeUrlPattern(CSSParserTokenStream&,
 
 // Parses a comma-separated list of param() functions for the
 // link-parameters property.
-// Grammar: param(<dashed-ident>: <declaration-value>?)#
+// Grammar:
+// param( color [ : <declaration-value>? ]?
+//      | <dashed-ident> : <declaration-value>? )#
 // Returns a CSSValueList of CSSParamValue, or nullptr on failure.
 // Spec: https://drafts.csswg.org/css-link-params/
 CORE_EXPORT CSSValue* ConsumeLinkParameters(CSSParserTokenStream&,
