@@ -27,6 +27,8 @@ class SyncService;
 
 namespace sync_sessions {
 
+class SessionSyncService;
+
 class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
  public:
   // `profile_prefs` holds per-profile preferences (`Profile::GetPrefs()`),
@@ -41,7 +43,8 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
       syncer::SyncService* sync_service,
       signin::IdentityManager* identity_manager,
       signin::AccountPreviewDataService* account_preview_data_service,
-      syncer::DeviceInfoTracker* device_info_tracker);
+      syncer::DeviceInfoTracker* device_info_tracker,
+      SessionSyncService* session_sync_service);
 
   CrossDeviceTabsServiceImpl(const CrossDeviceTabsServiceImpl&) = delete;
   CrossDeviceTabsServiceImpl& operator=(const CrossDeviceTabsServiceImpl&) =
@@ -73,6 +76,11 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<signin::AccountPreviewDataService> account_preview_data_service_;
   raw_ptr<syncer::DeviceInfoTracker> device_info_tracker_;
+  // TODO(crbug.com/593074561): Design the replacement architecture when
+  // deprecating `SessionSyncService` and split out the remaining session
+  // sync logic (bridge ownership, `OpenTabsUIDelegate`, and foreign-session
+  // change notifications) instead of depending on `SessionSyncService` here.
+  raw_ptr<SessionSyncService> session_sync_service_;
 };
 
 }  // namespace sync_sessions

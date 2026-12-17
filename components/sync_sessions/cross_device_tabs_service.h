@@ -43,8 +43,8 @@ class CrossDeviceTabsService : public KeyedService {
     kSignInPending,
     // Signed in, but local tab sync is off (not opted in).
     kLocalTabSyncOff,
-    // No remote devices active within 14 days (or device info sync is not yet
-    // ready).
+    // No remote devices active within 14 days, or upstream device or
+    // foreign-session data is not yet available.
     kNoOtherDevices,
     // All active remote devices are hidden locally.
     kAllDevicesHidden,
@@ -73,7 +73,9 @@ class CrossDeviceTabsService : public KeyedService {
     syncer::RemoteDeviceInfo device;
     RemoteDeviceTabSyncState tab_sync_state =
         RemoteDeviceTabSyncState::kEnabled;
-    // Non-owning `SessionTab` pointers valid only during the current task.
+    // Presentable tabs ordered most-recent-first across windows. Non-null,
+    // valid only during the current task. Always empty when `kDisabled`, and
+    // may also be empty when `kEnabled` (e.g. zero-tab devices).
     std::vector<raw_ptr<const sessions::SessionTab>> open_tabs;
   };
 

@@ -5,7 +5,9 @@
 #include "components/sync_sessions/cross_device_tabs_service_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -14,6 +16,8 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/sessions/core/session_id.h"
+#include "components/sessions/core/session_types.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
@@ -29,12 +33,19 @@
 #include "components/sync_device_info/remote_device_info.h"
 #include "components/sync_device_info/test_device_info_builder.h"
 #include "components/sync_sessions/cross_device_tabs_service.h"
+#include "components/sync_sessions/fake_open_tabs_ui_delegate.h"
+#include "components/sync_sessions/fake_session_sync_service.h"
+#include "components/sync_sessions/mock_open_tabs_ui_delegate.h"
+#include "components/sync_sessions/mock_session_sync_service.h"
+#include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_prefs.h"
+#include "components/sync_sessions/synced_session.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "components/signin/public/base/signin_pref_names.h"
@@ -51,6 +62,7 @@ using ::signin::AccountPreviewDataService;
 using ::signin::ConsentLevel;
 using ::signin::IdentityTestEnvironment;
 using ::signin::TestAccountPreviewDataService;
+using ::syncer::DeviceInfo;
 using ::syncer::FakeDeviceInfoTracker;
 using ::syncer::TestDeviceInfoBuilder;
 using ::syncer::TestSyncService;
@@ -60,18 +72,28 @@ using ::testing::ElementsAre;
 using ::testing::ExplainMatchResult;
 using ::testing::Field;
 using ::testing::IsEmpty;
+using ::testing::Matcher;
+using ::testing::NiceMock;
+using ::testing::Return;
 using ::testing::Test;
+using FormFactor = ::syncer::DeviceInfo::FormFactor;
+using OsType = ::syncer::DeviceInfo::OsType;
+using RemoteDeviceTabSyncState =
+    CrossDeviceTabsService::RemoteDeviceTabSyncState;
 
 constexpr base::TimeDelta kActiveRecencyThreshold = base::Days(14);
-using OsType = ::syncer::DeviceInfo::OsType;
 
 constexpr char kPrimaryEmail[] = "primary@example.com";
 constexpr char kLocalGuid[] = "local_guid";
 constexpr char kPhoneGuid[] = "phone_guid";
 constexpr char kPhoneName[] = "Pixel 9";
-constexpr char kTabletGuid[] = "tablet_guid";
 constexpr char kMacGuid[] = "mac_guid";
 constexpr char kMacCanaryGuid[] = "mac_canary_guid";
+constexpr char kLinuxGuid[] = "linux_guid";
+constexpr char kSignedOutOrphanGuid[] = "signed_out_orphan_guid";
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+constexpr char kTabletGuid[] = "tablet_guid";
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 MATCHER_P3(IsDeviceEntry, cache_guid, tab_sync_state, open_tabs_matcher, "") {
   return ExplainMatchResult(
@@ -83,6 +105,17 @@ MATCHER_P3(IsDeviceEntry, cache_guid, tab_sync_state, open_tabs_matcher, "") {
           Field(&CrossDeviceTabsService::RemoteDeviceTabsEntry::open_tabs,
                 open_tabs_matcher)),
       arg, result_listener);
+}
+
+Matcher<const CrossDeviceTabsService::RemoteDeviceTabsEntry&>
+HasLastUpdatedTimestamp(base::Time expected_time,
+                        bool expected_high_precision) {
+  return Field(
+      &CrossDeviceTabsService::RemoteDeviceTabsEntry::device,
+      AllOf(Field(&syncer::RemoteDeviceInfo::last_updated_timestamp,
+                  expected_time),
+            Field(&syncer::RemoteDeviceInfo::has_high_precision_timestamp,
+                  expected_high_precision)));
 }
 
 struct TestFeatureOptions {
@@ -104,6 +137,19 @@ base::test::ScopedFeatureList CreateTestFeatureList(
                                     options.enable_device_tab_visibility);
 #endif
   return feature_list;
+}
+
+std::unique_ptr<SyncedSession> CreateForeignSession(const std::string& tag,
+                                                    const std::string& name,
+                                                    base::Time modified_time,
+                                                    FormFactor form_factor) {
+  auto session = std::make_unique<SyncedSession>();
+  session->SetSessionTag(tag);
+  session->SetSessionName(name);
+  session->SetModifiedTime(modified_time);
+  session->SetDeviceTypeAndFormFactor(DeviceInfo::DeviceType::kUnset,
+                                      form_factor);
+  return session;
 }
 
 class CrossDeviceTabsServiceImplTest : public Test {
@@ -129,16 +175,19 @@ class CrossDeviceTabsServiceImplTest : public Test {
         prefs::kGoogleServicesUsernamePattern, std::string());
 #endif
 
+    session_sync_service_ =
+        std::make_unique<FakeSessionSyncService>(&profile_prefs_);
     service_ = std::make_unique<CrossDeviceTabsServiceImpl>(
         &profile_prefs_, &local_state_, &sync_service_,
         identity_test_env_.identity_manager(), &account_preview_data_service_,
-        &device_info_tracker_);
+        &device_info_tracker_, session_sync_service_.get());
   }
 
   void TearDown() override {
     if (service_) {
       service_->Shutdown();
     }
+    session_sync_service_.reset();
   }
 
   AccountInfo SignInPrimaryAccount(
@@ -156,6 +205,10 @@ class CrossDeviceTabsServiceImplTest : public Test {
     return service_->GetSnapshot();
   }
 
+  FakeOpenTabsUIDelegate* open_tabs_ui_delegate() {
+    return session_sync_service_->GetOpenTabsUIDelegate();
+  }
+
   base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -166,6 +219,7 @@ class CrossDeviceTabsServiceImplTest : public Test {
   IdentityTestEnvironment identity_test_env_{&test_url_loader_factory_};
   TestAccountPreviewDataService account_preview_data_service_;
   FakeDeviceInfoTracker device_info_tracker_;
+  std::unique_ptr<FakeSessionSyncService> session_sync_service_;
   std::unique_ptr<CrossDeviceTabsServiceImpl> service_;
 };
 
@@ -321,8 +375,9 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(unknown_preferred.promo_account->GetGaiaId(), first.GetGaiaId());
 }
 
-// Verifies that null `local_state` and null `AccountPreviewDataService` fall
-// back cleanly to the first web-signed-in cookie account without crashing.
+// Verifies that null optional dependencies (`local_state`,
+// `AccountPreviewDataService`, `DeviceInfoTracker`, and `SessionSyncService`)
+// fall back cleanly to the first web-signed-in cookie account without crashing.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotWebPromoHandlesNullOptionalDependencies) {
   sync_service_.SetSignedOut();
@@ -335,7 +390,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
       &profile_prefs_, /*local_state=*/nullptr, &sync_service_,
       identity_test_env_.identity_manager(),
       /*account_preview_data_service=*/nullptr,
-      /*device_info_tracker=*/nullptr);
+      /*device_info_tracker=*/nullptr,
+      /*session_sync_service=*/nullptr);
   CrossDeviceTabsService::Snapshot snapshot =
       null_optional_deps_service.GetSnapshot();
   EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kSignedOut);
@@ -428,10 +484,14 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotSignInPendingAndSyncPaused) {
   EXPECT_EQ(paused.promo_account->GetGaiaId(), primary.GetGaiaId());
 }
 
-// Verifies that disabling local `kTabs` reports `kLocalTabSyncOff`, whereas
-// disabling `kHistory` alone keeps cross-device tabs eligible.
-TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotLocalTabSyncSelection) {
+// Verifies that `GetSnapshot()` gates on local `UserSelectableType::kTabs`
+// selection rather than `kHistory`.
+TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotChecksLocalTabSyncSelection) {
   SignInPrimaryAccount();
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .Build());
 
   // Disabling local `kTabs` reports `kLocalTabSyncOff` even when
   // `kHistory` remains selected.
@@ -441,13 +501,58 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotLocalTabSyncSelection) {
             CrossDeviceTabsService::Status::kLocalTabSyncOff);
 
   // Re-enabling `kTabs` while turning off only `kHistory` keeps cross-device
-  // tabs eligible.
+  // tabs available.
   sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kTabs,
                                                    /*is_type_on=*/true);
   sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kHistory,
                                                    /*is_type_on=*/false);
-  EXPECT_EQ(GetSnapshot().status,
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
+}
+
+// Verifies that an unavailable `OpenTabsUIDelegate` (or null
+// `SessionSyncService`) reports `kNoOtherDevices` with empty
+// `visible_devices`, and recovers once the delegate becomes available.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotReturnsNoOtherDevicesWhenSessionSyncNotReady) {
+  SignInPrimaryAccount();
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .Build());
+
+  // When `SessionSyncService` is still loading (`GetOpenTabsUIDelegate() ==
+  // nullptr`), report `kNoOtherDevices` both when `DeviceInfoTracker` is
+  // already syncing and when it is not yet syncing.
+  session_sync_service_->SetOpenTabsUIDelegateEnabled(false);
+  CrossDeviceTabsService::Snapshot no_delegate_with_device_info = GetSnapshot();
+  EXPECT_EQ(no_delegate_with_device_info.status,
             CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(no_delegate_with_device_info.visible_devices, IsEmpty());
+
+  device_info_tracker_.SetIsSyncingOverride(false);
+  CrossDeviceTabsService::Snapshot no_delegate_cold_start = GetSnapshot();
+  EXPECT_EQ(no_delegate_cold_start.status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(no_delegate_cold_start.visible_devices, IsEmpty());
+
+  // Reset `DeviceInfoTracker` readiness so the null `SessionSyncService` check
+  // is tested in isolation, and verify re-enabling the delegate recovers.
+  device_info_tracker_.SetIsSyncingOverride(std::nullopt);
+  session_sync_service_->SetOpenTabsUIDelegateEnabled(true);
+  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
+
+  // Null `SessionSyncService` also reports `kNoOtherDevices`.
+  CrossDeviceTabsServiceImpl null_session_sync_service(
+      &profile_prefs_, &local_state_, &sync_service_,
+      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      &device_info_tracker_,
+      /*session_sync_service=*/nullptr);
+  CrossDeviceTabsService::Snapshot null_service_snapshot =
+      null_session_sync_service.GetSnapshot();
+  EXPECT_EQ(null_service_snapshot.status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(null_service_snapshot.visible_devices, IsEmpty());
+  null_session_sync_service.Shutdown();
 }
 
 // Verifies that `Shutdown()` transitions `GetSnapshot()` to `kUnavailable`
@@ -485,12 +590,15 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   auto owned_sync = std::make_unique<TestSyncService>();
   auto owned_identity = std::make_unique<IdentityTestEnvironment>();
   auto owned_tracker = std::make_unique<FakeDeviceInfoTracker>();
+  auto owned_session_sync_service =
+      std::make_unique<FakeSessionSyncService>(owned_profile_prefs.get());
 
   CrossDeviceTabsServiceImpl scoped_service(
       owned_profile_prefs.get(), &local_state_, owned_sync.get(),
       owned_identity->identity_manager(), &account_preview_data_service_,
-      owned_tracker.get());
+      owned_tracker.get(), owned_session_sync_service.get());
   scoped_service.Shutdown();
+  owned_session_sync_service.reset();
   owned_tracker.reset();
   owned_identity.reset();
   owned_sync.reset();
@@ -499,28 +607,26 @@ TEST_F(CrossDeviceTabsServiceImplTest,
             CrossDeviceTabsService::Status::kUnavailable);
 }
 
-// Verifies that local devices, non-Chrome devices, and stale (`> 14 days`)
-// devices are excluded from `GetSnapshot()`, while devices at the exact 14-day
-// `kActiveRecencyThreshold` boundary remain included, and that a null or
-// non-syncing `DeviceInfoTracker` returns `kNoOtherDevices`.
+// Verifies that local devices, non-Chrome devices, stale (`> 14 days`) devices,
+// and signed-out orphan sessions are excluded, while devices at the exact
+// 14-day `kActiveRecencyThreshold` boundary remain included.
 TEST_F(CrossDeviceTabsServiceImplTest,
-       GetSnapshotExcludesLocalNonChromeStaleAndUnsyncedTracker) {
+       GetSnapshotExcludesLocalNonChromeStaleAndSignedOutOrphans) {
   SignInPrimaryAccount();
   const base::Time now = base::Time::Now();
 
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
                                .WithGuid(kLocalGuid)
                                .WithClientName("Local Linux")
-                               .WithLastUpdatedTimestamp(now)
                                .Build());
   device_info_tracker_.SetLocalCacheGuid(kLocalGuid);
 
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("non_chrome_guid")
-                               .WithClientName("Play Services")
                                .WithChromeVersion("")
-                               .WithLastUpdatedTimestamp(now)
                                .Build());
+
+  // 1 microsecond past `kActiveRecencyThreshold` is excluded.
   device_info_tracker_.Add(
       TestDeviceInfoBuilder(OsType::kWindows)
           .WithGuid("stale_guid")
@@ -529,44 +635,69 @@ TEST_F(CrossDeviceTabsServiceImplTest,
                                     base::Microseconds(1))
           .Build());
 
-  CrossDeviceTabsService::Snapshot empty = GetSnapshot();
-  EXPECT_EQ(empty.status, CrossDeviceTabsService::Status::kNoOtherDevices);
-  EXPECT_THAT(empty.visible_devices, IsEmpty());
+  // Simulate a remote device that signed out (tombstoning its `DeviceInfo`)
+  // while its named `SyncedSession` lingers on the Sync server.
+  open_tabs_ui_delegate()->AddForeignSession(
+      CreateForeignSession(kSignedOutOrphanGuid, "Signed Out",
+                           now - base::Minutes(1), FormFactor::kDesktop));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kSignedOutOrphanGuid, GURL("https://orphan.example.com"),
+      SessionID::FromSerializedValue(99));
 
-  // Exact `kActiveRecencyThreshold` age (`<= 14 days`) is included, unless the
-  // tracker is not syncing or null.
+  CrossDeviceTabsService::Snapshot empty_snapshot = GetSnapshot();
+  EXPECT_EQ(empty_snapshot.status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(empty_snapshot.visible_devices, IsEmpty());
+
+  // Exact `kActiveRecencyThreshold` age (`<= 14 days`) is included.
   device_info_tracker_.Add(
       TestDeviceInfoBuilder(OsType::kMac)
           .WithGuid(kMacGuid)
           .WithClientName("Boundary Mac")
           .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold)
           .Build());
-  CrossDeviceTabsService::Snapshot boundary = GetSnapshot();
-  EXPECT_EQ(boundary.status, CrossDeviceTabsService::Status::kAvailable);
   EXPECT_THAT(
-      boundary.visible_devices,
+      GetSnapshot().visible_devices,
       ElementsAre(IsDeviceEntry(
           kMacGuid, CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
           IsEmpty())));
-
-  device_info_tracker_.SetIsSyncingOverride(false);
-  EXPECT_EQ(GetSnapshot().status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
-
-  CrossDeviceTabsServiceImpl null_tracker_service(
-      &profile_prefs_, &local_state_, &sync_service_,
-      identity_test_env_.identity_manager(), &account_preview_data_service_,
-      /*device_info_tracker=*/nullptr);
-  EXPECT_EQ(null_tracker_service.GetSnapshot().status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
-  null_tracker_service.Shutdown();
 }
 
-// Verifies recency ordering, remote `kEnabled` vs `kDisabled` tab-sync state
-// (treating empty `interested_data_types()` as `kEnabled`), and hidden-device
-// visibility filtering (`kAvailable` -> `kAllDevicesHidden`).
+// Verifies that a remote device with zero open tabs is surfaced as `kAvailable`
+// with `kEnabled` and empty `open_tabs`, retaining its high-precision session
+// timestamp from `ForeignSessionFilter::kAll`.
 TEST_F(CrossDeviceTabsServiceImplTest,
-       GetSnapshotResolvesRemoteTabSyncStateAndHiddenTransitions) {
+       GetSnapshotZeroOpenTabsDeviceRetainsHighPrecisionTimestamp) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithFormFactor(FormFactor::kPhone)
+                               .WithLastUpdatedTimestamp(now - base::Days(3))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(2), FormFactor::kPhone));
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(snapshot.visible_devices,
+              ElementsAre(AllOf(
+                  IsDeviceEntry(kPhoneGuid, RemoteDeviceTabSyncState::kEnabled,
+                                IsEmpty()),
+                  HasLastUpdatedTimestamp(now - base::Minutes(2),
+                                          /*expected_high_precision=*/true))));
+}
+
+// Verifies that remote devices omitting `SESSIONS` from
+// `interested_data_types()` stay `kAvailable` with `kDisabled` and suppress
+// stale server tabs and session timestamps (without resurrecting stale
+// `DeviceInfo` entries), while empty `interested_data_types()` and enabled
+// devices with stale `DeviceInfo` but recent sessions remain active with their
+// open tabs and high-precision session timestamps.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotRemoteTabSyncDisabledSuppressesStaleServerTabs) {
   SignInPrimaryAccount();
   const base::Time now = base::Time::Now();
 
@@ -574,20 +705,295 @@ TEST_F(CrossDeviceTabsServiceImplTest,
       TestDeviceInfoBuilder(OsType::kAndroid)
           .WithGuid(kPhoneGuid)
           .WithClientName(kPhoneName)
-          .WithInterestedDataTypes({syncer::SESSIONS, syncer::BOOKMARKS})
-          .WithLastUpdatedTimestamp(now - base::Minutes(1))
+          .WithChromeVersion("156.0.0.0")
+          .WithInterestedDataTypes({syncer::DEVICE_INFO, syncer::NIGORI})
+          .WithLastUpdatedTimestamp(now - base::Days(2))
           .Build());
-  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
-                               .WithGuid(kTabletGuid)
-                               .WithClientName("iPad")
-                               .WithInterestedDataTypes({syncer::BOOKMARKS})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(2))
+
+  // Stale `SessionTab` lingering on the Sync server after the remote device
+  // disabled History/Tabs sync.
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(1), FormFactor::kPhone));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kPhoneGuid, GURL("https://stale.example.com"),
+      SessionID::FromSerializedValue(42));
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(snapshot.visible_devices,
+              ElementsAre(AllOf(
+                  IsDeviceEntry(kPhoneGuid, RemoteDeviceTabSyncState::kDisabled,
+                                IsEmpty()),
+                  HasLastUpdatedTimestamp(now - base::Days(2),
+                                          /*expected_high_precision=*/false))));
+
+  // A legacy device with an empty `interested_data_types()` set is treated as
+  // `kEnabled`, retaining its open tabs and high-precision session timestamp
+  // (outranking `kPhoneGuid`'s coarse `DeviceInfo` timestamp).
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLinuxGuid)
+                               .WithClientName("Legacy Linux")
+                               .WithInterestedDataTypes({})
+                               .WithLastUpdatedTimestamp(now - base::Days(3))
                                .Build());
+  open_tabs_ui_delegate()->AddForeignSession(
+      CreateForeignSession(kLinuxGuid, "Legacy Linux", now - base::Minutes(5),
+                           FormFactor::kDesktop));
+  const sessions::SessionTab* linux_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kLinuxGuid, GURL("https://legacy.example.com"),
+          SessionID::FromSerializedValue(43));
+
+  // Boundary: stale `DeviceInfo` (> `kActiveRecencyThreshold`) with a recent
+  // `SyncedSession` (< `kActiveRecencyThreshold`). A `kDisabled` device must
+  // not be resurrected by its lingering session timestamp, whereas an enabled
+  // device stays active via its recent session timestamp.
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacGuid)
+          .WithClientName("Stale Disabled Mac")
+          .WithInterestedDataTypes({syncer::DEVICE_INFO})
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold -
+                                    base::Days(1))
+          .Build());
+  open_tabs_ui_delegate()->AddForeignSession(
+      CreateForeignSession(kMacGuid, "Stale Disabled Mac",
+                           now - base::Minutes(2), FormFactor::kDesktop));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kMacGuid, GURL("https://stale-disabled.example.com"),
+      SessionID::FromSerializedValue(44));
+
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacCanaryGuid)
+          .WithClientName("Stale Enabled Mac")
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold -
+                                    base::Days(1))
+          .Build());
+  open_tabs_ui_delegate()->AddForeignSession(
+      CreateForeignSession(kMacCanaryGuid, "Stale Enabled Mac",
+                           now - base::Minutes(3), FormFactor::kDesktop));
+  const sessions::SessionTab* stale_enabled_mac_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kMacCanaryGuid, GURL("https://active-session.example.com"),
+          SessionID::FromSerializedValue(45));
+
+  CrossDeviceTabsService::Snapshot with_boundary_devices = GetSnapshot();
+  EXPECT_EQ(with_boundary_devices.status,
+            CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      with_boundary_devices.visible_devices,
+      ElementsAre(
+          AllOf(
+              IsDeviceEntry(kMacCanaryGuid, RemoteDeviceTabSyncState::kEnabled,
+                            ElementsAre(stale_enabled_mac_tab)),
+              HasLastUpdatedTimestamp(now - base::Minutes(3),
+                                      /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry(kLinuxGuid, RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(linux_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(5),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry(kPhoneGuid, RemoteDeviceTabSyncState::kDisabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Days(2),
+                                        /*expected_high_precision=*/false))));
+}
+
+// Verifies cross-platform multi-device recency ordering (high-precision
+// session timestamps overtaking coarse `DeviceInfo` timestamps while disabled
+// devices' stale server timestamps stay ignored) and multi-tab order
+// preservation.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotOrdersByHighPrecisionTimestampsAndPopulatesMultipleTabs) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  // Enabled device with older coarse `DeviceInfo` (`3 days`) but recent
+  // session (`5 minutes`) and two open tabs should sort first.
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
                                .WithGuid(kMacGuid)
-                               .WithClientName("MacBook")
-                               .WithInterestedDataTypes({})
+                               .WithClientName("MacBook Pro")
+                               .WithLastUpdatedTimestamp(now - base::Days(3))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kMacGuid, "MacBook Pro", now - base::Minutes(5), FormFactor::kDesktop));
+  const sessions::SessionTab* first_mac_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kMacGuid, GURL("https://first.example.com"),
+          SessionID::FromSerializedValue(201));
+  const sessions::SessionTab* second_mac_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kMacGuid, GURL("https://second.example.com"),
+          SessionID::FromSerializedValue(202));
+
+  // Enabled zero-session device with newer coarse `DeviceInfo` (`1 day`) sorts
+  // second with coarse timestamp precision.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLinuxGuid)
+                               .WithClientName("Linux Workstation")
+                               .WithLastUpdatedTimestamp(now - base::Days(1))
+                               .Build());
+
+  // Disabled device with `2 day` `DeviceInfo` and a stale `1 minute` session
+  // sorts last because its stale session timestamp is ignored.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithChromeVersion("156.0.0.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Days(2))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(1), FormFactor::kPhone));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kPhoneGuid, GURL("https://stale-phone.example.com"),
+      SessionID::FromSerializedValue(203));
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      snapshot.visible_devices,
+      ElementsAre(
+          AllOf(IsDeviceEntry(kMacGuid, RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(first_mac_tab, second_mac_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(5),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry(kLinuxGuid, RemoteDeviceTabSyncState::kEnabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Days(1),
+                                        /*expected_high_precision=*/false)),
+          AllOf(IsDeviceEntry(kPhoneGuid, RemoteDeviceTabSyncState::kDisabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Days(2),
+                                        /*expected_high_precision=*/false))));
+}
+
+// Verifies that `GetSnapshot()` queries `ForeignSessionFilter::kAll` for
+// timestamps and skips `GetForeignSessionTabs()` for devices absent from that
+// session list (e.g. sessionless or expired sessions) or with tab sync
+// disabled.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotQueriesAllForeignSessionsAndSkipsTabsWithoutMatchingSession) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
+                               .WithGuid(kMacGuid)
+                               .WithClientName("MacBook Pro")
+                               .WithLastUpdatedTimestamp(now - base::Hours(2))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLinuxGuid)
+                               .WithClientName("Linux Workstation")
+                               .WithLastUpdatedTimestamp(now - base::Hours(3))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithChromeVersion("156.0.0.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Hours(4))
+                               .Build());
+
+  std::unique_ptr<SyncedSession> mac_session = CreateForeignSession(
+      kMacGuid, "MacBook Pro", now - base::Minutes(3), FormFactor::kDesktop);
+  // Session belonging to a `kDisabled` device should be omitted from
+  // `session_timestamps` and must not trigger `GetForeignSessionTabs()`.
+  std::unique_ptr<SyncedSession> disabled_phone_session = CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(1), FormFactor::kPhone);
+  sessions::SessionTab mac_tab;
+  mac_tab.tab_id = SessionID::FromSerializedValue(301);
+
+  NiceMock<MockSessionSyncService> mock_session_sync_service;
+  NiceMock<MockOpenTabsUIDelegate> mock_open_tabs;
+  ON_CALL(mock_session_sync_service, GetOpenTabsUIDelegate())
+      .WillByDefault(Return(&mock_open_tabs));
+
+  EXPECT_CALL(
+      mock_open_tabs,
+      GetAllForeignSessions(OpenTabsUIDelegate::ForeignSessionFilter::kAll))
+      .WillOnce(Return(std::vector<const SyncedSession*>{
+          mac_session.get(), disabled_phone_session.get()}));
+  EXPECT_CALL(mock_open_tabs, GetForeignSessionTabs(kMacGuid))
+      .WillOnce(Return(std::vector<const sessions::SessionTab*>{&mac_tab}));
+  EXPECT_CALL(mock_open_tabs, GetForeignSessionTabs(kLinuxGuid)).Times(0);
+  EXPECT_CALL(mock_open_tabs, GetForeignSessionTabs(kPhoneGuid)).Times(0);
+
+  CrossDeviceTabsServiceImpl mock_backed_service(
+      &profile_prefs_, &local_state_, &sync_service_,
+      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      &device_info_tracker_, &mock_session_sync_service);
+
+  CrossDeviceTabsService::Snapshot snapshot = mock_backed_service.GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      snapshot.visible_devices,
+      ElementsAre(
+          AllOf(IsDeviceEntry(kMacGuid, RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(&mac_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(3),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry(kLinuxGuid, RemoteDeviceTabSyncState::kEnabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(3),
+                                        /*expected_high_precision=*/false)),
+          AllOf(IsDeviceEntry(kPhoneGuid, RemoteDeviceTabSyncState::kDisabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(4),
+                                        /*expected_high_precision=*/false))));
+  mock_backed_service.Shutdown();
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+// Verifies mixed multi-device resolution across open-tab, zero-tab, hidden, and
+// remote-History-off devices in recency order, plus transitioning to
+// `kAllDevicesHidden`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotMixedRemoteStatesAndHiddenTransitions) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
+                               .WithGuid(kMacGuid)
+                               .WithClientName("MacBook Pro")
+                               .WithLastUpdatedTimestamp(now - base::Minutes(1))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kMacGuid, "MacBook Pro", now - base::Minutes(1), FormFactor::kDesktop));
+  const sessions::SessionTab* mac_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kMacGuid, GURL("https://mac.example.com"),
+          SessionID::FromSerializedValue(101));
+
+  // Hidden device with an open tab is excluded from `visible_devices`.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
+                               .WithGuid(kTabletGuid)
+                               .WithClientName("iPad Air")
+                               .WithFormFactor(FormFactor::kTablet)
+                               .WithLastUpdatedTimestamp(now - base::Minutes(2))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kTabletGuid, "iPad Air", now - base::Minutes(2), FormFactor::kTablet));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kTabletGuid, GURL("https://tablet.example.com"),
+      SessionID::FromSerializedValue(102));
+  SessionSyncPrefs prefs(&profile_prefs_);
+  prefs.SetSessionVisibility(kTabletGuid, SessionVisibility::kHidden);
+
+  // Visible device with remote `SESSIONS` sync disabled.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithChromeVersion("156.0.0.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
                                .WithLastUpdatedTimestamp(now - base::Minutes(3))
+                               .Build());
+
+  // Visible device with `SESSIONS` sync enabled and zero open tabs.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLinuxGuid)
+                               .WithClientName("Linux Workstation")
+                               .WithLastUpdatedTimestamp(now - base::Minutes(4))
                                .Build());
 
   CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
@@ -596,44 +1002,120 @@ TEST_F(CrossDeviceTabsServiceImplTest,
       snapshot.visible_devices,
       ElementsAre(
           IsDeviceEntry(
+              kMacGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              ElementsAre(mac_tab)),
+          IsDeviceEntry(
               kPhoneGuid,
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              kTabletGuid,
               CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
               IsEmpty()),
           IsDeviceEntry(
-              kMacGuid,
+              kLinuxGuid,
               CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
               IsEmpty())));
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-  SessionSyncPrefs prefs(&profile_prefs_);
-  prefs.SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
-  EXPECT_THAT(
-      GetSnapshot().visible_devices,
-      ElementsAre(
-          IsDeviceEntry(
-              kTabletGuid,
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              kMacGuid,
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty())));
-
-  prefs.SetSessionVisibility(kTabletGuid, SessionVisibility::kHidden);
+  // Hiding both `SESSIONS`-enabled devices leaves only `kPhoneGuid`
+  // (`kDisabled`), keeping `status` as `kAvailable`.
   prefs.SetSessionVisibility(kMacGuid, SessionVisibility::kHidden);
+  prefs.SetSessionVisibility(kLinuxGuid, SessionVisibility::kHidden);
+  CrossDeviceTabsService::Snapshot disabled_only = GetSnapshot();
+  EXPECT_EQ(disabled_only.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(disabled_only.visible_devices,
+              ElementsAre(IsDeviceEntry(
+                  kPhoneGuid,
+                  CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+                  IsEmpty())));
+
+  // Hiding the last remaining device flips `status` to `kAllDevicesHidden`.
+  prefs.SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
   CrossDeviceTabsService::Snapshot all_hidden = GetSnapshot();
   EXPECT_EQ(all_hidden.status,
             CrossDeviceTabsService::Status::kAllDevicesHidden);
   EXPECT_THAT(all_hidden.visible_devices, IsEmpty());
+}
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+// Verifies that `GetSnapshot()` reports `kNoOtherDevices` when
+// `DeviceInfoTracker` is null or not yet syncing even if foreign sessions are
+// present in `OpenTabsUIDelegate`, and becomes `kAvailable` once syncing.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotReturnsNoOtherDevicesWhenDeviceInfoNotReady) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithLastUpdatedTimestamp(now - base::Minutes(5))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(5), FormFactor::kPhone));
+  const sessions::SessionTab* phone_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kPhoneGuid, GURL("https://phone.example.com"),
+          SessionID::FromSerializedValue(77));
+
+  // Wait while `DeviceInfoTracker` has not started syncing yet.
+  device_info_tracker_.SetIsSyncingOverride(false);
+  CrossDeviceTabsService::Snapshot not_syncing = GetSnapshot();
+  EXPECT_EQ(not_syncing.status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(not_syncing.visible_devices, IsEmpty());
+
+  // Null `DeviceInfoTracker` also reports `kNoOtherDevices`.
+  CrossDeviceTabsServiceImpl null_device_info_service(
+      &profile_prefs_, &local_state_, &sync_service_,
+      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      /*device_info_tracker=*/nullptr, session_sync_service_.get());
+  CrossDeviceTabsService::Snapshot null_tracker =
+      null_device_info_service.GetSnapshot();
+  EXPECT_EQ(null_tracker.status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(null_tracker.visible_devices, IsEmpty());
+  null_device_info_service.Shutdown();
+
+  // Once `DeviceInfoTracker` is syncing, the remote device becomes available.
+  device_info_tracker_.SetIsSyncingOverride(true);
+  CrossDeviceTabsService::Snapshot ready = GetSnapshot();
+  EXPECT_EQ(ready.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(ready.visible_devices,
+              ElementsAre(IsDeviceEntry(
+                  kPhoneGuid,
+                  CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+                  ElementsAre(phone_tab))));
 }
 
-// Verifies that Apple `DeviceInfo` entries with empty `model_name` fall back to
-// `client_name()`, and duplicate remote device names are disambiguated.
+// Verifies that when `kDeviceTabVisibilitySettings` is disabled, persisted
+// hidden preferences are ignored.
+TEST_F(CrossDeviceTabsServiceImplVisibilityDisabledTest,
+       IgnoresPersistedHiddenPrefsWhenFeatureDisabled) {
+  SignInPrimaryAccount();
+  SessionSyncPrefs(&profile_prefs_)
+      .SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, base::Time::Now(), FormFactor::kPhone));
+  const SessionID tab_id = SessionID::FromSerializedValue(88);
+  const sessions::SessionTab* phone_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kPhoneGuid, GURL("https://phone.example.com"), tab_id);
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(snapshot.visible_devices,
+              ElementsAre(IsDeviceEntry(
+                  kPhoneGuid,
+                  CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+                  ElementsAre(phone_tab))));
+}
+
+// Verifies that Apple `DeviceInfo` entries with empty `model_name` retain their
+// `client_name()` via `GetDeviceDisplayName()`, and duplicate remote device
+// names are disambiguated.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotHandlesEmptyAppleModelNamesAndDisambiguatesDuplicates) {
   base::test::ScopedFeatureList disambiguate_feature(
@@ -641,12 +1123,16 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   SignInPrimaryAccount();
   const base::Time now = base::Time::Now();
 
+  // Generic iOS `client_name` ("iPhone") with empty `model_name` falls back to
+  // `"iPhone"` in `GetDeviceDisplayName()`.
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
                                .WithGuid(kPhoneGuid)
                                .WithClientName("iPhone")
                                .WithModelName("")
                                .WithLastUpdatedTimestamp(now - base::Minutes(1))
                                .Build());
+  // Two remote Mac devices sharing the same base name are disambiguated by
+  // `GetRemoteDeviceInfoSortedList()`.
   device_info_tracker_.Add(
       TestDeviceInfoBuilder(OsType::kMac)
           .WithGuid(kMacGuid)
@@ -675,134 +1161,206 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 
 // Verifies that Android clients predating M156 or reporting an unparsable
 // `chrome_version()` are treated as `kEnabled` even when `SESSIONS` is omitted
-// from `interested_data_types()`, while M156+ Android (including suffixed
-// non-Stable/developer builds) and older non-Android clients report
-// `kDisabled`.
+// from `interested_data_types()`, retaining open tabs and high-precision
+// session timestamps, while M156+ Android (including suffixed non-Stable and
+// developer builds) and older non-Android clients report `kDisabled` and
+// suppress foreign sessions and tabs.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotTreatsLegacyAndroidWithoutSessionsAsEnabled) {
   SignInPrimaryAccount();
   const base::Time now = base::Time::Now();
+
+  auto add_foreign_session_with_tab =
+      [&](const std::string& guid, const std::string& name,
+          base::Time session_time, int tab_id) -> const sessions::SessionTab* {
+    open_tabs_ui_delegate()->AddForeignSession(
+        CreateForeignSession(guid, name, session_time, FormFactor::kPhone));
+    return open_tabs_ui_delegate()->AddTabToForeignSession(
+        guid, GURL("https://" + guid + ".example.com"),
+        SessionID::FromSerializedValue(tab_id));
+  };
 
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_m155")
                                .WithClientName("Old Pixel")
                                .WithChromeVersion("155.0.8049.0")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(1))
+                               .WithLastUpdatedTimestamp(now - base::Hours(1))
                                .Build());
+  const sessions::SessionTab* m155_tab = add_foreign_session_with_tab(
+      "android_m155", "Old Pixel", now - base::Minutes(1), 501);
+
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_m155_canary")
                                .WithClientName("Old Canary Pixel")
                                .WithChromeVersion("155.0.8049.0 canary")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(2))
+                               .WithLastUpdatedTimestamp(now - base::Hours(2))
                                .Build());
+  const sessions::SessionTab* m155_canary_tab = add_foreign_session_with_tab(
+      "android_m155_canary", "Old Canary Pixel", now - base::Minutes(2), 502);
+
   // Default `TestDeviceInfoBuilder` uses `"chrome_version"`, exercising the
   // unparsable version fail-open path.
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_unparsable_version")
                                .WithClientName("Unknown Version Pixel")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(3))
+                               .WithLastUpdatedTimestamp(now - base::Hours(3))
                                .Build());
+  const sessions::SessionTab* unparsable_tab = add_foreign_session_with_tab(
+      "android_unparsable_version", "Unknown Version Pixel",
+      now - base::Minutes(3), 503);
+
   // Leading-space modifier with no numeric prefix also fails open.
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_leading_space_version")
                                .WithClientName("Leading Space Pixel")
                                .WithChromeVersion(" canary")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(4))
+                               .WithLastUpdatedTimestamp(now - base::Hours(4))
                                .Build());
+  const sessions::SessionTab* leading_space_tab = add_foreign_session_with_tab(
+      "android_leading_space_version", "Leading Space Pixel",
+      now - base::Minutes(4), 504);
+
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_m156_stable")
                                .WithClientName("New Stable Pixel")
                                .WithChromeVersion("156.0.0.0")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(5))
+                               .WithLastUpdatedTimestamp(now - base::Hours(5))
                                .Build());
+  add_foreign_session_with_tab("android_m156_stable", "New Stable Pixel",
+                               now - base::Minutes(5), 505);
+
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
                                .WithGuid("android_m156_canary")
                                .WithClientName("New Canary Pixel")
                                .WithChromeVersion("156.0.8100.0 canary")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(6))
+                               .WithLastUpdatedTimestamp(now - base::Hours(6))
                                .Build());
+  add_foreign_session_with_tab("android_m156_canary", "New Canary Pixel",
+                               now - base::Minutes(6), 506);
+
   device_info_tracker_.Add(
       TestDeviceInfoBuilder(OsType::kAndroid)
           .WithGuid("android_m156_dev_build")
           .WithClientName("New Dev Build Pixel")
           .WithChromeVersion("156.0.8100.0 (Developer Build)")
           .WithInterestedDataTypes({syncer::DEVICE_INFO})
-          .WithLastUpdatedTimestamp(now - base::Minutes(7))
+          .WithLastUpdatedTimestamp(now - base::Hours(7))
           .Build());
+  add_foreign_session_with_tab("android_m156_dev_build", "New Dev Build Pixel",
+                               now - base::Minutes(7), 507);
+
   device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
                                .WithGuid("ios_m150")
                                .WithClientName("Old iPhone")
                                .WithChromeVersion("150.0.0.0")
                                .WithInterestedDataTypes({syncer::DEVICE_INFO})
-                               .WithLastUpdatedTimestamp(now - base::Minutes(8))
+                               .WithLastUpdatedTimestamp(now - base::Hours(8))
                                .Build());
+  add_foreign_session_with_tab("ios_m150", "Old iPhone", now - base::Minutes(8),
+                               508);
 
   CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
   EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
   EXPECT_THAT(
       snapshot.visible_devices,
       ElementsAre(
-          IsDeviceEntry(
-              "android_m155",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_m155_canary",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_unparsable_version",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_leading_space_version",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_m156_stable",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_m156_canary",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "android_m156_dev_build",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
-              IsEmpty()),
-          IsDeviceEntry(
-              "ios_m150",
-              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
-              IsEmpty())));
+          AllOf(
+              IsDeviceEntry("android_m155", RemoteDeviceTabSyncState::kEnabled,
+                            ElementsAre(m155_tab)),
+              HasLastUpdatedTimestamp(now - base::Minutes(1),
+                                      /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry("android_m155_canary",
+                              RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(m155_canary_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(2),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry("android_unparsable_version",
+                              RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(unparsable_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(3),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry("android_leading_space_version",
+                              RemoteDeviceTabSyncState::kEnabled,
+                              ElementsAre(leading_space_tab)),
+                HasLastUpdatedTimestamp(now - base::Minutes(4),
+                                        /*expected_high_precision=*/true)),
+          AllOf(IsDeviceEntry("android_m156_stable",
+                              RemoteDeviceTabSyncState::kDisabled, IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(5),
+                                        /*expected_high_precision=*/false)),
+          AllOf(IsDeviceEntry("android_m156_canary",
+                              RemoteDeviceTabSyncState::kDisabled, IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(6),
+                                        /*expected_high_precision=*/false)),
+          AllOf(IsDeviceEntry("android_m156_dev_build",
+                              RemoteDeviceTabSyncState::kDisabled, IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(7),
+                                        /*expected_high_precision=*/false)),
+          AllOf(IsDeviceEntry("ios_m150", RemoteDeviceTabSyncState::kDisabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Hours(8),
+                                        /*expected_high_precision=*/false))));
 }
 
-// Verifies that when `kDeviceTabVisibilitySettings` is disabled, persisted
-// hidden preferences are ignored when resolving remote devices.
-TEST_F(CrossDeviceTabsServiceImplVisibilityDisabledTest,
-       IgnoresPersistedHiddenPrefsWhenFeatureDisabled) {
+// Verifies that a freshly pulsed device whose foreign session is older than the
+// 14-day `kActiveRecencyThreshold` retains coarse `DeviceInfo` recency and does
+// not surface expired open tabs, while a foreign session at the exact 14-day
+// boundary still surfaces its open tabs with a high-precision timestamp.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotIgnoresStaleForeignSessionOnFreshDevice) {
   SignInPrimaryAccount();
-  SessionSyncPrefs(&profile_prefs_)
-      .SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  const base::Time now = base::Time::Now();
+
+  // Foreign session 1 microsecond past `kActiveRecencyThreshold` is omitted.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
+                               .WithGuid(kMacGuid)
+                               .WithClientName("Fresh Mac")
+                               .WithLastUpdatedTimestamp(now - base::Days(1))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kMacGuid, "Fresh Mac",
+      now - kActiveRecencyThreshold - base::Microseconds(1),
+      FormFactor::kDesktop));
+  open_tabs_ui_delegate()->AddTabToForeignSession(
+      kMacGuid, GURL("https://expired-session.example.com"),
+      SessionID::FromSerializedValue(401));
+
+  // Foreign session at the exact `now - kActiveRecencyThreshold` boundary stays
+  // included, surfacing open tabs and high-precision recency.
   device_info_tracker_.Add(
-      TestDeviceInfoBuilder(OsType::kAndroid)
-          .WithGuid(kPhoneGuid)
-          .WithClientName(kPhoneName)
-          .WithLastUpdatedTimestamp(base::Time::Now() - base::Minutes(1))
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacCanaryGuid)
+          .WithClientName("Boundary Mac")
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold)
           .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kMacCanaryGuid, "Boundary Mac", now - kActiveRecencyThreshold,
+      FormFactor::kDesktop));
+  const sessions::SessionTab* boundary_tab =
+      open_tabs_ui_delegate()->AddTabToForeignSession(
+          kMacCanaryGuid, GURL("https://boundary-session.example.com"),
+          SessionID::FromSerializedValue(402));
 
   CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
   EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
-  EXPECT_THAT(snapshot.visible_devices,
-              ElementsAre(IsDeviceEntry(
-                  kPhoneGuid,
-                  CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
-                  IsEmpty())));
+  EXPECT_THAT(
+      snapshot.visible_devices,
+      ElementsAre(
+          AllOf(IsDeviceEntry(kMacGuid, RemoteDeviceTabSyncState::kEnabled,
+                              IsEmpty()),
+                HasLastUpdatedTimestamp(now - base::Days(1),
+                                        /*expected_high_precision=*/false)),
+          AllOf(
+              IsDeviceEntry(kMacCanaryGuid, RemoteDeviceTabSyncState::kEnabled,
+                            ElementsAre(boundary_tab)),
+              HasLastUpdatedTimestamp(now - kActiveRecencyThreshold,
+                                      /*expected_high_precision=*/true))));
 }
 
 }  // namespace

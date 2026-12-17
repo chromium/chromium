@@ -13,12 +13,15 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/to_vector.h"
+#include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
 #include "base/time/time.h"
 #include "base/version.h"
 #include "build/build_config.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/sessions/core/session_types.h"
 #include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -32,7 +35,10 @@
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_device_info/remote_device_info.h"
+#include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_prefs.h"
+#include "components/sync_sessions/session_sync_service.h"
+#include "components/sync_sessions/synced_session.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "components/signin/public/base/signin_pref_names.h"
@@ -42,8 +48,8 @@ namespace sync_sessions {
 
 namespace {
 
-// Active recency cutoff for remote devices, matching the 14-day cross-device
-// expiry window.
+// Active recency cutoff for remote devices and foreign sessions, matching the
+// 14-day cross-device expiry window.
 constexpr base::TimeDelta kActiveRecencyThreshold = base::Days(14);
 
 struct ResolvedRemoteDevices {
@@ -171,18 +177,67 @@ bool HasRemoteDeviceDisabledTabSync(const syncer::DeviceInfo& raw_device) {
          !raw_device.interested_data_types().Has(syncer::SESSIONS);
 }
 
-// Builds visible `CrossDeviceTabsService::RemoteDeviceTabsEntry` items in
-// recency order from `device_info_tracker`, recording whether any active remote
-// device exists before filtering hidden devices.
-ResolvedRemoteDevices BuildVisibleEntriesFromDeviceInfoTracker(
+// Collects high-precision modification times for named foreign sessions on
+// devices that have not disabled `SESSIONS` sync and that are not older than
+// `kActiveRecencyThreshold`. Queries `ForeignSessionFilter::kAll` (`NAMED`)
+// rather than `GetAllForeignSessionLastModifiedTimes()` (`PRESENTABLE`) so
+// zero-tab and New Tab Page-only devices retain their recent session header
+// timestamps. Callers rely on this map both for timestamp enrichment and to
+// omit expired open tabs.
+base::flat_map<std::string, base::Time> BuildForeignSessionTimestampsMap(
     const syncer::DeviceInfoTracker& device_info_tracker,
+    OpenTabsUIDelegate& open_tabs,
+    base::Time now) {
+  const std::vector<const SyncedSession*> sessions =
+      open_tabs.GetAllForeignSessions(
+          OpenTabsUIDelegate::ForeignSessionFilter::kAll);
+
+  std::vector<std::pair<std::string, base::Time>> timestamps;
+  timestamps.reserve(sessions.size());
+  for (const SyncedSession* session : sessions) {
+    CHECK(session);
+    const syncer::DeviceInfo* raw_device =
+        device_info_tracker.GetChromeDeviceInfo(session->GetSessionTag());
+    if (!raw_device || HasRemoteDeviceDisabledTabSync(*raw_device) ||
+        now - session->GetModifiedTime() > kActiveRecencyThreshold) {
+      // Omit sessions without a matching Chrome `DeviceInfo`, sessions from
+      // devices with tab sync disabled (the device is still surfaced as
+      // `kDisabled`, without letting stale server session timestamps override
+      // `DeviceInfo` recency), and sessions older than
+      // `kActiveRecencyThreshold`.
+      continue;
+    }
+    timestamps.emplace_back(session->GetSessionTag(),
+                            session->GetModifiedTime());
+  }
+  return base::flat_map<std::string, base::Time>(std::move(timestamps));
+}
+
+// Queries `open_tabs` for presentable open tabs belonging to `cache_guid`.
+std::vector<raw_ptr<const sessions::SessionTab>> GetPresentableForeignTabs(
+    OpenTabsUIDelegate& open_tabs,
+    const std::string& cache_guid) {
+  return base::ToVector(open_tabs.GetForeignSessionTabs(cache_guid),
+                        [](const sessions::SessionTab* tab) {
+                          CHECK(tab);
+                          return raw_ptr<const sessions::SessionTab>(tab);
+                        });
+}
+
+// Builds visible `CrossDeviceTabsService::RemoteDeviceTabsEntry` items in
+// recency order from `device_info_tracker` and `open_tabs`, recording whether
+// any active remote device exists before filtering hidden devices.
+ResolvedRemoteDevices BuildVisibleRemoteDeviceEntries(
+    const syncer::DeviceInfoTracker& device_info_tracker,
+    OpenTabsUIDelegate& open_tabs,
     const SessionSyncPrefs& session_sync_prefs,
     base::Time now) {
+  const base::flat_map<std::string, base::Time> session_timestamps =
+      BuildForeignSessionTimestampsMap(device_info_tracker, open_tabs, now);
+
   std::vector<syncer::RemoteDeviceInfo> remote_devices =
       syncer::GetRemoteDeviceInfoSortedList(
-          device_info_tracker,
-          /*session_last_modified_times=*/
-          base::flat_map<std::string, base::Time>(),
+          device_info_tracker, session_timestamps,
           /*min_last_active_time=*/now - kActiveRecencyThreshold);
   ResolvedRemoteDevices resolved;
   const bool visibility_enabled =
@@ -193,6 +248,7 @@ ResolvedRemoteDevices BuildVisibleEntriesFromDeviceInfoTracker(
     if (visibility_enabled &&
         session_sync_prefs.GetSessionVisibility(remote_device.cache_guid) ==
             SessionVisibility::kHidden) {
+      // Exclude devices hidden by the user in visibility settings.
       continue;
     }
 
@@ -201,10 +257,22 @@ ResolvedRemoteDevices BuildVisibleEntriesFromDeviceInfoTracker(
     CHECK(raw_device);
 
     CrossDeviceTabsService::RemoteDeviceTabsEntry entry;
-    entry.tab_sync_state =
-        HasRemoteDeviceDisabledTabSync(*raw_device)
-            ? CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled
-            : CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled;
+    if (HasRemoteDeviceDisabledTabSync(*raw_device)) {
+      // Suppress stale server `SessionTab` entities when `SESSIONS` is no
+      // longer in the remote device's `interested_data_types()`.
+      entry.tab_sync_state =
+          CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled;
+    } else {
+      entry.tab_sync_state =
+          CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled;
+      // Only query tabs when `GetAllForeignSessions(kAll)` returned a matching
+      // non-expired named session for this device.
+      if (session_timestamps.contains(remote_device.cache_guid)) {
+        entry.open_tabs =
+            GetPresentableForeignTabs(open_tabs, remote_device.cache_guid);
+      }
+    }
+
     entry.device = std::move(remote_device);
     resolved.visible_devices.push_back(std::move(entry));
   }
@@ -219,13 +287,15 @@ CrossDeviceTabsServiceImpl::CrossDeviceTabsServiceImpl(
     syncer::SyncService* sync_service,
     signin::IdentityManager* identity_manager,
     signin::AccountPreviewDataService* account_preview_data_service,
-    syncer::DeviceInfoTracker* device_info_tracker)
+    syncer::DeviceInfoTracker* device_info_tracker,
+    SessionSyncService* session_sync_service)
     : profile_prefs_(profile_prefs),
       local_state_(local_state),
       sync_service_(sync_service),
       identity_manager_(identity_manager),
       account_preview_data_service_(account_preview_data_service),
-      device_info_tracker_(device_info_tracker) {
+      device_info_tracker_(device_info_tracker),
+      session_sync_service_(session_sync_service) {
   CHECK(profile_prefs_);
   CHECK(sync_service_);
   CHECK(identity_manager_);
@@ -260,15 +330,24 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     return snapshot;
   }
 
-  // TODO(crbug.com/570417844): Populate open tabs, high-precision session
-  // timestamps, and a startup fallback via `SessionSyncBridge`.
-  if (!device_info_tracker_ || !device_info_tracker_->IsSyncing()) {
+  OpenTabsUIDelegate* open_tabs =
+      session_sync_service_ ? session_sync_service_->GetOpenTabsUIDelegate()
+                            : nullptr;
+  // TODO(crbug.com/570417844): Distinguish sync or passphrase errors blocking
+  // `SESSIONS` from cold startup instead of reporting `kNoOtherDevices`.
+  if (!open_tabs || !device_info_tracker_ ||
+      !device_info_tracker_->IsSyncing()) {
+    // Wait until both `SessionSyncService` and `DeviceInfoTracker` are ready so
+    // UIs do not surface stale tabs or unverified foreign sessions during
+    // startup.
     snapshot.status = CrossDeviceTabsService::Status::kNoOtherDevices;
     return snapshot;
   }
 
-  ResolvedRemoteDevices resolved = BuildVisibleEntriesFromDeviceInfoTracker(
-      *device_info_tracker_, *session_sync_prefs_, base::Time::Now());
+  ResolvedRemoteDevices resolved =
+      BuildVisibleRemoteDeviceEntries(*device_info_tracker_, *open_tabs,
+                                      *session_sync_prefs_, base::Time::Now());
+
   if (!resolved.has_any_remote_device) {
     snapshot.status = CrossDeviceTabsService::Status::kNoOtherDevices;
     return snapshot;
@@ -317,6 +396,7 @@ void CrossDeviceTabsServiceImpl::Shutdown() {
   identity_manager_ = nullptr;
   account_preview_data_service_ = nullptr;
   device_info_tracker_ = nullptr;
+  session_sync_service_ = nullptr;
 }
 
 bool CrossDeviceTabsServiceImpl::IsDisabledByEnterprisePolicyOrCustodian()
