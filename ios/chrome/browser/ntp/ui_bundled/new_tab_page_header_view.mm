@@ -1970,12 +1970,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   self.fakeOmniboxWidthConstraint.active = YES;
   self.fakeOmniboxHeightConstraint.active = YES;
   self.fakeOmniboxTopMarginConstraint.active = YES;
-  [logoView.widthAnchor constraintEqualToAnchor:headerView.widthAnchor].active =
-      YES;
-  [logoView.leadingAnchor constraintEqualToAnchor:headerView.leadingAnchor]
-      .active = YES;
-  [fakeOmnibox.centerXAnchor constraintEqualToAnchor:headerView.centerXAnchor]
-      .active = YES;
+  UILayoutGuide* safeAreaLayoutGuide = headerView.safeAreaLayoutGuide;
+  AddSameConstraintsToSides(logoView, safeAreaLayoutGuide,
+                            LayoutSides::kHorizontal);
+  AddSameCenterXConstraint(fakeOmnibox, safeAreaLayoutGuide);
 }
 
 - (void)updateLogoForOffset:(CGFloat)offset {

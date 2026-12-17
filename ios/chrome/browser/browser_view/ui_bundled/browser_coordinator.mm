@@ -2481,19 +2481,23 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
       FullscreenBrowserAgent::FromBrowser(self.browser)->insets();
 
   // The snapshot should always span the full width of the screen, so do not
-  // crop the side safe areas.
+  // crop the side safe areas. The NTP and the WebState's view span the vertical
+  // sidebar (iPhone Duo folded), but lay their content out beside it, so crop
+  // the sidebar's column.
   viewportInsets.left = 0;
   viewportInsets.right = 0;
+  BrowserViewController* viewController = self.viewController;
+  UIEdgeInsets sidebarInsets = viewController.verticalSidebarInsets;
 
   if (IsVisibleURLNewTabPage(webState)) {
-    const BOOL canShowTabStrip = CanShowTabStrip(self.viewController);
-    const BOOL isSplitToolbarMode = IsSplitToolbarMode(self.viewController);
+    const BOOL canShowTabStrip = CanShowTabStrip(viewController);
+    const BOOL isSplitToolbarMode = IsSplitToolbarMode(viewController);
     // If the NTP is active, then it's used as the base view for snapshotting.
     // When the tab strip is visible, the toolbars are not splitted or for the
     // incognito NTP, the NTP is already laid out between the toolbars, so it
-    // should not be inset while snapshotting.
+    // should not be inset vertically while snapshotting.
     if (canShowTabStrip || !isSplitToolbarMode || self.isOffTheRecord) {
-      return UIEdgeInsetsZero;
+      return UIEdgeInsetsMake(0, sidebarInsets.left, 0, sidebarInsets.right);
     }
 
     // For the regular NTP without tab strip, it sits above the bottom toolbar
@@ -2503,14 +2507,13 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     // In this case as well, the top toolbar is also not showing, so just factor
     // in the top safe area inset.
     viewportInsets.top = _safeAreaProvider.safeArea.top;
+    viewportInsets.left = sidebarInsets.left;
+    viewportInsets.right = sidebarInsets.right;
     return viewportInsets;
   } else {
     // If the NTP is inactive, the WebState's view is used as the base view for
     // snapshotting. The WebState view is laid out fullscreen and should be
-    // inset by the viewport insets. The WebState's view spans the vertical
-    // sidebar (iPhone Duo folded), but lays its page out beside it, so crop the
-    // sidebar's column, unlike the side safe areas.
-    UIEdgeInsets sidebarInsets = self.viewController.verticalSidebarInsets;
+    // inset by the viewport insets.
     viewportInsets.left = sidebarInsets.left;
     viewportInsets.right = sidebarInsets.right;
     return viewportInsets;

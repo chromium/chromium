@@ -492,6 +492,15 @@ class BrowserViewControllerTest : public BlockCleanupTest {
         WebStateList::InsertionParams::Automatic().Activate());
   }
 
+  // Creates, configures, loads, and inserts an active NTP `WebState`.
+  void InsertNTPWebState() {
+    auto ntp_web_state = CreateWebState();
+    NewTabPageTabHelper::FromWebState(ntp_web_state.get())
+        ->SetDelegate(tab_events_mediator_);
+    LoadNTP(ntp_web_state.get());
+    InsertWebState(std::move(ntp_web_state));
+  }
+
   std::unique_ptr<web::WebState> CreateWebState() {
     web::WebState::CreateParams params(GetProfile());
     auto web_state = web::WebState::Create(params);
@@ -785,11 +794,7 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
 
   // Simulating navigating to NTP -> reports inactive.
   OCMExpect([mockInstance reportInactive]);
-  auto ntp_web_state = CreateWebState();
-  NewTabPageTabHelper::FromWebState(ntp_web_state.get())
-      ->SetDelegate(tab_events_mediator_);
-  LoadNTP(ntp_web_state.get());
-  InsertWebState(std::move(ntp_web_state));
+  InsertNTPWebState();
   EXPECT_OCMOCK_VERIFY(mockInstance);
 
   [bvc_ setActive:NO];
@@ -797,6 +802,9 @@ TEST_F(BrowserViewControllerTest, ActivityReporting) {
 }
 
 namespace {
+
+// Width of the vertical bar column in portrait.
+constexpr CGFloat kColumnWidth = 84;
 
 // Frames of the vertical bar column on the right and on the left edge of a
 // folded iPhone Duo in portrait, and on the left edge in landscape.
@@ -846,11 +854,7 @@ TEST_F(BrowserViewControllerTest, UpdateNTPSafeAreaInsetsInWindowedMode) {
   [bvc_.view layoutIfNeeded];
   ASSERT_FALSE(scene_state_.layoutState.windowedMode);
 
-  auto ntp_web_state = CreateWebState();
-  NewTabPageTabHelper::FromWebState(ntp_web_state.get())
-      ->SetDelegate(tab_events_mediator_);
-  LoadNTP(ntp_web_state.get());
-  InsertWebState(std::move(ntp_web_state));
+  InsertNTPWebState();
   [bvc_.view setNeedsLayout];
   [bvc_.view layoutIfNeeded];
 
@@ -1000,15 +1004,14 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
 
 // Tests that while the vertical bar column is active, on either edge, the
 // content area spans it, under the vertical sidebar, while its layout guide and
-// the primary toolbar stay out of it, and the BVC reports it to fullscreen as
-// an obscured inset that doesn't collapse. Nothing is reported once the layout
+// the toolbars stay out of it, and the BVC reports it to fullscreen as an
+// obscured inset that doesn't collapse. Nothing is reported once the layout
 // unfolds.
 TEST_F(BrowserViewControllerVerticalSidebarTest, ColumnIsObscuredInset) {
   // Lays the view out at the window's size, so that `bounds` is final.
   SetVerticalBarColumnFrame(CGRectNull);
   UIView* view = bvc_.view;
   const CGRect bounds = view.bounds;
-  constexpr CGFloat kColumnWidth = 84;
   const CGRect right_column =
       CGRectMake(CGRectGetMaxX(bounds) - kColumnWidth, CGRectGetMinY(bounds),
                  kColumnWidth, CGRectGetHeight(bounds));
@@ -1090,6 +1093,69 @@ TEST_F(BrowserViewControllerVerticalSidebarTest, InsetsWaitForSizeTransitions) {
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
       UIEdgeInsetsMake(0, 0, 0, CGRectGetWidth(kRightVerticalBarColumnFrame)),
       bvc_.verticalSidebarInsets));
+}
+
+// Tests that while the vertical bar column is active, on either edge, the NTP
+// spans it, under the vertical sidebar, and lays its content out beside it
+// through its safe area: with additional safe area insets while the system
+// doesn't report the column (e.g. in a snapshot window, or here, where the
+// column is faked), and without them while it does.
+TEST_F(BrowserViewControllerVerticalSidebarTest, NTPSpansColumn) {
+  SetVerticalBarColumnFrame(CGRectNull);
+  UIView* view = bvc_.view;
+  const CGRect bounds = view.bounds;
+  const CGRect right_column =
+      CGRectMake(CGRectGetMaxX(bounds) - kColumnWidth, CGRectGetMinY(bounds),
+                 kColumnWidth, CGRectGetHeight(bounds));
+  const CGRect left_column =
+      CGRectMake(CGRectGetMinX(bounds), CGRectGetMinY(bounds), kColumnWidth,
+                 CGRectGetHeight(bounds));
+  // Disable UIKit animations so the NTP attaches directly to the content view
+  // controller instead of staying detached inside `ForegroundTabAnimationView`
+  // on phones without a tab strip.
+  [UIView performWithoutAnimation:^{
+    InsertNTPWebState();
+  }];
+  UIViewController* ntp_view_controller = NTPCoordinator_.viewController;
+  ASSERT_NE(nil, ntp_view_controller.parentViewController);
+  ASSERT_TRUE(ntp_view_controller.viewLoaded);
+  UIView* ntp_view = ntp_view_controller.view;
+
+  SetVerticalBarColumnFrame(right_column);
+  CGRect ntp_frame = [ntp_view convertRect:ntp_view.bounds toView:view];
+  EXPECT_EQ(CGRectGetMinX(bounds), CGRectGetMinX(ntp_frame));
+  EXPECT_EQ(CGRectGetMaxX(bounds), CGRectGetMaxX(ntp_frame));
+  // A folded iPhone Duo simulator may report its own column.
+  EXPECT_EQ(std::max<CGFloat>(0, kColumnWidth - view.safeAreaInsets.right),
+            ntp_view_controller.additionalSafeAreaInsets.right);
+  EXPECT_EQ(0, ntp_view_controller.additionalSafeAreaInsets.left);
+  EXPECT_EQ(std::max(kColumnWidth, view.safeAreaInsets.right),
+            ntp_view.safeAreaInsets.right);
+
+  // The system reports the column as a safe area inset, which the NTP
+  // inherits.
+  bvc_.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, 0, kColumnWidth);
+  [view layoutIfNeeded];
+  EXPECT_EQ(0, ntp_view_controller.additionalSafeAreaInsets.right);
+  EXPECT_GE(ntp_view.safeAreaInsets.right, kColumnWidth);
+  bvc_.additionalSafeAreaInsets = UIEdgeInsetsZero;
+
+  SetVerticalBarColumnFrame(left_column);
+  ntp_frame = [ntp_view convertRect:ntp_view.bounds toView:view];
+  EXPECT_EQ(CGRectGetMinX(bounds), CGRectGetMinX(ntp_frame));
+  EXPECT_EQ(CGRectGetMaxX(bounds), CGRectGetMaxX(ntp_frame));
+  EXPECT_EQ(std::max<CGFloat>(0, kColumnWidth - view.safeAreaInsets.left),
+            ntp_view_controller.additionalSafeAreaInsets.left);
+  EXPECT_EQ(0, ntp_view_controller.additionalSafeAreaInsets.right);
+  EXPECT_EQ(std::max(kColumnWidth, view.safeAreaInsets.left),
+            ntp_view.safeAreaInsets.left);
+
+  Unfold();
+  ntp_frame = [ntp_view convertRect:ntp_view.bounds toView:view];
+  EXPECT_EQ(CGRectGetMinX(bounds), CGRectGetMinX(ntp_frame));
+  EXPECT_EQ(CGRectGetMaxX(bounds), CGRectGetMaxX(ntp_frame));
+  EXPECT_EQ(0, ntp_view_controller.additionalSafeAreaInsets.left);
+  EXPECT_EQ(0, ntp_view_controller.additionalSafeAreaInsets.right);
 }
 
 // Test fixture for a vertical bar column on devices without the vertical

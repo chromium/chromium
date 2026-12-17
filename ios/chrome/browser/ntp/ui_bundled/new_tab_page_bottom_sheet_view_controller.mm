@@ -1061,11 +1061,12 @@ constexpr CGFloat kFloatingPointEpsilon = 0.001;
       [NSLayoutConstraint deactivateConstraints:_regularSuperviewConstraints];
     }
     if (!_compactSuperviewConstraints) {
+      UILayoutGuide* safeAreaLayoutGuide = superview.safeAreaLayoutGuide;
       _compactSuperviewConstraints = @[
         [self.view.leadingAnchor
-            constraintEqualToAnchor:superview.leadingAnchor],
+            constraintEqualToAnchor:safeAreaLayoutGuide.leadingAnchor],
         [self.view.trailingAnchor
-            constraintEqualToAnchor:superview.trailingAnchor],
+            constraintEqualToAnchor:safeAreaLayoutGuide.trailingAnchor],
         [self.view.bottomAnchor constraintEqualToAnchor:superview.bottomAnchor],
       ];
     }

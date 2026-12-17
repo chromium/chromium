@@ -225,11 +225,17 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   [self.view addSubview:_backgroundImageView];
   AddSameConstraints(_backgroundImageView, self.view);
 
-  // Add container for center content (Logo, Fakebox, Quick Actions, MVT).
+  // Add container for center content (Logo, Fakebox, Quick Actions, MVT),
+  // in the safe area horizontally (e.g. beside the vertical bar column on
+  // iPhone Duo folded).
   _centerContentContainerView = [[UIView alloc] init];
   _centerContentContainerView.translatesAutoresizingMaskIntoConstraints = NO;
-  [self.view addSubview:_centerContentContainerView];
-  AddSameConstraints(_centerContentContainerView, self.view);
+  UIView* view = self.view;
+  [view addSubview:_centerContentContainerView];
+  AddSameConstraintsToSides(_centerContentContainerView, view,
+                            LayoutSides::kVertical);
+  AddSameConstraintsToSides(_centerContentContainerView,
+                            view.safeAreaLayoutGuide, LayoutSides::kHorizontal);
 
   _defaultSearchEngineName = @"Google";
   _isGoogleDefaultSearchEngine = YES;
@@ -1528,8 +1534,8 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
 }
 
 - (CGFloat)fakeLocationBarWidth {
-  return content_suggestions::SearchFieldWidth(self.view.bounds.size.width,
-                                               self.traitCollection);
+  return content_suggestions::SearchFieldWidth(
+      CGRectGetWidth(_centerContentContainerView.bounds), self.traitCollection);
 }
 
 - (CGFloat)hintLabelFakeboxLeadingSpace {

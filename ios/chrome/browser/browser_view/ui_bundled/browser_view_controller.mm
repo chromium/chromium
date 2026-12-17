@@ -261,6 +261,11 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   __weak id<ToolbarCommands> _toolbarHandler;
 
   NSArray<NSLayoutConstraint*>* _NTPConstraints;
+  // Physical horizontal constraints of the NTP view (also stored in
+  // `_NTPConstraints`), offset by `verticalSidebarInsets` so the NTP spans the
+  // vertical sidebar column.
+  NSLayoutConstraint* _NTPLeftConstraint;
+  NSLayoutConstraint* _NTPRightConstraint;
   // The last recorded top inset with corner adaptation to avoid redundant
   // toolbar state updates on every layout pass.
   CGFloat _lastTopInsetWithCornerAdaptation;
@@ -1349,9 +1354,10 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 
 // Sets `verticalSidebarInsets` from the vertical sidebar's current frame, or to
 // zero when the sidebar isn't active, and moves the toolbars and the content
-// area guide beside it. Using the sidebar rather than the system column keeps
-// the insets and the sidebar in sync (e.g. while folding). Returns whether the
-// insets changed, so the caller can invalidate the obscured insets once.
+// area guide beside it. The NTP still spans the column, under the sidebar.
+// Using the sidebar rather than the system column keeps the insets and the
+// sidebar in sync (e.g. while folding). Returns whether the insets changed, so
+// the caller can invalidate the obscured insets once.
 - (BOOL)updateVerticalSidebarInsets {
   UIEdgeInsets insets = _verticalSidebarActive
                             ? VerticalBarColumnInsetsForFrame(
@@ -1364,6 +1370,9 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   [self updateToolbarConstraints];
   _contentAreaGuideLeftConstraint.constant = insets.left;
   _contentAreaGuideRightConstraint.constant = -insets.right;
+  _NTPLeftConstraint.constant = -insets.left;
+  _NTPRightConstraint.constant = insets.right;
+  [self updateNTPSafeAreaInsets];
   return YES;
 }
 
@@ -1724,7 +1733,8 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 
 // Updates the safe area insets for the NTP view controller to account for
 // dynamic window controls (e.g. Stage Manager window control pill on iPad)
-// when the NTP view is pinned to the top view edge.
+// when the NTP view is pinned to the top view edge, and for the vertical
+// sidebar (iPhone Duo folded), whose column the NTP spans.
 - (void)updateNTPSafeAreaInsets {
   if (!self.ntpCoordinator.started ||
       !self.ntpCoordinator.isNTPActiveForCurrentWebState) {
@@ -1737,16 +1747,26 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 
   BOOL useTopViewEdge = !CanShowTabStrip(self) && !_isOffTheRecord;
 
+  UIEdgeInsets safeAreaInsets = self.view.safeAreaInsets;
   CGFloat additionalTopSafeAreaInset = 0;
   if (useTopViewEdge) {
     additionalTopSafeAreaInset =
-        std::max<CGFloat>(0, [self topInset] - self.view.safeAreaInsets.top);
+        std::max<CGFloat>(0, [self topInset] - safeAreaInsets.top);
   }
 
+  // The NTP lays its content out beside the vertical sidebar: the sidebar's
+  // insets are added where the inherited safe area doesn't cover them, e.g.
+  // while UIKit transiently reports no column (in a snapshot window, or during
+  // a size transition), as the sidebar stays.
+  UIEdgeInsets sidebarInsets = self.verticalSidebarInsets;
   UIEdgeInsets currentInsets = NTPViewController.additionalSafeAreaInsets;
-  if (currentInsets.top != additionalTopSafeAreaInset) {
-    currentInsets.top = additionalTopSafeAreaInset;
-    NTPViewController.additionalSafeAreaInsets = currentInsets;
+  UIEdgeInsets insets = currentInsets;
+  insets.top = additionalTopSafeAreaInset;
+  insets.left = std::max<CGFloat>(0, sidebarInsets.left - safeAreaInsets.left);
+  insets.right =
+      std::max<CGFloat>(0, sidebarInsets.right - safeAreaInsets.right);
+  if (!UIEdgeInsetsEqualToEdgeInsets(insets, currentInsets)) {
+    NTPViewController.additionalSafeAreaInsets = insets;
   }
 }
 
@@ -1757,11 +1777,14 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     return;
   }
   UIViewController* NTPViewController = self.ntpCoordinator.viewController;
-  if (!NTPViewController.isViewLoaded || !NTPViewController.view.superview) {
+  UIView* NTPView = NTPViewController.viewLoaded ? NTPViewController.view : nil;
+  if (!NTPView.superview) {
     return;
   }
   [self updateNTPSafeAreaInsets];
   [NSLayoutConstraint deactivateConstraints:_NTPConstraints];
+  _NTPLeftConstraint = nil;
+  _NTPRightConstraint = nil;
 
   // The NTP is pinned to the view edges instead of the toolbars unless the tab
   // strip is shown or the NTP is incognito.
@@ -1777,15 +1800,22 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
                    : self.toolbarCoordinator.secondaryToolbarViewController.view
                          .topAnchor;
 
+  // The NTP follows the primary toolbar's sides (e.g. beside the App Bar), but
+  // spans the vertical sidebar's column, under the sidebar.
   UIView* primaryToolbarView =
       self.toolbarCoordinator.primaryToolbarViewController.view;
+  UIEdgeInsets sidebarInsets = self.verticalSidebarInsets;
+  _NTPLeftConstraint =
+      [NTPView.leftAnchor constraintEqualToAnchor:primaryToolbarView.leftAnchor
+                                         constant:-sidebarInsets.left];
+  _NTPRightConstraint = [NTPView.rightAnchor
+      constraintEqualToAnchor:primaryToolbarView.rightAnchor
+                     constant:sidebarInsets.right];
   _NTPConstraints = @[
-    [NTPViewController.view.topAnchor constraintEqualToAnchor:topAnchor],
-    [NTPViewController.view.bottomAnchor constraintEqualToAnchor:bottomAnchor],
-    [NTPViewController.view.leadingAnchor
-        constraintEqualToAnchor:primaryToolbarView.leadingAnchor],
-    [NTPViewController.view.trailingAnchor
-        constraintEqualToAnchor:primaryToolbarView.trailingAnchor],
+    [NTPView.topAnchor constraintEqualToAnchor:topAnchor],
+    [NTPView.bottomAnchor constraintEqualToAnchor:bottomAnchor],
+    _NTPLeftConstraint,
+    _NTPRightConstraint,
   ];
   [NSLayoutConstraint activateConstraints:_NTPConstraints];
 }
@@ -2509,12 +2539,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     if (self.layoutState.appBarPosition == AppBarPosition::kBottom) {
       insets.bottom += AppBarHeightPortrait();
     }
-  }
-  // The NTP is also laid out beside the vertical sidebar (iPhone Duo folded),
-  // while web pages span it and lay out beside it through the obscured insets.
-  if (isNTP) {
-    insets.left += self.verticalSidebarInsets.left;
-    insets.right += self.verticalSidebarInsets.right;
   }
   CGRect frameInView = UIEdgeInsetsInsetRect(self.view.bounds, insets);
   return [self.contentArea convertRect:frameInView fromView:self.view];

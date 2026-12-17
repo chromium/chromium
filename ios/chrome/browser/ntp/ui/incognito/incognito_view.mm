@@ -203,6 +203,7 @@ NSAttributedString* FormatHTMLListForUILabel(NSString* listString) {
 
     [self addSubview:_containerView];
 
+    UILayoutGuide* containerSafeArea = _containerView.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
       // Position the stack view's top at some margin under from the container
       // top.
@@ -222,15 +223,16 @@ NSAttributedString* FormatHTMLListForUILabel(NSString* listString) {
       [bottomToolbarMarginGuide.topAnchor
           constraintEqualToAnchor:_stackView.bottomAnchor],
 
-      // Center the stackview horizontally with a minimum margin.
+      // Center the stackview horizontally in the safe area (e.g. beside the
+      // vertical bar column on iPhone Duo folded) with a minimum margin.
       [_stackView.leadingAnchor
-          constraintGreaterThanOrEqualToAnchor:_containerView.leadingAnchor
+          constraintGreaterThanOrEqualToAnchor:containerSafeArea.leadingAnchor
                                       constant:stackViewHorizontalMargin],
       [_stackView.trailingAnchor
-          constraintLessThanOrEqualToAnchor:_containerView.trailingAnchor
+          constraintLessThanOrEqualToAnchor:containerSafeArea.trailingAnchor
                                    constant:-stackViewHorizontalMargin],
       [_stackView.centerXAnchor
-          constraintEqualToAnchor:_containerView.centerXAnchor],
+          constraintEqualToAnchor:containerSafeArea.centerXAnchor],
 
       // Constraint the _bottomUnsafeAreaGuide to the stack view and the
       // container view. Its height is set in the -didMoveToSuperview to take

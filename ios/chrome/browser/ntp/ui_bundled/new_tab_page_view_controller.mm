@@ -157,6 +157,9 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   NSLayoutConstraint* _collectionViewTopConstraint;
   // Animation used to hide the Magic Stack and Discover feed.
   RadialWipeAnimation* _radialWipeAnimation;
+  // Whether the fake omnibox width should be updated after the next layout pass
+  // following a safe area inset change.
+  BOOL _needsFakeOmniboxWidthUpdate;
 }
 
 // Properties synthesized from NewTabPageScrollConsumer.
@@ -339,6 +342,28 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [self updateModuleWidthWithWidth:self.view.frame.size.width];
 }
 
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  if (_needsFakeOmniboxWidthUpdate && self.viewDidFinishLoading) {
+    _needsFakeOmniboxWidthUpdate = NO;
+    // Ensure the feed wrapper and collection view have applied their updated
+    // safe-area frames before recalculating the fake omnibox width.
+    [self.feedWrapperViewController.view layoutIfNeeded];
+    [self updateFakeOmniboxOnNewWidth:[self fakeOmniboxScreenWidth]];
+  }
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+  [super viewSafeAreaInsetsDidChange];
+  // The fake omnibox's width follows the side safe area insets (e.g. the
+  // vertical bar column on iPhone Duo folded), like the module width. Defer
+  // the update until after layout resizes `feedView` and `collectionView`.
+  if (self.viewDidFinishLoading) {
+    _needsFakeOmniboxWidthUpdate = YES;
+    [self.view setNeedsLayout];
+  }
+}
+
 #pragma mark - UIContentContainer
 
 - (void)viewWillTransitionToSize:(CGSize)size
@@ -419,13 +444,21 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   }
 
   // Configures the feed and wrapper in the view hierarchy.
+  // Keep the feed wrapper horizontally in the safe area and clipped so
+  // overflowing modules (e.g. peeking Magic Stack cards) don't spill into side
+  // safe areas like the vertical sidebar column while the NTP background spans
+  // the full view.
   UIView* feedView = self.feedWrapperViewController.view;
+  feedView.translatesAutoresizingMaskIntoConstraints = NO;
+  feedView.clipsToBounds = YES;
   [self.feedWrapperViewController willMoveToParentViewController:self];
   [self addChildViewController:self.feedWrapperViewController];
-  [self.view addSubview:feedView];
+  UIView* view = self.view;
+  [view addSubview:feedView];
   [self.feedWrapperViewController didMoveToParentViewController:self];
-  feedView.translatesAutoresizingMaskIntoConstraints = NO;
-  AddSameConstraints(feedView, self.view);
+  AddSameConstraintsToSides(feedView, view, LayoutSides::kVertical);
+  AddSameConstraintsToSides(feedView, view.safeAreaLayoutGuide,
+                            LayoutSides::kHorizontal);
 
   // Configures the content suggestions in the view hierarchy.
   // TODO(crbug.com/40799579): Remove this when issue is fixed.
@@ -509,11 +542,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 }
 
 - (void)updateNTPLayout {
-  if (IsNewTabPageUICleanupEnabled()) {
-    [self updateNTPLayoutForWidth:self.view.bounds.size.width];
-  } else {
-    [self updateNTPLayoutForWidth:self.collectionView.bounds.size.width];
-  }
+  [self updateNTPLayoutForWidth:[self fakeOmniboxScreenWidth]];
 }
 
 - (void)updateHeightAboveFeed {
@@ -1129,14 +1158,17 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 
   // Rotating the device can change the content suggestions height. This
   // ensures that it is adjusted if necessary.
+  UIView* view = self.view;
   if (previousYOffset < 0) {
     self.collectionView.contentOffset =
         CGPointMake(0, previousYOffset - heightAboveFeedDifference);
-    [self updateNTPLayoutForWidth:size.width];
+    UIEdgeInsets safeAreaInsets = view.safeAreaInsets;
+    [self updateNTPLayoutForWidth:size.width - safeAreaInsets.left -
+                                  safeAreaInsets.right];
   }
 
-  [self.view setNeedsLayout];
-  [self.view layoutIfNeeded];
+  [view setNeedsLayout];
+  [view layoutIfNeeded];
 
   if (!self.feedVisible) {
     [self setMinimumHeight];
@@ -1185,7 +1217,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [NSLayoutConstraint activateConstraints:self.fakeOmniboxConstraints];
 }
 
-// Updates the header for a new width size.
+// Updates the header for a new safe-area-excluded width size.
 - (void)updateFakeOmniboxOnNewWidth:(CGFloat)width {
   // We check -superview here because in certain scenarios (such as when the
   // VC is rotated underneath another presented VC), in a
@@ -1194,6 +1226,10 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   // -viewDidLayoutSubviews. Since self.collectionView and its superview
   // should always have the same safeArea, this should be safe.
   UIEdgeInsets insets = self.collectionView.superview.safeAreaInsets;
+  // `width` already excludes side safe area insets, so zero them out to
+  // avoid double-subtracting them if `feedView` hasn't laid out yet.
+  insets.left = 0;
+  insets.right = 0;
 
   [self.headerView updateFakeOmniboxForOffset:[self adjustedOffset].y
                                   screenWidth:width
@@ -1205,9 +1241,10 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 // Updates the header state for a change in scroll position.
 - (void)updateFakeOmniboxForScrollPosition {
   UIEdgeInsets insets = self.collectionView.safeAreaInsets;
-  CGFloat screenWidth = IsNewTabPageUICleanupEnabled()
-                            ? self.view.bounds.size.width
-                            : self.collectionView.frame.size.width;
+  // `screenWidth` already excludes side safe area insets.
+  insets.left = 0;
+  insets.right = 0;
+  CGFloat screenWidth = [self fakeOmniboxScreenWidth];
   [self.headerView updateFakeOmniboxForOffset:[self adjustedOffset].y
                                   screenWidth:screenWidth
                                safeAreaInsets:insets];
@@ -1553,16 +1590,34 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
   [self.collectionView sendSubviewToBack:_feedContainer];
 }
 
-// Updates the width constraint of `moduleLayoutGuide`.
+// Returns the screen width that the fake omnibox is laid out for, excluding
+// side safe area insets (e.g. the vertical sidebar column on iPhone Duo
+// folded).
+- (CGFloat)fakeOmniboxScreenWidth {
+  if (IsNewTabPageUICleanupEnabled()) {
+    UIView* view = self.view;
+    UIEdgeInsets safeAreaInsets = view.safeAreaInsets;
+    return view.bounds.size.width - safeAreaInsets.left - safeAreaInsets.right;
+  }
+  return self.collectionView.bounds.size.width;
+}
+
+// Updates the width constraint of `moduleLayoutGuide`, which is centered in the
+// safe area, for a view of `viewWidth`.
 - (void)updateModuleWidthWithWidth:(CGFloat)viewWidth {
+  // E.g. the vertical bar column (iPhone Duo folded) is a side safe area inset.
+  UIView* view = self.view;
+  UIEdgeInsets safeAreaInsets = view.safeAreaInsets;
+  CGFloat safeAreaWidth =
+      viewWidth - safeAreaInsets.left - safeAreaInsets.right;
   CGFloat oldWidth = _moduleWidth.constant;
   CGFloat width;
   if (IsNewTabPageUICleanupEnabled()) {
-    width = MIN(viewWidth - (2 * kNewTabPageHorizontalMargin),
+    width = MIN(safeAreaWidth - (2 * kNewTabPageHorizontalMargin),
                 kDiscoverFeedContentMaxWidth);
   } else {
     CGFloat widthMultiplier = (100 - kHomeModuleMinimumPadding) / 100;
-    width = MIN(viewWidth * widthMultiplier, kDiscoverFeedContentMaxWidth);
+    width = MIN(safeAreaWidth * widthMultiplier, kDiscoverFeedContentMaxWidth);
   }
 
   BOOL existingConstraintUpdated = NO;
@@ -1578,7 +1633,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
     if (existingConstraintUpdated) {
       [self.magicStackCollectionView moduleWidthWillUpdate];
     }
-    [self.view layoutIfNeeded];
+    [view layoutIfNeeded];
     if (existingConstraintUpdated) {
       [self.magicStackCollectionView moduleWidthDidUpdate];
     }
