@@ -4285,6 +4285,24 @@
             ]
         }
     ],
+    "BrowserWindowListenerObservation": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "BrowserWindowListenerObservation"
+                    ]
+                }
+            ]
+        }
+    ],
     "BrowsingDataModelSharedWorkerKeyWithoutURL": [
         {
             "platforms": [
