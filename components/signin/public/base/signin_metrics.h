@@ -940,10 +940,8 @@ void RecordReauthFlowEventInExplicitFlow(ReauthAccessPoint access_point,
                                          ReauthFlowEvent event);
 #endif  // BUILDFLAG(IS_IOS)
 
-// Records the total number of open tabs at the moment of signin or enabling
-// sync.
-void RecordOpenTabCountOnSignin(signin::ConsentLevel consent_level,
-                                size_t tabs_count);
+// Records the total number of open tabs at the moment of signin.
+void RecordOpenTabCountOnSignin(size_t tabs_count);
 
 // Records the history opt-in state at the moment of signin. This is false by
 // default, unless the same user was previously signed in and has opted in then.

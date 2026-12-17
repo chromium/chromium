@@ -472,32 +472,26 @@ version_info::Channel ChromeSigninClient::GetClientChannel() {
 
 void ChromeSigninClient::OnPrimaryAccountChanged(
     signin::PrimaryAccountChangeEvent event_details) {
-  for (signin::ConsentLevel consent_level :
-       {signin::ConsentLevel::kSignin, signin::ConsentLevel::kSync}) {
-    // Only record metrics when setting the primary account.
-    switch (event_details.GetEventTypeFor(consent_level)) {
-      case signin::PrimaryAccountChangeEvent::Type::kNone:
-      case signin::PrimaryAccountChangeEvent::Type::kCleared:
-        break;
-      case signin::PrimaryAccountChangeEvent::Type::kSet:
-        CHECK(event_details.GetSetPrimaryAccountAccessPoint().has_value());
-#if !BUILDFLAG(IS_CHROMEOS)
-        signin_metrics::AccessPoint access_point =
-            event_details.GetSetPrimaryAccountAccessPoint().value();
-
+  // Only record metrics when setting the primary account.
+  switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
+    case signin::PrimaryAccountChangeEvent::Type::kNone:
+    case signin::PrimaryAccountChangeEvent::Type::kCleared:
+      break;
+    case signin::PrimaryAccountChangeEvent::Type::kSet:
+      CHECK(event_details.GetSetPrimaryAccountAccessPoint().has_value());
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-        if (consent_level == signin::ConsentLevel::kSignin) {
-          std::string trigger = HatsSurveyTriggerForAccessPoint(access_point);
-          signin::LaunchHatsSurveyForProfile(trigger, profile_,
-                                             /*defer_if_no_browser=*/true);
-        }
+      signin_metrics::AccessPoint access_point =
+          event_details.GetSetPrimaryAccountAccessPoint().value();
+      std::string trigger = HatsSurveyTriggerForAccessPoint(access_point);
+      signin::LaunchHatsSurveyForProfile(trigger, profile_,
+                                         /*defer_if_no_browser=*/true);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-        RecordOpenTabCount(access_point, consent_level);
+#if !BUILDFLAG(IS_CHROMEOS)
+      RecordOpenTabCount();
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-        break;
-    }
+      break;
   }
 }
 
@@ -610,9 +604,7 @@ void ChromeSigninClient::OnTokenFetchComplete(bool token_is_valid) {
 #endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
-void ChromeSigninClient::RecordOpenTabCount(
-    signin_metrics::AccessPoint access_point,
-    signin::ConsentLevel consent_level) {
+void ChromeSigninClient::RecordOpenTabCount() {
   size_t tabs_count = 0;
 
 #if BUILDFLAG(IS_ANDROID)
@@ -634,7 +626,7 @@ void ChromeSigninClient::RecordOpenTabCount(
       });
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  signin_metrics::RecordOpenTabCountOnSignin(consent_level, tabs_count);
+  signin_metrics::RecordOpenTabCountOnSignin(tabs_count);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 

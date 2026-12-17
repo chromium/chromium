@@ -537,12 +537,8 @@ void RecordReauthFlowEventInExplicitFlow(ReauthAccessPoint access_point,
 }
 #endif  // BUILDFLAG(IS_IOS)
 
-void RecordOpenTabCountOnSignin(signin::ConsentLevel consent_level,
-                                size_t tabs_count) {
-  std::string_view consent_level_token =
-      consent_level == signin::ConsentLevel::kSignin ? ".OnSignin" : ".OnSync";
-  base::UmaHistogramCounts1000(
-      base::StrCat({"Signin.OpenTabsCount", consent_level_token}), tabs_count);
+void RecordOpenTabCountOnSignin(size_t tabs_count) {
+  base::UmaHistogramCounts1000("Signin.OpenTabsCount.OnSignin", tabs_count);
 }
 
 void RecordHistoryOptInStateOnSignin(signin_metrics::AccessPoint access_point,

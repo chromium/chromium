@@ -4205,20 +4205,16 @@ Signin.OAuthMultiloginResponseStatus2{PartitionSuffix} one for a long enough tim
   <token key="PartitionSuffix" variants="PartitionSuffix"/>
 </histogram>
 
-<histogram name="Signin.OpenTabsCount.{ConsentLevel}" units="count"
+<histogram name="Signin.OpenTabsCount.OnSignin" units="count"
     expires_after="2027-02-14">
   <owner>treib@chromium.org</owner>
   <owner>rsult@google.com</owner>
   <owner>droger@chromium.org</owner>
   <owner>chrome-signin-team@google.com</owner>
   <summary>
-    Recording the count of open tabs, at the moment when the user is
-    {ConsentLevel} Chrome.
+    Recording the count of open tabs at the moment when the user is signing in
+    to Chrome.
   </summary>
-  <token key="ConsentLevel">
-    <variant name="OnSignin" summary="signing in to"/>
-    <variant name="OnSync" summary="enabling sync in"/>
-  </token>
 </histogram>
 
 <histogram name="Signin.PAMInitialize.PrimaryAccountInfoState"

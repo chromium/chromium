@@ -112,8 +112,7 @@ class ChromeSigninClient : public SigninClient {
 #endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
-  void RecordOpenTabCount(signin_metrics::AccessPoint access_point,
-                          signin::ConsentLevel consent_level);
+  void RecordOpenTabCount();
 #endif
 
   const std::unique_ptr<WaitForNetworkCallbackHelper>

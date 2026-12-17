@@ -175,8 +175,7 @@ void IOSChromeSigninClient::OnPrimaryAccountChanged(
         tabs_count += browser->GetWebStateList()->count();
       }
 
-      signin_metrics::RecordOpenTabCountOnSignin(signin::ConsentLevel::kSignin,
-                                                 tabs_count);
+      signin_metrics::RecordOpenTabCountOnSignin(tabs_count);
   }
 }
 
