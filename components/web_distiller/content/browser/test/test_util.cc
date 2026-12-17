@@ -139,7 +139,11 @@ std::unique_ptr<FakeDistilledPage> SetUpTestServerWithDistilledPage(
 }
 
 void AddComponentsResources() {
-  FilePath pak_file;
+  ui::ResourceBundle& resource_bundle = ui::ResourceBundle::GetSharedInstance();
+  if (resource_bundle.HasDataResource(IDR_WEB_DISTILLER_JS)) {
+    return;
+  }
+
   FilePath pak_dir;
 #if BUILDFLAG(IS_ANDROID)
   CHECK(PathService::Get(base::DIR_ANDROID_APP_DATA, &pak_dir));
@@ -149,10 +153,17 @@ void AddComponentsResources() {
 #else
   PathService::Get(base::DIR_ASSETS, &pak_dir);
 #endif  // BUILDFLAG(IS_ANDROID)
-  pak_file =
+#if BUILDFLAG(IS_IOS)
+  // On iOS, `content_shell.pak` already packs `components_strings_en-US.pak`,
+  // so `components_tests_resources.pak` triggers duplicate resource DCHECKs.
+  // Load only `components_resources.pak` for the non-string resources.
+  FilePath pak_file =
+      pak_dir.Append(FILE_PATH_LITERAL("components_resources.pak"));
+#else
+  FilePath pak_file =
       pak_dir.Append(FILE_PATH_LITERAL("components_tests_resources.pak"));
-  ui::ResourceBundle::GetSharedInstance().AddDataPackFromPath(
-      pak_file, ui::kScaleFactorNone);
+#endif
+  resource_bundle.AddDataPackFromPath(pak_file, ui::kScaleFactorNone);
 }
 
 }  // namespace web_distiller
