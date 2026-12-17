@@ -86,10 +86,9 @@ class TestBubbleDialogDelegateView : public BubbleDialogDelegateView {
       : TestBubbleDialogDelegateView(views::BubbleAnchor(anchor_view)) {}
 
   explicit TestBubbleDialogDelegateView(views::BubbleAnchor anchor)
-      : BubbleDialogDelegateView(anchor,
-                                 BubbleBorder::TOP_LEFT,
-                                 BubbleBorder::NO_SHADOW,
-                                 true) {
+      : BubbleDialogDelegateView(anchor) {
+    set_shadow_config({.shadow_type = BubbleBorder::NO_SHADOW});
+    SetAutosize(true);
     view_->SetFocusBehavior(FocusBehavior::ALWAYS);
     AddChildViewRaw(view_.get());
   }
@@ -1420,8 +1419,7 @@ TEST_F(BubbleDialogDelegateViewTest, ClientViewIsPaintedToLayer) {
   std::unique_ptr<Widget> anchor_widget = CreateTestWidget(
       Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
   auto bubble_delegate = std::make_unique<BubbleDialogDelegateView>(
-      BubbleDialogDelegateView::CreatePassKey(), nullptr,
-      BubbleBorder::TOP_LEFT);
+      BubbleDialogDelegateView::CreatePassKey());
   bubble_delegate->set_parent_window(anchor_widget->GetNativeView());
 
   WidgetAutoclosePtr bubble_widget(
@@ -1702,7 +1700,7 @@ TEST_F(BubbleDialogDelegateViewNonViewsAnchorBoundsTest,
 class AnchorTestBubbleDialogDelegateView : public BubbleDialogDelegateView {
  public:
   explicit AnchorTestBubbleDialogDelegateView(BubbleAnchor anchor)
-      : BubbleDialogDelegateView(anchor, BubbleBorder::TOP_LEFT) {}
+      : BubbleDialogDelegateView(anchor) {}
   explicit AnchorTestBubbleDialogDelegateView(View* anchor_view)
       : AnchorTestBubbleDialogDelegateView(BubbleAnchor(anchor_view)) {}
 

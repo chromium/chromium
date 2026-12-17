@@ -32,8 +32,8 @@ class View;
 //   #include "ui/base/interaction/element_tracker.h"
 //   ui::TrackedElement* element = ui::ElementTracker::GetElementTracker()
 //       ->GetElementInAnyContext(kElementId);
-//   auto bubble_delegate = std::make_unique<BubbleDialogDelegate>(
-//       views::BubbleAnchor(element), BubbleBorder::Arrow::TOP_LEFT);
+//   auto bubble_delegate =
+//       std::make_unique<BubbleDialogDelegate>(views::BubbleAnchor(element));
 //   views::BubbleDialogDelegate::CreateBubbleDeprecated(std::move(bubble_delegate),
 //   views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);
 //   ...

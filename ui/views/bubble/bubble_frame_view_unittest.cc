@@ -952,11 +952,10 @@ class FrameViewTestBubbleDialogDelegateView : public BubbleDialogDelegateView {
                   BubbleDialogDelegateView)
 
  public:
-  FrameViewTestBubbleDialogDelegateView()
-      : BubbleDialogDelegateView(nullptr,
-                                 BubbleBorder::NONE,
-                                 BubbleBorder::NO_SHADOW,
-                                 true) {
+  FrameViewTestBubbleDialogDelegateView() : BubbleDialogDelegateView(nullptr) {
+    SetArrow(BubbleBorder::NONE);
+    set_shadow_config({.shadow_type = BubbleBorder::NO_SHADOW});
+    SetAutosize(true);
     SetAnchorRect(gfx::Rect());
     DialogDelegate::SetButtons(static_cast<int>(ui::mojom::DialogButton::kOk));
   }

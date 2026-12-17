@@ -888,10 +888,7 @@ BubbleDialogModelHost::BubbleDialogModelHost(
     ui::mojom::ModalType modal_type,
     bool autosize,
     bool owned_by_widget)
-    : BubbleDialogDelegate(anchor,
-                           arrow,
-                           views::BubbleBorder::DIALOG_SHADOW,
-                           autosize),
+    : BubbleDialogDelegate(anchor),
       model_(std::move(model)),
       // Make sure the modal type is set before calling InitContentsView which
       // uses IsModalDialog().
@@ -902,6 +899,8 @@ BubbleDialogModelHost::BubbleDialogModelHost(
               base::BindRepeating(&BubbleDialogModelHost::OnContentsViewChanged,
                                   base::Unretained(this)))),
       contents_view_observer_(this, contents_view_) {
+  SetArrow(arrow);
+  SetAutosize(autosize);
   if (owned_by_widget) {
     SetOwnedByWidget(OwnedByWidgetPassKey());
   }

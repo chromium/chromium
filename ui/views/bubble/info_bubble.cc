@@ -33,10 +33,9 @@ constexpr int kBubbleBorderVisibleWidth = 1;
 InfoBubble::InfoBubble(View* anchor,
                        BubbleBorder::Arrow arrow,
                        const std::u16string& message)
-    : BubbleDialogDelegateView(anchor,
-                               arrow,
-                               views::BubbleBorder::DIALOG_SHADOW,
-                               true) {
+    : BubbleDialogDelegateView(anchor) {
+  SetArrow(arrow);
+  SetAutosize(true);
   DialogDelegate::SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
 
   set_available_screen_bounds_callback(base::BindRepeating(
