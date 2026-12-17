@@ -89,6 +89,8 @@ source_set("impl") {
     "feature_promo_helper/new_tab_page_feature_promo_helper.cc",
     "microsoft_auth/microsoft_auth_service.cc",
     "microsoft_auth/microsoft_auth_service_factory.cc",
+    "modules/file_suggestion/consumer_drive_helper.cc",
+    "modules/file_suggestion/consumer_drive_helper.h",
     "modules/file_suggestion/drive_service.cc",
     "modules/file_suggestion/drive_service_factory.cc",
     "modules/file_suggestion/drive_suggestion_handler.cc",

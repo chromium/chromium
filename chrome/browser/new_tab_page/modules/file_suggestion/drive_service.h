@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
@@ -46,6 +47,13 @@ enum class ItemSuggestRequestResult {
 // Handles requests for user Google Drive data.
 class DriveService : public KeyedService {
  public:
+  enum class Backend {
+    // Drive ItemSuggest API (used for managed accounts and legacy Drive).
+    kItemSuggest,
+    // Google Drive REST API v3 (used for consumer accounts on Widget Platform).
+    kConsumerDriveApi,
+  };
+
   DriveService(const DriveService&) = delete;
   DriveService(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -57,8 +65,9 @@ class DriveService : public KeyedService {
 
   using GetFilesCallback =
       file_suggestion::mojom::DriveSuggestionHandler::GetFilesCallback;
-  // Retrieves Google Drive document suggestions from ItemSuggest API.
-  void GetDriveFiles(GetFilesCallback get_files_callback);
+  // Retrieves Google Drive document suggestions from `backend`.
+  void GetDriveFiles(GetFilesCallback get_files_callback,
+                     Backend backend = Backend::kItemSuggest);
   // Retrieves classification result from segmentation platform before
   // retrieving document suggestions.
   // TODO(crbug.com/40925895): Use the classification result to decide when to
@@ -71,7 +80,9 @@ class DriveService : public KeyedService {
                        signin::AccessTokenInfo token_info);
   void OnJsonReceived(const std::string& token,
                       std::optional<std::string> json_response);
-  void ProcessParsedJson(std::optional<base::DictValue> dict);
+  void ProcessParsedJson(std::optional<base::DictValue> dict,
+                         bool from_cache = false);
+  void RunCallbacks(std::vector<file_suggestion::mojom::FilePtr> files);
 
   // Used for fetching OAuth2 access tokens. Only non-null when a token
   // is made available, or a token is being fetched.
@@ -83,9 +94,11 @@ class DriveService : public KeyedService {
   raw_ptr<segmentation_platform::SegmentationPlatformService>
       segmentation_platform_service_;
   base::i18n::LanguageTag application_locale_;
+  Backend in_flight_backend_ = Backend::kItemSuggest;
   std::optional<std::string> cached_json_;
   base::Time cached_json_time_;
   std::string cached_json_token_;
+  Backend cached_json_backend_ = Backend::kItemSuggest;
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<DriveService> weak_factory_{this};
 };

@@ -472,6 +472,28 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="NewTabPage.ConsumerDrive.FileCount" units="count"
+    expires_after="2027-05-30">
+  <owner>hannahrogers@google.com</owner>
+  <owner>chrome-desktop-ntp@google.com</owner>
+  <summary>
+    Logs the number of files returned by the Google Drive API v3 for consumer
+    accounts on the New Tab Page Drive widget. Logged every time DriveService
+    successfully processes a Drive API v3 response.
+  </summary>
+</histogram>
+
+<histogram name="NewTabPage.ConsumerDrive.RequestResult"
+    enum="ItemSuggestRequestResult" expires_after="2027-05-30">
+  <owner>hannahrogers@google.com</owner>
+  <owner>chrome-desktop-ntp@google.com</owner>
+  <summary>
+    Logs the result of a request to the Google Drive API v3 for consumer
+    accounts on the New Tab Page Drive widget. Logged every time DriveService
+    makes a Drive API v3 request.
+  </summary>
+</histogram>
+
 <histogram name="NewTabPage.ContentSuggestions.ArticlesListVisible"
     enum="BooleanVisible" expires_after="2027-06-13">
   <owner>freedjm@chromium.org</owner>

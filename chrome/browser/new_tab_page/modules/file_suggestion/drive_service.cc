@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/hash/hash.h"
 #include "base/i18n/language_tag.h"
@@ -23,6 +24,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/modules/file_suggestion/consumer_drive_helper.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -262,6 +264,25 @@ constexpr char kFakeData[] = R"({
 
 const char kBaseFileIconUrl[] =
     "https://drive-thirdparty.googleusercontent.com/32/type/";
+
+base::TimeDelta GetCacheMaxAge(DriveService::Backend backend) {
+  if (backend == DriveService::Backend::kConsumerDriveApi) {
+    return kConsumerDriveCacheMaxAge;
+  }
+  return base::Seconds(base::GetFieldTrialParamByFeatureAsInt(
+      ntp_features::kNtpDriveModule,
+      ntp_features::kNtpDriveModuleCacheMaxAgeSParam, 0));
+}
+
+void RecordRequestResult(DriveService::Backend backend,
+                         ItemSuggestRequestResult result) {
+  base::UmaHistogramEnumeration(
+      backend == DriveService::Backend::kConsumerDriveApi
+          ? "NewTabPage.ConsumerDrive.RequestResult"
+          : "NewTabPage.Drive.ItemSuggestRequestResult",
+      result);
+}
+
 }  // namespace
 
 DriveService::~DriveService() = default;
@@ -277,14 +298,17 @@ DriveService::DriveService(
       segmentation_platform_service_(segmentation_platform_service),
       application_locale_(application_locale) {}
 
-void DriveService::GetDriveFiles(GetFilesCallback get_files_callback) {
+void DriveService::GetDriveFiles(GetFilesCallback get_files_callback,
+                                 Backend backend) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   callbacks_.push_back(std::move(get_files_callback));
   if (callbacks_.size() > 1) {
     return;
   }
 
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpDriveModuleSegmentation)) {
+  in_flight_backend_ = backend;
+  if (in_flight_backend_ == Backend::kItemSuggest &&
+      base::FeatureList::IsEnabled(ntp_features::kNtpDriveModuleSegmentation)) {
     GetDriveModuleSegmentationData();
   } else {
     GetDriveFilesInternal();
@@ -304,7 +328,8 @@ bool DriveService::GetDriveModuleSegmentationData() {
 
 void DriveService::GetDriveFilesInternal() {
   // Skip fetch and jump straight to data parsing when serving fake data.
-  if (base::GetFieldTrialParamValueByFeature(
+  if (in_flight_backend_ == Backend::kItemSuggest &&
+      base::GetFieldTrialParamValueByFeature(
           ntp_features::kNtpDriveModule,
           ntp_features::kNtpDriveModuleDataParam) == "fake") {
     ProcessParsedJson(
@@ -312,13 +337,23 @@ void DriveService::GetDriveFilesInternal() {
     return;
   }
 
+  if (!identity_manager_) {
+    LogModuleError(ntp_features::kNtpDriveModule, "missing IdentityManager");
+    RunCallbacks({});
+    return;
+  }
+
+  // TODO(crbug.com/597012747): Evaluate switching kConsumerDriveApi to a
+  // narrower OAuth scope (e.g. drive.metadata.readonly) via a dedicated
+  // OAuthConsumerId once the scope is registered and allowlisted.
   token_fetcher_ = std::make_unique<signin::PrimaryAccountAccessTokenFetcher>(
       signin::OAuthConsumerId::kNtpDriveService, identity_manager_,
       base::BindOnce(&DriveService::OnTokenReceived,
                      weak_factory_.GetWeakPtr()),
       signin::PrimaryAccountAccessTokenFetcher::Mode::kImmediate,
-      base::FeatureList::IsEnabled(
-          ntp_features::kNtpDriveModuleHistorySyncRequirement)
+      (in_flight_backend_ == Backend::kConsumerDriveApi ||
+       base::FeatureList::IsEnabled(
+           ntp_features::kNtpDriveModuleHistorySyncRequirement))
           ? signin::ConsentLevel::kSignin
           : signin::ConsentLevel::kSync);
 }
@@ -330,63 +365,66 @@ void DriveService::OnTokenReceived(GoogleServiceAuthError error,
   token_fetcher_.reset();
   if (error.state() != GoogleServiceAuthError::NONE) {
     LogModuleError(ntp_features::kNtpDriveModule, error.error_message());
-    for (auto& callback : callbacks_) {
-      std::move(callback).Run(std::vector<file_suggestion::mojom::FilePtr>());
-    }
-    callbacks_.clear();
+    RunCallbacks({});
     return;
   }
 
   // Skip fetch if data is cached and not expired.
   // TODO(crbug.com/40773636): Leverage the standard HTTP cache once ItemSuggest
   // supports GET requests.
+  const base::TimeDelta cache_max_age = GetCacheMaxAge(in_flight_backend_);
   if (cached_json_ && cached_json_token_ == token_info.token &&
+      cached_json_backend_ == in_flight_backend_ &&
+      cache_max_age.is_positive() &&
       /* We use std::max to guard against negative cache ages. This can happen,
          for instance, when modifying the local clock. */
-      std::max((base::Time::Now() - cached_json_time_).InSeconds(),
-               INT64_C(0)) <
-          base::GetFieldTrialParamByFeatureAsInt(
-              ntp_features::kNtpDriveModule,
-              ntp_features::kNtpDriveModuleCacheMaxAgeSParam, 0)) {
+      std::max(base::Time::Now() - cached_json_time_, base::TimeDelta()) <
+          cache_max_age) {
     ProcessParsedJson(
-        base::JSONReader::ReadDict(*cached_json_, base::JSON_PARSE_RFC));
+        base::JSONReader::ReadDict(*cached_json_, base::JSON_PARSE_RFC),
+        /*from_cache=*/true);
     return;
   }
 
-  auto resource_request = std::make_unique<network::ResourceRequest>();
-  resource_request->method = "POST";
-  resource_request->url = GURL(server_url);
-  // Cookies should not be allowed.
-  resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  // Ignore cache for fresh results.
-  resource_request->load_flags =
-      net::LOAD_BYPASS_CACHE | net::LOAD_DISABLE_CACHE;
-  resource_request->headers.SetHeader(net::HttpRequestHeaders::kContentType,
-                                      "application/json");
-  resource_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
-                                      "Bearer " + token_info.token);
-
   CHECK(!url_loader_, base::NotFatalUntil::M161);
-  url_loader_ = network::SimpleURLLoader::Create(std::move(resource_request),
-                                                 kTrafficAnnotation);
-  url_loader_->SetRetryOptions(0, network::SimpleURLLoader::RETRY_NEVER);
-  const bool widget_platform_enabled =
-      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform);
-  const int num_files_requested = widget_platform_enabled
-                                      ? kWidgetPlatformMaxFilesRequested
-                                      : kDefaultNumFilesRequested;
-  const char* type_detail_fields = widget_platform_enabled
-                                       ? kWidgetPlatformTypeDetailFields
-                                       : kDefaultTypeDetailFields;
-  url_loader_->AttachStringForUpload(
-      base::StringPrintf(kRequestBody, kPlatform,
-                         std::string(application_locale_.tag_string()).c_str(),
-                         base::GetFieldTrialParamValueByFeature(
-                             ntp_features::kNtpDriveModule,
-                             ntp_features::kNtpDriveModuleExperimentGroupParam)
-                             .c_str(),
-                         num_files_requested, type_detail_fields),
-      "application/json");
+  if (in_flight_backend_ == Backend::kConsumerDriveApi) {
+    url_loader_ = CreateConsumerDriveUrlLoader(token_info.token);
+  } else {
+    auto resource_request = std::make_unique<network::ResourceRequest>();
+    resource_request->method = "POST";
+    resource_request->url = GURL(server_url);
+    // Cookies should not be allowed.
+    resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+    // Ignore cache for fresh results.
+    resource_request->load_flags =
+        net::LOAD_BYPASS_CACHE | net::LOAD_DISABLE_CACHE;
+    resource_request->headers.SetHeader(net::HttpRequestHeaders::kContentType,
+                                        "application/json");
+    resource_request->headers.SetHeader(net::HttpRequestHeaders::kAuthorization,
+                                        "Bearer " + token_info.token);
+
+    url_loader_ = network::SimpleURLLoader::Create(std::move(resource_request),
+                                                   kTrafficAnnotation);
+    url_loader_->SetRetryOptions(0, network::SimpleURLLoader::RETRY_NEVER);
+    const bool widget_platform_enabled =
+        base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform);
+    const int num_files_requested = widget_platform_enabled
+                                        ? kWidgetPlatformMaxFilesRequested
+                                        : kDefaultNumFilesRequested;
+    const char* type_detail_fields = widget_platform_enabled
+                                         ? kWidgetPlatformTypeDetailFields
+                                         : kDefaultTypeDetailFields;
+    url_loader_->AttachStringForUpload(
+        base::StringPrintf(
+            kRequestBody, kPlatform,
+            std::string(application_locale_.tag_string()).c_str(),
+            base::GetFieldTrialParamValueByFeature(
+                ntp_features::kNtpDriveModule,
+                ntp_features::kNtpDriveModuleExperimentGroupParam)
+                .c_str(),
+            num_files_requested, type_detail_fields),
+        "application/json");
+  }
   url_loader_->DownloadToString(
       url_loader_factory_.get(),
       base::BindOnce(&DriveService::OnJsonReceived, weak_factory_.GetWeakPtr(),
@@ -404,11 +442,19 @@ void DriveService::OnJsonReceived(const std::string& token,
   url_loader_.reset();
 
   if (net_error == net::OK && response_body) {
-    cached_json_ = std::move(response_body);
-    cached_json_time_ = base::Time::Now();
-    cached_json_token_ = token;
-    ProcessParsedJson(
-        base::JSONReader::ReadDict(*cached_json_, base::JSON_PARSE_RFC));
+    std::optional<base::DictValue> dict =
+        base::JSONReader::ReadDict(*response_body, base::JSON_PARSE_RFC);
+    const bool is_valid =
+        dict.has_value() && (in_flight_backend_ == Backend::kConsumerDriveApi
+                                 ? dict->FindList("files") != nullptr
+                                 : dict->FindList("item") != nullptr);
+    if (is_valid) {
+      cached_json_ = std::move(response_body);
+      cached_json_time_ = base::Time::Now();
+      cached_json_token_ = token;
+      cached_json_backend_ = in_flight_backend_;
+    }
+    ProcessParsedJson(std::move(dict), /*from_cache=*/false);
     return;
   }
 
@@ -419,23 +465,43 @@ void DriveService::OnJsonReceived(const std::string& token,
   } else if (!response_body) {
     LogModuleError(ntp_features::kNtpDriveModule, "no JSON response body");
   }
-  base::UmaHistogramEnumeration("NewTabPage.Drive.ItemSuggestRequestResult",
-                                ItemSuggestRequestResult::kNetworkError);
-  for (auto& callback : callbacks_) {
-    std::move(callback).Run(std::vector<file_suggestion::mojom::FilePtr>());
-  }
-  callbacks_.clear();
+  RecordRequestResult(in_flight_backend_,
+                      ItemSuggestRequestResult::kNetworkError);
+  RunCallbacks({});
 }
 
-void DriveService::ProcessParsedJson(std::optional<base::DictValue> dict) {
+void DriveService::ProcessParsedJson(std::optional<base::DictValue> dict,
+                                     bool from_cache) {
   if (!dict.has_value()) {
     LogModuleError(ntp_features::kNtpDriveModule, "JSON parse error");
-    base::UmaHistogramEnumeration("NewTabPage.Drive.ItemSuggestRequestResult",
-                                  ItemSuggestRequestResult::kJsonParseError);
-    for (auto& callback : callbacks_) {
-      std::move(callback).Run(std::vector<file_suggestion::mojom::FilePtr>());
+    if (!from_cache) {
+      RecordRequestResult(in_flight_backend_,
+                          ItemSuggestRequestResult::kJsonParseError);
     }
-    callbacks_.clear();
+    RunCallbacks({});
+    return;
+  }
+
+  if (in_flight_backend_ == Backend::kConsumerDriveApi) {
+    ItemSuggestRequestResult request_result =
+        ItemSuggestRequestResult::kSuccess;
+    std::optional<std::vector<file_suggestion::mojom::FilePtr>> document_list =
+        ParseConsumerDriveFiles(*dict, request_result);
+    if (!document_list.has_value()) {
+      LogModuleError(ntp_features::kNtpDriveModule, "no files in JSON");
+      if (!from_cache) {
+        RecordRequestResult(in_flight_backend_,
+                            ItemSuggestRequestResult::kContentError);
+      }
+      RunCallbacks({});
+      return;
+    }
+    if (!from_cache) {
+      RecordRequestResult(in_flight_backend_, request_result);
+    }
+    base::UmaHistogramCounts100("NewTabPage.ConsumerDrive.FileCount",
+                                document_list->size());
+    RunCallbacks(std::move(*document_list));
     return;
   }
 
@@ -444,10 +510,7 @@ void DriveService::ProcessParsedJson(std::optional<base::DictValue> dict) {
     LogModuleError(ntp_features::kNtpDriveModule, "no items in JSON");
     base::UmaHistogramEnumeration("NewTabPage.Drive.ItemSuggestRequestResult",
                                   ItemSuggestRequestResult::kContentError);
-    for (auto& callback : callbacks_) {
-      std::move(callback).Run(std::vector<file_suggestion::mojom::FilePtr>());
-    }
-    callbacks_.clear();
+    RunCallbacks({});
     return;
   }
   ItemSuggestRequestResult request_result = ItemSuggestRequestResult::kSuccess;
@@ -500,8 +563,14 @@ void DriveService::ProcessParsedJson(std::optional<base::DictValue> dict) {
                                 request_result);
   base::UmaHistogramCounts100("NewTabPage.Drive.FileCount",
                               document_list.size());
-  for (auto& callback : callbacks_) {
-    std::move(callback).Run(mojo::Clone(document_list));
-  }
+  RunCallbacks(std::move(document_list));
+}
+
+void DriveService::RunCallbacks(
+    std::vector<file_suggestion::mojom::FilePtr> files) {
+  std::vector<GetFilesCallback> callbacks = std::move(callbacks_);
   callbacks_.clear();
+  for (auto& callback : callbacks) {
+    std::move(callback).Run(mojo::Clone(files));
+  }
 }

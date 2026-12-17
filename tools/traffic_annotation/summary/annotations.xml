@@ -562,4 +562,5 @@ Refer to README.md for content description and update process.
  <item id="glic_network_warmer" added_in_milestone="161" content_hash_code="031d1080" os_list="linux,windows,android,chromeos,mac" file_path="chrome/browser/glic/host/glic_network_warmer.cc" />
  <item id="browser_actuator_flow_logging" added_in_milestone="161" content_hash_code="0239a6cd" os_list="linux,windows,android,mac,chromeos" file_path="components/browser_actuator/internal/logging/record_logs_client.cc" />
  <item id="device_management_realtime_and_encrypted_reporting" added_in_milestone="161" content_hash_code="01eac831" os_list="linux,windows,android,mac,chromeos" file_path="components/policy/core/common/cloud/device_management_service.cc" />
+ <item id="consumer_drive_service" added_in_milestone="161" content_hash_code="037c2122" os_list="linux,windows,chromeos,mac" file_path="chrome/browser/new_tab_page/modules/file_suggestion/consumer_drive_helper.cc" />
 </annotations>

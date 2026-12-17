@@ -8374,6 +8374,27 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_FILES_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the Drive and Microsoft files module on the New Tab Page when there are no files to display.">
         Files you open or that are shared with you show up here
       </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_TODAY" desc="Subtitle on a file row in the consumer Google Drive widget indicating the file was opened today.">
+        Opened today
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_YESTERDAY" desc="Subtitle on a file row in the consumer Google Drive widget indicating the file was opened yesterday.">
+        Opened yesterday
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE" desc="Subtitle on a file row in the consumer Google Drive widget indicating the date the file was last opened.">
+        Opened <ph name="DATE">$1<ex>Aug 17</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_TODAY" desc="Subtitle on a file row in the consumer Google Drive widget indicating the file was edited today.">
+        Edited today
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_YESTERDAY" desc="Subtitle on a file row in the consumer Google Drive widget indicating the file was edited yesterday.">
+        Edited yesterday
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_DATE" desc="Subtitle on a file row in the consumer Google Drive widget indicating the date the file was last edited.">
+        Edited <ph name="DATE">$1<ex>Aug 17</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_CONSUMER_DRIVE_RECENTLY_USED" desc="Fallback subtitle on a file row in the consumer Google Drive widget when no activity timestamp is available.">
+        Recently used
+      </message>
       <message name="IDS_NTP_MODULES_MICROSOFT_FILES_NAME" desc="Name of the Microsoft files module in sentence case shown in various UIs.">
         SharePoint and OneDrive files
       </message>
