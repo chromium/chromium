@@ -15,6 +15,8 @@ template <typename T = jobject>
 using JavaRef = jni_zero::JavaRef<T>;
 template <typename T = jobject>
 using ScopedJavaLocalRef = jni_zero::ScopedJavaLocalRef<T>;
+// Android limits each process to 51,200 global refs. See the comment on
+// jni_zero::ScopedJavaGlobalRef.
 template <typename T = jobject>
 using ScopedJavaGlobalRef = jni_zero::ScopedJavaGlobalRef<T>;
 

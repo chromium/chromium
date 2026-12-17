@@ -96,6 +96,14 @@ To help with this, JNI Zero provides the following smart pointers:
   creating a new JNI reference. Pass by value (`JavaRef<T>`). Do not store in
   fields/containers or bind into async callbacks.
 
+Android limits each process to 51,200 live global references and 51,200 live
+weak global references, and aborts the process when either table overflows.
+Avoid `ScopedJavaGlobalRef<>` and `ScopedJavaGlobalWeakRef` members in classes
+that can have hundreds of live instances or more. Potential alternatives are
+keeping the Java object alive from Java (e.g. in a static map keyed by an ID
+stored by native code, removing the entry when the native object is destroyed)
+or having Java pass the object to native when needed.
+
 `jni.h` provides a limited number of types to represent Java objects. E.g.:
 
 - `jobject`

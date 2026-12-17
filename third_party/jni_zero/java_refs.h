@@ -949,6 +949,13 @@ ScopedJavaLocalRef<T> AdoptRef(JNIEnv* env, T obj) {
 // to the lifetime of this object. This class does not hold onto any JNIEnv*
 // passed to it, hence it is safe to use across threads (within the constraints
 // imposed by the underlying Java object that it references).
+//
+// Android limits each process to 51,200 live JNI global references and aborts
+// the process when that table overflows. Avoid holding one per instance in
+// classes that can have hundreds of live instances or more. Potential
+// alternatives are keeping the Java object alive from Java (e.g. in a static
+// map keyed by an ID stored by native code, removing the entry when the native
+// object is destroyed) or having Java pass the object to native when needed.
 template <typename T = jobject>
 class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_OWNER ScopedJavaGlobalRef
     : public internal::JavaRefBase<T> {
@@ -1084,6 +1091,10 @@ class JNI_ZERO_TRIVIAL_ABI JNI_ZERO_GSL_OWNER ScopedJavaGlobalRef
 };
 
 // Wrapper for working with weak references.
+//
+// Weak global references have their own table, which Android also limits to
+// 51,200 entries per process. See ScopedJavaGlobalRef for guidance on classes
+// with many live instances.
 class ScopedJavaGlobalWeakRef {
  public:
   ScopedJavaGlobalWeakRef() = default;

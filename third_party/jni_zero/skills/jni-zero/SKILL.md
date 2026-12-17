@@ -54,6 +54,13 @@ Creation and ownership of Java counterparts:
 - A native object owns a Java class if it creates it via JNI.
 - If a native object owns a Java object, ensure that its destructor sets the
   Java object's native pointer field to 0 from its destructor.
+- Android limits each process to 51,200 global and 51,200 weak global
+  references, and aborts the process on overflow. Do not add
+  `ScopedJavaGlobalRef` or `ScopedJavaGlobalWeakRef` members to classes that can
+  have hundreds of live instances or more. Potential alternatives are keeping
+  the Java object alive from Java (e.g. in a static map keyed by an ID stored by
+  native code, removing the entry when the native object is destroyed) or
+  having Java pass it in when needed.
 - Add a comment explaining the ownership and lifecycle of the class and its Java
   counterpart.
   - E.g.: "This class creates and owns its Java counterpart, and holds a strong
