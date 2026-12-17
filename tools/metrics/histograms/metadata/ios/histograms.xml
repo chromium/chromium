@@ -3069,6 +3069,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.FileUploadPanel.SecurityScopedResource.AccessState"
+    enum="IOSFileUploadPanelSecurityScopedResourceAccessState"
+    expires_after="2027-05-23">
+  <owner>qpubert@google.com</owner>
+  <owner>olivierrobin@chromium.org</owner>
+  <owner>bling-team@google.com</owner>
+  <summary>
+    When choosing a directory to upload via the file picker in the file upload
+    panel, reports whether security-scoped resource access was started and
+    stopped around selection submission or failed to start. Recorded once per
+    directory selection.
+  </summary>
+</histogram>
+
 <histogram name="IOS.FileUploadPanel.SubmittedFileCount" units="count"
     expires_after="2027-05-23">
   <owner>qpubert@google.com</owner>
