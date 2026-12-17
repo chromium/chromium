@@ -1066,22 +1066,6 @@
             ]
         }
     ],
-    "AndroidSelectPasswordContextMenu": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "AndroidSelectPasswordContextMenu"
-                    ]
-                }
-            ]
-        }
-    ],
     "AndroidSpellcheckAndGrammarCheck": [
         {
             "platforms": [
