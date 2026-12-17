@@ -7,10 +7,8 @@
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #include "base/containers/span.h"
-#include "base/memory/weak_ptr.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_controller.h"
 #include "components/send_tab_to_self/metrics_util.h"
@@ -61,22 +59,13 @@ class SendTabToSelfSubMenuModel : public ui::SimpleMenuModel,
   void OnMenuWillShow(ui::SimpleMenuModel* source) override;
 
  private:
-  SendTabToSelfSubMenuModel(
-      content::WebContents* primary_web_contents,
-      std::unique_ptr<SendTabToSelfSubMenuController> controller,
-      ShareEntryPoint entry_point,
-      const GURL& target_url,
-      const std::string& target_title);
+  explicit SendTabToSelfSubMenuModel(
+      std::unique_ptr<SendTabToSelfSubMenuController> controller);
 
   // Populates the menu with one entry per controller item.
   void BuildMenu();
 
-  base::WeakPtr<content::WebContents> primary_web_contents_;
-  std::vector<base::WeakPtr<content::WebContents>> web_contents_list_;
   const std::unique_ptr<SendTabToSelfSubMenuController> controller_;
-  const ShareEntryPoint entry_point_;
-  const GURL target_url_;
-  const std::string target_title_;
 };
 
 }  // namespace send_tab_to_self

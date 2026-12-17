@@ -63,6 +63,7 @@ using syncer::RemoteDeviceInfo;
 using testing::ElementsAre;
 using testing::Field;
 using testing::HasSubstr;
+using testing::IsEmpty;
 using testing::UnorderedElementsAre;
 
 class SendTabToSelfSubMenuModelTest : public ChromeRenderViewHostTestHarness {
@@ -161,6 +162,62 @@ TEST_F(SendTabToSelfSubMenuModelTest, ExecuteCommandSendsToDevice) {
   EXPECT_EQ(sent_entry->GetTargetDeviceSyncCacheGuid(), "guid0");
   EXPECT_EQ(sent_entry->GetURL(), kExampleUrl);
   EXPECT_EQ(sent_entry->GetTitle(), base::UTF16ToUTF8(kExampleTitle));
+}
+
+// Tests that `ExecuteCommand` maps a non-first device command ID to the
+// corresponding target device.
+TEST_F(SendTabToSelfSubMenuModelTest, ExecuteCommandSendsToNonFirstDevice) {
+  base::Time now = base::Time::Now();
+  model()->SetTargetDeviceInfoSortedList(
+      {RemoteDeviceInfo("Device 0", "guid0", FormFactor::kDesktop,
+                        OsType::kLinux, now,
+                        /*has_high_precision_timestamp=*/false),
+       RemoteDeviceInfo("Device 1", "guid1", FormFactor::kPhone,
+                        OsType::kAndroid, now,
+                        /*has_high_precision_timestamp=*/false)});
+
+  const GURL kExampleUrl("https://example.com");
+  NavigateAndCommit(kExampleUrl);
+
+  std::unique_ptr<SendTabToSelfSubMenuModel> submenu =
+      SendTabToSelfSubMenuModel::MaybeCreateForTab(
+          web_contents(), ShareEntryPoint::kContentMenu);
+  ASSERT_TRUE(submenu);
+
+  base::test::TestFuture<const SendTabToSelfEntry*> future;
+  model()->SetSendEntryCallback(future.GetRepeatingCallback());
+
+  submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + 1, 0);
+
+  const SendTabToSelfEntry* sent_entry = future.Get();
+  ASSERT_TRUE(sent_entry);
+  EXPECT_EQ(sent_entry->GetTargetDeviceSyncCacheGuid(), "guid1");
+  EXPECT_EQ(sent_entry->GetURL(), kExampleUrl);
+}
+
+// Tests that `ExecuteCommand` ignores unknown or absent command IDs on an open
+// tab.
+TEST_F(SendTabToSelfSubMenuModelTest,
+       ExecuteCommandIgnoresUnknownOrAbsentCommandIds) {
+  base::Time now = base::Time::Now();
+  model()->SetTargetDeviceInfoSortedList({RemoteDeviceInfo(
+      "Device 0", "guid0", FormFactor::kDesktop, OsType::kLinux, now,
+      /*has_high_precision_timestamp=*/false)});
+  NavigateAndCommit(GURL("https://example.com"));
+
+  std::unique_ptr<SendTabToSelfSubMenuModel> submenu =
+      SendTabToSelfSubMenuModel::MaybeCreateForTab(
+          web_contents(), ShareEntryPoint::kContentMenu);
+  ASSERT_TRUE(submenu);
+  base::HistogramTester histogram_tester;
+
+  submenu->ExecuteCommand(IDC_COPY, 0);
+  submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_DEVICE1 + 1, 0);
+  submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN, 0);
+
+  histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.InvokedEntryPoint",
+                                    0);
+  EXPECT_THAT(model()->GetAllGuids(), IsEmpty());
 }
 
 // Tests that `ExecuteCommand` uses the target URL and target title passed to
@@ -649,10 +706,32 @@ TEST_F(SendTabToSelfSubMenuModelSigninPromosTest,
   EXPECT_EQ(share_menu->GetLabelAt(1),
             l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE));
 }
+
+// Tests that `ExecuteCommand` does not crash or record metrics when called for
+// the sign-in promo command on a promo menu after `WebContents` is destroyed.
+TEST_F(SendTabToSelfSubMenuModelSigninPromosTest,
+       ExecuteCommandSignInWithDestroyedWebContentsDoesNotCrash) {
+  sync_service()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+  auto web_contents2 =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  std::unique_ptr<SendTabToSelfSubMenuModel> submenu =
+      SendTabToSelfSubMenuModel::MaybeCreateForTab(
+          web_contents2.get(), ShareEntryPoint::kContentMenu);
+  ASSERT_TRUE(submenu);
+  // Destroy web contents before executing command.
+  web_contents2.reset();
+  base::HistogramTester histogram_tester;
+
+  submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN, 0);
+
+  histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.InvokedEntryPoint",
+                                    0);
+}
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // Tests that `ExecuteCommand` does not crash when called for the "Manage
-// Devices" or sign-in promo command with a destroyed `WebContents`.
+// Devices" command with a destroyed `WebContents`.
 TEST_F(SendTabToSelfSubMenuModelTest,
        ExecuteCommandManageDevicesWithDestroyedWebContentsDoesNotCrash) {
   auto web_contents2 =
@@ -666,7 +745,6 @@ TEST_F(SendTabToSelfSubMenuModelTest,
 
   submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_MANAGE_DEVICES,
                           0);
-  submenu->ExecuteCommand(IDC_CONTENT_CONTEXT_SEND_TAB_TO_SELF_SIGN_IN, 0);
 }
 
 class TestBrowserElements : public BrowserElements {

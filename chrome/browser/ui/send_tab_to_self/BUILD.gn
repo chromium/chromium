@@ -28,6 +28,7 @@ source_set("send_tab_to_self") {
     "//components/tabs:public",
     "//components/user_education/common",
     "//content/public/browser",
+    "//ui/base/mojom",
     "//ui/base/unowned_user_data",
     "//ui/menus",
   ]
@@ -192,6 +193,7 @@ source_set("unit_tests") {
     "//ui/base",
     "//ui/base/interaction",
     "//ui/base/interaction:test_support",
+    "//ui/base/mojom",
     "//ui/base/unowned_user_data",
     "//ui/color:color_headers",
     "//ui/gfx",

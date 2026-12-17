@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_controller.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,17 +12,25 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/send_tab_to_self/send_tab_to_self_page_handler.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
+#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_util.h"
+#include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
@@ -35,6 +44,7 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/vector_icon_types.h"
@@ -50,6 +60,50 @@ namespace send_tab_to_self {
 namespace {
 
 using Item = SendTabToSelfSubMenuController::Item;
+using ui::mojom::WindowOpenDisposition;
+
+// Returns `target_url` if valid; otherwise falls back to the last committed URL
+// of `web_contents`.
+GURL ResolveTargetUrl(const GURL& target_url,
+                      content::WebContents* web_contents) {
+  CHECK(web_contents);
+  return target_url.is_valid() ? target_url
+                               : web_contents->GetLastCommittedURL();
+}
+
+// Returns `target_title` if non-empty; otherwise falls back to the active page
+// title of `web_contents`.
+// TODO(crbug.com/530097533): Investigate improved title handling when the user
+// interacts with the right-click flow on a hyperlink (e.g., avoiding parent
+// page title fallback when link anchor text is empty).
+std::string ResolveTargetTitle(const std::string& target_title,
+                               content::WebContents* web_contents) {
+  CHECK(web_contents);
+  return !target_title.empty() ? target_title
+                               : base::UTF16ToUTF8(web_contents->GetTitle());
+}
+
+std::vector<base::WeakPtr<content::WebContents>> GetWeakWebContentsList(
+    base::span<content::WebContents* const> web_contents_list) {
+  std::vector<base::WeakPtr<content::WebContents>> list;
+  list.reserve(web_contents_list.size());
+  for (content::WebContents* web_contents : web_contents_list) {
+    if (web_contents) {
+      list.push_back(web_contents->GetWeakPtr());
+    }
+  }
+  return list;
+}
+
+// The device management page never replaces the page being shared.
+WindowOpenDisposition GetManageDevicesDisposition(
+    WindowOpenDisposition disposition) {
+  if (disposition == WindowOpenDisposition::kCurrentTab ||
+      disposition == WindowOpenDisposition::kUnknown) {
+    return WindowOpenDisposition::kNewForegroundTab;
+  }
+  return disposition;
+}
 
 // Returns the target devices to list in the submenu, capped at `kMaxDevices`.
 std::vector<syncer::RemoteDeviceInfo> GetDevicesForDisplay(
@@ -217,22 +271,43 @@ std::unique_ptr<SendTabToSelfSubMenuController>
 SendTabToSelfSubMenuController::MaybeCreateForTab(
     content::WebContents* web_contents,
     ShareEntryPoint entry_point,
-    const GURL& target_url) {
-  if (!web_contents) {
+    const GURL& target_url,
+    const std::string& target_title) {
+  return MaybeCreate(web_contents, base::span_from_ref(web_contents),
+                     entry_point, target_url, target_title);
+}
+
+// static
+std::unique_ptr<SendTabToSelfSubMenuController>
+SendTabToSelfSubMenuController::MaybeCreateForMultipleTabs(
+    content::WebContents* primary_web_contents,
+    base::span<content::WebContents* const> web_contents_list,
+    ShareEntryPoint entry_point) {
+  return MaybeCreate(primary_web_contents, web_contents_list, entry_point,
+                     GURL(), std::string());
+}
+
+// static
+std::unique_ptr<SendTabToSelfSubMenuController>
+SendTabToSelfSubMenuController::MaybeCreate(
+    content::WebContents* primary_web_contents,
+    base::span<content::WebContents* const> web_contents_list,
+    ShareEntryPoint entry_point,
+    const GURL& target_url,
+    const std::string& target_title) {
+  if (!primary_web_contents) {
     return nullptr;
   }
 
-  // An invalid `target_url` falls back to the tab's committed URL.
   std::optional<EntryPointDisplayReason> reason = GetEntryPointDisplayReason(
-      web_contents,
-      target_url.is_valid() ? std::make_optional(target_url) : std::nullopt);
+      primary_web_contents, ResolveTargetUrl(target_url, primary_web_contents));
   if (!reason.has_value() || !ShouldShowSubmenu(entry_point, *reason)) {
     return nullptr;
   }
 
   std::vector<syncer::RemoteDeviceInfo> devices;
   if (*reason == EntryPointDisplayReason::kOfferFeature) {
-    devices = GetDevicesForDisplay(web_contents);
+    devices = GetDevicesForDisplay(primary_web_contents);
     // The only target device may have expired since the display reason was
     // computed.
     if (devices.empty()) {
@@ -241,17 +316,125 @@ SendTabToSelfSubMenuController::MaybeCreateForTab(
   }
 
   return base::WrapUnique(new SendTabToSelfSubMenuController(
-      *reason, std::move(devices), entry_point));
+      primary_web_contents, web_contents_list, *reason, std::move(devices),
+      entry_point, target_url, target_title));
 }
 
 SendTabToSelfSubMenuController::SendTabToSelfSubMenuController(
+    content::WebContents* primary_web_contents,
+    base::span<content::WebContents* const> web_contents_list,
     EntryPointDisplayReason display_reason,
     std::vector<syncer::RemoteDeviceInfo> devices,
-    ShareEntryPoint entry_point)
-    : display_reason_(display_reason),
+    ShareEntryPoint entry_point,
+    const GURL& target_url,
+    const std::string& target_title)
+    : primary_web_contents_(primary_web_contents->GetWeakPtr()),
+      web_contents_list_(GetWeakWebContentsList(web_contents_list)),
+      display_reason_(display_reason),
       devices_(std::move(devices)),
-      items_(BuildItems(display_reason_, devices_, entry_point)) {}
+      entry_point_(entry_point),
+      target_url_(target_url),
+      target_title_(target_title),
+      items_(BuildItems(display_reason_, devices_, entry_point_)) {}
 
 SendTabToSelfSubMenuController::~SendTabToSelfSubMenuController() = default;
+
+void SendTabToSelfSubMenuController::ExecuteItem(
+    size_t index,
+    WindowOpenDisposition disposition) {
+  CHECK_LT(index, items_.size());
+  if (!primary_web_contents_) {
+    return;
+  }
+
+  switch (items_[index].type) {
+    case Item::Type::kHeader:
+    case Item::Type::kSeparator:
+      return;
+    case Item::Type::kSignIn:
+      ShowBubble(primary_web_contents_.get(), entry_point_);
+      return;
+    case Item::Type::kDevice:
+      // Device items come first, in `devices_` order.
+      CHECK_LT(index, devices_.size());
+      SendToDevice(devices_[index]);
+      return;
+    case Item::Type::kManageDevices: {
+      Profile* profile = Profile::FromBrowserContext(
+          primary_web_contents_->GetBrowserContext());
+      WindowOpenDisposition manage_disposition =
+          GetManageDevicesDisposition(disposition);
+      if (open_manage_devices_page_callback_) {
+        open_manage_devices_page_callback_.Run(profile, manage_disposition);
+      } else {
+        OpenManageDevicesPage(profile, manage_disposition);
+      }
+      return;
+    }
+  }
+  NOTREACHED();
+}
+
+void SendTabToSelfSubMenuController::OnSubmenuWillShow() {
+  if (!primary_web_contents_ ||
+      display_reason_ != EntryPointDisplayReason::kOfferFeature) {
+    return;
+  }
+  Profile* profile =
+      Profile::FromBrowserContext(primary_web_contents_->GetBrowserContext());
+  SendTabToSelfSyncService* service =
+      SendTabToSelfSyncServiceFactory::GetForProfile(profile);
+  if (!service) {
+    return;
+  }
+
+  size_t device_count =
+      service->GetSendTabToSelfModel()->GetTargetDeviceInfoSortedList().size();
+  RecordTargetDeviceCount(entry_point_, EntryPointDisplayReason::kOfferFeature,
+                          device_count);
+}
+
+void SendTabToSelfSubMenuController::SetOpenManageDevicesPageCallbackForTesting(
+    OpenManageDevicesPageCallback callback) {
+  CHECK(callback);
+  open_manage_devices_page_callback_ = std::move(callback);
+}
+
+void SendTabToSelfSubMenuController::SendToDevice(
+    const syncer::RemoteDeviceInfo& device) {
+  UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
+      primary_web_contents_->GetBrowserContext(),
+      kSendTabToSelfEnhancedDesktopUIv2);
+
+  RecordEntryPointInvoked(entry_point_);
+
+  bool sent_any = false;
+  for (const base::WeakPtr<content::WebContents>& web_contents :
+       web_contents_list_) {
+    if (!web_contents) {
+      continue;
+    }
+    SendTabToSelfPageHandler* handler =
+        SendTabToSelfPageHandler::GetOrCreateForWebContents(web_contents.get());
+
+    auto callback =
+        (web_contents.get() == primary_web_contents_.get())
+            ? base::BindOnce(&OnSendTabToDeviceComplete, primary_web_contents_,
+                             device.device_name, device.form_factor)
+            : base::DoNothing();
+
+    handler->SendTabToDevice(
+        device.cache_guid, ResolveTargetUrl(target_url_, web_contents.get()),
+        ResolveTargetTitle(target_title_, web_contents.get()),
+        std::move(callback), entry_point_);
+    sent_any = true;
+  }
+
+  // Hyperlink context menus share an arbitrary target URL rather than the
+  // current tab's URL.
+  if (sent_any && entry_point_ != ShareEntryPoint::kLinkMenu) {
+    NotifySendTabToSelfSent(primary_web_contents_.get());
+  }
+}
 
 }  // namespace send_tab_to_self

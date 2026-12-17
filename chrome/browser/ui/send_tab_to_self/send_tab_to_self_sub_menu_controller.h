@@ -10,10 +10,16 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "url/gurl.h"
+
+class Profile;
 
 namespace content {
 class WebContents;
@@ -29,10 +35,13 @@ namespace send_tab_to_self {
 inline constexpr size_t kMaxDevices = 5;
 
 // Decides whether a Send Tab to Self submenu is offered for a tab, snapshots
-// the target devices it lists and describes its items, so that every desktop
-// menu showing the submenu applies the same rules.
+// the target devices it lists, describes its items and runs their actions, so
+// that every desktop menu showing the submenu applies the same rules.
 class SendTabToSelfSubMenuController {
  public:
+  using OpenManageDevicesPageCallback =
+      base::RepeatingCallback<void(Profile*, ui::mojom::WindowOpenDisposition)>;
+
   // A row of the submenu.
   struct Item {
     enum class Type {
@@ -62,14 +71,29 @@ class SendTabToSelfSubMenuController {
     ui::ImageModel icon;
   };
 
-  // Returns nullptr if the submenu should not be shown for `web_contents` at
-  // `entry_point`. `web_contents` may be null, in which case nullptr is
-  // returned, and is not retained by the returned controller. A valid
-  // `target_url` (e.g. a link) is checked instead of the tab's committed URL.
+  // Single-tab flow. Returns nullptr if the submenu should not be shown for
+  // `web_contents` at `entry_point`. `web_contents` may be null, in which case
+  // nullptr is returned, and the returned controller only keeps a weak pointer
+  // to it. A valid `target_url` (e.g. a link) is checked and sent instead of
+  // the tab's committed URL, and a non-empty `target_title` (e.g. the link
+  // text) is sent instead of the tab's title.
   static std::unique_ptr<SendTabToSelfSubMenuController> MaybeCreateForTab(
       content::WebContents* web_contents,
       ShareEntryPoint entry_point,
-      const GURL& target_url = GURL());
+      const GURL& target_url = GURL(),
+      const std::string& target_title = std::string());
+
+  // Multi-tab flow (e.g. the tab strip context menu for several selected tabs).
+  // Eligibility is checked for `primary_web_contents`, and every tab in
+  // `web_contents_list` is sent with its own URL and title. Returns nullptr if
+  // the submenu should not be shown or `primary_web_contents` is null. Null
+  // entries in `web_contents_list` are skipped, and the returned controller
+  // only keeps weak pointers to the tabs.
+  static std::unique_ptr<SendTabToSelfSubMenuController>
+  MaybeCreateForMultipleTabs(
+      content::WebContents* primary_web_contents,
+      base::span<content::WebContents* const> web_contents_list,
+      ShareEntryPoint entry_point);
 
   SendTabToSelfSubMenuController(const SendTabToSelfSubMenuController&) =
       delete;
@@ -77,25 +101,50 @@ class SendTabToSelfSubMenuController {
       const SendTabToSelfSubMenuController&) = delete;
   ~SendTabToSelfSubMenuController();
 
-  EntryPointDisplayReason display_reason() const { return display_reason_; }
-
-  // Target devices, capped at `kMaxDevices`. Non-empty if and only if
-  // `display_reason()` is `EntryPointDisplayReason::kOfferFeature`.
-  const std::vector<syncer::RemoteDeviceInfo>& devices() const {
-    return devices_;
-  }
-
-  // Device items come first, in `devices()` order.
+  // Device items come first, in target device order.
   const std::vector<Item>& items() const { return items_; }
 
- private:
-  SendTabToSelfSubMenuController(EntryPointDisplayReason display_reason,
-                                 std::vector<syncer::RemoteDeviceInfo> devices,
-                                 ShareEntryPoint entry_point);
+  // Runs the action of `items()[index]`. `index` must be less than
+  // `items().size()`. `disposition` only applies to `kManageDevices`, where
+  // `kCurrentTab` and `kUnknown` open a new foreground tab. Does nothing for
+  // non-interactive items or once the primary tab is closed.
+  void ExecuteItem(size_t index, ui::mojom::WindowOpenDisposition disposition);
 
+  // Records the target device count when a device list is shown.
+  void OnSubmenuWillShow();
+
+  void SetOpenManageDevicesPageCallbackForTesting(
+      OpenManageDevicesPageCallback callback);
+
+ private:
+  static std::unique_ptr<SendTabToSelfSubMenuController> MaybeCreate(
+      content::WebContents* primary_web_contents,
+      base::span<content::WebContents* const> web_contents_list,
+      ShareEntryPoint entry_point,
+      const GURL& target_url,
+      const std::string& target_title);
+
+  SendTabToSelfSubMenuController(
+      content::WebContents* primary_web_contents,
+      base::span<content::WebContents* const> web_contents_list,
+      EntryPointDisplayReason display_reason,
+      std::vector<syncer::RemoteDeviceInfo> devices,
+      ShareEntryPoint entry_point,
+      const GURL& target_url,
+      const std::string& target_title);
+
+  // Sends every tab of `web_contents_list_` that is still open to `device`.
+  void SendToDevice(const syncer::RemoteDeviceInfo& device);
+
+  const base::WeakPtr<content::WebContents> primary_web_contents_;
+  const std::vector<base::WeakPtr<content::WebContents>> web_contents_list_;
   const EntryPointDisplayReason display_reason_;
   const std::vector<syncer::RemoteDeviceInfo> devices_;
+  const ShareEntryPoint entry_point_;
+  const GURL target_url_;
+  const std::string target_title_;
   const std::vector<Item> items_;
+  OpenManageDevicesPageCallback open_manage_devices_page_callback_;
 };
 
 }  // namespace send_tab_to_self
