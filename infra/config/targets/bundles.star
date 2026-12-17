@@ -4190,15 +4190,6 @@ targets.bundle(
 )
 
 targets.bundle(
-    name = "gpu_fyi_and_optional_non_linux_gtests",
-    targets = [
-        # gpu_unittests is killing the Swarmed Linux GPU bots similarly to
-        # how content_unittests was: http://crbug.com/763498 .
-        "gpu_unittests",
-    ],
-)
-
-targets.bundle(
     name = "gpu_fyi_and_optional_win_specific_gtests",
     targets = [
         # WebNN DirectML backend unit tests, which currently only run on
@@ -4241,15 +4232,11 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_android_arm_release_gtests",
     targets = [
-        "gpu_fyi_and_optional_non_linux_gtests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
         "gl_tests_validating",
         "gl_unittests",
+        "gpu_unittests",
     ],
 )
 
@@ -4275,30 +4262,22 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_android_gtests",
     targets = [
-        "gpu_fyi_and_optional_non_linux_gtests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
         "gl_tests_validating",
         "gl_unittests",
+        "gpu_unittests",
     ],
 )
 
 targets.bundle(
     name = "gpu_fyi_android_release_gtests",
     targets = [
-        "gpu_fyi_and_optional_non_linux_gtests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
         "gl_tests_validating",
         "gl_unittests",
+        "gpu_unittests",
     ],
 )
 
@@ -4427,8 +4406,12 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_mac_release_gtests",
     targets = [
-        "gpu_fyi_and_optional_non_linux_gtests",
         "gpu_fyi_mac_specific_gtests",
+
+        # Migrated individual tests below.
+        # TODO(crbug.com/541312843): Remove this comment once all tests are
+        # directly included.
+        "gpu_unittests",
     ],
 )
 
@@ -4510,8 +4493,12 @@ targets.bundle(
     targets = [
         "gpu_default_and_optional_win_media_foundation_specific_gtests",
         "gpu_default_and_optional_win_specific_gtests",
-        "gpu_fyi_and_optional_non_linux_gtests",
         "gpu_fyi_and_optional_win_specific_gtests",
+
+        # Migrated individual tests below.
+        # TODO(crbug.com/541312843): Remove this comment once all tests are
+        # directly included.
+        "gpu_unittests",
     ],
 )
 
