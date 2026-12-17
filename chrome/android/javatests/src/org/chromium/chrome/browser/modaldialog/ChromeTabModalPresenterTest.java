@@ -22,7 +22,6 @@ import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtil
 import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.checkPendingSize;
 import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.createDialog;
 
-import android.os.Build.VERSION_CODES;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -40,11 +39,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.DisplayedCondition;
+import org.chromium.base.test.transit.RootSpec;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -63,6 +63,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.SoftKeyboardFacility;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
@@ -157,9 +158,6 @@ public class ChromeTabModalPresenterTest {
     @SmallTest
     @Feature({"ModalDialog"})
     @EnableFeatures({ChromeFeatureList.ANDROID_VERTICAL_TABS})
-    @DisableIf.Build(
-            sdk_equals = VERSION_CODES.VANILLA_ICE_CREAM,
-            message = "https://crbug.com/597779227")
     public void testShow_UrlBarFocused() throws Exception {
         // Show a tab modal dialog. The dialog should be shown on top of the toolbar.
         PropertyModel dialog1 = createDialog(mActivity, mManager, "1", null);
@@ -186,6 +184,8 @@ public class ChromeTabModalPresenterTest {
         int callCount = mTestObserver.onUrlFocusChangedCallback.getCallCount();
         mOmnibox.requestFocus();
         mTestObserver.onUrlFocusChangedCallback.waitForCallback(callCount);
+        SoftKeyboardFacility softKeyboard =
+                mPage.noopTo().enterFacility(new SoftKeyboardFacility());
         CriteriaHelper.pollUiThread(
                 () -> {
                     View suggestionsContainer =
@@ -202,6 +202,7 @@ public class ChromeTabModalPresenterTest {
 
         // When URL bar is not focused, the dialog should be shown on top of the toolbar again.
         callCount = mTestObserver.onUrlFocusChangedCallback.getCallCount();
+        boolean softKeyboardShown = softKeyboard.softKeyboardElement.value();
         mOmnibox.clearFocus();
         mTestObserver.onUrlFocusChangedCallback.waitForCallback(callCount);
         CriteriaHelper.pollUiThread(
@@ -211,7 +212,23 @@ public class ChromeTabModalPresenterTest {
                             Matchers.greaterThan(parent.indexOfChild(controlContainer)));
                 });
 
-        // Dismiss the dialog by clicking OK.
+        // Dismiss the dialog by clicking OK. mOmnibox.clearFocus() already waits for client
+        // WindowInsets to report the IME hidden; exit SoftKeyboardFacility and, when the keyboard
+        // was shown, wait for the OK button to settle past Android 15's delayed InputDispatcher
+        // InputMethod window teardown before clicking.
+        if (softKeyboardShown) {
+            var buttonSpec = dialog1Facility.positiveButtonElement.getViewSpec();
+            mPage.noopTo()
+                    .waitForAnd(
+                            new DisplayedCondition<>(
+                                    buttonSpec.getViewMatcher(),
+                                    buttonSpec.getViewClass(),
+                                    () -> RootSpec.activityRoot(mActivity),
+                                    DisplayedCondition.newOptions().withSettleTimeMs(1000).build()))
+                    .exitFacility(softKeyboard);
+        } else {
+            mPage.noopTo().exitFacility(softKeyboard);
+        }
         dialog1Facility.positiveButtonElement.clickTo().exitFacility();
     }
 
