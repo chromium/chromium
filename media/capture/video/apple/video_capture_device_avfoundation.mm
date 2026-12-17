@@ -106,9 +106,6 @@ constexpr size_t kPixelBufferPoolSize = 10;
 
 namespace media {
 
-// Uses the most recent advice from Apple for configuring and starting.
-BASE_FEATURE(kConfigureCaptureBeforeStart, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Allow disabling optimizations (https://crbug.com/1143477,
 // https://crbug.com/959962) because of flickering (https://crbug.com/1515598).
 BASE_FEATURE(kOverrideCameraIOSurfaceColorSpace,
@@ -578,24 +575,16 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
              name:AVCaptureSessionRuntimeErrorNotification
            object:_captureSession];
 
-  if (base::FeatureList::IsEnabled(media::kConfigureCaptureBeforeStart)) {
-    if (_bestCaptureFormat) {
-      [_captureSession beginConfiguration];
-      if ([_captureDevice lockForConfiguration:nil]) {
-        [_captureDevice setActiveFormat:_bestCaptureFormat];
-        [_captureDevice unlockForConfiguration];
-      }
-      [_captureSession commitConfiguration];
-    }
-
-    [_captureSession startRunning];
-  } else {
-    [_captureSession startRunning];
-    if (_bestCaptureFormat && [_captureDevice lockForConfiguration:nil]) {
+  if (_bestCaptureFormat) {
+    [_captureSession beginConfiguration];
+    if ([_captureDevice lockForConfiguration:nil]) {
       [_captureDevice setActiveFormat:_bestCaptureFormat];
       [_captureDevice unlockForConfiguration];
     }
+    [_captureSession commitConfiguration];
   }
+
+  [_captureSession startRunning];
 
   {
     base::AutoLock lock(_lock);
