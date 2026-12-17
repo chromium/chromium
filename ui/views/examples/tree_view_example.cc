@@ -4,8 +4,10 @@
 
 #include "ui/views/examples/tree_view_example.h"
 
+#include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
@@ -14,9 +16,11 @@
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/tree/tree_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/flex_layout.h"
-#include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
@@ -69,54 +73,39 @@ void TreeViewExample::CreateExampleView(View* container) {
                  GetStringUTF16(IDS_TREE_VIEW_SHEEP2_LABEL)),
              1);
 
-  auto tree_view = std::make_unique<TreeView>();
-  tree_view->set_context_menu_controller(this);
-  tree_view->SetRootShown(false);
-  tree_view->SetModel(&model_);
-  tree_view->SetController(this);
-  auto add = std::make_unique<LabelButton>(
-      base::BindRepeating(&TreeViewExample::AddNewNode, base::Unretained(this)),
-      GetStringUTF16(IDS_TREE_VIEW_ADD_BUTTON_LABEL));
-  add->SetRequestFocusOnPress(true);
-  auto remove = std::make_unique<LabelButton>(
-      base::BindRepeating(&TreeViewExample::RemoveSelectedNode,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TREE_VIEW_REMOVE_BUTTON_LABEL));
-  remove->SetRequestFocusOnPress(true);
-  auto change_title = std::make_unique<LabelButton>(
-      base::BindRepeating(&TreeViewExample::SetSelectedNodeTitle,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TREE_VIEW_CHANGE_TITLE_LABEL));
-  change_title->SetRequestFocusOnPress(true);
+  // SetController() comes after SetModel(), so that the controller isn't
+  // notified of the initial selection, before the buttons exist.
+  std::unique_ptr<ScrollView> scroll_view =
+      TreeView::CreateScrollViewWithTree(Builder<TreeView>()
+                                             .CopyAddressTo(&tree_view_)
+                                             .SetRootShown(false)
+                                             .SetModel(&model_)
+                                             .SetController(this)
+                                             .Build());
+  tree_view_->set_context_menu_controller(this);
 
-  container->SetLayoutManager(std::make_unique<views::FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kVertical);
+  auto button = [this](int message_id, void (TreeViewExample::*method)(),
+                       raw_ptr<LabelButton>* address) {
+    return Builder<LabelButton>()
+        .CopyAddressTo(address)
+        .SetText(GetStringUTF16(message_id))
+        .SetCallback(base::BindRepeating(method, base::Unretained(this)))
+        .SetRequestFocusOnPress(true);
+  };
 
-  auto full_flex = FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                     MaximumFlexSizeRule::kUnbounded)
-                       .WithWeight(4);
-
-  tree_view_ = tree_view.get();
-  container
-      ->AddChildView(TreeView::CreateScrollViewWithTree(std::move(tree_view)))
-      ->SetProperty(views::kFlexBehaviorKey, full_flex);
-
-  // Add control buttons horizontally.
-  auto* button_panel = container->AddChildView(std::make_unique<View>());
-  button_panel->SetProperty(views::kFlexBehaviorKey,
-                            FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                              MaximumFlexSizeRule::kUnbounded)
-                                .WithWeight(1));
-  button_panel->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kHorizontal);
-
-  add_ = button_panel->AddChildView(std::move(add));
-  remove_ = button_panel->AddChildView(std::move(remove));
-  change_title_ = button_panel->AddChildView(std::move(change_title));
-
-  for (View* view : button_panel->children()) {
-    view->SetProperty(views::kFlexBehaviorKey, full_flex);
-  }
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChildren(
+          Builder<ScrollView>(std::move(scroll_view))
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification()),
+          // Control buttons, laid out horizontally.
+          Builder<BoxLayoutView>().AddChildren(
+              button(IDS_TREE_VIEW_ADD_BUTTON_LABEL,
+                     &TreeViewExample::AddNewNode, &add_),
+              button(IDS_TREE_VIEW_REMOVE_BUTTON_LABEL,
+                     &TreeViewExample::RemoveSelectedNode, &remove_),
+              button(IDS_TREE_VIEW_CHANGE_TITLE_LABEL,
+                     &TreeViewExample::SetSelectedNodeTitle, &change_title_))))
+      .BuildChildren();
 }
 
 void TreeViewExample::AddNewNode() {

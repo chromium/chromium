@@ -8,15 +8,19 @@
 #include <utility>
 
 #include "base/format_macros.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/flex_layout.h"
-#include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
@@ -32,40 +36,38 @@ TabbedPaneExample::~TabbedPaneExample() {
 }
 
 void TabbedPaneExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<views::FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kVertical);
+  auto button = [](int message_id, base::RepeatingClosure callback) {
+    return Builder<LabelButton>()
+        .SetText(GetStringUTF16(message_id))
+        .SetCallback(std::move(callback));
+  };
 
-  // Add control buttons horizontally.
-  auto* const button_panel = container->AddChildView(std::make_unique<View>());
-  button_panel->SetLayoutManager(std::make_unique<views::FlexLayout>());
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TabbedPaneExample::SwapLayout,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TABBED_PANE_SWAP_LAYOUT_LABEL)));
-  toggle_highlighted_ =
-      button_panel->AddChildView(std::make_unique<LabelButton>(
-          base::BindRepeating(&TabbedPaneExample::ToggleHighlighted,
-                              base::Unretained(this)),
-          GetStringUTF16(IDS_TABBED_PANE_TOGGLE_HIGHLIGHTED_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TabbedPaneExample::AddTab, base::Unretained(this),
-                          GetStringUTF16(IDS_TABBED_PANE_ADDED_LABEL)),
-      GetStringUTF16(IDS_TABBED_PANE_ADD_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TabbedPaneExample::AddAt, base::Unretained(this)),
-      GetStringUTF16(IDS_TABBED_PANE_ADD_1_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TabbedPaneExample::SelectAt, base::Unretained(this)),
-      GetStringUTF16(IDS_TABBED_PANE_SELECT_1_LABEL)));
+  View* root = nullptr;
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().CopyAddressTo(&root).AddChild(
+          // Control buttons, laid out horizontally. The tabbed pane is added
+          // above them by CreateTabbedPane().
+          Builder<BoxLayoutView>().AddChildren(
+              button(IDS_TABBED_PANE_SWAP_LAYOUT_LABEL,
+                     base::BindRepeating(&TabbedPaneExample::SwapLayout,
+                                         base::Unretained(this))),
+              button(IDS_TABBED_PANE_TOGGLE_HIGHLIGHTED_LABEL,
+                     base::BindRepeating(&TabbedPaneExample::ToggleHighlighted,
+                                         base::Unretained(this)))
+                  .CopyAddressTo(&toggle_highlighted_),
+              button(IDS_TABBED_PANE_ADD_LABEL,
+                     base::BindRepeating(
+                         &TabbedPaneExample::AddTab, base::Unretained(this),
+                         GetStringUTF16(IDS_TABBED_PANE_ADDED_LABEL))),
+              button(IDS_TABBED_PANE_ADD_1_LABEL,
+                     base::BindRepeating(&TabbedPaneExample::AddAt,
+                                         base::Unretained(this))),
+              button(IDS_TABBED_PANE_SELECT_1_LABEL,
+                     base::BindRepeating(&TabbedPaneExample::SelectAt,
+                                         base::Unretained(this))))))
+      .BuildChildren();
 
-  const auto full_flex = FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                           MaximumFlexSizeRule::kUnbounded)
-                             .WithWeight(1);
-  for (View* view : button_panel->children()) {
-    view->SetProperty(views::kFlexBehaviorKey, full_flex);
-  }
-
-  CreateTabbedPane(container, TabbedPane::Orientation::kHorizontal,
+  CreateTabbedPane(root, TabbedPane::Orientation::kHorizontal,
                    TabbedPane::TabStripStyle::kBorder);
 }
 
@@ -87,10 +89,7 @@ void TabbedPaneExample::CreateTabbedPane(View* container,
   tabbed_pane_->SetListener(this);
   toggle_highlighted_->SetEnabled(orientation ==
                                   TabbedPane::Orientation::kVertical);
-  const auto full_flex = FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                           MaximumFlexSizeRule::kUnbounded)
-                             .WithWeight(1);
-  tabbed_pane_->SetProperty(views::kFlexBehaviorKey, full_flex);
+  tabbed_pane_->SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification());
   AddTab(GetStringUTF16(IDS_TABBED_PANE_TAB_1_LABEL));
   AddTab(GetStringUTF16(IDS_TABBED_PANE_TAB_2_LABEL));
   AddTab(GetStringUTF16(IDS_TABBED_PANE_TAB_3_LABEL));
