@@ -21,6 +21,7 @@ struct wl_resource;
 namespace wl {
 
 class MockXdgSurface;
+class TestXxPip;
 
 extern const struct xdg_surface_interface kMockXdgSurfaceImpl;
 extern const struct xdg_toplevel_interface kMockXdgToplevelImpl;
@@ -110,6 +111,9 @@ class MockXdgSurface : public ServerObject {
   void set_xdg_popup(TestXdgPopup* xdg_popup) { xdg_popup_ = xdg_popup; }
   TestXdgPopup* xdg_popup() const { return xdg_popup_; }
 
+  void set_xx_pip(TestXxPip* xx_pip) { xx_pip_ = xx_pip; }
+  TestXxPip* xx_pip() const { return xx_pip_; }
+
   base::WeakPtr<MockXdgSurface> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
@@ -119,6 +123,8 @@ class MockXdgSurface : public ServerObject {
   std::unique_ptr<MockXdgTopLevel> xdg_toplevel_;
   // Or popup role.
   raw_ptr<TestXdgPopup> xdg_popup_ = nullptr;
+  // Or xx_pip_v1 role.
+  raw_ptr<TestXxPip> xx_pip_ = nullptr;
 
   // MockSurface that is the ground for this xdg_surface.
   raw_ptr<wl_resource> surface_ = nullptr;

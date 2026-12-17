@@ -41,6 +41,7 @@
 #include "ui/ozone/platform/wayland/test/test_wp_linux_drm_syncobj.h"
 #include "ui/ozone/platform/wayland/test/test_wp_pointer_gestures.h"
 #include "ui/ozone/platform/wayland/test/test_xdg_session_manager.h"
+#include "ui/ozone/platform/wayland/test/test_xx_pip_shell.h"
 #include "ui/ozone/platform/wayland/test/test_xx_session_manager.h"
 #include "ui/ozone/platform/wayland/test/test_zwp_pointer_constraints.h"
 #include "ui/ozone/platform/wayland/test/test_zwp_relative_pointer_manager.h"
@@ -85,6 +86,8 @@ struct ServerConfig {
   bool supports_session_management = false;
   // Whether to advertise the xdg_session_manager_v1 global.
   bool supports_xdg_session_management = false;
+  // Whether to advertise the xx_pip_shell_v1 global.
+  bool supports_xx_pip = false;
   // Whether to advertise the zxdg_output_manager_v1 global.
   bool supports_xdg_output = false;
   // Whether to advertise the zwp_tablet_manager_v2 and
@@ -285,6 +288,7 @@ class TestWaylandServerThread : public base::Thread,
   TestOrgKdeKwinAppmenuManager org_kde_kwin_appmenu_manager_;
   TestXdgSessionManager xdg_session_manager_;
   TestXxSessionManager xx_session_manager_;
+  TestXxPipShell xx_pip_shell_;
   TestZwpTabletManager zwp_tablet_manager_;
   TestWpCursorShapeManager wp_cursor_shape_manager_;
   TestZxdgDecorationManagerV1 zxdg_decoration_manager_v1_;

@@ -188,6 +188,9 @@ bool TestWaylandServerThread::Start() {
       !xdg_session_manager_.Initialize(display_.get())) {
     return false;
   }
+  if (config_.supports_xx_pip && !xx_pip_shell_.Initialize(display_.get())) {
+    return false;
+  }
   if (config_.supports_xdg_output &&
       !zxdg_output_manager_.Initialize(display_.get())) {
     return false;

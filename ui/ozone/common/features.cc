@@ -63,6 +63,10 @@ BASE_FEATURE(kWaylandCedillaCompose, base::FEATURE_ENABLED_BY_DEFAULT);
 // tables) instead of the static CharacterComposer sequence table.
 BASE_FEATURE(kWaylandXkbCompose, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for binding the experimental xx_pip_shell_v1 global, which maps
+// picture-in-picture windows to xx_pip_v1 surfaces on Wayland.
+BASE_FEATURE(kWaylandXxPip, base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool IsWaylandOverlayDelegationEnabled() {
   return base::FeatureList::IsEnabled(kWaylandOverlayDelegation);
 }

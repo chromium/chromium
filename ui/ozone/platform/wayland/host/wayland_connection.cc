@@ -68,6 +68,7 @@
 #include "ui/ozone/platform/wayland/host/wayland_zwp_relative_pointer_manager.h"
 #include "ui/ozone/platform/wayland/host/xdg_activation.h"
 #include "ui/ozone/platform/wayland/host/xdg_foreign_wrapper.h"
+#include "ui/ozone/platform/wayland/host/xdg_pip.h"
 #include "ui/ozone/platform/wayland/host/xdg_session_manager.h"
 #include "ui/ozone/platform/wayland/host/zwp_idle_inhibit_manager.h"
 #include "ui/ozone/platform/wayland/host/zwp_primary_selection_device_manager.h"
@@ -203,6 +204,8 @@ bool WaylandConnection::Initialize(bool use_threaded_polling) {
                               &XdgForeignWrapper::Instantiate);
   RegisterGlobalObjectFactory(XdgForeignWrapper::kInterfaceNameV2,
                               &XdgForeignWrapper::Instantiate);
+  RegisterGlobalObjectFactory(XdgPipShell::kInterfaceName,
+                              &XdgPipShell::Instantiate);
   RegisterGlobalObjectFactory(XdgSessionManager::kInterfaceName,
                               &XdgSessionManager::Instantiate);
   RegisterGlobalObjectFactory(XdgSessionManager::kInterfaceNameXx,

@@ -67,6 +67,7 @@ class WaylandZwpPointerGestures;
 class WaylandZwpRelativePointerManager;
 class XdgActivation;
 class XdgForeignWrapper;
+class XdgPipShell;
 class XdgSessionManager;
 class ZwpIdleInhibitManager;
 class ZwpPrimarySelectionDeviceManager;
@@ -259,6 +260,8 @@ class WaylandConnection {
 
   XdgSessionManager* session_manager() { return session_manager_.get(); }
 
+  xx_pip_shell_v1* pip_shell() const { return pip_shell_.get(); }
+
   // Returns whether protocols that support setting window geometry are
   // available.
   bool SupportsSetWindowGeometry() const;
@@ -347,6 +350,7 @@ class WaylandConnection {
   friend class WaylandWpColorManager;
   friend class XdgActivation;
   friend class XdgForeignWrapper;
+  friend class XdgPipShell;
   friend class XdgSessionManager;
   friend class ZwpIdleInhibitManager;
   friend class ZwpPrimarySelectionDeviceManager;
@@ -499,6 +503,7 @@ class WaylandConnection {
 
   std::unique_ptr<XdgSessionManager> session_manager_;
   wl::Object<xdg_wm_dialog_v1> xdg_wm_dialog_v1_;
+  wl::Object<xx_pip_shell_v1> pip_shell_;
 
   // Describes the clock domain that wp_presentation timestamps are in.
   uint32_t presentation_clk_id_ = CLOCK_MONOTONIC;

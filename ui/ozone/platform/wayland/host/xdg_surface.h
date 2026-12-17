@@ -38,6 +38,7 @@ class XdgSurface {
   void SetWindowGeometry(const gfx::Rect& bounds);
 
  private:
+  friend class XdgPip;
   friend class XdgPopup;
   friend class XdgToplevel;
 

@@ -20,6 +20,7 @@ BASE_DECLARE_FEATURE(kWaylandUnscaledTouchpadScrolling);
 BASE_DECLARE_FEATURE(kWaylandXkbCompose);
 extern const base::FeatureParam<double> kWaylandUnscaledTouchpadScrollingNewFactor;
 BASE_DECLARE_FEATURE(kWaylandCedillaCompose);
+BASE_DECLARE_FEATURE(kWaylandXxPip);
 
 bool IsWaylandOverlayDelegationEnabled();
 bool IsWaylandFractionalScaleV1Enabled();
