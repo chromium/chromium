@@ -32,6 +32,7 @@
 #include "av1/common/convolve.h"
 #include "av1/common/enums.h"
 #include "av1/common/filter.h"
+#include "av1/common/mv.h"
 #include "av1/common/quant_common.h"
 #include "av1/common/restoration.h"
 
@@ -39,11 +40,15 @@ struct macroblockd;
 
 /* Encoder forward decls */
 struct cfl_ctx;
+struct lv_map_coeff_cost;
 struct macroblock;
+struct RD_STATS;
+struct VP16x16;
 struct txfm_param;
 struct OptimizeTxb2dParams;
 struct aom_variance_vtable;
 struct search_site_config;
+struct FULLPEL_MOTION_SEARCH_PARAMS;
 struct yv12_buffer_config;
 #if CONFIG_PYRAMID_ME
 struct PmeMvCost;
@@ -145,7 +150,8 @@ void av1_calc_centroids_dim1_avx2(const int16_t *data, int16_t *centroids, const
 RTCD_EXTERN void (*av1_calc_centroids_dim1)(const int16_t *data, int16_t *centroids, const uint8_t *indices, int n, int k);
 
 void av1_calc_centroids_dim2_c(const int16_t *data, int16_t *centroids, const uint8_t *indices, int n, int k);
-#define av1_calc_centroids_dim2 av1_calc_centroids_dim2_c
+void av1_calc_centroids_dim2_avx2(const int16_t *data, int16_t *centroids, const uint8_t *indices, int n, int k);
+RTCD_EXTERN void (*av1_calc_centroids_dim2)(const int16_t *data, int16_t *centroids, const uint8_t *indices, int n, int k);
 
 void av1_calc_indices_dim1_c(const int16_t *data, const int16_t *centroids, uint8_t *indices, int64_t *total_dist, int n, int k);
 void av1_calc_indices_dim1_sse2(const int16_t *data, const int16_t *centroids, uint8_t *indices, int64_t *total_dist, int n, int k);
@@ -177,9 +183,9 @@ RTCD_EXTERN void (*av1_convolve_2d_sr)(const uint8_t *src, int src_stride, uint8
 void av1_convolve_2d_sr_intrabc_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 #define av1_convolve_2d_sr_intrabc av1_convolve_2d_sr_intrabc_c
 
-void av1_convolve_horiz_rs_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const int16_t *x_filters, int x0_qn, int x_step_qn);
-void av1_convolve_horiz_rs_sse4_1(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const int16_t *x_filters, int x0_qn, int x_step_qn);
-RTCD_EXTERN void (*av1_convolve_horiz_rs)(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const int16_t *x_filters, int x0_qn, int x_step_qn);
+void av1_convolve_horiz_rs_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpKernel *x_filters, int x0_qn, int x_step_qn);
+void av1_convolve_horiz_rs_sse4_1(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpKernel *x_filters, int x0_qn, int x_step_qn);
+RTCD_EXTERN void (*av1_convolve_horiz_rs)(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpKernel *x_filters, int x0_qn, int x_step_qn);
 
 void av1_convolve_x_sr_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const int subpel_x_qn, ConvolveParams *conv_params);
 void av1_convolve_x_sr_sse2(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const int subpel_x_qn, ConvolveParams *conv_params);
@@ -201,6 +207,9 @@ int av1_cost_coeffs_txb_2d_c(const tran_low_t *const qcoeff, const int16_t *cons
 int av1_cost_coeffs_txb_2d_avx2(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 RTCD_EXTERN int (*av1_cost_coeffs_txb_2d)(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 
+int av1_cost_coeffs_txb_coeffs_c(const tran_low_t *const qcoeff, const TX_SIZE tx_size, const TX_TYPE tx_type, const int dc_sign_ctx, const struct lv_map_coeff_cost *const coeff_costs, const int eob, int cost);
+#define av1_cost_coeffs_txb_coeffs av1_cost_coeffs_txb_coeffs_c
+
 void av1_cost_tokens_from_cdf_2_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 void av1_cost_tokens_from_cdf_2_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 RTCD_EXTERN void (*av1_cost_tokens_from_cdf_2_batch)(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
@@ -216,6 +225,10 @@ RTCD_EXTERN void (*av1_cost_tokens_from_cdf_batch)(int *costs, int costs_stride,
 void av1_cost_tokens_from_cdf_inv_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
 void av1_cost_tokens_from_cdf_inv_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
 RTCD_EXTERN void (*av1_cost_tokens_from_cdf_inv_batch)(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, const int *inv_map, int nsyms, int n);
+
+int av1_diamond_search_sad_c(FULLPEL_MV start_mv, unsigned int start_mv_sad, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int tot_steps, int *num00, FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+int av1_diamond_search_sad_avx2(FULLPEL_MV start_mv, unsigned int start_mv_sad, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int tot_steps, int *num00, FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+RTCD_EXTERN int (*av1_diamond_search_sad)(FULLPEL_MV start_mv, unsigned int start_mv_sad, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int tot_steps, int *num00, FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
 
 void av1_dist_wtd_convolve_2d_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
 void av1_dist_wtd_convolve_2d_ssse3(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_x, const InterpFilterParams *filter_params_y, const int subpel_x_qn, const int subpel_y_qn, ConvolveParams *conv_params);
@@ -464,6 +477,15 @@ void av1_nn_predict_sse3(const float *input_nodes, const NN_CONFIG *const nn_con
 void av1_nn_predict_avx2(const float *input_nodes, const NN_CONFIG *const nn_config, int reduce_prec, float *const output);
 RTCD_EXTERN void (*av1_nn_predict)(const float *input_nodes, const NN_CONFIG *const nn_config, int reduce_prec, float *const output);
 
+void av1_nonrd_block_yrd_idtx_lbd_c(struct macroblock *x, const uint8_t *const pred_buf, int pred_stride, struct RD_STATS *this_rdc, int *skippable, BLOCK_SIZE bsize, TX_SIZE tx_size);
+#define av1_nonrd_block_yrd_idtx_lbd av1_nonrd_block_yrd_idtx_lbd_c
+
+void av1_nonrd_block_yrd_lbd_16x16_c(struct macroblock *x, struct RD_STATS *this_rdc, int *skippable, BLOCK_SIZE bsize);
+#define av1_nonrd_block_yrd_lbd_16x16 av1_nonrd_block_yrd_lbd_16x16_c
+
+void av1_nonrd_block_yrd_lbd_8x8_c(struct macroblock *x, struct RD_STATS *this_rdc, int *skippable, BLOCK_SIZE bsize);
+#define av1_nonrd_block_yrd_lbd_8x8 av1_nonrd_block_yrd_lbd_8x8_c
+
 int av1_optimize_txb_2d_c(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
 int av1_optimize_txb_2d_avx2(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
 RTCD_EXTERN int (*av1_optimize_txb_2d)(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
@@ -535,6 +557,12 @@ void av1_upsample_intra_edge_c(uint8_t *p, int sz);
 void av1_upsample_intra_edge_from_c(uint8_t *dst, const uint8_t *src, uint8_t corner, int sz);
 void av1_upsample_intra_edge_from_sse2(uint8_t *dst, const uint8_t *src, uint8_t corner, int sz);
 #define av1_upsample_intra_edge_from av1_upsample_intra_edge_from_sse2
+
+void av1_vbp_fill_variance_16x16_4x4avg_c(const uint8_t *src_buf, int src_stride, struct VP16x16 *vst);
+#define av1_vbp_fill_variance_16x16_4x4avg av1_vbp_fill_variance_16x16_4x4avg_c
+
+int av1_vbp_fill_variance_16x16_none_4x4avg_c(const uint8_t *src_buf, int src_stride, struct VP16x16 *vst);
+#define av1_vbp_fill_variance_16x16_none_4x4avg av1_vbp_fill_variance_16x16_none_4x4avg_c
 
 void av1_wedge_compute_delta_squares_c(int16_t *d, const int16_t *a, const int16_t *b, int N);
 void av1_wedge_compute_delta_squares_sse2(int16_t *d, const int16_t *a, const int16_t *b, int N);
@@ -641,6 +669,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_build_compound_diffwtd_mask_d16 = av1_build_compound_diffwtd_mask_d16_avx2;
     av1_calc_centroids_dim1 = av1_calc_centroids_dim1_sse2;
     if (flags & HAS_AVX2) av1_calc_centroids_dim1 = av1_calc_centroids_dim1_avx2;
+    av1_calc_centroids_dim2 = av1_calc_centroids_dim2_c;
+    if (flags & HAS_AVX2) av1_calc_centroids_dim2 = av1_calc_centroids_dim2_avx2;
     av1_calc_indices_dim1 = av1_calc_indices_dim1_sse2;
     if (flags & HAS_AVX2) av1_calc_indices_dim1 = av1_calc_indices_dim1_avx2;
     av1_calc_indices_dim2 = av1_calc_indices_dim2_sse2;
@@ -669,6 +699,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_batch = av1_cost_tokens_from_cdf_batch_avx2;
     av1_cost_tokens_from_cdf_inv_batch = av1_cost_tokens_from_cdf_inv_batch_c;
     if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_inv_batch = av1_cost_tokens_from_cdf_inv_batch_avx2;
+    av1_diamond_search_sad = av1_diamond_search_sad_c;
+    if (flags & HAS_AVX2) av1_diamond_search_sad = av1_diamond_search_sad_avx2;
     av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_c;
     if (flags & HAS_SSSE3) av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_ssse3;
     if (flags & HAS_AVX2) av1_dist_wtd_convolve_2d = av1_dist_wtd_convolve_2d_avx2;

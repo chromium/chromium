@@ -48,6 +48,7 @@ RTCD_EXTERN void (*aom_avg_8x8_quad)(const uint8_t *s, int p, int x16_idx, int y
 
 void aom_blend_a64_hmask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 void aom_blend_a64_hmask_sse4_1(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
+void aom_blend_a64_hmask_avx2(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 RTCD_EXTERN void (*aom_blend_a64_hmask)(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 
 void aom_blend_a64_mask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subw, int subh);
@@ -57,6 +58,7 @@ RTCD_EXTERN void (*aom_blend_a64_mask)(uint8_t *dst, uint32_t dst_stride, const 
 
 void aom_blend_a64_vmask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 void aom_blend_a64_vmask_sse4_1(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
+void aom_blend_a64_vmask_avx2(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 RTCD_EXTERN void (*aom_blend_a64_vmask)(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, int w, int h);
 
 int64_t aom_calc_variance_stat_c(const uint8_t *src, int stride, int bw, int bh);
@@ -662,6 +664,10 @@ unsigned int aom_masked_sad8x8_ssse3(const uint8_t *src, int src_stride, const u
 unsigned int aom_masked_sad8x8_avx2(const uint8_t *src, int src_stride, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask);
 RTCD_EXTERN unsigned int (*aom_masked_sad8x8)(const uint8_t *src, int src_stride, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask);
 
+int aom_masked_sad_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+int aom_masked_sad_x4d_thresh_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+RTCD_EXTERN int (*aom_masked_sad_x4d_thresh)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+
 unsigned int aom_masked_sub_pixel_variance128x128_c(const uint8_t *src, int src_stride, int xoffset, int yoffset, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int aom_masked_sub_pixel_variance128x128_ssse3(const uint8_t *src, int src_stride, int xoffset, int yoffset, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 RTCD_EXTERN unsigned int (*aom_masked_sub_pixel_variance128x128)(const uint8_t *src, int src_stride, int xoffset, int yoffset, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
@@ -1099,6 +1105,10 @@ void aom_sad8x8x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * con
 void aom_sad8x8x4d_sse2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 #define aom_sad8x8x4d aom_sad8x8x4d_sse2
 
+int aom_sad_avg_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+int aom_sad_avg_x4d_thresh_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+RTCD_EXTERN int (*aom_sad_avg_x4d_thresh)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+
 unsigned int aom_sad_skip_128x128_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 unsigned int aom_sad_skip_128x128_sse2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 unsigned int aom_sad_skip_128x128_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
@@ -1204,6 +1214,10 @@ unsigned int aom_sad_skip_8x16_sse2(const uint8_t *src_ptr, int src_stride, cons
 void aom_sad_skip_8x16x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 void aom_sad_skip_8x16x4d_sse2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 #define aom_sad_skip_8x16x4d aom_sad_skip_8x16x4d_sse2
+
+int aom_sad_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+int aom_sad_x4d_thresh_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+RTCD_EXTERN int (*aom_sad_x4d_thresh)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
 
 int aom_satd_c(const tran_low_t *coeff, int length);
 int aom_satd_sse2(const tran_low_t *coeff, int length);
@@ -1686,10 +1700,19 @@ unsigned int aom_variance8x8_c(const uint8_t *src_ptr, int source_stride, const 
 unsigned int aom_variance8x8_sse2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 #define aom_variance8x8 aom_variance8x8_sse2
 
+bool aom_vector_sad_below_c(const int16_t *ref, const int16_t *src, int bwl, int num, int max_sad);
+bool aom_vector_sad_below_sse2(const int16_t *ref, const int16_t *src, int bwl, int num, int max_sad);
+#define aom_vector_sad_below aom_vector_sad_below_sse2
+
 int aom_vector_var_c(const int16_t *ref, const int16_t *src, int bwl);
 int aom_vector_var_sse4_1(const int16_t *ref, const int16_t *src, int bwl);
 int aom_vector_var_avx2(const int16_t *ref, const int16_t *src, int bwl);
 RTCD_EXTERN int (*aom_vector_var)(const int16_t *ref, const int16_t *src, int bwl);
+
+void aom_vector_xcorr_x16_c(const int16_t *ref, const int16_t *src, int bwl, int32_t *xcorr);
+void aom_vector_xcorr_x16_sse2(const int16_t *ref, const int16_t *src, int bwl, int32_t *xcorr);
+void aom_vector_xcorr_x16_avx2(const int16_t *ref, const int16_t *src, int bwl, int32_t *xcorr);
+RTCD_EXTERN void (*aom_vector_xcorr_x16)(const int16_t *ref, const int16_t *src, int bwl, int32_t *xcorr);
 
 void aom_dsp_rtcd(void);
 
@@ -1705,11 +1728,13 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) aom_avg_8x8_quad = aom_avg_8x8_quad_avx2;
     aom_blend_a64_hmask = aom_blend_a64_hmask_c;
     if (flags & HAS_SSE4_1) aom_blend_a64_hmask = aom_blend_a64_hmask_sse4_1;
+    if (flags & HAS_AVX2) aom_blend_a64_hmask = aom_blend_a64_hmask_avx2;
     aom_blend_a64_mask = aom_blend_a64_mask_c;
     if (flags & HAS_SSE4_1) aom_blend_a64_mask = aom_blend_a64_mask_sse4_1;
     if (flags & HAS_AVX2) aom_blend_a64_mask = aom_blend_a64_mask_avx2;
     aom_blend_a64_vmask = aom_blend_a64_vmask_c;
     if (flags & HAS_SSE4_1) aom_blend_a64_vmask = aom_blend_a64_vmask_sse4_1;
+    if (flags & HAS_AVX2) aom_blend_a64_vmask = aom_blend_a64_vmask_avx2;
     aom_calc_variance_stat = aom_calc_variance_stat_c;
     if (flags & HAS_AVX2) aom_calc_variance_stat = aom_calc_variance_stat_avx2;
     aom_comp_avg_pred = aom_comp_avg_pred_c;
@@ -1856,6 +1881,8 @@ static void setup_rtcd_internal(void)
     aom_masked_sad8x8 = aom_masked_sad8x8_c;
     if (flags & HAS_SSSE3) aom_masked_sad8x8 = aom_masked_sad8x8_ssse3;
     if (flags & HAS_AVX2) aom_masked_sad8x8 = aom_masked_sad8x8_avx2;
+    aom_masked_sad_x4d_thresh = aom_masked_sad_x4d_thresh_c;
+    if (flags & HAS_AVX2) aom_masked_sad_x4d_thresh = aom_masked_sad_x4d_thresh_avx2;
     aom_masked_sub_pixel_variance128x128 = aom_masked_sub_pixel_variance128x128_c;
     if (flags & HAS_SSSE3) aom_masked_sub_pixel_variance128x128 = aom_masked_sub_pixel_variance128x128_ssse3;
     aom_masked_sub_pixel_variance128x64 = aom_masked_sub_pixel_variance128x64_c;
@@ -2013,6 +2040,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) aom_sad64x64x3d = aom_sad64x64x3d_avx2;
     aom_sad64x64x4d = aom_sad64x64x4d_sse2;
     if (flags & HAS_AVX2) aom_sad64x64x4d = aom_sad64x64x4d_avx2;
+    aom_sad_avg_x4d_thresh = aom_sad_avg_x4d_thresh_c;
+    if (flags & HAS_AVX2) aom_sad_avg_x4d_thresh = aom_sad_avg_x4d_thresh_avx2;
     aom_sad_skip_128x128 = aom_sad_skip_128x128_sse2;
     if (flags & HAS_AVX2) aom_sad_skip_128x128 = aom_sad_skip_128x128_avx2;
     aom_sad_skip_128x128x4d = aom_sad_skip_128x128x4d_sse2;
@@ -2049,6 +2078,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) aom_sad_skip_64x64 = aom_sad_skip_64x64_avx2;
     aom_sad_skip_64x64x4d = aom_sad_skip_64x64x4d_sse2;
     if (flags & HAS_AVX2) aom_sad_skip_64x64x4d = aom_sad_skip_64x64x4d_avx2;
+    aom_sad_x4d_thresh = aom_sad_x4d_thresh_c;
+    if (flags & HAS_AVX2) aom_sad_x4d_thresh = aom_sad_x4d_thresh_avx2;
     aom_satd = aom_satd_sse2;
     if (flags & HAS_AVX2) aom_satd = aom_satd_avx2;
     aom_satd_lp = aom_satd_lp_sse2;
@@ -2262,6 +2293,8 @@ static void setup_rtcd_internal(void)
     aom_vector_var = aom_vector_var_c;
     if (flags & HAS_SSE4_1) aom_vector_var = aom_vector_var_sse4_1;
     if (flags & HAS_AVX2) aom_vector_var = aom_vector_var_avx2;
+    aom_vector_xcorr_x16 = aom_vector_xcorr_x16_sse2;
+    if (flags & HAS_AVX2) aom_vector_xcorr_x16 = aom_vector_xcorr_x16_avx2;
 }
 #endif
 

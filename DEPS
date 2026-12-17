@@ -2602,7 +2602,7 @@ deps = {
     Var('chromium_git') + '/external/libaddressinput.git' + '@' + '81eb9628382b07d371d8ea0b11badf7de3857fd5',
 
   'src/third_party/libaom/source/libaom':
-    Var('aomedia_git') + '/aom.git' + '@' +  '41abf48792038b73247d2534afb10d1f72d31132',
+    Var('aomedia_git') + '/aom.git' + '@' +  '97f01dc470d4a5b2821168cad22e2f3274fa5b4c',
 
   'src/third_party/crabbyavif/src':
     Var('chromium_git') + '/external/github.com/webmproject/CrabbyAvif.git' + '@' + Var('crabbyavif_revision'),

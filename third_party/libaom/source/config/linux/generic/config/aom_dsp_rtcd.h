@@ -459,6 +459,9 @@ unsigned int aom_masked_sad8x4_c(const uint8_t *src, int src_stride, const uint8
 unsigned int aom_masked_sad8x8_c(const uint8_t *src, int src_stride, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask);
 #define aom_masked_sad8x8 aom_masked_sad8x8_c
 
+int aom_masked_sad_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+#define aom_masked_sad_x4d_thresh aom_masked_sad_x4d_thresh_c
+
 unsigned int aom_masked_sub_pixel_variance128x128_c(const uint8_t *src, int src_stride, int xoffset, int yoffset, const uint8_t *ref, int ref_stride, const uint8_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 #define aom_masked_sub_pixel_variance128x128 aom_masked_sub_pixel_variance128x128_c
 
@@ -759,6 +762,9 @@ void aom_sad8x8x3d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * con
 void aom_sad8x8x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 #define aom_sad8x8x4d aom_sad8x8x4d_c
 
+int aom_sad_avg_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, const uint8_t *second_pred, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+#define aom_sad_avg_x4d_thresh aom_sad_avg_x4d_thresh_c
+
 unsigned int aom_sad_skip_128x128_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 #define aom_sad_skip_128x128 aom_sad_skip_128x128_c
 
@@ -824,6 +830,9 @@ unsigned int aom_sad_skip_8x16_c(const uint8_t *src_ptr, int src_stride, const u
 
 void aom_sad_skip_8x16x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
 #define aom_sad_skip_8x16x4d aom_sad_skip_8x16x4d_c
+
+int aom_sad_x4d_thresh_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, int width, int height, unsigned int thresh, uint32_t sad_array[4]);
+#define aom_sad_x4d_thresh aom_sad_x4d_thresh_c
 
 int aom_satd_c(const tran_low_t *coeff, int length);
 #define aom_satd aom_satd_c
@@ -1155,8 +1164,14 @@ unsigned int aom_variance8x4_c(const uint8_t *src_ptr, int source_stride, const 
 unsigned int aom_variance8x8_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 #define aom_variance8x8 aom_variance8x8_c
 
+bool aom_vector_sad_below_c(const int16_t *ref, const int16_t *src, int bwl, int num, int max_sad);
+#define aom_vector_sad_below aom_vector_sad_below_c
+
 int aom_vector_var_c(const int16_t *ref, const int16_t *src, int bwl);
 #define aom_vector_var aom_vector_var_c
+
+void aom_vector_xcorr_x16_c(const int16_t *ref, const int16_t *src, int bwl, int32_t *xcorr);
+#define aom_vector_xcorr_x16 aom_vector_xcorr_x16_c
 
 void aom_dsp_rtcd(void);
 
