@@ -184,7 +184,7 @@ search-animated-glow:not([animation-state='expanding'])::part(
 #shadow-container {
   position: absolute;
   inset: 0;
-  box-shadow: 0 4px 20px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--omnibox-everywhere-card-shadow);
   border-radius: inherit;
   pointer-events: none;
   z-index: 0;

@@ -6271,6 +6271,32 @@ suite('OmniboxEverywhereAppTest', () => {
             null, freModal.shadowRoot?.querySelector('.dropdown-trigger'));
         assertEquals(2, testProxy.handler.getCallCount('recordFreImpression'));
       });
+
+  test(
+      'shares softened card shadow token across omnibox and composebox',
+      async () => {
+        const cardShadow =
+            getComputedStyle(app)
+                .getPropertyValue('--omnibox-everywhere-card-shadow')
+                .trim();
+        assertNotEquals('', cardShadow);
+
+        const omniboxEl =
+            app.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+        const omniboxShadow =
+            getComputedStyle(omniboxEl.$.inputWrapper, '::before').boxShadow;
+        assertNotEquals('none', omniboxShadow);
+
+        await app.openComposebox();
+        await microtasksFinished();
+        const composeboxEl =
+            app.shadowRoot.querySelector('omnibox-everywhere-composebox')!;
+        const shadowContainer =
+            composeboxEl.shadowRoot.querySelector<HTMLElement>(
+                '#shadow-container')!;
+        assertEquals(
+            omniboxShadow, getComputedStyle(shadowContainer).boxShadow);
+      });
 });
 
 suite('OmniboxEverywhereProfileIconTest', () => {
