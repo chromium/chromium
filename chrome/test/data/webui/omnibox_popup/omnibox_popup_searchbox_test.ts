@@ -3932,6 +3932,156 @@ suite('OmniboxPopupSearchboxTest', function() {
        OmniboxEscapeAction.kBlur, handler.getArgs('logEscapeAction')[0]);
  });
 
+ test('EscapeStagedUnwinding_ClearsSelectionA11yLabel', async () => {
+   const permanentDisplayText = 'example.com';
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     sequenceNumber: 20,
+     text: 'hello',
+     selection: {start: 5, end: 5},
+     userInputInProgress: true,
+     fullUrl: 'https://example.com/',
+     isFocused: true,
+     permanentDisplayText: permanentDisplayText,
+   }));
+   await microtasksFinished();
+
+   searchbox.activeQueryId = 0;
+   searchbox.lastQueriedInput = 'hello';
+   searchbox.onAutocompleteResultChanged(createAutocompleteResult({
+     queryId: 0,
+     input: 'hello',
+     matches: [
+       createSearchMatch({
+         allowedToBeDefaultMatch: true,
+         fillIntoEdit: 'hello',
+         a11yLabel: 'hello search, 1 of 2',
+       }),
+       createSearchMatch({
+         fillIntoEdit: 'hello world',
+         destinationUrl: 'https://example.com/hello',
+         a11yLabel: 'hello world search suggestion, 2 of 2',
+       }),
+     ],
+   }));
+   await microtasksFinished();
+
+   const inputEl = searchbox.getInputElement();
+   const inputElement = inputEl.inputElement;
+   const listbox = inputEl.$.selectionListbox;
+
+   // ArrowDown selects match 1 and points aria-activedescendant at an
+   // offscreen option labeled with it.
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'ArrowDown',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertEquals('hello world', inputElement.value);
+   assertTrue(!!inputElement.ariaActiveDescendantElement);
+   assertEquals(
+       listbox, inputElement.ariaActiveDescendantElement.parentElement);
+   assertFalse(listbox.hidden);
+
+   // ESC #1 (Stage 1: kRevertTemporaryText) reverts to match 0 and keeps the
+   // active descendant on an option labeled with it.
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'Escape',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertEquals('hello', inputElement.value);
+   const option = inputElement.ariaActiveDescendantElement;
+   assertTrue(!!option);
+   assertEquals(listbox, option.parentElement);
+   assertEquals('hello search, 1 of 2', option.textContent);
+   assertFalse(listbox.hidden);
+
+   // ESC #2 (Stage 2: kClosePopup) closes the dropdown without returning focus
+   // to the combobox yet (so screen readers don't announce the combobox on
+   // collapse, matching Views).
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'Escape',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertFalse(searchbox.dropdownIsVisible);
+   assertEquals(option, inputElement.ariaActiveDescendantElement);
+   assertFalse(listbox.hidden);
+
+   // ESC #3 (Stage 3: kClearUserInput) clears the active descendant so screen
+   // readers return to the input and narrate the restored and selected URL.
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'Escape',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertEquals(permanentDisplayText, inputElement.value);
+   assertEquals(0, inputElement.selectionStart);
+   assertEquals(permanentDisplayText.length, inputElement.selectionEnd);
+   assertEquals(null, inputElement.ariaActiveDescendantElement);
+   assertTrue(listbox.hidden);
+ });
+
+ test('EscapeStagedUnwinding_WithoutArrowDownRestoresUrl', async () => {
+   const permanentDisplayText = 'example.com';
+   callbackRouter.setInputState(createDefaultOmniboxInputState({
+     sequenceNumber: 21,
+     text: 'hello',
+     selection: {start: 5, end: 5},
+     userInputInProgress: true,
+     fullUrl: 'https://example.com/',
+     isFocused: true,
+     permanentDisplayText: permanentDisplayText,
+   }));
+   await microtasksFinished();
+
+   searchbox.activeQueryId = 0;
+   searchbox.lastQueriedInput = 'hello';
+   searchbox.onAutocompleteResultChanged(createAutocompleteResult({
+     queryId: 0,
+     input: 'hello',
+     matches: [
+       createSearchMatch({
+         allowedToBeDefaultMatch: true,
+         fillIntoEdit: 'hello',
+         a11yLabel: 'hello search, 1 of 2',
+       }),
+     ],
+   }));
+   await microtasksFinished();
+
+   const inputEl = searchbox.getInputElement();
+   const inputElement = inputEl.inputElement;
+   const listbox = inputEl.$.selectionListbox;
+
+   // Without ArrowDown, no active descendant is set.
+   assertEquals(null, inputElement.ariaActiveDescendantElement);
+   assertTrue(listbox.hidden);
+
+   // ESC #1 (Stage 2: kClosePopup) closes the dropdown.
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'Escape',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertFalse(searchbox.dropdownIsVisible);
+   assertEquals(null, inputElement.ariaActiveDescendantElement);
+   assertTrue(listbox.hidden);
+
+   // ESC #2 (Stage 3: kClearUserInput) restores and selects the page URL while
+   // keeping focus on the input.
+   await searchbox.handleKeyNavigation(new KeyboardEvent('keydown', {
+     key: 'Escape',
+     cancelable: true,
+   }));
+   await microtasksFinished();
+   assertEquals(permanentDisplayText, inputElement.value);
+   assertEquals(0, inputElement.selectionStart);
+   assertEquals(permanentDisplayText.length, inputElement.selectionEnd);
+   assertEquals(null, inputElement.ariaActiveDescendantElement);
+   assertTrue(listbox.hidden);
+ });
+
  test('EscapeStagedUnwinding_ElidedUrlSelectionRevertedOnClose', async () => {
    // Clicking the omnibox selects the elided URL (`showFullUrl: false`,
    // `userInputInProgress: false`) and opens the zero-prefix suggestions

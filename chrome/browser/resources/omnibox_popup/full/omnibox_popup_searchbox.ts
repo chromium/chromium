@@ -3028,6 +3028,9 @@ export class OmniboxPopupSearchboxElement extends
       const restoredText = this.permanentDisplayText_;
       this.fullUrlShown_ = false;
       this.keywordModeManager.exit();
+      // Return accessibility focus from any offscreen selection label back to
+      // the input so screen readers narrate the restored URL.
+      inputEl.setSelectionA11yLabel('');
       inputEl.setInput({
         text: restoredText,
         inline: '',
