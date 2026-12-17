@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/performance_entry_names.h"
 #include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
@@ -1352,6 +1353,46 @@ TEST_F(LayoutShiftTrackerTest, AnimatingTransformCreatesLayoutShiftRoot) {
                                         AtomicString("top: 2px"));
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FLOAT_EQ(0, GetLayoutShiftTracker().Score());
+}
+
+TEST_F(LayoutShiftTrackerTest, IgnoreShiftsWhileContextPaused) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #j { position: relative; width: 300px; height: 100px; background: blue; }
+    </style>
+    <div id='j'></div>
+  )HTML");
+
+  WindowPerformance& perf =
+      *DOMWindowPerformance::performance(*GetFrame().DomWindow());
+  {
+    ScopedPagePauser pauser(GetFrame().DomWindow()->GetIsolate());
+    GetElementById("j")->setAttribute(html_names::kStyleAttr,
+                                      AtomicString("top: 60px"));
+    UpdateAllLifecyclePhasesForTest();
+    // Shifts while the context is paused should be ignored.
+    EXPECT_EQ(0.0, GetLayoutShiftTracker().Score());
+    EXPECT_EQ(
+        0u, perf.getBufferedEntriesByType(performance_entry_names::kLayoutShift)
+                .size());
+  }
+
+  // Resuming the context should not emit a delayed shift for the geometry
+  // change that occurred while paused.
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(0.0, GetLayoutShiftTracker().Score());
+  EXPECT_EQ(0u,
+            perf.getBufferedEntriesByType(performance_entry_names::kLayoutShift)
+                .size());
+
+  // Subsequent shifts after resuming should be tracked.
+  GetElementById("j")->setAttribute(html_names::kStyleAttr,
+                                    AtomicString("top: 120px"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_GT(GetLayoutShiftTracker().Score(), 0.0);
+  EXPECT_EQ(1u,
+            perf.getBufferedEntriesByType(performance_entry_names::kLayoutShift)
+                .size());
 }
 
 }  // namespace blink

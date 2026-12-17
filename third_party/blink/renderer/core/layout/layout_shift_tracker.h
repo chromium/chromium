@@ -188,7 +188,7 @@ class CORE_EXPORT LayoutShiftTracker final
   void SendLayoutShiftRectsToHud(const Vector<gfx::Rect>& rects);
 
   void UpdateInputTimestamps(base::TimeTicks timestamp);
-  bool HasRecentInput();
+  bool HasRecentInput() const;
 
   // Creates the list of attributions for a layout shift entry, sorted by
   // per-source impact area in descending order (largest impact first).
@@ -255,8 +255,8 @@ class CORE_EXPORT LayoutShiftTracker final
   base::TimeTicks most_recent_input_timestamp_;
   bool most_recent_input_timestamp_initialized_;
 
-  // Timestamp used to run an imaginary timer for tracking period since last
-  // input processed. It resets 500ms after the most recent input is processed.
+  // Timestamp when the most recent input that triggers layout shift exclusion
+  // was processed, used to compute the 500ms exclusion window without a timer.
   base::TimeTicks most_recent_input_processing_timestamp_;
 
   struct Attribution {

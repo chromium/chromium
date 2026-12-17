@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/geometry_mapper.h"
 #include "third_party/blink/renderer/platform/graphics/paint/property_tree_state.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -539,6 +540,12 @@ void LayoutShiftTracker::NotifyPrePaintFinishedInternal() {
     return;
   if (region_.IsEmpty())
     return;
+  // Ignore layout shifts while the context is paused (e.g., modal dialogs,
+  // window.print(), or DevTools pause nested run loops).
+  if (LocalDOMWindow* window = frame_view_->GetFrame().DomWindow();
+      window && window->IsContextPaused()) {
+    return;
+  }
 
   gfx::Rect viewport =
       frame_view_->GetScrollableArea()->VisibleContentRect(kExcludeScrollbars);
@@ -764,28 +771,23 @@ void LayoutShiftTracker::NotifyInput(const WebInputEvent& event) {
 }
 
 void LayoutShiftTracker::UpdateInputTimestamps(base::TimeTicks timestamp) {
-  most_recent_input_timestamp_initialized_ = true;
-  most_recent_input_timestamp_ =
-      std::max(timestamp, most_recent_input_timestamp_);
+  if (!most_recent_input_timestamp_initialized_ ||
+      timestamp > most_recent_input_timestamp_) {
+    most_recent_input_timestamp_ = timestamp;
+    most_recent_input_timestamp_initialized_ = true;
+  }
   most_recent_input_processing_timestamp_ = base::TimeTicks::Now();
 }
 
-bool LayoutShiftTracker::HasRecentInput() {
+bool LayoutShiftTracker::HasRecentInput() const {
   if (!RuntimeEnabledFeatures::TimestampBasedCLSTrackingEnabled()) {
     return timer_.IsActive();
   }
   if (most_recent_input_processing_timestamp_.is_null()) {
     return false;
   }
-  base::TimeDelta time_since_last_input =
-      blink::Thread::Current()->CurrentTaskStartTime() -
-      most_recent_input_processing_timestamp_;
-
-  bool has_recent_input = time_since_last_input <= kTimerDelay;
-  if (!has_recent_input) {
-    most_recent_input_processing_timestamp_ = base::TimeTicks();
-  }
-  return has_recent_input;
+  return (blink::Thread::Current()->CurrentTaskStartTime() -
+          most_recent_input_processing_timestamp_) <= kTimerDelay;
 }
 
 void LayoutShiftTracker::NotifyScroll(mojom::blink::ScrollType scroll_type,
