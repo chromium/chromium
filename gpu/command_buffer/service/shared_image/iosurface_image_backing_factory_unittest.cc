@@ -267,6 +267,50 @@ TEST_F(IOSurfaceImageBackingFactoryTest, CreateGpuMemoryBuffer) {
   }
 }
 
+// Verifies that a failed GL BeginAccess does not leave representation state
+// dirty for subsequent accesses.
+TEST_F(IOSurfaceImageBackingFactoryTest, GLBeginAccessFailure) {
+  auto mailbox = Mailbox::Generate();
+  auto backing = backing_factory_->CreateSharedImage(
+      mailbox,
+      {viz::SinglePlaneFormat::kRGBA_8888, gfx::Size(1, 1),
+       gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+       kPremul_SkAlphaType,
+       SharedImageUsageSet({SHARED_IMAGE_USAGE_GLES2_READ,
+                            SHARED_IMAGE_USAGE_GLES2_WRITE,
+                            SHARED_IMAGE_USAGE_SCANOUT}),
+       "TestLabel"},
+      kNullSurfaceHandle, /*is_thread_safe=*/false);
+  ASSERT_TRUE(backing);
+  backing->SetCleared();
+
+  auto factory_ref =
+      shared_image_manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  auto gl_rep_1 =
+      shared_image_representation_factory_.ProduceGLTexturePassthrough(mailbox);
+  auto gl_rep_2 =
+      shared_image_representation_factory_.ProduceGLTexturePassthrough(mailbox);
+  ASSERT_TRUE(gl_rep_1);
+  ASSERT_TRUE(gl_rep_2);
+
+  // A conflicting write access on `gl_rep_2` fails while `gl_rep_1` holds
+  // write access.
+  auto write_access_1 = gl_rep_1->BeginScopedAccess(
+      GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+      SharedImageRepresentation::AllowUnclearedAccess::kNo);
+  ASSERT_TRUE(write_access_1);
+  EXPECT_FALSE(gl_rep_2->BeginScopedAccess(
+      GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+      SharedImageRepresentation::AllowUnclearedAccess::kNo));
+  write_access_1.reset();
+
+  // Subsequent write access on `gl_rep_2` must succeed and end cleanly.
+  EXPECT_TRUE(gl_rep_2->BeginScopedAccess(
+      GL_SHARED_IMAGE_ACCESS_MODE_READWRITE_CHROMIUM,
+      SharedImageRepresentation::AllowUnclearedAccess::kNo));
+}
+
 class IOSurfaceImageBackingFactoryDawnTest
     : public IOSurfaceImageBackingFactoryTest,
       public testing::WithParamInterface<wgpu::BackendType> {
