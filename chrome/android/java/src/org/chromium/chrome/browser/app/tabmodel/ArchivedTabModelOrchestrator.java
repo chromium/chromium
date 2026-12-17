@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
@@ -786,6 +787,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         "mTabPersistentStore",
         "mWindow",
         "mSessionStateCryptor",
+        "mOriginalProfileToken",
     })
     private void assertCreated() {
         assert mArchivedTabCreator != null;
@@ -794,6 +796,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         assert mTabPersistentStore != null;
         assert mWindow != null;
         assert mSessionStateCryptor != null;
+        assert mOriginalProfileToken != null;
     }
 
     @EnsuresNonNull({
@@ -831,6 +834,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         TabWindowManager tabWindowManager = TabWindowManagerSingleton.getInstance();
         tabWindowManager.setArchivedTabModelSelector(mTabModelSelector);
 
+        mOriginalProfileToken = ProfileTokenProvider.fromProfile(mProfile);
         mTabPersistencePolicy =
                 new TabbedModeTabPersistencePolicy(
                         TabMetadataFileManager.getMetadataFileName(ARCHIVED_WINDOW_TAG),
@@ -855,6 +859,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         ARCHIVED_WINDOW_TAG,
+                        mOriginalProfileToken,
                         sessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ false,
                         /* isFromRecreating= */ false);
@@ -1333,6 +1338,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             ARCHIVED_WINDOW_TAG,
+                            mOriginalProfileToken,
                             mSessionStateCryptor,
                             TabOrchestratorType.ARCHIVED,
                             /* isNonOtrOnly= */ true,

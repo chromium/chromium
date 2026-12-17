@@ -21,6 +21,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutHelperManager.TabModelStartupInfo;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -50,6 +51,7 @@ public class TabModelOrchestrator {
     protected @MonotonicNonNull TabPersistencePolicy mTabPersistencePolicy;
     protected @Nullable TabPersistentStore mShadowTabPersistentStore;
     protected @Nullable PersistentStoreMigrationManager mMigrationManager;
+    protected @MonotonicNonNull ProfileToken mOriginalProfileToken;
     protected boolean mTabPersistentStoreDestroyedEarly;
     private boolean mTabModelsInitialized;
     private @Nullable Callback<String> mOnStandardActiveIndexRead;
@@ -107,6 +109,23 @@ public class TabModelOrchestrator {
     public TabPersistentStore getTabPersistentStore() {
         assert mTabPersistentStore != null;
         return mTabPersistentStore;
+    }
+
+    /**
+     * Returns the regular {@link ProfileToken} associated with this orchestrator, or null if
+     * uninitialized.
+     */
+    public @Nullable ProfileToken getOriginalProfileTokenForTesting() {
+        return mOriginalProfileToken;
+    }
+
+    /**
+     * Sets the original {@link ProfileToken} for testing.
+     *
+     * @param originalProfileToken The regular profile token to set.
+     */
+    public void setOriginalProfileTokenForTesting(ProfileToken originalProfileToken) {
+        mOriginalProfileToken = originalProfileToken;
     }
 
     /** Destroy the {@link TabPersistentStore} and {@link TabModelSelectorImpl} members. */

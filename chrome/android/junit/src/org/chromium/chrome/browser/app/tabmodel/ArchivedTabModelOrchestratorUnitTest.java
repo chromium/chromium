@@ -49,6 +49,7 @@ import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.Lea
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
@@ -117,6 +118,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         mOrchestrator.setWindowAndroidForTesting(mMockWindowAndroid);
         mOrchestrator.setSessionStateCryptorForTesting(mMockSessionStateCryptor);
         mOrchestrator.setTabGroupSyncServiceForTesting(mMockTabGroupSyncService);
+        mOrchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
     }
 
     @After
@@ -232,6 +234,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         mOrchestrator.markTabModelsInitialized();
         when(mMockTabModelSelector.isTabStateInitialized()).thenReturn(true);
         mOrchestrator.setTabModelSelectorForTesting(mMockTabModelSelector);
+        mOrchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         mOrchestrator.performTeardownForTesting();
         verify(mMockTabPersistentStore, never()).saveState();
     }
@@ -315,6 +318,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         mOrchestrator.markTabModelsInitialized();
         when(mMockTabModelSelector.isTabStateInitialized()).thenReturn(true);
         mOrchestrator.setTabModelSelectorForTesting(mMockTabModelSelector);
+        mOrchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         assertTrue(mOrchestrator.isTabStateInitialized());
 
         mOrchestrator.performTeardownForTesting();
@@ -514,6 +518,8 @@ public class ArchivedTabModelOrchestratorUnitTest {
         newOrchestrator.setArchivedTabCreatorForTesting(mMockArchivedTabCreator);
         newOrchestrator.setWindowAndroidForTesting(mMockWindowAndroid);
         newOrchestrator.setSessionStateCryptorForTesting(mMockSessionStateCryptor);
+        newOrchestrator.setOriginalProfileTokenForTesting(
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
         newOrchestrator.getTabArchiveSettings().setArchiveEnabled(false);
         newOrchestrator.getTabArchiveSettingsObserverForTesting().onSettingChanged();
@@ -709,6 +715,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
                 mMockShadowTabPersistentStore);
         WindowAndroid mockWindow = mock(WindowAndroid.class);
         orchestrator.setWindowAndroidForTesting(mockWindow);
+        orchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
         AtomicBoolean destroyCallbackRan = new AtomicBoolean(false);
         doAnswer(
@@ -933,6 +940,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
                 mMockTabPersistentStore,
                 mMockTabPersistencePolicy,
                 mMockShadowTabPersistentStore);
+        orchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         assertNull(unarchiveThroughDelegate(selector));
 
         orchestrator.markTabModelsInitialized();
@@ -1555,6 +1563,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
                 mMockTabPersistentStore,
                 mMockTabPersistencePolicy,
                 mMockShadowTabPersistentStore);
+        orchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         orchestrator.markTabModelsInitialized();
         if (tabStateInitialized) {
             orchestrator.setTabStateInitializedForTesting(true);
@@ -1620,6 +1629,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
         orchestrator.setWindowAndroidForTesting(mMockWindowAndroid);
         orchestrator.setSessionStateCryptorForTesting(mMockSessionStateCryptor);
         orchestrator.setTabGroupSyncServiceForTesting(mMockTabGroupSyncService);
+        orchestrator.setOriginalProfileTokenForTesting(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         orchestrator.markTabModelsInitialized();
         orchestrator.setTabStateInitializedForTesting(tabStateInitialized);
         orchestrator.setTabArchiverForTesting(archiver);

@@ -19,7 +19,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.NonNullObservableSupplier;
-import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.EnsuresNonNull;
@@ -32,6 +31,7 @@ import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -90,7 +90,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
     private final AccumulatingTabCreator mIncognitoShadowTabCreator = new AccumulatingTabCreator();
     // Effectively final after createTabModels().
 
-    private @MonotonicNonNull OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
+    private @MonotonicNonNull ActivityProfileProvider mProfileProviderSupplier;
     private @MonotonicNonNull RecordingTabCreatorManager mRecordingTabCreatorManager;
 
     private @Nullable Supplier<@Nullable TabModel> mArchivedHistoricalObserverSupplier;
@@ -171,7 +171,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         "mTabPersistencePolicy",
         "mTabModelSelector",
         "mProfileProviderSupplier",
-        "mRecordingTabCreatorManager"
+        "mRecordingTabCreatorManager",
+        "mOriginalProfileToken"
     })
     private void assertCreated() {
         assert mTabPersistentStore != null;
@@ -180,6 +181,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         assert mTabModelSelector != null;
         assert mProfileProviderSupplier != null;
         assert mRecordingTabCreatorManager != null;
+        assert mOriginalProfileToken != null;
     }
 
     /**
@@ -187,7 +189,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
      *
      * @param activity The activity that hosts this TabModelOrchestrator.
      * @param modalDialogManager The {@link ModalDialogManager}.
-     * @param profileProviderSupplier Supplies the {@link ProfileProvider} for the activity.
+     * @param profileProviderSupplier The {@link ActivityProfileProvider} for the activity.
      * @param tabCreatorManager Manager for the {@link TabCreator} for the {@link TabModelSelector}.
      * @param nextTabPolicySupplier Policy for what to do when a tab is closed.
      * @param mismatchedIndicesHandler Handles when indices are mismatched.
@@ -199,13 +201,14 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
     public boolean createTabModels(
             Activity activity,
             ModalDialogManager modalDialogManager,
-            OneshotSupplier<ProfileProvider> profileProviderSupplier,
+            ActivityProfileProvider profileProviderSupplier,
             TabCreatorManager tabCreatorManager,
             NextTabPolicySupplier nextTabPolicySupplier,
             MismatchedIndicesHandler mismatchedIndicesHandler,
             int selectorIndex,
             @SupportedProfileType int supportedProfileType) {
         mProfileProviderSupplier = profileProviderSupplier;
+        mOriginalProfileToken = profileProviderSupplier.getProfileToken();
         mRecordingTabCreatorManager = new RecordingTabCreatorManager(tabCreatorManager);
         // shouldMergeTabs() allows the startup tab merge on Android S and later only while this
         // pref is unset. Every tabbed start sets it once a selector is assigned, on any Android
@@ -273,6 +276,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         windowTag,
+                        mOriginalProfileToken,
                         mSessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         mIsFromRecreating);
@@ -351,6 +355,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             windowTag,
+                            mOriginalProfileToken,
                             mSessionStateCryptor,
                             TabOrchestratorType.TABBED,
                             /* isNonOtrOnly= */ false,

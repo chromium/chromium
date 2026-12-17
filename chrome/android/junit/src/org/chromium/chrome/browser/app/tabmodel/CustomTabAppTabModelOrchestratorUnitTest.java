@@ -29,6 +29,7 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.os.Bundle;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -43,12 +44,13 @@ import org.mockito.quality.Strictness;
 import org.chromium.base.Promise;
 import org.chromium.base.StreamUtil;
 import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeRobolectricTestRunner;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
@@ -64,9 +66,12 @@ import org.chromium.chrome.browser.customtabs.content.CustomTabActivityTabFactor
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
+import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
@@ -100,6 +105,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -137,7 +143,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
     private TestCustomTabActivity mActivity1;
     private TestCustomTabActivity mActivity2;
     private TestCustomTabActivity mActivityAccountB;
-    private OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier;
+    private ActivityProfileProvider mProfileProviderSupplier;
     private File mBaseStateDir;
 
     private static class TestCustomTabActivity extends CustomTabActivity {
@@ -206,7 +212,9 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         mBaseStateDir = mTempFolder.newFolder("tabs");
         TabStateDirectory.setBaseStateDirectoryForTests(mBaseStateDir);
 
-        mProfileProviderSupplier = new OneshotSupplierImpl<>();
+        mProfileProviderSupplier =
+                new ActivityProfileProvider(
+                        mock(ActivityLifecycleDispatcher.class), /* profileToken= */ null);
         mProfileProviderSupplier.set(mProfileProvider);
 
         mActivity1 = new TestCustomTabActivity(TASK_ID, mPolicy1, mNavigationController1);
@@ -218,6 +226,11 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
                         TASK_ID,
                         mPolicyAccountB,
                         mock(CustomTabActivityNavigationController.class));
+    }
+
+    @After
+    public void tearDown() {
+        mProfileProviderSupplier.onDestroy();
     }
 
     private CustomTabActivityTabFactory createTabFactory(
@@ -1889,5 +1902,46 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         appOrch.releaseActivity(mActivity1);
         factory1.destroyTabModelOrchestrator();
         RobolectricUtil.runAllBackgroundAndUi();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testCreateTabModels_propagatesSecondaryProfileToken() {
+        String encodedToken =
+                Base64.getUrlEncoder()
+                        .withoutPadding()
+                        .encodeToString(
+                                ProfileToken.newBuilder()
+                                        .setRelativePath("Profile 2")
+                                        .build()
+                                        .toByteArray());
+        ActivityProfileProvider secondaryProvider =
+                new ActivityProfileProvider(mock(ActivityLifecycleDispatcher.class), encodedToken);
+        when(mPolicy1.getMetadataFileName()).thenReturn("tab_state_active_77_uuid1");
+        when(mIntentDataProvider.getCustomTabMode()).thenReturn(CustomTabProfileType.REGULAR);
+        CustomTabActivityTabFactory factory =
+                new CustomTabActivityTabFactory(
+                        mActivity1,
+                        mPolicy1,
+                        mWindowAndroid,
+                        secondaryProvider,
+                        mDelegateFactory,
+                        mIntentDataProvider,
+                        mTabCreatorManager,
+                        SupplierUtils.ofNull(),
+                        SupplierUtils.ofNull(),
+                        mSessionStateCryptor);
+        factory.setActivityType(ActivityType.CUSTOM_TAB);
+        TabModelOrchestrator orchestrator = factory.createTabModelOrchestrator();
+        try {
+            secondaryProvider.set(mProfileProvider);
+            factory.createTabModels();
+            assertEquals(
+                    "Profile 2",
+                    orchestrator.getOriginalProfileTokenForTesting().getRelativePath());
+            factory.destroyTabModelOrchestrator();
+        } finally {
+            secondaryProvider.onDestroy();
+        }
     }
 }

@@ -558,8 +558,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                                     "Incognito CCTs should have unique OTR profiles unless"
                                             + " Chrome opened them as a popup window.");
                         }
-                        // Some Activities created by Chrome (e.g. incognito popups) use the same
-                        // primary OTR profile associated with the requester's profile.
+                        // Some Activities created by Chrome (e.g. incognito popups) use the
+                        // same primary OTR profile associated with the requester's profile.
                         if (mIntentDataProvider.usesPrimaryOtrProfile()) return null;
                         mOtrProfileId = OtrProfileId.createUniqueIncognitoCctId();
                         return mOtrProfileId;
@@ -1935,7 +1935,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                             this,
                             persistencePolicy,
                             windowAndroid,
-                            getProfileProviderSupplier(),
+                            (ActivityProfileProvider) getProfileProviderSupplier(),
                             getCustomTabDelegateFactory(),
                             mIntentDataProvider,
                             this,

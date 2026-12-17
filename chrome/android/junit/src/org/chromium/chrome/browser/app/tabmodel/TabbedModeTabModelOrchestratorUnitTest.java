@@ -44,7 +44,6 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.Holder;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -56,6 +55,7 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
@@ -64,6 +64,8 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
@@ -81,6 +83,7 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.io.DataInputStream;
+import java.util.Base64;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -112,8 +115,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Captor private ArgumentCaptor<Supplier<TabModel>> mSupplierCaptor;
 
     private ChromeTabbedActivity mChromeActivity;
-    private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
-            new OneshotSupplierImpl<>();
+    private ActivityProfileProvider mProfileProviderSupplier;
     private SessionStateCryptor mSessionStateCryptor;
     private final SettableNonNullObservableSupplier<Boolean> mDeferredStartupPostedSupplier =
             ObservableSuppliers.createNonNull(false);
@@ -140,6 +142,8 @@ public class TabbedModeTabModelOrchestratorUnitTest {
     @Before
     public void setUp() {
         mChromeActivity = Robolectric.buildActivity(ChromeTabbedActivity.class).get();
+        mProfileProviderSupplier =
+                new ActivityProfileProvider(mActivityLifecycleDispatcher, /* profileToken= */ null);
         mProfileProviderSupplier.set(mProfileProvider);
         mSessionStateCryptor = new SessionStateCryptor();
         TabStateStorageServiceFactory.setForTesting(mTabStateStorageService);
@@ -156,6 +160,7 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         TabArchiveSettings.getInstance().resetSettingsForTesting();
         TabWindowManagerSingleton.resetTabModelSelectorFactoryForTesting();
         MultiWindowTestUtils.resetInstanceInfo();
+        mProfileProviderSupplier.onDestroy();
     }
 
     @Test
@@ -343,8 +348,51 @@ public class TabbedModeTabModelOrchestratorUnitTest {
                 0,
                 SupportedProfileType.MIXED);
 
+        assertEquals(
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                orchestrator.getOriginalProfileTokenForTesting());
         orchestrator.cleanupInstance(1);
         verify(mPersistentStoreCleaner).cleanWindowForUnavailableStores(1, orchestrator);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testCreateTabModels_propagatesSecondaryProfileToken() {
+        when(mTabWindowManager.requestSelector(
+                        any(), any(), any(), any(), any(), any(), anyInt(), anyInt()))
+                .thenReturn(new Pair<>(0, mTabModelSelector));
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
+
+        String encodedToken =
+                Base64.getUrlEncoder()
+                        .withoutPadding()
+                        .encodeToString(
+                                ProfileToken.newBuilder()
+                                        .setRelativePath("Profile 2")
+                                        .build()
+                                        .toByteArray());
+        ActivityProfileProvider secondaryProvider =
+                new ActivityProfileProvider(mActivityLifecycleDispatcher, encodedToken);
+        try {
+            secondaryProvider.set(mProfileProvider);
+            TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
+            assertTrue(
+                    orchestrator.createTabModels(
+                            mChromeActivity,
+                            mModalDialogManager,
+                            secondaryProvider,
+                            mTabCreatorManager,
+                            mNextTabPolicySupplier,
+                            mMismatchedIndicesHandler,
+                            0,
+                            SupportedProfileType.MIXED));
+
+            ProfileToken token = orchestrator.getOriginalProfileTokenForTesting();
+            assertNotNull(token);
+            assertEquals("Profile 2", token.getRelativePath());
+        } finally {
+            secondaryProvider.onDestroy();
+        }
     }
 
     @Test

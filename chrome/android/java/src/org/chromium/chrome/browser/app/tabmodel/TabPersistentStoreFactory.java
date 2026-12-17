@@ -11,6 +11,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tabmodel.AccumulatingTabCreator;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager;
@@ -52,6 +53,7 @@ public class TabPersistentStoreFactory {
      * @param tabCreatorManager Used to create new tabs during state restoration.
      * @param tabWindowManager Used to coordinate tab state across multiple windows.
      * @param windowTag The unique identifier for the window instance.
+     * @param originalProfileToken The token of the regular profile.
      * @param sessionStateCryptor Used for encrypting and decrypting tab state files.
      * @param recordLegacyTabCountMetrics Whether to record legacy metrics regarding tab counts.
      * @param isFromRecreating Whether the current activity is launched from recreating.
@@ -64,6 +66,7 @@ public class TabPersistentStoreFactory {
             TabCreatorManager tabCreatorManager,
             TabWindowManager tabWindowManager,
             String windowTag,
+            ProfileToken originalProfileToken,
             SessionStateCryptor sessionStateCryptor,
             boolean recordLegacyTabCountMetrics,
             boolean isFromRecreating) {
@@ -128,6 +131,7 @@ public class TabPersistentStoreFactory {
      * @param authoritativeStore The primary {@link TabPersistentStore} that acts as the source of
      *     truth.
      * @param windowTag The unique identifier for the window instance.
+     * @param originalProfileToken The token of the regular profile.
      * @param sessionStateCryptor The {@link SessionStateCryptor} to use for encryption to the
      *     store.
      * @param orchestratorType The orchestrator type representing the tab model orchestrator.
@@ -145,6 +149,7 @@ public class TabPersistentStoreFactory {
             TabPersistencePolicy tabPersistencePolicy,
             TabPersistentStore authoritativeStore,
             String windowTag,
+            ProfileToken originalProfileToken,
             SessionStateCryptor sessionStateCryptor,
             @TabOrchestratorType int orchestratorType,
             boolean isNonOtrOnly,

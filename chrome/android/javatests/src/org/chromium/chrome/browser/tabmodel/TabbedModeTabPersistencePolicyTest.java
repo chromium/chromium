@@ -35,7 +35,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
-import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.util.AdvancedMockContext;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -48,6 +47,7 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.TabbedModeTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -74,7 +74,9 @@ import org.chromium.url.GURL;
 
 import java.io.File;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Tests for the tabbed-mode persistence policy. TODO: Consider turning this into a unit test after
@@ -102,6 +104,7 @@ public class TabbedModeTabPersistencePolicyTest {
 
     private TestTabModelDirectory mMockDirectory;
     private SessionStateCryptor mSessionStateCryptor;
+    private final List<ActivityProfileProvider> mProfileProviders = new ArrayList<>();
 
     @Before
     public void setUp() throws Exception {
@@ -166,6 +169,10 @@ public class TabbedModeTabPersistencePolicyTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
+                    for (ActivityProfileProvider profileProvider : mProfileProviders) {
+                        profileProvider.onDestroy();
+                    }
+                    mProfileProviders.clear();
                     TabWindowManagerSingleton.getInstance().setArchivedTabModelSelector(null);
                     TabWindowManagerSingleton.resetTabModelSelectorFactoryForTesting();
                 });
@@ -203,8 +210,10 @@ public class TabbedModeTabPersistencePolicyTest {
         TabbedModeTabModelOrchestrator orchestrator =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            OneshotSupplierImpl<ProfileProvider> profileProviderSupplier =
-                                    new OneshotSupplierImpl<>();
+                            ActivityProfileProvider profileProviderSupplier =
+                                    new ActivityProfileProvider(
+                                            mActivityLifecycleDispatcher, /* profileToken= */ null);
+                            mProfileProviders.add(profileProviderSupplier);
                             profileProviderSupplier.set(mProfileProvider);
                             TabbedModeTabModelOrchestrator tmpOrchestrator =
                                     new TabbedModeTabModelOrchestrator(

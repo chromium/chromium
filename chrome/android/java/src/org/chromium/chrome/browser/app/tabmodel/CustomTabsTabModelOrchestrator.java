@@ -9,7 +9,6 @@ import static org.chromium.chrome.browser.app.tabmodel.TabPersistentStoreFactory
 
 import android.app.Activity;
 
-import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
@@ -17,7 +16,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
-import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.TabDestroyStatus;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -51,10 +50,21 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
     private @Nullable Activity mActivity;
     private @Nullable SessionStateCryptor mSessionStateCryptor;
 
-    /** Creates the TabModelSelector and the TabPersistentStore. */
+    /**
+     * Creates the TabModelSelector and the TabPersistentStore.
+     *
+     * @param activity The {@link Activity} hosting the custom tab.
+     * @param profileProviderSupplier The {@link ActivityProfileProvider} for the activity.
+     * @param tabCreatorManager The {@link TabCreatorManager} for the orchestrator.
+     * @param persistencePolicy The {@link TabPersistencePolicy} for persisting tab state.
+     * @param activityType The {@link ActivityType} of the custom tab activity.
+     * @param customTabProfileType The {@link CustomTabProfileType} for the custom tab, if any.
+     * @param asyncTabParamsManager The {@link AsyncTabParamsManager} for managing async tabs.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} used for encrypting tab state.
+     */
     public void createTabModels(
             Activity activity,
-            OneshotSupplier<ProfileProvider> profileProviderSupplier,
+            ActivityProfileProvider profileProviderSupplier,
             TabCreatorManager tabCreatorManager,
             TabPersistencePolicy persistencePolicy,
             @ActivityType int activityType,
@@ -62,6 +72,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
             AsyncTabParamsManager asyncTabParamsManager,
             SessionStateCryptor sessionStateCryptor) {
         mActivity = activity;
+        mOriginalProfileToken = profileProviderSupplier.getProfileToken();
         mSessionStateCryptor = sessionStateCryptor;
 
         // Instantiate TabModelSelectorImpl
@@ -98,6 +109,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
                         mRecordingTabCreatorManager,
                         tabWindowManager,
                         getCustomTabsWindowTag(activity.getTaskId()),
+                        mOriginalProfileToken,
                         sessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         /* isFromRecreating= */ false);
@@ -130,6 +142,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
                             mTabPersistencePolicy,
                             mTabPersistentStore,
                             getCustomTabsWindowTag(mActivity.getTaskId()),
+                            mOriginalProfileToken,
                             mSessionStateCryptor,
                             TabOrchestratorType.CUSTOM,
                             /* isNonOtrOnly= */ false,
@@ -147,7 +160,8 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
         "mTabPersistencePolicy",
         "mSessionStateCryptor",
         "mTabPersistentStore",
-        "mRecordingTabCreatorManager"
+        "mRecordingTabCreatorManager",
+        "mOriginalProfileToken"
     })
     private void assertInitialized() {
         assert mActivity != null;
@@ -156,6 +170,7 @@ public class CustomTabsTabModelOrchestrator extends TabModelOrchestrator {
         assert mSessionStateCryptor != null;
         assert mTabPersistentStore != null;
         assert mRecordingTabCreatorManager != null;
+        assert mOriginalProfileToken != null;
     }
 
     /**

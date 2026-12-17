@@ -37,7 +37,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.StreamUtil;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
@@ -50,8 +49,8 @@ import org.chromium.chrome.browser.app.tabmodel.CustomTabsTabModelOrchestrator;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.TestProfileProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -627,23 +626,30 @@ public class CustomTabTabPersistencePolicyTest {
         ApplicationStatus.registerStateListenerForActivity(stateListener, customTabActivity);
         ApplicationStatus.onStateChangeForTesting(customTabActivity, ActivityState.STARTED);
 
-        OneshotSupplierImpl<ProfileProvider> profileProviderSupplier = new OneshotSupplierImpl<>();
+        ActivityProfileProvider profileProviderSupplier =
+                new ActivityProfileProvider(
+                        customTabActivity.getLifecycleDispatcher(), /* profileToken= */ null);
         profileProviderSupplier.set(mProfileProvider);
 
-        CustomTabsTabModelOrchestrator orchestrator = new CustomTabsTabModelOrchestrator();
-        orchestrator.createTabModels(
-                customTabActivity,
-                profileProviderSupplier,
-                customTabActivity,
-                buildTestPersistencePolicy(),
-                ActivityType.CUSTOM_TAB,
-                CustomTabProfileType.REGULAR,
-                AsyncTabParamsManagerSingleton.getInstance(),
-                new SessionStateCryptor());
-        TabModelSelectorImpl selector = (TabModelSelectorImpl) orchestrator.getTabModelSelector();
-        selector.initializeForTesting(normalTabModel, incognitoTabModel);
-        ApplicationStatus.onStateChangeForTesting(customTabActivity, ActivityState.DESTROYED);
-        ApplicationStatus.unregisterActivityStateListener(stateListener);
-        return selector;
+        try {
+            CustomTabsTabModelOrchestrator orchestrator = new CustomTabsTabModelOrchestrator();
+            orchestrator.createTabModels(
+                    customTabActivity,
+                    profileProviderSupplier,
+                    customTabActivity,
+                    buildTestPersistencePolicy(),
+                    ActivityType.CUSTOM_TAB,
+                    CustomTabProfileType.REGULAR,
+                    AsyncTabParamsManagerSingleton.getInstance(),
+                    new SessionStateCryptor());
+            TabModelSelectorImpl selector =
+                    (TabModelSelectorImpl) orchestrator.getTabModelSelector();
+            selector.initializeForTesting(normalTabModel, incognitoTabModel);
+            return selector;
+        } finally {
+            profileProviderSupplier.onDestroy();
+            ApplicationStatus.onStateChangeForTesting(customTabActivity, ActivityState.DESTROYED);
+            ApplicationStatus.unregisterActivityStateListener(stateListener);
+        }
     }
 }

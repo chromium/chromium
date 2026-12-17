@@ -4187,7 +4187,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 mTabModelOrchestrator.createTabModels(
                         this,
                         modalDialogManager,
-                        getProfileProviderSupplier(),
+                        (ActivityProfileProvider) getProfileProviderSupplier(),
                         this,
                         mNextTabPolicySupplier,
                         mMismatchedIndicesHandler,

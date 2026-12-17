@@ -12,7 +12,6 @@ import android.content.Intent;
 import android.util.Pair;
 
 import org.chromium.base.Callback;
-import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.IntentHandler;
@@ -24,6 +23,7 @@ import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.customtabs.CustomTabDelegateFactory;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.flags.ActivityType;
+import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -50,7 +50,7 @@ public class CustomTabActivityTabFactory {
     private final Activity mActivity;
     private final CustomTabTabPersistencePolicy mPersistencePolicy;
     private final ActivityWindowAndroid mActivityWindowAndroid;
-    private final OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
+    private final ActivityProfileProvider mProfileProviderSupplier;
     private final CustomTabDelegateFactory mCustomTabDelegateFactory;
     private final BrowserServicesIntentDataProvider mIntentDataProvider;
     private final TabCreatorManager mTabCreatorManager;
@@ -62,11 +62,25 @@ public class CustomTabActivityTabFactory {
     private @Nullable Runnable mReleaseAppTabModelOrchestratorCallback;
     private @ActivityType int mActivityType;
 
+    /**
+     * Constructs a factory for creating Custom Tab models and creators.
+     *
+     * @param activity The hosting {@link Activity}.
+     * @param persistencePolicy The {@link CustomTabTabPersistencePolicy} for the Custom Tab.
+     * @param activityWindowAndroid The {@link ActivityWindowAndroid} for the activity.
+     * @param profileProviderSupplier The {@link ActivityProfileProvider} for the activity.
+     * @param customTabDelegateFactory The {@link CustomTabDelegateFactory} for tabs.
+     * @param intentDataProvider The {@link BrowserServicesIntentDataProvider} for the Custom Tab.
+     * @param tabCreatorManager The {@link TabCreatorManager} for the activity.
+     * @param tabModelSelectorSupplier Supplies the {@link TabModelSelector}.
+     * @param compositorViewHolderSupplier Supplies the {@link CompositorViewHolder}.
+     * @param sessionStateCryptor The {@link SessionStateCryptor} for persisted tab state.
+     */
     public CustomTabActivityTabFactory(
             Activity activity,
             CustomTabTabPersistencePolicy persistencePolicy,
             ActivityWindowAndroid activityWindowAndroid,
-            OneshotSupplier<ProfileProvider> profileProviderSupplier,
+            ActivityProfileProvider profileProviderSupplier,
             CustomTabDelegateFactory customTabDelegateFactory,
             BrowserServicesIntentDataProvider intentDataProvider,
             TabCreatorManager tabCreatorManager,

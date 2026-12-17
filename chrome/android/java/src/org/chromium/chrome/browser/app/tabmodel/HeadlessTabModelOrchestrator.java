@@ -15,6 +15,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncControllerImpl;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
@@ -58,6 +60,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
      * @param profile The profile to scope access to.
      */
     public HeadlessTabModelOrchestrator(@WindowId int windowId, Profile profile) {
+        ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
         TabPersistencePolicy policy =
                 new TabbedModeTabPersistencePolicy(
                         windowId,
@@ -86,6 +89,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
                         recordingTabCreatorManager,
                         tabWindowManager,
                         windowTag,
+                        profileToken,
                         sSessionStateCryptor,
                         /* recordLegacyTabCountMetrics= */ true,
                         /* isFromRecreating= */ false);
@@ -103,6 +107,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
                         policy,
                         mTabPersistentStore,
                         windowTag,
+                        profileToken,
                         sSessionStateCryptor,
                         TabOrchestratorType.HEADLESS,
                         /* isNonOtrOnly= */ true,
