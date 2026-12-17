@@ -37,6 +37,7 @@
 #include "chrome/browser/ash/app_restore/new_user_restore_pref_handler.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/first_run/first_run.h"
+#include "chrome/browser/prefs/pref_service_syncable_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/app_session_service_factory.h"
 #include "chrome/browser/sessions/session_service_factory.h"
@@ -280,8 +281,8 @@ void FullRestoreService::Init(bool& show_notification) {
   // don't have restore data, so we don't need to consider restoration, and call
   // NewUserRestorePrefHandler to set OS pref setting.
   if (!HasRestorePref(prefs) && !HasSessionStartupPref(prefs)) {
-    new_user_pref_handler_ =
-        std::make_unique<NewUserRestorePrefHandler>(profile_);
+    new_user_pref_handler_ = std::make_unique<NewUserRestorePrefHandler>(
+        PrefServiceSyncableFromProfile(profile_));
     ::full_restore::FullRestoreSaveHandler::GetInstance()->AllowSave();
     MaybeInitiateAdminTemplateAutoLaunch();
     return;

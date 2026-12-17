@@ -8,13 +8,11 @@
 #include <memory>
 #include <string_view>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "components/prefs/pref_member.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "components/sync_preferences/pref_service_syncable_observer.h"
-
-class Profile;
 
 namespace ash::full_restore {
 
@@ -39,7 +37,10 @@ class NewUserRestorePrefHandler
     : public sync_preferences::SyncedPrefObserver,
       public sync_preferences::PrefServiceSyncableObserver {
  public:
-  explicit NewUserRestorePrefHandler(Profile* profile);
+  // `prefs` belongs to the user whose restore setting this handler
+  // initializes. It must be non-null and must outlive `this`.
+  explicit NewUserRestorePrefHandler(
+      sync_preferences::PrefServiceSyncable* prefs);
   ~NewUserRestorePrefHandler() override;
 
   NewUserRestorePrefHandler(const NewUserRestorePrefHandler&) = delete;
@@ -57,7 +58,8 @@ class NewUserRestorePrefHandler
   // Callback method for preference changes.
   void OnPreferenceChanged(const std::string& pref_name);
 
-  const raw_ptr<Profile> profile_;
+  // The prefs of the user whose restore setting this handler initializes.
+  const raw_ref<sync_preferences::PrefServiceSyncable> prefs_;
 
   bool is_restore_pref_changed_ = false;
   bool is_restore_pref_synced_ = false;

@@ -30,8 +30,8 @@ specific_include_rules = {
     "+chrome/browser/policy/policy_test_utils.h",
   ],
   # PrefServiceSyncableFromProfile() narrows the profile PrefService to the
-  # syncable one; everything after that is //components API.
-  "new_user_restore_pref_handler\\.cc": [
+  # syncable one; everything the handler does after that is //components API.
+  "full_restore_service\\.cc": [
     "+chrome/browser/prefs/pref_service_syncable_util.h",
   ],
   # Reads the browser session-startup preference.
