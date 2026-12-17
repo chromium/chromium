@@ -527,6 +527,7 @@ void ContentSettingsPref::UpdatePref(
       settings_dictionary->RemoveWithoutPathExpansion(kSettingKey, nullptr);
       settings_dictionary->RemoveWithoutPathExpansion(kLastModifiedKey,
                                                       nullptr);
+      settings_dictionary->RemoveWithoutPathExpansion(kLastUsedKey, nullptr);
       settings_dictionary->RemoveWithoutPathExpansion(kLastVisitKey, nullptr);
       settings_dictionary->RemoveWithoutPathExpansion(kExpirationKey, nullptr);
       settings_dictionary->RemoveWithoutPathExpansion(kSessionModelKey,
@@ -534,6 +535,8 @@ void ContentSettingsPref::UpdatePref(
       settings_dictionary->RemoveWithoutPathExpansion(kLifetimeKey, nullptr);
       settings_dictionary->RemoveWithoutPathExpansion(
           kDecidedByRelatedWebsiteSets, nullptr);
+      settings_dictionary->RemoveWithoutPathExpansion(
+          kAutorevocationBypassedByUser, nullptr);
     } else {
       settings_dictionary->SetKey(kSettingKey, std::move(value));
       if (metadata.last_modified() != base::Time()) {

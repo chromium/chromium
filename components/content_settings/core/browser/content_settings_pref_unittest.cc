@@ -14,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/content_settings/core/browser/content_settings_pref_provider.h"
 #include "components/content_settings/core/browser/content_settings_utils.h"
@@ -419,6 +420,37 @@ TEST_F(ContentSettingsPrefTest, DeletePrefWithDeprecatedSessionModelValue) {
             nullptr);
 
   // Check that the pref is empty.
+  EXPECT_TRUE(GetPrefDict()->empty());
+}
+
+TEST_F(ContentSettingsPrefTest, DeleteSettingRemovesAllMetadataKeys) {
+  auto content_settings_pref =
+      CreateContentSettingsPref(ContentSettingsType::MEDIASTREAM_CAMERA);
+  const auto primary = ContentSettingsPattern::FromString("https://alpha.com");
+  const auto secondary = ContentSettingsPattern::Wildcard();
+
+  RuleMetaData metadata;
+  metadata.set_last_used(base::Time::Now());
+  metadata.set_autorevocation_bypassed_by_user(true);
+  content_settings_pref->SetWebsiteSetting(primary, secondary,
+                                           base::Value(CONTENT_SETTING_ALLOW),
+                                           std::move(metadata));
+
+  // Baseline: verify both metadata keys are stored in prefs.
+  static constexpr char kLastUsedKey[] = "last_used";
+  static constexpr char kAutorevocationBypassedByUser[] =
+      "autorevocation_bypassed_by_user";
+  const base::DictValue* initial_dict =
+      GetPrefDict()->FindDict(kTestPatternCanonicalAlpha);
+  ASSERT_NE(initial_dict, nullptr);
+  EXPECT_TRUE(initial_dict->contains(kLastUsedKey));
+  EXPECT_EQ(initial_dict->FindBool(kAutorevocationBypassedByUser), true);
+
+  // Delete the setting; the entire pattern dictionary must be removed.
+  content_settings_pref->SetWebsiteSetting(primary, secondary, base::Value(),
+                                           RuleMetaData());
+  EXPECT_EQ(content_settings_pref->GetRuleIterator(/*off_the_record=*/false),
+            nullptr);
   EXPECT_TRUE(GetPrefDict()->empty());
 }
 
