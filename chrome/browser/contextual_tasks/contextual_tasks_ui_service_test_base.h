@@ -205,16 +205,19 @@ inline content::OpenURLParams CreateOpenUrlParams(
     const GURL& url,
     bool is_renderer_initiated,
     ui::PageTransition page_transition =
-        ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL) {
+        ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL,
+    bool user_gesture = true) {
   content::Referrer referrer;
   if (!is_renderer_initiated) {
     return content::OpenURLParams::CreateBrowserInitiated(
         url, ui::mojom::WindowOpenDisposition::kCurrentTab, page_transition,
         referrer);
   }
-  return content::OpenURLParams(url, referrer,
+  content::OpenURLParams params(url, referrer,
                                 ui::mojom::WindowOpenDisposition::kCurrentTab,
                                 page_transition, is_renderer_initiated);
+  params.user_gesture = user_gesture;
+  return params;
 }
 
 // A matcher that checks that an OpenURLParams object has the specified URL.

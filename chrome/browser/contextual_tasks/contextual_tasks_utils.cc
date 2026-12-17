@@ -18,6 +18,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
@@ -48,6 +49,8 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "net/http/http_response_headers.h"
 #if !BUILDFLAG(IS_ANDROID)
 #include "build/branding_buildflags.h"
@@ -1200,6 +1203,88 @@ GURL GetFeedbackPageUrl(BrowserWindowInterface* browser,
     }
   }
   return page_url;
+}
+
+namespace {
+
+// Tracks the latest browser-verified user interaction timestamp consumed by
+// `ConsumeUserActivation()` for an outermost `WebContents`, preventing a single
+// click from being replayed via `HasRecentInteraction()`.
+class ConsumedUserInteractionData
+    : public content::WebContentsUserData<ConsumedUserInteractionData> {
+ public:
+  ~ConsumedUserInteractionData() override = default;
+
+  base::TimeTicks last_consumed_interaction_time() const {
+    return last_consumed_interaction_time_;
+  }
+
+  void RecordConsumedInteractionTime(base::TimeTicks interaction_time) {
+    last_consumed_interaction_time_ =
+        std::max(last_consumed_interaction_time_, interaction_time);
+  }
+
+ private:
+  explicit ConsumedUserInteractionData(content::WebContents* web_contents)
+      : content::WebContentsUserData<ConsumedUserInteractionData>(
+            *web_contents) {}
+  friend class content::WebContentsUserData<ConsumedUserInteractionData>;
+
+  base::TimeTicks last_consumed_interaction_time_;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(ConsumedUserInteractionData);
+
+}  // namespace
+
+bool HasUnconsumedUserActivation(content::RenderFrameHost* source_rfh) {
+  if (!source_rfh) {
+    return false;
+  }
+  if (source_rfh->HasTransientUserActivation()) {
+    return true;
+  }
+  content::WebContents* source_wc =
+      content::WebContents::FromRenderFrameHost(source_rfh);
+  if (!source_wc || !source_wc->HasRecentInteraction()) {
+    return false;
+  }
+  const auto* data = ConsumedUserInteractionData::FromWebContents(
+      source_wc->GetOutermostWebContents());
+  const base::TimeTicks last_consumed =
+      data ? data->last_consumed_interaction_time() : base::TimeTicks();
+  return source_wc->GetLastInteractionTimeTicks() > last_consumed;
+}
+
+bool ConsumeUserActivation(content::RenderFrameHost* source_rfh) {
+  if (!source_rfh) {
+    return false;
+  }
+  content::WebContents* source_wc =
+      content::WebContents::FromRenderFrameHost(source_rfh);
+  if (source_rfh->ConsumeTransientUserActivation()) {
+    if (source_wc && source_wc->HasRecentInteraction()) {
+      ConsumedUserInteractionData::GetOrCreateForWebContents(
+          source_wc->GetOutermostWebContents())
+          ->RecordConsumedInteractionTime(
+              source_wc->GetLastInteractionTimeTicks());
+    }
+    return true;
+  }
+  if (!source_wc || !source_wc->HasRecentInteraction()) {
+    return false;
+  }
+  const base::TimeTicks interaction_time =
+      source_wc->GetLastInteractionTimeTicks();
+  auto* data = ConsumedUserInteractionData::GetOrCreateForWebContents(
+      source_wc->GetOutermostWebContents());
+  if (interaction_time <= data->last_consumed_interaction_time()) {
+    return false;
+  }
+  data->RecordConsumedInteractionTime(interaction_time);
+  return true;
 }
 
 }  // namespace contextual_tasks

@@ -62,6 +62,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "google_apis/gaia/gaia_constants.h"
@@ -484,23 +485,41 @@ void ContextualTasksPageHandler::OnWebviewMessage(
   } else if (aim_to_client_message.has_unlock_input()) {
     web_ui_controller_->GetPageRemote()->UnlockInput();
   } else if (aim_to_client_message.has_open_link_in_side_panel_mode()) {
-    tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(
-        web_ui_controller_->GetWebUIWebContents());
-    BrowserWindowInterface* browser = web_ui_controller_->GetBrowser();
     GURL target_url(aim_to_client_message.open_link_in_side_panel_mode().url());
     // Only accept valid URLs that are HTTP or HTTPS.
-    if (target_url.is_valid() && target_url.SchemeIsHTTPOrHTTPS()) {
-      ui_service_->OnThreadLinkClicked(
-          target_url, web_ui_controller_->GetTaskId().value_or(base::Uuid()),
-          tab ? tab->GetWeakPtr() : nullptr,
-          browser ? browser->GetWeakPtr() : nullptr,
-          /*initiator_origin=*/
-          web_ui_controller_->GetInnerWebContents()
-              ? web_ui_controller_->GetInnerWebContents()
-                    ->GetPrimaryMainFrame()
-                    ->GetLastCommittedOrigin()
-              : url::Origin());
+    if (!target_url.is_valid() || !target_url.SchemeIsHTTPOrHTTPS()) {
+      return;
     }
+
+    // Require and consume transient user activation so a compromised side panel
+    // renderer cannot programmatically trigger or replay tab focus / text
+    // fragment lookups on the active tab. Prefer `inner_contents` whenever it
+    // is present so activation on the outer WebUI does not authorize the
+    // embedded `<webview>`.
+    content::WebContents* inner_contents =
+        web_ui_controller_->GetInnerWebContents();
+    content::WebContents* webui_contents =
+        web_ui_controller_->GetWebUIWebContents();
+    content::RenderFrameHost* inner_rfh =
+        inner_contents ? inner_contents->GetPrimaryMainFrame() : nullptr;
+    content::RenderFrameHost* activation_rfh =
+        inner_contents ? inner_rfh
+                       : (webui_contents ? webui_contents->GetPrimaryMainFrame()
+                                         : nullptr);
+    if (!activation_rfh || !activation_rfh->HasTransientUserActivation() ||
+        !contextual_tasks::ConsumeUserActivation(activation_rfh)) {
+      return;
+    }
+
+    tabs::TabInterface* tab =
+        tabs::TabInterface::MaybeGetFromContents(webui_contents);
+    BrowserWindowInterface* browser = web_ui_controller_->GetBrowser();
+    ui_service_->OnThreadLinkClicked(
+        target_url, web_ui_controller_->GetTaskId().value_or(base::Uuid()),
+        tab ? tab->GetWeakPtr() : nullptr,
+        browser ? browser->GetWeakPtr() : nullptr,
+        /*initiator_origin=*/
+        inner_rfh ? inner_rfh->GetLastCommittedOrigin() : url::Origin());
   }
 }
 

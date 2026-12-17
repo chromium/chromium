@@ -24,6 +24,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_page.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service.h"
@@ -58,7 +59,10 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
 #include "net/base/url_util.h"
@@ -758,6 +762,19 @@ TEST_F(ContextualTasksPageHandlerTest,
   std::vector<uint8_t> serialized(size);
   message.SerializeToArray(serialized.data(), size);
 
+  // Without transient user activation, the message must be ignored.
+  EXPECT_CALL(*mock_contextual_tasks_ui_service_,
+              OnThreadLinkClicked(_, _, _, _, _))
+      .Times(0);
+  page_handler_->OnWebviewMessage(serialized);
+  testing::Mock::VerifyAndClearExpectations(mock_contextual_tasks_ui_service_);
+
+  // With transient user activation, the link click should be forwarded once
+  // and consume both transient activation and the recent-interaction fallback.
+  content::WebContentsTester::For(web_contents())
+      ->TestDidReceiveMouseDownEvent();
+  content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+  ASSERT_TRUE(HasUnconsumedUserActivation(main_rfh()));
   EXPECT_CALL(*mock_contextual_tasks_ui_service_,
               OnThreadLinkClicked(GURL("https://example.com"), base::Uuid(),
                                   testing::Eq(nullptr), testing::Eq(nullptr),
@@ -765,12 +782,64 @@ TEST_F(ContextualTasksPageHandlerTest,
       .Times(1);
 
   page_handler_->OnWebviewMessage(serialized);
+  EXPECT_FALSE(main_rfh()->HasTransientUserActivation());
+  EXPECT_FALSE(HasUnconsumedUserActivation(main_rfh()));
+  testing::Mock::VerifyAndClearExpectations(mock_contextual_tasks_ui_service_);
+
+  // Replaying the message without a new user gesture must be rejected.
+  EXPECT_CALL(*mock_contextual_tasks_ui_service_,
+              OnThreadLinkClicked(_, _, _, _, _))
+      .Times(0);
+  page_handler_->OnWebviewMessage(serialized);
+}
+
+TEST_F(
+    ContextualTasksPageHandlerTest,
+    OnWebviewMessage_OpenLinkInSidePanelMode_OuterWebUIActivationDoesNotAuthorizeInnerWebContents) {
+  auto inner_contents = content::WebContentsTester::CreateTestWebContents(
+      profile(), content::SiteInstance::Create(profile()));
+  ON_CALL(*contextual_tasks_ui_, GetInnerWebContents())
+      .WillByDefault(Return(inner_contents.get()));
+
+  lens::AimToClientMessage message;
+  message.mutable_open_link_in_side_panel_mode()->set_url(
+      "https://example.com");
+  std::vector<uint8_t> serialized(message.ByteSizeLong());
+  message.SerializeToArray(serialized.data(), serialized.size());
+
+  // Activating only the outer WebUI frame must not authorize the embedded
+  // inner WebContents.
+  content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+  EXPECT_CALL(*mock_contextual_tasks_ui_service_,
+              OnThreadLinkClicked(_, _, _, _, _))
+      .Times(0);
+  page_handler_->OnWebviewMessage(serialized);
+  testing::Mock::VerifyAndClearExpectations(mock_contextual_tasks_ui_service_);
+
+  // Activating the inner WebContents authorizes exactly one dispatch.
+  content::RenderFrameHostTester::For(inner_contents->GetPrimaryMainFrame())
+      ->SimulateUserActivation();
+  EXPECT_CALL(*mock_contextual_tasks_ui_service_,
+              OnThreadLinkClicked(GURL("https://example.com"), base::Uuid(),
+                                  testing::Eq(nullptr), testing::Eq(nullptr),
+                                  testing::_))
+      .Times(1);
+  page_handler_->OnWebviewMessage(serialized);
+  testing::Mock::VerifyAndClearExpectations(mock_contextual_tasks_ui_service_);
+
+  // A second replay without a new gesture on inner_contents is rejected.
+  EXPECT_CALL(*mock_contextual_tasks_ui_service_,
+              OnThreadLinkClicked(_, _, _, _, _))
+      .Times(0);
+  page_handler_->OnWebviewMessage(serialized);
 }
 
 // Link click events where the URL is not HTTP or HTTPS should not trigger the
 // thread link click event.
 TEST_F(ContextualTasksPageHandlerTest,
        OnWebviewMessage_NotifyLinkClicked_InvalidScheme) {
+  content::RenderFrameHostTester::For(main_rfh())->SimulateUserActivation();
+
   lens::AimToClientMessage message;
   auto* open_link = message.mutable_open_link_in_side_panel_mode();
   open_link->set_url("chrome://settings");

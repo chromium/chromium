@@ -14,7 +14,6 @@
 #include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/time/time.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
@@ -1148,28 +1147,6 @@ void ContextualTasksWebView::UpdateGhostLoaderForPendingNavigation(
       toolbar_ui->SetIsAiPage(false);
     }
   }
-}
-
-bool ContextualTasksWebView::ConsumeUserActivation(
-    content::RenderFrameHost* source_rfh) {
-  if (!source_rfh) {
-    return false;
-  }
-  if (source_rfh->ConsumeTransientUserActivation()) {
-    return true;
-  }
-  content::WebContents* source_wc =
-      content::WebContents::FromRenderFrameHost(source_rfh);
-  if (!source_wc || !source_wc->HasRecentInteraction()) {
-    return false;
-  }
-  const base::TimeTicks interaction_time =
-      source_wc->GetLastInteractionTimeTicks();
-  if (interaction_time <= last_consumed_interaction_time_) {
-    return false;
-  }
-  last_consumed_interaction_time_ = interaction_time;
-  return true;
 }
 
 bool ContextualTasksWebView::IsMediaAccessAllowed(

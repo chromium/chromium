@@ -32,6 +32,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_page.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service.h"
@@ -77,6 +78,7 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -4843,17 +4845,54 @@ IN_PROC_BROWSER_TEST_F(
   std::vector<uint8_t> serialized_message(size);
   message.SerializeToArray(serialized_message.data(), size);
 
-  ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
-      panel_web_contents_)
-      ->OnSearchMessageReceived(serialized_message);
+  auto* panel_user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_web_contents_);
+
+  // Without transient user activation on the side panel, the message must be
+  // ignored. Clear `handler_` before navigating `panel_web_contents_` so its
+  // DocumentUserData does not dangle when the initial document is replaced.
+  handler_ = nullptr;
+  ASSERT_TRUE(content::NavigateToURL(panel_web_contents_, GURL("about:blank")));
+  ASSERT_FALSE(
+      panel_web_contents_->GetPrimaryMainFrame()->HasTransientUserActivation());
+  panel_user_data->OnSearchMessageReceived(serialized_message);
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 1);
+  EXPECT_EQ(browser()->tab_strip_model()->GetActiveWebContents(),
+            original_tab_contents);
+
+  // Grant transient user activation (plus a browser-observed interaction) and
+  // resend the message. Consuming via ConsumeUserActivation must consume both
+  // transient activation and the recent-interaction fallback.
+  blink::WebMouseEvent mouse_event(blink::WebInputEvent::Type::kMouseDown,
+                                   blink::WebInputEvent::kNoModifiers,
+                                   ui::EventTimeForNow());
+  mouse_event.button = blink::WebMouseEvent::Button::kLeft;
+  panel_web_contents_->GetPrimaryMainFrame()
+      ->GetRenderWidgetHost()
+      ->SimulateUserInteraction(mouse_event);
+  EXPECT_TRUE(content::ExecJs(panel_web_contents_, "true"));
+  ASSERT_TRUE(
+      panel_web_contents_->GetPrimaryMainFrame()->HasTransientUserActivation());
+  ASSERT_TRUE(panel_web_contents_->HasRecentInteraction());
+  panel_user_data->OnSearchMessageReceived(serialized_message);
+  EXPECT_FALSE(
+      panel_web_contents_->GetPrimaryMainFrame()->HasTransientUserActivation());
+  EXPECT_FALSE(
+      HasUnconsumedUserActivation(panel_web_contents_->GetPrimaryMainFrame()));
 
   // The link is opened in a new active tab next to the side panel and
   // associated with the side panel's task.
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 2);
   content::WebContents* active_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
   ASSERT_NE(active_contents, nullptr);
   EXPECT_NE(active_contents, original_tab_contents);
   EXPECT_EQ(active_contents->GetVisibleURL(), target_url);
+
+  // Replaying the message without a new user gesture must be ignored.
+  panel_user_data->OnSearchMessageReceived(serialized_message);
+  EXPECT_EQ(browser()->tab_strip_model()->count(), 2);
 
   auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
       Profile::FromBrowserContext(active_contents->GetBrowserContext()));
@@ -4870,6 +4909,9 @@ IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerBrowserTest,
     OnWebviewMessage_SearchToClientMessageOpenLinkInSidePanelMode_InvalidUrlIgnored) {
   EmbedHandlerInSidePanel();
+  handler_ = nullptr;
+  ASSERT_TRUE(content::NavigateToURL(panel_web_contents_, GURL("about:blank")));
+  EXPECT_TRUE(content::ExecJs(panel_web_contents_, "true"));
   auto* panel_user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
           panel_web_contents_);
@@ -4918,6 +4960,9 @@ IN_PROC_BROWSER_TEST_F(
   std::vector<uint8_t> serialized_message(size);
   message.SerializeToArray(serialized_message.data(), size);
 
+  handler_ = nullptr;
+  ASSERT_TRUE(content::NavigateToURL(panel_web_contents_, GURL("about:blank")));
+  EXPECT_TRUE(content::ExecJs(panel_web_contents_, "true"));
   ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
       panel_web_contents_)
       ->OnSearchMessageReceived(serialized_message);
