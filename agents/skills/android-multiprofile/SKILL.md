@@ -71,11 +71,17 @@ APK-wide OS APIs.
   - *Java state:* `PreNativeProfileKeyedMap<T>` takes
     `(factory, onProfileInitializedAction, destroyAction)` (optional leading
     `ProfileSelection`; a non-null `destroyAction` disables `LifetimeAssert`
-    during factory/init). With `AndroidMultiprofile` off, it keeps one
-    `factory.apply(null)` instance; when on, `getForProfile(null)` keys to
-    `getLastUsedProfileBaseName()`, throws `IllegalStateException` once
-    `ProfileManager.isInitialized()`, and its instance is destroyed on a
-    `null`/mismatched base name (re-fetch with a `Profile`).
+    during factory/init); the `Factory<T>` gets
+    `(profileToken, @Nullable profile)`, where a pending instance or the
+    flag-off single instance gets a `null` profile and receives its regular
+    `Profile` later via `onProfileInitializedAction`, if set. Before a profile
+    is added, call `getForProfileToken(profileToken)` with the Activity's
+    regular `ProfileToken` (no `otr_profile_id`): windows of different profiles
+    get separate pending instances, moved to their profiles when native adds
+    them or `getForProfile` is first called for that profile (or its OTR
+    profile); one for a never-added profile lives until the map is destroyed.
+    Use `getForProfile(profile)` once you have the `Profile`. With
+    `AndroidMultiprofile` off, it keeps a single instance.
   - *Preferences:* `ProfileSharedPreferences.getForProfileToken(profileToken)`
     (or `getSideStoreForProfileToken(profileToken, baseFileName)` for side
     stores), passing a non-null `ProfileToken` obtained from the Activity,
