@@ -340,7 +340,14 @@ IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest, ComposeboxFaviconGroup) {
 
 // TODO(crbug.com/513266451): Enable for Android.
 #if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest, ContextualActionMenu) {
+// TODO(crbug.com/597924607): Flaky on Windows in parallel browser_tests on M158
+// (moved to interactive_ui_tests on main/M160 in crrev.com/c/8867501).
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_ContextualActionMenu DISABLED_ContextualActionMenu
+#else
+#define MAYBE_ContextualActionMenu ContextualActionMenu
+#endif
+IN_PROC_BROWSER_TEST_F(CrComponentsComposeboxTest, MAYBE_ContextualActionMenu) {
   RunTest("cr_components/composebox/contextual_action_menu_test.js",
           "mocha.run()");
 }
