@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Synthetic DOM Refcount Repro</title>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">
+  <rect width="16" height="16" fill="#000"/>
+</svg>
+<iframe id="child" srcdoc="<div id='inner'></div>"></iframe>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const frame = document.getElementById('child');
+  const inner = frame.contentDocument.getElementById('inner');
+  inner.remove();
+});
+</script>
+</body>
+</html>

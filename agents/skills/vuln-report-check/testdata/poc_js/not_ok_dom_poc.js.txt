@@ -1,0 +1,3 @@
+const targetNode = document.createElement('iframe');
+document.body.appendChild(targetNode);
+fetch('/trigger');

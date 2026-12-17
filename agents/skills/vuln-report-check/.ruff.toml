@@ -1,0 +1,5 @@
+# Fixtures under testdata/ are synthetic researcher PoCs, some invalid on
+# purpose (e.g. a syntax error), so they must not be linted or formatted.
+extend = "../../.ruff.toml"
+force-exclude = true
+extend-exclude = ["testdata"]

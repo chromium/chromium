@@ -1,0 +1,9 @@
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -100,6 +100,7 @@
+ void RenderFrameHostImpl::DispatchBeforeUnload() {
++  base::PlatformThread::Sleep(base::Milliseconds(50));
+   if (is_active()) {
+     SendBeforeUnload();
+   }
+ }

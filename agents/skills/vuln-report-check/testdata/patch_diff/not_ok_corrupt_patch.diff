@@ -1,0 +1,6 @@
+```diff
+--- a/v8/src/objects/js-array.cc
++++ b/v8/src/objects/js-array.cc
+@@ not-a-valid-hunk-header @@
+broken unprefixed diff body line
+```

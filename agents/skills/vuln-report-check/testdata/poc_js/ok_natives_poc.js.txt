@@ -1,0 +1,10 @@
+// clang-format off
+function computeOffset(items, index) {
+  const remainder = items.length % (index + 1);
+  return items[remainder];
+}
+
+%PrepareFunctionForOptimization(computeOffset);
+computeOffset([1.1, 2.2, 3.3], 1);
+%OptimizeFunctionOnNextCall(computeOffset);
+computeOffset([1.1, 2.2, 3.3], 1);

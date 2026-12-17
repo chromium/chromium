@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script type="module">
+const payload = await fetch('./payload.bin');
+await navigator.serviceWorker.register('./sw.js');
+console.log(payload.status);
+</script>
+</body>
+</html>

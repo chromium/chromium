@@ -142,16 +142,24 @@ def run_smoke(
         os.makedirs(os.path.join(work, 'gen'), exist_ok=True)
         # `-E` ignores PYTHON* environment variables and `-s` skips the
         # user's site-packages. The environment keeps only PATH, and HOME
-        # points at the temp folder. A new session lets the code below kill
-        # the server and any child processes it starts.
+        # points at the temp folder. On POSIX, a new session lets the code
+        # below kill the server and any child processes it starts.
+        env = {'PATH': os.environ.get('PATH', ''), 'HOME': work}
+        if sys.platform == 'win32':
+            # Windows sockets and stdlib modules need SYSTEMROOT/WINDIR; keep
+            # profile and temp folders inside `work`.
+            for key in ('SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR'):
+                if key in os.environ:
+                    env[key] = os.environ[key]
+            env.update({'USERPROFILE': work, 'TEMP': work, 'TMP': work})
         proc = subprocess.Popen(
             [sys.executable, '-E', '-s', server_name],
             cwd=work,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=err,
-            start_new_session=True,
-            env={'PATH': os.environ.get('PATH', ''), 'HOME': work},
+            start_new_session=hasattr(os, 'killpg'),
+            env=env,
         )
         try:
             deadline = time.monotonic() + timeout
@@ -233,10 +241,19 @@ def run_smoke(
                 axis=common.AXIS_REPRO,
             )
         finally:
-            # Always stop the server. Kill its whole process group so child
-            # processes do not keep running; fall back to the main process.
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                proc.kill()
+            # Always stop the server. On POSIX, kill its whole process group
+            # so child processes do not keep running; Windows has no
+            # `os.killpg`, so fall back to killing the server process directly.
+            killed_group = False
+            if hasattr(os, 'killpg') and hasattr(signal, 'SIGKILL'):
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    killed_group = True
+                except OSError:
+                    pass
+            if not killed_group:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
             proc.wait()
