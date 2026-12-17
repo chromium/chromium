@@ -3651,10 +3651,14 @@ test("unit_tests") {
     deps += [ "//chrome/browser/chrome_for_testing:unit_tests" ]
   }
 
-  fuzztests = [
-    "ActorProtoConversionFuzzTest.CanConvertAnyProto",
-    "SearchBoxUtilFuzzTest.ParseFrameTokenAndRestrictedIdDoesNotCrash",
-  ]
+  # TODO(b:597782662): Debug ASan unit_tests exceeds the 2 GiB relocation
+  # limit when linked as a fuzztest target. Re-enable once it fits again.
+  if (!(is_debug && is_asan)) {
+    fuzztests = [
+      "ActorProtoConversionFuzzTest.CanConvertAnyProto",
+      "SearchBoxUtilFuzzTest.ParseFrameTokenAndRestrictedIdDoesNotCrash",
+    ]
+  }
 
   # This target intentionally has no sources of its own; it only aggregates
   # test dependencies. Do NOT add sources here -- new tests belong in a
