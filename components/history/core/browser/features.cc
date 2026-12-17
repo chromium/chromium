@@ -140,6 +140,11 @@ BASE_FEATURE(kBrowsingHistoryFilterByDomainV2,
 // Enables browser history filtering by time.
 BASE_FEATURE(kBrowsingHistoryFilterByTime, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables a custom dropdown filter chip instead of native select dropdowns for
+// desktop browsing history filters.
+BASE_FEATURE(kBrowsingHistoryFilterSelectChip,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables browser history filtering by actor on Android and iOS. On desktop
 // this changes the existing actor filter UI to dropdown menu.
 BASE_FEATURE(kBrowsingHistoryFilterByActor,

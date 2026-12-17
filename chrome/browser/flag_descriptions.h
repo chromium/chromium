@@ -377,6 +377,12 @@ inline constexpr char kBrowsingHistoryFilterByTimeName[] =
 inline constexpr char kBrowsingHistoryFilterByTimeDescription[] =
     "Enables browser history filtering by time.";
 
+inline constexpr char kBrowsingHistoryFilterSelectChipName[] =
+    "Browsing History Filter Select Chip";
+inline constexpr char kBrowsingHistoryFilterSelectChipDescription[] =
+    "Enables a custom dropdown filter chip with a clear button instead of "
+    "native select dropdowns for desktop browsing history filters.";
+
 inline constexpr char kBrowsingHistorySimilarVisitsGroupingName[] =
     "Browsing History Grouping Improvements";
 inline constexpr char kBrowsingHistorySimilarVisitsGroupingDescription[] =

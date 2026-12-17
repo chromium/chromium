@@ -154,6 +154,9 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
   source->AddBoolean(
       "isBrowsingHistoryFilterByTimePeriodEnabled",
       base::FeatureList::IsEnabled(history::kBrowsingHistoryFilterByTime));
+  source->AddBoolean(
+      "isBrowsingHistoryFilterSelectChipEnabled",
+      base::FeatureList::IsEnabled(history::kBrowsingHistoryFilterSelectChip));
   source->AddBoolean("isCriticalActionsEnabled", is_critical_actions_enabled);
   source->AddBoolean("isCriticalActionsChatLinkoutsEnabled",
                      is_critical_actions_chat_linkouts_enabled);

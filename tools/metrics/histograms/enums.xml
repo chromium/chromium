@@ -12420,6 +12420,7 @@ from previous Chrome versions.
   <int value="-792785226" label="TemporaryUnexpireFlagsM78:disabled"/>
   <int value="-792594495" label="PeripheralsLogging:disabled"/>
   <int value="-792286758" label="CCTPageContentRequestAllowed:enabled"/>
+  <int value="-792149273" label="BrowsingHistoryFilterSelectChip:disabled"/>
   <int value="-792079435" label="EnableAppsGridGapFeature:disabled"/>
   <int value="-791916053" label="FriendlierErrorDialog:disabled"/>
   <int value="-791805332" label="GridTabSwitcherSurfaceColorUpdate:disabled"/>
@@ -13286,6 +13287,7 @@ from previous Chrome versions.
   <int value="-544301617"
       label="ViewTransitionOnNavigationForIframes:disabled"/>
   <int value="-543611786" label="disable-search-engine-choice-screen"/>
+  <int value="-543512180" label="BrowsingHistoryFilterSelectChip:enabled"/>
   <int value="-541989470" label="AccessCodeCastRememberDevices:enabled"/>
   <int value="-541937666" label="GlicPanelResetTopChromeButton:disabled"/>
   <int value="-541764089" label="AudioPlayerJsModules:disabled"/>

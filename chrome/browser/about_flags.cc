@@ -13370,6 +13370,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kBrowsingHistoryFilterByTimeDescription, kOsAll,
      FEATURE_VALUE_TYPE(history::kBrowsingHistoryFilterByTime)},
 
+    {"browsing-history-filter-select-chip",
+     flag_descriptions::kBrowsingHistoryFilterSelectChipName,
+     flag_descriptions::kBrowsingHistoryFilterSelectChipDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(history::kBrowsingHistoryFilterSelectChip)},
+
 #if BUILDFLAG(IS_ANDROID)
     {"cct-early-init-power-manager",
      flag_descriptions::kCCTEarlyInitPowerManagerName,

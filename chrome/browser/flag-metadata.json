@@ -1776,6 +1776,16 @@
     "expiry_milestone": 166
   },
   {
+    "name": "browsing-history-filter-select-chip",
+    "owners": [
+      "aisulu@google.com",
+      "dullweber@chromium.org",
+      "azamatmz@google.com",
+      "chrome-browser-privacy-team@google.com"
+    ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "browsing-history-similar-visits-grouping",
     "owners": [
       "dullweber@chromium.org",
