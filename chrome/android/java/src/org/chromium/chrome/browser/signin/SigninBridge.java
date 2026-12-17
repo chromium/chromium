@@ -313,7 +313,11 @@ final class SigninBridge {
                 /* onFlowFinished= */ null);
     }
 
-    /** Opens account picker bottom sheet for the extensions API. */
+    /**
+     * Opens account picker bottom sheet for the extensions API. {@code extensionName} must be
+     * non-empty. {@code onFlowFinished} is run once the sign-in flow finishes (whether or not the
+     * user signs in), or if the bottom sheet couldn't be shown.
+     */
     @CalledByNative
     private static void openAccountPickerBottomSheetForExtensions(
             Tab tab,
@@ -330,7 +334,12 @@ final class SigninBridge {
                 onFlowFinished);
     }
 
-    /** Opens account picker bottom sheet. */
+    /**
+     * Opens account picker bottom sheet. {@code onFlowFinished} must be null when {@code
+     * extensionName} is empty. Otherwise, if non-null, it is run (possibly synchronously) once the
+     * sign-in flow finishes (whether or not the user signs in), or if the bottom sheet couldn't be
+     * shown.
+     */
     @VisibleForTesting
     static void openAccountPickerBottomSheet(
             Tab tab,
@@ -339,7 +348,6 @@ final class SigninBridge {
             @Nullable CoreAccountId selectedAccountId,
             String extensionName,
             @Nullable Runnable onFlowFinished) {
-        // TODO(crbug.com/581833705): Report to the caller whether the sign-in UI could be shown.
         if (!openAccountPickerBottomSheetInternal(
                 tab, continueUrl, factory, selectedAccountId, extensionName, onFlowFinished)) {
             if (onFlowFinished != null) {
