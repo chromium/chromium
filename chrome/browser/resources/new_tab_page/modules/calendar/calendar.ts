@@ -17,6 +17,7 @@ import {WindowProxy} from '../../window_proxy.js';
 
 import {getCss} from './calendar.css.js';
 import {getHtml} from './calendar.html.js';
+import type {CalendarEventElement} from './calendar_event.js';
 import {CalendarAction, recordCalendarAction, toJsTimestamp} from './common.js';
 
 interface VisibleCalendarEvent {
@@ -83,7 +84,24 @@ export class CalendarElement extends CalendarElementBase {
   protected accessor doubleBookedIndices_: number[] = [];
   protected accessor expandedEventIndex_: number = -1;
   private lastUpdatedMs_: number = 0;
+  private observedEventsList_: HTMLElement|null = null;
+  private resizeObserver_: ResizeObserver|null = null;
   protected accessor zeroState_: ZeroStateContent|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.observeEventsList_();
+    if (this.widgetPlatformEnabled_ && this.hasUpdated) {
+      void this.updateVisibleRowsAfterRender_();
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.resizeObserver_?.disconnect();
+    this.resizeObserver_ = null;
+    this.observedEventsList_ = null;
+  }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -108,6 +126,85 @@ export class CalendarElement extends CalendarElementBase {
         } else {
           this.doubleBookedIndices_ = [];
         }
+      }
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (this.widgetPlatformEnabled_) {
+      this.observeEventsList_();
+      void this.updateVisibleRowsAfterRender_();
+    }
+  }
+
+  private observeEventsList_() {
+    if (!this.isConnected || !this.widgetPlatformEnabled_) {
+      return;
+    }
+    const list = this.shadowRoot.querySelector<HTMLElement>('#eventsList');
+    if (list === this.observedEventsList_) {
+      return;
+    }
+    this.resizeObserver_?.disconnect();
+    this.resizeObserver_ = null;
+    this.observedEventsList_ = list;
+    if (list) {
+      this.resizeObserver_ = new ResizeObserver(() => {
+        this.updateVisibleRows_();
+      });
+      this.resizeObserver_.observe(list);
+    }
+  }
+
+  private async updateVisibleRowsAfterRender_() {
+    if (!this.isConnected || !this.widgetPlatformEnabled_) {
+      return;
+    }
+    const list = this.shadowRoot.querySelector<HTMLElement>('#eventsList');
+    if (!list) {
+      return;
+    }
+    const rows = Array.from(
+        list.querySelectorAll<CalendarEventElement>('ntp-calendar-event'));
+    await Promise.all(rows.map(row => row.updateComplete));
+    if (this.isConnected) {
+      this.updateVisibleRows_();
+    }
+  }
+
+  private updateVisibleRows_() {
+    const list = this.shadowRoot.querySelector<HTMLElement>('#eventsList');
+    if (!list) {
+      return;
+    }
+    const rows =
+        Array.from(list.querySelectorAll<HTMLElement>(':scope > .row'));
+    if (rows.length === 0) {
+      return;
+    }
+
+    // Unhide all candidate rows before measuring so growing the widget reveals
+    // previously hidden events.
+    for (const row of rows) {
+      row.hidden = false;
+    }
+
+    const listRect = list.getBoundingClientRect();
+    if (listRect.height <= 0) {
+      return;
+    }
+
+    // Hide any row extending past the list bottom so events are never clipped
+    // mid-row, while always keeping the first row visible.
+    const maxBottom = listRect.bottom + 0.5;
+    let overflowed = false;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      if (i > 0 &&
+          (overflowed || row.getBoundingClientRect().bottom > maxBottom)) {
+        row.hidden = true;
+        overflowed = true;
       }
     }
   }
