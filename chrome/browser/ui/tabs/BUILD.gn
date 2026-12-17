@@ -864,6 +864,8 @@ if (!is_android) {
         "//chrome/browser/lens:google_search_suggestion_tool",
         "//chrome/browser/lens:lens_suggestion_tool",
         "//chrome/browser/selection",
+        "//chrome/browser/text_selection:features",
+        "//chrome/browser/text_selection/browser",
         "//chrome/browser/ui/views/frame:browser_view_header",
         "//chrome/browser/ui/views/js_optimization:impl",
         "//chrome/browser/ui/views/tab_sharing",

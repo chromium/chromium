@@ -250,6 +250,8 @@
 #include "chrome/browser/selection/suggestion_service.h"
 #include "chrome/browser/skills/skills_ui_tab_controller.h"
 #include "chrome/browser/skills/skills_update_observer.h"
+#include "chrome/browser/text_selection/browser/text_selection_action_tab_helper.h"
+#include "chrome/browser/text_selection/features.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_attachment_tracker.h"
@@ -681,6 +683,14 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
           GetUserDataFactory()
               .CreateInstance<glic::GlicSidePanelCoordinatorImpl>(
                   tab, &tab, side_panel_registry_.get());
+    }
+    // Create before `glic_selection_observer_` so on-device entity
+    // classification observes `OnTextSelectionChanged` and input events first,
+    // preserving observer ordering for follow-up Glic coexistence wiring.
+    if (base::FeatureList::IsEnabled(
+            text_selection::features::kTextSelectionActions) &&
+        (profile->IsRegularProfile() || profile->IsIncognitoProfile())) {
+      CreateTextSelectionActionTabHelper(tab, tab.GetContents());
     }
     if (glic::GlicEnabling::IsProfileEligible(profile)) {
       glic_instance_helper_ =
@@ -1746,6 +1756,13 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
             *tab, *tab, new_contents);
   }
 
+  // `TabFeatures::WillDiscardContents` is registered before
+  // `GlicSelectionObserver`'s own discard subscription (created later in
+  // `Init()`), so recreating the helper here preserves observer ordering on
+  // `new_contents` (matching `Init()`).
+  if (text_selection_action_tab_helper_) {
+    CreateTextSelectionActionTabHelper(*tab, new_contents);
+  }
   if (web_payments_observer_) {
     web_payments_observer_ =
         std::make_unique<payments::WebPaymentsObserver>(new_contents);
@@ -2212,6 +2229,18 @@ ui::UserDataFactoryWithOwner<TabInterface>& TabFeatures::GetUserDataFactory() {
 ui::UserDataFactoryWithOwner<TabInterface>&
 TabFeatures::GetUserDataFactoryForTesting() {
   return GetUserDataFactory();
+}
+
+void TabFeatures::CreateTextSelectionActionTabHelper(
+    tabs::TabInterface& tab,
+    content::WebContents* web_contents) {
+  // Reset first so any prior instance unregisters from `UnownedUserDataHost`
+  // before the replacement registers under the same key.
+  text_selection_action_tab_helper_.reset();
+  text_selection_action_tab_helper_ =
+      GetUserDataFactory()
+          .CreateInstance<text_selection::TextSelectionActionTabHelper>(
+              tab, tab, web_contents, base::RepeatingClosure());
 }
 
 }  // namespace tabs

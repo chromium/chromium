@@ -321,6 +321,12 @@ namespace tasks {
 class TaskTabHelper;
 }  // namespace tasks
 
+#if !BUILDFLAG(IS_ANDROID)
+namespace text_selection {
+class TextSelectionActionTabHelper;
+}  // namespace text_selection
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace lens {
 class GoogleSearchSuggestionTool;
 class LensSuggestionTool;
@@ -460,6 +466,10 @@ class TabFeatures {
   // `GlicEnabling::IsEnabledForProfile(profile)`.
   void UpdateGlicSelectionState(tabs::TabInterface* tab, Profile* profile);
 
+#if !BUILDFLAG(IS_ANDROID)
+  void CreateTextSelectionActionTabHelper(tabs::TabInterface& tab,
+                                          content::WebContents* web_contents);
+#endif  // !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<TabUIHelper> tab_ui_helper_;
 
   std::unique_ptr<permissions::PermissionIndicatorsTabData>
@@ -587,6 +597,12 @@ class TabFeatures {
   std::unique_ptr<glic::GlicTabIndicatorHelper> glic_tab_indicator_helper_;
   std::unique_ptr<glic::GlicSidePanelCoordinator> glic_side_panel_coordinator_;
   std::unique_ptr<glic::SelectionContextSender> glic_selection_context_sender_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Declared before `glic_selection_observer_` so `glic_selection_observer_` is
+  // destroyed while this helper is still alive.
+  std::unique_ptr<text_selection::TextSelectionActionTabHelper>
+      text_selection_action_tab_helper_;
+#endif  // !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<glic::GlicSelectionObserver> glic_selection_observer_;
   std::unique_ptr<glic::GlicWebDragObserver> glic_web_drag_observer_;
   std::unique_ptr<selection::SuggestionService> selection_suggestion_service_;
