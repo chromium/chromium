@@ -135,12 +135,22 @@ class ActorTaskUiModelImplTest : public testing::Test {
   }
   ActorTaskUiModel& model() { return *service().GetActorTaskUiModel(); }
 
+  // The Gemini conversation that a test task starts from.
+  static TaskSourceInfo::Conversation GeminiConversation() {
+    return {.provider = TaskSourceInfo::Conversation::Provider::kGemini,
+            .id = "conversation"};
+  }
+
   // Creates a task from `client`. The model lists only browser actuation tasks.
+  // By default the task starts from a Gemini conversation, so its client allows
+  // every control.
   ActorTask& CreateTask(
       TaskSourceInfo::Client client = TaskSourceInfo::Client::kBrowserActuator,
-      std::optional<ActorTaskOptions> options = std::nullopt) {
+      std::optional<ActorTaskOptions> options = std::nullopt,
+      std::optional<TaskSourceInfo::Conversation> conversation =
+          GeminiConversation()) {
     return *service().GetTask(service().CreateTaskForTesting(
-        TaskSourceInfo(client), std::move(options)));
+        TaskSourceInfo(client, std::move(conversation)), std::move(options)));
   }
 
   // Creates a task that has started acting, so that it can be interrupted.
@@ -210,6 +220,38 @@ TEST_F(ActorTaskUiModelImplTest, IgnoresTasksFromOtherClients) {
 
   EXPECT_TRUE(model().GetTasks().empty());
   EXPECT_TRUE(observer_.updated.empty());
+}
+
+TEST_F(ActorTaskUiModelImplTest, TaskFromGeminiConversationHasGeminiClient) {
+  const TaskId id = CreateTask().id();
+
+  EXPECT_EQ(TaskViewOf(id).caller_id, kGeminiClientId);
+}
+
+TEST_F(ActorTaskUiModelImplTest, TaskWithoutConversationHasNoClient) {
+  const TaskId id = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt)
+                        .id();
+
+  EXPECT_EQ(TaskViewOf(id).caller_id, "");
+}
+
+// A task with no client gets the default client's controls: Stop only.
+TEST_F(ActorTaskUiModelImplTest, TaskWithoutClientOffersOnlyStop) {
+  ActorTask& task = CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                               /*options=*/std::nullopt,
+                               /*conversation=*/std::nullopt);
+  AddTab(task);
+  task.SetState(State::kReflecting);
+  const TaskView task_view = TaskViewOf(task.id());
+  ASSERT_EQ(task_view.lifecycle, Lifecycle::kRunning);
+  EXPECT_EQ(task_view.allowed_controls, Controls({Control::kStop}));
+
+  // Controls the client doesn't allow do nothing.
+  model().Pause(task_view.id);
+  RunPostedTasks();
+  EXPECT_EQ(task.GetState(), State::kReflecting);
 }
 
 TEST_F(ActorTaskUiModelImplTest, GetTaskReturnsNulloptForUnknownId) {
@@ -1015,7 +1057,8 @@ TEST_F(ActorTaskUiModelImplTest, RecordsTaskStartedByClient) {
   base::HistogramTester histograms;
 
   CreateTask(TaskSourceInfo::Client::kGlic);
-  CreateTask(TaskSourceInfo::Client::kBrowserActuator);
+  CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+             /*options=*/std::nullopt, /*conversation=*/std::nullopt);
   service().CreateTaskForTesting(TaskSourceInfo(
       TaskSourceInfo::Client::kBrowserActuator,
       TaskSourceInfo::Conversation{

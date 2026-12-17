@@ -213,9 +213,15 @@ class ActorTaskSidePanelUiTest : public UiBrowserTest {
   }
 
  protected:
+  // Starts a server task from a Gemini conversation, so its client allows
+  // every control.
   void StartServerTask(std::string_view title) {
     actor::proto::ServerToBrowserPayload payload;
     payload.mutable_start_task()->set_task_title(std::string(title));
+    payload.mutable_start_task()
+        ->mutable_conversation_context()
+        ->mutable_gemini()
+        ->set_conversation_id("conversation");
     const auto* reply = SendFromServer(std::move(payload));
     ASSERT_TRUE(reply);
     ASSERT_EQ(reply->start_task().status(),

@@ -127,7 +127,8 @@ class ActorTaskUiModel {
     // Identifies this task in the model.
     TaskUiId id;
     // Identifies who started the task, so surfaces can show its name and
-    // icon. Opaque to this model.
+    // icon: one of the client IDs in `ActorTaskClientUiConfig`, or empty when
+    // Chrome doesn't know who started the task.
     std::string caller_id;
     // The actor task that acts for this task on this device, if there is one.
     std::optional<TaskId> actor_task_id;
@@ -159,9 +160,10 @@ class ActorTaskUiModel {
     // When the task was requested.
     base::Time start_time;
 
-    // Which controls the task allows right now, given its lifecycle and its
-    // state, such as whether its page is in a tab. Surfaces offer only these.
-    // Empty when none apply.
+    // Which controls the task allows right now, given its lifecycle, its
+    // state, such as whether its page is in a tab, and the controls its client
+    // permits in `ActorTaskClientUiConfig`. Surfaces offer only these. Empty
+    // when none apply.
     Controls allowed_controls;
 
     friend bool operator==(const TaskView&, const TaskView&) = default;

@@ -6,12 +6,14 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/containers/adapters.h"
+#include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
@@ -21,6 +23,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -44,6 +47,23 @@ using UserRequest = ActorTaskUiModel::UserRequest;
 // other clients have their own task UI.
 bool SupportsTaskType(const ActorTask& task) {
   return task.source_info().type == TaskSourceInfo::Client::kBrowserActuator;
+}
+
+// Returns the `ActorTaskClientUiConfig` client ID for `task`, or an empty
+// string when Chrome doesn't know who started it. A task started from a Gemini
+// conversation belongs to the Gemini client.
+std::string_view GetClientId(const ActorTask& task) {
+  const std::optional<TaskSourceInfo::Conversation>& conversation =
+      task.source_info().conversation;
+  if (!conversation.has_value()) {
+    return {};
+  }
+  // Exhaustive so that a new provider needs an explicit client ID.
+  switch (conversation->provider) {
+    case TaskSourceInfo::Conversation::Provider::kGemini:
+      return kGeminiClientId;
+  }
+  NOTREACHED();
 }
 
 Lifecycle GetLifecycle(const ActorTask& task) {
@@ -346,6 +366,9 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_view->id = id;
     task_view->actor_task_id = task.id();
     task_view->title = task.title();
+    // The task's conversation is set when the task is created, so its client
+    // doesn't change.
+    task_view->caller_id = std::string(GetClientId(task));
     task_view->start_time = base::Time::Now();
     task_metrics_state_.emplace(
         id, TaskMetricsState{.created_time = base::TimeTicks::Now()});
@@ -363,8 +386,11 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
   }
   const ActorSurfaceHandle actor_surface_handle =
       task.GetLastActuatedActorSurface();
-  const Controls allowed_controls =
-      GetAllowedControls(lifecycle, task, actor_surface_handle);
+  // Offer only the controls that both the task's state and its client allow.
+  const Controls allowed_controls = base::Intersection(
+      GetAllowedControls(lifecycle, task, actor_surface_handle),
+      ActorTaskClientUiConfig::ForClient(task_view->caller_id)
+          .allowed_controls);
   const bool changed =
       is_new_task ||
       std::tie(task_view->lifecycle, task_view->user_request,

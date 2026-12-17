@@ -108,9 +108,15 @@ class ActorTaskUiModelBrowserTest : public InProcessBrowserTest {
 
   // Creates a browser-actuator task running on `tab` with
   // `stop_task_on_detach=false` and returns its actor task ID and UI model ID.
+  // The task starts from a Gemini conversation, so its client allows every
+  // control.
   std::pair<TaskId, TaskUiId> StartRunningTaskOnTab(tabs::TabInterface& tab) {
     const TaskId task_id = GetActorService().CreateTask(
-        TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator),
+        TaskSourceInfo(
+            TaskSourceInfo::Client::kBrowserActuator,
+            TaskSourceInfo::Conversation{
+                .provider = TaskSourceInfo::Conversation::Provider::kGemini,
+                .id = "conversation"}),
         NoEnterprisePolicyChecker());
     ActorTask* task = GetActorService().GetTask(task_id);
     CHECK(task);

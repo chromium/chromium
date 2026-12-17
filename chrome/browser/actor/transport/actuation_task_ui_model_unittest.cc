@@ -25,6 +25,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 #include "chrome/browser/actor/transport/test_support/fake_transport_session.h"
@@ -113,10 +114,15 @@ class ActuationTaskUiModelTest : public testing::Test {
     return reply;
   }
 
-  // Starts the server task and returns the actor task it created.
+  // Starts the server task and returns the actor task it created. The task
+  // starts from a Gemini conversation, so its client allows every control.
   TaskId StartTask() {
     proto::ServerToBrowserPayload payload;
     payload.mutable_start_task()->set_task_title("Checkout");
+    payload.mutable_start_task()
+        ->mutable_conversation_context()
+        ->mutable_gemini()
+        ->set_conversation_id("conversation");
     const proto::BrowserToServerPayload& reply =
         SendFromServer(std::move(payload));
     EXPECT_EQ(reply.start_task().status(), proto::StartTaskResponse::STATUS_OK);
@@ -174,6 +180,7 @@ TEST_F(ActuationTaskUiModelTest, StartTaskListsStartingTask) {
   const TaskView task = GetOnlyTask();
   EXPECT_EQ(task.actor_task_id, task_id);
   EXPECT_EQ(task.title, "Checkout");
+  EXPECT_EQ(task.caller_id, kGeminiClientId);
   EXPECT_EQ(task.lifecycle, Lifecycle::kStarting);
   EXPECT_FALSE(task.user_request.has_value());
   EXPECT_EQ(task.allowed_controls,
