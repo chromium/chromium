@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -58,7 +59,10 @@ import java.util.function.Supplier;
 /** Unit tests for the {@link BookmarkBarContextMenuMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({ChromeFeatureList.BOOKMARKS_BAR_NTP, ChromeFeatureList.FLYOUT_IN_BOOKMARKS_BAR})
-@EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+@EnableFeatures({
+    ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU,
+    ChromeFeatureList.BOOKMARKS_BAR_CUT_COPY_PASTE,
+})
 public class BookmarkBarContextMenuMediatorTest {
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -80,6 +84,7 @@ public class BookmarkBarContextMenuMediatorTest {
         mActivityScenarioRule.getScenario().onActivity((activity) -> mActivity = activity);
 
         mBookmarkModel = FakeBookmarkModel.createModel();
+        mBookmarkModel.setEditBookmarksEnabled(/* enabled= */ true);
         doReturn(JUnitTestGURLs.URL_1).when(mCurrentTab).getUrl();
         IncognitoUtils.setEnabledForTesting(/* enabled= */ true);
 
@@ -107,6 +112,10 @@ public class BookmarkBarContextMenuMediatorTest {
                 divider(),
                 enabled(R.string.contextmenu_edit_bookmark_ellipsis),
                 enabled(R.string.bookmark_item_move),
+                divider(),
+                enabled(android.R.string.cut),
+                enabled(android.R.string.copy),
+                disabled(android.R.string.paste),
                 divider(),
                 enabled(R.string.bookmark_item_delete),
                 divider(),
@@ -175,7 +184,8 @@ public class BookmarkBarContextMenuMediatorTest {
                 mMediator.buildContextMenuModelList(
                         mBookmarkModel.getBookmarkById(bookmarkId),
                         mBookmarkModel,
-                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM);
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ false);
 
         for (ListItem item : list) {
             if (item.type != ListItemType.DIVIDER) {
@@ -215,16 +225,19 @@ public class BookmarkBarContextMenuMediatorTest {
                 mMediator.buildContextMenuModelList(
                         mBookmarkModel.getBookmarkById(bookmarkId),
                         mBookmarkModel,
-                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ false),
                 /* isBulk= */ false);
         assertOmitsIncognitoWindow(
                 mMediator.buildContextMenuModelList(
                         mBookmarkModel.getBookmarkById(folderId),
                         mBookmarkModel,
-                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER),
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER,
+                        /* canPaste= */ false),
                 /* isBulk= */ true);
         assertOmitsIncognitoWindow(
-                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel),
+                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(
+                        mBookmarkModel, /* canPaste= */ false),
                 /* isBulk= */ true);
     }
 
@@ -242,10 +255,12 @@ public class BookmarkBarContextMenuMediatorTest {
                 mMediator.buildContextMenuModelList(
                         mBookmarkModel.getBookmarkById(bookmarkId),
                         mBookmarkModel,
-                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ false),
                 /* isBulk= */ false);
         assertOmitsIncognitoWindow(
-                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel),
+                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(
+                        mBookmarkModel, /* canPaste= */ false),
                 /* isBulk= */ true);
     }
 
@@ -350,6 +365,86 @@ public class BookmarkBarContextMenuMediatorTest {
     }
 
     @Test
+    public void testManagedFolder_CopyEnabledCutDisabled() {
+        BookmarkId managedFolderId =
+                mBookmarkModel.addManagedFolder(
+                        mBookmarkModel.getDesktopFolderId(), "Managed Folder");
+        ModelList list =
+                buildItemMenu(
+                        managedFolderId,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER,
+                        /* canPaste= */ true);
+
+        assertCutDisabledAndCopy(list, /* copyEnabled= */ true);
+        assertFalse(isMenuItemEnabled(list, android.R.string.paste));
+    }
+
+    @Test
+    public void testNonEditableNormalBookmark_CopyEnabledCutDisabled() {
+        BookmarkItem item =
+                new BookmarkItem(
+                        new BookmarkId(999L, BookmarkType.NORMAL),
+                        "Read-only",
+                        JUnitTestGURLs.URL_1,
+                        /* isFolder= */ false,
+                        mBookmarkModel.getDesktopFolderId(),
+                        /* isEditable= */ false,
+                        /* isManaged= */ false,
+                        /* dateAdded= */ 0,
+                        /* read= */ false,
+                        /* dateLastOpened= */ 0,
+                        /* isAccountBookmark= */ false);
+        ModelList list =
+                mMediator.buildContextMenuModelList(
+                        item,
+                        mBookmarkModel,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ true);
+
+        assertCutDisabledAndCopy(list, /* copyEnabled= */ true);
+        assertTrue(isMenuItemEnabled(list, android.R.string.paste));
+    }
+
+    @Test
+    public void testPartnerBookmark_CutCopyAndPasteDisabled() {
+        BookmarkId partnerBookmarkId =
+                mBookmarkModel.addPartnerBookmarkItem("Partner", JUnitTestGURLs.URL_1);
+        ModelList list =
+                buildItemMenu(
+                        partnerBookmarkId,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ true);
+
+        assertCutDisabledAndCopy(list, /* copyEnabled= */ false);
+        assertFalse(isMenuItemEnabled(list, android.R.string.paste));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CUT_COPY_PASTE)
+    public void testCutCopyPasteDisabled_OmitsClipboardItemsAndExtraDividers() {
+        BookmarkId bookmarkId = addBookmark("Bookmark", JUnitTestGURLs.URL_1);
+        ModelList itemMenu =
+                buildItemMenu(
+                        bookmarkId,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ true);
+
+        assertNotNull(getMenuItem(itemMenu, R.string.contextmenu_edit_bookmark_ellipsis));
+        assertNotNull(getMenuItem(itemMenu, R.string.bookmark_item_move));
+        assertNotNull(getMenuItem(itemMenu, R.string.bookmark_item_delete));
+        assertNull(getMenuItem(itemMenu, android.R.string.cut));
+        assertNull(getMenuItem(itemMenu, android.R.string.copy));
+        assertNull(getMenuItem(itemMenu, android.R.string.paste));
+        assertNoConsecutiveDividers(itemMenu);
+
+        ModelList emptySpaceMenu = buildEmptySpaceMenu(/* canPaste= */ true);
+        assertNull(getMenuItem(emptySpaceMenu, android.R.string.cut));
+        assertNull(getMenuItem(emptySpaceMenu, android.R.string.copy));
+        assertNull(getMenuItem(emptySpaceMenu, android.R.string.paste));
+        assertNoConsecutiveDividers(emptySpaceMenu);
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
     public void testDesktopRootFolder_DisabledActions_NtpFeatureEnabled() {
         ModelList list =
@@ -369,6 +464,18 @@ public class BookmarkBarContextMenuMediatorTest {
                 list,
                 openFolderItems(/* count= */ 0),
                 enabled(R.string.contextmenu_show_bookmarks_bar));
+    }
+
+    @Test
+    public void testEmptySpaceContextMenu_CanPasteEnabled() {
+        ModelList list = buildEmptySpaceMenu(/* canPaste= */ true);
+        assertFalse(isMenuItemEnabled(list, android.R.string.cut));
+        assertFalse(isMenuItemEnabled(list, android.R.string.copy));
+        assertTrue(isMenuItemEnabled(list, android.R.string.paste));
+
+        mBookmarkModel.setEditBookmarksEnabled(/* enabled= */ false);
+        ModelList disabledList = buildEmptySpaceMenu(/* canPaste= */ true);
+        assertFalse(isMenuItemEnabled(disabledList, android.R.string.paste));
     }
 
     @Test
@@ -519,6 +626,69 @@ public class BookmarkBarContextMenuMediatorTest {
                 buildItemMenu(bookmarkId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
                 R.string.bookmark_item_delete);
         verify(mContextMenuDelegate).deleteBookmark(eq(bookmarkId));
+    }
+
+    @Test
+    public void testClickCut() {
+        BookmarkId bookmarkId = addBookmark("Bookmark", JUnitTestGURLs.URL_1);
+        clickAndVerifyAction(
+                buildItemMenu(bookmarkId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                android.R.string.cut,
+                "Bookmarks.BookmarkBar.ContextMenu.BookmarkBarItem.Action",
+                BookmarkBarContextMenuAction.CUT);
+        verify(mContextMenuDelegate).cutBookmark(eq(bookmarkId));
+    }
+
+    @Test
+    public void testClickCopy() {
+        BookmarkId bookmarkId = addBookmark("Bookmark", JUnitTestGURLs.URL_1);
+        clickAndVerifyAction(
+                buildItemMenu(bookmarkId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM),
+                android.R.string.copy,
+                "Bookmarks.BookmarkBar.ContextMenu.BookmarkBarItem.Action",
+                BookmarkBarContextMenuAction.COPY);
+        verify(mContextMenuDelegate).copyBookmark(eq(bookmarkId));
+    }
+
+    @Test
+    public void testClickPaste_BookmarkItem() {
+        BookmarkId parentId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId bookmarkId = addBookmark("Bookmark", JUnitTestGURLs.URL_1);
+        clickAndVerifyAction(
+                buildItemMenu(
+                        bookmarkId,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ true),
+                android.R.string.paste,
+                "Bookmarks.BookmarkBar.ContextMenu.BookmarkBarItem.Action",
+                BookmarkBarContextMenuAction.PASTE);
+        verify(mContextMenuDelegate).pasteBookmark(eq(parentId), eq(bookmarkId));
+    }
+
+    @Test
+    public void testClickPaste_Folder() {
+        BookmarkId folderId = addFolder("My Special Folder");
+        clickAndVerifyAction(
+                buildItemMenu(
+                        folderId,
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER,
+                        /* canPaste= */ true),
+                android.R.string.paste,
+                "Bookmarks.BookmarkBar.ContextMenu.BookmarkBarFolder.Action",
+                BookmarkBarContextMenuAction.PASTE);
+        verify(mContextMenuDelegate).pasteBookmark(eq(folderId), /* insertAfterId= */ eq(null));
+    }
+
+    @Test
+    public void testClickPaste_EmptySpace() {
+        BookmarkId expectedParentId = mBookmarkModel.getAccountDesktopFolderId();
+        clickAndVerifyAction(
+                buildEmptySpaceMenu(/* canPaste= */ true),
+                android.R.string.paste,
+                "Bookmarks.BookmarkBar.ContextMenu.EmptySpace.Action",
+                BookmarkBarContextMenuAction.PASTE);
+        verify(mContextMenuDelegate)
+                .pasteBookmark(eq(expectedParentId), /* insertAfterId= */ eq(null));
     }
 
     @Test
@@ -757,8 +927,13 @@ public class BookmarkBarContextMenuMediatorTest {
 
     private ModelList buildItemMenu(
             BookmarkId id, @BookmarkBarContextMenuEntrypoint int entrypoint) {
+        return buildItemMenu(id, entrypoint, /* canPaste= */ false);
+    }
+
+    private ModelList buildItemMenu(
+            BookmarkId id, @BookmarkBarContextMenuEntrypoint int entrypoint, boolean canPaste) {
         return mMediator.buildContextMenuModelList(
-                mBookmarkModel.getBookmarkById(id), mBookmarkModel, entrypoint);
+                mBookmarkModel.getBookmarkById(id), mBookmarkModel, entrypoint, canPaste);
     }
 
     private ModelList buildBookmarkItemMenu(String title, GURL url) {
@@ -772,7 +947,25 @@ public class BookmarkBarContextMenuMediatorTest {
     }
 
     private ModelList buildEmptySpaceMenu() {
-        return mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel);
+        return buildEmptySpaceMenu(/* canPaste= */ false);
+    }
+
+    private ModelList buildEmptySpaceMenu(boolean canPaste) {
+        return mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel, canPaste);
+    }
+
+    private static void assertNoConsecutiveDividers(ModelList list) {
+        for (int i = 1; i < list.size(); i++) {
+            assertFalse(
+                    "Consecutive dividers at index " + i,
+                    list.get(i - 1).type == ListItemType.DIVIDER
+                            && list.get(i).type == ListItemType.DIVIDER);
+        }
+    }
+
+    private void assertCutDisabledAndCopy(ModelList list, boolean copyEnabled) {
+        assertFalse(isMenuItemEnabled(list, android.R.string.cut));
+        assertEquals(copyEnabled, isMenuItemEnabled(list, android.R.string.copy));
     }
 
     private void clickAndVerifyDismiss(Iterable<ListItem> list, int titleResId) {
@@ -784,6 +977,20 @@ public class BookmarkBarContextMenuMediatorTest {
             Iterable<ListItem> list, int pluralResId, int quantity) {
         clickPlural(list, pluralResId, quantity);
         verify(mDismissRunnable).run();
+    }
+
+    private void clickAndVerifyAction(
+            ModelList list,
+            int titleResId,
+            String histogramName,
+            @BookmarkBarContextMenuAction int expectedAction) {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(histogramName, expectedAction)
+                        .build();
+        assertTrue(isMenuItemEnabled(list, titleResId));
+        clickAndVerifyDismiss(list, titleResId);
+        histogramWatcher.assertExpected();
     }
 
     private List<ListItem> getVisibilitySubmenuItems(ModelList list) {
@@ -859,6 +1066,10 @@ public class BookmarkBarContextMenuMediatorTest {
                         item(R.string.contextmenu_edit_bookmark_ellipsis, canEdit),
                         item(R.string.bookmark_item_move, canEdit),
                         divider(),
+                        item(android.R.string.cut, canEdit),
+                        item(android.R.string.copy, canEdit),
+                        disabled(android.R.string.paste),
+                        divider(),
                         item(R.string.bookmark_item_delete, canEdit),
                         divider(),
                         enabled(R.string.contextmenu_add_page),
@@ -875,6 +1086,10 @@ public class BookmarkBarContextMenuMediatorTest {
         expected.addAll(
                 List.of(
                         divider(),
+                        disabled(android.R.string.cut),
+                        disabled(android.R.string.copy),
+                        disabled(android.R.string.paste),
+                        divider(),
                         enabled(R.string.contextmenu_add_page),
                         enabled(R.string.contextmenu_add_folder),
                         divider(),
@@ -885,6 +1100,12 @@ public class BookmarkBarContextMenuMediatorTest {
 
     private ExpectedItem item(int titleResId, boolean enabled) {
         return enabled ? enabled(titleResId) : disabled(titleResId);
+    }
+
+    private boolean isMenuItemEnabled(ModelList list, int titleResId) {
+        PropertyModel item = getMenuItem(list, titleResId);
+        assertNotNull("Menu item not found: " + mActivity.getString(titleResId), item);
+        return item.get(ListMenuItemProperties.ENABLED);
     }
 
     private ExpectedItem submenu(int titleResId) {
@@ -960,7 +1181,9 @@ public class BookmarkBarContextMenuMediatorTest {
                                 BookmarkBarContextMenuAction.ADD_PAGE)
                         .build();
 
-        ModelList list = mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(mBookmarkModel);
+        ModelList list =
+                mMediator.buildBookmarksBarEmptySpaceContextMenuModelList(
+                        mBookmarkModel, /* canPaste= */ false);
         click(list, R.string.contextmenu_add_page);
 
         histogramWatcher.assertExpected();
@@ -984,7 +1207,8 @@ public class BookmarkBarContextMenuMediatorTest {
                 mMediator.buildContextMenuModelList(
                         bookmarkItem,
                         mBookmarkModel,
-                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM);
+                        BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_ITEM,
+                        /* canPaste= */ false);
         click(list, R.string.contextmenu_open_in_new_tab);
 
         histogramWatcher.assertExpected();

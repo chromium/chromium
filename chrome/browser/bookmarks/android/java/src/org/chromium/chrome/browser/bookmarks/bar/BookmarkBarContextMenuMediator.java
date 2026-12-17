@@ -29,6 +29,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
@@ -81,7 +82,8 @@ class BookmarkBarContextMenuMediator {
     ModelList buildContextMenuModelList(
             BookmarkItem item,
             BookmarkModel bookmarkModel,
-            @BookmarkBarContextMenuEntrypoint int entrypoint) {
+            @BookmarkBarContextMenuEntrypoint int entrypoint,
+            boolean canPaste) {
         mCurrentEntrypoint = entrypoint;
         final Profile profile = mProfileSupplier.get();
         if (profile == null) return new ModelList();
@@ -99,7 +101,7 @@ class BookmarkBarContextMenuMediator {
         ModelList listItems = new ModelList();
 
         BookmarkId id = item.getId();
-        BookmarkId parentId = item.isFolder() ? item.getId() : item.getParentId();
+        BookmarkId parentId = item.isFolder() ? id : item.getParentId();
 
         if (item.isFolder()) {
             addFolderOpenOptions(
@@ -114,13 +116,17 @@ class BookmarkBarContextMenuMediator {
         }
 
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
-        addCommonActions(listItems, id, parentId, isIncognito, canEditOrMoveOrDelete);
+        addModifyOptions(
+                listItems, item, bookmarkModel, isIncognito, canEditOrMoveOrDelete, canPaste);
+        listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
+        addCommonActions(listItems, parentId, isIncognito);
         addVisibilityControlActions(listItems, isIncognito);
 
         return listItems;
     }
 
-    ModelList buildBookmarksBarEmptySpaceContextMenuModelList(BookmarkModel bookmarkModel) {
+    ModelList buildBookmarksBarEmptySpaceContextMenuModelList(
+            BookmarkModel bookmarkModel, boolean canPaste) {
         mCurrentEntrypoint = BookmarkBarContextMenuEntrypoint.EMPTY_SPACE;
         final Profile profile = mProfileSupplier.get();
         if (profile == null) return new ModelList();
@@ -147,12 +153,69 @@ class BookmarkBarContextMenuMediator {
                 isIncognito,
                 showIncognitoWindow,
                 parentTitle);
+        addClipboardOptionsToContextMenuModelList(
+                listItems,
+                /* item= */ null,
+                parentId,
+                bookmarkModel,
+                isIncognito,
+                /* canEdit= */ false,
+                /* canCopy= */ false,
+                canPaste);
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
-        addCommonActions(
-                listItems, /* id= */ null, parentId, isIncognito, /* modifyEnabled= */ false);
+        addCommonActions(listItems, parentId, isIncognito);
         addVisibilityControlActions(listItems, isIncognito);
 
         return listItems;
+    }
+
+    private void addClipboardOptionsToContextMenuModelList(
+            ModelList listItems,
+            @Nullable BookmarkItem item,
+            BookmarkId parentId,
+            BookmarkModel bookmarkModel,
+            boolean isIncognito,
+            boolean canEdit,
+            boolean canCopy,
+            boolean canPaste) {
+        if (!ChromeFeatureList.sBookmarksBarCutCopyPaste.isEnabled()) return;
+        @Nullable BookmarkId id = item != null ? item.getId() : null;
+        @Nullable BookmarkId insertAfterId = (item == null || item.isFolder()) ? null : id;
+        listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
+        listItems.add(
+                buildContextMenuItem(
+                        mContext.getString(android.R.string.cut),
+                        /* iconResId= */ 0,
+                        isIncognito,
+                        canEdit,
+                        v -> {
+                            if (id != null) cutBookmark(id);
+                        }));
+        listItems.add(
+                buildContextMenuItem(
+                        mContext.getString(android.R.string.copy),
+                        /* iconResId= */ 0,
+                        isIncognito,
+                        canCopy,
+                        v -> {
+                            if (id != null) copyBookmark(id);
+                        }));
+        listItems.add(
+                buildContextMenuItem(
+                        mContext.getString(android.R.string.paste),
+                        /* iconResId= */ 0,
+                        isIncognito,
+                        canPasteIntoParent(bookmarkModel, parentId, canPaste),
+                        v -> pasteBookmark(parentId, insertAfterId)));
+    }
+
+    private static boolean canPasteIntoParent(
+            BookmarkModel bookmarkModel, @Nullable BookmarkId parentId, boolean canPaste) {
+        return canPaste
+                && parentId != null
+                && parentId.getType() == BookmarkType.NORMAL
+                && bookmarkModel.isEditBookmarksEnabled()
+                && BookmarkUtils.canAddFolderToParent(bookmarkModel, parentId);
     }
 
     /** Adds options for opening a folder (e.g. bulk "Open all" actions). */
@@ -307,7 +370,14 @@ class BookmarkBarContextMenuMediator {
     }
 
     private void addModifyOptions(
-            ModelList listItems, BookmarkId id, boolean isIncognito, boolean enabled) {
+            ModelList listItems,
+            BookmarkItem item,
+            BookmarkModel bookmarkModel,
+            boolean isIncognito,
+            boolean enabled,
+            boolean canPaste) {
+        BookmarkId id = item.getId();
+
         listItems.add(
                 buildContextMenuItem(
                         mContext.getString(R.string.contextmenu_edit_bookmark_ellipsis),
@@ -323,6 +393,12 @@ class BookmarkBarContextMenuMediator {
                         enabled,
                         v -> moveBookmark(id)));
 
+        BookmarkId parentId = item.isFolder() ? id : item.getParentId();
+        boolean canCopy = enabled && id.getType() == BookmarkType.NORMAL;
+        boolean canCut = canCopy && item.isEditable() && !item.isManaged();
+        addClipboardOptionsToContextMenuModelList(
+                listItems, item, parentId, bookmarkModel, isIncognito, canCut, canCopy, canPaste);
+
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
 
         listItems.add(
@@ -335,20 +411,10 @@ class BookmarkBarContextMenuMediator {
     }
 
     /**
-     * Adds actions common to all bookmarks bar context menus, including folder/bookmark
-     * modification options (edit, move, delete) and bar-level settings (add page, add folder, open
+     * Adds bar-level actions common to all bookmarks bar context menus (add page, add folder, open
      * manager).
      */
-    private void addCommonActions(
-            ModelList listItems,
-            @Nullable BookmarkId id,
-            BookmarkId parentId,
-            boolean isIncognito,
-            boolean modifyEnabled) {
-        if (id != null) {
-            addModifyOptions(listItems, id, isIncognito, modifyEnabled);
-            listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
-        }
+    private void addCommonActions(ModelList listItems, BookmarkId parentId, boolean isIncognito) {
         final Tab currentTab = mCurrentTabSupplier.get();
         if (currentTab != null && currentTab.getUrl() != null && currentTab.getUrl().isValid()) {
             listItems.add(
@@ -482,6 +548,24 @@ class BookmarkBarContextMenuMediator {
     private void deleteBookmark(BookmarkId id) {
         recordAction(BookmarkBarContextMenuAction.DELETE);
         mContextMenuDelegate.deleteBookmark(id);
+        mDismissRunnable.run();
+    }
+
+    private void cutBookmark(BookmarkId id) {
+        recordAction(BookmarkBarContextMenuAction.CUT);
+        mContextMenuDelegate.cutBookmark(id);
+        mDismissRunnable.run();
+    }
+
+    private void copyBookmark(BookmarkId id) {
+        recordAction(BookmarkBarContextMenuAction.COPY);
+        mContextMenuDelegate.copyBookmark(id);
+        mDismissRunnable.run();
+    }
+
+    private void pasteBookmark(BookmarkId parentId, @Nullable BookmarkId insertAfterId) {
+        recordAction(BookmarkBarContextMenuAction.PASTE);
+        mContextMenuDelegate.pasteBookmark(parentId, insertAfterId);
         mDismissRunnable.run();
     }
 

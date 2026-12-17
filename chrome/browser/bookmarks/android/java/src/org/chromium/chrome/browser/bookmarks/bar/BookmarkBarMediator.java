@@ -372,7 +372,8 @@ class BookmarkBarMediator
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
                 (profile, model) -> {
                     ModelList menuModel =
-                            mContextMenuMediator.buildContextMenuModelList(item, model, entrypoint);
+                            mContextMenuMediator.buildContextMenuModelList(
+                                    item, model, entrypoint, /* canPaste= */ false);
                     showContextMenu(menuModel, anchorView, offset, profile.isOffTheRecord());
                 });
     }
@@ -409,7 +410,7 @@ class BookmarkBarMediator
                             BookmarkBarContextMenuEntrypoint.EMPTY_SPACE, gesture);
                     ModelList menuModel =
                             mContextMenuMediator.buildBookmarksBarEmptySpaceContextMenuModelList(
-                                    model);
+                                    model, /* canPaste= */ false);
                     showContextMenu(
                             menuModel,
                             mBookmarkBarView,
@@ -821,6 +822,15 @@ class BookmarkBarMediator
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
                 (profile, model) -> model.deleteBookmarks(mBookmarkUndoController, id));
     }
+
+    @Override
+    public void cutBookmark(BookmarkId id) {}
+
+    @Override
+    public void copyBookmark(BookmarkId id) {}
+
+    @Override
+    public void pasteBookmark(BookmarkId parentId, @Nullable BookmarkId insertAfterId) {}
 
     @Override
     public void addPage(BookmarkId parentId) {

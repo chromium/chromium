@@ -1738,7 +1738,7 @@ public abstract class ChromeFeatureList {
     public static final MutableFlagWithSafeDefault sBookmarksBarContextMenu =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CONTEXT_MENU, false);
     public static final MutableFlagWithSafeDefault sBookmarksBarCutCopyPaste =
-            newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CUT_COPY_PASTE, true);
+            newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CUT_COPY_PASTE, false);
     public static final MutableFlagWithSafeDefault sBookmarksBarNTP =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_NTP, false);
     public static final MutableFlagWithSafeDefault sBrowserControlsEarlyResize =

@@ -64,6 +64,9 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Add page"/>
   <int value="8" label="Add folder"/>
   <int value="9" label="Open bookmarks manager"/>
+  <int value="10" label="Cut"/>
+  <int value="11" label="Copy"/>
+  <int value="12" label="Paste"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/bar/BookmarkBarContextMenuMetrics.java:BookmarkBarContextMenuAction) -->

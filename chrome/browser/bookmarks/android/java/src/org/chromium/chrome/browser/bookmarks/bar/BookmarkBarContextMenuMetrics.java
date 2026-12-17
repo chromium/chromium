@@ -25,7 +25,10 @@ public class BookmarkBarContextMenuMetrics {
         BookmarkBarContextMenuAction.DELETE,
         BookmarkBarContextMenuAction.ADD_PAGE,
         BookmarkBarContextMenuAction.ADD_FOLDER,
-        BookmarkBarContextMenuAction.OPEN_BOOKMARKS_MANAGER
+        BookmarkBarContextMenuAction.OPEN_BOOKMARKS_MANAGER,
+        BookmarkBarContextMenuAction.CUT,
+        BookmarkBarContextMenuAction.COPY,
+        BookmarkBarContextMenuAction.PASTE
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface BookmarkBarContextMenuAction {
@@ -39,7 +42,10 @@ public class BookmarkBarContextMenuMetrics {
         int ADD_PAGE = 7;
         int ADD_FOLDER = 8;
         int OPEN_BOOKMARKS_MANAGER = 9;
-        int NUM_ENTRIES = 10;
+        int CUT = 10;
+        int COPY = 11;
+        int PASTE = 12;
+        int NUM_ENTRIES = 13;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/bookmarks/enums.xml:BookmarkBarContextMenuAction)

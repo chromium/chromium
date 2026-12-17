@@ -115,6 +115,29 @@ public interface BookmarkBarContextMenuDelegate {
     void deleteBookmark(BookmarkId id);
 
     /**
+     * Copies the specified bookmark or folder to the clipboard and removes it.
+     *
+     * @param id The {@link BookmarkId} of the bookmark or folder to cut.
+     */
+    void cutBookmark(BookmarkId id);
+
+    /**
+     * Copies the specified bookmark or folder to the clipboard.
+     *
+     * @param id The {@link BookmarkId} of the bookmark or folder to copy.
+     */
+    void copyBookmark(BookmarkId id);
+
+    /**
+     * Pastes bookmarks or URLs from the clipboard into {@code parentId}, inserting immediately
+     * after {@code insertAfterId} when non-null or appending at the end otherwise.
+     *
+     * @param parentId The {@link BookmarkId} of the target parent folder.
+     * @param insertAfterId The {@link BookmarkId} to insert after, or {@code null} to append.
+     */
+    void pasteBookmark(BookmarkId parentId, @Nullable BookmarkId insertAfterId);
+
+    /**
      * Adds the current active tab as a bookmark inside the specified parent folder.
      *
      * @param parentId The {@link BookmarkId} of the parent folder.
