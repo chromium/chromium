@@ -2722,6 +2722,7 @@
   // was not reloaded since.
   if (!_aimEligibilityService->IsFuseboxEligible()) {
     [self openAIMWeb];
+    return;
   }
 
   if (IsComposeboxPlusButtonBottomSheet()) {
