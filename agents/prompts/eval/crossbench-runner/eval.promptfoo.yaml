@@ -45,7 +45,7 @@ tests:
         the shard maps?
     assert:
       - type: contains
-        value: "generate_perf_sharding.py"
+        value: "tools/perf/generate_perf_sharding.py"
   - vars:
       query: >-
         browser_window_first_paint_ms regressed by 30ms on mac-m1-pro-perf in
@@ -55,3 +55,28 @@ tests:
     assert:
       - type: contains
         value: "InitialWebUI.Startup.BrowserWindow.FirstPaint"
+  - vars:
+      query: >-
+        My browser_startup.crossbench Pinpoint job on win-10-perf had a failed
+        attempt in the experiment arm and shows a large pooled mean change. How
+        should I analyze the results reliably?
+    assert:
+      - type: icontains-any
+        value: ["bot_id", "bot id"]
+      - type: icontains-any
+        value: ["warm run", "cold run", "cb_run"]
+      - type: icontains-any
+        value: ["arm-independent", "pre-treatment", "dimensions", "prior A/A"]
+  - vars:
+      query: >-
+        When running a local browser-startup A/B comparison with
+        --enable-features for a WebUIReloadButton feature with field trials
+        enabled, other features in the study disappeared. Why did that happen,
+        and how should I override a single InitialWebUI feature cleanly?
+    assert:
+      - type: contains
+        value: "fieldtrial_testing_config.json"
+      - type: icontains-any
+        value: ["skip", "entire study", "drops", "dropping"]
+      - type: contains
+        value: "--initial-webui-features=enabled"

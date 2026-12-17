@@ -2,10 +2,9 @@
 name: crossbench-runner
 description: >-
   Assists developers in configuring, executing, and analyzing Crossbench
-  benchmarks (native commands and web-tests) in Chromium.
-trigger: >-
-  Load this when the user asks how to run Crossbench, browser_startup,
-  web-tests, or where to find trace/CSV performance results.
+  benchmarks (native commands and web-tests) in Chromium. Use when asked how to
+  run Crossbench, browser_startup, web-tests, or Pinpoint Crossbench jobs, or
+  where to find trace/CSV performance results.
 ---
 
 # Crossbench Benchmark Runner
@@ -184,11 +183,24 @@ flags:
   target output directory to ensure `is_debug = false` and
   `dcheck_always_on = false`. Debug or DCHECK-enabled builds add significant
   variance and overhead to startup paths.
-- **Isolate Stories with `--separate`**: By default, multi-story configs
-  (`story.hjson` defines `newtab_startup`, `blank_startup`, and
-  `google_startup`) run in a single browser session unless separated. Always
-  pass `--separate` so Crossbench launches a fresh browser process for each
-  story, or filter to a single story with `--stories=newtab_startup`.
+- **Story Selection & Isolation**: `story.hjson` defines `newtab_startup`,
+  `blank_startup`, `google_startup`, and `new_window`. `browser-startup` enables
+  `--separate` by default (`*_startup` stories launch directly to
+  `startup_urls`; `new_window` opens a second window whose Window-2 metrics use
+  `new_window_*.csv`). Filter with `--stories=<name>`.
+- **Avoid Skipping `fieldtrial_testing_config.json` Studies**: Passing
+  `--enable-features` / `--disable-features` for any feature in a
+  `testing/variations/fieldtrial_testing_config.json` study (with
+  `--enable-field-trial-config` / `--enable-field-trials`) skips the entire
+  study, dropping sibling features and params. For desktop InitialWebUI, pass
+  `--initial-webui-features=enabled` symmetrically on **both** local A/B arms
+  (after `--` or in `browser.config.hjson`): it expands `kInitialWebUIFeatures`
+  before Variations (superseding `WebUIReloadButtonStudy`) while preserving
+  explicit feature overrides.
+- **Keep Verbose Trace Categories Off During Timing Runs**: Do not enable
+  high-frequency categories (`"browser"`, `--trace-startup=*`) during A/B timing
+  runs—extra instrumentation skews startup latency. Keep default `probe.hjson`
+  categories for timing; add extra ones only when profiling.
 - **Bypass Local Environment Checks**: Pass `--env-validation=warn` when running
   on local workstations or CloudTop VMs so Crossbench does not abort on running
   background processes or CPU governors.
@@ -209,7 +221,7 @@ flags:
   `100` and compare medians (`P50`), `P90`, Hodges-Lehmann estimators, or paired
   per-repetition diffs matched by `cb_run` across interleaved runs rather than
   relying on small-N means.
-- **Distinguish CPU `FirstPaint` vs. Actual Screen Presentation**:
+- **Startup Guardrail Metrics & CPU vs. Screen `FirstPaint`**:
   `Startup.BrowserWindow.FirstPaint` (`browser_window_first_paint_ms`) is
   recorded in `BrowserView::PaintChildren` when CPU display-list recording
   (`LayerTreeHost::DoUpdateLayers`) finishes—not when pixels appear on screen.
@@ -217,14 +229,17 @@ flags:
   `VizCompositorThread` `CVDisplayLink` initialization (`WindowServer` RPC) and
   `CrBrowserMain`'s `BrowserCrApplication::sendEvent` can shift CPU `FirstPaint`
   by `~25-30 ms` between bimodal clusters while actual screen presentation
-  shifts by `<0.5 VSync`. Always cross-check the
-  `InitialWebUI.Startup.BrowserWindow.FirstPaint` UMA histogram / async Perfetto
-  trace slice (which records `presentation_feedback.timestamp` in
-  `BrowserView::OnFirstPresentation` when `"waap"` is enabled in the `perfetto`
-  probe's `enabled_categories` and can be queried via a custom `trace_processor`
-  SQL probe or inspected in the trace),
-  `SubmitCompositorFrameToPresentationCompositorFrame`, and
-  `Startup.FirstWebContents.NonEmptyPaint3` when triaging startup regressions.
+  shifts by `<0.5 VSync`. Always cross-check these `probe.hjson` guardrail UMA
+  histograms (the legacy `"waap"` category enables matching async slices; check
+  `SubmitCompositorFrameToPresentationCompositorFrame` separately via viz
+  traces):
+  - `InitialWebUI.Startup.BrowserWindow.FirstPaint`
+    (`initial_webui_browser_window_first_paint.csv`; screen presentation in
+    `BrowserView::OnFirstPresentation`),
+  - `InitialWebUI.Startup.ReloadButton.FirstContentfulPaint`
+    (`reload_button_fcp.csv`; `InitialWebUI` + `WebUIReloadButton` only), and
+  - `Startup.FirstWebContents.NonEmptyPaint3`
+    (`first_web_contents_non_empty_paint.csv`; main web contents paint).
 - **Default ChromeDriver Isolation**: Note that ChromeDriver automatically
   passes `--disable-extensions`, `--disable-sync`, and creates a fresh temporary
   `--user-data-dir` per run by default.
@@ -236,16 +251,62 @@ When a Crossbench benchmark is added or modified in Chromium's
 not reach the swarming bots automatically.
 
 - **Required Action**: You must regenerate the JSON shard maps by running
-  `vpython3 tools/perf/core/generate_perf_sharding.py update -o` from the
-  Chromium root. The resulting JSON changes in `tools/perf/core/shard_maps/`
-  must be included in the CL.
+  `vpython3 tools/perf/generate_perf_sharding.py update -o` (and verify with
+  `validate`) from the Chromium root. The resulting JSON changes in
+  `tools/perf/core/shard_maps/` must be included in the CL.
 
 ### 7. Pinpoint & Trybot Executions
 
-- **Restricted Bots**: Some performance bots (e.g., `mac-m1-pro-perf`) are
-  CI-only and will return a "No props found" or "Bot invalid" error if used for
-  on-demand Pinpoint jobs. Advise users to test on equivalent capacity bots like
-  `mac-m1_mini_2020-perf` or standard trybots like `linux-perf-rel`.
+- **Launching `browser_startup.crossbench` Pinpoint Jobs**: Supported directly
+  on `linux-r350-perf`, `mac-m1-pro-perf`, and `win-10-perf` (shard-map defaults
+  in `tools/perf/core/bot_platforms.py`: `--repeat=10`,
+  `--enable-field-trials=benchmarking`,
+  `--extra-browser-args=--initial-webui-features=enabled`):
+  ```bash
+  pinpoint experiment-telemetry-start \
+    -benchmark=browser_startup.crossbench -story=default -attempts=10 \
+    -cfg=linux-r350-perf,mac-m1-pro-perf,win-10-perf \
+    -base-commit=<sha> -exp-commit=<sha> -exp-patch-url=<cl_url>
+  ```
+  - `-attempts=10` gives 90 warm runs/story but `<= 10` Cold Run `0`
+    (`cb_run == 0`) samples across all bots; use `-attempts=20+` for cold or
+    stratified `win-10-perf` runs.
+  - Put extra Crossbench flags after `--` (applied to **both** arms—use a CL
+    patch for arm-specific diffs), wrapping raw Chrome switches in
+    `--extra-browser-args="..."` after `--` (e.g.,
+    `... -- --disable-features=Foo --extra-browser-args="--my-switch"`). Because
+    `--extra-browser-args` is additive, a second `--initial-webui-features=...`
+    collides in Crossbench; override features with `--disable-features` /
+    `--enable-features` instead.
+- **Restricted / CI-Only Bots (Other Benchmarks)**: For waterfall bots returning
+  "No props found" / "Bot invalid", use an equivalent Pinpoint bot (e.g.,
+  `mac-m1_mini_2020-perf`), a perf trybot (`linux-perf-rel`), or CAS traces
+  below (these lack `browser_startup.crossbench` shard-map defaults).
+- **Analyzing Pinpoint Results (`bot_id` Pairing & Stratification)**:
+  1. Fetch job metadata and per-attempt CAS traces / CSVs:
+     ```bash
+     pinpoint get-job -name=<job_id> -json > <out_dir>/job.json
+     pinpoint get-job -name=<job_id> -download-artifacts -work-dir=<out_dir>
+     ```
+  2. Pair strictly across physical Swarming `bot_id`s (`bot` in `job.json`)
+     succeeding in **both** arms—aggregating per `(bot_id, story, arm)` when
+     attempt counts differ—never comparing unpaired (`N_A != N_B`) medians or
+     positionally zipping Pinpoint's `results2` arrays after a failed attempt.
+  3. Separate Cold Run `0` (`cb_run == 0` per attempt) from Warm Runs `1..N-1`
+     (Section 5) and compute paired diffs and cluster-bootstrap 95% CIs grouped
+     by `bot_id` (keeping all stories on a bot in one cluster for cross-story
+     summaries).
+  4. On heterogeneous pools like `win-10-perf` (`< 1 s` fast-disk vs.
+     multi-second slow-disk), stratify strictly by external/pre-treatment
+     arm-independent metadata (Swarming hardware/disk dimensions or prior A/A
+     history—never baseline-arm latency alone, nor within-job combined latency
+     when counts or variances differ across arms) and run an A/A job to bound
+     cold-run noise.
+- **Verify CI Step Execution (`--ignore-benchmark-exit-code`)**: ChromiumPerf
+  testers pass `--ignore-benchmark-exit-code`, leaving the top-level step green
+  even if Crossbench crashed (`Duration: N/A`). Check per-benchmark duration,
+  `benchmark_log.txt`, and `skia_results.json` upload on any companion
+  `-processor-perf` builder.
 - **Fetching CI Bot Perfetto Traces via CAS**: To inspect traces from a CI
   waterfall regression on a restricted bot without Pinpoint:
   1. Query the build steps and properties to locate the Swarming task ID for the
@@ -264,10 +325,9 @@ not reach the swarming bots automatically.
   returns empty results, the event was likely dropped by Perfetto. Verify that
   the event's category (e.g., `startup`) is explicitly listed in the
   `enabled_categories` of the `perfetto` probe config.
-- **Dashboard Story Merging**: The Chromium `crossbench_result_converter.py`
-  script ingests the aggregated `cb.results.json` file. Because Crossbench's
-  `MetricsMerger` strips `cb_story` metadata for generic `trace_processor`
-  queries, multiple stories will collapse into a single "Default" bucket on the
-  Skia Perf dashboard. To separate them, either split the tests into separate
-  benchmark registrations in `bot_platforms.py` or write a custom converter in
-  `chromium/src`.
+- **Dashboard Story Merging**: `crossbench_result_converter.py` reads
+  `trace_processor` query CSVs directly (not `cb.results.json` from Section 3),
+  preserving `cb_story` while pooling `cb_run` per story (use CAS CSVs per
+  Sections 5 & 7 for per-run analysis). JSON-only probes without `cb_story`
+  still collapse into `"Default"` on Skia Perf (requiring separate
+  `bot_platforms.py` registrations or a custom converter).
