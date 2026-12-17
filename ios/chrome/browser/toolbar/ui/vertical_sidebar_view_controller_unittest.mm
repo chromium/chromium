@@ -244,6 +244,43 @@ TEST_F(VerticalSidebarViewControllerTest, DisabledNavigationTapsWhileActor) {
   EXPECT_FALSE(recognizer.enabled);
 }
 
+// Tests that, while the active tab is actor-controlled, the sidebar recognizes
+// taps anywhere in a disabled navigation button's cell, which takes the
+// button's touches, not only inside the button's bounds.
+TEST_F(VerticalSidebarViewControllerTest,
+       DisabledNavigationTapsInButtonCellMargin) {
+  base::test::ScopedFeatureList feature_list(kActorTools);
+  ShowInCompactHeightWindow();
+  [view_controller_ setCanGoBack:NO];
+  [view_controller_ setActorControlled:YES];
+  DisabledButtonsTapGestureRecognizer* recognizer =
+      DisabledNavigationTapRecognizer();
+  ASSERT_TRUE(recognizer);
+
+  // Just outside the back button, on the pill's side of its cell.
+  UIView* sidebar_view = view_controller_.view;
+  ToolbarButton* back = Button(kToolbarBackButtonIdentifier);
+  const CGRect back_frame = [back convertRect:back.bounds toView:sidebar_view];
+  const CGPoint cell_margin =
+      CGPointMake(CGRectGetMinX(back_frame) - 2, CGRectGetMidY(back_frame));
+  ASSERT_FALSE(CGRectContainsPoint(back_frame, cell_margin));
+
+  id<UIGestureRecognizerDelegate> delegate = recognizer.delegate;
+  UIView* hit_view = [sidebar_view hitTest:cell_margin withEvent:nil];
+  id mock_touch = OCMClassMock([UITouch class]);
+  OCMStub([mock_touch view]).andReturn(hit_view);
+  [[[mock_touch stub] andReturnValue:OCMOCK_VALUE(cell_margin)]
+      locationInView:sidebar_view];
+  EXPECT_TRUE([delegate gestureRecognizer:recognizer
+                       shouldReceiveTouch:mock_touch]);
+
+  id partial_recognizer = OCMPartialMock(recognizer);
+  [[[partial_recognizer stub] andReturnValue:OCMOCK_VALUE(cell_margin)]
+      locationInView:[OCMArg any]];
+  EXPECT_TRUE([delegate gestureRecognizerShouldBegin:recognizer]);
+  [partial_recognizer stopMocking];
+}
+
 // Tests that without the actor, the sidebar has no recognizer of taps on its
 // disabled navigation buttons, and ignores the actor control state.
 TEST_F(VerticalSidebarViewControllerTest,

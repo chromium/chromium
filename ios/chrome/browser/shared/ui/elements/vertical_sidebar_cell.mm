@@ -6,6 +6,7 @@
 
 #import <algorithm>
 
+#import "ios/chrome/browser/shared/ui/util/touch_area_extending.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
 namespace {
@@ -17,6 +18,9 @@ namespace {
 constexpr CGFloat kHitTestClampInset = 0.5;
 
 }  // namespace
+
+@interface VerticalSidebarCell () <TouchAreaExtending>
+@end
 
 @implementation VerticalSidebarCell {
   UIView* _hostedView;
@@ -41,8 +45,7 @@ constexpr CGFloat kHitTestClampInset = 0.5;
     return hit;
   }
   // Forward touches outside the hosted view to its closest point.
-  CGRect bounds =
-      CGRectInset(_hostedView.bounds, kHitTestClampInset, kHitTestClampInset);
+  CGRect bounds = [self clampedHostedViewBounds];
   if (CGRectIsEmpty(bounds)) {
     return nil;
   }
@@ -52,6 +55,22 @@ constexpr CGFloat kHitTestClampInset = 0.5;
   pointInHostedView.y = std::clamp(pointInHostedView.y, CGRectGetMinY(bounds),
                                    CGRectGetMaxY(bounds));
   return [_hostedView hitTest:pointInHostedView withEvent:event];
+}
+
+#pragma mark - TouchAreaExtending
+
+- (BOOL)forwardsTouchAtPoint:(CGPoint)point toSubview:(UIView*)subview {
+  return subview == _hostedView &&
+         !CGRectIsEmpty([self clampedHostedViewBounds]) &&
+         [self pointInside:point withEvent:nil];
+}
+
+#pragma mark - Private
+
+// Returns `_hostedView.bounds` inset by `kHitTestClampInset`.
+- (CGRect)clampedHostedViewBounds {
+  return CGRectInset(_hostedView.bounds, kHitTestClampInset,
+                     kHitTestClampInset);
 }
 
 @end

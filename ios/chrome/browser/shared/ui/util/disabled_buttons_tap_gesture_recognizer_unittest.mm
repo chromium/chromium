@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import "ios/chrome/browser/shared/ui/util/touch_area_extending.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -43,6 +44,20 @@
 
 - (CGPoint)locationInView:(UIView*)view {
   return self.fakeLocationInView;
+}
+
+@end
+
+// Test container that forwards the touches anywhere in it to its `button`, a
+// touch area larger than the button.
+@interface ForwardingTouchAreaView : UIView <TouchAreaExtending>
+@property(nonatomic, weak) UIButton* button;
+@end
+
+@implementation ForwardingTouchAreaView
+
+- (BOOL)forwardsTouchAtPoint:(CGPoint)point toSubview:(UIView*)subview {
+  return subview == self.button && [self pointInside:point withEvent:nil];
 }
 
 @end
@@ -214,6 +229,50 @@ TEST_F(DisabledButtonsTapGestureRecognizerTest,
 
   back_button.hidden = YES;
   EXPECT_FALSE([recognizer.delegate gestureRecognizerShouldBegin:recognizer]);
+}
+
+// Tests that taps outside a disabled button's bounds, in a touch area that a
+// `TouchAreaExtending` container forwards to the button, are recognized, while
+// taps outside that area aren't.
+TEST_F(DisabledButtonsTapGestureRecognizerTest,
+       RecognizesTapsForwardedToDisabledButton) {
+  UIView* container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 52)];
+  ForwardingTouchAreaView* touch_area =
+      [[ForwardingTouchAreaView alloc] initWithFrame:CGRectMake(0, 0, 48, 52)];
+  UIButton* back_button =
+      [[UIButton alloc] initWithFrame:CGRectMake(5, 7, 38, 38)];
+  back_button.enabled = NO;
+  touch_area.button = back_button;
+  [touch_area addSubview:back_button];
+  [container addSubview:touch_area];
+
+  TestDisabledButtonsTapGestureRecognizer* recognizer =
+      [[TestDisabledButtonsTapGestureRecognizer alloc]
+          initWithTarget:nil
+                  action:nullptr
+                 buttons:@[ back_button ]];
+  [container addGestureRecognizer:recognizer];
+
+  // In the touch area's corner, outside the button's bounds.
+  const CGPoint corner = CGPointMake(1, 1);
+  FakeDisabledButtonTouch* touch = [[FakeDisabledButtonTouch alloc] init];
+  touch.rootView = container;
+  touch.pointInRootView = corner;
+  // A disabled button doesn't hit-test, so the touch goes to its container.
+  touch.hitTestedView = touch_area;
+  id<UIGestureRecognizerDelegate> delegate = recognizer.delegate;
+  EXPECT_TRUE([delegate gestureRecognizer:recognizer shouldReceiveTouch:touch]);
+  recognizer.fakeLocationInView = corner;
+  EXPECT_TRUE([delegate gestureRecognizerShouldBegin:recognizer]);
+
+  // Outside the touch area.
+  recognizer.fakeLocationInView = CGPointMake(100, 1);
+  EXPECT_FALSE([delegate gestureRecognizerShouldBegin:recognizer]);
+
+  // In the touch area, but the button became enabled.
+  back_button.enabled = YES;
+  recognizer.fakeLocationInView = corner;
+  EXPECT_FALSE([delegate gestureRecognizerShouldBegin:recognizer]);
 }
 
 }  // namespace

@@ -40,6 +40,7 @@ source_set("util") {
     "rtl_geometry.mm",
     "top_view_controller.h",
     "top_view_controller.mm",
+    "touch_area_extending.h",
     "transparent_link_button.h",
     "transparent_link_button.mm",
     "ui_view_controller_with_display_tracing.h",

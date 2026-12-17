@@ -8,6 +8,7 @@
 
 #import "ios/chrome/browser/shared/ui/elements/elements_constants.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view+Testing.h"
+#import "ios/chrome/browser/shared/ui/util/touch_area_extending.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/platform_test.h"
 
@@ -348,6 +349,48 @@ TEST_F(VerticalSidebarViewTest, ExtendsTouchTargetsToTheirCell) {
   UIView* hidden_hit = [sidebar_ hitTest:first withEvent:nil];
   EXPECT_TRUE(hidden_hit);
   EXPECT_NE(buttons[0], hidden_hit);
+}
+
+// Tests that each view's cell says it forwards the touches anywhere in it to
+// the view, so that code checking where a touch lands (e.g. for a disabled
+// button, which doesn't hit-test) can count the whole cell.
+TEST_F(VerticalSidebarViewTest, CellsExtendTouchAreaOfTheirView) {
+  NSArray<UIView*>* buttons = Buttons(2);
+  [sidebar_ setTopGroups:@[ buttons ] bottomGroups:@[]];
+  [sidebar_ layoutIfNeeded];
+
+  UIView* cell = buttons[0].superview;
+  ASSERT_TRUE([cell conformsToProtocol:@protocol(TouchAreaExtending)]);
+  id<TouchAreaExtending> touch_area = (id<TouchAreaExtending>)cell;
+  // Near the pill's outer side, outside the button but inside its cell.
+  const CGRect cell_bounds = cell.bounds;
+  CGPoint pill_side =
+      CGPointMake(CGRectGetMaxX(cell_bounds) - 1, CGRectGetMidY(cell_bounds));
+  ASSERT_FALSE(CGRectContainsPoint(
+      [buttons[0] convertRect:buttons[0].bounds toView:cell], pill_side));
+  EXPECT_TRUE([touch_area forwardsTouchAtPoint:pill_side toSubview:buttons[0]]);
+  // Not to another view, nor outside the cell.
+  EXPECT_FALSE([touch_area forwardsTouchAtPoint:pill_side
+                                      toSubview:buttons[1]]);
+  EXPECT_FALSE([touch_area
+      forwardsTouchAtPoint:CGPointMake(CGRectGetMaxX(cell_bounds) + 1,
+                                       CGRectGetMidY(cell_bounds))
+                 toSubview:buttons[0]]);
+
+  // A zero-sized view cannot receive forwarded touches, matching `-hitTest:`.
+  NSArray<UIView*>* empty_buttons = Buttons(1, 0);
+  [sidebar_ setTopGroups:@[ empty_buttons ] bottomGroups:@[]];
+  [sidebar_ layoutIfNeeded];
+  UIView* empty_button = empty_buttons[0];
+  ASSERT_TRUE(CGRectIsEmpty(empty_button.bounds));
+  UIView* empty_cell = empty_button.superview;
+  ASSERT_TRUE([empty_cell conformsToProtocol:@protocol(TouchAreaExtending)]);
+  const CGRect empty_cell_bounds = empty_cell.bounds;
+  ASSERT_FALSE(CGRectIsEmpty(empty_cell_bounds));
+  EXPECT_FALSE([(id<TouchAreaExtending>)empty_cell
+      forwardsTouchAtPoint:CGPointMake(CGRectGetMidX(empty_cell_bounds),
+                                       CGRectGetMidY(empty_cell_bounds))
+                 toSubview:empty_button]);
 }
 
 // Tests that setting new groups replaces the previous pills and their views.

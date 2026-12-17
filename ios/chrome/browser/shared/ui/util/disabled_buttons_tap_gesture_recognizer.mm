@@ -6,15 +6,33 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
+#import "ios/chrome/browser/shared/ui/util/touch_area_extending.h"
 
 namespace {
 
 // Minimum alpha for a view to be considered interactive by UIKit hit-testing.
 constexpr CGFloat kMinimumInteractiveAlpha = 0.01;
 
+// Returns whether `view` contains `point_in_view`, or a `TouchAreaExtending`
+// superview forwards touches at that point to it.
+bool IsPointInTouchArea(CGPoint point_in_view, UIView* view) {
+  if ([view pointInside:point_in_view withEvent:nil]) {
+    return true;
+  }
+  UIView* superview = view.superview;
+  if (![superview conformsToProtocol:@protocol(TouchAreaExtending)]) {
+    return false;
+  }
+  id<TouchAreaExtending> container = (id<TouchAreaExtending>)superview;
+  return [container forwardsTouchAtPoint:[view convertPoint:point_in_view
+                                                     toView:superview]
+                               toSubview:view];
+}
+
 // Returns whether `point_in_ancestor` (in `ancestor`'s coordinate space) lands
-// inside `button` while `button` is disabled and every view from `button` up to
-// `ancestor` is visible, user-interaction-enabled, and contains the point.
+// on `button` while `button` is disabled and every view from `button` up to
+// `ancestor` is visible, user-interaction-enabled, and has the point in its
+// touch area.
 bool IsPointInVisibleDisabledButton(CGPoint point_in_ancestor,
                                     UIButton* button,
                                     UIView* ancestor) {
@@ -27,7 +45,7 @@ bool IsPointInVisibleDisabledButton(CGPoint point_in_ancestor,
                                             toView:view];
     if (view.hidden || !view.userInteractionEnabled ||
         view.alpha <= kMinimumInteractiveAlpha ||
-        ![view pointInside:point_in_view withEvent:nil]) {
+        !IsPointInTouchArea(point_in_view, view)) {
       return false;
     }
   }
@@ -86,10 +104,10 @@ bool IsPointInVisibleDisabledButton(CGPoint point_in_ancestor,
   }
   CGPoint pointInAncestor = [touch locationInView:ancestor];
   for (UIButton* button in _buttons) {
-    // A disabled `UIButton` normally remains the hit-test view (ignoring
-    // `UIControl` touch events while still receiving touches), or a custom
-    // container/control may resolve `hitView` to an ancestor. Accept either
-    // relationship while rejecting unrelated overlapping sibling branches.
+    // The hit-test view may be the disabled button itself or a subview, or one
+    // of its containers, as a disabled `UIControl` doesn't hit-test. Accept
+    // either relationship while rejecting unrelated overlapping sibling
+    // branches.
     if (!([button isDescendantOfView:hitView] ||
           [hitView isDescendantOfView:button])) {
       continue;

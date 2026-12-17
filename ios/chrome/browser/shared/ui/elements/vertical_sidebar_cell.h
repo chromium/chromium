@@ -9,7 +9,8 @@
 
 // A cell of a `VerticalSidebarView` pill, hosting one view centered with Auto
 // Layout. It forwards touches anywhere in it to the hosted view, so the touch
-// target is the whole cell rather than the hosted view's own bounds.
+// target is the whole cell rather than the hosted view's own bounds, and says
+// so through `TouchAreaExtending`.
 @interface VerticalSidebarCell : UIView
 
 // `hostedView` must have a size (intrinsic or constrained). Its

@@ -8,8 +8,10 @@
 #import <UIKit/UIKit.h>
 
 // A tap gesture recognizer intended to be attached to an ancestor container
-// (such as a `UIStackView`) that fires only when a tap lands inside one of the
-// tracked `buttons` while that button is disabled and visible.
+// (such as a `UIStackView`) that fires only when a tap lands on one of the
+// tracked `buttons` while that button is disabled and visible. A tap lands on a
+// button when it's inside the button's bounds, or in the larger touch area that
+// a `TouchAreaExtending` container forwards to the button.
 //
 // Caller contract:
 // - Does not cancel touches in the attached view (`cancelsTouchesInView` is
