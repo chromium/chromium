@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -174,6 +175,7 @@
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/scoped_accessibility_mode_override.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/text_input_test_utils.h"
@@ -193,6 +195,14 @@
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
 #include "ui/accessibility/ax_action_data.h"
+#include "ui/accessibility/ax_enum_util.h"
+#include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_event_generator.h"
+#include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node_id_forward.h"
+#include "ui/accessibility/ax_tree_id.h"
+#include "ui/accessibility/platform/browser_accessibility.h"
+#include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/clipboard_monitor.h"
@@ -3347,6 +3357,222 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, HighlightAndSwitchTab) {
       SwitchTabAndRestorePopup(kTabStripElementId, 1),
       // Verify the WebUI input text is still "suggestion-1".
       WaitForWebUIInputValue("suggestion-1"));
+}
+
+// Verifies that each selection change is narrated once, by moving
+// accessibility focus onto a new option that already holds its label, which
+// braille and "read current item" then present. Nothing renames the focused
+// node, which some screen readers, like Orca, narrate on top, and nothing is
+// notified on top either. The focused option is the only selected one, so
+// screen readers that follow the listbox's selection, like Orca, stay on it,
+// and removing the replaced option tells them nothing. See b:597363618.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       SelectionChangeNarratedOnceByFocusedOption) {
+  content::ScopedAccessibilityModeOverride ax_mode(ui::kAXModeComplete);
+  // What the popup's accessibility tree tells screen readers besides focus
+  // changes: the labels notified, and the name changes of the focused node.
+  std::vector<std::string> notified_labels;
+  int focus_name_changes = 0;
+  // The listbox's state as of each event fired while an option has
+  // accessibility focus.
+  struct Observation {
+    ui::AXEventGenerator::Event event;
+    ui::AXNodeID target;
+    ui::AXNodeID focus;
+    ui::AXNodeID listbox;
+    size_t options;
+    // Whether the focused option is the one and only selected option.
+    bool only_focus_selected;
+  };
+  std::vector<Observation> observations;
+  // The nodes that had accessibility focus after each selection.
+  std::vector<ui::AXNodeID> focused_options;
+  auto get_popup_ax_manager = [this]() -> ui::BrowserAccessibilityManager* {
+    OmniboxPopupWebUIBaseContent* const content =
+        GetPopupWebUIContentForBrowser(browser());
+    ui::BrowserAccessibility* const root =
+        content
+            ? ui::BrowserAccessibility::FromAXPlatformNodeDelegate(
+                  content::GetRootAccessibilityNode(content->GetWebContents()))
+            : nullptr;
+    return root ? root->manager() : nullptr;
+  };
+  // Returns the popup's node with accessibility focus, if any.
+  auto get_focus = [&get_popup_ax_manager]() -> ui::BrowserAccessibility* {
+    ui::BrowserAccessibilityManager* const manager = get_popup_ax_manager();
+    return manager ? manager->GetFocus() : nullptr;
+  };
+  // Describes the node with accessibility focus and its parent: their roles,
+  // its name, whether the node with DOM focus, e.g. the combobox, controls the
+  // parent, and how many children the parent has.
+  auto describe_focus = [&get_popup_ax_manager]() {
+    ui::BrowserAccessibilityManager* const manager = get_popup_ax_manager();
+    if (!manager) {
+      return std::string();
+    }
+    ui::BrowserAccessibility* const focus = manager->GetFocus();
+    ui::BrowserAccessibility* const parent =
+        focus ? focus->PlatformGetParent() : nullptr;
+    ui::BrowserAccessibility* const dom_focus =
+        manager->GetFromID(manager->GetTreeData().focus_id);
+    if (!parent || !dom_focus) {
+      return std::string();
+    }
+    const bool controlled =
+        std::ranges::contains(dom_focus->GetIntListAttribute(
+                                  ax::mojom::IntListAttribute::kControlsIds),
+                              parent->GetId());
+    return base::StrCat(
+        {ui::ToString(focus->GetRole()), "|",
+         focus->GetStringAttribute(ax::mojom::StringAttribute::kName), "|",
+         ui::ToString(parent->GetRole()),
+         controlled ? "|controlled|" : "|uncontrolled|",
+         base::NumberToString(parent->PlatformChildCount())});
+  };
+  // Records the events that the popup's accessibility tree fires.
+  auto on_generated_event =
+      [&notified_labels, &focus_name_changes, &observations](
+          ui::BrowserAccessibilityManager* manager,
+          ui::AXEventGenerator::Event event, ui::AXNodeID id) {
+        ui::BrowserAccessibility* const node = manager->GetFromID(id);
+        if (!node) {
+          return;
+        }
+        ui::BrowserAccessibility* const focus = manager->GetFocus();
+        if (event == ui::AXEventGenerator::Event::ARIA_NOTIFICATIONS_POSTED) {
+          for (const std::string& label : node->GetStringListAttribute(
+                   ax::mojom::StringListAttribute::
+                       kAriaNotificationAnnouncements)) {
+            notified_labels.push_back(label);
+          }
+        } else if (event == ui::AXEventGenerator::Event::NAME_CHANGED &&
+                   node == focus) {
+          ++focus_name_changes;
+        }
+        if (!focus || focus->GetRole() != ax::mojom::Role::kListBoxOption) {
+          return;
+        }
+        ui::BrowserAccessibility* const listbox = focus->PlatformGetParent();
+        if (!listbox) {
+          return;
+        }
+        std::vector<ui::BrowserAccessibility*> selected;
+        for (size_t i = 0; i < listbox->PlatformChildCount(); ++i) {
+          ui::BrowserAccessibility* const option = listbox->PlatformGetChild(i);
+          if (option->GetBoolAttribute(ax::mojom::BoolAttribute::kSelected)) {
+            selected.push_back(option);
+          }
+        }
+        observations.push_back({event, id, focus->GetId(), listbox->GetId(),
+                                listbox->PlatformChildCount(),
+                                selected.size() == 1 && selected[0] == focus});
+      };
+  // The callback refers to the locals above, so it is unregistered when the
+  // test ends, even if a step fails, from the manager it was registered with,
+  // if that still exists.
+  ui::AXTreeID observed_tree_id;
+  base::ScopedClosureRunner stop_observing(
+      base::BindLambdaForTesting([&observed_tree_id]() {
+        if (observed_tree_id == ui::AXTreeIDUnknown()) {
+          return;  // Not registered, e.g. a step before that failed.
+        }
+        if (ui::BrowserAccessibilityManager* const manager =
+                ui::BrowserAccessibilityManager::FromID(observed_tree_id)) {
+          manager->SetGeneratedEventCallbackForTesting({});
+        }
+      }));
+  // Presses `key`, which selects `value`, and waits for accessibility focus to
+  // be on an option labeled with it, an option of the listbox the combobox
+  // controls, which VoiceOver accepts as keyboard focus without leaving the
+  // input, and for the option it replaced to be removed.
+  auto select = [&](ui::KeyboardCode key, const char* value) {
+    return Steps(InAnyContext(SendKeyPress(kPopupWebView, key, ui::EF_NONE)),
+                 InAnyContext(WaitForWebUIInputValue(value)),
+                 PollUntil(
+                     [&describe_focus, value]() {
+                       const std::string focus = describe_focus();
+                       return base::StartsWith(
+                                  focus,
+                                  base::StrCat({"listBoxOption|", value})) &&
+                              base::EndsWith(focus, "|listBox|controlled|1");
+                     },
+                     "WaitForFocusOnLabeledOption"),
+                 Do([&]() {
+                   ui::BrowserAccessibility* const focus = get_focus();
+                   ASSERT_TRUE(focus);
+                   focused_options.push_back(focus->GetId());
+                 }));
+  };
+
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), TypeWebUITextWithKeyPresses("ffffff"),
+      WaitForMatch(kPopupWebView, kFirstSuggestionMatchPrimaryText,
+                   "suggestion-1"),
+      PollUntil([&]() { return !!get_popup_ax_manager(); },
+                "WaitForPopupAccessibilityTree"),
+      Do([&]() {
+        ui::BrowserAccessibilityManager* const manager = get_popup_ax_manager();
+        ASSERT_TRUE(manager);
+        observed_tree_id = manager->GetTreeID();
+        manager->SetGeneratedEventCallbackForTesting(
+            base::BindLambdaForTesting(on_generated_event));
+      }),
+      select(ui::VKEY_DOWN, "suggestion-1"),
+      select(ui::VKEY_DOWN, "suggestion-2"),
+      select(ui::VKEY_UP, "suggestion-1"),
+      // Each selection moved focus onto a different node, and nothing else
+      // narrated it.
+      CheckResult(
+          [&]() {
+            return std::set<ui::AXNodeID>(focused_options.begin(),
+                                          focused_options.end())
+                .size();
+          },
+          3u, "CheckEachSelectionFocusesNewOption"),
+      CheckResult([&]() { return focus_name_changes; }, 0,
+                  "CheckNoFocusNameChanges"),
+      CheckResult([&]() { return notified_labels.size(); }, 0u,
+                  "CheckNoNotifications"),
+      // Whenever screen readers could look, the focused option was the only
+      // selected one, even while the option it replaced was still there.
+      CheckResult(
+          [&]() {
+            return std::ranges::count_if(observations, [](const auto& o) {
+              return !o.only_focus_selected;
+            });
+          },
+          0, "CheckOnlyFocusedOptionSelected"),
+      CheckResult(
+          [&]() {
+            return std::ranges::any_of(
+                observations, [](const auto& o) { return o.options > 1; });
+          },
+          true, "CheckReplacedOptionsSeen"),
+      // Removing a replaced option, in an update after the focus change, fires
+      // nothing on the listbox or the focused option that screen readers
+      // narrate.
+      CheckResult(
+          [&]() {
+            using Event = ui::AXEventGenerator::Event;
+            std::set<ui::AXNodeID> replacing;
+            std::vector<std::string> narrated_removal_events;
+            for (const Observation& o : observations) {
+              if (o.options > 1) {
+                replacing.insert(o.focus);
+              } else if (replacing.contains(o.focus) &&
+                         (o.target == o.listbox || o.target == o.focus) &&
+                         (o.event == Event::NAME_CHANGED ||
+                          o.event == Event::SELECTED_CHANGED ||
+                          o.event == Event::SELECTED_CHILDREN_CHANGED ||
+                          o.event == Event::ACTIVE_DESCENDANT_CHANGED ||
+                          o.event == Event::FOCUS_CHANGED ||
+                          o.event == Event::LIVE_REGION_CHANGED)) {
+                narrated_removal_events.push_back(ui::ToString(o.event));
+              }
+            }
+            return narrated_removal_events;
+          },
+          std::vector<std::string>(), "CheckRemovalNotNarrated"));
 }
 
 // Verifies that clicking outside on the webpage body while an active user draft

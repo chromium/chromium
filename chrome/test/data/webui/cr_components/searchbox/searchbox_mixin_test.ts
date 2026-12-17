@@ -16,7 +16,6 @@ import type {SearchboxInputElement} from 'chrome://resources/cr_components/searc
 import {kDefaultSelection} from 'chrome://resources/cr_components/searchbox/searchbox_match.js';
 import type {SearchboxMatchElement} from 'chrome://resources/cr_components/searchbox/searchbox_match.js';
 import {SearchboxMixin} from 'chrome://resources/cr_components/searchbox/searchbox_mixin.js';
-import type {AriaNotificationOptions} from 'chrome://resources/cr_components/searchbox/utils.js';
 import {afterNextPaint} from 'chrome://resources/cr_components/searchbox/utils.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
@@ -204,6 +203,23 @@ async function respondToMatchDeletion(
  */
 function paintFinished(): Promise<void> {
   return new Promise(resolve => afterNextPaint(resolve));
+}
+
+/**
+ * Returns the selection labels `input` narrates, in order, as they come.
+ * Each selection change points the input's aria-activedescendant at a new
+ * option holding its label, so this records the label of every option added.
+ */
+function recordSelectionLabels(input: SearchboxInputElement): string[] {
+  const labels: string[] = [];
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        labels.push(node.textContent ?? '');
+      }
+    }
+  }).observe(input.$.selectionListbox, {childList: true});
+  return labels;
 }
 
 function createCalculatorMatch(modifiers: Partial<AutocompleteMatch> = {}):
@@ -3113,23 +3129,20 @@ suite('SearchboxMixinVirtualFocusTest', () => {
       async () => {
         const mockInput = element.getInputElement();
         const inputElement = mockInput.inputElement;
-        const distraction = mockInput.$.selectionAnnouncement;
         inputElement.focus();
         await simulateUserTextInput(mockInput, 'hello');
         assertEquals(null, inputElement.ariaActiveDescendantElement);
-        // It is an option of a listbox the combobox controls: after a key
-        // press VoiceOver re-anchors keyboard focus according to the element
-        // it is told has focus, on the combobox (a no-op) for an option of
-        // its listbox, but on the web area for a plain group, which blurs the
-        // input and closes the popup. While there is no selection, listbox and
-        // option are hidden, hence out of the accessibility tree.
+        // The active descendant is an option of a listbox the combobox
+        // controls: after a key press VoiceOver re-anchors keyboard focus
+        // according to the element it is told has focus, on the combobox (a
+        // no-op) for an option of its listbox, but on the web area for a plain
+        // group, which blurs the input and closes the popup. While there is no
+        // selection, the listbox is empty and hidden, hence out of the
+        // accessibility tree.
         const listbox = mockInput.$.selectionListbox;
         assertEquals('listbox', listbox.getAttribute('role'));
-        assertTrue(listbox.contains(distraction));
         assertEquals(listbox.id, inputElement.getAttribute('aria-controls'));
-        assertEquals('option', distraction.getAttribute('role'));
-        assertEquals('true', distraction.getAttribute('aria-selected'));
-        assertEquals('', distraction.textContent);
+        assertEquals(0, listbox.children.length);
         assertTrue(listbox.hidden);
 
         element.onAutocompleteResultChanged(createAutocompleteResult({
@@ -3151,55 +3164,61 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         await microtasksFinished();
 
         // Notifications are posted on the document, so these are all the
-        // announcements made, i.e. matches do not announce themselves too.
-        // Each one records the input's value at the time, to check the label
-        // is notified only after the preview value is in place.
-        const notifications: Array<{
-          message: string,
-          options: AriaNotificationOptions,
-          inputValue: string,
-        }> = [];
-        document.ariaNotify =
-            (message: string, options: AriaNotificationOptions) => {
-              notifications.push(
-                  {message, options, inputValue: inputElement.value});
-            };
+        // announcements made: none, since focus changes onto labeled options
+        // narrate selections, and matches do not announce themselves either.
+        const notifications: string[] = [];
+        document.ariaNotify = (message: string) => {
+          notifications.push(message);
+        };
+        // Checks that the input's active descendant is a new option of the
+        // listbox, labeled `label`, and returns it.
+        let previousOption: Element|null = null;
+        function assertActiveOption(label: string): Element {
+          const option = inputElement.ariaActiveDescendantElement;
+          assertTrue(!!option);
+          assertNotEquals(previousOption, option);
+          previousOption = option;
+          assertEquals(listbox, option.parentElement);
+          assertEquals('option', option.getAttribute('role'));
+          assertEquals('true', option.getAttribute('aria-selected'));
+          assertEquals('1', option.getAttribute('aria-posinset'));
+          assertEquals('1', option.getAttribute('aria-setsize'));
+          assertEquals(label, option.textContent);
+          assertFalse(listbox.hidden);
+          // It is the only selected option, even while the one it replaced
+          // remains.
+          assertDeepEquals(
+              [option],
+              Array.from(listbox.querySelectorAll('[aria-selected=true]')));
+          return option;
+        }
 
+        // The option keeps screen readers from narrating the input's new value,
+        // which is in place in the same update. The listbox may enter the
+        // accessibility tree in the same update that makes the option the
+        // active descendant.
         inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await element.updateComplete;
         assertEquals('hello world', inputElement.value);
-        // The distraction keeps screen readers from narrating the input's new
-        // value. Listbox and option may enter the accessibility tree in the
-        // same update that makes the option the active descendant.
-        assertEquals(distraction, inputElement.ariaActiveDescendantElement);
-        assertEquals(
-            'hello world, search suggestion, 1 of 2', distraction.textContent);
-        assertFalse(listbox.hidden);
-        // The label is notified with the following accessibility tree update.
-        assertEquals(0, notifications.length);
-        await paintFinished();
-        assertEquals(1, notifications.length);
-        assertEquals(
-            'hello world, search suggestion, 1 of 2',
-            notifications[0]!.message);
-        assertEquals('high', notifications[0]!.options.priority);
-        assertEquals('hello world', notifications[0]!.inputValue);
+        const firstOption =
+            assertActiveOption('hello world, search suggestion, 1 of 2');
 
-        // The second selection is narrated exactly the same way, even though
-        // screen readers are on the distraction already.
+        // The second selection is narrated exactly the same way, by a new
+        // option rather than by relabeling the focused one.
         inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
         await element.updateComplete;
         assertEquals('hello there', inputElement.value);
-        assertEquals(distraction, inputElement.ariaActiveDescendantElement);
+        const secondOption =
+            assertActiveOption('hello there, search suggestion, 2 of 2');
         assertEquals(
-            'hello there, search suggestion, 2 of 2', distraction.textContent);
-        assertEquals(1, notifications.length);
+            'hello world, search suggestion, 1 of 2', firstOption.textContent);
+        assertEquals('false', firstOption.getAttribute('aria-selected'));
+        // The replaced option is removed after the next paint, not together
+        // with the focus change.
+        assertTrue(listbox.contains(firstOption));
         await paintFinished();
-        assertEquals(2, notifications.length);
-        assertEquals(
-            'hello there, search suggestion, 2 of 2',
-            notifications[1]!.message);
-        assertEquals('hello there', notifications[1]!.inputValue);
+        assertFalse(listbox.contains(firstOption));
+        assertDeepEquals([secondOption], Array.from(listbox.children));
 
         // Moving the caret narrates the input itself again, silently, and the
         // next selection is narrated no differently for it.
@@ -3207,37 +3226,23 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         assertEquals(null, inputElement.ariaActiveDescendantElement);
         inputElement.dispatchEvent(createKeyboardEvent('ArrowUp'));
         await element.updateComplete;
-        assertEquals(distraction, inputElement.ariaActiveDescendantElement);
-        assertEquals(2, notifications.length);
-        await paintFinished();
-        assertEquals(3, notifications.length);
-        assertEquals(
-            'hello world, search suggestion, 1 of 2',
-            notifications[2]!.message);
+        assertActiveOption('hello world, search suggestion, 1 of 2');
 
         // Editing the text narrates the input itself again, silently, and the
         // listbox leaves the accessibility tree.
         await simulateUserTextInput(mockInput, 'hello t');
         assertEquals(null, inputElement.ariaActiveDescendantElement);
-        assertEquals('', distraction.textContent);
+        assertEquals(0, listbox.children.length);
         assertTrue(listbox.hidden);
-        await paintFinished();
-        assertEquals(3, notifications.length);
 
-        // Editing before a deferred notification goes out cancels it.
-        mockInput.setSelectionA11yLabel('hello t, search suggestion, 1 of 1');
-        assertEquals(distraction, inputElement.ariaActiveDescendantElement);
-        await simulateUserTextInput(mockInput, 'hello th');
-        assertEquals(null, inputElement.ariaActiveDescendantElement);
-        await paintFinished();
-        assertEquals(3, notifications.length);
-
-        // Rapid successive selections narrate only the last one.
+        // Rapid successive selections leave only the last one's option, which
+        // is all an accessibility tree update after them can report.
         mockInput.setSelectionA11yLabel('one');
         mockInput.setSelectionA11yLabel('two');
+        const two = assertActiveOption('two');
         await paintFinished();
-        assertEquals(4, notifications.length);
-        assertEquals('two', notifications[3]!.message);
+        assertDeepEquals([two], Array.from(listbox.children));
+        assertDeepEquals([], notifications);
       });
 
   test(
@@ -3264,28 +3269,25 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         assertTrue(!!composeButton);
         composeButton.a11yLabel = 'AI Mode';
         // Notifications are posted on the document, so these are all the
-        // announcements made, i.e. the button does not announce itself too.
+        // announcements made, i.e. the button does not announce itself.
         const notifications: string[] = [];
         document.ariaNotify = (message: string) => {
           notifications.push(message);
         };
+        const labels = recordSelectionLabels(mockInput);
 
         inputElement.dispatchEvent(createKeyboardEvent('Tab'));
         await element.updateComplete;
         assertEquals(
             SelectionLineState.kFocusedButtonAim, element.selection.state);
         assertEquals(
-            mockInput.$.selectionAnnouncement,
-            inputElement.ariaActiveDescendantElement);
-        assertEquals('AI Mode', mockInput.$.selectionAnnouncement.textContent);
-        // The label is notified with the following accessibility tree update.
-        assertDeepEquals([], notifications);
-        await paintFinished();
-        assertDeepEquals(['AI Mode'], notifications);
+            'AI Mode', inputElement.ariaActiveDescendantElement?.textContent);
+        await microtasksFinished();
+        assertDeepEquals(['AI Mode'], labels);
 
         // With no default match, Shift+Tab returns the selection to the input
-        // itself. That has no label: the distraction is dropped so screen
-        // readers are back on the input and echo its restored text.
+        // itself. That has no label: the option is dropped so screen readers
+        // are back on the input and echo its restored text.
         inputElement.dispatchEvent(
             createKeyboardEvent('Tab', {shiftKey: true}));
         await element.updateComplete;
@@ -3294,15 +3296,17 @@ suite('SearchboxMixinVirtualFocusTest', () => {
         assertEquals('test', inputElement.value);
         assertEquals(null, inputElement.ariaActiveDescendantElement);
         await paintFinished();
-        assertDeepEquals(['AI Mode'], notifications);
+        assertDeepEquals(['AI Mode'], labels);
+        assertDeepEquals([], notifications);
       });
 
   test('Narration contract: every navigation key, one label each', async () => {
     // Pins the complete mapping from keyboard navigation to what screen
     // readers are told: each key that changes the selection produces exactly
-    // one notification, carrying the label of the new selection, and nothing
-    // else. Match labels come from C++ with their position; button labels,
-    // as in the native omnibox, do not include it.
+    // one new option for the input's active descendant, carrying the label of
+    // the new selection, and nothing else. Match labels come from C++ with
+    // their position; button labels, as in the native omnibox, do not include
+    // it.
     const mockInput = element.getInputElement();
     const inputElement = mockInput.inputElement;
     inputElement.focus();
@@ -3346,6 +3350,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     document.ariaNotify = (message: string) => {
       notifications.push(message);
     };
+    const labels = recordSelectionLabels(mockInput);
 
     const steps: Array<{key: string, shift?: boolean, expected: string}> = [
       {key: 'ArrowDown', expected: 'hello world, search suggestion, 2 of 3'},
@@ -3370,10 +3375,13 @@ suite('SearchboxMixinVirtualFocusTest', () => {
       await element.updateComplete;
       await paintFinished();
       assertEquals(
-          i + 1, notifications.length,
+          i + 1, labels.length,
           `step ${i} (${step.shift ? 'Shift+' : ''}${step.key})`);
-      assertEquals(step.expected, notifications[i]);
+      assertEquals(step.expected, labels[i]);
+      assertEquals(
+          step.expected, inputElement.ariaActiveDescendantElement?.textContent);
     }
+    assertDeepEquals([], notifications);
   });
 
   test('PageDown and PageUp jump through selections', async () => {
@@ -5277,6 +5285,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     document.ariaNotify = (message: string) => {
       notifications.push(message);
     };
+    const labels = recordSelectionLabels(mockInput);
 
     // Select the last match and delete it.
     mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
@@ -5285,7 +5294,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     mockInput.inputElement.dispatchEvent(createKeyboardEvent('ArrowDown'));
     await microtasksFinished();
     await paintFinished();
-    assertDeepEquals(['history 0, 1 of 2', 'history 1, 2 of 2'], notifications);
+    assertDeepEquals(['history 0, 1 of 2', 'history 1, 2 of 2'], labels);
 
     mockInput.inputElement.dispatchEvent(
         createKeyboardEvent('Delete', {shiftKey: true}));
@@ -5310,7 +5319,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     assertEquals('history 0', mockInput.inputElement.value);
     assertDeepEquals(
         ['history 0, 1 of 2', 'history 1, 2 of 2', 'history 0, 1 of 1'],
-        notifications);
+        labels);
 
     // Deleting the last match clears the deleted match's label without
     // narrating anything.
@@ -5327,7 +5336,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     await paintFinished();
     assertEquals(null, mockInput.inputElement.ariaActiveDescendantElement);
     assertTrue(mockInput.$.selectionListbox.hidden);
-    assertEquals(3, notifications.length);
+    assertEquals(3, labels.length);
 
     // Results of a new query, e.g. from typing, are not narrated; screen
     // readers echo the input instead.
@@ -5343,6 +5352,7 @@ suite('SearchboxMixinVirtualFocusTest', () => {
     }));
     await microtasksFinished();
     await paintFinished();
-    assertEquals(3, notifications.length);
+    assertEquals(3, labels.length);
+    assertDeepEquals([], notifications);
   });
 });

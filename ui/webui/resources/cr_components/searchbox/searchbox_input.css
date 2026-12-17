@@ -333,8 +333,8 @@ cr-searchbox-icon,
   text-overflow: ellipsis;
 }
 
-/* The distraction's listbox is offscreen while a selection is active, and
-   hidden otherwise (see the template). */
+/* The selection listbox is offscreen while a selection is active, and hidden
+   otherwise (see the template). */
 #selectionListbox {
   left: -10000px;
   position: absolute;
