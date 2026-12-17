@@ -26,7 +26,6 @@
 #include "chrome/browser/ash/settings/scoped_testing_cros_settings.h"
 #include "chrome/browser/ash/settings/stub_cros_settings_provider.h"
 #include "chrome/browser/browser_process_platform_part_ash.h"
-#include "chrome/browser/component_updater/metadata_table_chromeos.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/dbus/image_loader/fake_image_loader_client.h"
@@ -372,7 +371,7 @@ class CrOSComponentInstallerTest : public testing::Test {
 
 TEST_F(CrOSComponentInstallerTest, CompatibleCrOSComponent) {
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr, nullptr);
+      base::MakeRefCounted<CrOSComponentInstaller>(nullptr);
 
   const std::string kComponent = "a";
   EXPECT_FALSE(cros_component_manager->IsCompatible(kComponent));
@@ -399,8 +398,8 @@ TEST_F(CrOSComponentInstallerTest, CompatibleCrOSComponent) {
 
 TEST_F(CrOSComponentInstallerTest, CompatibilityOK) {
   auto update_service = std::make_unique<MockComponentUpdateService>();
-  auto installer = base::MakeRefCounted<CrOSComponentInstaller>(
-      nullptr, update_service.get());
+  auto installer =
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
   ComponentConfig config{"component", ComponentConfig::PolicyType::kEnvVersion,
                          "2.1", ""};
   EnvVersionInstallerPolicy policy(config, installer.get());
@@ -415,8 +414,8 @@ TEST_F(CrOSComponentInstallerTest, CompatibilityOK) {
 
 TEST_F(CrOSComponentInstallerTest, CompatibilityMissingManifest) {
   auto update_service = std::make_unique<MockComponentUpdateService>();
-  auto installer = base::MakeRefCounted<CrOSComponentInstaller>(
-      nullptr, update_service.get());
+  auto installer =
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
   ComponentConfig config{"component", ComponentConfig::PolicyType::kEnvVersion,
                          "2.1", ""};
   EnvVersionInstallerPolicy policy(config, installer.get());
@@ -445,7 +444,7 @@ TEST_F(CrOSComponentInstallerTest, RegisterComponent) {
       "6d24de30f671da5aee6d463d9e446cafe9ddac672800a9defe86877dcde6c466"};
   EXPECT_CALL(*cus, RegisterComponent(testing::_));
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr, cus.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(cus.get());
   cros_component_manager->Register(config, base::OnceClosure());
   RunUntilIdle();
 }
@@ -462,8 +461,7 @@ TEST_F(CrOSComponentInstallerTest, LoadPreinstalledComponent_Skip_Mount) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -501,8 +499,7 @@ TEST_F(CrOSComponentInstallerTest,
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -535,8 +532,7 @@ TEST_F(CrOSComponentInstallerTest, LoadInstalledComponent) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -565,8 +561,7 @@ TEST_F(CrOSComponentInstallerTest, LoadNonInstalledComponent_Skip_Mount) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -607,8 +602,7 @@ TEST_F(CrOSComponentInstallerTest, LoadObsoleteInstalledComponent_Skip_Mount) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -642,8 +636,7 @@ TEST_F(CrOSComponentInstallerTest, LoadNonInstalledComponent_DontForce_Mount) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -679,8 +672,7 @@ TEST_F(CrOSComponentInstallerTest, LoadNonInstalledComponent_ForceTwice) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForMultiRegistration(kTestComponentName, &updater, 2);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result1;
   base::FilePath mount_path1;
@@ -746,8 +738,7 @@ TEST_F(CrOSComponentInstallerTest,
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -796,8 +787,7 @@ TEST_F(CrOSComponentInstallerTest,
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;
@@ -837,8 +827,7 @@ TEST_F(CrOSComponentInstallerTest, RegisterAllRegistersInstalledComponent) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   cros_component_manager->RegisterInstalled();
   RunUntilIdle();
@@ -858,8 +847,7 @@ TEST_F(CrOSComponentInstallerTest, RegisterAllIgnoresPrenstalledComponent) {
   EXPECT_CALL(*update_service, RegisterComponent(testing::_)).Times(0);
   EXPECT_CALL(*update_service, GetOnDemandUpdater()).Times(0);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   cros_component_manager->RegisterInstalled();
   RunUntilIdle();
@@ -881,8 +869,7 @@ TEST_F(CrOSComponentInstallerTest,
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   cros_component_manager->RegisterInstalled();
   RunUntilIdle();
@@ -929,8 +916,7 @@ TEST_F(CrOSComponentInstallerTest,
   EXPECT_CALL(*update_service, GetOnDemandUpdater())
       .WillRepeatedly(testing::ReturnRef(updater));
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   cros_component_manager->RegisterInstalled();
   EXPECT_FALSE(updater.HasPendingUpdate(kTestComponentName));
@@ -966,8 +952,7 @@ TEST_F(CrOSComponentInstallerTest, LoadCache) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kTestComponentName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   cros_component_manager->RegisterInstalled();
   RunUntilIdle();
@@ -1020,8 +1005,7 @@ TEST_F(CrOSComponentInstallerTest,
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForMultiRegistration(kTestComponentName, &updater, 2);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
   cros_component_manager->RegisterInstalled();
   RunUntilIdle();
   EXPECT_FALSE(updater.HasPendingUpdate(kTestComponentName));
@@ -1091,8 +1075,7 @@ TEST_F(CrOSComponentInstallerTest, LoadGrowthComponent) {
   std::unique_ptr<MockComponentUpdateService> update_service =
       CreateUpdateServiceForSingleRegistration(kGrowthCampaignsName, &updater);
   scoped_refptr<CrOSComponentInstaller> cros_component_manager =
-      base::MakeRefCounted<CrOSComponentInstaller>(nullptr,
-                                                   update_service.get());
+      base::MakeRefCounted<CrOSComponentInstaller>(update_service.get());
 
   std::optional<ComponentManagerAsh::Error> load_result;
   base::FilePath mount_path;

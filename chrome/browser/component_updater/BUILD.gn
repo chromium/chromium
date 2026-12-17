@@ -86,7 +86,6 @@ source_set("component_updater") {
     public += [
       "chrome_apps_deprecation_allowlist_component_installer.h",
       "cros_component_installer_chromeos.h",
-      "metadata_table_chromeos.h",
       "smart_dim_component_installer.h",
     ]
     public_deps += [ "//components/component_updater/ash" ]
@@ -262,7 +261,6 @@ source_set("impl") {
     sources += [
       "chrome_apps_deprecation_allowlist_component_installer.cc",
       "cros_component_installer_chromeos.cc",
-      "metadata_table_chromeos.cc",
       "smart_dim_component_installer.cc",
     ]
     deps += [
@@ -273,7 +271,6 @@ source_set("impl") {
       "//chromeos/ash/components/dbus/image_loader",
       "//chromeos/ash/components/settings",
       "//chromeos/constants",
-      "//components/session_manager/core",
     ]
   }
 
@@ -440,10 +437,7 @@ source_set("unit_tests") {
   }
 
   if (is_chromeos) {
-    sources += [
-      "cros_component_installer_chromeos_unittest.cc",
-      "metadata_table_chromeos_unittest.cc",
-    ]
+    sources += [ "cros_component_installer_chromeos_unittest.cc" ]
     deps += [
       "//chrome/browser:browser_process_platform_part",
       "//chromeos/ash/components/dbus/image_loader",

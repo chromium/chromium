@@ -7,7 +7,6 @@
 
 #include <stdint.h>
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,7 +29,6 @@ namespace component_updater {
 extern const char kComponentsRootPath[];
 
 class ComponentUpdateService;
-class MetadataTable;
 class CrOSComponentInstaller;
 
 // Describes all metadata needed to dynamically install ChromeOS components.
@@ -161,8 +159,7 @@ class GrowthCampaignsInstallerPolicy : public CrOSComponentInstallerPolicy {
 // This class contains functions used to register and install a component.
 class CrOSComponentInstaller : public ComponentManagerAsh {
  public:
-  CrOSComponentInstaller(std::unique_ptr<MetadataTable> metadata_table,
-                         ComponentUpdateService* component_updater);
+  explicit CrOSComponentInstaller(ComponentUpdateService* component_updater);
 
   CrOSComponentInstaller(const CrOSComponentInstaller&) = delete;
   CrOSComponentInstaller& operator=(const CrOSComponentInstaller&) = delete;
@@ -278,10 +275,6 @@ class CrOSComponentInstaller : public ComponentManagerAsh {
 
   // Maps from a compatible component name to its info.
   base::flat_map<std::string, CompatibleComponentInfo> compatible_components_
-      GUARDED_BY_CONTEXT(thread_checker_);
-
-  // Table storing metadata (installs, usage, etc.).
-  std::unique_ptr<MetadataTable> metadata_table_
       GUARDED_BY_CONTEXT(thread_checker_);
 
   // The load cache stores ongoing load requests, as well as the finished

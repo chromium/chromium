@@ -39,7 +39,6 @@
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/ash/system/timezone_util.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/component_updater/metadata_table_chromeos.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
@@ -279,8 +278,6 @@ void BrowserProcessPlatformPart::InitializeComponentManager() {
   CHECK(!component_manager_ash_, base::NotFatalUntil::M163);
   component_manager_ash_ =
       base::MakeRefCounted<component_updater::CrOSComponentInstaller>(
-          std::make_unique<component_updater::MetadataTable>(
-              g_browser_process->local_state()),
           g_browser_process->component_updater());
 
   // Register all installed components for regular update.

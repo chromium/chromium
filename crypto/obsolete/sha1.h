@@ -80,10 +80,6 @@ namespace chromeos::onc {
     base::span<const uint8_t, crypto::obsolete::kSha1Size> hmac);
 }  // namespace chromeos::onc
 
-namespace component_updater {
-std::string HashUsername(std::string_view username);
-}
-
 namespace content {
 COMPONENT_EXPORT(CONTENT)
 std::string GetHashedUrlPath(std::string_view url_path_value);
@@ -282,7 +278,6 @@ class CRYPTO_EXPORT Sha1 {
       base::span<const uint8_t> key,
       base::span<const uint8_t> data,
       base::span<const uint8_t, crypto::obsolete::kSha1Size> hmac);
-  friend std::string component_updater::HashUsername(std::string_view username);
   friend std::string content::Sha1AsHexForCacheStorage(std::string_view data);
   friend std::string crx_file::id_util::HashedIdInHex(std::string_view id);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>

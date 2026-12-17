@@ -25,7 +25,6 @@
 #include "chrome/browser/ash/login/demo_mode/demo_mode_dimensions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/component_updater/component_installer_errors.h"
-#include "chrome/browser/component_updater/metadata_table_chromeos.h"
 #include "chrome/common/pref_names.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/dbus/image_loader/image_loader_client.h"
@@ -282,10 +281,8 @@ GrowthCampaignsInstallerPolicy::GetInstallerAttributes() const {
 }
 
 CrOSComponentInstaller::CrOSComponentInstaller(
-    std::unique_ptr<MetadataTable> metadata_table,
     ComponentUpdateService* component_updater)
-    : metadata_table_(std::move(metadata_table)),
-      component_updater_(component_updater) {
+    : component_updater_(component_updater) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 }
 
@@ -324,9 +321,7 @@ bool CrOSComponentInstaller::Unload(const std::string& name) {
     return false;
   }
   const std::string id = GenerateId(config->sha2hash);
-  metadata_table_->DeleteComponentForCurrentUser(name);
-  return metadata_table_->HasComponentForAnyUser(name) ||
-         component_updater_->UnregisterComponent(id);
+  return component_updater_->UnregisterComponent(id);
 }
 
 void CrOSComponentInstaller::GetVersion(

@@ -461,7 +461,6 @@
 #include "chrome/browser/chromeos/enterprise/cloud_storage/pref_utils.h"
 #include "chrome/browser/chromeos/extensions/echo_private/echo_private_api_util.h"
 #include "chrome/browser/chromeos/extensions/login_screen/login/login_api_prefs.h"
-#include "chrome/browser/component_updater/metadata_table_chromeos.h"
 #include "chrome/browser/device_identity/chromeos/device_oauth2_token_store_chromeos.h"
 #include "chrome/browser/extensions/api/document_scan/profile_prefs_registry_util.h"
 #include "chrome/browser/extensions/api/enterprise_platform_keys/enterprise_platform_keys_registry_util.h"
@@ -1313,6 +1312,8 @@ constexpr char kDefaultSearchProviderChoiceInvalidationTimestamp[] =
 // Deprecated 12/2026.
 inline constexpr char kPerformanceTracingEnabled[] =
     "feedback.performance_tracing_enabled";
+inline constexpr char kComponentUpdaterMetadata[] =
+    "component_updater_metadata";
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1438,6 +1439,7 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
 #if BUILDFLAG(IS_CHROMEOS)
   // Deprecated 12/2026.
   registry->RegisterDictionaryPref(kPrintingOAuth2AuthorizationServers);
+  registry->RegisterDictionaryPref(kComponentUpdaterMetadata);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
@@ -2187,7 +2189,6 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
   ash::TimeZoneResolver::RegisterPrefs(registry);
   ash::UserImageManagerImpl::RegisterPrefs(registry);
   ash::UserSessionManager::RegisterPrefs(registry);
-  component_updater::MetadataTable::RegisterPrefs(registry);
   ash::cryptauth_device_id::RegisterLocalPrefs(registry);
   extensions::ExtensionAssetsManagerChromeOS::RegisterPrefs(registry);
   extensions::ExtensionsPermissionsTracker::RegisterLocalStatePrefs(registry);
@@ -3048,6 +3049,7 @@ void MigrateObsoleteLocalStatePrefs(PrefService* local_state) {
 
   // Added 12/2026.
   local_state->ClearPref(kPrintingOAuth2AuthorizationServers);
+  local_state->ClearPref(kComponentUpdaterMetadata);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
