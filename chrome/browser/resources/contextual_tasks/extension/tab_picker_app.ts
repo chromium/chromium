@@ -25,6 +25,7 @@ import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/s
 import {InputType} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 
+import {applyDebugUiBorders} from './debug_ui_borders.js';
 import {getCss} from './tab_picker_app.css.js';
 import {getHtml} from './tab_picker_app.html.js';
 import {TabPickerBrowserProxyImpl} from './tab_picker_browser_proxy.js';
@@ -130,6 +131,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   private fetchSuggestionsRequestId_: number = 0;
   private extensionListenerIds_: number[] = [];
   private searchboxListenerIds_: number[] = [];
+  private stopObservingDebugUiBorders_: (() => void)|null = null;
   private browserProxy_: TabPickerBrowserProxy =
       TabPickerBrowserProxyImpl.getInstance();
   // Caches the pending setUnbounded() call initiated in firstUpdated() so that
@@ -179,6 +181,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     this.extensionListenerIds_.push(
         callbackRouter.onTabContextUpdated.addListener(
             this.onTabContextUpdated_.bind(this)));
+    this.stopObservingDebugUiBorders_ = applyDebugUiBorders();
   }
 
   override disconnectedCallback() {
@@ -201,6 +204,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
       searchboxCallbackRouter.removeListener(id);
     }
     this.searchboxListenerIds_ = [];
+    this.stopObservingDebugUiBorders_?.();
+    this.stopObservingDebugUiBorders_ = null;
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {

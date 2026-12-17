@@ -2637,4 +2637,42 @@ suite('TabPickerTest', () => {
           document.documentElement.removeAttribute('debug-ui-borders');
         }
       });
+
+  test(
+      'Applies debug UI borders on documentElement and flyout dialog when ' +
+          'enabled',
+      async () => {
+        assertFalse(document.documentElement.hasAttribute('debug-ui-borders'));
+        assertEquals(
+            'none', getComputedStyle(app.$.tabMenu.getDialog()).outlineStyle);
+
+        app.remove();
+        loadTimeData.overrideValues({debugUiBordersEnabled: true});
+        const enabledApp = document.createElement('tab-picker-app');
+        try {
+          document.body.appendChild(enabledApp);
+          await microtasksFinished();
+          assertTrue(document.documentElement.hasAttribute('debug-ui-borders'));
+
+          const afterStyle = getComputedStyle(enabledApp, '::after');
+          assertEquals('2px', afterStyle.borderTopWidth);
+          assertEquals('dashed', afterStyle.borderTopStyle);
+          assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
+          assertEquals('0px', afterStyle.borderRadius);
+
+          const dialogStyle =
+              getComputedStyle(enabledApp.$.tabMenu.getDialog());
+          assertEquals('2px', dialogStyle.outlineWidth);
+          assertEquals('dashed', dialogStyle.outlineStyle);
+          assertEquals('rgb(255, 0, 0)', dialogStyle.outlineColor);
+          assertEquals('-2px', dialogStyle.outlineOffset);
+
+          enabledApp.remove();
+          assertFalse(
+              document.documentElement.hasAttribute('debug-ui-borders'));
+        } finally {
+          enabledApp.remove();
+          loadTimeData.overrideValues({debugUiBordersEnabled: false});
+        }
+      });
 });
