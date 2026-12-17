@@ -1759,7 +1759,7 @@ public class VerticalTabListCoordinator {
                     TabModelSelector sourceSelector =
                             tabWindowManager.getTabModelSelectorById(dropData.windowId);
                     if (sourceSelector != null) {
-                        sourceTabModel = sourceSelector.getModel(tab.isIncognitoBranded());
+                        sourceTabModel = sourceSelector.getModel(tab.isOffTheRecord());
                     }
                 }
                 if (sourceTabModel == null) {

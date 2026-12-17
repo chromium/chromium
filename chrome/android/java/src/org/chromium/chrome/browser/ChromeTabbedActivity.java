@@ -5494,7 +5494,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         if (!tab.isInitialized() || tab.isClosing() || tab.isDestroyed()) {
             return false;
         }
-        TabModel tabModel = mTabModelSelector.getModel(tab.isIncognitoBranded());
+        TabModel tabModel = mTabModelSelector.getModel(tab.isOffTheRecord());
         if (!DataSharingTabGroupUtils.getSyncedGroupsDestroyedByTabRemoval(
                         tabModel, Collections.singletonList(tab))
                 .collaborationGroupsDestroyed

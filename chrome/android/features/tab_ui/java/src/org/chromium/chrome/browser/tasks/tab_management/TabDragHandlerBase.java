@@ -257,7 +257,7 @@ public abstract class TabDragHandlerBase
             if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
                 @SupportedProfileType
                 int profileType =
-                        getCurrentModel().isIncognitoBranded()
+                        getCurrentModel().isOffTheRecord()
                                 ? SupportedProfileType.OFF_THE_RECORD
                                 : SupportedProfileType.REGULAR;
                 return MultiWindowUtils.getVisibleTabbedTaskCount(profileType) > 1;

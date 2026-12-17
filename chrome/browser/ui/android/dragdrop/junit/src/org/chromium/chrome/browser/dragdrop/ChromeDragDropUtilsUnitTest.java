@@ -6,13 +6,19 @@ package org.chromium.chrome.browser.dragdrop;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import android.content.Context;
 import android.content.Intent;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
 
@@ -34,6 +40,25 @@ public class ChromeDragDropUtilsUnitTest {
         assertNull(ChromeDragDropUtils.getTabsFromGlobalState(null));
         assertNull(ChromeDragDropUtils.getPrimaryTabFromGlobalState(null));
         assertNull(ChromeDragDropUtils.getTabGroupMetadataFromGlobalState(null));
+    }
+
+    @Test
+    public void testHandleDropInDifferentModel_nonIncognitoOtrTab() {
+        TabModelSelector selector = mock(TabModelSelector.class);
+        TabModel otrModel = mock(TabModel.class);
+        Tab destTab = mock(Tab.class);
+        when(selector.getCurrentTab()).thenReturn(destTab);
+        when(destTab.isIncognitoBranded()).thenReturn(false);
+        when(destTab.isOffTheRecord()).thenReturn(true);
+        when(selector.getModel(true)).thenReturn(otrModel);
+        when(otrModel.indexOf(destTab)).thenReturn(2);
+
+        // TODO(b/598182590): Pass isSourceIncognito=true once doesBelongToCurrentModel() switches
+        // to isOffTheRecord() after crrev.com/c/9000447.
+        assertEquals(
+                3,
+                ChromeDragDropUtils.handleDropInDifferentModel(
+                        mock(Context.class), /* isSourceIncognito= */ false, selector));
     }
 
     private void testGetDragDropTypeFromIntent(

@@ -68,6 +68,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
 import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
@@ -1345,7 +1346,7 @@ public class StripLayoutHelperManagerTest {
         Tab tab = mock(Tab.class);
         int tabId = 1;
         when(tab.getId()).thenReturn(tabId);
-        when(tab.isIncognitoBranded()).thenReturn(false);
+        when(tab.isOffTheRecord()).thenReturn(false);
 
         StripLayoutHelper standardHelper = mStripLayoutHelperManager.getStripLayoutHelper(false);
         var callback = mock(TabLoadTrackerCallback.class);
@@ -1413,7 +1414,7 @@ public class StripLayoutHelperManagerTest {
         Tab tab = mock(Tab.class);
         int tabId = 1;
         when(tab.getId()).thenReturn(tabId);
-        when(tab.isIncognitoBranded()).thenReturn(false);
+        when(tab.isOffTheRecord()).thenReturn(false);
 
         StripLayoutHelper standardHelper = mStripLayoutHelperManager.getStripLayoutHelper(false);
         var callback = mock(TabLoadTrackerCallback.class);
@@ -1591,26 +1592,42 @@ public class StripLayoutHelperManagerTest {
         verify(trailingButtonsCoordinator).updateTrailingButtons();
     }
 
-    @Test
-    public void testDidAddTab_ClosureCancelledForUndoClosure() {
+    private void setUpSpiedManagerForTabModelTest(
+            TabModel regularModel,
+            TabModel otrModel,
+            TabModel currentModel,
+            @Nullable StripLayoutHelper incognitoHelper) {
         mStripLayoutHelperManager.destroy();
 
-        MockTabModel tabModel = new MockTabModel(mProfile, /* delegate= */ null);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(tabModel));
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(tabModel);
-        when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
+        when(mTabModelSelector.getModels())
+                .thenReturn(
+                        regularModel == otrModel
+                                ? List.of(regularModel)
+                                : List.of(regularModel, otrModel));
+        when(mTabModelSelector.getModel(false)).thenReturn(regularModel);
+        when(mTabModelSelector.getModel(true)).thenReturn(otrModel);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(currentModel);
 
         mStripLayoutHelperManager = spy(createStripLayoutHelperManager());
         doReturn(mNormalHelper).when(mStripLayoutHelperManager).getStripLayoutHelper(false);
+        if (incognitoHelper != null) {
+            doReturn(incognitoHelper).when(mStripLayoutHelperManager).getStripLayoutHelper(true);
+        }
         mStripLayoutHelperManager.setTrailingButtonsCoordinatorForTesting(
                 mTrailingButtonsCoordinator);
         ShadowLooper.idleMainLooper();
         mStripLayoutHelperManager.setTabStripTreeProviderForTesting(mTabStripTreeProvider);
         mStripLayoutHelperManager.setTabModelSelector(mTabModelSelector, mTabCreatorManager);
         mStripLayoutHelperManager.setIsTabStripHiddenByHeightTransition(false);
+    }
+
+    @Test
+    public void testDidAddTab_ClosureCancelledForUndoClosure() {
+        MockTabModel tabModel = new MockTabModel(mProfile, /* delegate= */ null);
+        setUpSpiedManagerForTabModelTest(tabModel, tabModel, tabModel, /* incognitoHelper= */ null);
 
         when(mUndoTab.getId()).thenReturn(FIRST_TAB_ID);
-        when(mUndoTab.isIncognitoBranded()).thenReturn(false);
+        when(mUndoTab.isOffTheRecord()).thenReturn(false);
         tabModel.addTab(
                 mUndoTab,
                 TabModel.INVALID_TAB_INDEX,
@@ -1625,7 +1642,7 @@ public class StripLayoutHelperManagerTest {
                         /* onStartup= */ eq(false));
 
         when(mNewTab.getId()).thenReturn(SECOND_TAB_ID);
-        when(mNewTab.isIncognitoBranded()).thenReturn(false);
+        when(mNewTab.isOffTheRecord()).thenReturn(false);
         tabModel.addTab(
                 mNewTab,
                 TabModel.INVALID_TAB_INDEX,
@@ -1640,28 +1657,44 @@ public class StripLayoutHelperManagerTest {
                         /* onStartup= */ eq(false));
     }
 
+    @Test
+    public void testDidAddTab_NonIncognitoOtrTab_RoutesToOtrHelperAndModel() {
+        MockTabModel regularTabModel = new MockTabModel(mProfile, /* delegate= */ null);
+        MockTabModel otrTabModel = new MockTabModel(mProfile, /* delegate= */ null);
+        StripLayoutHelper incognitoHelper = mock(StripLayoutHelper.class);
+        setUpSpiedManagerForTabModelTest(
+                regularTabModel, otrTabModel, otrTabModel, incognitoHelper);
+        clearInvocations(mTrailingButtonsCoordinator);
+
+        when(mNewTab.getId()).thenReturn(FIRST_TAB_ID);
+        when(mNewTab.isOffTheRecord()).thenReturn(true);
+        otrTabModel.addTab(
+                mNewTab,
+                TabModel.INVALID_TAB_INDEX,
+                TabLaunchType.FROM_CHROME_UI,
+                TabCreationState.LIVE_IN_FOREGROUND);
+
+        verify(incognitoHelper)
+                .tabCreated(
+                        anyLong(),
+                        eq(FIRST_TAB_ID),
+                        /* selected= */ eq(false),
+                        /* closureCancelled= */ eq(false),
+                        /* onStartup= */ eq(false));
+        verify(mNormalHelper, never())
+                .tabCreated(anyLong(), anyInt(), anyBoolean(), anyBoolean(), anyBoolean());
+        verify(mTrailingButtonsCoordinator).updateTrailingButtons();
+    }
+
     private MockTabModel setUpTabModelForSelectionTest(boolean tabStateInitialized) {
-        mStripLayoutHelperManager.destroy();
-
         MockTabModel tabModel = new MockTabModel(mProfile, /* delegate= */ null);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(tabModel));
-        when(mTabModelSelector.getModel(anyBoolean())).thenReturn(tabModel);
-        when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(tabStateInitialized);
-
-        mStripLayoutHelperManager = spy(createStripLayoutHelperManager());
-        doReturn(mNormalHelper).when(mStripLayoutHelperManager).getStripLayoutHelper(false);
-        mStripLayoutHelperManager.setTrailingButtonsCoordinatorForTesting(
-                mTrailingButtonsCoordinator);
-        ShadowLooper.idleMainLooper();
-        mStripLayoutHelperManager.setTabStripTreeProviderForTesting(mTabStripTreeProvider);
-        mStripLayoutHelperManager.setTabModelSelector(mTabModelSelector, mTabCreatorManager);
-        mStripLayoutHelperManager.setIsTabStripHiddenByHeightTransition(false);
+        setUpSpiedManagerForTabModelTest(tabModel, tabModel, tabModel, /* incognitoHelper= */ null);
 
         when(mUndoTab.getId()).thenReturn(FIRST_TAB_ID);
-        when(mUndoTab.isIncognitoBranded()).thenReturn(false);
+        when(mUndoTab.isOffTheRecord()).thenReturn(false);
         when(mNewTab.getId()).thenReturn(SECOND_TAB_ID);
-        when(mNewTab.isIncognitoBranded()).thenReturn(false);
+        when(mNewTab.isOffTheRecord()).thenReturn(false);
         tabModel.addTab(
                 mUndoTab,
                 TabModel.INVALID_TAB_INDEX,

@@ -407,6 +407,7 @@ public class TabItemPickerCoordinatorUnitTest {
             boolean includeNtpTabs,
             boolean shouldShowSelectTabsIph,
             ArrayList<Integer> preselectedTabIds,
+            TabModel targetModel,
             List<Tab> allTabs) {
         TabItemPickerCoordinator coordinator =
                 Mockito.spy(
@@ -428,19 +429,21 @@ public class TabItemPickerCoordinatorUnitTest {
         when(TabWindowManagerSingleton.getInstance()
                         .requestSelectorWithoutActivity(anyInt(), any(Profile.class)))
                 .thenReturn(mTabModelSelector);
-        when(mRegularTabModel.getCount()).thenReturn(allTabs.size());
-        for (int i = 0; i < allTabs.size(); i++) {
-            when(mRegularTabModel.getTabAt(i)).thenReturn(allTabs.get(i));
+        when(targetModel.iterator()).thenReturn(allTabs.iterator());
+        if (targetModel == mRegularTabModel) {
+            when(targetModel.getCount()).thenReturn(allTabs.size());
+            for (int i = 0; i < allTabs.size(); i++) {
+                when(targetModel.getTabAt(i)).thenReturn(allTabs.get(i));
+            }
+            doAnswer(
+                            invocation -> {
+                                Callback<long[]> callback = invocation.getArgument(0);
+                                callback.onResult(new long[0]);
+                                return null;
+                            })
+                    .when(mPageContentExtractionService)
+                    .getAllCachedTabIds(any());
         }
-        when(mRegularTabModel.iterator()).thenReturn(allTabs.iterator());
-        doAnswer(
-                        invocation -> {
-                            Callback<long[]> callback = invocation.getArgument(0);
-                            callback.onResult(new long[0]);
-                            return null;
-                        })
-                .when(mPageContentExtractionService)
-                .getAllCachedTabIds(any());
 
         coordinator.showTabItemPicker(mCallback);
         mProfileSupplierImpl.set(mProfile);
@@ -470,6 +473,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* includeNtpTabs= */ false,
                         /* shouldShowSelectTabsIph= */ false,
                         /* preselectedTabIds= */ new ArrayList<>(),
+                        mRegularTabModel,
                         Arrays.asList(webTab, localPdfTab, ntpTab, incognitoPdfTab));
 
         assertEquals(Arrays.asList(webTab, localPdfTab), shownTabs);
@@ -487,6 +491,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* includeNtpTabs= */ false,
                         /* shouldShowSelectTabsIph= */ false,
                         /* preselectedTabIds= */ new ArrayList<>(),
+                        mRegularTabModel,
                         Arrays.asList(webTab, localPdfTab));
 
         assertEquals(Collections.singletonList(webTab), shownTabs);
@@ -523,6 +528,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* includeNtpTabs= */ true,
                         /* shouldShowSelectTabsIph= */ false,
                         /* preselectedTabIds= */ new ArrayList<>(),
+                        mRegularTabModel,
                         Arrays.asList(
                                 webTab,
                                 nativeNtpTab,
@@ -552,6 +558,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* includeNtpTabs= */ false,
                         /* shouldShowSelectTabsIph= */ false,
                         /* preselectedTabIds= */ new ArrayList<>(),
+                        mRegularTabModel,
                         Arrays.asList(webTab, nativeNtpTab, chromeNtpTab));
 
         assertEquals(Collections.singletonList(webTab), shownTabs);
@@ -579,7 +586,7 @@ public class TabItemPickerCoordinatorUnitTest {
 
     @Test
     public void testIncognitoTabModelEmpty_FinishesActivity() {
-        when(mProfile.isIncognitoBranded()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
         IncognitoTabModel incognitoTabModel = Mockito.mock(IncognitoTabModel.class);
         when(mTabModelSelector.getModel(true)).thenReturn(incognitoTabModel);
         when(incognitoTabModel.getProfile()).thenReturn(mProfile);
@@ -626,6 +633,7 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* includeNtpTabs= */ false,
                 /* shouldShowSelectTabsIph= */ true,
                 /* preselectedTabIds= */ new ArrayList<>(),
+                mRegularTabModel,
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
         verify(mTabListEditorCoordinator).maybeShowSelectTabsIph();
     }
@@ -637,6 +645,7 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* includeNtpTabs= */ false,
                 /* shouldShowSelectTabsIph= */ true,
                 /* preselectedTabIds= */ new ArrayList<>(),
+                mRegularTabModel,
                 Collections.emptyList());
         verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
     }
@@ -648,6 +657,7 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* includeNtpTabs= */ false,
                 /* shouldShowSelectTabsIph= */ false,
                 /* preselectedTabIds= */ new ArrayList<>(),
+                mRegularTabModel,
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
         verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
     }
@@ -659,6 +669,7 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* includeNtpTabs= */ false,
                 /* shouldShowSelectTabsIph= */ true,
                 /* preselectedTabIds= */ new ArrayList<>(List.of(1)),
+                mRegularTabModel,
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
         verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
     }
@@ -670,6 +681,7 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* includeNtpTabs= */ false,
                 /* shouldShowSelectTabsIph= */ true,
                 /* preselectedTabIds= */ new ArrayList<>(List.of(999)),
+                mRegularTabModel,
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
         verify(mTabListEditorCoordinator).maybeShowSelectTabsIph();
     }
@@ -677,14 +689,23 @@ public class TabItemPickerCoordinatorUnitTest {
     @Test
     public void testShowEditorUi_offTheRecord_doesNotShowSelectTabsIph() {
         when(mProfile.isOffTheRecord()).thenReturn(true);
+        IncognitoTabModel incognitoTabModel = Mockito.mock(IncognitoTabModel.class);
+        when(mTabModelSelector.getModel(true)).thenReturn(incognitoTabModel);
+        when(incognitoTabModel.getProfile()).thenReturn(mProfile);
+        List<Tab> expectedTabs = List.of(mockTabActiveState(1, /* isActive= */ true));
 
-        showPickerAndGetShownTabs(
-                /* includePdfTabs= */ false,
-                /* includeNtpTabs= */ false,
-                /* shouldShowSelectTabsIph= */ true,
-                /* preselectedTabIds= */ new ArrayList<>(),
-                List.of(mockTabActiveState(1, /* isActive= */ true)));
+        List<Tab> shownTabs =
+                showPickerAndGetShownTabs(
+                        /* includePdfTabs= */ false,
+                        /* includeNtpTabs= */ false,
+                        /* shouldShowSelectTabsIph= */ true,
+                        /* preselectedTabIds= */ new ArrayList<>(),
+                        incognitoTabModel,
+                        expectedTabs);
 
+        assertEquals(expectedTabs, shownTabs);
         verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
+        verify(mPageContentExtractionService, never()).getAllCachedTabIds(any());
+        verify(mTabModelSelector, never()).getModel(false);
     }
 }

@@ -506,7 +506,7 @@ public class DevToolsActivityTest {
                             TabModelSelectorSupplier.getValueOrNullFrom(
                                     inspectedTab.getWindowAndroid());
                     assertNotNull(selector);
-                    TabModel tabModel = selector.getModel(inspectedTab.isIncognitoBranded());
+                    TabModel tabModel = selector.getModel(inspectedTab.isOffTheRecord());
                     tabModel.getTabRemover()
                             .closeTabs(TabClosureParams.closeTab(inspectedTab).build(), false);
                     tabModel.commitAllTabClosures();

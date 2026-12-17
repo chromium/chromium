@@ -1531,6 +1531,26 @@ public class ChromeTabbedActivityUnitTest {
     }
 
     @Test
+    public void testBackShouldCloseTab_nonIncognitoOtrTab() {
+        TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
+        TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
+        TabModel otrTabModel = mock(TabModel.class);
+        when(tabModelSelector.getModel(true)).thenReturn(otrTabModel);
+        activity.setTabModelSelectorForTesting(tabModelSelector);
+
+        Tab tab = mock(Tab.class);
+        when(tab.isInitialized()).thenReturn(true);
+        when(tab.isClosing()).thenReturn(false);
+        when(tab.isDestroyed()).thenReturn(false);
+        when(tab.isOffTheRecord()).thenReturn(true);
+        when(tab.getLaunchType()).thenReturn(TabLaunchType.FROM_LINK);
+
+        assertTrue(activity.backShouldCloseTab(tab));
+        verify(tabModelSelector).getModel(true);
+        verify(tabModelSelector, never()).getModel(false);
+    }
+
+    @Test
     public void testBackShouldCloseTab_tabFromChromeUiWithoutParent() {
         TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
         TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);

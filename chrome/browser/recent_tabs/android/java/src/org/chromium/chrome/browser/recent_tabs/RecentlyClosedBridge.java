@@ -180,7 +180,7 @@ public class RecentlyClosedBridge implements RecentlyClosedTabManager {
     @Override
     public boolean openRecentlyClosedEntry(TabModel tabModel, RecentlyClosedEntry recentEntry) {
         assert mNativeBridge != null;
-        assert mTabModelSelector.getModel(tabModel.isIncognitoBranded()) == tabModel
+        assert mTabModelSelector.getModel(tabModel.isOffTheRecord()) == tabModel
                 && recentEntry instanceof SessionRecentlyClosedEntry;
         commitTabClosuresInRegularModel();
         SessionRecentlyClosedEntry sessionRecentEntry = (SessionRecentlyClosedEntry) recentEntry;
@@ -214,7 +214,7 @@ public class RecentlyClosedBridge implements RecentlyClosedTabManager {
             boolean[] pinned) {
         ThreadUtils.assertOnUiThread();
         assert mNativeBridge != null;
-        assert mTabModelSelector.getModel(tabModel.isIncognitoBranded()) == tabModel;
+        assert mTabModelSelector.getModel(tabModel.isOffTheRecord()) == tabModel;
         assert tabIds.length == indices.length;
         assert tabIds.length == pinned.length;
         return RecentlyClosedBridgeJni.get()

@@ -206,8 +206,8 @@ public class TabItemPickerCoordinator {
             return;
         }
 
-        boolean isIncognito = profile.isIncognitoBranded();
-        TabModel tabModel = mTabModelSelector.getModel(isIncognito);
+        boolean isOffTheRecord = profile.isOffTheRecord();
+        TabModel tabModel = mTabModelSelector.getModel(isOffTheRecord);
         if (tabModel == null || tabModel.getProfile() == null) {
             // TODO(crbug.com/490050233): Investigate why profile is becoming null in incognito
             // mode during split screen.
@@ -248,7 +248,7 @@ public class TabItemPickerCoordinator {
                     }
                 };
         tabModelSelector.addObserver(mTabModelSelectorObserver);
-        if (profile.isIncognitoBranded()) {
+        if (profile.isOffTheRecord()) {
             var incognitoTabModel =
                     (IncognitoTabModel) tabModelSelector.getModel(/* incognito= */ true);
             mIncognitoTabModelObserver =
@@ -281,7 +281,7 @@ public class TabItemPickerCoordinator {
             return;
         }
 
-        TabModel tabModel = mTabModelSelector.getModel(profile.isIncognitoBranded());
+        TabModel tabModel = mTabModelSelector.getModel(profile.isOffTheRecord());
 
         List<Tab> tabsToShow = new ArrayList<>();
         for (long id : cachedTabIds) {
@@ -836,8 +836,8 @@ public class TabItemPickerCoordinator {
     /** Creates a TabModel supplier required by the TabListEditorCoordinator. */
     private NullableObservableSupplier<TabModel> createTabModelSupplier(
             TabModelSelector tabModelSelector) {
-        boolean isIncognito = assumeNonNull(mProfileSupplier.get()).isIncognitoBranded();
-        TabModel curTabModel = tabModelSelector.getModel(isIncognito);
+        boolean isOffTheRecord = assumeNonNull(mProfileSupplier.get()).isOffTheRecord();
+        TabModel curTabModel = tabModelSelector.getModel(isOffTheRecord);
         return curTabModel == null
                 ? ObservableSuppliers.alwaysNull()
                 : ObservableSuppliers.createNonNull(curTabModel);

@@ -4272,22 +4272,33 @@ public class VerticalTabListCoordinatorUnitTest {
     @Test
     public void
             testNonOriginatingDrag_GroupedTab_DropIntoStandaloneList_UngroupsAndReparentsToDestTabIndex() {
+        verifyNonOriginatingGroupedTabDrop(/* isOffTheRecord= */ false);
+    }
+
+    @Test
+    public void testNonOriginatingDrag_GroupedTab_NonIncognitoOtr_UngroupsFromOtrModel() {
+        verifyNonOriginatingGroupedTabDrop(/* isOffTheRecord= */ true);
+    }
+
+    private void verifyNonOriginatingGroupedTabDrop(boolean isOffTheRecord) {
         Token sourceGroupId = new Token(3L, 4L);
         Tab draggedTab = mock(Tab.class);
         when(draggedTab.getId()).thenReturn(100);
         when(draggedTab.isIncognitoBranded()).thenReturn(false);
+        when(draggedTab.isOffTheRecord()).thenReturn(isOffTheRecord);
         when(draggedTab.getIsPinned()).thenReturn(false);
         when(draggedTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(sourceGroupId));
 
         TabModel sourceTabModel = mock(TabModel.class);
         TabModelSelector sourceSelector = mock(TabModelSelector.class);
-        when(sourceSelector.getModel(false)).thenReturn(sourceTabModel);
+        when(sourceSelector.getModel(isOffTheRecord)).thenReturn(sourceTabModel);
         when(mTabWindowManager.getTabModelSelectorById(1)).thenReturn(sourceSelector);
-        when(mTabWindowManager.getTabModelForTab(draggedTab)).thenReturn(sourceTabModel);
         when(sourceTabModel.isTabInTabGroup(draggedTab)).thenReturn(true);
         when(sourceTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
 
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(0);
+        // TODO(b/598182590): Stub mTabModel.isOffTheRecord() once the drop gate switches from
+        // isIncognitoBranded() to isOffTheRecord().
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
 
@@ -4314,6 +4325,8 @@ public class VerticalTabListCoordinatorUnitTest {
         boolean handled = nonOriginatingDelegate.handleDrop(recyclerView, 50f, 50f);
 
         assertTrue("Drop must be handled successfully.", handled);
+        verify(sourceSelector).getModel(isOffTheRecord);
+        verify(sourceSelector, never()).getModel(!isOffTheRecord);
         verify(mTabUngrouper)
                 .ungroupTabs(
                         eq(Collections.singletonList(draggedTab)),
