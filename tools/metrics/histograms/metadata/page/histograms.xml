@@ -783,7 +783,6 @@ chromium-metrics-reviews@google.com.
 
 <variants name="PrivacySandboxAdsApi">
   <variant name="FencedFrames"/>
-  <variant name="Topics"/>
 </variants>
 
 <!-- LINT.IfChange(RequestDestination) -->

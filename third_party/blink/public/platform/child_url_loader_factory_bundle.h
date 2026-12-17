@@ -30,14 +30,12 @@ namespace blink {
 // safe to pass across sequences.
 //
 // |pending_subresource_proxying_loader_factory| is used only by the frames who
-// may send prefetch requests by <link rel="prefetch"> tags, or send fetch
-// requests with {browsingTopics: true} flag. For prefetch, this loader factory
+// may send prefetch requests by <link rel="prefetch"> tags. This loader factory
 // allows prefetch loading to be done by the browser process (therefore less
 // memory pressure), and also adds special handling for Signed Exchanges (SXG)
 // when the flag is enabled. TODO(crbug/803776): deprecate this once SXG
 // specific code is moved into Network Service unless we see huge memory benefit
-// for doing this. For topics, this loader factory allows intercepting and
-// processing the topics headers in the browser process.
+// for doing this.
 //
 // |pending_keep_alive_loader_factory| is used only by the frames who may send
 // fetch requests with {keepalive: true} flag. The loader factory allows

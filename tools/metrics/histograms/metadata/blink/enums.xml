@@ -4733,7 +4733,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="4179" label="V8FunctionPrototypeArguments"/>
   <int value="4180" label="V8FunctionPrototypeCaller"/>
   <int value="4181" label="BluetoothDeviceForget"/>
-  <int value="4182" label="TopicsAPI_BrowsingTopics_Method"/>
+  <int value="4182" label="OBSOLETE_TopicsAPI_BrowsingTopics_Method"/>
   <int value="4183" label="BlockingAttributeRenderToken"/>
   <int value="4184" label="PressureObserver_Unobserve"/>
   <int value="4185" label="PressureObserver_Disconnect"/>
@@ -5042,7 +5042,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="4458"
       label="OBSOLETE_V8RegExpUnicodeSetIncompatibilitiesWithUnicodeMode"/>
   <int value="4459" label="FedCmAutoReauthn"/>
-  <int value="4460" label="TopicsAPIFetch"/>
+  <int value="4460" label="OBSOLETE_TopicsAPIFetch"/>
   <int value="4461" label="OBSOLETE_TopicsAPIXhr"/>
   <int value="4462" label="ParseFromString"/>
   <int value="4463"
@@ -5082,7 +5082,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="4494" label="DanglingMarkupInTargetNotEndsWithGT"/>
   <int value="4495" label="DanglingMarkupInTargetNotEndsWithNewLineOrGT"/>
   <int value="4496" label="AttributionFencedFrameReportingBeacon"/>
-  <int value="4497" label="IframeBrowsingTopicsAttribute"/>
+  <int value="4497" label="OBSOLETE_IframeBrowsingTopicsAttribute"/>
   <int value="4498" label="SpeculationRulesSelectorMatches"/>
   <int value="4499" label="SpeculationRulesExplicitEagerness"/>
   <int value="4500" label="SpeculationRulesEagernessConservative"/>
@@ -5770,7 +5770,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="5099" label="CssDisplayPropertyMultipleValues"/>
   <int value="5100" label="DocumentPolicyExpectNoLinkedResources"/>
   <int value="5101" label="OBSOLETE_SelectionIsCollapsedBehaviorChange"/>
-  <int value="5102" label="TopicsAPIAll"/>
+  <int value="5102" label="OBSOLETE_TopicsAPIAll"/>
   <int value="5103" label="PaymentRequestDeprecatedPaymentMethod"/>
   <int value="5104"
       label="V8PublicKeyCredential_SignalUnknownCredential_Method"/>
@@ -5934,7 +5934,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="5237" label="CanvasTextDirectionGetInherit"/>
   <int value="5238" label="CanvasTextDirectionSet"/>
   <int value="5239" label="CanvasTextDirectionSetInherit"/>
-  <int value="5240" label="TopicsAPIImg"/>
+  <int value="5240" label="OBSOLETE_TopicsAPIImg"/>
   <int value="5241" label="MediaSessionEnterPictureInPicture"/>
   <int value="5242" label="OBSOLETE_V8AILanguageDetector_Detect_Method"/>
   <int value="5243" label="CharsetAutoDetection"/>

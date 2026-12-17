@@ -2920,14 +2920,6 @@ _CONFIG = [
     },
     {
         'paths': [
-            'third_party/blink/renderer/modules/browsing_topics/browsing_topics_document_supplement.cc',
-        ],
-        'allowed': [
-            'browsing_topics::ApiAccessResult',
-        ],
-    },
-    {
-        'paths': [
             'third_party/blink/renderer/core/ad_tracker/ad_tracker.cc',
             'third_party/blink/renderer/core/ad_tracker/ad_tracker.h',
         ],
@@ -3133,7 +3125,6 @@ _CONFIG = [
         ],
         'allowed': [
             'net::HttpCache',
-            'network::features::kBrowsingTopics',
         ],
     },
     {

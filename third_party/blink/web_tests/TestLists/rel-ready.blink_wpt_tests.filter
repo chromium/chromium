@@ -15,7 +15,6 @@ external/wpt/avif
 external/wpt/background-sync
 external/wpt/battery-status
 external/wpt/bluetooth
-external/wpt/browsing-topics
 external/wpt/clear-site-data
 external/wpt/client-hints
 external/wpt/clipboard-apis

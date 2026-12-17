@@ -279,7 +279,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {"SerialPortConnected", features::kSerialPortConnected},
           {"WebSerialWorldIsolatedCache",
            features::kWebSerialWorldIsolatedCache},
-          {"TopicsAPI", network::features::kBrowsingTopics},
           {"TouchTextEditingRedesign", features::kTouchTextEditingRedesign},
           {"TrustedTypesFromLiteral", features::kTrustedTypesFromLiteral},
           {"MediaStreamTrackTransfer", features::kMediaStreamTrackTransfer},

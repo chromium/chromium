@@ -28,10 +28,9 @@ class PrivacySandboxAdsPageLoadMetricsObserver
     kFencedFrames,
     kProtectedAudienceRunAdAuction,
     kProtectedAudienceJoinAdInterestGroup,
-    kTopics,
 
     kMinValue = kFencedFrames,
-    kMaxValue = kTopics,
+    kMaxValue = kProtectedAudienceJoinAdInterestGroup,
   };
 
   static std::string GetHistogramName(const char* prefix, PrivacySandboxAdsApi);

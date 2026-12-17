@@ -267,7 +267,6 @@ constexpr auto kOptInFeatures = base::MakeFixedFlatSet<WebFeature>({
     WebFeature::kPrivacySandboxAdsAPIs,
     WebFeature::kV8Navigator_RunAdAuction_Method,
     WebFeature::kAttributionReportingAPIAll,
-    WebFeature::kTopicsAPI_BrowsingTopics_Method,
     WebFeature::kHTMLFencedFrameElement,
     WebFeature::kAuthorizationCrossOrigin,
     WebFeature::kCascadedCSSZoomNotEqualToOne,

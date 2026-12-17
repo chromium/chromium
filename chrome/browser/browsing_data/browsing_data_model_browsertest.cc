@@ -386,7 +386,6 @@ class BrowsingDataModelBrowserTest
         {features::kIsolatedWebApps, {}},
         {features::kIsolatedWebAppDevMode, {}},
         {blink::features::kFencedFrames, {}},
-        {network::features::kBrowsingTopics, {}},
         {net::features::kThirdPartyStoragePartitioning, {}},
         {network::features::kCompressionDictionaryTransport, {}},
     };

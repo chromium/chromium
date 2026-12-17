@@ -371,10 +371,6 @@ BASE_FEATURE(kAvoidCorsURLLoaderRestartOnRedirect,
 BASE_FEATURE(kAllowSameOriginCredentialsWithDisableWebSecurity,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// https://github.com/patcg-individual-drafts/topics
-// Kill switch for the Topics API.
-BASE_FEATURE(kBrowsingTopics, base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kIncreaseCookieAccessCacheSize, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(int,

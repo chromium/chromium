@@ -335,9 +335,6 @@ void AwFieldTrials::RegisterFeatureOverrides(base::FeatureList* feature_list) {
   aw_feature_overrides.EnableFeature(
       base::features::kKillPartitionAllocMemoryTagging);
 
-  // Disable Topics on WebView.
-  aw_feature_overrides.DisableFeature(network::features::kBrowsingTopics);
-
   // DISABLED_INCOMPATIBLE: Sharing ANGLE's Vulkan queue is not supported on
   // WebView.
   aw_feature_overrides.DisableFeature(::features::kVulkanFromANGLE);

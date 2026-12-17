@@ -57,9 +57,6 @@ std::string PrivacySandboxAdsPageLoadMetricsObserver::GetHistogramName(
     case PrivacySandboxAdsApi::kProtectedAudienceJoinAdInterestGroup:
       suffix = "ProtectedAudienceJoinAdInterestGroup";
       break;
-    case PrivacySandboxAdsApi::kTopics:
-      suffix = "Topics";
-      break;
   }
   return base::StrCat({prefix, suffix});
 }
@@ -139,9 +136,6 @@ void PrivacySandboxAdsPageLoadMetricsObserver::OnFeaturesUsageObserved(
         break;
       case WebFeature::kV8Navigator_JoinAdInterestGroup_Method:
         api = PrivacySandboxAdsApi::kProtectedAudienceJoinAdInterestGroup;
-        break;
-      case WebFeature::kTopicsAPI_BrowsingTopics_Method:
-        api = PrivacySandboxAdsApi::kTopics;
         break;
       default:
         break;

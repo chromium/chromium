@@ -25,7 +25,6 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
 #include "content/test/content_browser_test_utils_internal.h"
-#include "services/network/public/cpp/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -79,10 +78,9 @@ class PrivacySandboxAdsAPIsM1OverrideBrowserTest
     : public PrivacySandboxAdsAPIsBrowserTestBase {
  public:
   PrivacySandboxAdsAPIsM1OverrideBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {features::kPrivacySandboxAdsAPIsM1Override,
-         network::features::kBrowsingTopics, blink::features::kFencedFrames},
-        /*disabled_features=*/{});
+    feature_list_.InitWithFeatures({features::kPrivacySandboxAdsAPIsM1Override,
+                                    blink::features::kFencedFrames},
+                                   /*disabled_features=*/{});
   }
 
  private:
@@ -93,7 +91,6 @@ IN_PROC_BROWSER_TEST_F(PrivacySandboxAdsAPIsM1OverrideBrowserTest,
                        NoOT_FeatureDetected) {
   EXPECT_TRUE(NavigateToURL(shell(), GURL("https://example.test/title1.html")));
 
-  EXPECT_EQ(true, EvalJs(shell(), "document.browsingTopics !== undefined"));
   EXPECT_EQ(true,
             EvalJs(shell(), "window.HTMLFencedFrameElement !== undefined"));
 }
@@ -102,9 +99,8 @@ class PrivacySandboxAdsAPIsM1OverrideNoFeatureBrowserTest
     : public PrivacySandboxAdsAPIsBrowserTestBase {
  public:
   PrivacySandboxAdsAPIsM1OverrideNoFeatureBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {features::kPrivacySandboxAdsAPIsM1Override},
-        {network::features::kBrowsingTopics, blink::features::kFencedFrames});
+    feature_list_.InitWithFeatures({features::kPrivacySandboxAdsAPIsM1Override},
+                                   {blink::features::kFencedFrames});
   }
 
  private:

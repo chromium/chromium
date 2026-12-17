@@ -83,8 +83,6 @@ class PrivacySandboxAdsPageLoadMetricsObserverTest
              {WebFeature::kV8Navigator_RunAdAuction_Method}},
             {PrivacySandboxAdsApi::kProtectedAudienceJoinAdInterestGroup,
              {WebFeature::kV8Navigator_JoinAdInterestGroup_Method}},
-            {PrivacySandboxAdsApi::kTopics,
-             {WebFeature::kTopicsAPI_BrowsingTopics_Method}},
         };
 
     for (auto api :
@@ -165,8 +163,7 @@ INSTANTIATE_TEST_SUITE_P(
             .web_features =
                 {WebFeature::kHTMLFencedFrameElement,
                  WebFeature::kV8Navigator_RunAdAuction_Method,
-                 WebFeature::kV8Navigator_JoinAdInterestGroup_Method,
-                 WebFeature::kTopicsAPI_BrowsingTopics_Method},
+                 WebFeature::kV8Navigator_JoinAdInterestGroup_Method},
         },
         TestCase{
             .name = "run_ad_auction",
