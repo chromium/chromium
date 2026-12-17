@@ -27,7 +27,10 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Matchers;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -35,9 +38,12 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -51,6 +57,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.Journeys;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
@@ -290,6 +297,45 @@ public class DragAndDropLauncherActivityTest {
         histogramExpectation.assertExpected();
 
         newActivity.finish();
+    }
+
+    /**
+     * Tests that a dragged tab intent from a secondary profile launches the new Chrome window in
+     * the source tab's profile rather than the last-used profile.
+     */
+    @Test
+    @LargeTest
+    @Feature("Multi-Profile")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(
+            message = "crbug.com/590138463: New window uses last-used profile instead of source.")
+    public void testDraggedTab_newWindow_preservesSourceProfile() throws Exception {
+        Profile firstProfile = mPage.getOriginalProfile();
+        // Open a secondary-profile window with a second tab to use as the dragged tab.
+        RegularNewTabPageStation secondWindow =
+                mPage.openNewWindowInNewProfileFast("Secondary").openNewTabFast();
+        Profile secondProfile = secondWindow.getOriginalProfile();
+        Tab draggedTab = secondWindow.getTab();
+
+        // Switch focus back to the first window so the first profile is last-used before building
+        // the drag intent and launching the new window.
+        CriteriaHelper.pollUiThread(
+                () ->
+                        secondWindow.getActivity().getWindow().getDecorView().hasWindowFocus()
+                                && !mPage.getActivity().getWindow().getDecorView().hasWindowFocus()
+                                && secondProfile.equals(
+                                        ProfileManager.getLastUsedRegularProfile()));
+        mPage.bringWindowToFront();
+        CriteriaHelper.pollUiThread(
+                () -> firstProfile.equals(ProfileManager.getLastUsedRegularProfile()));
+
+        Intent intent = createTabDragDropIntent(draggedTab, secondWindow.getActivity());
+        CtaPageStation newWindow =
+                mPage.startActivityTo(intent)
+                        .reach(CtaPageStation.newGenericBuilder().inNewWindow(secondProfile));
+
+        Assert.assertEquals(draggedTab, newWindow.getTab());
     }
 
     /**

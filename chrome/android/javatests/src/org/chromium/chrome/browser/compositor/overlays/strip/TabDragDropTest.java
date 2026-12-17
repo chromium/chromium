@@ -23,22 +23,28 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.compositor.overlays.strip.reorder.TabStripDragHandler;
 import org.chromium.chrome.browser.dragdrop.ChromeDropDataAndroid;
 import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.test.util.DeviceRestriction;
 
 /** Integration tests for single Tab drag and drop across windows on the Tab Strip. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -661,6 +667,56 @@ public class TabDragDropTest extends TabStripDragDropTestBase {
                     assertFalse(
                             "Destination strip should not enter reorder mode for incompatible"
                                     + " model",
+                            destHelper.getInReorderModeForTesting());
+                });
+
+        // 3. Dispatch drop and verify drop is rejected.
+        dispatchDropAndEnd(
+                sourceActivity, destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertEquals(
+                            "Source tab count should remain unchanged",
+                            initialSourceCount,
+                            ChromeTabUtils.getNumOpenTabs(sourceActivity));
+                    assertEquals(
+                            "Destination tab count should remain unchanged",
+                            initialDestCount,
+                            ChromeTabUtils.getNumOpenTabs(destActivity));
+                });
+    }
+
+    @Test
+    @LargeTest
+    @Feature("Multi-Profile")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(
+            message = "crbug.com/590138463: Tab strip accepts drops from another profile window.")
+    public void testDragDrop_SingleTab_ToDifferentProfileWindow_Rejected() throws Exception {
+        ChromeTabbedActivity sourceActivity = setupSourceWindow(/* additionalTabs= */ 1);
+        RegularNewTabPageStation destStation =
+                mSourceStation.openNewWindowInNewProfileFast("Secondary");
+        ChromeTabbedActivity destActivity = destStation.getActivity();
+        mDestActivities.add(destActivity);
+        destStation.expectTabStrip();
+        StripLayoutHelper destHelper = TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
+
+        int initialSourceCount = ChromeTabUtils.getNumOpenTabs(sourceActivity);
+        int initialDestCount = ChromeTabUtils.getNumOpenTabs(destActivity);
+
+        // 1. Simulate active drag of tab 0 from source window.
+        startSimulatedDragForTab(sourceActivity, /* tabIndex= */ 0);
+
+        // 2. Hover over destination strip at index 0 and verify space is NOT created.
+        float dropXPx = getDropXPxForIndex(destActivity, /* index= */ 0);
+        dispatchDragHover(destActivity, dropXPx, MimeTypeUtils.CHROME_MIMETYPE_TAB);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertFalse(
+                            "Destination strip should not enter reorder mode for a different"
+                                    + " profile",
                             destHelper.getInReorderModeForTesting());
                 });
 
