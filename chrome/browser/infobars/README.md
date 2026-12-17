@@ -106,6 +106,13 @@ calling `ContentInfoBarManager::AddInfoBar()`:
   manager->ShowGlobally(
       infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
   ```
+  To scope a global infobar to a specific `Profile` (allowing multiple profiles
+  to show the same identifier concurrently and auto-evicting on profile
+  destruction), use `ShowForProfile()` and the profile-scoped `Hide()`:
+  ```cpp
+  manager->ShowForProfile(
+      profile, infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
+  ```
 
 * **Hiding an InfoBar Programmatically:**
   ```cpp
@@ -113,7 +120,11 @@ calling `ContentInfoBarManager::AddInfoBar()`:
   manager->Hide(web_contents,
                 infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
 
-  // For a global InfoBar:
+  // For a profile-scoped InfoBar:
+  manager->Hide(profile,
+                infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
+
+  // For a global InfoBar (hides all process-wide and profile-scoped instances):
   manager->Hide(infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
   ```
 

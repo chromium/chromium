@@ -61,6 +61,7 @@ source_set("infobars") {
   }
 
   if (!is_android) {
+    public_deps += [ "//chrome/browser/profiles:profile" ]
     deps += [
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/webui:webui_util",

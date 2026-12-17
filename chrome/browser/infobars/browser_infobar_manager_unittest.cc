@@ -14,6 +14,7 @@
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
 #include "chrome/browser/infobars/infobar_spec.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -279,7 +281,14 @@ class BrowserInfoBarManagerUnitTest : public testing::Test {
   std::unique_ptr<FakeBrowserWindow> CreateBrowserWindow(
       BrowserWindowInterface::Type type =
           BrowserWindowInterface::Type::TYPE_NORMAL) {
-    return std::make_unique<FakeBrowserWindow>(profile_.get(), type);
+    return CreateBrowserWindowForProfile(profile_.get(), type);
+  }
+
+  std::unique_ptr<FakeBrowserWindow> CreateBrowserWindowForProfile(
+      TestingProfile* profile,
+      BrowserWindowInterface::Type type =
+          BrowserWindowInterface::Type::TYPE_NORMAL) {
+    return std::make_unique<FakeBrowserWindow>(profile, type);
   }
 
   content::BrowserTaskEnvironment task_environment_;
@@ -1510,6 +1519,223 @@ TEST_F(BrowserInfoBarManagerUnitTest,
   // If the manager had stopped observing after `first` left, `second` would
   // still be tracked as a dangling pointer and Hide(second_id) would UAF.
   manager()->Hide(second_id);
+}
+
+TEST_F(BrowserInfoBarManagerUnitTest,
+       ShowForProfileFiltersAndSupportsConcurrentProfiles) {
+  constexpr auto global_id = InfoBarDelegate::TEST_INFOBAR;
+  manager()->Register(
+      InfoBarSpec::Builder(global_id)
+          .SetMessageText(u"Profile-scoped global")
+          .SetScope(InfoBarScope::kGlobal)
+          .SetBrowserFilter(
+              base::BindRepeating([](BrowserWindowInterface* bwi) {
+                return bwi->GetType() ==
+                       BrowserWindowInterface::Type::TYPE_NORMAL;
+              }))
+          .Build());
+
+  auto other_profile = std::make_unique<TestingProfile>();
+
+  auto normal_a1 = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* tab_a1 = normal_a1->AddTab();
+  auto popup_a = CreateBrowserWindowForProfile(
+      profile_.get(), BrowserWindowInterface::Type::TYPE_POPUP);
+  content::WebContents* tab_popup_a = popup_a->AddTab();
+  auto normal_b1 = CreateBrowserWindowForProfile(other_profile.get());
+  content::WebContents* tab_b1 = normal_b1->AddTab();
+
+  ASSERT_TRUE(manager()->ShowForProfile(profile_.get(), global_id));
+  // Duplicate ShowForProfile for the same profile returns false.
+  EXPECT_FALSE(manager()->ShowForProfile(profile_.get(), global_id));
+
+  // Matches normal browser for target profile, but not popup (spec filter) or
+  // other profile.
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_a1)->infobars().size());
+  EXPECT_EQ(
+      0u,
+      ContentInfoBarManager::FromWebContents(tab_popup_a)->infobars().size());
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_b1)->infobars().size());
+
+  // Showing the same identifier for another profile succeeds concurrently
+  // without colliding or hiding the first profile's infobar.
+  ASSERT_TRUE(manager()->ShowForProfile(other_profile.get(), global_id));
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_a1)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b1)->infobars().size());
+
+  // Browsers created later inherit their own profile's active infobar.
+  auto normal_a2 = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* tab_a2 = normal_a2->AddTab();
+  auto normal_b2 = CreateBrowserWindowForProfile(other_profile.get());
+  content::WebContents* tab_b2 = normal_b2->AddTab();
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_a2)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b2)->infobars().size());
+
+  // Profile-scoped Hide() removes only that profile's instances.
+  manager()->Hide(profile_.get(), global_id);
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_a1)->infobars().size());
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_a2)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b1)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b2)->infobars().size());
+
+  // Dismissing an instance in `other_profile` cascades across `other_profile`.
+  infobars::InfoBar* b1_infobar =
+      ContentInfoBarManager::FromWebContents(tab_b1)->infobars()[0];
+  b1_infobar->delegate()->InfoBarDismissed();
+  b1_infobar->RemoveSelf();
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_b1)->infobars().size());
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_b2)->infobars().size());
+}
+
+TEST_F(BrowserInfoBarManagerUnitTest,
+       ShowForProfileEvictsContextOnProfileDestroyed) {
+  constexpr auto global_id = InfoBarDelegate::TEST_INFOBAR;
+  manager()->Register(InfoBarSpec::Builder(global_id)
+                          .SetMessageText(u"Profile-scoped global")
+                          .SetScope(InfoBarScope::kGlobal)
+                          .Build());
+
+  auto ephemeral_profile = std::make_unique<TestingProfile>();
+  auto ephemeral_browser =
+      CreateBrowserWindowForProfile(ephemeral_profile.get());
+  content::WebContents* ephemeral_tab = ephemeral_browser->AddTab();
+
+  auto other_browser = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* other_tab = other_browser->AddTab();
+
+  auto callback_destroyed = std::make_shared<bool>(false);
+  auto destroy_sentinel =
+      std::make_shared<base::ScopedClosureRunner>(base::BindLambdaForTesting(
+          [callback_destroyed]() { *callback_destroyed = true; }));
+  InfoBarShowParams params;
+  params.ok_button_callback =
+      base::BindLambdaForTesting([destroy_sentinel](content::WebContents*) {});
+
+  ASSERT_TRUE(manager()->ShowForProfile(ephemeral_profile.get(), global_id,
+                                        std::move(params)));
+  destroy_sentinel.reset();
+  EXPECT_FALSE(*callback_destroyed);
+  EXPECT_EQ(
+      1u,
+      ContentInfoBarManager::FromWebContents(ephemeral_tab)->infobars().size());
+  EXPECT_EQ(
+      0u, ContentInfoBarManager::FromWebContents(other_tab)->infobars().size());
+
+  // Closing the browser alone leaves the armed GlobalInfoBarContext (and its
+  // ok_button_callback) alive for future windows of that profile.
+  ephemeral_browser.reset();
+  EXPECT_FALSE(*callback_destroyed);
+
+  // Destroying the target profile must evict the GlobalInfoBarContext
+  // (releasing its callbacks) and never leak to other profiles.
+  ephemeral_profile.reset();
+  EXPECT_TRUE(*callback_destroyed);
+
+  auto later_other_browser = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* later_other_tab = later_other_browser->AddTab();
+  EXPECT_EQ(0u, ContentInfoBarManager::FromWebContents(later_other_tab)
+                    ->infobars()
+                    .size());
+}
+
+TEST_F(BrowserInfoBarManagerUnitTest,
+       HideForProfileHidesOnlyMatchingTabScopedInstances) {
+  constexpr auto tab_id = InfoBarDelegate::TEST_INFOBAR;
+  manager()->Register(
+      InfoBarSpec::Builder(tab_id).SetMessageText(u"Tab-scoped").Build());
+
+  auto other_profile = std::make_unique<TestingProfile>();
+  auto browser_a = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* tab_a = browser_a->AddTab();
+  auto browser_b = CreateBrowserWindowForProfile(other_profile.get());
+  content::WebContents* tab_b = browser_b->AddTab();
+
+  ASSERT_NE(nullptr, manager()->Show(tab_a, tab_id));
+  ASSERT_NE(nullptr, manager()->Show(tab_b, tab_id));
+
+  manager()->Hide(profile_.get(), tab_id);
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_a)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b)->infobars().size());
+}
+
+TEST_F(BrowserInfoBarManagerUnitTest,
+       ShowForProfileReturnsFalseWhenProfileShutdownStarted) {
+  constexpr auto global_id = InfoBarDelegate::TEST_INFOBAR;
+  manager()->Register(InfoBarSpec::Builder(global_id)
+                          .SetMessageText(u"Profile-scoped global")
+                          .SetScope(InfoBarScope::kGlobal)
+                          .Build());
+
+  auto shutting_down_profile = std::make_unique<TestingProfile>();
+  auto browser = CreateBrowserWindowForProfile(shutting_down_profile.get());
+  content::WebContents* tab = browser->AddTab();
+
+  shutting_down_profile->NotifyWillBeDestroyed();
+  ASSERT_TRUE(shutting_down_profile->ShutdownStarted());
+
+  EXPECT_FALSE(
+      manager()->ShowForProfile(shutting_down_profile.get(), global_id));
+  EXPECT_EQ(0u, ContentInfoBarManager::FromWebContents(tab)->infobars().size());
+}
+
+TEST_F(BrowserInfoBarManagerUnitTest,
+       ShowGloballyAndShowForProfileAreMutuallyExclusiveForSameIdentifier) {
+  constexpr auto global_id = InfoBarDelegate::TEST_INFOBAR;
+  manager()->Register(InfoBarSpec::Builder(global_id)
+                          .SetMessageText(u"Actionable global")
+                          .SetScope(InfoBarScope::kGlobal)
+                          .AddOkButton(u"OK", base::DoNothing())
+                          .Build());
+
+  auto profile_b = std::make_unique<TestingProfile>();
+  auto browser_a1 = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* tab_a1 = browser_a1->AddTab();
+  auto browser_a2 = CreateBrowserWindowForProfile(profile_.get());
+  content::WebContents* tab_a2 = browser_a2->AddTab();
+  auto browser_b = CreateBrowserWindowForProfile(profile_b.get());
+  content::WebContents* tab_b = browser_b->AddTab();
+
+  // While profile-scoped is active, process-wide ShowGlobally() is rejected.
+  ASSERT_TRUE(manager()->ShowForProfile(profile_.get(), global_id));
+  EXPECT_FALSE(manager()->ShowGlobally(global_id));
+
+  // A second profile can still show the same identifier concurrently.
+  ASSERT_TRUE(manager()->ShowForProfile(profile_b.get(), global_id));
+
+  // Accepting `profile_`'s infobar on `tab_a1` hides `tab_a2` via
+  // `on_global_close` without dismissing `profile_b`'s instance.
+  auto* manager_a1 = ContentInfoBarManager::FromWebContents(tab_a1);
+  ASSERT_EQ(1u, manager_a1->infobars().size());
+  infobars::InfoBar* infobar_a1 = manager_a1->infobars()[0];
+  ASSERT_TRUE(infobar_a1->delegate()->AsConfirmInfoBarDelegate()->Accept());
+  infobar_a1->RemoveSelf();
+
+  EXPECT_EQ(0u, manager_a1->infobars().size());
+  EXPECT_EQ(0u,
+            ContentInfoBarManager::FromWebContents(tab_a2)->infobars().size());
+  EXPECT_EQ(1u,
+            ContentInfoBarManager::FromWebContents(tab_b)->infobars().size());
+
+  // Once all profile-scoped instances are hidden, ShowGlobally() succeeds and
+  // blocks ShowForProfile() for the same identifier.
+  manager()->Hide(profile_b.get(), global_id);
+  ASSERT_TRUE(manager()->ShowGlobally(global_id));
+  EXPECT_FALSE(manager()->ShowForProfile(profile_.get(), global_id));
+  EXPECT_FALSE(manager()->ShowForProfile(profile_b.get(), global_id));
 }
 
 }  // namespace infobars

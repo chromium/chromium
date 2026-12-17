@@ -183,8 +183,11 @@ manager->ShowGlobally(
     infobars::InfoBarDelegate::MY_FEATURE_INFOBAR_DELEGATE);
 ```
 
-Global per-show parameters also apply to mirrored instances created later.
-Ensure callbacks and captured state remain valid for that lifetime.
+Global per-show parameters also apply to mirrored instances created later. Use
+`ShowForProfile(profile, identifier)` and `Hide(profile, identifier)` when a
+global infobar must be scoped to a specific profile (multiple profiles can show
+the same identifier concurrently, and entries are evicted when the profile is
+destroyed). Ensure callbacks and captured state remain valid for that lifetime.
 
 ### 6. Use the Correct Dismissal Overload
 

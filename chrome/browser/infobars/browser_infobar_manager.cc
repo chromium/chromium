@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include "chrome/browser/infobars/infobar_outcome_tracker.h"
 #include "chrome/browser/infobars/infobar_spec.h"
 #include "chrome/browser/infobars/registry_infobar_delegate.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -138,6 +140,12 @@ struct BrowserInfoBarManager::GlobalInfoBarContext {
   base::RepeatingClosure on_global_close;
   std::map<infobars::InfoBarManager*, infobars::InfoBar*> active_instances;
 };
+
+bool BrowserInfoBarManager::GlobalInfoBarKeyCompare::operator()(
+    const GlobalInfoBarKey& a,
+    const GlobalInfoBarKey& b) const {
+  return std::tie(a.identifier, a.profile) < std::tie(b.identifier, b.profile);
+}
 
 DEFINE_USER_DATA(BrowserInfoBarManager);
 
@@ -298,6 +306,27 @@ bool BrowserInfoBarManager::ShowGlobally(
 bool BrowserInfoBarManager::ShowGlobally(
     infobars::InfoBarDelegate::InfoBarIdentifier identifier,
     InfoBarShowParams params) {
+  return ShowGlobalInternal(/*profile=*/nullptr, identifier, std::move(params));
+}
+
+bool BrowserInfoBarManager::ShowForProfile(
+    Profile* profile,
+    infobars::InfoBarDelegate::InfoBarIdentifier identifier) {
+  return ShowForProfile(profile, identifier, InfoBarShowParams());
+}
+
+bool BrowserInfoBarManager::ShowForProfile(
+    Profile* profile,
+    infobars::InfoBarDelegate::InfoBarIdentifier identifier,
+    InfoBarShowParams params) {
+  CHECK(profile);
+  return ShowGlobalInternal(profile, identifier, std::move(params));
+}
+
+bool BrowserInfoBarManager::ShowGlobalInternal(
+    Profile* profile,
+    infobars::InfoBarDelegate::InfoBarIdentifier identifier,
+    InfoBarShowParams params) {
   CHECK(!params.scope.has_value());
   auto it = registered_specs_.find(identifier);
   if (it == registered_specs_.end()) {
@@ -312,11 +341,30 @@ bool BrowserInfoBarManager::ShowGlobally(
     return false;
   }
 
-  if (active_global_infobars_.contains(identifier)) {
+  if (profile && profile->ShutdownStarted()) {
+    return false;
+  }
+
+  const GlobalInfoBarKey key{identifier, profile};
+  const bool has_conflict = std::ranges::any_of(
+      active_global_infobars_, [identifier, profile](const auto& entry) {
+        if (entry.first.identifier != identifier) {
+          return false;
+        }
+        // A process-wide entry conflicts with any active entry for
+        // `identifier`; a profile-scoped entry conflicts with the same
+        // profile or a process-wide entry.
+        return !profile || !entry.first.profile ||
+               entry.first.profile == profile;
+      });
+  if (has_conflict) {
     return false;
   }
 
   StartObservingBrowsersIfNeeded();
+  if (profile && !profile_observations_.IsObservingSource(profile)) {
+    profile_observations_.AddObservation(profile);
+  }
 
   auto outcome = base::MakeRefCounted<InfoBarOutcomeTracker>(
       identifier,
@@ -324,40 +372,48 @@ bool BrowserInfoBarManager::ShowGlobally(
   outcome->Arm();
   auto on_global_close = base::BindRepeating(
       [](base::WeakPtr<BrowserInfoBarManager> self,
-         InfoBarDelegate::InfoBarIdentifier id) {
-        if (self) {
-          self->Hide(id);
+         InfoBarDelegate::InfoBarIdentifier id,
+         base::WeakPtr<Profile> target_profile, bool is_profile_scoped) {
+        if (!self) {
+          return;
         }
+        if (is_profile_scoped && !target_profile) {
+          return;
+        }
+        self->HideGlobalInternal(
+            GlobalInfoBarKey{
+                id, is_profile_scoped ? target_profile.get() : nullptr},
+            /*suppress_outcome=*/true);
       },
-      weak_factory_.GetWeakPtr(), identifier);
+      weak_factory_.GetWeakPtr(), identifier,
+      profile ? profile->GetWeakPtr() : base::WeakPtr<Profile>(),
+      profile != nullptr);
 
   auto context_ptr = std::make_unique<GlobalInfoBarContext>(
       GlobalInfoBarContext{.spec = shared_spec,
                            .params = std::move(params),
                            .outcome = std::move(outcome),
                            .on_global_close = std::move(on_global_close)});
-  active_global_infobars_[identifier] = std::move(context_ptr);
-  active_global_order_.push_back(identifier);
+  active_global_infobars_[key] = std::move(context_ptr);
+  active_global_order_.push_back(key);
 
   bool added_any_infobars = false;
   GlobalBrowserCollection::GetInstance()->ForEach(
-      [this, identifier, &added_any_infobars](BrowserWindowInterface* browser) {
-        auto ctx_it = active_global_infobars_.find(identifier);
-        if (ctx_it == active_global_infobars_.end()) {
+      [this, key, &added_any_infobars](BrowserWindowInterface* browser) {
+        GlobalInfoBarContext* context = FindGlobalContext(key);
+        if (!context) {
           return false;
         }
-        if (const auto browser_filter =
-                ctx_it->second->spec->data.browser_filter();
-            browser_filter && !browser_filter.Run(browser)) {
+        const bool should_show =
+            ShouldShowGlobalInfoBarInBrowser(key, *context, browser);
+        // Re-lookup after `browser_filter` in case it re-entrantly hid `key`.
+        context = FindGlobalContext(key);
+        if (!context) {
+          return false;
+        }
+        if (!should_show) {
           return true;
         }
-        // Re-check after `browser_filter` in case it re-entrantly hid the
-        // infobar.
-        ctx_it = active_global_infobars_.find(identifier);
-        if (ctx_it == active_global_infobars_.end()) {
-          return false;
-        }
-        GlobalInfoBarContext* context = ctx_it->second.get();
 
         tabs::TabInterface* active_tab = browser->GetActiveTabInterface();
         content::WebContents* active_contents =
@@ -373,23 +429,23 @@ bool BrowserInfoBarManager::ShowGlobally(
             ConfirmInfoBarCreationAllowlist::GetPassKey(), context->spec,
             active_contents, context->params, context->outcome,
             context->on_global_close);
-        if (!active_global_infobars_.contains(identifier)) {
+        if (!FindGlobalContext(key)) {
           return false;
         }
         auto* added_infobar = manager->AddInfoBar(std::move(infobar));
         if (!added_infobar ||
             !std::ranges::contains(manager->infobars(), added_infobar)) {
-          return active_global_infobars_.contains(identifier);
+          return FindGlobalContext(key) != nullptr;
         }
         // Re-check after `AddInfoBar()` in case an observer re-entrantly hid
         // the infobar.
-        ctx_it = active_global_infobars_.find(identifier);
-        if (ctx_it == active_global_infobars_.end()) {
+        context = FindGlobalContext(key);
+        if (!context) {
           RemoveRegistryInfoBar(manager, added_infobar,
                                 /*suppress_outcome=*/true);
           return false;
         }
-        ctx_it->second->active_instances[manager] = added_infobar;
+        context->active_instances[manager] = added_infobar;
         added_any_infobars = true;
         if (!infobar_manager_observations_.IsObservingSource(manager)) {
           infobar_manager_observations_.AddObservation(manager);
@@ -402,12 +458,13 @@ bool BrowserInfoBarManager::ShowGlobally(
   } else {
     // A false return must mean nothing is showing and nothing will appear
     // later, so drop the armed context without reporting an outcome.
-    if (auto ctx_it = active_global_infobars_.find(identifier);
+    if (auto ctx_it = active_global_infobars_.find(key);
         ctx_it != active_global_infobars_.end()) {
       ctx_it->second->outcome->Suppress();
       active_global_infobars_.erase(ctx_it);
     }
-    std::erase(active_global_order_, identifier);
+    std::erase(active_global_order_, key);
+    StopObservingProfileIfUnused(profile);
     StopObservingBrowsersIfIdle();
   }
   return added_any_infobars;
@@ -446,6 +503,29 @@ void BrowserInfoBarManager::Hide(infobars::InfoBar* infobar) {
 }
 
 void BrowserInfoBarManager::Hide(
+    Profile* profile,
+    infobars::InfoBarDelegate::InfoBarIdentifier identifier) {
+  CHECK(profile);
+  auto it = registered_specs_.find(identifier);
+  if (it == registered_specs_.end()) {
+    return;
+  }
+
+  if (it->second->data.scope() == InfoBarScope::kTab) {
+    Hide(identifier,
+         base::BindRepeating(
+             [](Profile* target_profile, BrowserWindowInterface* browser) {
+               return browser->GetProfile() == target_profile;
+             },
+             profile));
+    return;
+  }
+
+  HideGlobalInternal(GlobalInfoBarKey{identifier, profile},
+                     /*suppress_outcome=*/true);
+}
+
+void BrowserInfoBarManager::Hide(
     infobars::InfoBarDelegate::InfoBarIdentifier identifier,
     const InfoBarSpec::BrowserFilter& browser_filter) {
   auto it = registered_specs_.find(identifier);
@@ -474,16 +554,24 @@ void BrowserInfoBarManager::Hide(
     return;
   }
 
-  // A global infobar is hidden everywhere.
+  // A global infobar is hidden everywhere (both process-wide and
+  // profile-scoped instances).
   CHECK(!browser_filter);
 
-  HideGlobalInternal(identifier, /*suppress_outcome=*/true);
+  std::vector<GlobalInfoBarKey> keys_to_hide;
+  for (const GlobalInfoBarKey& key : active_global_order_) {
+    if (key.identifier == identifier) {
+      keys_to_hide.push_back(key);
+    }
+  }
+  for (const GlobalInfoBarKey& key : keys_to_hide) {
+    HideGlobalInternal(key, /*suppress_outcome=*/true);
+  }
 }
 
-void BrowserInfoBarManager::HideGlobalInternal(
-    infobars::InfoBarDelegate::InfoBarIdentifier identifier,
-    bool suppress_outcome) {
-  auto active_it = active_global_infobars_.find(identifier);
+void BrowserInfoBarManager::HideGlobalInternal(const GlobalInfoBarKey& key,
+                                               bool suppress_outcome) {
+  auto active_it = active_global_infobars_.find(key);
   if (active_it == active_global_infobars_.end()) {
     return;
   }
@@ -491,7 +579,7 @@ void BrowserInfoBarManager::HideGlobalInternal(
     active_it->second->outcome->Suppress();
   }
   while (true) {
-    active_it = active_global_infobars_.find(identifier);
+    active_it = active_global_infobars_.find(key);
     if (active_it == active_global_infobars_.end()) {
       return;
     }
@@ -506,8 +594,10 @@ void BrowserInfoBarManager::HideGlobalInternal(
     manager_map.erase(map_it);  // Erase first to signal programmatic removal.
     RemoveRegistryInfoBar(manager, infobar, /*suppress_outcome=*/false);
   }
+  Profile* const profile = key.profile.get();
   active_global_infobars_.erase(active_it);
-  std::erase(active_global_order_, identifier);
+  std::erase(active_global_order_, key);
+  StopObservingProfileIfUnused(profile);
   StopObservingBrowsersIfIdle();
 }
 
@@ -528,26 +618,49 @@ void BrowserInfoBarManager::OnBrowserClosed(BrowserWindowInterface* browser) {
   last_active_managers_.erase(browser);
 }
 
+void BrowserInfoBarManager::OnProfileWillBeDestroyed(Profile* profile) {
+  std::vector<GlobalInfoBarKey> keys_to_evict;
+  for (const GlobalInfoBarKey& key : active_global_order_) {
+    if (key.profile == profile) {
+      keys_to_evict.push_back(key);
+    }
+  }
+  for (const GlobalInfoBarKey& key : keys_to_evict) {
+    HideGlobalInternal(key, /*suppress_outcome=*/true);
+  }
+  CHECK(!profile_observations_.IsObservingSource(profile));
+}
+
 void BrowserInfoBarManager::OnInfoBarRemoved(infobars::InfoBar* infobar,
                                              bool animate) {
   // Only tracked instances matter here. Everything in
-  // `active_global_infobars_` was put there by ShowGlobally(), which only
-  // accepts global specs, so membership is the scope check.
+  // `active_global_infobars_` was put there by ShowGlobally() or
+  // ShowForProfile(), which only accept global specs, so membership is the
+  // scope check.
   const infobars::InfoBarDelegate::InfoBarIdentifier identifier =
       infobar->delegate()->GetIdentifier();
-  auto it = active_global_infobars_.find(identifier);
+  auto it = active_global_infobars_.end();
+  for (auto ctx_it = active_global_infobars_.begin();
+       ctx_it != active_global_infobars_.end(); ++ctx_it) {
+    if (ctx_it->first.identifier != identifier) {
+      continue;
+    }
+    auto& instances = ctx_it->second->active_instances;
+    auto found = std::ranges::find_if(instances, [infobar](const auto& entry) {
+      return entry.second == infobar;
+    });
+    if (found != instances.end()) {
+      instances.erase(found);
+      it = ctx_it;
+      break;
+    }
+  }
   if (it == active_global_infobars_.end()) {
     return;
   }
 
+  const GlobalInfoBarKey key = it->first;
   auto& instances = it->second->active_instances;
-  const auto instance = std::ranges::find_if(
-      instances,
-      [infobar](const auto& entry) { return entry.second == infobar; });
-  if (instance == instances.end()) {
-    return;
-  }
-  instances.erase(instance);
 
   // Use the delegate, not the owner: when called from ~InfoBarManager(), the
   // owner's WebContentsObserver base is already destroyed.
@@ -573,7 +686,7 @@ void BrowserInfoBarManager::OnInfoBarRemoved(infobars::InfoBar* infobar,
     scoped_refptr<InfoBarOutcomeTracker> outcome = it->second->outcome;
     base::WeakPtr<content::WebContents> weak_contents =
         web_contents->GetWeakPtr();
-    HideGlobalInternal(identifier, /*suppress_outcome=*/false);
+    HideGlobalInternal(key, /*suppress_outcome=*/false);
     if (outcome) {
       outcome->ReportPending(weak_contents.get());
     }
@@ -595,7 +708,7 @@ void BrowserInfoBarManager::OnManagerWillBeDestroyed(
     infobars::InfoBarManager* manager) {
   infobar_manager_observations_.RemoveObservation(manager);
 
-  for (auto& [identifier, context] : active_global_infobars_) {
+  for (auto& [key, context] : active_global_infobars_) {
     context->active_instances.erase(manager);
   }
 
@@ -627,71 +740,101 @@ void BrowserInfoBarManager::PopulateGlobalInfoBarsForActiveTab(
 
   // Snapshot order. Callbacks below may mutate `active_global_infobars_`.
   const auto order = active_global_order_;
-  for (const auto identifier : order) {
-    auto ctx_it = active_global_infobars_.find(identifier);
-    if (ctx_it == active_global_infobars_.end()) {
+  for (const GlobalInfoBarKey& key : order) {
+    GlobalInfoBarContext* context = FindGlobalContext(key);
+    if (!context) {
       continue;
     }
 
-    if (const auto browser_filter = ctx_it->second->spec->data.browser_filter();
-        browser_filter && !browser_filter.Run(browser)) {
-      ctx_it = active_global_infobars_.find(identifier);
-      if (ctx_it != active_global_infobars_.end()) {
-        auto inst_it = ctx_it->second->active_instances.find(new_manager);
-        if (inst_it != ctx_it->second->active_instances.end()) {
-          infobars::InfoBar* infobar = inst_it->second;
-          ctx_it->second->active_instances.erase(inst_it);
-          RemoveRegistryInfoBar(new_manager, infobar,
-                                /*suppress_outcome=*/false);
-        }
+    const bool should_show =
+        ShouldShowGlobalInfoBarInBrowser(key, *context, browser);
+    // Re-lookup after `browser_filter` in case it re-entrantly hid `key`.
+    context = FindGlobalContext(key);
+    if (!context) {
+      continue;
+    }
+    if (!should_show) {
+      auto inst_it = context->active_instances.find(new_manager);
+      if (inst_it != context->active_instances.end()) {
+        infobars::InfoBar* infobar = inst_it->second;
+        context->active_instances.erase(inst_it);
+        RemoveRegistryInfoBar(new_manager, infobar, /*suppress_outcome=*/false);
       }
       continue;
     }
-    ctx_it = active_global_infobars_.find(identifier);
-    if (ctx_it == active_global_infobars_.end()) {
-      continue;
-    }
 
-    if (ctx_it->second->active_instances.contains(new_manager)) {
+    if (context->active_instances.contains(new_manager)) {
       continue;
     }
 
     // An interaction callback switched away and back; keep its instance.
     auto existing = std::ranges::find_if(
-        new_manager->infobars(), [identifier](infobars::InfoBar* ib) {
-          return ib->delegate()->GetIdentifier() == identifier &&
+        new_manager->infobars(), [&key](infobars::InfoBar* ib) {
+          return ib->delegate()->GetIdentifier() == key.identifier &&
                  static_cast<RegistryInfoBarDelegate*>(ib->delegate())
                      ->in_interaction();
         });
     if (existing != new_manager->infobars().end()) {
       static_cast<RegistryInfoBarDelegate*>((*existing)->delegate())
           ->set_close_after_interaction(false);
-      ctx_it->second->active_instances[new_manager] = *existing;
+      context->active_instances[new_manager] = *existing;
       continue;
     }
 
-    auto infobar = CreateRegistryInfoBar(
-        ConfirmInfoBarCreationAllowlist::GetPassKey(), ctx_it->second->spec,
-        active_contents, ctx_it->second->params, ctx_it->second->outcome,
-        ctx_it->second->on_global_close);
-    if (!active_global_infobars_.contains(identifier)) {
+    auto infobar =
+        CreateRegistryInfoBar(ConfirmInfoBarCreationAllowlist::GetPassKey(),
+                              context->spec, active_contents, context->params,
+                              context->outcome, context->on_global_close);
+    if (!FindGlobalContext(key)) {
       continue;
     }
 
     auto* added_infobar = new_manager->AddInfoBar(std::move(infobar));
     if (added_infobar &&
         std::ranges::contains(new_manager->infobars(), added_infobar)) {
-      ctx_it = active_global_infobars_.find(identifier);
-      if (ctx_it == active_global_infobars_.end()) {
+      context = FindGlobalContext(key);
+      if (!context) {
         RemoveRegistryInfoBar(new_manager, added_infobar,
                               /*suppress_outcome=*/true);
         continue;
       }
-      ctx_it->second->active_instances[new_manager] = added_infobar;
+      context->active_instances[new_manager] = added_infobar;
       if (!infobar_manager_observations_.IsObservingSource(new_manager)) {
         infobar_manager_observations_.AddObservation(new_manager);
       }
     }
+  }
+}
+
+BrowserInfoBarManager::GlobalInfoBarContext*
+BrowserInfoBarManager::FindGlobalContext(const GlobalInfoBarKey& key) {
+  auto it = active_global_infobars_.find(key);
+  return it != active_global_infobars_.end() ? it->second.get() : nullptr;
+}
+
+bool BrowserInfoBarManager::ShouldShowGlobalInfoBarInBrowser(
+    const GlobalInfoBarKey& key,
+    const GlobalInfoBarContext& context,
+    BrowserWindowInterface* browser) const {
+  if (key.profile && browser->GetProfile() != key.profile) {
+    return false;
+  }
+  if (const auto spec_filter = context.spec->data.browser_filter();
+      spec_filter && !spec_filter.Run(browser)) {
+    return false;
+  }
+  return true;
+}
+
+void BrowserInfoBarManager::StopObservingProfileIfUnused(Profile* profile) {
+  if (!profile || !profile_observations_.IsObservingSource(profile)) {
+    return;
+  }
+  const bool still_used = std::ranges::any_of(
+      active_global_infobars_,
+      [profile](const auto& entry) { return entry.first.profile == profile; });
+  if (!still_used) {
+    profile_observations_.RemoveObservation(profile);
   }
 }
 
@@ -711,7 +854,7 @@ void BrowserInfoBarManager::OnActiveTabChanged(
   }
 
   if (old_manager) {
-    for (auto& [identifier, context] : active_global_infobars_) {
+    for (auto& [key, context] : active_global_infobars_) {
       auto& manager_map = context->active_instances;
       auto it = manager_map.find(old_manager);
       if (it != manager_map.end()) {
