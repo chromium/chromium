@@ -20,6 +20,49 @@
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+
+// Child view controller that records `layoutState.appBarPosition` from its
+// alongside-transition animation block.
+@interface TransitionRecordingChildViewController : UIViewController
+
+// The layout state queried when the alongside-transition block runs.
+@property(nonatomic, weak) SceneLayoutState* layoutState;
+
+// The `appBarPosition` observed when the alongside-transition block ran.
+@property(nonatomic, assign) AppBarPosition observedAppBarPosition;
+
+// Whether the alongside-transition animation block has run.
+@property(nonatomic, assign) BOOL hasRunAnimationBlock;
+
+@end
+
+@implementation TransitionRecordingChildViewController
+
+#pragma mark - UIContentContainer
+
+- (void)viewWillTransitionToSize:(CGSize)size
+       withTransitionCoordinator:
+           (id<UIViewControllerTransitionCoordinator>)coordinator {
+  [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+  __weak __typeof(self) weakSelf = self;
+  [coordinator
+      animateAlongsideTransition:^(
+          id<UIViewControllerTransitionCoordinatorContext> context) {
+        [weakSelf recordAppBarPosition];
+      }
+                      completion:nil];
+}
+
+#pragma mark - Private
+
+// Records the current `layoutState.appBarPosition` and marks the block as run.
+- (void)recordAppBarPosition {
+  self.observedAppBarPosition = self.layoutState.appBarPosition;
+  self.hasRunAnimationBlock = YES;
+}
+
+@end
 
 namespace {
 
@@ -172,6 +215,65 @@ TEST_F(SceneViewControllerTest,
   EXPECT_EQ(0.0, app_content_view.layer.borderWidth);
   EXPECT_EQ(nullptr, app_content_view.layer.borderColor);
   EXPECT_FLOAT_EQ(0.0f, app_content_shadow_view.layer.shadowOpacity);
+}
+
+// Tests that `SceneViewController` updates `layoutState.appBarPosition` before
+// child view controllers' alongside-transition animation blocks run.
+TEST_F(SceneViewControllerTest,
+       ViewWillTransitionToSizeUpdatesAppBarPositionBeforeChildBlocks) {
+  UIWindow* window = scoped_key_window_->Get();
+  id<UITraitOverrides> trait_overrides = window.traitOverrides;
+  trait_overrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  [window updateTraitsIfNeeded];
+  [scene_view_controller_.view updateTraitsIfNeeded];
+  AppBarPosition expected_position = layout_state_.appBarPosition;
+  ASSERT_NE(AppBarPosition::kLeft, expected_position);
+
+  // Set a stale pre-rotation position so the transition must recalculate it.
+  [layout_state_
+      setAppBarPosition:AppBarPosition::kLeft
+                passKey:LayoutStateTestPassKeyFactory::CreateSceneKey()];
+
+  TransitionRecordingChildViewController* child =
+      [[TransitionRecordingChildViewController alloc] init];
+  child.layoutState = layout_state_;
+  [scene_view_controller_ addChildViewController:child];
+  [child didMoveToParentViewController:scene_view_controller_];
+
+  using TransitionBlock =
+      void (^)(id<UIViewControllerTransitionCoordinatorContext>);
+  NSMutableArray<TransitionBlock>* animation_blocks = [NSMutableArray array];
+  id<UIViewControllerTransitionCoordinator> mock_coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+  OCMStub([mock_coordinator targetTransform])
+      .andReturn(CGAffineTransformIdentity);
+  OCMStub([mock_coordinator
+              animateAlongsideTransition:[OCMArg checkWithBlock:^BOOL(
+                                                     TransitionBlock block) {
+                if (block) {
+                  [animation_blocks addObject:[block copy]];
+                }
+                return YES;
+              }]
+                              completion:[OCMArg any]])
+      .andReturn(YES);
+
+  [scene_view_controller_ viewWillTransitionToSize:CGSizeMake(400, 800)
+                         withTransitionCoordinator:mock_coordinator];
+
+  for (TransitionBlock block in animation_blocks) {
+    block(mock_coordinator);
+  }
+  // Break the retain cycle between `mock_coordinator`, `animation_blocks`, and
+  // blocks that capture `coordinator`.
+  [animation_blocks removeAllObjects];
+
+  EXPECT_TRUE(child.hasRunAnimationBlock);
+  EXPECT_EQ(expected_position, child.observedAppBarPosition);
+
+  [child willMoveToParentViewController:nil];
+  [child removeFromParentViewController];
 }
 
 }  // namespace

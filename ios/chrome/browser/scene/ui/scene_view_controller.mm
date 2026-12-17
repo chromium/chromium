@@ -133,8 +133,8 @@ inline LayoutStateScenePassKey PassKey() {
 - (void)viewWillTransitionToSize:(CGSize)size
        withTransitionCoordinator:
            (id<UIViewControllerTransitionCoordinator>)coordinator {
-  [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-
+  // Register before forwarding to child view controllers so `layoutState`
+  // updates before their alongside-transition blocks read `appBarPosition`.
   __weak __typeof(self) weakSelf = self;
   [coordinator
       animateAlongsideTransition:^(
@@ -144,6 +144,8 @@ inline LayoutStateScenePassKey PassKey() {
                                                    passKey:PassKey()];
       }
                       completion:nil];
+
+  [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
 }
 
 - (void)viewDidLayoutSubviews {

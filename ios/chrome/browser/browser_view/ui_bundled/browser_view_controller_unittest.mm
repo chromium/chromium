@@ -1410,6 +1410,38 @@ TEST_F(BrowserViewControllerTest, TestGetSafeAreaInsetsInPortrait) {
   [toolbar_coordinator_mock stopMocking];
 }
 
+// Tests that changing `appBarPosition` on `SceneLayoutState` invalidates
+// `FullscreenBrowserAgent` insets without requiring a separate invalidation
+// call.
+TEST_F(BrowserViewControllerTest,
+       AppBarPositionChangeInvalidatesFullscreenInsets) {
+  safe_area_provider_.fakeSafeArea =
+      UIEdgeInsetsMake(kSafeAreaTop, 0.0, kSafeAreaBottom, 0.0);
+
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(fullscreen_agent);
+
+  SceneLayoutState* layout_state = scene_state_.layoutState;
+  [layout_state setAppBarPosition:AppBarPosition::kBottom
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  EXPECT_EQ(fullscreen_agent->max_insets().bottom, kSafeAreaBottom);
+  EXPECT_EQ(fullscreen_agent->insets().bottom, kSafeAreaBottom);
+
+  [layout_state setAppBarPosition:AppBarPosition::kRight
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  EXPECT_EQ(fullscreen_agent->max_insets().bottom, 0.0);
+  EXPECT_EQ(fullscreen_agent->insets().bottom, 0.0);
+
+  [layout_state setAppBarPosition:AppBarPosition::kBottom
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  EXPECT_EQ(fullscreen_agent->max_insets().bottom, kSafeAreaBottom);
+  EXPECT_EQ(fullscreen_agent->insets().bottom, kSafeAreaBottom);
+}
+
 // Tests that detaching the secondary toolbar from the keyboard restores the
 // collapsed or expanded height for the current fullscreen progress.
 TEST_F(BrowserViewControllerTest,

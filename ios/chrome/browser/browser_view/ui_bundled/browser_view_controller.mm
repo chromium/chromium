@@ -638,6 +638,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   [self updateToolbarConstraints];
   [self updateSecondaryToolbarBottomConstraint];
   [self.popupMenuCommandsHandler adjustPopupSize];
+  [self invalidateFullscreenInsetRange];
 }
 
 #pragma mark - Public methods

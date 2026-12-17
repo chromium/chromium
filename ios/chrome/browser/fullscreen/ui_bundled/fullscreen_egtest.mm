@@ -57,6 +57,9 @@ const CGFloat kViewportFitCoverTolerance = 5.0;
 // against the secondary toolbar frame in window coordinates.
 constexpr CGFloat kVisualViewportToolbarTolerance = 2.0;
 
+// Rounding tolerance (in points) for `@3x` subpixel alignment checks.
+constexpr CGFloat kSubpixelRoundingTolerance = 1.0;
+
 // Identifier for Find in Page Done button in iOS's system Find Navigator.
 constexpr char kFindInPageDoneButtonID[] = "find.doneButton";
 
@@ -1207,7 +1210,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
     lastInsets = insets;
     lastScreenBottom = insets.top + *elementBottom;
     lastExpectedScreenBottom = windowHeight - insets.bottom;
-    return std::abs(lastScreenBottom - lastExpectedScreenBottom) <= 1.0;
+    return std::abs(lastScreenBottom - lastExpectedScreenBottom) <=
+           kSubpixelRoundingTolerance;
   };
   GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, aligned),
              @"Fixed element bottom (%.1f) should align with expected "
@@ -1244,6 +1248,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey waitForWebStateContainingText:"Fixed"];
 
   [self verifyFixedElementBottomAlignment:@"in portrait"];
+  BOOL hasAppBarInPortrait = [ChromeEarlGrey isAppBarLayout];
+  UIEdgeInsets portraitInsets = [FullscreenAppInterface currentViewportInsets];
 
   [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
                                    error:nil];
@@ -1251,6 +1257,19 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
       UIInterfaceOrientationIsLandscape([ChromeEarlGrey interfaceOrientation]),
       @"Interface should be in landscape.");
 
+  if (hasAppBarInPortrait && [ChromeEarlGrey isAppBarLayout]) {
+    ConditionBlock landscapeInsetsUpdated = ^{
+      UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
+      return insets.left > 0.0 && insets.bottom < portraitInsets.bottom;
+    };
+    GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout,
+                                           landscapeInsetsUpdated),
+               @"Landscape viewport insets should move the App Bar off the "
+               @"bottom edge (portrait=%@, landscape=%@).",
+               NSStringFromUIEdgeInsets(portraitInsets),
+               NSStringFromUIEdgeInsets(
+                   [FullscreenAppInterface currentViewportInsets]));
+  }
   [self verifyFixedElementBottomAlignment:@"in landscape"];
 
   [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
@@ -1259,6 +1278,21 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
       UIInterfaceOrientationIsPortrait([ChromeEarlGrey interfaceOrientation]),
       @"Interface should be back in portrait.");
 
+  if (hasAppBarInPortrait) {
+    ConditionBlock portraitInsetsRestored = ^{
+      UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
+      return insets.left == 0.0 &&
+             std::abs(insets.bottom - portraitInsets.bottom) <=
+                 kSubpixelRoundingTolerance;
+    };
+    GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout,
+                                           portraitInsetsRestored),
+               @"Portrait viewport insets should be restored after rotating "
+               @"back (initial=%@, restored=%@).",
+               NSStringFromUIEdgeInsets(portraitInsets),
+               NSStringFromUIEdgeInsets(
+                   [FullscreenAppInterface currentViewportInsets]));
+  }
   [self verifyFixedElementBottomAlignment:@"after rotating back to portrait"];
 }
 
