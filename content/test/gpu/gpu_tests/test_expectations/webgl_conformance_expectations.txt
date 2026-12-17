@@ -461,6 +461,9 @@ crbug.com/443182226 [ angle-vulkan arm fuchsia ] conformance/uniforms/no-over-op
 
 crbug.com/542707343 [ angle-vulkan arm fuchsia ] conformance/textures/misc/texture-srgb-upload.html [ Failure ]
 
+crbug.com/481364092 [ angle-vulkan arm fuchsia ] conformance/extensions/ext-blend-minmax.html [ Failure ]
+crbug.com/481364092 [ angle-vulkan arm fuchsia ] conformance/extensions/webgl-blend-func-extended.html [ Failure ]
+
 ####################
 # Win failures     #
 ####################
