@@ -43,6 +43,16 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Killed">The database was razed.</int>
 </enum>
 
+<!-- LINT.IfChange(BrowsingDataLifetimeChromeOSShutdownDeferral) -->
+
+<enum name="BrowsingDataLifetimeChromeOSShutdownDeferral">
+  <int value="0" label="Not deferred"/>
+  <int value="1" label="Deferred at shutdown"/>
+  <int value="2" label="Keep-alive released at shutdown"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager_delegate_chromeos.cc:BrowsingDataLifetimeChromeOSShutdownDeferral) -->
+
 <!-- LINT.IfChange(BrowsingDataRemoverTasks) -->
 
 <enum name="BrowsingDataRemoverTasks">

@@ -20,6 +20,7 @@ source_set("browsing_data") {
     "browsing_data_important_sites_util.h",
     "browsing_data_lifetime_policy_handler.h",
     "chrome_browsing_data_lifetime_manager.h",
+    "chrome_browsing_data_lifetime_manager_delegate.h",
     "chrome_browsing_data_lifetime_manager_factory.h",
     "chrome_browsing_data_model_delegate.h",
     "chrome_browsing_data_remover_delegate.h",
@@ -181,19 +182,24 @@ source_set("impl") {
   ]
 
   if (is_chromeos) {
+    sources += [ "chrome_browsing_data_lifetime_manager_delegate_chromeos.cc" ]
     deps += [
       "//chrome/browser/ash/net",
       "//chrome/browser/ash/profiles",
       "//chrome/browser/crash_upload_list",
+      "//chrome/browser/lifetime:termination_notification",
       "//chromeos/ash/components/cryptohome",
       "//chromeos/ash/components/dbus",
       "//chromeos/ash/components/dbus/attestation",
       "//chromeos/ash/components/dbus/attestation:attestation_proto_gen",
       "//chromeos/ash/components/dbus/constants",
       "//chromeos/ash/components/dbus/cryptohome:cryptohome_proto",
+      "//chromeos/ash/components/login/session",
       "//chromeos/components/mahi/public/cpp",
       "//components/crash/core/app",
     ]
+  } else {
+    sources += [ "chrome_browsing_data_lifetime_manager_delegate_default.cc" ]
   }
 
   if (is_android) {
@@ -334,7 +340,11 @@ source_set("unit_tests") {
   }
 
   if (is_chromeos) {
-    deps += [ "//chromeos/ash/components/dbus/attestation" ]
+    deps += [
+      "//chromeos/ash/components/dbus/attestation",
+      "//chromeos/ash/components/dbus/session_manager",
+      "//chromeos/ash/components/login/session",
+    ]
   }
 
   if (enable_webui_ntp) {
@@ -348,10 +358,12 @@ source_set("unit_tests") {
   if (!is_android) {
     sources += [ "chrome_browsing_data_lifetime_manager_unittest.cc" ]
     deps += [
+      "//chrome/browser/lifetime",
       "//chrome/browser/ui/web_applications/test:test_support_ui",
       "//chrome/browser/user_education",
       "//chrome/browser/web_applications:web_applications_test_support",
       "//chrome/browser/web_applications/isolated_web_apps",
+      "//components/keep_alive_registry",
     ]
   }
 

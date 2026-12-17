@@ -59,6 +59,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="History.BrowsingDataLifetime.ChromeOSShutdownDeferral"
+    enum="BrowsingDataLifetimeChromeOSShutdownDeferral"
+    expires_after="2027-06-01">
+  <owner>achuith@chromium.org</owner>
+  <owner>dullweber@chromium.org</owner>
+  <component>1456716</component>
+  <summary>
+    Outcome of a ChromeOS `ClearBrowsingDataOnExitList` on-exit deletion
+    (last-window-close or sign-out, where `keep_browser_alive` is true; excludes
+    next-login startup retries) with respect to browser shutdown deferral. Emits
+    `Deferred at shutdown` when browser shutdown has already started so deletion
+    is deferred to the next profile load, `Keep-alive released at shutdown` when
+    browser shutdown starts while a deletion holding a `ScopedKeepAlive` is in
+    flight, or `Not deferred` when an undeferred on-exit deletion completes (not
+    recorded if the process is killed before completion).
+  </summary>
+</histogram>
+
 <histogram name="History.BrowsingDataLifetime.Duration.BrowserShutdownDeletion"
     units="ms" expires_after="2027-04-16">
   <owner>ydago@chromium.org</owner>

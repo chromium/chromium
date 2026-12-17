@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -23,6 +24,7 @@ namespace content {
 class BrowserContext;
 }  // namespace content
 
+class ChromeBrowsingDataLifetimeManagerDelegate;
 class Profile;
 
 namespace browsing_data {
@@ -66,20 +68,14 @@ class ChromeBrowsingDataLifetimeManager : public KeyedService {
     testing_data_remover_observer_ = observer;
   }
 
-  // Deletes all browsing data specified by the ClearBrowsingDataOnExitList
-  // policy for on the record profiles. This blocks shutdown until the required
-  // data is deleted. This will be called when the last browser window of a
-  // Profile is closed, then browsing data will be cleared according to the
-  // ClearBrowsingDataOnExitList policy. The browser and profile will have to be
-  // kept alive until the data is deleted. In case the browsing data clearing
-  // does not end properly, this may be called at the next startup in order to
-  // cleanup any remaining data. The browser and profile must be kept from
-  // shutting down while this is running because an early deletion of the
-  // profile will abort the browsing data clearing but still notify us that the
-  // data was cleared, even if it was not. If |keep_browser_alive|, the browser
-  // will be kept alive until the deletion is completed. This should be done if
-  // this function is called as part of a shutdown, but not as part of a cleanup
-  // at startup.
+  // Deletes all browsing data specified by the `ClearBrowsingDataOnExitList`
+  // policy for on-the-record profiles. Called when the last browser window of a
+  // `Profile` is closed, or at the next startup if an earlier deletion did not
+  // finish. When `keep_browser_alive` is true, holds a `ScopedKeepAlive` until
+  // deletion completes so the profile is not torn down mid-deletion (which
+  // would abort removal while still notifying observers). Platform-specific
+  // shutdown deferral and keep-alive release behavior is delegated to
+  // `ChromeBrowsingDataLifetimeManagerDelegate`.
   void ClearBrowsingDataForOnExitPolicy(bool keep_browser_alive);
 
  private:
@@ -87,15 +83,33 @@ class ChromeBrowsingDataLifetimeManager : public KeyedService {
   void UpdateScheduledRemovalSettings();
   // Deletes data that needs to be deleted, and schedules the next deletion.
   void StartScheduledBrowsingDataRemoval();
+  // Clears `kClearBrowsingDataOnExitDeletionPending` if `deletion_id` matches
+  // the latest on-exit request and removal succeeded with no failed types.
+  void OnExitDeletionDone(uint64_t deletion_id, uint64_t failed_data_types);
+  // Invalidates earlier on-exit deletion IDs and flushes prefs when releasing
+  // the keep-alive before deletion finishes so
+  // `kClearBrowsingDataOnExitDeletionPending` remains set for the next profile
+  // load.
+  void OnExitKeepAliveReleased();
+  // Notifies `delegate_` whenever `kClearBrowsingDataOnExitList` is non-empty.
+  void NotifyDelegateIfOnExitPolicyConfigured();
 
   std::vector<ScheduledRemovalSettings> scheduled_removals_settings_;
   PrefChangeRegistrar pref_change_registrar_;
   raw_ptr<Profile> profile_;
+  std::unique_ptr<ChromeBrowsingDataLifetimeManagerDelegate> delegate_;
   raw_ptr<content::BrowsingDataRemover::Observer, DanglingUntriaged>
       testing_data_remover_observer_ = nullptr;
   std::optional<base::Time> end_time_for_testing_;
+  uint64_t latest_on_exit_deletion_id_ = 0;
+  // Invalidated on `UpdateScheduledRemovalSettings()` and `Shutdown()` to
+  // cancel scheduled removal timers.
   base::WeakPtrFactory<ChromeBrowsingDataLifetimeManager> weak_ptr_factory_{
       this};
+  // Invalidated only on `Shutdown()` / destruction so scheduled-removal pref
+  // updates do not cancel in-flight on-exit completion callbacks.
+  base::WeakPtrFactory<ChromeBrowsingDataLifetimeManager>
+      on_exit_deletion_weak_ptr_factory_{this};
 
   // Checks that the conditions needed to clear the browsing data types are
   // satisfied. 'sync_types' are checked if neither sync nor

@@ -6,11 +6,14 @@
 
 #include <algorithm>
 #include <limits>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -19,17 +22,17 @@
 #include "base/task/task_traits.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager_delegate.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "components/browsing_data/core/browsing_data_policies_utils.h"
 #include "components/browsing_data/core/pref_names.h"
-#include "components/keep_alive_registry/keep_alive_types.h"
-#include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/sync/service/sync_service.h"
@@ -62,6 +65,8 @@ constexpr int kInitialCleanupDelayInSeconds = 15;
 constexpr int kTestCleanupPeriodInMinutes = 5;
 constexpr int kDefaultCleanupPeriodInMinutes = 30;
 
+using OnExitDeletionHandle =
+    ChromeBrowsingDataLifetimeManagerDelegate::OnExitDeletionHandle;
 using ScheduledRemovalSettings =
     ChromeBrowsingDataLifetimeManager::ScheduledRemovalSettings;
 
@@ -69,58 +74,71 @@ using ScheduledRemovalSettings =
 // ChromeBrowsingDataLifetimeManager that records the tasks starts and
 // completed states as well as their durations.
 class BrowsingDataRemoverObserver
-    : public content::BrowsingDataRemover::Observer {
+    : public content::BrowsingDataRemover::Observer,
+      public ProfileObserver {
  public:
   ~BrowsingDataRemoverObserver() override = default;
 
-  // Creates an instance of BrowsingDataRemoverObserver that
-  // manages its own lifetime. The instance will be deleted after
-  // |OnBrowsingDataRemoverDone| is called. |keep_alive| is an optional
-  // parameter to pass to ensure that the browser does not initiates a shutdown
-  // before the browsing data clearing is complete.
+  // Creates an instance of `BrowsingDataRemoverObserver` that manages its own
+  // lifetime and deletes itself in `OnBrowsingDataRemoverDone()`. Owns
+  // `on_exit_handle` (when non-null) until deletion finishes and invokes
+  // `on_done_callback` with `failed_data_types` on completion.
   static content::BrowsingDataRemover::Observer* Create(
       content::BrowsingDataRemover* remover,
       bool filterable_deletion,
       Profile* profile,
-      bool keep_browser_alive = false) {
-    return new BrowsingDataRemoverObserver(remover, filterable_deletion,
-                                           profile, keep_browser_alive);
+      bool keep_browser_alive = false,
+      std::unique_ptr<OnExitDeletionHandle> on_exit_handle = nullptr,
+      base::OnceCallback<void(uint64_t)> on_done_callback = {}) {
+    return new BrowsingDataRemoverObserver(
+        remover, filterable_deletion, profile, keep_browser_alive,
+        std::move(on_exit_handle), std::move(on_done_callback));
   }
 
   // content::BrowsingDataRemover::Observer:
   void OnBrowsingDataRemoverDone(uint64_t failed_data_types) override {
     base::UmaHistogramMediumTimes(duration_histogram(),
                                   base::TimeTicks::Now() - start_time_);
-    // Having |keep_browser_alive_| being true means that the deletion that just
-    // finished was happening at the browser exit, therefore
-    // |kClearBrowsingDataOnExitDeletionPending| is no more necessary;
-    if (keep_browser_alive_) {
-      profile_->GetPrefs()->ClearPref(
-          browsing_data::prefs::kClearBrowsingDataOnExitDeletionPending);
+    if (on_done_callback_) {
+      std::move(on_done_callback_).Run(failed_data_types);
     }
-    // The profile and browser should not be shutting down yet.
-    CHECK(!keep_browser_alive_ || !profile_->ShutdownStarted(),
-          base::NotFatalUntil::M161);
+    if (on_exit_handle_) {
+      on_exit_handle_->OnCompleted();
+    }
+    // The profile and browser should not be shutting down yet while a
+    // keep-alive is held.
+    CHECK(!HasKeepAlive() || (profile_ && !profile_->ShutdownStarted()));
     delete this;
   }
 
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override {
+    profile_observation_.Reset();
+    profile_ = nullptr;
+  }
+
  private:
-  BrowsingDataRemoverObserver(content::BrowsingDataRemover* remover,
-                              bool filterable_deletion,
-                              Profile* profile,
-                              bool keep_browser_alive)
+  BrowsingDataRemoverObserver(
+      content::BrowsingDataRemover* remover,
+      bool filterable_deletion,
+      Profile* profile,
+      bool keep_browser_alive,
+      std::unique_ptr<OnExitDeletionHandle> on_exit_handle,
+      base::OnceCallback<void(uint64_t)> on_done_callback)
       : start_time_(base::TimeTicks::Now()),
         filterable_deletion_(filterable_deletion),
-        profile_(profile),
-        keep_browser_alive_(keep_browser_alive) {
-#if !BUILDFLAG(IS_ANDROID)
-    if (keep_browser_alive) {
-      keep_alive_ = std::make_unique<ScopedKeepAlive>(
-          KeepAliveOrigin::BROWSING_DATA_LIFETIME_MANAGER,
-          KeepAliveRestartOption::DISABLED);
+        keep_browser_alive_(keep_browser_alive),
+        on_done_callback_(std::move(on_done_callback)),
+        on_exit_handle_(std::move(on_exit_handle)),
+        profile_(profile && !profile->ShutdownStarted() ? profile : nullptr) {
+    if (profile_) {
+      profile_observation_.Observe(profile_);
     }
-#endif
     browsing_data_remover_observer_.Observe(remover);
+  }
+
+  bool HasKeepAlive() const {
+    return on_exit_handle_ && on_exit_handle_->IsHoldingKeepAlive();
   }
 
   const char* duration_histogram() const {
@@ -136,17 +154,19 @@ class BrowsingDataRemoverObserver
                                       : kDurationScheduledUnfilterableDeletion;
   }
 
+  const base::TimeTicks start_time_;
+  const bool filterable_deletion_;
+  const bool keep_browser_alive_;
+  base::OnceCallback<void(uint64_t)> on_done_callback_;
+  // Declared before `profile_` and both observations so they are torn down
+  // before `~OnExitDeletionHandle()` can release `ScopedKeepAlive` and trigger
+  // nested shutdown work.
+  std::unique_ptr<OnExitDeletionHandle> on_exit_handle_;
+  raw_ptr<Profile> profile_;
   base::ScopedObservation<content::BrowsingDataRemover,
                           content::BrowsingDataRemover::Observer>
       browsing_data_remover_observer_{this};
-  const base::TimeTicks start_time_;
-  const bool filterable_deletion_;
-
-  const raw_ptr<Profile> profile_;
-  bool keep_browser_alive_;
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<ScopedKeepAlive> keep_alive_;
-#endif
+  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 };
 
 uint64_t GetOriginTypeMask(const base::ListValue& data_types) {
@@ -297,11 +317,13 @@ const char kTimeToLiveInHours[] = "time_to_live_in_hours";
 const char kDataTypes[] = "data_types";
 
 }  // namespace policy_fields
+
 }  // namespace browsing_data
 
 ChromeBrowsingDataLifetimeManager::ChromeBrowsingDataLifetimeManager(
     content::BrowserContext* browser_context)
-    : profile_(Profile::FromBrowserContext(browser_context)) {
+    : profile_(Profile::FromBrowserContext(browser_context)),
+      delegate_(ChromeBrowsingDataLifetimeManagerDelegate::Create()) {
   CHECK(!profile_->IsGuestSession() || profile_->IsOffTheRecord(),
         base::NotFatalUntil::M161);
   pref_change_registrar_.Init(profile_->GetPrefs());
@@ -310,6 +332,12 @@ ChromeBrowsingDataLifetimeManager::ChromeBrowsingDataLifetimeManager(
       base::BindRepeating(
           &ChromeBrowsingDataLifetimeManager::UpdateScheduledRemovalSettings,
           base::Unretained(this)));
+  pref_change_registrar_.Add(
+      browsing_data::prefs::kClearBrowsingDataOnExitList,
+      base::BindRepeating(&ChromeBrowsingDataLifetimeManager::
+                              NotifyDelegateIfOnExitPolicyConfigured,
+                          base::Unretained(this)));
+  NotifyDelegateIfOnExitPolicyConfigured();
 
   // When the service is instantiated, wait a few minutes after Chrome startup
   // to start deleting data.
@@ -327,6 +355,7 @@ ChromeBrowsingDataLifetimeManager::~ChromeBrowsingDataLifetimeManager() =
 void ChromeBrowsingDataLifetimeManager::Shutdown() {
   pref_change_registrar_.RemoveAll();
   weak_ptr_factory_.InvalidateWeakPtrs();
+  on_exit_deletion_weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
@@ -337,22 +366,36 @@ void ChromeBrowsingDataLifetimeManager::ClearBrowsingDataForOnExitPolicy(
   if (!data_types.empty() &&
       IsConditionSatisfiedForBrowsingDataRemoval(GetSyncTypesForPolicyPref(
           profile_, browsing_data::prefs::kClearBrowsingDataOnExitList))) {
+    const uint64_t deletion_id = ++latest_on_exit_deletion_id_;
     profile_->GetPrefs()->SetBoolean(
         browsing_data::prefs::kClearBrowsingDataOnExitDeletionPending, true);
+    if (delegate_->ShouldDeferOnExitDeletion(keep_browser_alive)) {
+      profile_->GetPrefs()->CommitPendingWrite();
+      return;
+    }
     auto* remover = profile_->GetBrowsingDataRemover();
-    // Add a ScopedKeepAlive to hold the browser shutdown until the browsing
-    // data is deleted and the profile is destroyed.
+    // An undeferred deletion started after browser shutdown begins must hold a
+    // keep-alive so profile teardown does not abort it mid-flight.
 #if DCHECK_IS_ON()
-    if (browser_shutdown::HasShutdownStarted())
-      CHECK(keep_browser_alive, base::NotFatalUntil::M161);
+    if (browser_shutdown::HasShutdownStarted()) {
+      CHECK(keep_browser_alive);
+    }
 #endif
-    remover->RemoveAndReply(base::Time(), base::Time::Max(),
-                            GetRemoveMask(data_types),
-                            GetOriginTypeMask(data_types),
-                            BrowsingDataRemoverObserver::Create(
-                                remover, /*filterable_deletion=*/true, profile_,
-                                keep_browser_alive));
+    remover->RemoveAndReply(
+        base::Time(), base::Time::Max(), GetRemoveMask(data_types),
+        GetOriginTypeMask(data_types),
+        BrowsingDataRemoverObserver::Create(
+            remover, /*filterable_deletion=*/true, profile_, keep_browser_alive,
+            delegate_->CreateOnExitDeletionHandle(
+                keep_browser_alive,
+                base::BindOnce(
+                    &ChromeBrowsingDataLifetimeManager::OnExitKeepAliveReleased,
+                    on_exit_deletion_weak_ptr_factory_.GetWeakPtr())),
+            base::BindOnce(
+                &ChromeBrowsingDataLifetimeManager::OnExitDeletionDone,
+                on_exit_deletion_weak_ptr_factory_.GetWeakPtr(), deletion_id)));
   } else {
+    ++latest_on_exit_deletion_id_;
     profile_->GetPrefs()->ClearPref(
         browsing_data::prefs::kClearBrowsingDataOnExitDeletionPending);
   }
@@ -435,6 +478,30 @@ void ChromeBrowsingDataLifetimeManager::StartScheduledBrowsingDataRemoval() {
               : BrowsingDataRemoverObserver::Create(
                     remover, /*filterable_deletion=*/false, profile_));
     }
+  }
+}
+
+void ChromeBrowsingDataLifetimeManager::OnExitDeletionDone(
+    uint64_t deletion_id,
+    uint64_t failed_data_types) {
+  if (deletion_id != latest_on_exit_deletion_id_ || failed_data_types != 0) {
+    return;
+  }
+  profile_->GetPrefs()->ClearPref(
+      browsing_data::prefs::kClearBrowsingDataOnExitDeletionPending);
+}
+
+void ChromeBrowsingDataLifetimeManager::OnExitKeepAliveReleased() {
+  ++latest_on_exit_deletion_id_;
+  profile_->GetPrefs()->CommitPendingWrite();
+}
+
+void ChromeBrowsingDataLifetimeManager::
+    NotifyDelegateIfOnExitPolicyConfigured() {
+  if (!profile_->GetPrefs()
+           ->GetList(browsing_data::prefs::kClearBrowsingDataOnExitList)
+           .empty()) {
+    delegate_->OnClearBrowsingDataOnExitPolicyConfigured();
   }
 }
 
