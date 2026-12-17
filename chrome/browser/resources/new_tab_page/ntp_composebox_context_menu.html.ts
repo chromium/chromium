@@ -52,9 +52,7 @@ export function getHtml(this: NtpComposeboxElement) {
   ` : ''}
   ${this.inToolMode ? html`
     <cr-composebox-tool-chip exportparts="tool-chip-label"
-        .inputState="${this.inputState}"
-        .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted}"
-        @tool-click="${this.onToolClick}">
+        .inputState="${this.inputState}" @tool-click="${this.onToolClick}">
     </cr-composebox-tool-chip>
   ` : ''}
 </div>`;

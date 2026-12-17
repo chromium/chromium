@@ -101,7 +101,6 @@ export const ComposeboxEmbedderMixin =
             showMenuOnClick: {type: Boolean},
             unboundedMenuEnabled: {type: Boolean},
             submitButtonIconType: {type: String},
-            isCanvasQuerySubmitted: {type: Boolean},
             canSubmitFilesAndInput: {
               type: Boolean,
               reflect: true,
@@ -238,7 +237,6 @@ export const ComposeboxEmbedderMixin =
             this.contextMenuDescriptionEnabled;
         accessor showMenuOnClick: boolean = true;
         accessor unboundedMenuEnabled: boolean = false;
-        accessor isCanvasQuerySubmitted: boolean = false;
         accessor recentTabId: number|null = null;
         // If voice search error scrim is showing:
         accessor hasVoiceSearchError: boolean = false;
@@ -3520,7 +3518,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   showContextMenuDescription: boolean;
   showMenuOnClick: boolean;
   unboundedMenuEnabled: boolean;
-  isCanvasQuerySubmitted: boolean;
   browserTabContextAdded: boolean;
   readonly pendingUploads: Set<UnguessableToken>;
   earlyTerminalUploads: Map<UnguessableToken, ContextUploadStatus>;

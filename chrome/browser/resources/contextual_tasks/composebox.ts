@@ -596,11 +596,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     this.$.composebox.deleteFile(fileToken);
   }
 
-  isCanvasQuerySubmitted(): boolean {
-    return !this.isZeroState &&
-        (this.inputState?.isCanvasQuerySubmitted ?? false);
-  }
-
   onInputStateUpdate(
       toolKey?: number, modelKey?: number, _data?: Record<string, unknown>) {
     // Reject non-integers, negatives, and >= 2^31 because Mojo's JS int32

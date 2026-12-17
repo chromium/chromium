@@ -574,7 +574,6 @@ TEST_F(InputStateModelTest, UpdateToolFromUrl) {
 
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // Verify: If we update with an unrelated URL, it preserves the current tool
   // (does not reset it).
@@ -583,7 +582,6 @@ TEST_F(InputStateModelTest, UpdateToolFromUrl) {
 
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 }
 
 TEST_F(InputStateModelTest, UpdateToolFromUrl_ThreadChangedResetsTool) {
@@ -604,7 +602,6 @@ TEST_F(InputStateModelTest, UpdateToolFromUrl_ThreadChangedResetsTool) {
 
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // Soft navigate within the SAME thread (thread ID 123) to unrelated URL.
   GURL other_url_same_thread("https://example.com/?other=1&mtid=123");
@@ -613,7 +610,6 @@ TEST_F(InputStateModelTest, UpdateToolFromUrl_ThreadChangedResetsTool) {
   // Assert: Tool is preserved because thread is the same.
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // Switch to a DIFFERENT thread (thread ID 456) with no tool parameters.
   GURL normal_url_new_thread("https://example.com/?mtid=456");
@@ -622,7 +618,6 @@ TEST_F(InputStateModelTest, UpdateToolFromUrl_ThreadChangedResetsTool) {
   // Assert: Tool is reset because thread changed.
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
-  EXPECT_FALSE(state_model->get_state_for_testing().is_canvas_query_submitted);
 }
 
 TEST_F(InputStateModelTest, UserRemovedTool_PreventsStaleUrlReactivatingTool) {
@@ -651,12 +646,10 @@ TEST_F(InputStateModelTest, UserRemovedTool_PreventsStaleUrlReactivatingTool) {
   // (e.g. after submitting a query).
   state_model->UpdateStateFromUrl(canvas_url);
 
-  // Assert: Tool remains `UNSPECIFIED` and `is_canvas_query_submitted` is false
-  // because the user has removed the tool (as recorded by
-  // `user_removed_tools_`).
+  // Assert: Tool remains `UNSPECIFIED` because the user has removed the tool
+  // (as recorded by `user_removed_tools_`).
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
-  EXPECT_FALSE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // Navigating to a new thread resets the removed tools set.
   GURL new_thread_canvas_url("https://example.com/?rc=1&mtid=456");
@@ -726,7 +719,6 @@ TEST_F(InputStateModelTest, DelayedRc1ParameterAddedOnSameThread) {
   // Assert: Tool becomes CANVAS because user did not manually modify the tool.
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 }
 
 TEST_F(InputStateModelTest,
@@ -751,14 +743,12 @@ TEST_F(InputStateModelTest,
   state_model->SetActiveTool(omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
-  EXPECT_FALSE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // URL update with "rc=1" on the same thread must not re-activate Canvas.
   state_model->UpdateStateFromUrl(canvas_url);
 
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
-  EXPECT_FALSE(state_model->get_state_for_testing().is_canvas_query_submitted);
 
   // Switching to a new thread ("mtid=456") resets
   // `user_modified_tool_in_thread_`.
@@ -766,7 +756,6 @@ TEST_F(InputStateModelTest,
   state_model->UpdateStateFromUrl(new_thread_canvas_url);
   EXPECT_EQ(state_model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(state_model->get_state_for_testing().is_canvas_query_submitted);
 }
 
 TEST_F(InputStateModelTest, RegularModelAllowsAllToolsAndInputsWithEmptyLists) {

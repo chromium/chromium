@@ -34,13 +34,10 @@ export class ComposeboxToolChipElement extends I18nMixinLit
   static override get properties() {
     return {
       inputState: {type: Object},
-      isCanvasQuerySubmitted: {type: Boolean},
     };
   }
 
   accessor inputState: InputState|null = null;
-  accessor isCanvasQuerySubmitted: boolean = false;
-
 
   protected getToolChipLabel_(): string {
     if (!this.inputState) {

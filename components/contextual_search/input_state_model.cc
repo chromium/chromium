@@ -290,14 +290,10 @@ InputStateModel::InputStateModel(
   PopulateConfig(config);
 
   state_.active_tool = omnibox::kUnspecifiedToolKey;
-  state_.is_canvas_query_submitted = false;
   if (auto parsed_tool = GetActiveToolFromUrl(active_url, state_.tool_configs,
                                               state_.allowed_tools);
       parsed_tool.has_value()) {
     state_.active_tool = *parsed_tool;
-    if (*parsed_tool == omnibox::ToolMode::TOOL_MODE_CANVAS) {
-      state_.is_canvas_query_submitted = true;
-    }
   }
   // The initial model should be the first allowed model, but can be
   // overridden by parameters in the active web contents URL.
@@ -613,9 +609,6 @@ void InputStateModel::SetActiveTool(ToolKey tool) {
   if (tool != state_.active_tool) {
     user_modified_tool_in_thread_ = true;
   }
-  if (tool == omnibox::kUnspecifiedToolKey) {
-    state_.is_canvas_query_submitted = false;
-  }
   UpdateSelectedState(tool, state_.active_model);
 }
 
@@ -662,9 +655,6 @@ void InputStateModel::UpdateStateFromUrl(const GURL& url) {
   auto matched_model =
       GetActiveModelFromUrl(url, state_.model_configs, state_.allowed_models);
   ModelKey new_model = matched_model.value_or(state_.active_model);
-
-  state_.is_canvas_query_submitted =
-      (new_tool == omnibox::ToolMode::TOOL_MODE_CANVAS);
 
   if (thread_changed || new_model != state_.active_model ||
       new_tool != state_.active_tool) {

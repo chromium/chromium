@@ -641,12 +641,6 @@ StructTraits<UsedInputStateDataView, omnibox::InputState>::max_total_inputs(
 
 // static
 bool StructTraits<UsedInputStateDataView, omnibox::InputState>::
-    is_canvas_query_submitted(const omnibox::InputState& input) {
-  return input.is_canvas_query_submitted;
-}
-
-// static
-bool StructTraits<UsedInputStateDataView, omnibox::InputState>::
     will_fulfill_in_aim(const omnibox::InputState& input) {
   return input.will_fulfill_in_aim;
 }
@@ -658,7 +652,6 @@ bool StructTraits<UsedInputStateDataView, omnibox::InputState>::Read(
   output->active_model = data.active_model();
   output->active_tool = data.active_tool();
   output->max_total_inputs = data.max_total_inputs();
-  output->is_canvas_query_submitted = data.is_canvas_query_submitted();
   output->will_fulfill_in_aim = data.will_fulfill_in_aim();
   return data.ReadAllowedModels(&output->allowed_models) &&
          data.ReadAllowedTools(&output->allowed_tools) &&

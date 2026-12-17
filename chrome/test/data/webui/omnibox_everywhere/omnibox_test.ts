@@ -74,7 +74,6 @@ function createTestInputState(overrides: Partial<InputState> = {}): InputState {
     hintText: '',
     maxInputsByType: {},
     maxTotalInputs: 0,
-    isCanvasQuerySubmitted: false,
     willFulfillInAim: false,
     ...overrides,
   };
@@ -3217,7 +3216,6 @@ suite('OmniboxEverywhereComposeboxTest', () => {
       hintText: '',
       maxInputsByType: {},
       maxTotalInputs: 0,
-      isCanvasQuerySubmitted: false,
       willFulfillInAim: false,
     };
     composebox.inputState = baseInputState;
@@ -3275,7 +3273,6 @@ suite('OmniboxEverywhereComposeboxTest', () => {
           hintText: '',
           maxInputsByType: {},
           maxTotalInputs: 0,
-          isCanvasQuerySubmitted: false,
           willFulfillInAim: false,
         };
         const file = ComposeboxFile.createFromFile(

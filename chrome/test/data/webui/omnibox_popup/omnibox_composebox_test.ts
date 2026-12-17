@@ -1462,7 +1462,6 @@ suite('OmniboxComposeboxTest', () => {
           hintText: '',
           maxInputsByType: {},
           maxTotalInputs: 0,
-          isCanvasQuerySubmitted: false,
           willFulfillInAim: true,
         };
         testProxy.page.onInputStateChanged(inputState);
@@ -1574,7 +1573,6 @@ suite('OmniboxComposeboxTest', () => {
       hintText: '',
       maxInputsByType: {},
       maxTotalInputs: 0,
-      isCanvasQuerySubmitted: false,
       willFulfillInAim: true,
     };
     testProxy.page.onInputStateChanged(inputState);
