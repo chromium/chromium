@@ -399,6 +399,40 @@ class CRWWebControllerTest : public WebTestWithWebController {
     return result;
   }
 
+  using SnapshotCompletionHandler = void (^)(UIImage*, NSError*);
+
+  // Starts a snapshot on `web_controller()`, forwarding the result to
+  // `completion`, and returns the handler captured from `mock_web_view_`.
+  SnapshotCompletionHandler StartSnapshotAndCaptureHandler(
+      void (^completion)(UIImage*)) {
+    const CGRect snapshot_rect = CGRectMake(0, 0, 10, 10);
+    OCMStub([mock_web_view_ convertRect:snapshot_rect fromView:OCMOCK_ANY])
+        .andReturn(snapshot_rect);
+    __block SnapshotCompletionHandler captured_completion = nil;
+    OCMStub([static_cast<WKWebView*>(mock_web_view_)
+        takeSnapshotWithConfiguration:OCMOCK_ANY
+                    completionHandler:[OCMArg checkWithBlock:^BOOL(
+                                                  SnapshotCompletionHandler
+                                                      handler) {
+                      captured_completion = [handler copy];
+                      return YES;
+                    }]]);
+    [web_controller() takeSnapshotWithRect:snapshot_rect completion:completion];
+
+    return captured_completion;
+  }
+
+  // Installs a fresh mock web view on `web_controller()`.
+  void ReplaceWebView() {
+    CRWFakeBackForwardList* replacement_list =
+        [[CRWFakeBackForwardList alloc] init];
+    replacement_web_view_ = CreateMockWebView(replacement_list);
+    UIScrollView* replacement_scroll_view = [[UIScrollView alloc] init];
+    OCMStub([replacement_web_view_ scrollView])
+        .andReturn(replacement_scroll_view);
+    [web_controller() setWebView:replacement_web_view_];
+  }
+
   __weak id<WKNavigationDelegate> navigation_delegate_;
   __weak id<WKUIDelegate> ui_delegate_;
   base::apple::ScopedCFTypeRef<SecTrustRef> server_trust_;
@@ -406,6 +440,7 @@ class CRWWebControllerTest : public WebTestWithWebController {
   UIEdgeInsets mock_web_view_obscured_content_insets_ = UIEdgeInsetsZero;
   UIScrollView* scroll_view_;
   id mock_web_view_;
+  id replacement_web_view_;
   CRWFakeBackForwardList* fake_wk_list_;
   NSURL* test_url_;
 };
@@ -822,6 +857,103 @@ TEST_F(CRWWebControllerTest, CurrentUrl) {
   [navigation_delegate_ webView:mock_web_view_ didCommitNavigation:nil];
 
   EXPECT_EQ(url, [web_controller() currentURL]);
+}
+
+// Tests that `takeSnapshotWithRect:completion:` delivers the snapshot when the
+// web view is unchanged and no error occurred.
+TEST_F(CRWWebControllerTest, TakeSnapshotReturnsImageWhenWebViewUnchanged) {
+  __block UIImage* result = nil;
+  __block bool completion_called = false;
+  SnapshotCompletionHandler captured_completion =
+      StartSnapshotAndCaptureHandler(^(UIImage* image) {
+        result = image;
+        completion_called = true;
+      });
+  ASSERT_TRUE(captured_completion);
+
+  UIImage* expected_image = [[UIImage alloc] init];
+  captured_completion(expected_image, nil);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(result, expected_image);
+}
+
+// Tests that `takeSnapshotWithRect:completion:` completes with `nil` when
+// WebKit reports an error.
+TEST_F(CRWWebControllerTest, TakeSnapshotReturnsNilOnError) {
+  __block UIImage* result = nil;
+  __block bool completion_called = false;
+  SnapshotCompletionHandler captured_completion =
+      StartSnapshotAndCaptureHandler(^(UIImage* image) {
+        result = image;
+        completion_called = true;
+      });
+  ASSERT_TRUE(captured_completion);
+
+  NSError* error = [NSError errorWithDomain:NSURLErrorDomain
+                                       code:NSURLErrorUnknown
+                                   userInfo:nil];
+  captured_completion([[UIImage alloc] init], error);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(result, nil);
+}
+
+// Tests that `takeSnapshotWithRect:completion:` completes with `nil` when the
+// web view is removed before the snapshot callback runs.
+TEST_F(CRWWebControllerTest, TakeSnapshotReturnsNilWhenWebViewRemoved) {
+  __block UIImage* result = nil;
+  __block bool completion_called = false;
+  SnapshotCompletionHandler captured_completion =
+      StartSnapshotAndCaptureHandler(^(UIImage* image) {
+        result = image;
+        completion_called = true;
+      });
+  ASSERT_TRUE(captured_completion);
+
+  [web_controller() removeWebView];
+  captured_completion([[UIImage alloc] init], nil);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(result, nil);
+
+  // Destroy the `WebState` so `TearDown()` skips
+  // `resetInjectedWebViewContentView` after `removeWebView` already cleared
+  // `_webView`.
+  DestroyWebState();
+}
+
+// Tests that `takeSnapshotWithRect:completion:` completes with `nil` when the
+// web view is replaced before the snapshot callback runs.
+TEST_F(CRWWebControllerTest, TakeSnapshotReturnsNilWhenWebViewReplaced) {
+  __block UIImage* result = nil;
+  __block bool completion_called = false;
+  SnapshotCompletionHandler captured_completion =
+      StartSnapshotAndCaptureHandler(^(UIImage* image) {
+        result = image;
+        completion_called = true;
+      });
+  ASSERT_TRUE(captured_completion);
+
+  ReplaceWebView();
+  captured_completion([[UIImage alloc] init], nil);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(result, nil);
+}
+
+// Tests that `takeSnapshotWithRect:completion:` completes with `nil` when the
+// web controller is torn down before the snapshot callback runs.
+TEST_F(CRWWebControllerTest, TakeSnapshotReturnsNilWhenControllerDestroyed) {
+  __block UIImage* result = nil;
+  __block bool completion_called = false;
+  SnapshotCompletionHandler captured_completion =
+      StartSnapshotAndCaptureHandler(^(UIImage* image) {
+        result = image;
+        completion_called = true;
+      });
+  ASSERT_TRUE(captured_completion);
+
+  DestroyWebState();
+  captured_completion([[UIImage alloc] init], nil);
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(result, nil);
 }
 
 // Test fixture to test JavaScriptDialogPresenter.

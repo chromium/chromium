@@ -58,6 +58,10 @@ class WKBackForwardListItemHolder;
 - (void)navigationHandlerDisplayWebView:
     (CRWWKNavigationHandler*)navigationHandler;
 
+// Notifies the delegate that a main frame navigation was committed.
+- (void)navigationHandlerDidCommitNavigation:
+    (CRWWKNavigationHandler*)navigationHandler;
+
 // Notifies the delegate that the page has actually started loading.
 - (void)navigationHandlerDidStartLoading:
     (CRWWKNavigationHandler*)navigationHandler;

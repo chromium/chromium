@@ -1004,7 +1004,9 @@ NSError* SanitizeNavigationError(
     }
   }
 
-  [self.delegate navigationHandlerDisplayWebView:self];
+  id<CRWWKNavigationHandlerDelegate> delegate = self.delegate;
+  [delegate navigationHandlerDisplayWebView:self];
+  [delegate navigationHandlerDidCommitNavigation:self];
 
   // `context` will be nil if this navigation has been already committed and
   // finished.
