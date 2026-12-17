@@ -191,10 +191,8 @@ bool HasNonEmptySanitizer(
 
 FragmentParserOptions::FragmentParserOptions(TrustedHTMLParserOptions* options)
     : trust_mode_(TrustMode::kTrusted),
-      run_scripts_((options->runScripts() &&
-                    RuntimeEnabledFeatures::SetHTMLCanRunScriptsEnabled())
-                       ? RunScripts::kRunScripts
-                       : RunScripts::kDontRunScripts),
+      run_scripts_(options->runScripts() ? RunScripts::kRunScripts
+                                         : RunScripts::kDontRunScripts),
       sanitizer_init_(
           options->EffectiveSanitizer()
               ? MakeGarbageCollected<
@@ -203,10 +201,8 @@ FragmentParserOptions::FragmentParserOptions(TrustedHTMLParserOptions* options)
               : nullptr) {}
 
 FragmentParserOptions::FragmentParserOptions(SetHTMLUnsafeOptions* options)
-    : run_scripts_((options->runScripts() &&
-                    RuntimeEnabledFeatures::SetHTMLCanRunScriptsEnabled())
-                       ? RunScripts::kRunScripts
-                       : RunScripts::kDontRunScripts),
+    : run_scripts_(options->runScripts() ? RunScripts::kRunScripts
+                                         : RunScripts::kDontRunScripts),
       sanitizer_init_(options->getSanitizerOr(nullptr)),
       requires_default_policy_(run_scripts_ == RunScripts::kRunScripts ||
                                HasNonEmptySanitizer(sanitizer_init_)) {}

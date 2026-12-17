@@ -5216,7 +5216,7 @@
       // streamHTML, appendHTML, etc.
       name: "NewHTMLSettingMethods",
       status: "stable",
-      depends_on: ["SetHTMLCanRunScripts", "TrustedTypesCreateParserOptions"]
+      depends_on: ["TrustedTypesCreateParserOptions"]
     },
     {
       // Kill switch for the NodeIterator position fix after subtree removal.
@@ -7023,10 +7023,6 @@
       status: "stable",
     },
     {
-      name: "SetHTMLCanRunScripts",
-      status: "stable",
-    },
-    {
       name: "SetSequentialFocusStartingPoint",
       status: "experimental",
     },
@@ -8014,7 +8010,7 @@
       // sanitizer. See https://github.com/w3c/trusted-types/issues/594
       name: "TrustedTypesCreateParserOptions",
       status: "stable",
-      depends_on: ["SanitizerAPI", "SetHTMLCanRunScripts"],
+      depends_on: ["SanitizerAPI"],
     },
     {
       name: "TrustedTypesFromLiteral",
