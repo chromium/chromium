@@ -159,7 +159,7 @@ class CONTENT_EXPORT BtmServiceImpl : public BtmService {
   // (RemoveEvents()), clamped to the time of deletion. Pending redirects at or
   // before this time skip BTM.Redirect UKM so deleted URLs are not re-recorded
   // after UKM purges.
-  // TODO(crbug.com/592274916): Also handle history deletions that bypass
+  // TODO(crbug.com/597167869): Also handle history deletions that bypass
   // BrowsingDataRemover (e.g., chrome://history and chrome.history API).
   std::optional<base::Time> last_history_removal_time_;
 
