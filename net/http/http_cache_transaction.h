@@ -423,7 +423,7 @@ class NET_EXPORT_PRIVATE HttpCache::Transaction : public HttpTransaction {
   // phase is complete.
   void AddCacheLockTimeoutHandler(ActiveEntry* entry);
 
-  // Sets request_ and fields derived from it.
+  // Resets per-entry state and sets `request_` and fields derived from it.
   void SetRequest(const NetLogWithSource& net_log);
 
   // Returns true if the request should be handled exclusively by the network

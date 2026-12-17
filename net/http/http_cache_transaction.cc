@@ -48,6 +48,7 @@
 #include "base/values.h"
 #include "net/base/auth.h"
 #include "net/base/features.h"
+#include "net/base/ip_endpoint.h"
 #include "net/base/load_flags.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/net_errors.h"
@@ -67,6 +68,7 @@
 #include "net/http/http_request_headers.h"
 #include "net/http/http_request_info.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_response_info.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
 #include "net/http/no_vary_search_cache.h"
@@ -1207,7 +1209,6 @@ int HttpCache::Transaction::DoOpenOrCreateEntry() {
     DCHECK_EQ(mode_, READ_WRITE);
     // Record this as CantConditionalize, but otherwise proceed as we would
     // below --- as we've already dropped the old entry.
-    couldnt_conditionalize_request_ = true;
     UpdateCacheEntryStatus(CacheEntryStatus::ENTRY_CANT_CONDITIONALIZE);
   }
 
@@ -2538,9 +2539,6 @@ int HttpCache::Transaction::DoHeadersPhaseCannotProceed(int result) {
 
   last_disk_cache_access_start_time_ = TimeTicks();
 
-  // TODO(crbug.com/40772202): This should probably clear `response_`,
-  // too, once things are fixed so it's safe to do so.
-
   // Bypass the cache for timeout scenario.
   if (result == ERR_CACHE_LOCK_TIMEOUT) {
     effective_load_flags_ |= LOAD_DISABLE_CACHE;
@@ -2917,24 +2915,42 @@ int HttpCache::Transaction::DoCacheReadDataComplete(int result) {
 //-----------------------------------------------------------------------------
 
 void HttpCache::Transaction::SetRequest(const NetLogWithSource& net_log) {
+  CHECK(!reading_);
   net_log_ = net_log;
 
-  // Reset the variables that might get set in this function. This is done
-  // because this function can be invoked multiple times for a transaction.
+  // Reset the request and per-entry state. This is done because this function
+  // can be invoked multiple times for a transaction on restarts.
   cache_entry_status_ = CacheEntryStatus::ENTRY_UNDEFINED;
+  other_status_reason_ = OtherStatusReason::kNoReason;
+  send_request_since_ = TimeTicks();
+  read_headers_since_ = TimeTicks();
+  network_transaction_info_.old_network_trans_load_timing.reset();
+  network_transaction_info_.old_remote_endpoint = IPEndPoint();
   external_validation_.reset();
+  is_sparse_ = false;
+  truncated_ = false;
+  vary_mismatch_ = false;
+  invalid_range_ = false;
+  couldnt_conditionalize_request_ = false;
+  handling_206_ = false;
+  updated_prefetch_response_.reset();
+  // Only reset on restarts; `response_` is already default-constructed on
+  // initial Start().
+  if (request_) {
+    response_ = HttpResponseInfo();
+  }
   range_requested_ = false;
   partial_.reset();
   done_headers_create_new_entry_ = false;
   // SetRequest() runs on transaction restarts via DoHeadersPhaseCannotProceed.
-  // That state is reachable from DoCacheDispatchValidation (line 1850) when
-  // the entry vanishes mid-flow — and crucially, that's *after* decompressor_
-  // was created in DoCacheReadResponseComplete (line 1701). Drop the stale
-  // decompressor before opening a new entry. compressed_disk_offset_ is
-  // always 0 here (it's only advanced in the data phase, which the
-  // DCHECK(!reading_) at the caller forbids), but TeardownDecompressor
-  // resets it for symmetry and emits the matching HTTP_CACHE_DECOMPRESS
-  // EndEvent so the open phase doesn't dangle into the new attempt.
+  // That state is reachable from DoCacheDispatchValidation when the entry
+  // vanishes mid-flow — and crucially, that's *after* decompressor_ was
+  // created in DoCacheReadResponseComplete. Drop the stale decompressor before
+  // opening a new entry. compressed_disk_offset_ is always 0 here (it's only
+  // advanced in the data phase, which the CHECK(!reading_) above forbids), but
+  // TeardownDecompressor resets it for symmetry and emits the matching
+  // HTTP_CACHE_DECOMPRESS EndEvent so the open phase doesn't dangle into the
+  // new attempt.
   TeardownDecompressor("restart");
 
   request_ = initial_request_;
@@ -4004,15 +4020,10 @@ int HttpCache::Transaction::OnCacheReadError(int result, bool restart) {
     cache_->DoneWithEntry(entry_, this, true /* entry_is_complete */,
                           partial_ != nullptr);
     entry_.reset();
-    is_sparse_ = false;
-    truncated_ = false;
-    vary_mismatch_ = false;
-    invalid_range_ = false;
-    couldnt_conditionalize_request_ = false;
-    response_ = HttpResponseInfo();
-    // Re-initialize request state (including `partial_` for Range requests,
-    // `done_headers_create_new_entry_`, `decompressor_`, and any
-    // No-Vary-Search state) before restarting from STATE_GET_BACKEND.
+    // Re-initialize request and per-entry state (including `partial_` for
+    // Range requests, `response_`, `done_headers_create_new_entry_`,
+    // `decompressor_`, and any No-Vary-Search state) before restarting from
+    // STATE_GET_BACKEND.
     SetRequest(net_log_);
     TransitionToState(STATE_GET_BACKEND);
     return OK;

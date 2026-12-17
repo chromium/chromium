@@ -50,6 +50,7 @@
 #include "base/trace_event/process_memory_dump.h"
 #include "base/trace_event/trace_event.h"
 #include "net/base/cache_type.h"
+#include "net/base/completion_once_callback.h"
 #include "net/base/completion_repeating_callback.h"
 #include "net/base/does_url_match_filter.h"
 #include "net/base/elements_upload_data_stream.h"
@@ -9112,6 +9113,214 @@ TEST_F(HttpCacheRangeGetTest, VaryStarWithETagMultiChunkReadSucceeds) {
   Verify206Response(headers, 0, 19);
   EXPECT_EQ(1, cache.disk_cache()->create_count());
   EXPECT_EQ(3, cache.network_layer()->transaction_count());
+}
+
+// Verifies that restarting a transaction via DoHeadersPhaseCannotProceed()
+// clears couldnt_conditionalize_request_ so a subsequent 304 revalidation stays
+// in READ_WRITE mode and serves the cached 200 response.
+TEST_F(HttpCacheTest, HeadersPhaseCannotProceedResetsCouldntConditionalize) {
+  MockHttpCache cache;
+  CompletionOnceCallback resume_unconditional;
+  base::RunLoop pause_loop;
+  bool pause_next_unconditional = false;
+  bool saw_if_none_match = false;
+
+  ScopedMockTransaction mock_tx(kSimpleGET_Transaction);
+  mock_tx.start_handler = base::BindLambdaForTesting(
+      [&](const HttpRequestInfo* request, CompletionOnceCallback callback) {
+        if (request->extra_headers.HasHeader(
+                HttpRequestHeaders::kIfNoneMatch)) {
+          saw_if_none_match = true;
+          return OK;
+        }
+        if (pause_next_unconditional) {
+          pause_next_unconditional = false;
+          resume_unconditional = std::move(callback);
+          pause_loop.Quit();
+          return ERR_IO_PENDING;
+        }
+        return OK;
+      });
+
+  // 1. Create an in-progress entry with Cache-Control: no-cache and no
+  // validators so a second transaction fails ConditionalizeRequest().
+  mock_tx.response_headers = "Cache-Control: no-cache\nContent-Length: 16\n";
+  mock_tx.data = "initial_body_123";
+  MockHttpRequest writer_req(mock_tx);
+  Context writer_ctx;
+  writer_ctx.trans = cache.CreateTransaction();
+  ASSERT_THAT(
+      writer_ctx.callback.GetResult(writer_ctx.trans->Start(
+          &writer_req, writer_ctx.callback.callback(), NetLogWithSource())),
+      IsOk());
+
+  // 2. Start a second transaction; ConditionalizeRequest() fails (setting
+  // couldnt_conditionalize_request_) and the network fetch pauses.
+  pause_next_unconditional = true;
+  MockHttpRequest reader_req(mock_tx);
+  Context reader_ctx;
+  reader_ctx.trans = cache.CreateTransaction();
+  ASSERT_EQ(ERR_IO_PENDING,
+            reader_ctx.trans->Start(&reader_req, reader_ctx.callback.callback(),
+                                    NetLogWithSource()));
+  pause_loop.Run();
+  ASSERT_TRUE(resume_unconditional);
+
+  // 3. Stop caching on the writer, triggering SetValidatingCannotProceed(),
+  // then populate a conditionalizable entry with ETag: "e1".
+  writer_ctx.trans->StopCaching();
+  mock_tx.response_headers =
+      "Cache-Control: no-cache\nETag: \"e1\"\nContent-Length: 16\n";
+  mock_tx.data = "cached_body_data";
+  RunTransactionTest(cache.http_cache(), mock_tx);
+
+  // 4. Resume reader_ctx's paused network callback. Because writer_ctx dropped
+  // caching on their shared entry in step 3, reader_ctx enters
+  // DoHeadersPhaseCannotProceed() and restarts against the new entry.
+  // SetRequest() must reset couldnt_conditionalize_request_ to false so the
+  // 304 revalidation serves the cached 200 body.
+  mock_tx.status = "HTTP/1.1 304 Not Modified";
+  mock_tx.response_headers = "ETag: \"e1\"\n";
+  mock_tx.data = "";
+  std::move(resume_unconditional).Run(OK);
+  ASSERT_THAT(reader_ctx.callback.WaitForResult(), IsOk());
+  EXPECT_TRUE(saw_if_none_match);
+  EXPECT_TRUE(reader_ctx.trans->GetResponseInfo()->was_cached);
+  EXPECT_EQ(200, reader_ctx.trans->GetResponseInfo()->headers->response_code());
+  std::string body;
+  ASSERT_THAT(ReadTransaction(reader_ctx.trans.get(), &body), IsOk());
+  EXPECT_EQ("cached_body_data", body);
+}
+
+// Verifies that restarting a transaction via DoHeadersPhaseCannotProceed()
+// clears stale response_ state from the previous entry attempt.
+TEST_F(HttpCacheTest, HeadersPhaseCannotProceedResetsStaleResponseInfo) {
+  MockHttpCache cache;
+  CompletionOnceCallback resume_validation;
+  base::RunLoop pause_loop;
+  bool pause_next_conditional = false;
+  bool fail_next_network_start = false;
+
+  ScopedMockTransaction mock_tx(kSimpleGET_Transaction);
+  mock_tx.response_headers =
+      "Cache-Control: no-cache\nETag: \"e1\"\nContent-Length: 16\n";
+  mock_tx.data = "initial_body_123";
+  mock_tx.start_handler = base::BindLambdaForTesting(
+      [&](const HttpRequestInfo* request, CompletionOnceCallback callback) {
+        if (pause_next_conditional && request->extra_headers.HasHeader(
+                                          HttpRequestHeaders::kIfNoneMatch)) {
+          pause_next_conditional = false;
+          resume_validation = std::move(callback);
+          pause_loop.Quit();
+          return ERR_IO_PENDING;
+        }
+        if (fail_next_network_start) {
+          fail_next_network_start = false;
+          return ERR_FAILED;
+        }
+        return OK;
+      });
+
+  // 1. Start a writer to populate an in-progress entry with cached headers.
+  MockHttpRequest writer_req(mock_tx);
+  Context writer_ctx;
+  writer_ctx.trans = cache.CreateTransaction();
+  ASSERT_THAT(
+      writer_ctx.callback.GetResult(writer_ctx.trans->Start(
+          &writer_req, writer_ctx.callback.callback(), NetLogWithSource())),
+      IsOk());
+
+  // 2. Start a second transaction that reads the cached response info and
+  // pauses during conditional validation.
+  pause_next_conditional = true;
+  MockHttpRequest reader_req(mock_tx);
+  Context reader_ctx;
+  reader_ctx.trans = cache.CreateTransaction();
+  ASSERT_EQ(ERR_IO_PENDING,
+            reader_ctx.trans->Start(&reader_req, reader_ctx.callback.callback(),
+                                    NetLogWithSource()));
+  pause_loop.Run();
+  ASSERT_TRUE(resume_validation);
+
+  // 3. Stop caching on the writer so reader_ctx restarts via
+  // DoHeadersPhaseCannotProceed(). Pause entry creation before DoSendRequest()
+  // to verify read_headers_since_ was cleared, then fail the restarted fetch.
+  writer_ctx.trans->StopCaching();
+  cache.disk_cache()->SetDefer(MockDiskEntry::DEFER_CREATE);
+  fail_next_network_start = true;
+  std::move(resume_validation).Run(OK);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return cache.disk_cache()->create_count() == 2; }));
+  LoadTimingInfo timing;
+  ASSERT_TRUE(reader_ctx.trans->GetLoadTimingInfo(&timing));
+  EXPECT_TRUE(timing.receive_headers_start.is_null());
+
+  cache.disk_cache()->ResumeCacheOperation();
+  EXPECT_THAT(reader_ctx.callback.WaitForResult(), IsError(ERR_FAILED));
+  EXPECT_FALSE(reader_ctx.trans->GetResponseInfo()->headers);
+  EXPECT_FALSE(reader_ctx.trans->GetResponseInfo()->was_cached);
+}
+
+// Verifies that restarting via DoHeadersPhaseCannotProceed() clears
+// send_request_since_ so a subsequent cache hit records AccessToDone2.Used
+// rather than AccessToDone2.SentRequest.
+TEST_F(HttpCacheTest, HeadersPhaseCannotProceedResetsSendRequestTiming) {
+  MockHttpCache cache;
+  CompletionOnceCallback resume_validation;
+  base::RunLoop pause_loop;
+  bool pause_next_conditional = false;
+
+  ScopedMockTransaction mock_tx(kSimpleGET_Transaction);
+  mock_tx.response_headers =
+      "Cache-Control: no-cache\nETag: \"e1\"\nContent-Length: 16\n";
+  mock_tx.data = "initial_body_123";
+  mock_tx.start_handler = base::BindLambdaForTesting(
+      [&](const HttpRequestInfo* request, CompletionOnceCallback callback) {
+        if (pause_next_conditional && request->extra_headers.HasHeader(
+                                          HttpRequestHeaders::kIfNoneMatch)) {
+          pause_next_conditional = false;
+          resume_validation = std::move(callback);
+          pause_loop.Quit();
+          return ERR_IO_PENDING;
+        }
+        return OK;
+      });
+
+  MockHttpRequest writer_req(mock_tx);
+  Context writer_ctx;
+  writer_ctx.trans = cache.CreateTransaction();
+  ASSERT_THAT(
+      writer_ctx.callback.GetResult(writer_ctx.trans->Start(
+          &writer_req, writer_ctx.callback.callback(), NetLogWithSource())),
+      IsOk());
+
+  pause_next_conditional = true;
+  MockHttpRequest reader_req(mock_tx);
+  Context reader_ctx;
+  reader_ctx.trans = cache.CreateTransaction();
+  ASSERT_EQ(ERR_IO_PENDING,
+            reader_ctx.trans->Start(&reader_req, reader_ctx.callback.callback(),
+                                    NetLogWithSource()));
+  pause_loop.Run();
+  ASSERT_TRUE(resume_validation);
+
+  writer_ctx.trans->StopCaching();
+  mock_tx.response_headers =
+      "Cache-Control: max-age=3600\nContent-Length: 10\n";
+  mock_tx.data = "fresh_body";
+  RunTransactionTest(cache.http_cache(), mock_tx);
+
+  base::HistogramTester histograms;
+  std::move(resume_validation).Run(OK);
+  ASSERT_THAT(reader_ctx.callback.WaitForResult(), IsOk());
+  std::string body;
+  ASSERT_THAT(ReadTransaction(reader_ctx.trans.get(), &body), IsOk());
+  EXPECT_EQ("fresh_body", body);
+  reader_ctx.trans.reset();
+
+  histograms.ExpectTotalCount("HttpCache.AccessToDone2.Used", 1);
+  histograms.ExpectTotalCount("HttpCache.AccessToDone2.SentRequest", 0);
 }
 
 // Tests that range requests with no-store get correct content-length
