@@ -9,6 +9,7 @@
 
 #include "base/file_descriptor_posix.h"
 #include "base/files/scoped_file.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "components/printing/browser/print_manager.h"
 #include "components/printing/common/print.mojom-forward.h"
@@ -34,6 +35,9 @@ class AwPrintManager : public printing::PrintManager,
   void SetupScriptedPrintAndroid(
       SetupScriptedPrintAndroidCallback callback) override;
   void PdfWritingDone(int page_count) override;
+
+  using PdfWritingDoneCallback =
+      base::RepeatingCallback<void(int /* page count */)>;
 
   // Updates the parameters for printing.
   // All arguments must be valid / non-null.
@@ -69,6 +73,8 @@ class AwPrintManager : public printing::PrintManager,
 
   // The file descriptor into which the PDF of the document will be written.
   base::ScopedFD fd_;
+
+  PdfWritingDoneCallback pdf_writing_done_callback_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 

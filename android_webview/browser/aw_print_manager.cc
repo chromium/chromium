@@ -73,8 +73,8 @@ void AwPrintManager::PdfWritingDone(int page_count) {
   // Trigger the callback to notify the embedding application that printing is
   // done. A non-positive `page_count` value (<=0) will be presented as an error
   // callback to the application.
-  if (pdf_writing_done_callback()) {
-    pdf_writing_done_callback().Run(page_count);
+  if (pdf_writing_done_callback_) {
+    pdf_writing_done_callback_.Run(page_count);
   }
 }
 
@@ -105,13 +105,13 @@ void AwPrintManager::GetDefaultPrintSettings(
 void AwPrintManager::UpdateParam(
     std::unique_ptr<printing::PrintSettings> settings,
     base::ScopedFD file_descriptor,
-    PrintManager::PdfWritingDoneCallback callback) {
+    PdfWritingDoneCallback callback) {
   DCHECK(settings);
   DCHECK(callback);
   CHECK(file_descriptor.is_valid());
   settings_ = std::move(settings);
   fd_ = std::move(file_descriptor);
-  set_pdf_writing_done_callback(std::move(callback));
+  pdf_writing_done_callback_ = std::move(callback);
   set_cookie(printing::PrintSettings::NewCookie());
 }
 
