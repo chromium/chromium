@@ -1853,7 +1853,17 @@ std::set<base::FilePath::StringType> GetTestProcessNames() {
       }(),
   };
 #else
-  return {GetExecutableRelativePath().BaseName().value(), kLauncherName};
+  // On Linux, `/proc/<pid>/exe` (and thus `base::ProcessEntry::exe_file()`)
+  // gains a " (deleted)" suffix once a running binary is unlinked, so include
+  // suffixed names to still match exiting children such as `--crash-handler`.
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+  return {
+      updater_name,
+      base::StrCat({updater_name, kDeletedExeSuffix}),
+      kLauncherName,
+      base::StrCat({kLauncherName, kDeletedExeSuffix}),
+  };
 #endif
 }
 
@@ -1907,6 +1917,9 @@ void CleanProcesses() {
 #if BUILDFLAG(IS_WIN)
   VersionProcessFilter version_filter;
   filter = &version_filter;
+#elif BUILDFLAG(IS_LINUX)
+  UpdaterProcessFilter updater_filter;
+  filter = &updater_filter;
 #endif
 
   for (const base::FilePath::StringType& process_name : GetTestProcessNames()) {
@@ -1923,6 +1936,9 @@ void ExpectCleanProcesses() {
 #if BUILDFLAG(IS_WIN)
   VersionProcessFilter version_filter;
   filter = &version_filter;
+#elif BUILDFLAG(IS_LINUX)
+  UpdaterProcessFilter updater_filter;
+  filter = &updater_filter;
 #endif
 
   for (const base::FilePath::StringType& process_name : GetTestProcessNames()) {

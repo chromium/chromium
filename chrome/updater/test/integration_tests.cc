@@ -100,6 +100,10 @@
 #include <unistd.h>
 
 #include "base/environment.h"
+#include "base/process/process_handle.h"
+#include "base/process/process_iterator.h"
+#include "chrome/updater/update_service_internal.h"
+#include "chrome/updater/util/linux_util.h"
 #include "chrome/updater/util/posix_util.h"
 #endif
 
@@ -1342,6 +1346,247 @@ TEST_F(IntegrationTest, SelfUninstallOutdatedUpdater) {
   CopyLog();
   Clean();
 }
+
+#if BUILDFLAG(IS_LINUX)
+TEST(IntegrationTestLinux, UpdaterProcessFilterIncludesChecksProcessEntry) {
+  const UpdaterProcessFilter filter;
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+
+  EXPECT_THAT(
+      GetTestProcessNames(),
+      testing::UnorderedElementsAre(
+          updater_name, base::StrCat({updater_name, kDeletedExeSuffix}),
+          kLauncherName, base::StrCat({kLauncherName, kDeletedExeSuffix})));
+
+  base::ProcessEntry entry;
+  entry.pid_ = base::GetCurrentProcId();
+  for (const base::FilePath::StringType& name : GetTestProcessNames()) {
+    entry.exe_file_ = name;
+    EXPECT_FALSE(filter.Includes(entry)) << name;
+  }
+  entry.exe_file_ = "other_binary";
+  EXPECT_FALSE(filter.Includes(entry));
+  entry.pid_ = base::kNullProcessId;
+  entry.exe_file_ = updater_name;
+  EXPECT_FALSE(filter.Includes(entry));
+}
+
+TEST(IntegrationTestLinux, UpdaterProcessFilterMatchesInstallAndLauncherPaths) {
+  const UpdaterProcessFilter filter;
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+
+  for (UpdaterScope scope : {UpdaterScope::kUser, UpdaterScope::kSystem}) {
+    const std::optional<base::FilePath> install_dir =
+        GetInstallDirectory(scope);
+    ASSERT_TRUE(install_dir);
+    const base::FilePath versioned_exe =
+        install_dir->Append("1.2.3.4").Append(updater_name);
+    EXPECT_TRUE(filter.IncludesExecutablePath(versioned_exe));
+    EXPECT_TRUE(filter.IncludesExecutablePath(base::FilePath(
+        base::StrCat({versioned_exe.value(), kDeletedExeSuffix}))));
+    EXPECT_FALSE(filter.IncludesExecutablePath(base::FilePath(base::StrCat(
+        {versioned_exe.value(), kDeletedExeSuffix, kDeletedExeSuffix}))));
+    EXPECT_FALSE(filter.IncludesExecutablePath(
+        base::FilePath(base::StrCat({versioned_exe.value(), "(deleted)"}))));
+    EXPECT_FALSE(filter.IncludesExecutablePath(base::FilePath(
+        base::StrCat({versioned_exe.value(), kDeletedExeSuffix, "x"}))));
+
+    const std::optional<base::FilePath> launcher =
+        GetUpdateServiceLauncherPath(scope);
+    ASSERT_TRUE(launcher);
+    EXPECT_TRUE(filter.IncludesExecutablePath(*launcher));
+    EXPECT_TRUE(filter.IncludesExecutablePath(
+        base::FilePath(base::StrCat({launcher->value(), kDeletedExeSuffix}))));
+
+    // Launcher is only valid at the exact install-dir root, and directory
+    // matching must respect path-component boundaries.
+    EXPECT_FALSE(filter.IncludesExecutablePath(
+        install_dir->Append("1.2.3.4").Append(kLauncherName)));
+    EXPECT_FALSE(filter.IncludesExecutablePath(
+        base::FilePath(base::StrCat({install_dir->value(), "_other"}))
+            .Append(updater_name)));
+
+    // Substring/superstring names and unrelated binaries in the install dir
+    // must not match.
+    EXPECT_FALSE(
+        filter.IncludesExecutablePath(install_dir->Append(kExecutableName)));
+    EXPECT_FALSE(filter.IncludesExecutablePath(install_dir->Append("launch")));
+    EXPECT_FALSE(
+        filter.IncludesExecutablePath(install_dir->Append("updater_tests")));
+    EXPECT_FALSE(filter.IncludesExecutablePath(
+        install_dir->Append(base::StrCat({"my_", updater_name}))));
+    EXPECT_FALSE(
+        filter.IncludesExecutablePath(install_dir->Append("other_binary")));
+  }
+
+  // Unrelated processes outside updater paths must not match.
+  EXPECT_FALSE(filter.IncludesExecutablePath(base::FilePath()));
+  EXPECT_FALSE(
+      filter.IncludesExecutablePath(base::FilePath(kDeletedExeSuffix)));
+  EXPECT_FALSE(
+      filter.IncludesExecutablePath(base::FilePath("/usr/bin/updater")));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      base::FilePath("/usr/bin").Append(updater_name)));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      base::FilePath("/usr/bin").Append(kLauncherName)));
+  EXPECT_FALSE(filter.IncludesExecutablePath(base::FilePath(
+      base::StrCat({"/usr/bin/", kLauncherName, kDeletedExeSuffix}))));
+}
+
+TEST(IntegrationTestLinux, UpdaterProcessFilterMatchesExeAndTempPaths) {
+  const UpdaterProcessFilter filter;
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+
+  base::FilePath exe_dir;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe_dir));
+  EXPECT_TRUE(filter.IncludesExecutablePath(exe_dir.Append(updater_name)));
+  for (const auto& arch_suffix : {"", "_sans_iid"}) {
+    for (const TestUpdaterVersion& version :
+         GetRealUpdaterLowerVersions(arch_suffix)) {
+      if (base::PathExists(version.updater_setup_path)) {
+        const base::FilePath resolved =
+            base::MakeAbsoluteFilePath(version.updater_setup_path);
+        ASSERT_FALSE(resolved.empty());
+        EXPECT_TRUE(filter.IncludesExecutablePath(resolved));
+        EXPECT_TRUE(filter.IncludesExecutablePath(base::FilePath(
+            base::StrCat({resolved.value(), kDeletedExeSuffix}))));
+      }
+    }
+  }
+  // `launcher` is only valid at the updater install path, not in `DIR_EXE`.
+  EXPECT_FALSE(filter.IncludesExecutablePath(exe_dir.Append(kLauncherName)));
+
+  base::FilePath temp_dir;
+  ASSERT_TRUE(base::GetTempDir(&temp_dir));
+  const base::FilePath unpacked_exe =
+      temp_dir.Append("updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name);
+  EXPECT_TRUE(filter.IncludesExecutablePath(unpacked_exe));
+  EXPECT_TRUE(filter.IncludesExecutablePath(
+      base::FilePath(base::StrCat({unpacked_exe.value(), kDeletedExeSuffix}))));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      temp_dir.Append("unrelated").Append(updater_name)));
+  EXPECT_TRUE(filter.IncludesExecutablePath(
+      base::FilePath("/tmp/updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name)));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      base::FilePath("/tmp/unrelated").Append(updater_name)));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      base::FilePath("/tmp").Append(updater_name)));
+  EXPECT_FALSE(filter.IncludesExecutablePath(
+      base::FilePath("/tmp_other/updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name)));
+}
+
+TEST(IntegrationTestLinux, UpdaterProcessFilterCanonicalizesSymlinkedTempDir) {
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+
+  // Verify non-existent multi-component paths through a symlinked `TMPDIR`
+  // canonicalize in component order independently from `/tmp`.
+  base::ScopedTempDir temp_root;
+  ASSERT_TRUE(temp_root.CreateUniqueTempDir());
+  const base::FilePath real_dir = temp_root.GetPath().Append("real");
+  ASSERT_TRUE(base::CreateDirectory(real_dir));
+  const base::FilePath canonical_real_dir =
+      base::MakeAbsoluteFilePath(real_dir);
+  ASSERT_FALSE(canonical_real_dir.empty());
+  const base::FilePath link_dir = temp_root.GetPath().Append("link");
+  ASSERT_TRUE(base::CreateSymbolicLink(real_dir, link_dir));
+
+  std::unique_ptr<base::Environment> env = base::Environment::Create();
+  const std::optional<std::string> prev_tmpdir = env->GetVar("TMPDIR");
+  absl::Cleanup restore_tmpdir = [&] {
+    if (prev_tmpdir) {
+      EXPECT_TRUE(env->SetVar("TMPDIR", *prev_tmpdir));
+    } else {
+      EXPECT_TRUE(env->UnSetVar("TMPDIR"));
+    }
+  };
+  const base::FilePath logical_tmpdir = link_dir.Append("sub1").Append("sub2");
+  ASSERT_TRUE(
+      env->SetVar("TMPDIR", base::StrCat({logical_tmpdir.value(), "/"})));
+
+  const UpdaterProcessFilter symlink_filter;
+  EXPECT_TRUE(symlink_filter.IncludesExecutablePath(
+      canonical_real_dir.Append("sub1")
+          .Append("sub2")
+          .Append("updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name)));
+  EXPECT_FALSE(symlink_filter.IncludesExecutablePath(
+      canonical_real_dir.Append("sub2")
+          .Append("sub1")
+          .Append("updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name)));
+  EXPECT_TRUE(symlink_filter.IncludesExecutablePath(
+      base::FilePath("/tmp/updater_chrome_Unpacker_BeginUnzipping.abc")
+          .Append(updater_name)));
+}
+
+class IntegrationTestLinuxUser : public IntegrationTest {
+ protected:
+  void SetUp() override {
+    if (IsSystemInstall(GetUpdaterScopeForTesting())) {
+      GTEST_SKIP() << "Direct internal service dialing and /proc/<pid>/exe "
+                      "inspection require user scope on Linux.";
+    }
+    IntegrationTest::SetUp();
+  }
+};
+
+TEST_F(IntegrationTestLinuxUser, WaitForUpdaterExitDetectsDeletedExecutable) {
+  ASSERT_NO_FATAL_FAILURE(Install());
+  ASSERT_NO_FATAL_FAILURE(ExpectInstalled());
+  ASSERT_TRUE(WaitForUpdaterExit());
+
+  // Use a longer keep-alive window so slow/debug bots have ample margin to
+  // unlink the binary and observe the `" (deleted)"` process before shutdown.
+  ASSERT_NO_FATAL_FAILURE(EnterTestMode(
+      GURL("http://localhost:1234"), GURL("http://localhost:1235"),
+      /*app_logo_url=*/{}, /*event_logging_url=*/{}, base::Minutes(5),
+      /*server_keep_alive_time=*/base::Seconds(5)));
+
+  // Start the internal server (`updater_test --server
+  // --service=update-internal` and its detached `--crash-handler`) and let it
+  // stay alive for the test server keep-alive period.
+  {
+    scoped_refptr<UpdateServiceInternal> service =
+        CreateUpdateServiceInternalProxy(GetUpdaterScopeForTesting());
+    base::RunLoop loop;
+    service->Hello(loop.QuitClosure());
+    loop.Run();
+  }
+
+  const UpdaterProcessFilter filter;
+  const base::FilePath::StringType updater_name =
+      GetExecutableRelativePath().BaseName().value();
+  const base::FilePath::StringType deleted_updater_name =
+      base::StrCat({updater_name, kDeletedExeSuffix});
+  ASSERT_TRUE(IsProcessRunning(updater_name, &filter));
+
+  // Unlink the running executable, mirroring `UninstallCandidate()`. On Linux,
+  // `/proc/<pid>/exe` gains a " (deleted)" suffix for both the server and its
+  // detached `--crash-handler`.
+  const std::optional<base::FilePath> installed_exe =
+      GetInstalledExecutablePath(GetUpdaterScopeForTesting());
+  ASSERT_TRUE(installed_exe);
+  ASSERT_NO_FATAL_FAILURE(DeleteFile(*installed_exe));
+  EXPECT_FALSE(IsProcessRunning(updater_name, &filter));
+  ASSERT_TRUE(IsProcessRunning(deleted_updater_name, &filter));
+
+  ASSERT_TRUE(WaitForUpdaterExit());
+  EXPECT_FALSE(IsProcessRunning(updater_name, &filter));
+  EXPECT_FALSE(IsProcessRunning(deleted_updater_name, &filter));
+
+  ExpectNoCrashes();
+  PrintLog();
+  CopyLog();
+  Clean();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 TEST_F(IntegrationTest, QualifyUpdater) {
   ScopedServer test_server(test_commands_);

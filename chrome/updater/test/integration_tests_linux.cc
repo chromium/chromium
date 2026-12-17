@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/base_paths.h"
@@ -17,9 +19,11 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
+#include "base/process/process_handle.h"
 #include "base/process/process_iterator.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/test_timeouts.h"
@@ -51,6 +55,7 @@
 
 namespace updater::test {
 namespace {
+
 base::FilePath GetExecutablePath() {
   base::FilePath out_dir;
   if (!base::PathService::Get(base::DIR_EXE, &out_dir)) {
@@ -58,7 +63,140 @@ base::FilePath GetExecutablePath() {
   }
   return out_dir.Append(GetExecutableRelativePath());
 }
+
+// Canonicalizes `path` (or its deepest existing ancestor, re-appending missing
+// trailing components verbatim), or returns `path.StripTrailingSeparators()` on
+// failure.
+base::FilePath CanonicalizePath(const base::FilePath& path) {
+  if (path.empty()) {
+    return {};
+  }
+  std::vector<base::FilePath::StringType> missing_components;
+  base::FilePath current = path.StripTrailingSeparators();
+  while (!current.empty() && !base::PathExists(current)) {
+    const base::FilePath parent = current.DirName();
+    if (parent == current) {
+      return path.StripTrailingSeparators();
+    }
+    missing_components.push_back(current.BaseName().value());
+    current = parent;
+  }
+  base::FilePath resolved = base::MakeAbsoluteFilePath(current);
+  if (resolved.empty()) {
+    return path.StripTrailingSeparators();
+  }
+  for (const auto& component : std::views::reverse(missing_components)) {
+    resolved = resolved.Append(component);
+  }
+  return resolved;
+}
+
+void InsertPathAndCanonical(std::set<base::FilePath>& paths,
+                            const base::FilePath& path) {
+  if (path.empty()) {
+    return;
+  }
+  paths.insert(path.StripTrailingSeparators());
+  paths.insert(CanonicalizePath(path));
+}
+
+std::set<base::FilePath> GetLauncherPaths() {
+  std::set<base::FilePath> paths;
+  for (UpdaterScope scope : {UpdaterScope::kUser, UpdaterScope::kSystem}) {
+    if (std::optional<base::FilePath> path =
+            GetUpdateServiceLauncherPath(scope);
+        path) {
+      InsertPathAndCanonical(paths, *path);
+    }
+  }
+  return paths;
+}
+
+std::set<base::FilePath> GetUpdaterDirs() {
+  std::set<base::FilePath> dirs;
+  for (UpdaterScope scope : {UpdaterScope::kUser, UpdaterScope::kSystem}) {
+    if (std::optional<base::FilePath> dir = GetInstallDirectory(scope); dir) {
+      InsertPathAndCanonical(dirs, *dir);
+    }
+  }
+  base::FilePath exe_dir;
+  if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+    InsertPathAndCanonical(dirs, exe_dir);
+  }
+  for (const auto& arch_suffix : {"", "_sans_iid"}) {
+    for (const TestUpdaterVersion& version :
+         GetRealUpdaterLowerVersions(arch_suffix)) {
+      if (base::PathExists(version.updater_setup_path)) {
+        InsertPathAndCanonical(
+            dirs, CanonicalizePath(version.updater_setup_path).DirName());
+      }
+    }
+  }
+  return dirs;
+}
+
+std::set<base::FilePath> GetTempDirs() {
+  std::set<base::FilePath> dirs;
+  // Self-update CRXs unpack `updater_test` under the temp directory. Include
+  // both `base::GetTempDir()` and `/tmp` because systemd-launched services do
+  // not inherit `TMPDIR`.
+  base::FilePath temp_dir;
+  if (base::GetTempDir(&temp_dir)) {
+    InsertPathAndCanonical(dirs, temp_dir);
+  }
+  InsertPathAndCanonical(dirs, base::FilePath("/tmp"));
+  return dirs;
+}
+
 }  // namespace
+
+UpdaterProcessFilter::UpdaterProcessFilter()
+    : updater_name_(GetExecutableRelativePath().BaseName().value()),
+      launcher_paths_(GetLauncherPaths()),
+      updater_dirs_(GetUpdaterDirs()),
+      temp_dirs_(GetTempDirs()) {}
+
+UpdaterProcessFilter::~UpdaterProcessFilter() = default;
+
+bool UpdaterProcessFilter::Includes(const base::ProcessEntry& entry) const {
+  std::string_view exe_name = entry.exe_file();
+  if (exe_name.ends_with(kDeletedExeSuffix)) {
+    exe_name.remove_suffix(kDeletedExeSuffix.size());
+  }
+  if (exe_name != updater_name_ && exe_name != kLauncherName) {
+    return false;
+  }
+  return IncludesExecutablePath(base::GetProcessExecutablePath(entry.pid()));
+}
+
+bool UpdaterProcessFilter::IncludesExecutablePath(
+    const base::FilePath& exe_path) const {
+  if (exe_path.empty()) {
+    return false;
+  }
+  std::string_view raw_path = exe_path.value();
+  if (raw_path.ends_with(kDeletedExeSuffix)) {
+    raw_path.remove_suffix(kDeletedExeSuffix.size());
+  }
+  const base::FilePath clean_path(raw_path);
+  const base::FilePath::StringType base_name = clean_path.BaseName().value();
+  if (base_name == kLauncherName) {
+    return launcher_paths_.contains(clean_path);
+  }
+  if (base_name == updater_name_) {
+    if (std::ranges::any_of(updater_dirs_, [&](const base::FilePath& dir) {
+          return dir.IsParent(clean_path);
+        })) {
+      return true;
+    }
+    static constexpr std::string_view kUnpackerDirMarker =
+        "_chrome_Unpacker_BeginUnzipping";
+    const base::FilePath parent_dir = clean_path.DirName();
+    return temp_dirs_.contains(parent_dir.DirName()) &&
+           parent_dir.BaseName().value().contains(kUnpackerDirMarker);
+  }
+  return false;
+}
 
 std::optional<base::FilePath> GetFakeUpdaterInstallFolderPath(
     UpdaterScope scope,
@@ -80,16 +218,29 @@ std::optional<base::FilePath> GetInstalledExecutablePath(UpdaterScope scope) {
 }
 
 bool WaitForUpdaterExit() {
-  const std::set<base::FilePath::StringType> process_names =
-      GetTestProcessNames();
+  const UpdaterProcessFilter filter;
   return WaitFor(
       [&] {
-        return std::ranges::none_of(process_names,
-                                    [](const auto& process_name) {
-                                      return IsProcessRunning(process_name);
-                                    });
+        return base::ProcessIterator(&filter).NextProcessEntry() == nullptr;
       },
-      [] { VLOG(0) << "Still waiting for updater to exit..."; });
+      [&] {
+        VLOG(0) << "Still waiting for updater to exit...";
+        const base::ProcessIterator::ProcessEntries entries =
+            base::ProcessIterator(&filter).Snapshot();
+        if (entries.empty()) {
+          return;
+        }
+        std::string message = "Found processes:";
+        for (const base::ProcessEntry& entry : entries) {
+          base::StrAppend(
+              &message,
+              {"\n  ", entry.exe_file(),
+               ", pid=", base::NumberToString(entry.pid()),
+               ", ppid=", base::NumberToString(entry.parent_pid()),
+               ", exe=", base::GetProcessExecutablePath(entry.pid()).value()});
+        }
+        VLOG(0) << message;
+      });
 }
 
 void Uninstall(UpdaterScope scope) {
@@ -119,13 +270,35 @@ void ExpectInstalled(UpdaterScope scope) {
 }
 
 void Clean(UpdaterScope scope) {
+  // Stop and remove systemd units before deleting the install directory so
+  // socket activation cannot restart the updater while retrying deletion.
+  EXPECT_TRUE(UninstallSystemdUnits(scope));
+
+  // `ChromiumUpdater.service` uses `KillMode=process`, so wait for or terminate
+  // detached children (such as `--crash-handler`) before deleting the install
+  // directory.
+  if (!WaitForUpdaterExit()) {
+    CleanProcesses();
+  }
+
   std::optional<base::FilePath> path = GetInstallDirectory(scope);
   EXPECT_TRUE(path);
   if (path) {
-    EXPECT_TRUE(base::DeletePathRecursively(*path));
+    logging::SystemErrorCode last_error = 0;
+    EXPECT_TRUE(WaitFor(
+        [&] {
+          if (base::DeletePathRecursively(*path)) {
+            return true;
+          }
+          last_error = logging::GetLastSystemErrorCode();
+          return false;
+        },
+        [&] {
+          VLOG(0) << "Still waiting to delete " << *path << ": "
+                  << logging::SystemErrorCodeToString(last_error);
+        }))
+        << *path << ": " << logging::SystemErrorCodeToString(last_error);
   }
-
-  EXPECT_TRUE(UninstallSystemdUnits(scope));
 
   if (IsSystemInstall(scope)) {
     ASSERT_NO_FATAL_FAILURE(UninstallEnterpriseCompanionApp());

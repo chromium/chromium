@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,6 +36,8 @@
 
 #include "base/process/process_iterator.h"
 #include "chrome/updater/app/server/win/updater_legacy_idl.h"
+#elif BUILDFLAG(IS_LINUX)
+#include "base/process/process_iterator.h"
 #endif
 
 namespace base {
@@ -110,8 +113,8 @@ struct TestUpdaterVersion {
 // the platforms where a setup program is not provided.
 base::FilePath GetSetupExecutablePath();
 
-// Returns the non-duplicate, unique names for processes which may be running
-// during unit tests.
+// Returns the process executable names matched during tests. On Linux, also
+// includes " (deleted)"-suffixed names for unlinked executables.
 std::set<base::FilePath::StringType> GetTestProcessNames();
 
 #if BUILDFLAG(IS_WIN)
@@ -126,7 +129,35 @@ class VersionProcessFilter : public base::ProcessFilter {
  private:
   const std::vector<base::Version> versions_;
 };
-#endif  // BUILDFLAG(IS_WIN)
+#elif BUILDFLAG(IS_LINUX)
+inline constexpr std::string_view kDeletedExeSuffix = " (deleted)";
+
+// Filters Linux processes to test updater and launcher executables across both
+// scopes, ignoring one trailing " (deleted)" suffix. Snapshots allowed paths at
+// construction time. `Includes()` reads live `/proc/<pid>/exe` and returns
+// false if unreadable (e.g., system-scope processes without root) or exited.
+class UpdaterProcessFilter : public base::ProcessFilter {
+ public:
+  UpdaterProcessFilter();
+  UpdaterProcessFilter(const UpdaterProcessFilter&) = delete;
+  UpdaterProcessFilter& operator=(const UpdaterProcessFilter&) = delete;
+  ~UpdaterProcessFilter() override;
+
+  // base::ProcessFilter:
+  bool Includes(const base::ProcessEntry& entry) const override;
+
+  // Returns true if `exe_path` (optionally suffixed with " (deleted)") matches
+  // a snapshotted updater or launcher path verbatim (without canonicalizing
+  // `exe_path`).
+  bool IncludesExecutablePath(const base::FilePath& exe_path) const;
+
+ private:
+  const base::FilePath::StringType updater_name_;
+  const std::set<base::FilePath> launcher_paths_;
+  const std::set<base::FilePath> updater_dirs_;
+  const std::set<base::FilePath> temp_dirs_;
+};
+#endif
 
 // Ensures test processes are not running after the function is called.
 void CleanProcesses();
