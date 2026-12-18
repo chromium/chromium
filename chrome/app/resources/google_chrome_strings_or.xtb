@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOSକୁ ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ</translation>
 <translation id="2147218225094845757">ସାଇଡ୍ ପ୍ୟାନେଲକୁ ଲୁଚାନ୍ତୁ</translation>
 <translation id="2151406531797534936">ଦୟାକରି ବର୍ତ୍ତମାନ Chrome ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ</translation>
+<translation id="2156074900444679177">Chrome (Canary) ସହ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
 <translation id="2163089732491971196">ଆପଣଙ୍କର Google ଆକାଉଣ୍ଟରେ Chrome ଡାଟା ବ୍ୟବହାର ଏବଂ ସେଭ କରିବାକୁ ଆପଣଙ୍କ ପାସଫ୍ରେଜ ଲେଖନ୍ତୁ</translation>
 <translation id="2170098639895543546">ପୃଷ୍ଠାରେ ଯେ କୌଣସି ଜିନିଷକୁ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="2174917724755363426">ଇନଷ୍ଟଲେସନ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇନାହିଁ। ଆପଣ ବାତିଲ କରିବାକୁ ଚାହୁଁଥିବା ନିଶ୍ଚିତ?</translation>
@@ -667,6 +668,7 @@
 <translation id="7419819959108735624">Google Lens ସହ ସର୍ଚ୍ଚ କରିବା ପାଇଁ ଯେ କୌଣସି ବିଷୟକୁ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1ଟି USB ଡିଭାଇସ ଗୋଟିଏ କିମ୍ବା ଏକାଧିକ Chrome ଏକ୍ସଟେନସନ ଦ୍ୱାରା ଆକ୍ସେସ କରାଯାଉଥିଲା}=1{1ଟି USB ଡିଭାଇସ ଗୋଟିଏ କିମ୍ବା ଏକାଧିକ Chrome ଏକ୍ସଟେନସନ ଦ୍ୱାରା ଆକ୍ସେସ କରାଯାଉଛି}other{#ଟି USB ଡିଭାଇସ ଗୋଟିଏ କିମ୍ବା ଏକାଧିକ Chrome ଏକ୍ସଟେନସନ ଦ୍ୱାରା ଆକ୍ସେସ କରାଯାଉଛି}}</translation>
 <translation id="7426611252293106642">ଏହି Linux ଡିଷ୍ଟ୍ରିବ୍ୟୁସନରେ Google Chrome ଆଉ ସମର୍ଥିତ ନଥିବା ଯୋଗୁଁ ଏହା ସଠିକ୍ ଭାବରେ କାମ କରିନପାରେ</translation>
+<translation id="7428739545490884944">Chrome (Beta) ସହ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
 <translation id="7437998757836447326">Chromeରୁ ସାଇନ୍ ଆଉଟ୍ କରନ୍ତୁ</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{1 ମିନିଟ ପାଇଁ Chromeକୁ ବ୍ୟବହାର କରାନଗଲେ ଆପଣଙ୍କ ସଂସ୍ଥା ସ୍ୱତଃ ଏହାକୁ ବନ୍ଦ କରିଦିଏ।}other{# ମିନିଟ ପାଇଁ Chromeକୁ ବ୍ୟବହାର କରାନଗଲେ ଆପଣଙ୍କ ସଂସ୍ଥା ସ୍ୱତଃ ଏହାକୁ ବନ୍ଦ କରିଦିଏ।}}</translation>
 <translation id="7450541714075000668">ଟେକ୍ସଟ୍ କପି କରାଯାଇଛି</translation>
@@ -793,6 +795,7 @@
 <translation id="8496177819998570653">Google P&amp;assword Manager</translation>
 <translation id="8498858610309223613">କିଛି ସମୟ ପୂର୍ବରୁ Google Chrome ପାଇଁ ଏକ ବିଶେଷ ସୁରକ୍ଷା ଅପ୍‌ଡେଟ୍ ଲାଗୁ କରାଯାଇଛି। ବର୍ତ୍ତମାନ ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ ଏବଂ ଆମେ ଆପଣଙ୍କ ଟାବ୍ ରିଷ୍ଟୋର୍ କରିବୁ।</translation>
 <translation id="8502181052659370">Google Lens ମାଧ୍ୟମରେ ଏହି ଟାବକୁ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
+<translation id="8510716236965023037">Chrome (Dev) ସହ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
 <translation id="8520489851087523435">Google Search ସାଇଡ ପେନେଲକୁ ପୁଣି ଖୋଲନ୍ତୁ</translation>
 <translation id="8521348052903287641">mDNS ଟ୍ରାଫିକ୍‍କୁ ଅନୁମତି ଦେବାକୁ Google Chrome Dev ପାଇଁ ଇନ୍‌ବାଉଣ୍ଡ ନିୟମ।</translation>
 <translation id="852529348814672339">ଏହି ଭାଷାରେ Chrome ଡିସପ୍ଲେ କରନ୍ତୁ</translation>

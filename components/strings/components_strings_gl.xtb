@@ -84,6 +84,7 @@
 <translation id="1142713751288681188">Tipo de papel</translation>
 <translation id="1142965388643537393">Información de viaxes</translation>
 <translation id="1143142264369994168">Titular do certificado</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> está en pantalla completa. Para saír e ver a descarga, mantén premida a tecla |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">verificar a túa identidade para poder completar a túa información de pago</translation>
 <translation id="1150979032973867961">Este servidor non puido demostrar que é <ph name="DOMAIN" /> porque o sistema operativo do teu ordenador non confía no seu certificado de seguranza. É posible que isto se deba a un erro de configuración ou a que un atacante interceptase a túa conexión.</translation>
 <translation id="1151858212483238980">Podes autocompletar as tarxetas que estean gardadas en Google Wallet</translation>
@@ -2154,6 +2155,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="459089498662672729">A política do administrador non recomenda pegar contido de <ph name="ORIGIN_NAME" /> nesta localización</translation>
 <translation id="4592951414987517459">A túa conexión a <ph name="DOMAIN" /> está encriptada cun paquete de cifraxe moderno.</translation>
 <translation id="4594403342090139922">&amp;Desfacer eliminación</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> está en pantalla completa. Para saír e ver a descarga, preme a tecla |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Xestión do almacenamento</translation>
 <translation id="4599572944836204718">Cando o fagas poderás pagar máis rápido con Google Pay. A información da tarxeta encríptase en Google Wallet.</translation>
 <translation id="4603727370377253901">Reservas de voos</translation>
@@ -2588,6 +2590,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="5286195392366054103">Esta política ten máis de <ph name="MAX_URL_PATTERNS_LIMIT" /> padróns de URL. Só se usarán os primeiros <ph name="MAX_URL_PATTERNS_LIMIT" />.</translation>
 <translation id="5288108484102287882">A validación dos valores da política xerou advertencias</translation>
 <translation id="5289384342738547352">Manipulación de varios documentos</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> está en pantalla completa. Para ver a descarga que se acaba de iniciar, preme a tecla |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Atopa restaurantes ideais para familias que acepten reservas. Debe ter menú infantil e un ambiente informal</translation>
 <translation id="5298618990685278995">un primeiro borrador</translation>
 <translation id="5299298092464848405">Erro ao analizar a política</translation>
@@ -3006,6 +3009,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="6008122969617370890">Orde de N a 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">A encriptación de Google protexe a túa información</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> está en pantalla completa. Para ver a descarga que se acaba de iniciar, arrastra o dedo desde a parte superior e toca o botón de volver</translation>
 <translation id="6014801569448771146">Comproba os teus contrasinais</translation>
 <translation id="6014851866995737824">Ignorouse porque falta a lista de elementos activados ou a de elementos desactivados.</translation>
 <translation id="6015796118275082299">Ano</translation>
@@ -3178,6 +3182,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="6287497864845330943">Ventá <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> pestanas</translation>
 <translation id="628877850550444614">Desconto atopado</translation>
 <translation id="6289939620939689042">Cor das páxinas</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> está en pantalla completa. Para ver a descarga que se acaba de iniciar, mantén premida a tecla |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">O teu buscador en Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4240,6 +4245,7 @@ Detalles adicionais:
 <translation id="8075588646978457437">Papel autoadhesivo</translation>
 <translation id="8075736640322370409">Crear rapidamente unha nova folla de cálculo de Google</translation>
 <translation id="8075898834294118863">Xestionar configuración dos sitios</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> está en pantalla completa. Para saír e ver a descarga, arrastra o dedo desde a parte superior e toca o botón de volver</translation>
 <translation id="8076492880354921740">Pestanas</translation>
 <translation id="8077465698530018904">Quitar a rexión seleccionada</translation>
 <translation id="8077669823243888800">Sobre chinés n.º 8</translation>
@@ -4528,6 +4534,7 @@ Detalles adicionais:
 <translation id="854892890027593466">Sobre C6/C5</translation>
 <translation id="8554010658308662631">Cargar máis</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Restablecer permiso}other{Restablecer permisos}}</translation>
+<translation id="8556453936280060080">Non podes acceder a <ph name="SITE" /> neste momento porque o seu certificado utiliza unha clave débil. Os erros e os ataques de rede adoitan ser temporais, polo que é probable que esta páxina funcione máis tarde.</translation>
 <translation id="8557066899867184262">O código CVC atópase na parte traseira da tarxeta</translation>
 <translation id="8558347880669160417">Permítense o uso do micrófono e da cámara esta vez</translation>
 <translation id="8559762987265718583">Non se pode establecer unha conexión privada con <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> porque a data e a hora do dispositivo (<ph name="DATE_AND_TIME" />) son incorrectas.</translation>

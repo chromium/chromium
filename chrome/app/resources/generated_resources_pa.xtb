@@ -3976,6 +3976,7 @@
 <translation id="5240247138804326767">ਸਪਲਿਟ ਦ੍ਰਿਸ਼ ਨੂੰ ਵਿਵਸਥਿਤ ਕਰੋ</translation>
 <translation id="5241361816687301119">&amp;ਆਇਸੋਲੇਟਿਡ ਵਿੰਡੋ ਵਿੱਚ ਖੋਲ੍ਹੋ</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> ਨਾਲ ਸਮਕਾਲੀ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> 'ਤੇ ਇਤਿਹਾਸ ਸਿੰਕ ਬੰਦ ਹੈ</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ਕ੍ਰੈਸ਼ ਹੋ ਗਈ ਹੈ। ਐਪ ਨੂੰ ਮੁੜ-ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਇਸ ਬਲੂਨ 'ਤੇ ਕਲਿੱਕ ਕਰੋ।</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> ਚੁਣੋ</translation>
 <translation id="524751727772074981">Chrome ਵਿੱਚ Gemini ਨਾਲ, ਕਿਤੇ ਵੀ, ਕਦੇ ਵੀ, ਕੁਝ ਵੀ ਪੁੱਛੋ</translation>
@@ -5306,6 +5307,7 @@
 <translation id="6738180164164974883">ਤੀਜੀ-ਧਿਰ ਦੀਆਂ ਕੂਕੀਜ਼ ਸੈੱਟ ਕਰਨ ਦੀ ਆਗਿਆ ਦਿਓ</translation>
 <translation id="6739153164244375709">Gemini ਹੋਸਟ ਰੈਂਡਰਰ</translation>
 <translation id="6739923123728562974">ਡੈਸਕਟਾਪ ਸ਼ਾਰਟਕੱਟ ਦਿਖਾਓ</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ਮਿੰਟ}one{# ਮਿੰਟ}other{# ਮਿੰਟ}}</translation>
 <translation id="6744397361782514824">ਖੱਬੇ ਦ੍ਰਿਸ਼ ਨਾਲ ਸਵੈਪ ਕਰੋ</translation>
 <translation id="6745569635660688171">ਖੇਤਰ ਚੁਣ ਕੇ ਸਕ੍ਰੀਨਸ਼ਾਟ ਲਓ</translation>
 <translation id="6746124502594467657">ਹੇਠਾਂ ਜਾਓ</translation>
@@ -5682,6 +5684,7 @@
 <translation id="7130680050151101667">ਇਸ ਕਾਰਡ ਨੂੰ ਨਾ ਦਿਖਾਓ</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, ਅਤੇ <ph name="WEBSITE_3" /> ਤੇ ਆਪਣਾ ਡਾਟਾ ਪੜ੍ਹੋ</translation>
 <translation id="713122686776214250">ਸ&amp;ਫ਼ਾ ਜੋੜੋ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ਵਿੰਡੋ · 1 ਟੈਬ}one{ਵਿੰਡੋ · # ਟੈਬ}other{ਵਿੰਡੋ · # ਟੈਬਾਂ}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ਸਾਈਟਾਂ 'ਤੇ ਨੈਵੀਗੇਟ ਕਰਨ, ਫ਼ਾਰਮ ਭਰਨ ਜਾਂ ਤੁਹਾਡੇ ਵੱਲੋਂ ਇਸਨੂੰ ਦਿੱਤੇ ਗਏ ਹੋਰ ਕਾਰਜ ਕਰਨ ਵਿੱਚ ਤੁਹਾਡੀ ਮਦਦ ਕਰ ਸਕਦਾ ਹੈ।</translation>
 <translation id="7134227297966612037">ਇਸ ਪੰਨੇ ਬਾਰੇ ਪੁੱਛੋ</translation>
 <translation id="7134951043985383439">ਖਤਰਨਾਕ ਫ਼ਾਈਲ ਡਾਊਨਲੋਡ ਹੋ ਗਈ</translation>

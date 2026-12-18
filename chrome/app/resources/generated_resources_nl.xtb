@@ -344,6 +344,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1343920184519992513">Ga verder waar je gebleven was en open een specifieke set pagina's.</translation>
 <translation id="1344216785734288669">Apple Wachtwoorden</translation>
 <translation id="1346748346194534595">Rechts</translation>
+<translation id="1348450173527248695">Klik hier om Gemini in Chrome weer te gebruiken</translation>
 <translation id="1352834119074414157">Deze bundel is misschien beschadigd of geïnfecteerd. Sluit dit venster en download de bundel opnieuw.</translation>
 <translation id="1354045473509304750">Blijven toestaan dat <ph name="HOST" /> de camera gebruikt en beweegt</translation>
 <translation id="1354148503392558902">Wachtwoord wijzigen...</translation>
@@ -891,6 +892,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1949980990364952348">App-naam</translation>
 <translation id="1950875465199125152">Je kunt je tabbladen weer naar de zijkant verplaatsen door met de rechtermuisknop op de tabbladstrook te klikken en Tabbladen verticaal tonen te selecteren.</translation>
 <translation id="1951823516285577843">Alternatief zoeken</translation>
+<translation id="1953584308438464864">Geopende vensters</translation>
 <translation id="1953626242273481999">Foutopsporing op afstand toestaan?</translation>
 <translation id="1953796913175502363">Je werkprofiel instellen</translation>
 <translation id="1954597385941141174">Sites kunnen vragen of ze verbinding mogen maken met USB-apparaten</translation>
@@ -1539,6 +1541,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="2671451824761031126">Je bookmarks en instellingen zijn klaar</translation>
 <translation id="267276224968585180">Chrome laadt markeringen uit een opdrachtregelbestand. Dit kan gevolgen hebben voor de stabiliteit en beveiliging.</translation>
 <translation id="2673135533890720193">Je browsegeschiedenis lezen</translation>
+<translation id="2673647146397140906">Als je Gemini in Chrome weer wilt gebruiken, selecteer je de Gemini-knop bovenaan het venster of druk je op <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Effecten onderbreken</translation>
 <translation id="2675160405921703214">Maak kennis met Gemini in Chrome</translation>
 <translation id="2676084251379299915">Deze extensie is uitgezet op basis van bedrijfsbeleid omdat de extensie niet meer beschikbaar is in de Chrome Web Store.</translation>
@@ -2216,6 +2219,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="3389326266972418853">Meer informatie over geautomatiseerde wachtwoordwijziging</translation>
 <translation id="3390442085511866400">Video&amp;frame opslaan als...</translation>
 <translation id="3390530051434634135">Opmerking: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Open Gemini in Chrome op elk moment opnieuw met de Gemini-knop bovenaan het venster</translation>
 <translation id="3393554941209044235">Documentanalyse van Chrome</translation>
 <translation id="3394072120086516913">Pc is bedraad en cast-apparaat gebruikt wifi</translation>
 <translation id="3394850431319394743">Toestemming om ID's te gebruiken om beveiligde content af te spelen</translation>
@@ -5508,6 +5512,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="6970861306198150268">Zorg dat je je huidige wachtwoord voor deze site opslaat</translation>
 <translation id="6971184043765343932">Je geüploade afbeelding</translation>
 <translation id="6971570759801670426"><ph name="CREDENTIAL_TYPE" /> bewerken voor gebruikersnaam: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Kan een tabblad niet verplaatsen tussen vensters met verschillende profielen of modi.</translation>
 <translation id="697312151395002334">Toestemming om pop-ups te sturen en omleidingen te gebruiken</translation>
 <translation id="69739764870135975">Als Google ook je standaard zoekmachine is, krijg je betere, contextueel relevante suggesties te zien</translation>
 <translation id="6975703659587052829">belangrijke beveiligingsupdate</translation>
@@ -5524,6 +5529,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="698428203349952091">Site toevoegen aan lijst met niet-toegestane sites</translation>
 <translation id="6985235333261347343">Microsoft-sleutelherstelagent</translation>
 <translation id="698524779381350301">Automatisch toegang geven tot de volgende sites</translation>
+<translation id="6985734337846842170">Tabblad kan niet worden verplaatst.</translation>
 <translation id="6986887242592019603">Probeer de tabbladstrook samen te vouwen om meer ruimte te krijgen</translation>
 <translation id="6988403677482707277">Tabblad verplaatst naar begin van tabbladstrook</translation>
 <translation id="6988572888918530647">Google-account beheren</translation>
@@ -5813,6 +5819,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" />: rechten gevraagd, druk op F6 om te reageren</translation>
 <translation id="7290005709287747471">Deactiveren</translation>
 <translation id="7290139233643258082">Thema toepassen</translation>
+<translation id="7290439797519280788">Open Gemini op elk moment opnieuw in Chrome</translation>
 <translation id="7292067737327289208">Je <ph name="BEGIN_LINK" />browser wordt beheerd<ph name="END_LINK" /> door je organisatie en je <ph name="BEGIN_LINK" />profiel wordt beheerd<ph name="END_LINK" /> door <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Zoekgeschiedenis, Gemini-geschiedenis en wachtwoorden kunnen worden verwijderd in de beheerinstellingen</translation>
 <translation id="7296503797589217366">Map <ph name="FOLDER_TITLE" /> selecteren</translation>
@@ -6088,6 +6095,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7586498138629385861">Chrome blijft actief terwijl er Chrome-apps zijn geopend.</translation>
 <translation id="7587297195142686341">Gemini kan voor je inloggen</translation>
 <translation id="7589448773774086276">Nieuwe gesplitste weergave met huidig tabblad</translation>
+<translation id="7590653189062281777">Als je Gemini in Chrome weer wilt gebruiken, klik je hier of druk je op <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Geen widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (foutcode <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Openen vanuit de Mac-menubalk</translation>
@@ -6157,6 +6165,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7664442418269614729">Deze kaart gebruiken op je iPhone</translation>
 <translation id="7665445336029073980">Volledige downloadgeschiedenis</translation>
 <translation id="766635563210446220">Kan wachtwoorden niet importeren. Check of <ph name="FILENAME" /> de juiste indeling heeft. <ph name="BEGIN_LINK" />Meer informatie<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Als je Gemini in Chrome weer wilt gebruiken, selecteer je de Gemini-knop bovenaan het venster</translation>
 <translation id="7668423670802040666">In Google Wachtwoordmanager voor <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Onjuiste pincode. Je hebt nog één poging over.}other{Onjuiste pincode. Je hebt nog # pogingen over.}}</translation>
 <translation id="7671130400130574146">Titelbalk en kaders van systeem gebruiken</translation>

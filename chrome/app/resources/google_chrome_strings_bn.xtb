@@ -131,6 +131,7 @@
 <translation id="2139300032719313227">ChromeOS রিস্টার্ট করুন</translation>
 <translation id="2147218225094845757">সাইড প্যানেল লুকান</translation>
 <translation id="2151406531797534936">এখনই Chrome রিস্টার্ট করুন</translation>
+<translation id="2156074900444679177">Chrome (Canary)-এর সাহায্যে সার্চ করুন</translation>
 <translation id="2163089732491971196">আপনার Google অ্যাকাউন্টের Chrome ডেটা সেভ ও ব্যবহার করতে, আপনার পাসফ্রেজ লিখুন</translation>
 <translation id="2170098639895543546">পৃষ্ঠায় যা খুশি বেছে নিন</translation>
 <translation id="2174917724755363426">ইনস্টলেশন শেষ হয়নি। আপনি কি সত্যিই বাতিল করতে চান?</translation>
@@ -664,6 +665,7 @@
 <translation id="7419819959108735624">Google Lens-এর মাধ্যমে সার্চ করতে যেকোনও কিছু বেছে নিন</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{১টি USB ডিভাইস এক বা একাধিক Chrome এক্সটেনশনের মাধ্যমে অ্যাক্সেস করা হচ্ছিল}=1{১টি USB ডিভাইস এক বা একাধিক Chrome এক্সটেনশনের মাধ্যমে অ্যাক্সেস করা হচ্ছে}one{#টি USB ডিভাইস এক বা একাধিক Chrome এক্সটেনশনের মাধ্যমে অ্যাক্সেস করা হচ্ছে}other{#টি USB ডিভাইস এক বা একাধিক Chrome এক্সটেনশনের মাধ্যমে অ্যাক্সেস করা হচ্ছে}}</translation>
 <translation id="7426611252293106642">Google Chrome সঠিকভাবে কাজ নাও করতে পারে কারণ এটি এখন আর এই Linux ডিস্ট্রিবিউশনে আর সমর্থিত নয়</translation>
+<translation id="7428739545490884944">Chrome (Beta)-এর সাহায্যে সার্চ করুন</translation>
 <translation id="7437998757836447326">Chrome থেকে সাইন-আউট করুন</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome ১ মিনিট ধরে ব্যবহার না করলে, আপনার সংস্থা অটোমেটিক এটি বন্ধ করে দেয়।}one{Chrome # মিনিট ধরে ব্যবহার না করলে, আপনার সংস্থা অটোমেটিক এটি বন্ধ করে দেয়।}other{Chrome # মিনিট ধরে ব্যবহার না করলে, আপনার সংস্থা অটোমেটিক এটি বন্ধ করে দেয়।}}</translation>
 <translation id="7450541714075000668">টেক্সট কপি করা হয়েছে</translation>
@@ -789,6 +791,7 @@
 <translation id="8496177819998570653">Google Password Manager</translation>
 <translation id="8498858610309223613">Google Chrome-এর জন্য একটি বিশেষ নিরাপত্তা আপডেট এইমাত্র প্রয়োগ করা হয়েছে। এখনই রিস্টার্ট করুন এবং আপনার ট্যাব আমরা রিস্টোর করব।</translation>
 <translation id="8502181052659370">Google Lens ব্যবহার করে এই ট্যাবে সার্চ করুন</translation>
+<translation id="8510716236965023037">Chrome (Dev)-এর সাহায্যে সার্চ করুন</translation>
 <translation id="8520489851087523435">Google Search সাইড প্যানেল আবার খুলুন</translation>
 <translation id="8521348052903287641">mDNS ট্রাফিকের অনুমতি দিতে Google Chrome ডেভেলপারের জন্য ইনবাউন্ড নিয়ম।</translation>
 <translation id="852529348814672339">Chrome এই ভাষায় দেখতে চাই</translation>

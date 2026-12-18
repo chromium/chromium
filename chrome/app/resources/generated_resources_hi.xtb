@@ -3973,6 +3973,7 @@
 <translation id="5240247138804326767">स्प्लिट व्यू को व्यवस्थित करें</translation>
 <translation id="5241361816687301119">बुकमार्क को आइसोलेटेड विंडो में खोलें</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> से सिंक हो रहा है</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> पर इतिहास को सिंक करने की सुविधा बंद है</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> क्रैश हो गया है. ऐप्‍लिकेशन को रीस्टार्ट करने के लिए इस गुब्‍बारे पर क्‍लिक करें .</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> चुनें</translation>
 <translation id="524751727772074981">Chrome में Gemini से कहीं भी, कभी भी अपने सवाल पूछें</translation>
@@ -5302,6 +5303,7 @@
 <translation id="6738180164164974883">तीसरे पक्ष की कुकी को सेट करने की अनुमति दें</translation>
 <translation id="6739153164244375709">Gemini होस्ट रेंडरर</translation>
 <translation id="6739923123728562974">डेस्कटॉप शॉर्टकट दिखाएं</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 मिनट}one{# मिनट}other{# मिनट}}</translation>
 <translation id="6744397361782514824">लेफ़्ट व्यू के साथ स्वैप करें</translation>
 <translation id="6745569635660688171">स्क्रीन का कोई हिस्सा चुनकर स्क्रीनशॉट लें</translation>
 <translation id="6746124502594467657">नीचे ले जाएं</translation>
@@ -5679,6 +5681,7 @@
 <translation id="7130680050151101667">यह कार्ड न दिखाएं</translation>
 <translation id="7131040479572660648">अपना डेटा <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> और <ph name="WEBSITE_3" /> पर पढ़ें</translation>
 <translation id="713122686776214250">पृ&amp;ष्ठ जोड़ें...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{विंडो · 1 टैब}one{विंडो · # टैब}other{विंडो · # टैब}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise, साइटों पर नेविगेट करने, फ़ॉर्म भरने या आपके दिए गए अन्य काम पूरे करने में आपकी मदद कर सकता है.</translation>
 <translation id="7134227297966612037">इस पेज के बारे में जानकारी पूछें</translation>
 <translation id="7134951043985383439">खतरनाक फ़ाइल डाउनलोड की गई</translation>

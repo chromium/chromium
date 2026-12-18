@@ -6090,6 +6090,7 @@ https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</t
 <translation id="4858735034935305895">允許全螢幕模式</translation>
 <translation id="4860900625632464759">允許使用者在手機和 Chromebook 間同步簡訊</translation>
 <translation id="486146220825734683">不允許使用者記住 Kerberos 密碼</translation>
+<translation id="4861697675712914893">停用所有第三方代理程式</translation>
 <translation id="4861767323695239729">設定可在使用者工作階段中使用的輸入法</translation>
 <translation id="4866159293453405598">設定這項政策後，你可以使用網址模式清單，指定哪些網站不得使用剪貼簿網站權限。在符合網址模式的來源網站上，部分剪貼簿作業不受這項政策影響。舉例來說，使用者仍可使用鍵盤快速鍵貼上內容，因為這項操作不受剪貼簿網站權限管制。
 
@@ -6290,6 +6291,7 @@ https://developers.google.com/privacy-sandbox/cookies/storage-partitioning。</t
 
           如果未設定這項政策，系統就不會顯示其他資訊，而且會按照一般程序建立票證。</translation>
 <translation id="4960597185231686653">布林值標記，表示螢幕小鍵盤是否能提供語音輸入功能。</translation>
+<translation id="4961454048408793489">允許第三方代理程式</translation>
 <translation id="49677896192199414">啟用即時字幕功能。
 
 如果將這項政策設為啟用，將一律開啟即時字幕。
@@ -6883,6 +6885,7 @@ Attribution Reporting API 已淘汰，因此這項政策已在 <ph name="PRODUCT
 <translation id="5316856058059940708">停用大型游標</translation>
 <translation id="5318185076587284965">啟用遠端存取主機所使用的轉送伺服器</translation>
 <translation id="5319829127867277548">使用系統標題列和邊框</translation>
+<translation id="5320882370397556817">啟用第三方代理程式</translation>
 <translation id="5321624917465764266">如果將這項政策設為啟用或不設定，系統將可刪除 Chrome 中的瀏覽記錄和下載記錄，且使用者無法變更這項設定。
 
 如果將這項政策設為停用，系統就無法刪除瀏覽記錄和下載記錄。即使關閉這項政策，瀏覽及下載記錄也不一定會保留。使用者或許可以直接編輯或刪除歷史記錄資料庫檔案，而瀏覽器本身也可能隨時清除或封存部分或所有歷史記錄項目。</translation>
@@ -8083,6 +8086,11 @@ IP 位址空間覆寫有兩種形式：
 <translation id="6135398260575578389">已啟用強化模式中的安全瀏覽功能。這個模式可提供更完善的安全防護機制，但使用者必須提供更多瀏覽資訊給 Google。</translation>
 <translation id="6135552820180449830">Crosh (自 99 版起開始支援)</translation>
 <translation id="6138636318340561140">即時檢查網址的安全瀏覽狀態</translation>
+<translation id="6140952678529160825">控管是否允許第三方代理程式擴充功能在 <ph name="PRODUCT_NAME" /> 中執行。
+
+如果啟用或不設定這項政策，系統會允許第三方代理程式執行，但仍須遵守其他適用政策 (例如 <ph name="THIRD_PARTY_AGENT_SETTINGS_POLICY_NAME" />)。
+
+如果將這項政策設為停用，系統會停用所有第三方代理程式。</translation>
 <translation id="6141402445226505817">一律使用約略時區偵測功能</translation>
 <translation id="6141944295566709543">允許使用者在裝置鎖定時播放媒體</translation>
 <translation id="6142501278956229253">列印光柵化 PDF 的每英寸像素數</translation>

@@ -344,6 +344,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1343920184519992513">Fortsätt där du slutade och öppna en viss uppsättning sidor</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">Höger</translation>
+<translation id="1348450173527248695">Klicka här om du vill använda Gemini i Chrome igen</translation>
 <translation id="1352834119074414157">Det här paketet kan vara trasigt eller utsatt för intrång. Stäng det här fönstret och ladda ned det igen</translation>
 <translation id="1354045473509304750">Tillåt <ph name="HOST" /> att använda och röra din kamera även i fortsättningen</translation>
 <translation id="1354148503392558902">Lösenordet ändras …</translation>
@@ -901,6 +902,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1949980990364952348">Appens namn</translation>
 <translation id="1950875465199125152">Du kan flytta flikarna tillbaka till sidan genom att högerklicka på flikhuvudet och välja Visa flikar vertikalt</translation>
 <translation id="1951823516285577843">Hitta ett annat alternativ</translation>
+<translation id="1953584308438464864">Öppna fönster</translation>
 <translation id="1953626242273481999">Vill du tillåta fjärrfelsökning?</translation>
 <translation id="1953796913175502363">Konfigurera en jobbprofil</translation>
 <translation id="1954597385941141174">Webbplatser får begära tillstånd att ansluta till USB-enheter</translation>
@@ -1552,6 +1554,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2671451824761031126">Dina bokmärken och inställningar är klara</translation>
 <translation id="267276224968585180">Chrome läser in flaggor från en kommandoradsfil. Stabilitet och säkerhet kan påverkas.</translation>
 <translation id="2673135533890720193">Läsa webbhistoriken</translation>
+<translation id="2673647146397140906">Välj Gemini-knappen högst upp i fönstret eller tryck på <ph name="HOTKEY" /> om du vill använda Gemini i Chrome igen</translation>
 <translation id="2674756932811577764">Pausa effekter</translation>
 <translation id="2675160405921703214">Vi presenterar Gemini i Chrome</translation>
 <translation id="2676084251379299915">Det här tillägget har inaktiverats av en företagspolicy eftersom det inte längre är tillgängligt i Chrome Web Store.</translation>
@@ -2231,6 +2234,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3389326266972418853">Läs mer om automatisk lösenordsändring</translation>
 <translation id="3390442085511866400">Spara videobildrutan som …</translation>
 <translation id="3390530051434634135">Obs! <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Öppna Gemini i Chrome igen när som helst med Gemini-knappen högst upp i fönstret</translation>
 <translation id="3393554941209044235">Dokumentanalys i Chrome</translation>
 <translation id="3394072120086516913">Datorn har en fast anslutning och Cast-enheten är ansluten till wifi</translation>
 <translation id="3394850431319394743">Tillåts att använda identifierare för att spela upp skyddat innehåll</translation>
@@ -5531,6 +5535,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="6970861306198150268">Se till att spara ditt nuvarande lösenord för den här webbplatsen</translation>
 <translation id="6971184043765343932">Din uppladdade bild</translation>
 <translation id="6971570759801670426">Redigera <ph name="CREDENTIAL_TYPE" /> för användarnamnet <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Det går inte att flytta en flik mellan fönster med olika profiler eller lägen.</translation>
 <translation id="697312151395002334">Får öppna popup-fönster och använda omdirigering</translation>
 <translation id="69739764870135975">Om du även använder Google som standardsökmotor får du bättre förslag som är relevanta i sammanhanget</translation>
 <translation id="6975703659587052829">viktig säkerhetsuppdatering</translation>
@@ -5547,6 +5552,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="698428203349952091">Lägg till webbplatsen på listan över webbplatser som inte tillåts</translation>
 <translation id="6985235333261347343">Microsofts nyckelåterställningsagent</translation>
 <translation id="698524779381350301">Tillåt åtkomst automatiskt på följande webbplatser</translation>
+<translation id="6985734337846842170">Det går inte att flytta fliken.</translation>
 <translation id="6986887242592019603">Testa att komprimera flikhuvudet för att få mer utrymme</translation>
 <translation id="6988403677482707277">Fliken flyttades till början av flikhuvudet</translation>
 <translation id="6988572888918530647">Hantera Google-kontot</translation>
@@ -5837,6 +5843,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Behörighet har begärts, tryck på F6 för att svara</translation>
 <translation id="7290005709287747471">Inaktivera</translation>
 <translation id="7290139233643258082">Använd temat</translation>
+<translation id="7290439797519280788">Öppna Gemini i Chrome igen när som helst</translation>
 <translation id="7292067737327289208">Din <ph name="BEGIN_LINK" />webbläsare hanteras<ph name="END_LINK" /> av din organisation och din <ph name="BEGIN_LINK" />profil hanteras<ph name="END_LINK" /> av <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Sökhistorik, Gemini-historik och lösenord kan raderas i hanteringsinställningarna</translation>
 <translation id="7296503797589217366">Välj mappen <ph name="FOLDER_TITLE" /></translation>
@@ -6112,6 +6119,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7586498138629385861">Chrome fortsätter köras när Chrome-appar är öppna.</translation>
 <translation id="7587297195142686341">Gemini kan logga in åt dig</translation>
 <translation id="7589448773774086276">Ny delad vy med aktuell flik</translation>
+<translation id="7590653189062281777">Om du vill använda Gemini i Chrome igen klickar du här eller trycker på <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Inga widgetar</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (felkod <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Öppna från menyraden på Mac</translation>
@@ -6181,6 +6189,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7664442418269614729">Använd det här kortet på din iPhone</translation>
 <translation id="7665445336029073980">Fullständig nedladdningshistorik</translation>
 <translation id="766635563210446220">Det gick inte att importera lösenorden. Kontrollera att <ph name="FILENAME" /> är korrekt formaterat. <ph name="BEGIN_LINK" />Läs mer<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Välj Gemini-knappen högst upp i fönstret om du vill använda Gemini i Chrome igen</translation>
 <translation id="7668423670802040666">I Google Lösenordshantering för <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Fel pinkod. Du har ett försök kvar.}other{Fel pinkod. Du har # försök kvar.}}</translation>
 <translation id="7671130400130574146">Använd systemets inställningar för namnlist och ramar</translation>

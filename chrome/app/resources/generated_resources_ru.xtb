@@ -3961,6 +3961,7 @@
 <translation id="5240247138804326767">Упорядочить параллельный просмотр</translation>
 <translation id="5241361816687301119">Открыть в &amp;изолированном окне</translation>
 <translation id="5244474230056479698">Синхронизация с <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">На <ph name="DEVICE_NAME" /> отключена синхронизация истории</translation>
 <translation id="5246282308050205996">Произошел сбой приложения <ph name="APP_NAME" />. Нажмите на это сообщение, чтобы перезапустить его.</translation>
 <translation id="5247243947166567755">Выбрать: <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Спрашивайте Gemini в Chrome о чем угодно</translation>
@@ -5295,6 +5296,7 @@
 <translation id="6738180164164974883">Разрешить использование сторонних файлов cookie</translation>
 <translation id="6739153164244375709">Отрисовщик хоста Gemini</translation>
 <translation id="6739923123728562974">Показывать ярлык на рабочем столе</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мин.}one{# мин.}few{# мин.}many{# мин.}other{# мин.}}</translation>
 <translation id="6744397361782514824">Поменять местами с левым окном</translation>
 <translation id="6745569635660688171">Скриншот выбранной области</translation>
 <translation id="6746124502594467657">Переместить вниз</translation>
@@ -5672,6 +5674,7 @@
 <translation id="7130680050151101667">Не показывать эту карточку</translation>
 <translation id="7131040479572660648">Просмотр данных на сайтах <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> и <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Добавить &amp;страницу</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Окно · 1 вкладка}one{Окно · # вкладка}few{Окно · # вкладки}many{Окно · # вкладок}other{Окно · # вкладки}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise может помогать вам перемещаться по сайтам, заполнять формы и выполнять другие задачи.</translation>
 <translation id="7134227297966612037">Спросить об этой странице</translation>
 <translation id="7134951043985383439">Скачан опасный файл</translation>

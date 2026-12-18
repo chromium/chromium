@@ -3975,6 +3975,7 @@
 <translation id="5240247138804326767">স্প্লিট ভিউ থেকে বেরিয়ে আসুন</translation>
 <translation id="5241361816687301119">&amp;আইসোলেটেড উইন্ডোতে খুলুন</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> এ সিঙ্ক হচ্ছে</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />-এ ইতিহাস সিঙ্ক করার সুবিধা বন্ধ আছে</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ক্র্যাশ করেছে৷ অ্যাপ পুনঃসূচনা করতে এই বেলুনটি ক্লিক করুন৷</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> বেছে নিন</translation>
 <translation id="524751727772074981">Chrome-এ Gemini দিয়ে যেখানে আছেন সেখান থেকেই প্রশ্ন করুন</translation>
@@ -5306,6 +5307,7 @@
 <translation id="6738180164164974883">থার্ড-পার্টি কুকি সেট করার অনুমতি দিন</translation>
 <translation id="6739153164244375709">Gemini হোস্ট রেন্ডারকারী</translation>
 <translation id="6739923123728562974">ডেস্কটপ শর্টকাট দেখান</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{১ মিনিট}one{# মিনিট}other{# মিনিট}}</translation>
 <translation id="6744397361782514824">বাঁদিকের ভিউয়ের সাথে অদল বদল করুন</translation>
 <translation id="6745569635660688171">রিজিয়ন বেছে নেওয়ার স্ক্রিনশট</translation>
 <translation id="6746124502594467657">নিচে যান</translation>
@@ -5683,6 +5685,7 @@
 <translation id="7130680050151101667">এই কার্ড দেখতে চাই না</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, এবং <ph name="WEBSITE_3" />-এ আপনার ডেটা পড়ে</translation>
 <translation id="713122686776214250">&amp;পৃষ্ঠা জুড়ুন...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{উইন্ডো · ১টি ট্যাব}one{উইন্ডো · #টি ট্যাব}other{উইন্ডো · #টি ট্যাব}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise আপনাকে সাইট নেভিগেট করা, ফর্ম পূরণ করা অথবা আপনার দেওয়া অন্যান্য টাস্ক করার ব্যাপারে সাহায্য করতে পারে।</translation>
 <translation id="7134227297966612037">এই পৃষ্ঠা সম্পর্কে জিজ্ঞাসা করুন</translation>
 <translation id="7134951043985383439">ভয়ঙ্কর ফাইল ডাউনলোড করা হয়েছে</translation>

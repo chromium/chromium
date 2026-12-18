@@ -3975,6 +3975,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5240247138804326767">Isaayos ang Split View</translation>
 <translation id="5241361816687301119">Buksan sa &amp;Isolated Window</translation>
 <translation id="5244474230056479698">Sini-sync sa <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Naka-off ang pag-sync ng history sa <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Nag-crash ang <ph name="APP_NAME" />. Mag-click sa lobong ito upang i-restart ang app.</translation>
 <translation id="5247243947166567755">Piliin ang <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Magtanong, nasaan ka man, gamit ang Gemini sa Chrome</translation>
@@ -5305,6 +5306,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="6738180164164974883">Payagang magtakda ng third-party na cookies</translation>
 <translation id="6739153164244375709">Tagapag-render ng Host ng Gemini</translation>
 <translation id="6739923123728562974">Ipakita ang desktop shortcut</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}one{# min}other{# na min}}</translation>
 <translation id="6744397361782514824">I-swap sa Kaliwang View</translation>
 <translation id="6745569635660688171">Screenshot ng napiling rehiyon</translation>
 <translation id="6746124502594467657">Ibaba</translation>
@@ -5682,6 +5684,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="7130680050151101667">Huwag ipakita ang card na ito</translation>
 <translation id="7131040479572660648">Basahin ang iyong data sa <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> at <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Magdagdag ng Pahina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Window · 1 tab}one{Window · # tab}other{Window · # na tab}}</translation>
 <translation id="7133176876277573225">Matutulungan ka ng Gemini Enterprise na mag-navigate sa mga site, magsagot ng mga form, o gumawa ng iba pang gawaing ibibigay mo rito.</translation>
 <translation id="7134227297966612037">Magtanong Tungkol sa Page na Ito</translation>
 <translation id="7134951043985383439">Na-download ang mapanganib na file</translation>

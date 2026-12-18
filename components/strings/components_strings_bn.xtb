@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">পেপারের ধরন</translation>
 <translation id="1142965388643537393">ভ্রমণের তথ্য</translation>
 <translation id="1143142264369994168">সার্টিফিকেট স্বাক্ষরকারী</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> ফুল স্ক্রিনে রয়েছে – বেরিয়ে আসতে ও ডাউনলোড দেখতে, |<ph name="ACCELERATOR" />| প্রেস করে ধরে রাখুন</translation>
 <translation id="1149617035358809955">আপনার পরিচয় যাচাই করুন যাতে এটি আপনার পেমেন্ট সংক্রান্ত তথ্য পূরণ করতে পারে</translation>
 <translation id="1150979032973867961">এই সার্ভার প্রমাণ করতে পারেনি যে এটি <ph name="DOMAIN" />; এর নিরাপত্তা সার্টিফিকেটটি আপনার কম্পিউটার অপারেটিং সিস্টেমের কাছে বিশ্বস্ত নয়। কোনও ভুল কনফিগারেশনের কারণে অথবা কোনও আক্রমণকারী আপনার সংযোগ মাঝপথে আটকে দিচ্ছে বলে এমনটা হতে পারে।</translation>
 <translation id="1151858212483238980">Google Wallet-এ সেভ করা কার্ড আপনি অটোফিল করতে পারবেন</translation>
@@ -2161,6 +2162,7 @@
 <translation id="459089498662672729">অ্যাডমিনিস্ট্রেটর নীতির সাজেশন অনুযায়ী, <ph name="ORIGIN_NAME" /> থেকে টেক্সট এই লোকেশনে পেস্ট করা যাবে না</translation>
 <translation id="4592951414987517459">একটি আধুনিক সাইফার স্যুট ব্যবহার করে <ph name="DOMAIN" />-এ আপনার সংযোগ এনক্রিপ্ট করা হয়েছে।</translation>
 <translation id="4594403342090139922">&amp;মুছে ফেলাকে পূর্বাবস্থায় ফেরান</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> ফুল স্ক্রিনে রয়েছে – বেরিয়ে আসতে ও ডাউনলোড দেখতে, |<ph name="ACCELERATOR" />| প্রেস করুন</translation>
 <translation id="4598556348158889687">সঞ্চয়স্থান ব্যবস্থাপনা</translation>
 <translation id="4599572944836204718">আপনার কার্ড সেভ করা থাকলে, Google Pay-র মাধ্যমে আরও দ্রুত পেমেন্ট করুন। Google Wallet-এ কার্ডের বিবরণ এনক্রিপ্ট করা থাকে।</translation>
 <translation id="4603727370377253901">ফ্লাইট রিজার্ভেশন</translation>
@@ -2596,6 +2598,7 @@
 <translation id="5286195392366054103">এই নীতিতে <ph name="MAX_URL_PATTERNS_LIMIT" />টির বেশি URL প্যাটার্ন আছে। শুধু প্রথম <ph name="MAX_URL_PATTERNS_LIMIT" />টি URL প্যাটার্ন ব্যবহার করা হবে।</translation>
 <translation id="5288108484102287882">নীতির মূল্য যাচাইকরণ থেকে সতর্কতা পাওয়া গেছে</translation>
 <translation id="5289384342738547352">মাল্টিপল ডকুমেন্ট ম্যানেজ করা</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> ফুল স্ক্রিনে রয়েছে – ডাউনলোড শুরু হয়েছে। এটি দেখার জন্য, |<ph name="ACCELERATOR" />| প্রেস করুন।</translation>
 <translation id="5293160437421672778">পরিবারের সাথে যাওয়ার উপযুক্ত এমন রেস্তোরাঁ খোঁজো যেখানে রিজার্ভেশনের সুবিধা আছে। বাচ্চাদের জন্য মেনু ও ক্যাজুয়াল পরিবেশ থাকতে হবে</translation>
 <translation id="5298618990685278995">প্রথম ড্রাফ্ট</translation>
 <translation id="5299298092464848405">নীতি বিশ্লেষণ করার সময় ত্রুটি</translation>
@@ -3015,6 +3018,7 @@
 <translation id="6008122969617370890">N-to-1 অর্ডার</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google এনক্রিপশন আপনার তথ্য সুরক্ষিত রাখে</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> ফুল স্ক্রিনে রয়েছে – ডাউনলোড শুরু হয়েছে। সেটি দেখতে উপর থেকে টেনে আনুন এবং ফিরে যাওয়ার বোতাম টাচ করুন</translation>
 <translation id="6014801569448771146">আপনার পাসওয়ার্ড চেক করুন</translation>
 <translation id="6014851866995737824">বাদ দেওয়া হয়েছে কারণ, 'চালু আছে' বা 'বন্ধ আছে' তালিকা পাওয়া যায়নি।</translation>
 <translation id="6015796118275082299">বছর</translation>
@@ -3186,6 +3190,7 @@
 <translation id="6287497864845330943">উইন্ডো <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" />টি ট্যাব</translation>
 <translation id="628877850550444614">প্রোডাক্টে ছাড় খুঁজে পাওয়া গেছে</translation>
 <translation id="6289939620939689042">পৃষ্ঠার রঙ</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> ফুল স্ক্রিনে রয়েছে – ডাউনলোড শুরু হয়েছে। সেটি দেখতে, |<ph name="ACCELERATOR" />| বোতাম প্রেস করে ধরে রাখুন।</translation>
 <translation id="6292819926564202163">Chrome-এ আপনার সার্চ ইঞ্জিন</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@
 <translation id="8075588646978457437">সেল্ফ অ্যাডেসিভ পেপার</translation>
 <translation id="8075736640322370409">চটপট Google Sheet তৈরি করুন</translation>
 <translation id="8075898834294118863">'সাইট সেটিংস' বোতাম ম্যানেজ করুন</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> ফুল-স্ক্রিনে রয়েছে – বেরিয়ে আসতে এবং ডাউনলোড দেখতে উপর থেকে টেনে আনুন এবং ফিরে যাওয়ার বোতাম টাচ করুন</translation>
 <translation id="8076492880354921740">ট্যাবগুলি</translation>
 <translation id="8077465698530018904">বেছে নেওয়া অঞ্চল সরান</translation>
 <translation id="8077669823243888800">এনভেলপ চিনা #৮</translation>
@@ -4539,6 +4545,7 @@
 <translation id="854892890027593466">এনভেলপ C6/C5</translation>
 <translation id="8554010658308662631">আরও লোড করুন</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{অনুমতি রিসেট করুন}one{অনুমতি রিসেট করুন}other{অনুমতি রিসেট করুন}}</translation>
+<translation id="8556453936280060080">আপনি এখনই <ph name="SITE" />-এ যেতে পারবেন না কারণ এর সার্টিফিকেট দুর্বল কী ব্যবহার করে। নেটওয়ার্কের সমস্যা ও অ্যাটাক সাধারণত সাময়িক হয়, তাই এই পৃষ্ঠাটি পরে কাজ করতে পারে।</translation>
 <translation id="8557066899867184262">আপনার কার্ডের পিছনে CVC ছবিটি আছে।</translation>
 <translation id="8558347880669160417">এই সময় ক্যামেরা ও মাইক্রোফোনের অনুমতি দেওয়া হয়েছে</translation>
 <translation id="8559762987265718583"><ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> এ একটি ব্যক্তিগত সংযোগ স্থাপন করা যায়নি কারণ আপনার ডিভাইসের তারিখ এবং সময় (<ph name="DATE_AND_TIME" />) সঠিক নয়৷</translation>

@@ -132,6 +132,7 @@
 <translation id="2139300032719313227">Reiniciar Chrome OS</translation>
 <translation id="2147218225094845757">Ocultar panel lateral</translation>
 <translation id="2151406531797534936">Reinicia Chrome agora</translation>
+<translation id="2156074900444679177">Buscar con Chrome (Canary)</translation>
 <translation id="2163089732491971196">Para usar e gardar os datos de Chrome na túa Conta de Google, introduce a túa frase de acceso</translation>
 <translation id="2170098639895543546">Selecciona calquera cousa da páxina</translation>
 <translation id="2174917724755363426">A instalación non finalizou. Seguro que queres cancelala?</translation>
@@ -660,6 +661,7 @@ Google Chrome non pode recuperar a túa configuración.</translation>
 <translation id="7419819959108735624">Selecciona o que queiras buscar con Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Unha ou varias extensións de Chrome estaban accedendo a 1 dispositivo USB}=1{Unha ou varias extensións de Chrome estaban accedendo a 1 dispositivo USB}other{Unha ou varias extensións de Chrome estaban accedendo a # dispositivos USB}}</translation>
 <translation id="7426611252293106642">Pode que Google Chrome non funcione correctamente porque xa non é compatible con esta distribución de Linux</translation>
+<translation id="7428739545490884944">Facer buscas con Chrome (Beta)</translation>
 <translation id="7437998757836447326">Pechar sesión en Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{A túa organización pechará Chrome automaticamente cando leve 1 minuto sen usarse.}other{A túa organización pechará Chrome automaticamente cando leve # minutos sen usarse.}}</translation>
 <translation id="7450541714075000668">Copiouse o texto</translation>
@@ -786,6 +788,7 @@ Non poderás gardar máis ata que elimines uns cantos. Se pechas a sesión agora
 <translation id="8496177819998570653">Xestor de c&amp;ontrasinais de Google</translation>
 <translation id="8498858610309223613">Acábase de aplicar unha actualización especial de seguranza para Google Chrome. Reinicia agora o navegador para restaurar as pestanas.</translation>
 <translation id="8502181052659370">Buscar nesta pestana con Google Lens</translation>
+<translation id="8510716236965023037">Facer buscas con Chrome (Dev)</translation>
 <translation id="8520489851087523435">Volver abrir o panel lateral da Busca de Google</translation>
 <translation id="8521348052903287641">Regra de entrada para que Google Chrome Dev permita tráfico mDNS.</translation>
 <translation id="852529348814672339">Mostrar Chrome neste idioma</translation>

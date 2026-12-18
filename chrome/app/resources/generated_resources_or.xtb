@@ -3962,6 +3962,7 @@
 <translation id="5240247138804326767">ସ୍ପ୍ଲିଟ ଭ୍ୟୁକୁ ବ୍ୟବସ୍ଥିତ କରନ୍ତୁ</translation>
 <translation id="5241361816687301119">&amp;ଆଇସୋଲେଟେଡ ୱିଣ୍ଡୋରେ ଖୋଲନ୍ତୁ</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" />କୁ ସିଙ୍କ୍ କରାଯାଉଛି</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />ରେ ଇତିହାସ ସିଙ୍କ ବନ୍ଦ ଅଛି</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> କ୍ରାସ୍ ହୋଇଯାଇଛି। ଆପ୍‌କୁ ରିଷ୍ଟାର୍ଟ କରିବା ପାଇଁ ଏହି ବେଲୁନ୍‌ରେ କ୍ଲିକ୍ କରନ୍ତୁ।</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> ଚୟନ କରନ୍ତୁ</translation>
 <translation id="524751727772074981">Chromeରେ Gemini ମାଧ୍ୟମରେ ଆପଣ ଯେଉଁଠାରେ ଅଛନ୍ତି ସେଠାରେ ଯାହା ବି ଚାହିଁବେ ପଚାରନ୍ତୁ</translation>
@@ -5287,6 +5288,7 @@
 <translation id="6738180164164974883">ତୃତୀୟ-ପକ୍ଷ କୁକୀଗୁଡ଼ିକ ସେଟ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ</translation>
 <translation id="6739153164244375709">Gemini ହୋଷ୍ଟ ରେଣ୍ଡରର</translation>
 <translation id="6739923123728562974">ଡେସ୍କଟପ୍‌ ସର୍ଟକଟ୍ ଦେଖାନ୍ତୁ</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ମିନିଟ}other{# ମିନିଟ}}</translation>
 <translation id="6744397361782514824">ବାମପଟ ଭ୍ୟୁ ସହ ସ୍ୱାପ କରନ୍ତୁ</translation>
 <translation id="6745569635660688171">ଅଞ୍ଚଳ ଚୟନ ସ୍କ୍ରିନସଟ</translation>
 <translation id="6746124502594467657">ତଳକୁ ଚାଳନ କରନ୍ତୁ</translation>
@@ -5663,6 +5665,7 @@
 <translation id="7130680050151101667">ଏହି କାର୍ଡ ଦେଖାନ୍ତୁ ନାହିଁ</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />ଏବଂ <ph name="WEBSITE_3" />ରେ ଆପଣଙ୍କର ଡାଟା ପଢ଼ନ୍ତୁ</translation>
 <translation id="713122686776214250">&amp;ପୃଷ୍ଠା ଯୋଗ କରନ୍ତୁ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ୱିଣ୍ଡୋ · 1 ଟାବ}other{ୱିଣ୍ଡୋ · # ଟାବ}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ଆପଣଙ୍କୁ ସାଇଟଗୁଡ଼ିକୁ ନାଭିଗେଟ କରିବା, ଫର୍ମ ପୂରଣ କରିବା କିମ୍ବା ଆପଣ ଏହାକୁ ଦେଉଥିବା ଅନ୍ୟ ଟାସ୍କ କରିବାରେ ସହାୟତା କରିପାରିବ।</translation>
 <translation id="7134227297966612037">ଏହି ପୃଷ୍ଠା ବିଷୟରେ ପଚାରନ୍ତୁ</translation>
 <translation id="7134951043985383439">ବିପଦଜନକ ଫାଇଲ ଡାଉନଲୋଡ କରାଯାଇଛି</translation>

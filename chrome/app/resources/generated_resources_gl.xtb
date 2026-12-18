@@ -3937,6 +3937,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5240247138804326767">Organizar vista dividida</translation>
 <translation id="5241361816687301119">Abrir nunha &amp;ventá illada</translation>
 <translation id="5244474230056479698">Sincronizando en <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">A sincronización do historial está desactivada en <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Produciuse un erro en <ph name="APP_NAME" />. Fai clic neste globo para reiniciar a aplicación.</translation>
 <translation id="5247243947166567755">Seleccionar <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Fai preguntas desde onde esteas con Gemini en Chrome</translation>
@@ -5256,6 +5257,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6738180164164974883">Permitir definir cookies de terceiros</translation>
 <translation id="6739153164244375709">Renderizador de host de Gemini</translation>
 <translation id="6739923123728562974">Mostrar atallo do escritorio</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Cambiar pola vista esquerda</translation>
 <translation id="6745569635660688171">Captura de pantalla da rexión seleccionada</translation>
 <translation id="6746124502594467657">Mover cara abaixo</translation>
@@ -5630,6 +5632,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7130680050151101667">Non mostrar esta tarxeta</translation>
 <translation id="7131040479572660648">Lectura dos teus datos de <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> e <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Engadir pá&amp;xina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Ventá · 1 pestana}other{Ventá · # pestanas}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise pode axudarche a navegar por sitios, completar formularios ou realizar outras tarefas que lle encomendes.</translation>
 <translation id="7134227297966612037">Preguntar acerca desta páxina</translation>
 <translation id="7134951043985383439">Ficheiro perigoso descargado</translation>

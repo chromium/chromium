@@ -3974,6 +3974,7 @@
 <translation id="5240247138804326767">Упорядкувати розділений екран</translation>
 <translation id="5241361816687301119">Відкрити в &amp;ізольованому вікні</translation>
 <translation id="5244474230056479698">Синхронізація з обліковим записом <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Синхронізацію історії на пристрої "<ph name="DEVICE_NAME" />" вимкнено</translation>
 <translation id="5246282308050205996">Відбулося аварійне завершення роботи програми <ph name="APP_NAME" />. Натисніть цю спливаючу підказку, щоб перезапустити програму.</translation>
 <translation id="5247243947166567755">Вибрати закладку "<ph name="BOOKMARK_TITLE" />"</translation>
 <translation id="524751727772074981">Ставте запитання, де б ви не були, завдяки Gemini у Chrome</translation>
@@ -5304,6 +5305,7 @@
 <translation id="6738180164164974883">Дозволити налаштовувати сторонні файли cookie</translation>
 <translation id="6739153164244375709">Засіб візуалізації хоста Gemini</translation>
 <translation id="6739923123728562974">Показувати ярлик на робочому столі</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 хвилина}one{# хвилина}few{# хвилини}many{# хвилин}other{# хвилини}}</translation>
 <translation id="6744397361782514824">Перемістити на лівий екран</translation>
 <translation id="6745569635660688171">Знімок вибраної області</translation>
 <translation id="6746124502594467657">Вниз</translation>
@@ -5681,6 +5683,7 @@
 <translation id="7130680050151101667">Не показувати цю картку</translation>
 <translation id="7131040479572660648">Переглядати ваші дані на веб-сайтах <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> і <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Додати стор&amp;інку...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Вікно · 1 вкладка}one{Вікно · # вкладка}few{Вікно · # вкладки}many{Вікно · # вкладок}other{Вікно · # вкладки}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise може допомагати вам переходити між сайтами, заповнювати форми або виконувати інші завдання.</translation>
 <translation id="7134227297966612037">Запитати про цю сторінку</translation>
 <translation id="7134951043985383439">Завантажено небезпечний файл</translation>
