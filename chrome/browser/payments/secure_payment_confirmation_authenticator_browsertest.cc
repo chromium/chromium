@@ -601,6 +601,46 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationAuthenticatorGetTest,
                          Event2::kSelectedSecurePaymentConfirmation});
 }
 
+// SPC has no error sheet. Calling complete("fail") after a successful SPC
+// payment cancels the request: the transaction outcome is recorded as a cancel
+// exactly once, and the journey is logged as a user abort. The complete()
+// promise resolves rather than rejects, because Blink resolves a pending
+// complete() when the browser reports that the user cancelled.
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationAuthenticatorGetTest,
+                       CompleteFailAfterPaymentCancels) {
+  auto scoped_auth_env = ReplaceFidoDiscoveryFactory(/*should_succeed=*/true);
+  std::string credential_id;
+  ASSERT_NO_FATAL_FAILURE(credential_id = PrepareSuccessfulPayment());
+
+  base::HistogramTester histogram_tester;
+  // EvalJs waits for JavaScript promise to resolve. Note that complete()
+  // resolves for both a successful completion and a cancel, so this alone does
+  // not show that the request was cancelled.
+  EXPECT_EQ("complete() resolved",
+            content::EvalJs(GetActiveWebContents(),
+                            content::JsReplace("completeFailAfterPayment($1);",
+                                               credential_id)));
+
+  // The payment itself records kAccept when the SPC dialog is confirmed. The
+  // complete("fail") then records a single kCancel, and nothing else.
+  constexpr char kOutcomeHistogram[] =
+      "PaymentRequest.SecurePaymentConfirmation.Transaction.Outcome";
+  histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                     SecurePaymentRequestOutcome::kAccept, 1);
+  histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                     SecurePaymentRequestOutcome::kCancel, 1);
+  histogram_tester.ExpectTotalCount(kOutcomeHistogram, 2);
+
+  // The journey ends as a user abort rather than as a completion. The browser
+  // records this before it notifies the renderer, so it is already logged by
+  // the time complete() resolves.
+  ExpectEvent2Histogram({Event2::kInitiated, Event2::kShown,
+                         Event2::kUserAborted, Event2::kPayClicked,
+                         Event2::kHadInitialFormOfPayment,
+                         Event2::kRequestMethodSecurePaymentConfirmation,
+                         Event2::kSelectedSecurePaymentConfirmation});
+}
+
 }  // namespace
 }  // namespace payments
 
