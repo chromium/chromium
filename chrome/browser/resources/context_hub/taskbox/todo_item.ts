@@ -10,6 +10,7 @@ import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
 import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assertNotReachedCase} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
@@ -25,6 +26,10 @@ import {getHtml} from './todo_item.html.js';
 
 const ENTRY_LIKED = 'entry.1262687224';
 const ENTRY_DETAILS = 'entry.809272442';
+
+const COMPLETION_ANIMATION_TIMEOUT_MS = 300;
+
+type StatusMutationState = 'idle'|'updating'|'completing'|'completed';
 
 // Only web pages are openable, matching the browser-side filter in
 // `PageHandler::OpenUrlsInTabGroup()`.
@@ -105,9 +110,9 @@ export class TodoItemElement extends CrLitElement {
       disableRunTask: {type: Boolean},
       disable_feedback: {type: Boolean},
       isRunningTask_: {type: Boolean},
-      isUpdatingStatus_: {type: Boolean},
       isUpdatingFeedback_: {type: Boolean},
       isCheckCircleHovered_: {type: Boolean},
+      statusMutationState_: {type: String},
       referenceUrls_: {type: Array},
       openTabAction_: {type: Object},
       browserTaskAction_: {type: Object},
@@ -130,9 +135,9 @@ export class TodoItemElement extends CrLitElement {
   accessor disableRunTask: boolean = false;
   accessor disable_feedback: boolean = false;
   protected accessor isRunningTask_: boolean = false;
-  private accessor isUpdatingStatus_: boolean = false;
   private accessor isUpdatingFeedback_: boolean = false;
   private accessor isCheckCircleHovered_: boolean = false;
+  private accessor statusMutationState_: StatusMutationState = 'idle';
   private accessor referenceUrls_: string[] = [];
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
@@ -154,12 +159,18 @@ export class TodoItemElement extends CrLitElement {
   // Guards against stale feedback IPC settlement clearing locks or mutating
   // state after the item's task `id` changes or the element disconnects.
   private feedbackRequestEpoch_: number = 0;
+  private statusUpdateEpoch_: number = 0;
+  private pendingCompletion_: {
+    epoch: number,
+    flush: () => void,
+    cancel: () => void,
+  }|null = null;
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.feedbackRequestEpoch_++;
     this.isUpdatingFeedback_ = false;
-    this.isCheckCircleHovered_ = false;
+    this.resetInFlightStatusState_(/*flushPendingCompletion=*/ true);
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -179,12 +190,21 @@ export class TodoItemElement extends CrLitElement {
     if (idChanged) {
       this.feedbackRequestEpoch_++;
       this.isUpdatingFeedback_ = false;
-    }
-    if (idChanged ||
-        (modelChanged && previousModel?.status !== this.model.status) ||
-        changedProperties.has('disable_state_mgmt')) {
+      this.resetInFlightStatusState_(/*flushPendingCompletion=*/ true);
+    } else if (
+        modelChanged &&
+        (previousModel?.status !== this.model.status ||
+         (this.statusMutationState_ === 'completed' &&
+          this.model.status !== TaskStatus.kCompleted))) {
+      this.resetInFlightStatusState_(/*flushPendingCompletion=*/ false);
+    } else if (changedProperties.has('disable_state_mgmt')) {
       this.isCheckCircleHovered_ = false;
     }
+  }
+
+  protected isCompleting_(): boolean {
+    return this.statusMutationState_ === 'completing' ||
+        this.statusMutationState_ === 'completed';
   }
 
   protected isHistoryItem_(): boolean {
@@ -193,7 +213,7 @@ export class TodoItemElement extends CrLitElement {
   }
 
   protected isStateMgmtDisabled_(): boolean {
-    return this.disable_state_mgmt || this.isUpdatingStatus_;
+    return this.disable_state_mgmt || this.statusMutationState_ !== 'idle';
   }
 
   protected hasViewSource_(): boolean {
@@ -205,7 +225,7 @@ export class TodoItemElement extends CrLitElement {
   }
 
   protected getCheckCircleIcon_(): string {
-    if (this.model.status === TaskStatus.kCompleted ||
+    if (this.model.status === TaskStatus.kCompleted || this.isCompleting_() ||
         (this.isCheckCircleHovered_ && !this.isStateMgmtDisabled_())) {
       return 'cr:check-circle';
     }
@@ -381,42 +401,158 @@ export class TodoItemElement extends CrLitElement {
     this.$.menu.showAt(e.currentTarget as HTMLElement);
   }
 
+  private resetInFlightStatusState_(flushPendingCompletion: boolean) {
+    if (flushPendingCompletion) {
+      this.pendingCompletion_?.flush();
+    } else {
+      this.pendingCompletion_?.cancel();
+    }
+    this.statusUpdateEpoch_++;
+    this.statusMutationState_ = 'idle';
+    this.isCheckCircleHovered_ = false;
+  }
+
+  private areAnimationsDisabled_(): boolean {
+    return getComputedStyle(this)
+               .getPropertyValue('--todo-item-animations-disabled')
+               .trim() === '1' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  private async waitForCompletionAnimation_(
+      taskId: string, epoch: number,
+      onFlushedRpc: (rpcPromise: Promise<boolean>) => void): Promise<boolean> {
+    if (!this.isConnected || this.areAnimationsDisabled_()) {
+      return true;
+    }
+    let flushed = false;
+    let settled = false;
+    let timerId: number|null = null;
+    let resolvePromise: ((shouldSendRpc: boolean) => void)|null = null;
+    const checkCircle =
+        this.shadowRoot.querySelector<CrIconButtonElement>('#check-circle');
+    if (!checkCircle) {
+      return true;
+    }
+
+    const cleanup = () => {
+      checkCircle.removeEventListener('animationend', onAnimationEnd);
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+      if (this.pendingCompletion_?.epoch === epoch) {
+        this.pendingCompletion_ = null;
+      }
+    };
+
+    const finish = (shouldSendRpc: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      resolvePromise?.(shouldSendRpc);
+    };
+
+    const onAnimationEnd = (e: AnimationEvent) => {
+      if (e.target === checkCircle && e.animationName === 'todo-check-pop') {
+        finish(true);
+      }
+    };
+
+    this.pendingCompletion_ = {
+      epoch,
+      flush: () => {
+        if (flushed) {
+          return;
+        }
+        flushed = true;
+        const rpcPromise =
+            this.sendStatusUpdateRpc_(taskId, TaskStatus.kCompleted);
+        onFlushedRpc(rpcPromise);
+        finish(false);
+      },
+      cancel: () => {
+        finish(false);
+      },
+    };
+
+    await this.updateComplete;
+    if (settled || !this.isConnected || epoch !== this.statusUpdateEpoch_) {
+      cleanup();
+      return false;
+    }
+
+    return new Promise<boolean>(resolve => {
+      resolvePromise = resolve;
+      checkCircle.addEventListener('animationend', onAnimationEnd);
+      timerId = window.setTimeout(() => {
+        timerId = null;
+        finish(true);
+      }, COMPLETION_ANIMATION_TIMEOUT_MS);
+    });
+  }
+
+  private async sendStatusUpdateRpc_(taskId: string, status: TaskStatus):
+      Promise<boolean> {
+    try {
+      const {success} = await launchpadBrowserProxyFactory.getInstance()
+                            .handler.updateTaskStatus(taskId, status);
+      if (!success) {
+        console.error('Failed to update task status.');
+      }
+      return success;
+    } catch (err) {
+      console.error('Failed to update task status:', err);
+      return false;
+    }
+  }
+
   private async updateTaskStatus_(status: TaskStatus) {
-    if (!this.launchpadEnabled_ || !this.model.id || this.disable_state_mgmt ||
-        this.isUpdatingStatus_) {
+    if (!this.launchpadEnabled_ || !this.model.id ||
+        this.isStateMgmtDisabled_()) {
       return;
     }
+    const epoch = ++this.statusUpdateEpoch_;
     const taskId = this.model.id;
     const previousStatus = this.model.status;
-    this.isUpdatingStatus_ = true;
+    this.statusMutationState_ =
+        status === TaskStatus.kCompleted ? 'completing' : 'updating';
     this.isCheckCircleHovered_ = false;
-    const statusPromise =
-        launchpadBrowserProxyFactory.getInstance()
-            .handler.updateTaskStatus(taskId, status)
-            .then(({success}) => {
-              if (!success) {
-                console.error('Failed to update task status.');
-              }
-              return success;
+
+    let flushedRpcPromise: Promise<boolean>|null = null;
+    const runStatusUpdate = async(): Promise<boolean> => {
+      if (status === TaskStatus.kCompleted) {
+        const shouldSendRpc = await this.waitForCompletionAnimation_(
+            taskId, epoch, rpcPromise => {
+              flushedRpcPromise = rpcPromise;
             });
+        if (!shouldSendRpc) {
+          return flushedRpcPromise ? await flushedRpcPromise : false;
+        }
+      }
+      const success = await this.sendStatusUpdateRpc_(taskId, status);
+      if (epoch === this.statusUpdateEpoch_) {
+        this.statusMutationState_ =
+            success && status === TaskStatus.kCompleted ? 'completed' : 'idle';
+      }
+      return success;
+    };
+
+    const statusPromise = runStatusUpdate();
     this.fire('task-status-updating', {
       taskId,
       previousStatus,
       newStatus: status,
       promise: statusPromise,
     });
-    try {
-      await statusPromise;
-    } catch (err) {
-      console.error('Failed to update task status:', err);
-    } finally {
-      this.isUpdatingStatus_ = false;
-    }
+    await statusPromise;
   }
 
   protected async onOpenTabClick_(e: Event) {
     e.stopPropagation();
-    if (!this.openTabAction_) {
+    if (!this.openTabAction_ || this.isCompleting_()) {
       return;
     }
     switch (this.openTabAction_.kind) {
@@ -434,7 +570,7 @@ export class TodoItemElement extends CrLitElement {
   protected async onRunTaskButtonClick_(e: Event) {
     e.stopPropagation();
     if (!this.canActOnWeb_ || !this.browserTaskAction_ || this.disableRunTask ||
-        this.isRunningTask_) {
+        this.isRunningTask_ || this.isCompleting_()) {
       return;
     }
     const {prompt, url} = this.browserTaskAction_;

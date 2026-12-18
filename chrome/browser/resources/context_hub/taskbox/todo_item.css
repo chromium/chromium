@@ -55,9 +55,52 @@
   opacity: 1;
 }
 
-#check-circle.completed {
+#check-circle.completed,
+.todo-content.completing #check-circle,
+.todo-content.completing #check-circle:hover {
   --cr-icon-button-fill-color: var(--cr-link-color);
   opacity: 1;
+}
+
+@container not style(--todo-item-animations-disabled: 1) {
+  .todo-content.completing #check-circle {
+    animation: todo-check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .todo-content.completing .todo-info h3 {
+    transition: opacity 200ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-content.completing #check-circle {
+    animation: none;
+  }
+
+  .todo-content.completing .todo-info h3 {
+    transition: none;
+  }
+}
+
+@keyframes todo-check-pop {
+  0% {
+    transform: scale(0.75);
+  }
+
+  55% {
+    transform: scale(1.15);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (forced-colors: active) {
+  .todo-content.completing #check-circle,
+  .todo-content.completing #check-circle:hover {
+    --cr-icon-button-fill-color: Highlight;
+  }
 }
 
 .todo-info {
@@ -86,13 +129,15 @@
   margin: 0;
 }
 
-.todo-info h3.completed-title {
+.todo-info h3.completed-title,
+.todo-content.completing .todo-info h3 {
   opacity: 0.6;
   text-decoration: line-through;
 }
 
 @media (forced-colors: active) {
-  .todo-info h3.completed-title {
+  .todo-info h3.completed-title,
+  .todo-content.completing .todo-info h3 {
     opacity: 1;
   }
 }

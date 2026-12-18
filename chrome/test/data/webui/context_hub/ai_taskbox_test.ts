@@ -86,6 +86,7 @@ suite('AiTaskboxLaunchpad', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.style.setProperty('--todo-item-animations-disabled', '1');
     loadTimeData.overrideValues({
       kLaunchpad: true,
       can_act_on_web: false,
@@ -101,6 +102,10 @@ suite('AiTaskboxLaunchpad', () => {
     handler.setResultFor('setTaskFeedback', Promise.resolve({success: true}));
     handler.setResultFor(
         'deleteTaskFeedback', Promise.resolve({success: true}));
+  });
+
+  teardown(() => {
+    document.body.style.removeProperty('--todo-item-animations-disabled');
   });
 
   async function createTaskbox() {
@@ -1809,6 +1814,11 @@ suite('AiTaskboxLaunchpad', () => {
         await microtasksFinished();
         assertFalse(toast.open);
 
+        // Simulate backend status update returning task-1 to active.
+        callbackRemote.onTasksChanged([{...task1}]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
         // Dismissing a task opens the undo toast with dismiss copy.
         handler.resetResolver('updateTaskStatus');
         handler.setResultFor(
@@ -1992,6 +2002,8 @@ suite('AiTaskboxLaunchpad', () => {
 
         // 3. Item unmounted by onTasksChanged before updateTaskStatus resolves
         // still opens the undo toast.
+        callbackRemote.onTasksChanged([{...task1}, task2]);
+        await callbackRemote.$.flushForTesting();
         toast.hide();
         await microtasksFinished();
         handler.resetResolver('updateTaskStatus');
@@ -2165,6 +2177,12 @@ suite('AiTaskboxLaunchpad', () => {
         assertFalse(toast.open);
 
         // 3. Removing the pending undo task via onTasksChanged hides toast.
+        callbackRemote.onTasksChanged([
+          {...task1},
+          {...task2, status: TaskStatus.kDismissed},
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
         handler.resetResolver('updateTaskStatus');
         handler.setResultFor(
             'updateTaskStatus', Promise.resolve({success: true}));
@@ -2377,5 +2395,49 @@ suite('AiTaskboxLaunchpad', () => {
         completeResolver.resolve({success: true});
         await microtasksFinished();
         assertFalse(toast.open);
+      });
+
+  test(
+      'undo toast waits for completion animationend before opening',
+      async () => {
+        document.body.style.removeProperty('--todo-item-animations-disabled');
+        try {
+          const task1 = createLaunchpadTask({
+            id: 'task-1',
+            title: 'Task 1',
+            status: TaskStatus.kActive,
+            score: 0.9,
+          });
+          handler.setResultFor('getTasks', Promise.resolve({
+            tasks: [task1],
+            metadata: createMetadata(),
+          }));
+          handler.setResultFor(
+              'updateTaskStatus', Promise.resolve({success: true}));
+          await createTaskbox();
+
+          const toast = $<CrToastElement>('#undoToast')!;
+          const checkCircle =
+              activeItems()[0]!.shadowRoot.querySelector<CrIconButtonElement>(
+                  '#check-circle')!;
+          checkCircle.click();
+          await microtasksFinished();
+          assertFalse(toast.open);
+          assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+          checkCircle.dispatchEvent(new AnimationEvent(
+              'animationend', {animationName: 'todo-check-pop'}));
+          assertDeepEquals(
+              ['task-1', TaskStatus.kCompleted],
+              await handler.whenCalled('updateTaskStatus'));
+          await microtasksFinished();
+          assertTrue(toast.open);
+          assertEquals(
+              '1 to-do marked as done',
+              $('.undo-toast-message')!.textContent.trim());
+        } finally {
+          document.body.style.setProperty(
+              '--todo-item-animations-disabled', '1');
+        }
       });
 });

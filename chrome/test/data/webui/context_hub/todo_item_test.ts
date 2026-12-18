@@ -75,11 +75,12 @@ suite('TodoItem', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.style.setProperty('--todo-item-animations-disabled', '1');
     loadTimeData.overrideValues({
       kLaunchpad: true,
       can_act_on_web: false,
-      kTaskLevelFeedbackFormUrl:
-          'https://docs.google.com/forms/d/e/test/viewform',
+      kBugReportUrl: '',
+      kTaskLevelFeedbackFormUrl: '',
     });
     launchpadHandler = TestMock.fromClass(LaunchpadPageHandlerRemote);
     const {instance: launchpadInstance} =
@@ -96,6 +97,10 @@ suite('TodoItem', () => {
         'deleteTaskFeedback', Promise.resolve({success: true}));
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
+  });
+
+  teardown(() => {
+    document.body.style.removeProperty('--todo-item-animations-disabled');
   });
 
   async function createItem(overrides: Partial<LaunchpadTask> = {}) {
@@ -685,7 +690,7 @@ suite('TodoItem', () => {
         assertTrue(checkCircle.disabled);
         assertFalse(moreButton.disabled);
         assertTrue(dismissButton.disabled);
-        assertFalse(openTabButton.disabled);
+        assertTrue(openTabButton.disabled);
 
         // Duplicate clicks while in flight should not issue another RPC.
         checkCircle.click();
@@ -699,6 +704,279 @@ suite('TodoItem', () => {
         assertFalse(checkCircle.disabled);
         assertFalse(moreButton.disabled);
         assertFalse(dismissButton.disabled);
+        assertFalse(openTabButton.disabled);
+      });
+
+  test(
+      'completion animation sets completing class, waits for animationend, ' +
+          'flushes on disconnect/reassignment, and rolls back on failure',
+      async () => {
+        for (const mode of ['false', 'reject'] as const) {
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          const resolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor('updateTaskStatus', resolver.promise);
+
+          await createItem({id: `task-anim-${mode}`});
+          const content = query('.todo-content')!;
+          const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+          assertFalse(content.classList.contains('completing'));
+          assertEquals(
+              'context-hub:radio-button-unchecked',
+              checkCircle.getAttribute('iron-icon'));
+
+          checkCircle.click();
+          await launchpadHandler.whenCalled('updateTaskStatus');
+          await microtasksFinished();
+          assertTrue(content.classList.contains('completing'));
+          assertEquals(
+              'cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+          if (mode === 'reject') {
+            resolver.reject(new Error('rpc error'));
+          } else {
+            resolver.resolve({success: false});
+          }
+          await microtasksFinished();
+          assertFalse(content.classList.contains('completing'));
+          assertEquals(
+              'context-hub:radio-button-unchecked',
+              checkCircle.getAttribute('iron-icon'));
+        }
+
+        // With animations enabled, updateTaskStatus waits for animationend.
+        document.body.style.removeProperty('--todo-item-animations-disabled');
+        try {
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: true});
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor(
+              'updateTaskStatus', Promise.resolve({success: true}));
+          await createItem({
+            id: 'task-anim-wait',
+            actions: [
+              createBrowserTaskAction(
+                  'https://example.com/run', 'Run prompt', 'Run'),
+              createHumanAction('https://example.com/open', 'Open'),
+            ],
+          });
+          const content = query('.todo-content')!;
+          const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+          const runTaskButton = query<CrButtonElement>('#runTaskButton')!;
+          const openTabButton = query<CrButtonElement>('#openTabButton')!;
+          assertFalse(runTaskButton.disabled);
+          assertFalse(openTabButton.disabled);
+
+          checkCircle.click();
+          await microtasksFinished();
+          assertTrue(content.classList.contains('completing'));
+          assertTrue(checkCircle.disabled);
+          assertTrue(runTaskButton.disabled);
+          assertTrue(openTabButton.disabled);
+          assertTrue(query<HTMLButtonElement>('#dismissButton')!.disabled);
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+          // Duplicate clicks while completing and unrelated animationend events
+          // are ignored.
+          checkCircle.click();
+          runTaskButton.click();
+          openTabButton.click();
+          assertEquals(0, launchpadHandler.getCallCount('runTask'));
+          assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+          checkCircle.dispatchEvent(
+              new AnimationEvent('animationend', {animationName: 'other'}));
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+          checkCircle.dispatchEvent(new AnimationEvent(
+              'animationend', {animationName: 'todo-check-pop'}));
+          assertDeepEquals(
+              ['task-anim-wait', TaskStatus.kCompleted],
+              await launchpadHandler.whenCalled('updateTaskStatus'));
+          await microtasksFinished();
+          assertTrue(content.classList.contains('completing'));
+          assertTrue(checkCircle.disabled);
+          assertTrue(runTaskButton.disabled);
+          assertTrue(openTabButton.disabled);
+
+          // Re-assigning model with kActive after completion resets
+          // 'completed' state.
+          updateModel({status: TaskStatus.kActive});
+          await microtasksFinished();
+          assertFalse(content.classList.contains('completing'));
+          assertFalse(checkCircle.disabled);
+          assertFalse(runTaskButton.disabled);
+          assertFalse(openTabButton.disabled);
+
+          // Changing model.status mid-animation cancels without flushing
+          // updateTaskStatus and resets completing state.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor(
+              'updateTaskStatus', Promise.resolve({success: true}));
+          await createItem({id: 'task-anim-status-change'});
+          let canceledPromise: Promise<boolean>|null = null;
+          item.addEventListener('task-status-updating', (e: Event) => {
+            canceledPromise =
+                (e as CustomEvent<{promise: Promise<boolean>}>).detail.promise;
+          });
+          query<CrIconButtonElement>('#check-circle')!.click();
+          await microtasksFinished();
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+          updateModel({status: TaskStatus.kDismissed});
+          await microtasksFinished();
+          assertFalse(await canceledPromise!);
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+          assertFalse(query('.todo-content')!.classList.contains('completing'));
+
+          // Timeout fallback triggers updateTaskStatus when animationend does
+          // not fire.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor(
+              'updateTaskStatus', Promise.resolve({success: true}));
+          await createItem({id: 'task-anim-timeout'});
+          const timeoutCheckCircle =
+              query<CrIconButtonElement>('#check-circle')!;
+          timeoutCheckCircle.style.animation = 'none';
+          timeoutCheckCircle.click();
+          await microtasksFinished();
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+          assertDeepEquals(
+              ['task-anim-timeout', TaskStatus.kCompleted],
+              await launchpadHandler.whenCalled('updateTaskStatus'));
+
+          // prefers-reduced-motion: reduce bypasses the animation wait.
+          const origMatchMedia = window.matchMedia;
+          window.matchMedia =
+              ((queryStr: string) => {
+                return {
+                  matches: queryStr === '(prefers-reduced-motion: reduce)',
+                  media: queryStr,
+                  onchange: null,
+                  addListener: () => {},
+                  removeListener: () => {},
+                  addEventListener: () => {},
+                  removeEventListener: () => {},
+                  dispatchEvent: () => false,
+                };
+              }) as typeof window.matchMedia;
+          try {
+            document.body.innerHTML = window.trustedTypes!.emptyHTML;
+            launchpadHandler.resetResolver('updateTaskStatus');
+            launchpadHandler.setResultFor(
+                'updateTaskStatus', Promise.resolve({success: true}));
+            await createItem({id: 'task-anim-reduced'});
+            query<CrIconButtonElement>('#check-circle')!.click();
+            await microtasksFinished();
+            assertEquals(1, launchpadHandler.getCallCount('updateTaskStatus'));
+            assertDeepEquals(
+                ['task-anim-reduced', TaskStatus.kCompleted],
+                await launchpadHandler.whenCalled('updateTaskStatus'));
+          } finally {
+            window.matchMedia = origMatchMedia;
+          }
+
+          // Disconnecting mid-animation flushes updateTaskStatus immediately,
+          // and a rejected flushed RPC resolves task-status-updating to false.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor(
+              'updateTaskStatus', Promise.reject(new Error('flush error')));
+          await createItem({id: 'task-anim-disconnect'});
+          let disconnectPromise: Promise<boolean>|null = null;
+          item.addEventListener('task-status-updating', (e: Event) => {
+            disconnectPromise =
+                (e as CustomEvent<{promise: Promise<boolean>}>).detail.promise;
+          });
+          query<CrIconButtonElement>('#check-circle')!.click();
+          await microtasksFinished();
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+          item.remove();
+          assertDeepEquals(
+              ['task-anim-disconnect', TaskStatus.kCompleted],
+              await launchpadHandler.whenCalled('updateTaskStatus'));
+          assertFalse(await disconnectPromise!);
+
+          // Reassigning model.id mid-animation flushes updateTaskStatus,
+          // forwards {success: false} via task-status-updating, and resets
+          // completing state for the new task.
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          launchpadHandler.resetResolver('updateTaskStatus');
+          launchpadHandler.setResultFor(
+              'updateTaskStatus', Promise.resolve({success: false}));
+          await createItem({id: 'task-anim-reassign'});
+          let reassignPromise: Promise<boolean>|null = null;
+          item.addEventListener('task-status-updating', (e: Event) => {
+            reassignPromise =
+                (e as CustomEvent<{promise: Promise<boolean>}>).detail.promise;
+          });
+          query<CrIconButtonElement>('#check-circle')!.click();
+          await microtasksFinished();
+          assertEquals(0, launchpadHandler.getCallCount('updateTaskStatus'));
+
+          updateModel({id: 'task-anim-next'});
+          await microtasksFinished();
+          assertDeepEquals(
+              ['task-anim-reassign', TaskStatus.kCompleted],
+              await launchpadHandler.whenCalled('updateTaskStatus'));
+          assertFalse(await reassignPromise!);
+          assertFalse(query('.todo-content')!.classList.contains('completing'));
+          assertEquals(
+              'context-hub:radio-button-unchecked',
+              query<CrIconButtonElement>('#check-circle')!.getAttribute(
+                  'iron-icon'));
+        } finally {
+          document.body.style.setProperty(
+              '--todo-item-animations-disabled', '1');
+        }
+      });
+
+  test(
+      'completion animation flushes when disconnected before updateComplete',
+      async () => {
+        document.body.style.removeProperty('--todo-item-animations-disabled');
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        await createItem({id: 'task-anim-pre-update-disconnect'});
+        let flushPromise: Promise<boolean>|null = null;
+        item.addEventListener('task-status-updating', (e: Event) => {
+          flushPromise =
+              (e as CustomEvent<{promise: Promise<boolean>}>).detail.promise;
+        });
+
+        query<CrIconButtonElement>('#check-circle')!.click();
+        item.remove();
+        assertDeepEquals(
+            ['task-anim-pre-update-disconnect', TaskStatus.kCompleted],
+            await launchpadHandler.whenCalled('updateTaskStatus'));
+        assertTrue(await flushPromise!);
+      });
+
+  test(
+      'completion animation rolls back when RPC fails after animationend',
+      async () => {
+        document.body.style.removeProperty('--todo-item-animations-disabled');
+        const resolver = new PromiseResolver<{success: boolean}>();
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor('updateTaskStatus', resolver.promise);
+        await createItem({id: 'task-anim-post-end-fail'});
+        const content = query('.todo-content')!;
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+
+        checkCircle.click();
+        await microtasksFinished();
+        assertTrue(content.classList.contains('completing'));
+        checkCircle.dispatchEvent(new AnimationEvent(
+            'animationend', {animationName: 'todo-check-pop'}));
+        await launchpadHandler.whenCalled('updateTaskStatus');
+
+        resolver.resolve({success: false});
+        await microtasksFinished();
+        assertFalse(content.classList.contains('completing'));
+        assertFalse(checkCircle.disabled);
       });
 
   test(
@@ -1226,6 +1504,10 @@ suite('TodoItem', () => {
                       }) as typeof window.open;
 
         try {
+          loadTimeData.overrideValues({
+            kTaskLevelFeedbackFormUrl:
+                'https://docs.google.com/forms/d/e/test/viewform',
+          });
           const setResolver = new PromiseResolver<{success: boolean}>();
           launchpadHandler.setResultFor('setTaskFeedback', setResolver.promise);
           const deleteResolver = new PromiseResolver<{success: boolean}>();
@@ -1300,6 +1582,10 @@ suite('TodoItem', () => {
                       }) as typeof window.open;
 
         try {
+          loadTimeData.overrideValues({
+            kTaskLevelFeedbackFormUrl:
+                'https://docs.google.com/forms/d/e/test/viewform',
+          });
           for (const mode of ['reject', 'false'] as const) {
             document.body.innerHTML = window.trustedTypes!.emptyHTML;
             const setResolver = new PromiseResolver<{success: boolean}>();
@@ -1377,6 +1663,10 @@ suite('TodoItem', () => {
                       }) as typeof window.open;
 
         try {
+          loadTimeData.overrideValues({
+            kTaskLevelFeedbackFormUrl:
+                'https://docs.google.com/forms/d/e/test/viewform',
+          });
           const setResolver = new PromiseResolver<{success: boolean}>();
           launchpadHandler.setResultFor('setTaskFeedback', setResolver.promise);
 
@@ -1411,6 +1701,10 @@ suite('TodoItem', () => {
                       }) as typeof window.open;
 
         try {
+          loadTimeData.overrideValues({
+            kTaskLevelFeedbackFormUrl:
+                'https://docs.google.com/forms/d/e/test/viewform',
+          });
           // Part 1: Reusing element for a new task ID while IPC is in flight.
           const firstResolver = new PromiseResolver<{success: boolean}>();
           launchpadHandler.setResultFor(
