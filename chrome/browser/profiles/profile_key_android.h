@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/android/jni_headers/ProfileKey_shared_jni.h"
 #include "chrome/browser/profiles/profile_key.h"
@@ -20,21 +19,19 @@ class ProfileKeyAndroid {
   explicit ProfileKeyAndroid(ProfileKey* key);
   ~ProfileKeyAndroid();
 
-  static ProfileKey* FromProfileKeyAndroid(
-      const base::android::JavaRef<jobject>& obj);
+  static ProfileKey* FromProfileKeyAndroid(jni_zero::JavaRef<jobject> obj);
 
   // Return the original profile key.
-  base::android::ScopedJavaLocalRef<jobject> GetOriginalKey(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetOriginalKey(JNIEnv* env);
 
   // Whether this profile is off the record.
   bool IsOffTheRecord(JNIEnv* env);
 
-
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
   raw_ptr<ProfileKey> key_;
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
 };
 
 namespace jni_zero {

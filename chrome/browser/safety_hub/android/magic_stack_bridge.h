@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/safety_hub/android/jni_headers/MagicStackEntry_shared_jni.h"
 #include "chrome/browser/ui/safety_hub/menu_notification_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace jni_zero {
 

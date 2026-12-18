@@ -4,10 +4,10 @@
 
 #include "chrome/browser/prefs/android/local_state_prefs_android.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/metrics/chrome_feature_list_creator.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/prefs/android/jni_headers/LocalStatePrefs_jni.h"
@@ -25,12 +25,12 @@ PrefService* GetLocalState() {
 namespace chrome_browser_prefs {
 
 void OnLocalStatePrefsLoaded() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_LocalStatePrefs_setNativePrefsLoaded(env);
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
-JNI_LocalStatePrefs_GetPrefService(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<jobject> JNI_LocalStatePrefs_GetPrefService(
+    JNIEnv* env) {
   return GetLocalState()->GetJavaObject();
 }
 

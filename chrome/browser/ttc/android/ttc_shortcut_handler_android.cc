@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -17,6 +15,7 @@
 #include "chrome/browser/ttc/core/prefs.h"
 #include "chrome/browser/ttc/core/shortcut.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/accelerator_manager_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/accelerators/accelerator_manager.h"
@@ -25,7 +24,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ttc/android/jni_headers/TtcShortcutHandler_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace ttc {
 
@@ -37,7 +36,7 @@ constexpr int kModifierMask =
 // Reports the shortcuts to the Java TtcShortcutHandler.
 class JavaDelegate : public TtcShortcutHandlerAndroid::Delegate {
  public:
-  explicit JavaDelegate(const base::android::JavaRef<jobject>& java_obj)
+  explicit JavaDelegate(jni_zero::JavaRef<jobject> java_obj)
       : java_obj_(java_obj) {}
 
   // TtcShortcutHandlerAndroid::Delegate:
@@ -55,7 +54,7 @@ class JavaDelegate : public TtcShortcutHandlerAndroid::Delegate {
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 // Registers the shortcuts with a window's ui::AcceleratorManagerAndroid.
@@ -219,11 +218,10 @@ void TtcShortcutHandlerAndroid::StopHolding() {
   delegate_->OnHoldToSpeakEnded();
 }
 
-static int64_t JNI_TtcShortcutHandler_Init(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_obj,
-    ui::WindowAndroid* window,
-    Profile* profile) {
+static int64_t JNI_TtcShortcutHandler_Init(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> java_obj,
+                                           ui::WindowAndroid* window,
+                                           Profile* profile) {
   // TTC settings follow the original profile, like the settings page.
   return reinterpret_cast<int64_t>(new TtcShortcutHandlerAndroid(
       std::make_unique<JavaDelegate>(java_obj),

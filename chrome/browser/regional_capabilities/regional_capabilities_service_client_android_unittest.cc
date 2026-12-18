@@ -6,13 +6,13 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
 #include "components/country_codes/country_codes.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/regional_capabilities/android/test_utils_jni_headers/RegionalCapabilitiesServiceTestUtil_jni.h"
@@ -29,32 +29,32 @@ constexpr CountryId kBelgiumCountryId(kBelgiumCountryCode);
 class TestSupportAndroid {
  public:
   TestSupportAndroid() {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> java_ref =
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> java_ref =
         Java_RegionalCapabilitiesServiceTestUtil_Constructor(env);
     java_test_util_ref_.Reset(env, java_ref);
   }
 
   ~TestSupportAndroid() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_RegionalCapabilitiesServiceTestUtil_destroy(env, java_test_util_ref_);
   }
 
   void ReturnDeviceCountry(const std::string& device_country) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_RegionalCapabilitiesServiceTestUtil_returnDeviceCountry(
         env, java_test_util_ref_, device_country);
   }
 
   void TriggerDeviceCountryFailure() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
 
     Java_RegionalCapabilitiesServiceTestUtil_triggerDeviceCountryFailure(
         env, java_test_util_ref_);
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
 };
 
 TEST(RegionalCapabilitiesServiceClientAndroidTest, FetchCountryId_Sync) {

@@ -9,15 +9,14 @@
 #include <memory>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/favicon/large_icon_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/supervised_user/android/favicon_fetcher.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -25,7 +24,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/supervised_user/website_parent_approval_jni_headers/WebsiteParentApproval_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 // Stores the callback passed in to an ongoing RequestLocalApproval call.
 // We can only have a single local approval in progress at a time on Android
@@ -42,7 +41,7 @@ GetOnCompletionCallback() {
 // static
 bool WebsiteParentApproval::IsLocalApprovalSupported() {
   return Java_WebsiteParentApproval_isLocalApprovalSupported(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 // static
@@ -65,7 +64,7 @@ void WebsiteParentApproval::RequestLocalApproval(
 
   *GetOnCompletionCallback() = std::move(callback);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebsiteParentApproval_requestLocalApproval(
       env, window_android->GetJavaObject(),
       url::GURLAndroid::FromNativeGURL(env, url), profile.GetJavaObject());
@@ -86,11 +85,11 @@ static void JNI_WebsiteParentApproval_OnCompletion(JNIEnv* env,
 // Returns it via the provided callback.
 static void JNI_WebsiteParentApproval_FetchFavicon(
     JNIEnv* env,
-    const JavaRef<jobject>& j_url,
+    JavaRef<jobject> j_url,
     int32_t min_source_size_in_pixel,
     int32_t desired_size_in_pixel,
     Profile* profile,
-    const base::android::JavaRef<jobject>& on_favicon_fetched_callback) {
+    JavaRef<jobject> on_favicon_fetched_callback) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
 
   FaviconFetcher* faviconFetcher = new FaviconFetcher(
@@ -98,7 +97,7 @@ static void JNI_WebsiteParentApproval_FetchFavicon(
 
   faviconFetcher->FetchFavicon(
       url, true, min_source_size_in_pixel, desired_size_in_pixel,
-      base::android::ScopedJavaGlobalRef<jobject>(on_favicon_fetched_callback));
+      jni_zero::ScopedJavaGlobalRef<jobject>(on_favicon_fetched_callback));
 }
 
 DEFINE_JNI(WebsiteParentApproval)

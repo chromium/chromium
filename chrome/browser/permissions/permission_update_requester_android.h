@@ -7,9 +7,9 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace content {
@@ -42,7 +42,7 @@ class PermissionUpdateRequester {
   void RequestPermissions();
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   std::vector<ContentSettingsType> content_settings_types_;
   base::OnceCallback<void(bool)> callback_;
 };

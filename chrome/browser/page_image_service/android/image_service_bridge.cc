@@ -17,18 +17,16 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/page_image_service/android/jni_headers/ImageServiceBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
 // Handles the response from page_image_service::ImageService when requesting
 // a salient image url.
-void HandleImageUrlResponse(
-    base::android::ScopedJavaGlobalRef<jobject> callback,
-    const GURL& image_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+void HandleImageUrlResponse(ScopedJavaGlobalRef<jobject> callback,
+                            const GURL& image_url) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
       callback, url::GURLAndroid::FromNativeGURL(env, image_url));
 }
@@ -60,7 +58,7 @@ void ImageServiceBridge::FetchImageUrlFor(JNIEnv* env,
                                           const bool is_account_data,
                                           const int32_t client_id,
                                           const GURL& page_url,
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<jobject> callback(j_callback);
   FetchImageUrlForImpl(
       is_account_data,

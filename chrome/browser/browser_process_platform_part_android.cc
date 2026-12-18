@@ -6,10 +6,11 @@
 
 #include "base/android/memory_pressure_listener_android.h"
 #include "chrome/browser/lifetime/application_lifetime_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 BrowserProcessPlatformPart::BrowserProcessPlatformPart() {
   base::android::MemoryPressureListenerAndroid::Initialize(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 BrowserProcessPlatformPart::~BrowserProcessPlatformPart() = default;

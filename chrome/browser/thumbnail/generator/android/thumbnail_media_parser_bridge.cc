@@ -42,7 +42,7 @@ void OnMediaParsed(ThumbnailMediaParser*,
 static void JNI_ThumbnailMediaParserBridge_Parse(
     const std::string& mime_type,
     const std::string& file_path,
-    const jni_zero::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jobject> jcallback) {
   // Deletes self
   ThumbnailMediaParser* parser =
       ThumbnailMediaParser::Create(mime_type, base::FilePath(file_path))

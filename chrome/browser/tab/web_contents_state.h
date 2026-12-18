@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/pickle.h"
 #include "content/public/common/referrer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -41,9 +41,9 @@ class WebContents;
 //   2: Chrome 26+
 class WebContentsStateByteBuffer {
  public:
-  WebContentsStateByteBuffer(base::android::ScopedJavaLocalRef<jobject>
-                                 web_contents_byte_buffer_result,
-                             int saved_state_version);
+  WebContentsStateByteBuffer(
+      jni_zero::ScopedJavaLocalRef<jobject> web_contents_byte_buffer_result,
+      int saved_state_version);
 
   WebContentsStateByteBuffer(const WebContentsStateByteBuffer&) = delete;
   WebContentsStateByteBuffer& operator=(const WebContentsStateByteBuffer&) =
@@ -67,7 +67,7 @@ class WebContentsStateByteBuffer {
   // callstack/use case.
  private:
   int state_version_;
-  base::android::ScopedJavaGlobalRef<jobject> java_buffer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_buffer_;
 };
 
 // Stores state for a WebContents, including its navigation history.
@@ -82,15 +82,15 @@ class WebContentsState {
   using DeletionPredicate = base::RepeatingCallback<bool(
       const sessions::SerializedNavigationEntry& entry)>;
 
-  static base::android::ScopedJavaLocalRef<jobject>
-  GetContentsStateAsByteBuffer(JNIEnv* env, content::WebContents* web_contents);
+  static jni_zero::ScopedJavaLocalRef<jobject> GetContentsStateAsByteBuffer(
+      JNIEnv* env,
+      content::WebContents* web_contents);
 
   // Serializes `navigations` and `current_entry` into a direct Java ByteBuffer
   // in the current WebContentsState format without instantiating a WebContents.
   // Returns nullptr if `navigations` is empty or `current_entry` is out of
   // bounds.
-  static base::android::ScopedJavaLocalRef<jobject>
-  CreateContentsStateAsByteBuffer(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateContentsStateAsByteBuffer(
       JNIEnv* env,
       bool is_off_the_record,
       base::span<const sessions::SerializedNavigationEntry> navigations,
@@ -104,7 +104,7 @@ class WebContentsState {
 
   // Returns a new buffer without the navigations matching |predicate|.
   // Returns null if no deletions happened.
-  static base::android::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<jobject>
   DeleteNavigationEntriesFromByteBuffer(JNIEnv* env,
                                         base::span<const uint8_t> buffer,
                                         int saved_state_version,
@@ -144,7 +144,7 @@ class WebContentsState {
 
   // Synthesizes a stub, single-navigation state for a tab that will be loaded
   // lazily.
-  static base::android::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<jobject>
   CreateSingleNavigationStateAsByteBuffer(
       JNIEnv* env,
       content::BrowserContext* browser_context,
@@ -164,7 +164,7 @@ class WebContentsState {
 
   // Appends a single-navigation state to a WebContentsState to be later loaded
   // lazily.
-  static base::android::ScopedJavaLocalRef<jobject> AppendPendingNavigation(
+  static jni_zero::ScopedJavaLocalRef<jobject> AppendPendingNavigation(
       JNIEnv* env,
       content::BrowserContext* browser_context,
       base::span<const uint8_t> buffer,

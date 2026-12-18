@@ -8,7 +8,6 @@
 #include <optional>
 #include <variant>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/ntp_customization/jni_headers/CrossDeviceThemeTracker_jni.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,7 +21,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom-shared.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace themes {
 

@@ -3,11 +3,11 @@
 // found in the LICENSE file.
 
 #include "chrome/browser/supervised_user/android/favicon_fetcher.h"
+
 #include <cstddef>
 #include <string>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/task/cancelable_task_tracker.h"
@@ -19,6 +19,7 @@
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
@@ -127,7 +128,7 @@ class MockFaviconFetcher : public ::FaviconFetcher {
 
   MOCK_METHOD(void,
               ExecuteFaviconCallback,
-              (const base::android::ScopedJavaGlobalRef<jobject>& callback,
+              (const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
                SkBitmap bitmap),
               (override));
 };
@@ -180,7 +181,7 @@ TEST_F(FaviconFetcherTest, SucessfullImageRequestSuccessfulImageFetch) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 base::android::ScopedJavaGlobalRef<jobject>());
+                                 jni_zero::ScopedJavaGlobalRef<jobject>());
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -217,7 +218,7 @@ TEST_F(FaviconFetcherTest, SucessfullImageRequestUnsuccessfulImageFetch) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 base::android::ScopedJavaGlobalRef<jobject>());
+                                 jni_zero::ScopedJavaGlobalRef<jobject>());
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -251,7 +252,7 @@ TEST_F(FaviconFetcherTest, SuccessfullImageFetchFromCache) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 base::android::ScopedJavaGlobalRef<jobject>());
+                                 jni_zero::ScopedJavaGlobalRef<jobject>());
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -287,7 +288,7 @@ TEST_F(FaviconFetcherTest, UnuccessfullImageRequest) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 base::android::ScopedJavaGlobalRef<jobject>());
+                                 jni_zero::ScopedJavaGlobalRef<jobject>());
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());

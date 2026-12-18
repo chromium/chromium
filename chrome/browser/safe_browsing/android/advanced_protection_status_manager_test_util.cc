@@ -6,14 +6,16 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/safe_browsing/android/test_support_jni/AdvancedProtectionStatusManagerTestUtil_jni.h"
 
 namespace safe_browsing {
 
 void SetAdvancedProtectionStateForTesting(
     bool is_advanced_protection_requested_by_os) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AdvancedProtectionStatusManagerTestUtil_setOsAdvancedProtectionStateForTesting(
       env, is_advanced_protection_requested_by_os);
 }

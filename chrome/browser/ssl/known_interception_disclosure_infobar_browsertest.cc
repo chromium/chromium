@@ -25,10 +25,10 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/ssl/known_interception_disclosure_message_delegate.h"
 #include "components/messages/android/message_wrapper.h"
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -50,7 +50,7 @@ size_t GetDisclosureCount(content::WebContents* contents) {
 void CloseDisclosure(content::WebContents* contents) {
   if (g_last_message_wrapper) {
     g_last_message_wrapper->HandleDismissCallback(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         static_cast<int>(messages::DismissReason::UNKNOWN));
     g_last_message_wrapper = nullptr;
   }

@@ -31,6 +31,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -53,7 +54,7 @@ void ShowLoudClapperDialogResultIcon(content::WebContents* web_contents,
   }
 
   permissions::PermissionDialogController::ShowLoudClapperDialogResultIcon(
-      base::android::AttachCurrentThread(), window->GetJavaObject(),
+      jni_zero::AttachCurrentThread(), window->GetJavaObject(),
       static_cast<int>(setting));
 }
 

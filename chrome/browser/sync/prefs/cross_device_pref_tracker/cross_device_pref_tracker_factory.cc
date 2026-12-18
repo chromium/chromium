@@ -18,7 +18,7 @@
 #include "components/sync_preferences/pref_service_syncable.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/sync/android/jni_headers/CrossDevicePrefTrackerFactory_jni.h"
@@ -96,14 +96,14 @@ bool CrossDevicePrefTrackerFactory::ServiceIsNULLWhileTesting() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_CrossDevicePrefTrackerFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M163);
 
   sync_preferences::CrossDevicePrefTracker* pref_tracker =
       CrossDevicePrefTrackerFactory::GetForProfile(profile);
   if (!pref_tracker) {
-    return base::android::ScopedJavaLocalRef<jobject>();
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
   return pref_tracker->GetJavaObject();
 }

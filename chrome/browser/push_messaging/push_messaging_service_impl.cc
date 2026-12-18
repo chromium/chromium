@@ -84,12 +84,12 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/android/shortcut_helper.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "components/permissions/android/android_permission_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/PushMessagingServiceBridge_jni.h"
@@ -717,7 +717,7 @@ void PushMessagingServiceImpl::DidHandleMessage(
 
 #if BUILDFLAG(IS_ANDROID)
   chrome::android::Java_PushMessagingServiceObserver_onMessageHandled(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 #endif
 
   push_messaging::AppIdentifier app_identifier =

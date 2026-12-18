@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -38,6 +37,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/icu/source/common/unicode/uloc.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -53,7 +53,7 @@ namespace {
 class TranslationObserver
     : public translate::ContentTranslateDriver::TranslationObserver {
  public:
-  TranslationObserver(JNIEnv* env, const JavaRef<jobject>& j_observer)
+  TranslationObserver(JNIEnv* env, JavaRef<jobject> j_observer)
       : env_(env), j_observer_(j_observer) {}
 
   void OnIsPageTranslatedChanged(content::WebContents* source) override {
@@ -304,7 +304,7 @@ static void JNI_TranslateBridge_ResetAcceptLanguages(
 static void JNI_TranslateBridge_GetChromeAcceptLanguages(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& list) {
+    JavaRef<jobject> list) {
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
 
@@ -439,7 +439,7 @@ static bool JNI_TranslateBridge_IsPageTranslated(
 static int64_t JNI_TranslateBridge_AddTranslationObserver(
     JNIEnv* env,
     content::WebContents* web_contents,
-    const JavaRef<jobject>& j_observer) {
+    JavaRef<jobject> j_observer) {
   auto* observer = new TranslationObserver(env, j_observer);
   GetTranslateClient(web_contents)
       ->translate_driver()

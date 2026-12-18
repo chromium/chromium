@@ -9,10 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -36,6 +34,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/event_forwarder.h"
 #include "ui/android/view_android.h"
 #include "ui/base/clipboard/clipboard_constants.h"
@@ -222,15 +221,15 @@ struct DragAndDropSimulator::PlatformState {
       return true;
     }
 
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
 
-    base::android::ScopedJavaLocalRef<jobjectArray> j_mime_types;
-    base::android::ScopedJavaLocalRef<jstring> j_text;
-    base::android::ScopedJavaLocalRef<jstring> j_html;
-    base::android::ScopedJavaLocalRef<jstring> j_url;
-    base::android::ScopedJavaLocalRef<jobjectArray> j_filenames;
-    base::android::ScopedJavaLocalRef<jstring> j_custom_data;
-    base::android::ScopedJavaLocalRef<jstring> j_effect_allowed;
+    jni_zero::ScopedJavaLocalRef<jobjectArray> j_mime_types;
+    jni_zero::ScopedJavaLocalRef<jstring> j_text;
+    jni_zero::ScopedJavaLocalRef<jstring> j_html;
+    jni_zero::ScopedJavaLocalRef<jstring> j_url;
+    jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames;
+    jni_zero::ScopedJavaLocalRef<jstring> j_custom_data;
+    jni_zero::ScopedJavaLocalRef<jstring> j_effect_allowed;
     bool has_files = false;
 
     if (active_drop_data_) {
@@ -271,14 +270,14 @@ struct DragAndDropSimulator::PlatformState {
       j_mime_types = base::android::ToJavaArrayOfStrings(env, mime_types);
     }
 
-    forwarder->OnDragEvent(
-        env, action, location_px.x(), location_px.y(), screen_px.x(),
-        screen_px.y(), j_mime_types, has_files, j_filenames, j_text, j_html,
-        j_url, j_custom_data, j_effect_allowed,
-        /*j_dragId=*/base::android::JavaRef<jstring>(),
-        /*j_imageBytes=*/base::android::JavaRef<jbyteArray>(),
-        /*j_imageExtension=*/base::android::JavaRef<jstring>(),
-        /*j_imageFilename=*/base::android::JavaRef<jstring>());
+    forwarder->OnDragEvent(env, action, location_px.x(), location_px.y(),
+                           screen_px.x(), screen_px.y(), j_mime_types,
+                           has_files, j_filenames, j_text, j_html, j_url,
+                           j_custom_data, j_effect_allowed,
+                           /*j_dragId=*/jni_zero::JavaRef<jstring>(),
+                           /*j_imageBytes=*/jni_zero::JavaRef<jbyteArray>(),
+                           /*j_imageExtension=*/jni_zero::JavaRef<jstring>(),
+                           /*j_imageFilename=*/jni_zero::JavaRef<jstring>());
     return true;
   }
 
@@ -435,8 +434,7 @@ class DragStartWaiterAndroid {
   ~DragStartWaiterAndroid();
 
   // Called by `DragStartWaiterBridge` with the `ClipData` built for the drag.
-  void OnDragStarted(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& clip_data) {
+  void OnDragStarted(JNIEnv* env, jni_zero::JavaRef<jobject> clip_data) {
     CHECK(suppress_ || !on_drag_started_callback_);
     drag_started_ = true;
     captured_data_ = std::make_unique<CapturedDragData>();
@@ -470,7 +468,7 @@ class DragStartWaiterAndroid {
  private:
   base::WeakPtr<content::WebContents> web_contents_;
   base::OnceClosure on_drag_started_callback_;
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
   base::RunLoop run_loop_{base::RunLoop::Type::kNestableTasksAllowed};
   std::unique_ptr<CapturedDragData> captured_data_;
   bool suppress_ = false;
@@ -493,8 +491,8 @@ DragStartWaiterAndroid::DragStartWaiterAndroid(
   web_contents_ = web_contents->GetWeakPtr();
   ui::ViewAndroid* view = web_contents->GetNativeView();
   CHECK(view);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> container_view =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> container_view =
       view->GetContainerView();
   CHECK(container_view) << "WebContents has no container view to drag from.";
   java_bridge_.Reset(Java_DragStartWaiterBridge_create(
@@ -505,7 +503,7 @@ DragStartWaiterAndroid::~DragStartWaiterAndroid() {
   // End a suppressed drag that the test did not release, so the source
   // renderer and `DropDataProvider` do not keep stale drag state.
   ReleaseDrag();
-  Java_DragStartWaiterBridge_destroy(base::android::AttachCurrentThread(),
+  Java_DragStartWaiterBridge_destroy(jni_zero::AttachCurrentThread(),
                                      java_bridge_);
 }
 
@@ -514,7 +512,7 @@ void DragStartWaiterAndroid::ReleaseDrag() {
     return;
   }
   released_ = true;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DragStartWaiterBridge_endSuppressedDrag(env, java_bridge_);
   if (!web_contents_) {
     return;
@@ -533,7 +531,7 @@ void DragStartWaiterAndroid::ReleaseDrag() {
 void DragStartWaiterAndroid::SuppressPassingStartDragFurther() {
   suppress_ = true;
   Java_DragStartWaiterBridge_setSuppressSystemDrag(
-      base::android::AttachCurrentThread(), java_bridge_, true);
+      jni_zero::AttachCurrentThread(), java_bridge_, true);
 }
 
 struct DragStartWaiter::PlatformState : public DragStartWaiterAndroid {

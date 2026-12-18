@@ -4,16 +4,15 @@
 
 #include "chrome/browser/reader_mode/reader_mode_service_factory_android.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
 #include "components/web_distiller/core/web_distiller_service_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/reader_mode/android/jni_headers/ReaderModeServiceFactory_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace reader_mode::android {
 

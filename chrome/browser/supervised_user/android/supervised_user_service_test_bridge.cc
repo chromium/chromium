@@ -5,9 +5,9 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/browser_process.h"
 #include "components/supervised_user/core/browser/android/android_parental_controls.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/supervised_user/test_support_jni_headers/SupervisedUserServiceTestBridge_jni.h"

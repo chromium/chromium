@@ -26,10 +26,12 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/paint_preview/android/jni_headers/PaintPreviewTabService_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -116,7 +118,7 @@ PaintPreviewTabService::PaintPreviewTabService(
             size_bytes / 1000);
       }));
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(Java_PaintPreviewTabService_Constructor(
       env, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(static_cast<PaintPreviewBaseService*>(this))));
@@ -126,7 +128,7 @@ PaintPreviewTabService::PaintPreviewTabService(
 PaintPreviewTabService::~PaintPreviewTabService() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PaintPreviewTabService_onNativeDestroyed(env, java_ref_);
   java_ref_.Reset();
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -229,21 +231,21 @@ void PaintPreviewTabService::AuditArtifacts(
 void PaintPreviewTabService::CaptureTabAndroid(
     JNIEnv* env,
     int32_t j_tab_id,
-    const base::android::JavaRef<jobject>& j_web_contents,
+    jni_zero::JavaRef<jobject> j_web_contents,
     bool j_accessibility_enabled,
     float j_page_scale_factor,
     int32_t j_x,
     int32_t j_y,
-    const base::android::JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_callback) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
-  CaptureTab(static_cast<int>(j_tab_id), web_contents, j_accessibility_enabled,
-             j_page_scale_factor, static_cast<int>(j_x), static_cast<int>(j_y),
-             base::BindOnce(
-                 &JavaBooleanCallbackAdapter,
-                 base::BindOnce(
-                     &base::android::RunBooleanCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_callback))));
+  CaptureTab(
+      static_cast<int>(j_tab_id), web_contents, j_accessibility_enabled,
+      j_page_scale_factor, static_cast<int>(j_x), static_cast<int>(j_y),
+      base::BindOnce(
+          &JavaBooleanCallbackAdapter,
+          base::BindOnce(&base::android::RunBooleanCallbackAndroid,
+                         jni_zero::ScopedJavaGlobalRef<jobject>(j_callback))));
 }
 
 void PaintPreviewTabService::TabClosedAndroid(JNIEnv* env, int32_t j_tab_id) {
@@ -257,7 +259,7 @@ bool PaintPreviewTabService::HasCaptureForTabAndroid(JNIEnv* env,
 
 void PaintPreviewTabService::AuditArtifactsAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jintArray>& j_tab_ids) {
+    jni_zero::JavaRef<jintArray> j_tab_ids) {
   std::vector<int> tab_ids;
   base::android::JavaIntArrayToIntVector(env, j_tab_ids, &tab_ids);
   AuditArtifacts(tab_ids);

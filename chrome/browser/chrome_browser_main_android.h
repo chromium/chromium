@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "base/android/application_status_listener.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "extensions/buildflags/buildflags.h"

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/tab_group_sync/android/tab_group_sync_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
@@ -12,6 +11,7 @@
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_utils.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/tab_group_sync/delegate_jni_headers/TabGroupSyncDelegate_jni.h"
@@ -20,16 +20,16 @@ namespace tab_groups {
 
 TabGroupSyncDelegateAndroid::TabGroupSyncDelegateAndroid(
     Profile* profile,
-    base::android::ScopedJavaLocalRef<jobject> j_delegate_deps) {
+    jni_zero::ScopedJavaLocalRef<jobject> j_delegate_deps) {
   CHECK(profile);
   CHECK(!profile->IsOffTheRecord());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
       env, Java_TabGroupSyncDelegate_create(env, profile, j_delegate_deps));
 }
 
 TabGroupSyncDelegateAndroid::~TabGroupSyncDelegateAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabGroupSyncDelegate_destroy(env, java_obj_);
 }
 
@@ -71,7 +71,7 @@ std::vector<LocalTabID> TabGroupSyncDelegateAndroid::GetLocalTabIdsForTabGroup(
 }
 
 std::set<LocalTabID> TabGroupSyncDelegateAndroid::GetSelectedTabs() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<int32_t> selected_tabs =
       Java_TabGroupSyncDelegate_getSelectedTabs(env, java_obj_);
   return std::set<LocalTabID>(selected_tabs.begin(), selected_tabs.end());
@@ -79,7 +79,7 @@ std::set<LocalTabID> TabGroupSyncDelegateAndroid::GetSelectedTabs() {
 
 std::u16string TabGroupSyncDelegateAndroid::GetTabTitle(
     const LocalTabID& local_tab_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_TabGroupSyncDelegate_getTabTitle(env, java_obj_,
                                                ToJavaTabId(local_tab_id));
 }

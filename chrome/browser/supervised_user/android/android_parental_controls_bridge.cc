@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/browser_process.h"
 #include "components/supervised_user/core/browser/device_parental_controls.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Include last. Requires declarations from includes above.
 #include "chrome/browser/supervised_user/android_parental_controls_bridge_jni_headers/AndroidParentalControlsBridge_jni.h"

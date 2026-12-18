@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
@@ -222,8 +221,8 @@ WebContentsStateByteBuffer::WebContentsStateByteBuffer(
     WebContentsStateByteBuffer&& other) noexcept = default;
 
 base::span<const uint8_t> WebContentsStateByteBuffer::GetBuffer() const {
-  return base::android::JavaByteBufferToSpan(
-      base::android::AttachCurrentThread(), java_buffer_);
+  return base::android::JavaByteBufferToSpan(jni_zero::AttachCurrentThread(),
+                                             java_buffer_);
 }
 
 // static
@@ -570,7 +569,7 @@ ScopedJavaLocalRef<jobject> WebContentsState::AppendPendingNavigation(
 static content::WebContents* JNI_WebContentsState_RestoreContentsFromByteBuffer(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& state,
+    JavaRef<jobject> state,
     int32_t saved_state_version,
     bool initially_hidden,
     bool no_renderer) {
@@ -590,7 +589,7 @@ JNI_WebContentsState_GetContentsStateAsByteBuffer(JNIEnv* env,
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsState_DeleteNavigationEntries(
     JNIEnv* env,
-    const JavaRef<jobject>& state,
+    JavaRef<jobject> state,
     int32_t saved_state_version,
     int64_t predicate_ptr) {
   base::span<const uint8_t> span =
@@ -620,7 +619,7 @@ JNI_WebContentsState_CreateSingleNavigationStateAsByteBuffer(
 static ScopedJavaLocalRef<jobject> JNI_WebContentsState_AppendPendingNavigation(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& state,
+    JavaRef<jobject> state,
     int32_t saved_state_version,
     bool clobber_current_entry,
     std::u16string&& title,
@@ -639,7 +638,7 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsState_AppendPendingNavigation(
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsState_GetMetadata(
     JNIEnv* env,
-    const JavaRef<jobject>& state,
+    JavaRef<jobject> state,
     int32_t saved_state_version) {
   base::span<const uint8_t> span =
       base::android::JavaByteBufferToSpan(env, state);

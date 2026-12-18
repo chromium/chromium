@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/android/token_android.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
@@ -32,6 +31,7 @@
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tabs {
 
@@ -183,7 +183,7 @@ class TabStateStorageService : public KeyedService,
 
   // Returns a Java object of the type TabStateStorageService. This is
   // implemented in tab_state_storage_service_android.cc
-  static base::android::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
       TabStateStorageService* tab_state_storage_service);
 
  private:

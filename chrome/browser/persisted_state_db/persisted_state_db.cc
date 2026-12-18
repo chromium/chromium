@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -16,15 +15,15 @@
 #include "components/commerce/core/proto/persisted_state_db_content.pb.h"
 #include "content/public/browser/android/browser_context_handle.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/tab/jni_headers/LevelDBPersistedDataStorage_jni.h"
 
 namespace {
 
-void OnUpdateCallback(
-    const base::android::JavaRef<jobject>& joncomplete_for_testing,
-    bool success) {
+void OnUpdateCallback(jni_zero::JavaRef<jobject> joncomplete_for_testing,
+                      bool success) {
   if (!success)
     LOG(WARNING) << "There was an error modifying PersistedStateDB";
   // Callback for save and delete is only used in tests for synchronization.
@@ -34,7 +33,7 @@ void OnUpdateCallback(
 }
 
 void OnLoadCallback(
-    const base::android::JavaRef<jobject>& jcallback,
+    jni_zero::JavaRef<jobject> jcallback,
     bool success,
     std::vector<SessionProtoDB<
         persisted_state_db::PersistedStateContentProto>::KeyAndValue> data) {
@@ -42,7 +41,7 @@ void OnLoadCallback(
     LOG(WARNING) << "There was an error loading from PersistedStateDB";
   base::android::RunObjectCallbackAndroid(
       jcallback, base::android::ToJavaByteArray(
-                     base::android::AttachCurrentThread(),
+                     jni_zero::AttachCurrentThread(),
                      data.empty() ? "" : data[0].second.content_data()));
 }
 }  // namespace
@@ -55,11 +54,10 @@ PersistedStateDB::PersistedStateDB(content::BrowserContext* browser_context)
 
 PersistedStateDB::~PersistedStateDB() = default;
 
-void PersistedStateDB::Save(
-    JNIEnv* env,
-    const std::string& key,
-    const jni_zero::JavaRef<jbyteArray>& byte_array,
-    const jni_zero::JavaRef<jobject>& oncomplete_for_testing) {
+void PersistedStateDB::Save(JNIEnv* env,
+                            const std::string& key,
+                            jni_zero::JavaRef<jbyteArray> byte_array,
+                            jni_zero::JavaRef<jobject> oncomplete_for_testing) {
   std::string data;
   base::android::JavaByteArrayToString(env, byte_array, &data);
   persisted_state_db::PersistedStateContentProto proto;
@@ -67,37 +65,34 @@ void PersistedStateDB::Save(
   proto.set_content_data(std::move(data));
   proto_db_->InsertContent(
       key, proto,
-      base::BindOnce(
-          &OnUpdateCallback,
-          base::android::ScopedJavaGlobalRef<jobject>(oncomplete_for_testing)));
+      base::BindOnce(&OnUpdateCallback, jni_zero::ScopedJavaGlobalRef<jobject>(
+                                            oncomplete_for_testing)));
 }
 
 void PersistedStateDB::Load(const std::string& key,
-                            const jni_zero::JavaRef<jobject>& callback) {
+                            jni_zero::JavaRef<jobject> callback) {
   proto_db_->LoadContentWithPrefix(
-      key,
-      base::BindOnce(&OnLoadCallback,
-                     base::android::ScopedJavaGlobalRef<jobject>(callback)));
+      key, base::BindOnce(&OnLoadCallback,
+                          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
 }
 
 void PersistedStateDB::Delete(
     const std::string& key,
-    const jni_zero::JavaRef<jobject>& oncomplete_for_testing) {
+    jni_zero::JavaRef<jobject> oncomplete_for_testing) {
   proto_db_->DeleteContentWithPrefix(
-      key, base::BindOnce(&OnUpdateCallback,
-                          base::android::ScopedJavaGlobalRef<jobject>(
-                              oncomplete_for_testing)));
+      key, base::BindOnce(
+               &OnUpdateCallback,
+               jni_zero::ScopedJavaGlobalRef<jobject>(oncomplete_for_testing)));
 }
 
 void PersistedStateDB::PerformMaintenance(
     const std::vector<std::string>& keys_to_keep,
     const std::string& key_substring_to_match,
-    const jni_zero::JavaRef<jobject>& oncomplete_for_testing) {
+    jni_zero::JavaRef<jobject> oncomplete_for_testing) {
   proto_db_->PerformMaintenance(
       keys_to_keep, key_substring_to_match,
-      base::BindOnce(
-          &OnUpdateCallback,
-          base::android::ScopedJavaGlobalRef<jobject>(oncomplete_for_testing)));
+      base::BindOnce(&OnUpdateCallback, jni_zero::ScopedJavaGlobalRef<jobject>(
+                                            oncomplete_for_testing)));
 }
 
 void PersistedStateDB::Destroy() {
@@ -107,7 +102,7 @@ void PersistedStateDB::Destroy() {
 
 static int64_t JNI_LevelDBPersistedDataStorage_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jprofile) {
+    jni_zero::JavaRef<jobject> jprofile) {
   return reinterpret_cast<intptr_t>(
       new PersistedStateDB(content::BrowserContextFromJavaHandle(jprofile)));
 }

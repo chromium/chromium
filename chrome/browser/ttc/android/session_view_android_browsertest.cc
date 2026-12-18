@@ -9,7 +9,6 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/test_utils.h"
@@ -19,6 +18,7 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
@@ -33,15 +33,14 @@ namespace {
 // Starts to keep track of the pointer marks that are shown. The marks in a view
 // cannot be listed otherwise.
 void TrackPointerMarks() {
-  Java_TtcPointerMark_trackRingsForTesting(
-      base::android::AttachCurrentThread());
+  Java_TtcPointerMark_trackRingsForTesting(jni_zero::AttachCurrentThread());
 }
 
 // Returns the centers of the pointer marks shown in the view that holds
 // `contents` since TrackPointerMarks(), in that view's pixels.
 std::vector<gfx::Point> GetPointerMarkCenters(content::WebContents& contents) {
   const std::vector<int32_t> xy = Java_TtcPointerMark_getRingCentersForTesting(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       contents.GetNativeView()->GetContainerView());
   std::vector<gfx::Point> centers;
   for (size_t i = 0; i + 1 < xy.size(); i += 2) {

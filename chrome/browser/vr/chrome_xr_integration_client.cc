@@ -151,10 +151,9 @@ content::XRProviderList ChromeXrIntegrationClient::GetAdditionalProviders() {
 #if BUILDFLAG(ENABLE_CARDBOARD)
   if (!IsOtherRuntimeForced(base::CommandLine::ForCurrentProcess(),
                             switches::kWebXrRuntimeCardboard)) {
-    base::android::ScopedJavaLocalRef<jobject>
-        j_vr_compositor_delegate_provider =
-            vr::Java_VrCompositorDelegateProviderImpl_Constructor(
-                base::android::AttachCurrentThread());
+    jni_zero::ScopedJavaLocalRef<jobject> j_vr_compositor_delegate_provider =
+        vr::Java_VrCompositorDelegateProviderImpl_Constructor(
+            jni_zero::AttachCurrentThread());
 
     providers.emplace_back(std::make_unique<webxr::CardboardDeviceProvider>(
         std::make_unique<webxr::VrCompositorDelegateProvider>(
@@ -164,10 +163,9 @@ content::XRProviderList ChromeXrIntegrationClient::GetAdditionalProviders() {
 #if BUILDFLAG(ENABLE_ARCORE)
   if (!IsOtherRuntimeForced(base::CommandLine::ForCurrentProcess(),
                             switches::kWebXrRuntimeArCore)) {
-    base::android::ScopedJavaLocalRef<jobject>
-        j_ar_compositor_delegate_provider =
-            vr::Java_ArCompositorDelegateProviderImpl_Constructor(
-                base::android::AttachCurrentThread());
+    jni_zero::ScopedJavaLocalRef<jobject> j_ar_compositor_delegate_provider =
+        vr::Java_ArCompositorDelegateProviderImpl_Constructor(
+            jni_zero::AttachCurrentThread());
 
     providers.push_back(std::make_unique<webxr::ArCoreDeviceProvider>(
         std::make_unique<webxr::ArCompositorDelegateProvider>(

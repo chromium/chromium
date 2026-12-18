@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/modules/dev_ui/provider/jni_headers/DevUiModuleProvider_jni.h"
@@ -40,12 +40,12 @@ void DevUiModuleProvider::SetTestInstance(DevUiModuleProvider* test_instance) {
 
 bool DevUiModuleProvider::ModuleInstalled() {
   return Java_DevUiModuleProvider_isModuleInstalled(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void DevUiModuleProvider::InstallModule(
     base::OnceCallback<void(bool)> on_complete) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // This should always return, since there is no InfoBar UI to retry (thus
   // avoiding crbug.com/41477766 and crbug.com/41477779).
   Java_DevUiModuleProvider_installModule(
@@ -53,8 +53,7 @@ void DevUiModuleProvider::InstallModule(
 }
 
 void DevUiModuleProvider::EnsureLoaded() {
-  Java_DevUiModuleProvider_ensureNativeLoaded(
-      base::android::AttachCurrentThread());
+  Java_DevUiModuleProvider_ensureNativeLoaded(jni_zero::AttachCurrentThread());
 }
 
 DevUiModuleProvider::DevUiModuleProvider() = default;

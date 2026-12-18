@@ -8,7 +8,6 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -16,6 +15,7 @@
 #include "base/notimplemented.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/platform_util_internal.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "url/gurl.h"
@@ -35,7 +35,7 @@ void ShowContentUriInFolder(const base::FilePath& path) {
   if (!content_uri) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   PlatformUtilJni::showItemInFolder(env, content_uri->value());
 }
 
@@ -73,7 +73,7 @@ void ShowItemInFolder(Profile* profile, const base::FilePath& full_path) {
 }
 
 void OpenExternal(const GURL& url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   PlatformUtilJni::launchExternalProtocol(env, url.spec());
 }
 

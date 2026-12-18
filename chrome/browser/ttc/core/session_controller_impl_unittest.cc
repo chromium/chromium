@@ -74,8 +74,10 @@
 #include "ui/gfx/geometry/rect.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ui/browser_window/test/native_unit_test_support_jni/BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_jni.h"
 #endif
 
@@ -1007,19 +1009,18 @@ class ScopedAndroidBrowserWindows {
       delete;
   ~ScopedAndroidBrowserWindows() {
     Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyAllBrowserWindows(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   }
 
   BrowserWindowInterface* Create(Profile& profile, int task_id) {
     return reinterpret_cast<BrowserWindowInterface*>(
         Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-            base::android::AttachCurrentThread(), task_id,
-            profile.GetJavaObject()));
+            jni_zero::AttachCurrentThread(), task_id, profile.GetJavaObject()));
   }
 
   void Destroy(int task_id) {
     Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-        base::android::AttachCurrentThread(), task_id);
+        jni_zero::AttachCurrentThread(), task_id);
   }
 };
 

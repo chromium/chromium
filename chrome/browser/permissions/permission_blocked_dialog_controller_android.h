@@ -7,11 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/permissions/quiet_permission_prompt_model_android.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/permissions/prediction_service/permission_ui_selector.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -55,14 +55,14 @@ class PermissionBlockedDialogController {
   // a is_null() reference if the creation failed. By using this method, the
   // bridge will try to recreate the java object if it failed previously (e.g.
   // because there was no native window available).
-  base::android::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
+  jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
 
   raw_ptr<Delegate> delegate_ = nullptr;
   raw_ptr<content::WebContents> web_contents_ = nullptr;
   QuietPermissionPromptModelAndroid prompt_model_;
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 #endif  // CHROME_BROWSER_PERMISSIONS_PERMISSION_BLOCKED_DIALOG_CONTROLLER_ANDROID_H_

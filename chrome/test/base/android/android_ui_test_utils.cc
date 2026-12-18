@@ -5,7 +5,6 @@
 #include "chrome/test/base/android/android_ui_test_utils.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/run_loop.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -14,6 +13,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 
@@ -49,7 +49,7 @@ void OpenUrlInNewTab(BrowserContext* context,
 }
 
 void WaitForBrowsingLayout(BrowserWindowInterface* browser) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::RunLoop run_loop;
   auto wait = LayoutTestBridgeJni::waitForBrowsingLayout(
       env, browser->GetWindow()->GetNativeWindow(), run_loop.QuitClosure());

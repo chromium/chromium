@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/time/time.h"
@@ -22,6 +21,7 @@
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/page_info/page_info_ui.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -29,9 +29,8 @@
 #include "chrome/browser/safety_hub/android/jni_headers/PermissionsData_jni.h"
 #include "chrome/browser/safety_hub/android/jni_headers/UnusedSitePermissionsBridge_jni.h"
 
-PermissionsData FromJavaPermissionsData(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jobject) {
+PermissionsData FromJavaPermissionsData(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> jobject) {
   PermissionsData permissions_data;
 
   permissions_data.primary_pattern = ContentSettingsPattern::FromString(
@@ -66,7 +65,7 @@ PermissionsData FromJavaPermissionsData(
   return permissions_data;
 }
 
-base::android::ScopedJavaLocalRef<jobject> ToJavaPermissionsData(
+jni_zero::ScopedJavaLocalRef<jobject> ToJavaPermissionsData(
     JNIEnv* env,
     const PermissionsData& obj) {
   std::vector<int32_t> permissions;

@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/grit/components_resources.h"
@@ -16,13 +15,14 @@
 #include "components/webapps/browser/web_app_error_page_constants.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebApkDataProvider_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -31,7 +31,7 @@ std::vector<std::string> GetOfflinePageInfoJava(
     const std::string& url,
     content::BrowserContext* browser_context,
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobjectArray> java_result =
       Java_WebApkDataProvider_getOfflinePageInfo(
           env, base::android::ToJavaIntArray(env, requested_fields), url,

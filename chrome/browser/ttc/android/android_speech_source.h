@@ -10,10 +10,10 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/ttc/core/speech/speech_source.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media {
 class AudioParameters;
@@ -47,7 +47,7 @@ class AndroidSpeechSource : public SpeechSource {
  private:
   SEQUENCE_CHECKER(sequence_checker_);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_recognizer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_recognizer_;
   // True from Start() until Stop() or until the recognizer reports that it is
   // unavailable.
   bool is_started_ = false;

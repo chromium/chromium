@@ -4,8 +4,8 @@
 
 #include "chrome/browser/policy/android/cloud_management_shared_preferences.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/policy/android/util_jni/CloudManagementSharedPreferences_jni.h"
@@ -14,17 +14,17 @@ namespace policy {
 namespace android {
 
 void SaveDmTokenInSharedPreferences(const std::string& dm_token) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CloudManagementSharedPreferences_saveDmToken(env, dm_token);
 }
 
 void DeleteDmTokenFromSharedPreferences() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CloudManagementSharedPreferences_deleteDmToken(env);
 }
 
 std::string ReadDmTokenFromSharedPreferences() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_CloudManagementSharedPreferences_readDmToken(env);
 }
 

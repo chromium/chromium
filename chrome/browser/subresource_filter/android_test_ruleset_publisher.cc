@@ -6,9 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/hash/hash.h"
@@ -17,6 +15,7 @@
 #include "chrome/browser/browser_process.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/core/common/test_ruleset_creator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/subresource_filter/jni_headers/TestRulesetPublisher_jni.h"
@@ -26,12 +25,12 @@ namespace {
 void OnRulesetPublished(
     std::unique_ptr<subresource_filter::testing::TestRulesetCreator> creator,
     subresource_filter::RulesetService* service,
-    base::android::ScopedJavaGlobalRef<jobject> publisher) {
+    jni_zero::ScopedJavaGlobalRef<jobject> publisher) {
   // Ensure the callback does not retain |publisher| by resetting it.
   service->SetRulesetPublishedCallbackForTesting(base::RepeatingClosure());
   creator.reset();
-  Java_TestRulesetPublisher_onRulesetPublished(
-      base::android::AttachCurrentThread(), publisher);
+  Java_TestRulesetPublisher_onRulesetPublished(jni_zero::AttachCurrentThread(),
+                                               publisher);
 }
 
 }  // namespace
@@ -39,7 +38,7 @@ void OnRulesetPublished(
 static void
 JNI_TestRulesetPublisher_CreateAndPublishRulesetDisallowingSuffixForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& publisher_param,
+    jni_zero::JavaRef<jobject> publisher_param,
     const std::string& suffix) {
   subresource_filter::testing::TestRulesetPair test_ruleset_pair;
   auto creator =
@@ -52,7 +51,7 @@ JNI_TestRulesetPublisher_CreateAndPublishRulesetDisallowingSuffixForTesting(
       base::NumberToString(base::Hash(suffix));
   unindexed_ruleset_info.ruleset_path = test_ruleset_pair.unindexed.path;
 
-  base::android::ScopedJavaGlobalRef<jobject> publisher;
+  jni_zero::ScopedJavaGlobalRef<jobject> publisher;
   publisher.Reset(env, publisher_param);
   auto* ruleset_service =
       g_browser_process->subresource_filter_ruleset_service();

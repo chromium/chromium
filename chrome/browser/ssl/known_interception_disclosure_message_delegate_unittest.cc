@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ssl/known_interception_disclosure_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/simple_test_clock.h"
 #include "chrome/browser/profiles/profile.h"
@@ -15,6 +14,7 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class KnownInterceptionDisclosureMessageDelegateTest
     : public ChromeRenderViewHostTestHarness {
@@ -62,12 +62,11 @@ class KnownInterceptionDisclosureMessageDelegateTest
 
   void DismissMessage(messages::DismissReason dismiss_reason) {
     delegate()->message_->HandleDismissCallback(
-        base::android::AttachCurrentThread(), static_cast<int>(dismiss_reason));
+        jni_zero::AttachCurrentThread(), static_cast<int>(dismiss_reason));
   }
 
   void TriggerPrimaryAction() {
-    delegate()->message_->HandleActionClick(
-        base::android::AttachCurrentThread());
+    delegate()->message_->HandleActionClick(jni_zero::AttachCurrentThread());
   }
 
  private:

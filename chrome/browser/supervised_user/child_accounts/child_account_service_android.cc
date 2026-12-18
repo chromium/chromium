@@ -15,7 +15,7 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/ChildAccountService_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 void ReauthenticateChildAccount(
     content::WebContents* web_contents,

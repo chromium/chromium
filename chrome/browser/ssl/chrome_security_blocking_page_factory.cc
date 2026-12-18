@@ -44,10 +44,10 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "components/security_interstitials/content/captive_portal_helper_android.h"
 #include "content/public/common/referrer.h"
 #include "net/android/network_library.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #endif
 
@@ -88,7 +88,7 @@ void OpenLoginPage(content::WebContents* web_contents) {
   // platform on which captive portal detection is not enabled). Simply open
   // the platform's portal detection URL in a new tab.
   const std::string url = security_interstitials::GetCaptivePortalServerUrl(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           GURL(url), ui::mojom::WindowOpenDisposition::kNewForegroundTab,

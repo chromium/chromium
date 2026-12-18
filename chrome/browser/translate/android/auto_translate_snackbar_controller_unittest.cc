@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/run_loop.h"
@@ -33,6 +32,7 @@
 #include "components/translate/core/common/translate_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace translate {
@@ -177,7 +177,7 @@ class AutoTranslateSnackbarControllerTest : public ::testing::Test {
 };
 
 TEST_F(AutoTranslateSnackbarControllerTest, CreateAndDismissSnackbarNoAction) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
 
@@ -200,7 +200,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
        CreateAndDismissSnackbarWithAction) {
   base::HistogramTester histogram_tester;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(driver_, RevertTranslation(_));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
@@ -223,7 +223,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
 }
 
 TEST_F(AutoTranslateSnackbarControllerTest, DismissFromNative) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env)).Times(2);
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
 
@@ -239,7 +239,7 @@ TEST_F(AutoTranslateSnackbarControllerTest, DismissFromNative) {
 
 TEST_F(AutoTranslateSnackbarControllerTest,
        CreateAuotTranslateSnackbarFailsThenSucceeds) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // The first call to CreateAutoTranslateSnakbarController fails.
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(false));
@@ -267,7 +267,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
 
 TEST_F(AutoTranslateSnackbarControllerTest,
        ShowSnackbarWhileShowingDismissesPrevious) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CanShowSnackbar())
       .WillOnce(Return(true))
       .WillOnce(Return(false));
@@ -289,7 +289,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
 }
 
 TEST_F(AutoTranslateSnackbarControllerTest, NativeDismissCancelsPendingShow) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Once from NativeDismissSnackbar() and once from the destructor in TearDown.
   EXPECT_CALL(*bridge_, DismissSnackbar(env)).Times(2);
 
@@ -306,7 +306,7 @@ TEST_F(AutoTranslateSnackbarControllerTest, NativeDismissCancelsPendingShow) {
 }
 
 TEST_F(AutoTranslateSnackbarControllerTest, DestroyCancelsPendingShow) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bool show_called = false;
   bridge_->SetOnShowCallback(
       base::BindLambdaForTesting([&]() { show_called = true; }));
@@ -320,7 +320,7 @@ TEST_F(AutoTranslateSnackbarControllerTest, DestroyCancelsPendingShow) {
 }
 
 TEST_F(AutoTranslateSnackbarControllerTest, SecondShowReplacesPendingShow) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
 
@@ -335,7 +335,7 @@ TEST_F(AutoTranslateSnackbarControllerTest, SecondShowReplacesPendingShow) {
 
 TEST_F(AutoTranslateSnackbarControllerTest,
        OnUndoActionPressedCancelsPendingShow) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(driver_, RevertTranslation(_));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
@@ -358,7 +358,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
 
 TEST_F(AutoTranslateSnackbarControllerTest,
        OnUndoActionPressedWithDestroyedManager) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
 
@@ -374,7 +374,7 @@ TEST_F(AutoTranslateSnackbarControllerTest,
 
 TEST_F(AutoTranslateSnackbarControllerTest,
        SynchronousDestructionDuringShowSnackbar) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, DismissSnackbar(env));
   EXPECT_CALL(*bridge_, CanShowSnackbar()).WillRepeatedly(Return(true));
   bridge_->SetOnShowCallback(base::BindLambdaForTesting([&]() {

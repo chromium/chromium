@@ -3,10 +3,10 @@
 // found in the LICENSE file.
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_model_observer_helper.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/picture_in_picture/test/jni_headers/AutoPiPTabModelObserverHelperTestUtils_jni.h"
@@ -15,7 +15,7 @@ namespace {
 
 struct TestState {
   std::unique_ptr<AutoPictureInPictureTabModelObserverHelper> helper;
-  base::android::ScopedJavaGlobalRef<jobject> on_activated_changed_callback;
+  jni_zero::ScopedJavaGlobalRef<jobject> on_activated_changed_callback;
 };
 
 TestState* g_test_state = nullptr;
@@ -39,7 +39,7 @@ namespace picture_in_picture {
 static void JNI_AutoPiPTabModelObserverHelperTestUtils_Initialize(
     JNIEnv* env,
     content::WebContents* web_contents,
-    const base::android::JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_callback) {
   // Ensure no previous test state is leaking.
   CHECK(!g_test_state);
 

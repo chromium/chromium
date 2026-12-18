@@ -10,8 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
@@ -36,7 +34,7 @@ namespace readaloud {
 // - Instantiated in JNI_ReadAloudNativeBridge_Init() when the Java
 //   ReadAloudNativeBridge initializes for a Profile.
 // - Registered as the ReadAloudService::Delegate via service->SetDelegate().
-// - Retains a JavaObjectWeakGlobalRef to ReadAloudNativeBridge to prevent
+// - Retains a ScopedJavaGlobalWeakRef to ReadAloudNativeBridge to prevent
 // Activity leaks.
 // - Destroyed when ReadAloudNativeBridge.destroy() calls Destroy() or when
 //   the profile/ReadAloudService is torn down.
@@ -44,7 +42,7 @@ namespace readaloud {
 class ReadAloudBridge : public ReadAloudService::Delegate {
  public:
   ReadAloudBridge(JNIEnv* env,
-                  const jni_zero::JavaRef<jobject>& j_native_bridge,
+                  jni_zero::JavaRef<jobject> j_native_bridge,
                   ReadAloudService* service);
 
   ReadAloudBridge(const ReadAloudBridge&) = delete;
@@ -104,7 +102,7 @@ class ReadAloudBridge : public ReadAloudService::Delegate {
  private:
   // Weak global reference to Java ReadAloudNativeBridge to prevent Activity
   // leaks.
-  JavaObjectWeakGlobalRef weak_java_native_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_native_bridge_;
   // ReadAloudService pointer (for handling Java -> native calls).
   raw_ptr<ReadAloudService> service_;
 };

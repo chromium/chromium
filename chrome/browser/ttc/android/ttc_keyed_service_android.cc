@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
@@ -14,14 +13,15 @@
 #include "chrome/browser/ttc/android/session_view_android.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ttc/android/jni_headers/TtcKeyedServiceFactory_jni.h"
 #include "chrome/browser/ttc/android/jni_headers/TtcKeyedService_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ttc {
 

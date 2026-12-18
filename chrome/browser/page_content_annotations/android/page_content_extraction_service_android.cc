@@ -10,8 +10,8 @@
 #include "chrome/browser/page_content_annotations/service_jni_headers/PageContentExtractionService_jni.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace page_content_annotations {
 namespace {
@@ -41,19 +41,19 @@ PageContentExtractionServiceAndroid::PageContentExtractionServiceAndroid(
     PageContentExtractionService* service)
     : service_(service) {
   CHECK(service_, base::NotFatalUntil::M161);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(env, Java_PageContentExtractionService_create(
                            env, reinterpret_cast<int64_t>(this)));
 }
 
 PageContentExtractionServiceAndroid::~PageContentExtractionServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PageContentExtractionService_clearNativePtr(env, java_obj_);
 }
 
 void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   if (!service_ || !service_->IsOnDiskCacheEnabled()) {
     base::android::RunObjectCallbackAndroid(
         j_callback,
@@ -61,13 +61,12 @@ void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
     return;
   }
   service_->GetOnDiskCachedTabIds(base::BindOnce(
-      [](const base::android::JavaRef<jobject>& callback,
-         std::vector<int64_t> tab_ids) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+      [](JavaRef<jobject> callback, std::vector<int64_t> tab_ids) {
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         base::android::RunObjectCallbackAndroid(
             callback, base::android::ToJavaLongArray(env, tab_ids));
       },
-      base::android::ScopedJavaGlobalRef<jobject>(j_callback)));
+      jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
 ScopedJavaLocalRef<jobject>

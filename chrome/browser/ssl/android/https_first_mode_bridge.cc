@@ -11,21 +11,20 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ssl/android/jni_headers/HttpsFirstModeBridge_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 static int32_t JNI_HttpsFirstModeBridge_GetCurrentSetting(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile) {
+    JavaRef<jobject> j_profile) {
   HttpsFirstModeService* hfm_service =
       HttpsFirstModeServiceFactory::GetForProfile(
           Profile::FromJavaObject(j_profile));
   return static_cast<int32_t>(hfm_service->GetCurrentSetting());
 }
 
-static void JNI_HttpsFirstModeBridge_UpdatePrefs(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_profile,
-    int32_t setting) {
+static void JNI_HttpsFirstModeBridge_UpdatePrefs(JNIEnv* env,
+                                                 JavaRef<jobject> j_profile,
+                                                 int32_t setting) {
   HttpsFirstModeService* hfm_service =
       HttpsFirstModeServiceFactory::GetForProfile(
           Profile::FromJavaObject(j_profile));
@@ -34,9 +33,8 @@ static void JNI_HttpsFirstModeBridge_UpdatePrefs(
   return;
 }
 
-static bool JNI_HttpsFirstModeBridge_IsManaged(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_profile) {
+static bool JNI_HttpsFirstModeBridge_IsManaged(JNIEnv* env,
+                                               JavaRef<jobject> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->IsManagedPreference(prefs::kHttpsOnlyModeEnabled);
 }

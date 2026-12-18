@@ -4,7 +4,6 @@
 
 #include "chrome/browser/permissions/permission_update_message_controller_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/android/android_theme_resources.h"
@@ -13,6 +12,7 @@
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_controller.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PermissionUpdateMessageControllerAndroidTest
     : public ChromeRenderViewHostTestHarness {
@@ -77,7 +77,7 @@ class PermissionUpdateMessageControllerAndroidTest
                                     messages::DismissReason dismiss_reason) {
           EXPECT_EQ(static_cast<int>(expected_reason),
                     static_cast<int>(dismiss_reason));
-          message->HandleDismissCallback(base::android::AttachCurrentThread(),
+          message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                          static_cast<int>(dismiss_reason));
         });
   }

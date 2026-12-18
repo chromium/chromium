@@ -5,8 +5,8 @@
 #ifndef CHROME_BROWSER_TABWINDOW_TAB_WINDOW_MANAGER_OBSERVER_H_
 #define CHROME_BROWSER_TABWINDOW_TAB_WINDOW_MANAGER_OBSERVER_H_
 
-#include "base/android/jni_android.h"
 #include "base/observer_list_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tab_window {
 
@@ -27,7 +27,7 @@ class TabWindowManagerObserver {
   virtual void OnTabStateInitialized() = 0;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace tab_window

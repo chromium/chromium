@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -16,12 +15,10 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/storage_partition.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/profiles/android/jni_headers/ProfileManagerUtils_jni.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 

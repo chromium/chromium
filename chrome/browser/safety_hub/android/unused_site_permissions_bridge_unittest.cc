@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/containers/flat_map.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,8 +21,9 @@
 #include "components/permissions/constants.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace {
 

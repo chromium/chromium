@@ -7,11 +7,11 @@
 #include <cstdint>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "content/public/browser/navigation_ui_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/renderer_host/android/chrome_navigation_ui_data_jni/ChromeNavigationUiData_jni.h"

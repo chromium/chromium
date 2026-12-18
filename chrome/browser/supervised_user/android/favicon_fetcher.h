@@ -11,6 +11,7 @@
 #include "components/favicon/core/large_icon_service.h"
 #include "components/favicon_base/favicon_callback.h"
 #include "components/favicon_base/favicon_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 class FaviconFetcher {
@@ -30,12 +31,11 @@ class FaviconFetcher {
   // Wraps the calls to a service that obtains the favicon and returns
   // through the provided callback. The FaviconFetcher will delete
   // itself upon callback completion.
-  void FetchFavicon(
-      const GURL& url,
-      bool continue_to_server,
-      int min_source_side_size_in_pixel,
-      int desired_side_size_in_pixel,
-      const base::android::ScopedJavaGlobalRef<jobject>& callback);
+  void FetchFavicon(const GURL& url,
+                    bool continue_to_server,
+                    int min_source_side_size_in_pixel,
+                    int desired_side_size_in_pixel,
+                    const jni_zero::ScopedJavaGlobalRef<jobject>& callback);
 
   base::WeakPtr<FaviconFetcher> GetWeakPtr();
 
@@ -50,7 +50,7 @@ class FaviconFetcher {
   // Provides access to the status of a request for fetching a favicon.
   void OnFaviconDownloaded(
       const GURL& url,
-      const base::android::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
       FaviconDimensions faviconDimensions,
       favicon_base::GoogleFaviconServerRequestStatus status);
 
@@ -59,13 +59,13 @@ class FaviconFetcher {
   void OnGetFaviconFromCacheFinished(
       const GURL& url,
       bool continue_to_server,
-      const base::android::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
       FaviconDimensions faviconDimensions,
       favicon_base::LargeIconImageResult image_result);
 
   // Helper method for returning the favicon to the caller.
   virtual void ExecuteFaviconCallback(
-      const base::android::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
       SkBitmap bitmap);
 
   // Helper destructor wrapper.

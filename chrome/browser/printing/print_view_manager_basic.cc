@@ -9,7 +9,6 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/files/file_util.h"
@@ -32,6 +31,7 @@
 #include "printing/print_settings.h"
 #include "printing/printing_context_android.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -206,7 +206,7 @@ void PrintViewManagerBasic::SetupScriptedPrintAndroid(
   scripted_print_callback_ = std::move(callback);
   scripted_print_rfh_id_ = rfh_id;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
   // TODO(crbug.com/379869738) Remove GetUnsafeValue.
   const bool started = PrintingContextAndroid::StartPrint(

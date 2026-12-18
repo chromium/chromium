@@ -10,7 +10,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -114,7 +113,7 @@ class SyncedTabDelegateAndroidTest : public testing::Test {
   }
 
   void MockBufferFromPickle(const base::Pickle& pickle) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
 
     base::span<const uint8_t> bytes = pickle.AsBytes();
     auto jbuffer = jni_zero::ByteBufferAllocateDirect(

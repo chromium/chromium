@@ -4,11 +4,11 @@
 
 #include "chrome/browser/safe_browsing/android/safe_browsing_referring_app_bridge_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -37,7 +37,7 @@ internal::ReferringAppInfo GetReferringAppInfo(
     return info;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> j_info =
       Java_SafeBrowsingReferringAppBridge_getReferringAppInfo(

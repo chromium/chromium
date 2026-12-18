@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_weak_ref.h"
 #include "base/no_destructor.h"
 #include "chrome/android/chrome_jni_headers/DocumentPictureInPictureActivity_jni.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -31,9 +30,9 @@ class DocumentPictureInPictureActivityObserver
     PictureInPictureWindowManager::GetInstance()->AddObserver(this);
   }
 
-  void SetActivity(const jni_zero::JavaRef<jobject>& java_activity) {
+  void SetActivity(jni_zero::JavaRef<jobject> java_activity) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_activity_ = JavaObjectWeakGlobalRef(env, java_activity);
+    java_activity_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_activity);
   }
 
   // PictureInPictureWindowManager::Observer:
@@ -49,15 +48,15 @@ class DocumentPictureInPictureActivityObserver
   }
 
  private:
-  JavaObjectWeakGlobalRef java_activity_;
+  jni_zero::ScopedJavaGlobalWeakRef java_activity_;
 };
 
 }  // namespace
 
 static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_activity,
-    const jni_zero::JavaRef<jobject>& j_web_contents) {
+    jni_zero::JavaRef<jobject> java_activity,
+    jni_zero::JavaRef<jobject> j_web_contents) {
   CHECK(!java_activity.is_null());
   auto* window_manager = PictureInPictureWindowManager::GetInstance();
   content::WebContents* active_web_contents =
@@ -81,8 +80,8 @@ static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
 static void
 JNI_DocumentPictureInPictureActivity_OnActivityStartForTesting(  // IN-TEST
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& parentWebContent,
-    const jni_zero::JavaRef<jobject>& webContent) {
+    jni_zero::JavaRef<jobject> parentWebContent,
+    jni_zero::JavaRef<jobject> webContent) {
   WebContents* parent_web_contents =
       WebContents::FromJavaWebContents(parentWebContent);
   WebContents* web_content = WebContents::FromJavaWebContents(webContent);

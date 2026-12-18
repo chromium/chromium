@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/android/content_uri_utils.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -19,6 +18,7 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "net/base/mime_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image.h"
@@ -100,7 +100,7 @@ void IconLoader::ReadIcon() {
   const float size_pixels = GetIconSizeDip(icon_size_) * scale_;
   if (size_pixels >= 1.f && size_pixels <= kMaxIconSizePixels) {
     const SkBitmap bitmap = DownloadIconUtilsJni::getFileTypeIcon(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         OfflineItemUtils::MimeTypeToOfflineItemFilter(group_),
         base::ClampCeil(size_pixels));
     image = gfx::Image(gfx::ImageSkia::CreateFromBitmap(bitmap, scale_));

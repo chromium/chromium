@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/test/bind.h"
@@ -30,6 +29,7 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -104,7 +104,7 @@ class HttpsUpgradesAndroidBrowserTest : public AndroidBrowserTest {
     ASSERT_TRUE(web_contents);
     TabModel* tab_model = TabModelList::GetTabModelForWebContents(web_contents);
     ASSERT_TRUE(tab_model);
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     chrome::android::Java_OmniboxTestUtils_loadUrlFromOmnibox(
         env, tab_model->GetJavaObject(), url);
   }

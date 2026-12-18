@@ -37,9 +37,8 @@
 #include "components/sync_device_info/device_info_sync_service.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/tab_group_sync/android/tab_group_sync_delegate_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabGroupSyncDepsProvider_jni.h"
@@ -117,7 +116,7 @@ TabGroupSyncServiceFactory::BuildServiceInstanceForBrowserContext(
 #if BUILDFLAG(IS_ANDROID)
   if (IsTabGroupSyncDelegateAndroidEnabled()) {
     auto j_delegate_deps = Java_TabGroupSyncDepsProvider_createDeps(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
     delegate =
         std::make_unique<TabGroupSyncDelegateAndroid>(profile, j_delegate_deps);
   } else {

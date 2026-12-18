@@ -8,7 +8,6 @@
 #include <utility>
 #include <variant>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/id_map.h"
 #include "base/no_destructor.h"
@@ -18,6 +17,7 @@
 #include "components/permissions/permission_decision.h"
 #include "components/permissions/permission_prompt_decision.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after headers that provide symbols used by @JniType.

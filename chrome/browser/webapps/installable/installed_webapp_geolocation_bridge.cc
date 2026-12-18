@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -39,7 +38,7 @@ InstalledWebappGeolocationBridge::~InstalledWebappGeolocationBridge() {
 }
 
 void InstalledWebappGeolocationBridge::StartListeningForUpdates() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_ref_.is_null()) {
     java_ref_.Reset(InstalledWebappGeolocationBridgeJni::create(
         env, jni_zero::MakeRaw(this),
@@ -50,7 +49,7 @@ void InstalledWebappGeolocationBridge::StartListeningForUpdates() {
 
 void InstalledWebappGeolocationBridge::StopUpdates() {
   if (!java_ref_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_ref_->stopAndDestroy(env);
     java_ref_.Reset();
   }

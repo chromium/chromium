@@ -4,21 +4,21 @@
 
 #include "chrome/browser/profiles/profile_key_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/profiles/android/jni_headers/ProfileKey_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 ProfileKeyAndroid::ProfileKeyAndroid(ProfileKey* key) : key_(key) {
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jkey = Java_ProfileKey_create(
+  ScopedJavaLocalRef<jobject> jkey = Java_ProfileKey_create(
       env, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(static_cast<SimpleFactoryKey*>(key_)));
   obj_.Reset(env, jkey);
@@ -29,8 +29,7 @@ ProfileKeyAndroid::~ProfileKeyAndroid() {
 }
 
 // static
-ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(
-    const JavaRef<jobject>& obj) {
+ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(JavaRef<jobject> obj) {
   if (obj.is_null())
     return nullptr;
 

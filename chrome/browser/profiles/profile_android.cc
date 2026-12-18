@@ -4,7 +4,6 @@
 
 #include "chrome/browser/profiles/profile.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -16,6 +15,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/profiles/android/jni_headers/Profile_jni.h"
@@ -25,7 +25,7 @@ using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 // static
-Profile* Profile::FromJavaObject(const JavaRef<jobject>& obj) {
+Profile* Profile::FromJavaObject(JavaRef<jobject> obj) {
   if (!obj) {
     return nullptr;
   }
@@ -99,7 +99,7 @@ static bool JNI_Profile_IsInitialProfile(JNIEnv* env, int64_t ptr) {
 static ScopedJavaLocalRef<jobject> JNI_Profile_GetOffTheRecordProfile(
     JNIEnv* env,
     int64_t ptr,
-    const JavaRef<jobject>& j_otr_profile_id,
+    JavaRef<jobject> j_otr_profile_id,
     const bool j_create_if_needed) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile::OTRProfileID otr_profile_id =
@@ -129,7 +129,7 @@ static ScopedJavaLocalRef<jobject> JNI_Profile_GetPrimaryOtrProfile(
 static bool JNI_Profile_HasOffTheRecordProfile(
     JNIEnv* env,
     int64_t ptr,
-    const JavaRef<jobject>& j_otr_profile_id) {
+    JavaRef<jobject> j_otr_profile_id) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile::OTRProfileID otr_profile_id =
       Profile::OTRProfileID::ConvertFromJavaOTRProfileID(env, j_otr_profile_id);
@@ -162,7 +162,7 @@ static void JNI_Profile_Wipe(JNIEnv* env, int64_t ptr) {
 
 static ScopedJavaLocalRef<jobject> JNI_Profile_FromWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return nullptr;

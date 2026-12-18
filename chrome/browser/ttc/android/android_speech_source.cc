@@ -10,13 +10,13 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/sequence_checker.h"
 #include "media/base/audio_parameters.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ttc/android/jni_headers/TtcSpeechRecognizer_jni.h"
@@ -32,7 +32,7 @@ constexpr int kExpectedChannels = 1;
 
 AndroidSpeechSource::AndroidSpeechSource() {
   java_recognizer_.Reset(Java_TtcSpeechRecognizer_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 }
 
 AndroidSpeechSource::~AndroidSpeechSource() {
@@ -40,7 +40,7 @@ AndroidSpeechSource::~AndroidSpeechSource() {
   on_hypothesis_.Reset();
   on_segment_reset_.Reset();
   on_unavailable_.Reset();
-  Java_TtcSpeechRecognizer_destroy(base::android::AttachCurrentThread(),
+  Java_TtcSpeechRecognizer_destroy(jni_zero::AttachCurrentThread(),
                                    java_recognizer_);
 }
 
@@ -55,7 +55,7 @@ void AndroidSpeechSource::Start(std::string_view locale,
   on_hypothesis_ = std::move(on_hypothesis);
   on_segment_reset_ = std::move(on_segment_reset);
   on_unavailable_ = std::move(on_unavailable);
-  Java_TtcSpeechRecognizer_start(base::android::AttachCurrentThread(),
+  Java_TtcSpeechRecognizer_start(jni_zero::AttachCurrentThread(),
                                  java_recognizer_, locale);
 }
 
@@ -65,7 +65,7 @@ void AndroidSpeechSource::Stop() {
   on_hypothesis_.Reset();
   on_segment_reset_.Reset();
   on_unavailable_.Reset();
-  Java_TtcSpeechRecognizer_stop(base::android::AttachCurrentThread(),
+  Java_TtcSpeechRecognizer_stop(jni_zero::AttachCurrentThread(),
                                 java_recognizer_);
 }
 
@@ -77,7 +77,7 @@ void AndroidSpeechSource::PushAudioChunk(base::span<const int16_t> pcm_data,
       params.channels() != kExpectedChannels) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TtcSpeechRecognizer_pushAudio(
       env, java_recognizer_,
       base::android::ToJavaByteArray(env, base::as_bytes(pcm_data)));

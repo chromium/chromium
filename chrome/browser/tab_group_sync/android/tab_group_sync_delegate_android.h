@@ -7,12 +7,11 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/uuid.h"
 #include "components/saved_tab_groups/delegate/tab_group_sync_delegate.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -25,7 +24,7 @@ class TabGroupSyncDelegateAndroid : public TabGroupSyncDelegate {
   // `profile` must be non-null and not off-the-record.
   TabGroupSyncDelegateAndroid(
       Profile* profile,
-      base::android::ScopedJavaLocalRef<jobject> j_delegate_deps);
+      jni_zero::ScopedJavaLocalRef<jobject> j_delegate_deps);
   ~TabGroupSyncDelegateAndroid() override;
 
   // TabGroupSyncDelegate implementation.
@@ -50,7 +49,7 @@ class TabGroupSyncDelegateAndroid : public TabGroupSyncDelegate {
  private:
   // A reference to the Java counterpart of this class. See
   // TabGroupSyncServiceDelegate.java.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace tab_groups

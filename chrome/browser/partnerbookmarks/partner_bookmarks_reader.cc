@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -23,6 +22,7 @@
 #include "components/image_fetcher/core/image_fetcher.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/favicon_size.h"
@@ -30,12 +30,11 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/partnerbookmarks/jni_headers/PartnerBookmarksReader_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::CheckException;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
 using bookmarks::BookmarkNode;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
@@ -125,11 +124,11 @@ int64_t PartnerBookmarksReader::AddPartnerBookmark(
     const std::u16string& title,
     bool is_folder,
     int64_t parent_id,
-    const JavaRef<jbyteArray>& favicon,
-    const JavaRef<jbyteArray>& touchicon,
+    JavaRef<jbyteArray> favicon,
+    JavaRef<jbyteArray> touchicon,
     bool fetch_uncached_favicons_from_server,
     int32_t desired_favicon_size_px,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   if (!url.empty()) {
     CHECK(!is_folder, base::NotFatalUntil::M161);
   }
@@ -143,8 +142,7 @@ int64_t PartnerBookmarksReader::AddPartnerBookmark(
     // Handle favicon and touchicon
     if (profile_ != nullptr) {
       if (!favicon.is_null() || !touchicon.is_null()) {
-        const JavaRef<jbyteArray>& icon =
-            (!touchicon.is_null()) ? touchicon : favicon;
+        JavaRef<jbyteArray> icon = (!touchicon.is_null()) ? touchicon : favicon;
         const favicon_base::IconType icon_type =
             touchicon ? favicon_base::IconType::kTouchIcon
                       : favicon_base::IconType::kFavicon;
@@ -333,9 +331,8 @@ void PartnerBookmarksReader::OnGetFaviconFromServerFinished(
                               std::move(callback));
 }
 
-void PartnerBookmarksReader::OnFaviconFetched(
-    const JavaRef<jobject>& j_callback,
-    FaviconFetchResult result) {
+void PartnerBookmarksReader::OnFaviconFetched(JavaRef<jobject> j_callback,
+                                              FaviconFetchResult result) {
   JNIEnv* env = AttachCurrentThread();
   Java_FetchFaviconCallback_onFaviconFetched(env, j_callback,
                                              static_cast<int>(result));

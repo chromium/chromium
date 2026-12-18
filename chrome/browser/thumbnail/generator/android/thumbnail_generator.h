@@ -8,10 +8,10 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/thumbnail/generator/image_thumbnail_request.h"
 #include "components/media_gallery_util/public/mojom/media_parser.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class ThumbnailMediaParser;
 
@@ -20,7 +20,7 @@ class ThumbnailMediaParser;
 // safely destroyed while a request is being processed.
 class ThumbnailGenerator {
  public:
-  explicit ThumbnailGenerator(const jni_zero::JavaRef<jobject>& jobj);
+  explicit ThumbnailGenerator(jni_zero::JavaRef<jobject> jobj);
 
   ThumbnailGenerator(const ThumbnailGenerator&) = delete;
   ThumbnailGenerator& operator=(const ThumbnailGenerator&) = delete;
@@ -31,11 +31,11 @@ class ThumbnailGenerator {
   // located at |file_path| with a max size of |icon_size| in each dimension.
   // Invokes the Java #onthumbnailRetrieved(String, int, Bitmap, boolean) method
   // when finished.
-  void RetrieveThumbnail(const jni_zero::JavaRef<jstring>& jcontent_id,
+  void RetrieveThumbnail(jni_zero::JavaRef<jstring> jcontent_id,
                          const std::string& file_path,
                          const std::string& mime_type,
                          int32_t icon_size,
-                         const jni_zero::JavaRef<jobject>& callback);
+                         jni_zero::JavaRef<jobject> callback);
 
  private:
   // Called when the image thumbnail is ready.  |thumbnail| will be empty on

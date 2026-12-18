@@ -4,7 +4,7 @@
 
 #include "chrome/browser/safe_browsing/android/safe_browsing_settings_navigation_android.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -15,13 +15,12 @@ namespace safe_browsing {
 void ShowSafeBrowsingSettings(ui::WindowAndroid* window,
                               SettingsAccessPoint access_point) {
   Java_SafeBrowsingSettingsNavigation_showSafeBrowsingSettings(
-      base::android::AttachCurrentThread(), window,
-      static_cast<int>(access_point));
+      jni_zero::AttachCurrentThread(), window, static_cast<int>(access_point));
 }
 
 void ShowAdvancedProtectionSettings(ui::WindowAndroid* window) {
   Java_SafeBrowsingSettingsNavigation_showAdvancedProtectionSettings(
-      base::android::AttachCurrentThread(), window);
+      jni_zero::AttachCurrentThread(), window);
 }
 
 }  // namespace safe_browsing

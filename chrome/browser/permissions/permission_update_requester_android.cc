@@ -18,7 +18,7 @@ PermissionUpdateRequester::PermissionUpdateRequester(
     const std::vector<std::string>& optional_android_permissions,
     base::OnceCallback<void(bool)> callback) {
   callback_ = std::move(callback);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_PermissionUpdateRequester_create(
       env, jni_zero::MakeRaw(this), web_contents->GetJavaWebContents(),
       base::android::ToJavaArrayOfStrings(env, required_android_permissions),
@@ -27,12 +27,12 @@ PermissionUpdateRequester::PermissionUpdateRequester(
 
 void PermissionUpdateRequester::RequestPermissions() {
   Java_PermissionUpdateRequester_requestPermissions(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 PermissionUpdateRequester::~PermissionUpdateRequester() {
   Java_PermissionUpdateRequester_onNativeDestroyed(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
   java_object_.Reset();
 }
 

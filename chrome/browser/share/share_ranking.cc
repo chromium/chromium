@@ -33,7 +33,7 @@
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/share/jni_headers/ShareRankingBridge_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 #else
 #include "base/i18n/tag_converters.h"
 #endif
@@ -221,7 +221,7 @@ std::vector<std::string> MaybeUpdateRankingFromHistory(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-void RunJniRankCallback(base::android::ScopedJavaGlobalRef<jobject> callback,
+void RunJniRankCallback(jni_zero::ScopedJavaGlobalRef<jobject> callback,
                         JNIEnv* env,
                         std::optional<ShareRanking::Ranking> ranking) {
   auto result = base::android::ToJavaArrayOfStrings(env, ranking.value());
@@ -567,8 +567,8 @@ static void JNI_ShareRankingBridge_Rank(
     int32_t jfold,
     int32_t jlength,
     bool jpersist,
-    const JavaRef<jobject>& jcallback) {
-  base::android::ScopedJavaGlobalRef<jobject> callback(jcallback);
+    JavaRef<jobject> jcallback) {
+  jni_zero::ScopedJavaGlobalRef<jobject> callback(jcallback);
 
   if (profile->IsOffTheRecord()) {
     // For incognito/guest profiles, we use the source ranking from the parent

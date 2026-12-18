@@ -7,11 +7,10 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/weak_ptr.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace subscription_eligibility {
 
@@ -19,10 +18,9 @@ namespace subscription_eligibility {
 class SubscriptionEligibilityServiceBridge
     : public SubscriptionEligibilityService::Observer {
  public:
-  SubscriptionEligibilityServiceBridge(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& java_ref,
-      SubscriptionEligibilityService* service);
+  SubscriptionEligibilityServiceBridge(JNIEnv* env,
+                                       jni_zero::JavaRef<jobject> java_ref,
+                                       SubscriptionEligibilityService* service);
 
   SubscriptionEligibilityServiceBridge(
       const SubscriptionEligibilityServiceBridge&) = delete;
@@ -41,7 +39,7 @@ class SubscriptionEligibilityServiceBridge
   void OnSubscriptionBenefitsUpdated(
       const base::flat_set<std::string>& subscription_benefits) override;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   base::WeakPtr<SubscriptionEligibilityService> service_;
 };
 

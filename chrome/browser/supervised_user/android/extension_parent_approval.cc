@@ -6,17 +6,14 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/supervised_user/extension_parent_approval_jni_headers/ExtensionParentApproval_jni.h"
-
-using base::android::JavaRef;
 
 // Stores the callback passed in to an ongoing RequestExtensionApproval call.
 // We can only have a single extension approval in progress at a time on Android
@@ -33,7 +30,7 @@ GetOnApprovalCallback() {
 // static
 bool ExtensionParentApproval::IsExtensionApprovalSupported() {
   return Java_ExtensionParentApproval_isExtensionApprovalSupported(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 // static
@@ -57,7 +54,7 @@ void ExtensionParentApproval::RequestExtensionApproval(
   *GetOnApprovalCallback() = std::move(callback);
 
   // Call site for JNI function.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionParentApproval_requestExtensionApproval(
       env, window_android->GetJavaObject());
 }

@@ -21,11 +21,10 @@
 namespace task_manager {
 
 static jni_zero::JniUniquePtr<TaskManagerObserverAndroid>
-JNI_TaskManagerServiceBridge_AddObserver(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& observer,
-    const int32_t refresh_time_millis,
-    const int32_t resource_flags) {
+JNI_TaskManagerServiceBridge_AddObserver(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> observer,
+                                         const int32_t refresh_time_millis,
+                                         const int32_t resource_flags) {
   return jni_zero::MakeUnique<TaskManagerObserverAndroid>(
       env, observer, refresh_time_millis,
       static_cast<RefreshType>(resource_flags));

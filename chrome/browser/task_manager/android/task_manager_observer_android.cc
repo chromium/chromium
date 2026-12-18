@@ -5,17 +5,17 @@
 #include "chrome/browser/task_manager/android/task_manager_observer_android.h"
 
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
 #include "chrome/browser/task_manager/internal/android/jni/TaskManagerObserver_jni.h"
 #include "components/task_manager/task_manager_interface.h"
 #include "components/task_manager/task_manager_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace task_manager {
 
 TaskManagerObserverAndroid::TaskManagerObserverAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     int refresh_time_millis,
     task_manager::RefreshType resources_flags)
     : TaskManagerObserver(base::Milliseconds(refresh_time_millis),

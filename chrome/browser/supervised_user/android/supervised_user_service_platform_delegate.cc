@@ -6,8 +6,8 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/supervised_user/supervised_user_service_platform_delegate_jni_headers/SupervisedUserServicePlatformDelegate_jni.h"
@@ -17,7 +17,7 @@ SupervisedUserServicePlatformDelegate::SupervisedUserServicePlatformDelegate(
     : ChromeSupervisedUserServicePlatformDelegateBase(profile) {}
 
 void SupervisedUserServicePlatformDelegate::CloseIncognitoTabs() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   SupervisedUserServicePlatformDelegateJni::closeIncognitoTabs(env,
                                                                &profile_.get());
 }

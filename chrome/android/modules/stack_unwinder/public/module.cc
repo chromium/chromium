@@ -4,8 +4,9 @@
 
 #include "chrome/android/modules/stack_unwinder/public/module.h"
 
-#include "base/android/jni_android.h"
+#include "base/check.h"
 #include "base/memory/ptr_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/modules/stack_unwinder/provider/jni_headers/StackUnwinderModuleProvider_jni.h"
@@ -14,8 +15,8 @@ namespace stack_unwinder {
 
 // static
 bool Module::IsInstalled() {
-  if (base::android::IsJavaAvailable()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+  if (jni_zero::GetVM() != nullptr) {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return Java_StackUnwinderModuleProvider_isModuleInstalled(env);
   } else {
     return false;
@@ -24,7 +25,7 @@ bool Module::IsInstalled() {
 
 // static
 void Module::RequestInstallation() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_StackUnwinderModuleProvider_installModule(env);
 }
 
@@ -32,7 +33,7 @@ void Module::RequestInstallation() {
 std::unique_ptr<Module> Module::Load() {
   CHECK(IsInstalled());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_StackUnwinderModuleProvider_ensureNativeLoaded(env);
 
   return base::WrapUnique(new Module());

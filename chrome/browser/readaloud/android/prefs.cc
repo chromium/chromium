@@ -53,7 +53,7 @@ void RegisterLocalPrefs(PrefRegistrySimple* registry) {
 static void JNI_ReadAloudPrefs_GetVoices(
     JNIEnv* env,
     PrefService* prefs,
-    const JavaRef<JMap<jstring, jstring>>& j_output_map) {
+    JavaRef<JMap<jstring, jstring>> j_output_map) {
   const base::DictValue& dict = prefs->GetDict(prefs::kReadAloudVoiceSettings);
   for (auto [language, value] : dict) {
     jni_zero::MapPut(env, j_output_map, language, value.GetString());

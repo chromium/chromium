@@ -40,7 +40,7 @@ void PermissionBlockedDialogController::ShowDialog(
 
   prompt_model_ = GetQuietPermissionPromptModel(
       quiet_ui_reason, delegate_->GetContentSettingsType());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionBlockedDialog_show(
       env, GetOrCreateJavaObject(), prompt_model_.title,
       prompt_model_.description, prompt_model_.primary_button_label,
@@ -81,8 +81,8 @@ void PermissionBlockedDialogController::OnDialogDismissed(JNIEnv* env) {
 
 void PermissionBlockedDialogController::DismissDialog() {
   if (java_object_) {
-    Java_PermissionBlockedDialog_dismissDialog(
-        base::android::AttachCurrentThread(), java_object_);
+    Java_PermissionBlockedDialog_dismissDialog(jni_zero::AttachCurrentThread(),
+                                               java_object_);
   }
 }
 
@@ -94,14 +94,14 @@ void PermissionBlockedDialogController::ShowPageInfo() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionBlockedDialog_showPageInfo(
       env, web_contents_->GetNativeView()->GetWindowAndroid()->GetJavaObject(),
       web_contents_->GetJavaWebContents(),
       static_cast<int>(delegate_->GetContentSettingsType()));
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 PermissionBlockedDialogController::GetOrCreateJavaObject() {
   if (java_object_) {
     return java_object_;
@@ -112,7 +112,7 @@ PermissionBlockedDialogController::GetOrCreateJavaObject() {
     return nullptr;  // No window attached (yet or anymore).
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
   return java_object_ = Java_PermissionBlockedDialog_create(
              env, jni_zero::MakeRaw(this),

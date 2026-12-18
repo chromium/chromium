@@ -9,7 +9,7 @@
 
 static bool JNI_UsbBridge_IsWebContentsConnectedToUsbDevice(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
   return content::WebContents::FromJavaWebContents(java_web_contents)
       ->IsCapabilityActive(content::WebContentsCapabilityType::kUSB);
 }

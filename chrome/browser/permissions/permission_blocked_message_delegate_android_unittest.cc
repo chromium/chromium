@@ -4,7 +4,6 @@
 
 #include "chrome/browser/permissions/permission_blocked_message_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -19,6 +18,7 @@
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -108,7 +108,7 @@ class PermissionBlockedMessageDelegateAndroidTest
     EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
         .WillOnce([](messages::MessageWrapper* message,
                      messages::DismissReason dismiss_reason) {
-          message->HandleDismissCallback(base::android::AttachCurrentThread(),
+          message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                          static_cast<int>(dismiss_reason));
         });
   }
@@ -122,7 +122,7 @@ class PermissionBlockedMessageDelegateAndroidTest
     EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
         .WillOnce([&reason](messages::MessageWrapper* message,
                             messages::DismissReason dismiss_reason) {
-          message->HandleDismissCallback(base::android::AttachCurrentThread(),
+          message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                          static_cast<int>(reason));
         });
     controller_->DismissInternal();
@@ -515,7 +515,7 @@ TEST_F(PermissionBlockedMessageDelegateAndroidTest,
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
         EXPECT_EQ(messages::DismissReason::SECONDARY_ACTION, dismiss_reason);
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
 

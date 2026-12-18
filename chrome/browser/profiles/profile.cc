@@ -216,7 +216,7 @@ Profile::OTRProfileID Profile::OTRProfileID::CreateUniqueForIncognitoCct() {
   return CreateUnique(kIncognitoCctOTRProfileIDPrefix);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 Profile::OTRProfileID::ConvertToJavaOTRProfileID(JNIEnv* env) const {
   return Java_OtrProfileId_Constructor(env, profile_id_);
 }
@@ -224,12 +224,12 @@ Profile::OTRProfileID::ConvertToJavaOTRProfileID(JNIEnv* env) const {
 // static
 Profile::OTRProfileID Profile::OTRProfileID::ConvertFromJavaOTRProfileID(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_otr_profile_id) {
+    jni_zero::JavaRef<jobject> j_otr_profile_id) {
   return OTRProfileID(Java_OtrProfileId_getProfileId(env, j_otr_profile_id));
 }
 
 // static
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_OtrProfileId_CreateUniqueOtrProfileId(
     JNIEnv* env,
     const std::string& profile_id_prefix) {
@@ -239,7 +239,7 @@ JNI_OtrProfileId_CreateUniqueOtrProfileId(
 }
 
 // static
-static base::android::ScopedJavaLocalRef<jobject> JNI_OtrProfileId_GetPrimaryId(
+static jni_zero::ScopedJavaLocalRef<jobject> JNI_OtrProfileId_GetPrimaryId(
     JNIEnv* env) {
   return Profile::OTRProfileID::PrimaryID().ConvertToJavaOTRProfileID(env);
 }
@@ -257,14 +257,14 @@ static bool JNI_OtrProfileId_IsIncognitoCctId(const std::string& profile_id) {
 // static
 Profile::OTRProfileID Profile::OTRProfileID::Deserialize(
     const std::string& value) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_otr_profile_id =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> j_otr_profile_id =
       Java_OtrProfileId_deserializeWithoutVerify(env, value);
   return ConvertFromJavaOTRProfileID(env, j_otr_profile_id);
 }
 
 std::string Profile::OTRProfileID::Serialize() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_OtrProfileId_serialize(env, ConvertToJavaOTRProfileID(env));
 }
 #endif  // BUILDFLAG(IS_ANDROID)

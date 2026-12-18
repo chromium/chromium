@@ -9,7 +9,6 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
@@ -19,16 +18,17 @@
 #include "components/segmentation_platform/public/android/prediction_options_android.h"
 #include "components/segmentation_platform/public/android/segmentation_platform_conversion_bridge.h"
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/segmentation_platform/client_util_jni_headers/HomeModulesRankingHelper_jni.h"
 
-using ::base::android::AttachCurrentThread;
+using ::jni_zero::AttachCurrentThread;
 
 namespace {
 
 void RunGetClassificationResultCallback(
-    const jni_zero::JavaRef<jobject>& j_callback,
+    jni_zero::JavaRef<jobject> j_callback,
     const segmentation_platform::ClassificationResult& result) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
@@ -41,9 +41,9 @@ void RunGetClassificationResultCallback(
 static void JNI_HomeModulesRankingHelper_GetClassificationResult(
     JNIEnv* env,
     Profile* profile,
-    const jni_zero::JavaRef<jobject>& prediction_options,
-    const jni_zero::JavaRef<jobject>& input_context,
-    const jni_zero::JavaRef<jobject>& callback) {
+    jni_zero::JavaRef<jobject> prediction_options,
+    jni_zero::JavaRef<jobject> input_context,
+    jni_zero::JavaRef<jobject> callback) {
   segmentation_platform::SegmentationPlatformService* service =
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(
           profile);

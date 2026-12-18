@@ -4,9 +4,9 @@
 
 #include <stddef.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted_memory.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/geometry/rect.h"
@@ -15,10 +15,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/EditorScreenshotTask_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 using ui::WindowAndroid;
 
 namespace android {
@@ -29,7 +28,7 @@ namespace android {
  */
 static void JNI_EditorScreenshotTask_SnapshotCallback(
     JNIEnv* env,
-    const JavaRef<jobject>& callback,
+    JavaRef<jobject> callback,
     scoped_refptr<base::RefCountedMemory> png_data) {
   if (png_data.get()) {
     size_t size = png_data->size();
@@ -43,8 +42,8 @@ static void JNI_EditorScreenshotTask_SnapshotCallback(
 
 static void JNI_EditorScreenshotTask_GrabWindowSnapshotAsync(
     JNIEnv* env,
-    const JavaRef<jobject>& jcallback,
-    const JavaRef<jobject>& jwindow_android,
+    JavaRef<jobject> jcallback,
+    JavaRef<jobject> jwindow_android,
     int32_t window_width,
     int32_t window_height) {
   ui::WindowAndroid* window_android =

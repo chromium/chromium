@@ -4,10 +4,10 @@
 
 #include "chrome/browser/updates/announcement_notification/announcement_notification_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/profiles/profile.h"  // nogncheck
 #include "chrome/browser/updates/announcement_notification/announcement_notification_service_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/AnnouncementNotificationManager_jni.h"
@@ -19,14 +19,14 @@ AnnouncementNotificationDelegateAndroid::
     ~AnnouncementNotificationDelegateAndroid() = default;
 
 void AnnouncementNotificationDelegateAndroid::ShowNotification() {
-  auto* env = base::android::AttachCurrentThread();
+  auto* env = jni_zero::AttachCurrentThread();
   GURL url = AnnouncementNotificationService::GetAnnouncementURL();
   Java_AnnouncementNotificationManager_showNotification(env, url.spec());
 }
 
 bool AnnouncementNotificationDelegateAndroid::IsFirstRun() {
   return Java_AnnouncementNotificationManager_isFirstRun(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 DEFINE_JNI(AnnouncementNotificationManager)

@@ -4,16 +4,16 @@
 
 #include "chrome/browser/regional_capabilities/regional_capabilities_service_factory.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/regional_capabilities/android/jni_headers/RegionalCapabilitiesServiceFactory_jni.h"
 
 namespace regional_capabilities {
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_RegionalCapabilitiesServiceFactory_GetRegionalCapabilitiesService(
     JNIEnv* env,
     Profile* profile) {

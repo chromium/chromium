@@ -129,6 +129,7 @@
 #include "chrome/browser/safe_browsing/android/safe_browsing_referring_app_bridge_android.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/password_manager/core/browser/password_check_referrer_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #else
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck crbug.com/40147906
@@ -1340,7 +1341,7 @@ void ChromePasswordProtectionService::OpenPasswordCheck(
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     const syncer::SyncService* sync_service =
         SyncServiceFactory::GetForProfile(profile_);
     bool is_syncing_passwords =

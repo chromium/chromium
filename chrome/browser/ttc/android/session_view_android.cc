@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ttc/android/session_view_android.h"
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "chrome/browser/profiles/profile.h"
@@ -14,6 +12,7 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
@@ -101,12 +100,12 @@ void SessionViewAndroid::OnPointerLocationsReported(
     return;
   }
   ui::ViewAndroid* view = contents->GetNativeView();
-  const base::android::ScopedJavaLocalRef<jobject> container =
+  const jni_zero::ScopedJavaLocalRef<jobject> container =
       view->GetContainerView();
   if (!container) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const auto java_window = window->GetJavaObject();
   for (const gfx::Point& point : points) {
     // `point` is in DIPs from the top left of the contents' viewport.

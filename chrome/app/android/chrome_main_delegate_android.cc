@@ -8,7 +8,6 @@
 #include <variant>
 
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_android.h"
 #include "base/android/pre_freeze_background_memory_trimmer.h"
 #include "base/android/sys_utils.h"
 #include "base/logging.h"

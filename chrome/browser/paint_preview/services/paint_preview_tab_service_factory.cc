@@ -13,10 +13,9 @@
 #include "components/keyed_service/core/simple_factory_key.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/paint_preview/android/jni_headers/PaintPreviewTabServiceFactory_jni.h"
@@ -68,15 +67,14 @@ SimpleFactoryKey* PaintPreviewTabServiceFactory::GetKeyToUse(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_PaintPreviewTabServiceFactory_GetServiceInstanceForProfile(
     Profile* profile) {
   PaintPreviewTabService* service =
       PaintPreviewTabServiceFactory::GetServiceInstance(
           profile->GetProfileKey());
-  return service
-             ? base::android::ScopedJavaLocalRef<jobject>(service->GetJavaRef())
-             : nullptr;
+  return service ? jni_zero::ScopedJavaLocalRef<jobject>(service->GetJavaRef())
+                 : nullptr;
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

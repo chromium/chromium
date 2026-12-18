@@ -4,7 +4,6 @@
 
 #include "chrome/browser/regional_capabilities/regional_capabilities_service_client_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -13,6 +12,7 @@
 #include "components/regional_capabilities/regional_capabilities_service.h"
 #include "components/regional_capabilities/regional_capabilities_service_client_base.h"
 #include "components/variations/service/variations_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/regional_capabilities/android/jni_headers/RegionalCapabilitiesServiceClientAndroid_jni.h"
@@ -39,7 +39,7 @@ void RegionalCapabilitiesServiceClientAndroid::FetchCountryId(
   // The ownership of the callback on the heap is passed to Java. It will be
   // deleted by JNI_RegionalCapabilitiesService_ProcessDeviceCountryResponse.
   Java_RegionalCapabilitiesServiceClientAndroid_requestDeviceCountry(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       reinterpret_cast<intptr_t>(heap_callback.release()));
 }
 

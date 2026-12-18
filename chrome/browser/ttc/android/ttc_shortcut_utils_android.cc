@@ -12,8 +12,8 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ttc/core/shortcut.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/accelerator_manager_android.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
@@ -25,7 +25,7 @@ namespace ttc {
 
 static std::string JNI_TtcShortcutUtils_FromKeyEvent(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_key_event) {
+    jni_zero::JavaRef<jobject> j_key_event) {
   std::optional<ui::Accelerator> accelerator =
       ui::AcceleratorManagerAndroid::AcceleratorFromKeyEvent(j_key_event);
   if (!accelerator) {

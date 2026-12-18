@@ -34,7 +34,7 @@ void ForwardJavaCallback(const ScopedJavaGlobalRef<jobject>& java_delegate,
                          const ScopedJavaGlobalRef<jobject>& callback,
                          SkBitmap thumbnail) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ThumbnailGenerator_onThumbnailRetrieved(env, java_delegate, content_id,
                                                icon_size, thumbnail, callback);
 }
@@ -47,7 +47,7 @@ void OnThumbnailScaled(base::OnceCallback<void(SkBitmap)> java_callback,
 
 }  // namespace
 
-ThumbnailGenerator::ThumbnailGenerator(const JavaRef<jobject>& jobj)
+ThumbnailGenerator::ThumbnailGenerator(JavaRef<jobject> jobj)
     : java_delegate_(jobj) {
   CHECK(!jobj.is_null(), base::NotFatalUntil::M163);
 }
@@ -88,11 +88,11 @@ void ThumbnailGenerator::OnVideoThumbnailRetrieved(
                                                              std::move(parser));
 }
 
-void ThumbnailGenerator::RetrieveThumbnail(const JavaRef<jstring>& jcontent_id,
+void ThumbnailGenerator::RetrieveThumbnail(JavaRef<jstring> jcontent_id,
                                            const std::string& file_path_str,
                                            const std::string& mime_type,
                                            int32_t icon_size,
-                                           const JavaRef<jobject>& callback) {
+                                           JavaRef<jobject> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 
   base::FilePath file_path = base::FilePath::FromUTF8Unsafe(file_path_str);
@@ -129,7 +129,7 @@ void ThumbnailGenerator::RetrieveThumbnail(const JavaRef<jstring>& jcontent_id,
 
 // static
 static jni_zero::JniUniquePtr<ThumbnailGenerator> JNI_ThumbnailGenerator_Init(
-    const JavaRef<jobject>& jobj) {
+    JavaRef<jobject> jobj) {
   return jni_zero::MakeUnique<ThumbnailGenerator>(jobj);
 }
 

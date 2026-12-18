@@ -57,7 +57,7 @@ SmsFetchRequestHandler::SmsFetchRequestHandler(
     : device_source_(device_source), fetcher_(fetcher) {}
 
 SmsFetchRequestHandler::~SmsFetchRequestHandler() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SmsFetcherMessageHandler_reset(env);
 }
 
@@ -101,7 +101,7 @@ void SmsFetchRequestHandler::AskUserPermission(
     const content::SmsFetcher::OriginList& origin_list,
     const std::string& one_time_code,
     const std::string& client_name) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(origin_list.size() == 1 || origin_list.size() == 2,
         base::NotFatalUntil::M162);
 
@@ -184,7 +184,7 @@ SmsFetchRequestHandler::Request::Request(
 
 SmsFetchRequestHandler::Request::~Request() {
   fetcher_->Unsubscribe(origin_list_, this);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SmsFetcherMessageHandler_dismissNotification(env);
 }
 

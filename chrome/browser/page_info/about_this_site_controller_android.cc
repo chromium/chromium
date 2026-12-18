@@ -41,12 +41,12 @@ static int32_t JNI_PageInfoAboutThisSiteController_GetJavaDrawableIconId(
       IDR_ANDROID_ABOUT_THIS_SITE_LOGO_24DP);
 }
 
-static base::android::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_PageInfoAboutThisSiteController_GetSiteInfo(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_browserContext,
-    const base::android::JavaRef<jobject>& j_url,
-    const base::android::JavaRef<jobject>& j_webContents) {
+    jni_zero::JavaRef<jobject> j_browserContext,
+    jni_zero::JavaRef<jobject> j_url,
+    jni_zero::JavaRef<jobject> j_webContents) {
   Profile* profile = Profile::FromBrowserContext(
       content::BrowserContextFromJavaHandle(j_browserContext));
   auto* service = AboutThisSiteServiceFactory::GetForProfile(profile);

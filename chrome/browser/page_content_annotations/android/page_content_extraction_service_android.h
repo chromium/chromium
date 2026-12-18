@@ -5,11 +5,9 @@
 #ifndef CHROME_BROWSER_PAGE_CONTENT_ANNOTATIONS_ANDROID_PAGE_CONTENT_EXTRACTION_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_PAGE_CONTENT_ANNOTATIONS_ANDROID_PAGE_CONTENT_EXTRACTION_SERVICE_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace page_content_annotations {
 
@@ -24,16 +22,15 @@ class PageContentExtractionServiceAndroid
   ~PageContentExtractionServiceAndroid() override;
 
   // Called from Java.
-  void GetAllCachedTabIds(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& j_callback);
+  void GetAllCachedTabIds(JNIEnv* env, jni_zero::JavaRef<jobject> j_callback);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
   raw_ptr<PageContentExtractionService> service_;
 
   // A reference to the Java counterpart of this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace page_content_annotations

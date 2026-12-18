@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/json/json_writer.h"
@@ -20,8 +19,6 @@
 // Must come after all headers that specialize FromJniType, and must have no
 // namespace.
 #include "chrome/browser/sync/synced_set_up/android/jni_headers/SyncedSetUpUtilsBridge_jni.h"
-
-using base::android::JavaRef;
 
 namespace sync_preferences::synced_set_up {
 

@@ -10,10 +10,10 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/favicon_base/favicon_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace favicon {
 class LargeIconService;
@@ -37,18 +37,17 @@ class PartnerBookmarksReader {
 
   void Destroy(JNIEnv* env);
   void Reset(JNIEnv* env);
-  int64_t AddPartnerBookmark(
-      JNIEnv* env,
-      const std::u16string& url,
-      const std::u16string& title,
-      bool is_folder,
-      int64_t parent_id,
-      const base::android::JavaRef<jbyteArray>& favicon,
-      const base::android::JavaRef<jbyteArray>& touchicon,
-      bool fetch_uncached_favicons_from_server,
-      int32_t desired_favicon_size_px,
-      // Callback<FaviconFetchResult>
-      const base::android::JavaRef<jobject>& j_callback);
+  int64_t AddPartnerBookmark(JNIEnv* env,
+                             const std::u16string& url,
+                             const std::u16string& title,
+                             bool is_folder,
+                             int64_t parent_id,
+                             jni_zero::JavaRef<jbyteArray> favicon,
+                             jni_zero::JavaRef<jbyteArray> touchicon,
+                             bool fetch_uncached_favicons_from_server,
+                             int32_t desired_favicon_size_px,
+                             // Callback<FaviconFetchResult>
+                             jni_zero::JavaRef<jobject> j_callback);
   void PartnerBookmarksCreationComplete(JNIEnv* env);
 
   static std::unique_ptr<bookmarks::BookmarkNode>
@@ -113,7 +112,7 @@ class PartnerBookmarksReader {
       int desired_favicon_size_px,
       FaviconFetchedCallback callback,
       favicon_base::GoogleFaviconServerRequestStatus status);
-  void OnFaviconFetched(const base::android::JavaRef<jobject>& j_callback,
+  void OnFaviconFetched(jni_zero::JavaRef<jobject> j_callback,
                         FaviconFetchResult result);
   // Putting in class in order to set the friend class access for
   // base::ScopedAllowBaseSyncPrimitives.

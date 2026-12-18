@@ -9,8 +9,8 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/task_manager/task_manager_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace task_manager {
 
@@ -20,7 +20,7 @@ using TaskIdList = std::vector<TaskId>;
 class TaskManagerObserverAndroid : public TaskManagerObserver {
  public:
   TaskManagerObserverAndroid(JNIEnv* env,
-                             const jni_zero::JavaRef<jobject>& obj,
+                             jni_zero::JavaRef<jobject> obj,
                              int refresh_time_millis,
                              task_manager::RefreshType resource_flags);
   ~TaskManagerObserverAndroid() override;

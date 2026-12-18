@@ -21,7 +21,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if defined(USE_AURA)
@@ -54,7 +54,7 @@ struct CapturedDragData {
   CapturedDragData& operator=(const CapturedDragData&) = delete;
   ~CapturedDragData();
 
-  base::android::ScopedJavaGlobalRef<jobject> clip_data;
+  jni_zero::ScopedJavaGlobalRef<jobject> clip_data;
 };
 #endif  // BUILDFLAG(IS_ANDROID)
 

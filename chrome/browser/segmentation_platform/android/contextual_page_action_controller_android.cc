@@ -4,7 +4,6 @@
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
 #include "chrome/browser/ui/android/toolbar/adaptive_toolbar_enums.h"
@@ -16,12 +15,11 @@
 #include "components/segmentation_platform/public/result.h"
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
 #include "components/segmentation_platform/public/types/processed_value.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ContextualPageActionController_jni.h"
-
-using base::android::JavaRef;
 
 // TODO(shaktisahu): Split this file to extract a JNI independent class that
 // can be unit tested.
@@ -50,7 +48,7 @@ AdaptiveToolbarButtonVariant ActionLabelToAdaptiveToolbarButtonVariant(
 }
 
 void RunGetClassificationResultCallback(
-    const base::android::JavaRef<jobject>& j_callback,
+    jni_zero::JavaRef<jobject> j_callback,
     const segmentation_platform::ClassificationResult& result) {
   std::string action_label =
       result.ordered_labels.empty() ? "" : result.ordered_labels[0];
@@ -65,8 +63,8 @@ void RunGetClassificationResultCallback(
 static void JNI_ContextualPageActionController_ComputeContextualPageAction(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& j_input_context,
-    const JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_input_context,
+    jni_zero::JavaRef<jobject> j_callback) {
   if (!profile) {
     RunGetClassificationResultCallback(
         j_callback, segmentation_platform::ClassificationResult(
@@ -95,7 +93,7 @@ static void JNI_ContextualPageActionController_ComputeContextualPageAction(
       segmentation_platform::kContextualPageActionsKey, prediction_options,
       input_context,
       base::BindOnce(&RunGetClassificationResultCallback,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_callback)));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
 DEFINE_JNI(ContextualPageActionController)

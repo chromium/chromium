@@ -7,8 +7,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -16,6 +14,7 @@
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "components/ttc/app/public/error_codes.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -41,7 +40,7 @@ class TtcKeyedServiceAndroid : public base::SupportsUserData::Data {
   TtcKeyedServiceAndroid& operator=(const TtcKeyedServiceAndroid&) = delete;
   ~TtcKeyedServiceAndroid() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Called by JNI.
   jboolean IsEnabled(JNIEnv* env);
@@ -78,7 +77,7 @@ class TtcKeyedServiceAndroid : public base::SupportsUserData::Data {
  private:
   void OnServiceStateChanged(ServiceState state);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   const raw_ref<TtcKeyedService> service_;
   base::CallbackListSubscription state_changed_subscription_;
   raw_ptr<SessionViewAndroid> session_view_ = nullptr;

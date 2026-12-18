@@ -17,8 +17,7 @@ using shared_highlighting::LinkGenerationStatus;
 
 namespace {
 
-ukm::SourceId GetSourceId(
-    const base::android::JavaRef<jobject>& j_web_contents) {
+ukm::SourceId GetSourceId(jni_zero::JavaRef<jobject> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   return web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId();
@@ -30,21 +29,21 @@ ukm::SourceId GetSourceId(
 // name.
 static bool JNI_LinkToTextBridge_ShouldOfferLinkToText(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url) {
+    jni_zero::JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return shared_highlighting::ShouldOfferLinkToText(url);
 }
 
 static bool JNI_LinkToTextBridge_SupportsLinkGenerationInIframe(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url) {
+    jni_zero::JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return shared_highlighting::SupportsLinkGenerationInIframe(url);
 }
 
 static void JNI_LinkToTextBridge_LogFailureMetrics(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents,
+    jni_zero::JavaRef<jobject> j_web_contents,
     int32_t error) {
   shared_highlighting::LogRequestedFailureMetrics(
       GetSourceId(j_web_contents),
@@ -53,7 +52,7 @@ static void JNI_LinkToTextBridge_LogFailureMetrics(
 
 static void JNI_LinkToTextBridge_LogSuccessMetrics(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents) {
+    jni_zero::JavaRef<jobject> j_web_contents) {
   shared_highlighting::LogRequestedSuccessMetrics(GetSourceId(j_web_contents));
 }
 

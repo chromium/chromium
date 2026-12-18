@@ -4,16 +4,16 @@
 
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 
-#include "base/android/jni_android.h"
-
 #include <memory>
+
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/preferences/jni_headers/ChromeSharedPreferences_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
 using base::android::SharedPreferencesManager;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android::shared_preferences {
 

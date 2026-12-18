@@ -160,7 +160,7 @@ ReadAloudService::NegativeFeedbackReason FromJavaNegativeFeedbackReason(
 }  // namespace
 
 ReadAloudBridge::ReadAloudBridge(JNIEnv* env,
-                                 const JavaRef<jobject>& j_native_bridge,
+                                 JavaRef<jobject> j_native_bridge,
                                  ReadAloudService* service)
     : weak_java_native_bridge_(env, j_native_bridge), service_(service) {}
 
@@ -325,7 +325,7 @@ void ReadAloudBridge::OnNativeDestroyed() {
 static jni_zero::JniRawPtr<ReadAloudBridge> JNI_ReadAloudNativeBridge_Init(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& j_native_bridge) {
+    JavaRef<jobject> j_native_bridge) {
   if (!profile) {
     return nullptr;
   }

@@ -41,22 +41,21 @@ class PersistedStateDB {
   // Save byte array for key.
   void Save(JNIEnv* env,
             const std::string& key,
-            const jni_zero::JavaRef<jbyteArray>& byte_array,
-            const jni_zero::JavaRef<jobject>& oncomplete_for_testing);
+            jni_zero::JavaRef<jbyteArray> byte_array,
+            jni_zero::JavaRef<jobject> oncomplete_for_testing);
 
   // Load byte array corresponding to key.
-  void Load(const std::string& key, const jni_zero::JavaRef<jobject>& callback);
+  void Load(const std::string& key, jni_zero::JavaRef<jobject> callback);
 
   // Delete entry corresponding to key.
   void Delete(const std::string& key,
-              const jni_zero::JavaRef<jobject>& oncomplete_for_testing);
+              jni_zero::JavaRef<jobject> oncomplete_for_testing);
 
   // Delete entries which have keys which match key_substring_to_match
   // except for those in keys_to_keep.
-  void PerformMaintenance(
-      const std::vector<std::string>& keys_to_keep,
-      const std::string& key_substring_to_match,
-      const jni_zero::JavaRef<jobject>& oncomplete_for_testing);
+  void PerformMaintenance(const std::vector<std::string>& keys_to_keep,
+                          const std::string& key_substring_to_match,
+                          jni_zero::JavaRef<jobject> oncomplete_for_testing);
 
   // Destroy PersistedStateDB object.
   void Destroy();
