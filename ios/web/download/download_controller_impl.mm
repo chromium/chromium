@@ -53,9 +53,11 @@ DownloadControllerImpl::~DownloadControllerImpl() {
   DCHECK(!delegate_);
 }
 
-void DownloadControllerImpl::CreateWebStateDownloadTask(WebState* web_state,
-                                                        NSString* identifier,
-                                                        int64_t total_bytes) {
+void DownloadControllerImpl::CreateWebStateDownloadTask(
+    WebState* web_state,
+    NSString* identifier,
+    int64_t total_bytes,
+    const std::string& content_disposition) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!delegate_) {
     return;
@@ -63,8 +65,8 @@ void DownloadControllerImpl::CreateWebStateDownloadTask(WebState* web_state,
   OnDownloadCreated(std::make_unique<WebStateContentDownloadTask>(
       web_state, web_state->GetLastCommittedURL(),
       base::SysUTF8ToNSString(web_state->GetLastCommittedURL().GetHost()), @"",
-      "", total_bytes, web_state->GetContentsMimeType(), identifier,
-      task_runner_));
+      content_disposition, total_bytes, web_state->GetContentsMimeType(),
+      identifier, task_runner_));
 }
 
 void DownloadControllerImpl::CreateNativeDownloadTask(

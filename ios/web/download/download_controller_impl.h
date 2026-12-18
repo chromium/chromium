@@ -49,9 +49,11 @@ class DownloadControllerImpl : public DownloadController,
                                 const std::string& mime_type,
                                 DownloadNativeTaskBridge* download) override;
 
-  void CreateWebStateDownloadTask(WebState* web_state,
-                                  NSString* identifier,
-                                  int64_t total_bytes) override;
+  void CreateWebStateDownloadTask(
+      WebState* web_state,
+      NSString* identifier,
+      int64_t total_bytes,
+      const std::string& content_disposition) override;
 
   void SetDelegate(DownloadControllerDelegate* delegate) override;
   DownloadControllerDelegate* GetDelegate() const override;

@@ -155,7 +155,12 @@ void DocumentDownloadTabHelper::DidStartNavigation(
 void DocumentDownloadTabHelper::DidFinishNavigation(
     web::WebState* web_state,
     web::NavigationContext* navigation_context) {
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
   file_size_ = -1;
+  content_disposition_.clear();
   if (navigation_context->GetError() != nil) {
     return;
   }
@@ -163,6 +168,8 @@ void DocumentDownloadTabHelper::DidFinishNavigation(
   if (!headers) {
     return;
   }
+  content_disposition_ = headers->GetNormalizedHeader("Content-Disposition")
+                             .value_or(std::string());
   std::optional<std::string> content_size =
       headers->GetNormalizedHeader("Content-Length");
   if (!content_size) {
@@ -226,7 +233,8 @@ void DocumentDownloadTabHelper::PageLoaded(
       // Create a new one to download the document on the current page.
       task_uuid_ = [NSUUID UUID].UUIDString;
       web::DownloadController::FromBrowserState(web_state_->GetBrowserState())
-          ->CreateWebStateDownloadTask(web_state_, task_uuid_, file_size_);
+          ->CreateWebStateDownloadTask(web_state_, task_uuid_, file_size_,
+                                       content_disposition_);
       web::DownloadTask* new_task = tab_helper->GetActiveDownloadTask();
       if (new_task) {
         new_task->AddObserver(this);
@@ -356,7 +364,8 @@ void DocumentDownloadTabHelper::OnPreviousTaskDeleted() {
   waiting_for_previous_task_ = false;
   task_uuid_ = [NSUUID UUID].UUIDString;
   web::DownloadController::FromBrowserState(web_state_->GetBrowserState())
-      ->CreateWebStateDownloadTask(web_state_, task_uuid_, file_size_);
+      ->CreateWebStateDownloadTask(web_state_, task_uuid_, file_size_,
+                                   content_disposition_);
 
   web::DownloadTask* new_task = tab_helper->GetActiveDownloadTask();
   if (new_task) {

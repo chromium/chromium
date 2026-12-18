@@ -112,4 +112,45 @@ TEST_F(DownloadControllerImplTest, NullDelegate) {
       /*total_bytes=*/-1, kMimeType, fake_task_bridge);
 }
 
+// Tests that DownloadController::CreateWebStateDownloadTask calls
+// DownloadControllerDelegate::OnDownloadCreated and preserves
+// Content-Disposition for filename generation.
+TEST_F(DownloadControllerImplTest, OnWebStateDownloadCreated) {
+  NSString* identifier = [NSUUID UUID].UUIDString;
+  const GURL url("https://download.test/files/abc123xyz");
+  const char kInlineContentDisposition[] = "inline; filename=\"document.pdf\"";
+  web_state_.SetCurrentURL(url);
+  web_state_.SetContentsMimeType(kMimeType);
+
+  download_controller_->CreateWebStateDownloadTask(
+      &web_state_, identifier, /*total_bytes=*/1234, kInlineContentDisposition);
+
+  ASSERT_EQ(1U, delegate_->alive_download_tasks().size());
+  DownloadTask* task = delegate_->alive_download_tasks()[0].second.get();
+  EXPECT_EQ(&web_state_, delegate_->alive_download_tasks()[0].first);
+  EXPECT_NSEQ(identifier, task->GetIdentifier());
+  EXPECT_EQ(url, task->GetOriginalUrl());
+  EXPECT_NSEQ(@"download.test", task->GetOriginatingHost());
+  EXPECT_FALSE(task->IsDone());
+  EXPECT_EQ(0, task->GetErrorCode());
+  EXPECT_EQ(1234, task->GetTotalBytes());
+  EXPECT_EQ(-1, task->GetPercentComplete());
+  EXPECT_EQ(kInlineContentDisposition, task->GetContentDisposition());
+  EXPECT_EQ(kMimeType, task->GetMimeType());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("document.pdf")),
+            task->GenerateFileName());
+}
+
+// Tests that DownloadController::CreateWebStateDownloadTask does not crash if
+// used without a delegate.
+TEST_F(DownloadControllerImplTest, OnWebStateDownloadCreatedNullDelegate) {
+  download_controller_->SetDelegate(nullptr);
+  web_state_.SetCurrentURL(GURL("https://download.test/files/abc123xyz"));
+  web_state_.SetContentsMimeType(kMimeType);
+
+  download_controller_->CreateWebStateDownloadTask(
+      &web_state_, [NSUUID UUID].UUIDString, /*total_bytes=*/-1,
+      "inline; filename=\"document.pdf\"");
+}
+
 }  // namespace web

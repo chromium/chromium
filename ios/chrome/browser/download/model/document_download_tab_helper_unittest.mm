@@ -4,7 +4,9 @@
 
 #import "ios/chrome/browser/download/model/document_download_tab_helper.h"
 
+#import "base/files/file_path.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/run_until.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/sync/test/test_sync_service.h"
@@ -27,6 +29,7 @@
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/http/http_response_headers.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/gtest_support.h"
 
@@ -197,6 +200,7 @@ TEST_F(DocumentDownloadTabHelperTest, ContentLengthParsing) {
   web_state_.SetCurrentURL(GURL("https://foo.test"));
   web_state_.SetContentIsHTML(false);
   web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
   context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
       "HTTP/1.1 200 OK\r\n"
       "Content-Length: 12345678\r\n\r\n"));
@@ -232,6 +236,7 @@ TEST_F(DocumentDownloadTabHelperTest, NoContentLengthParsing) {
   web_state_.SetCurrentURL(GURL("https://foo.test"));
   web_state_.SetContentIsHTML(false);
   web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
   context.SetResponseHeaders(
       net::HttpResponseHeaders::TryToCreate("HTTP/1.1 200 OK\r\n"
                                             "Accept-Language: en\r\n\r\n"));
@@ -257,6 +262,171 @@ TEST_F(DocumentDownloadTabHelperTest, NoContentLengthParsing) {
                                       DocumentDownloadState::kNotStarted, 1);
   histogram_tester.ExpectUniqueSample(kIOSDocumentDownloadFinalState,
                                       DocumentDownloadState::kNotStarted, 1);
+}
+
+// Tests that Content-Disposition is preserved for inline PDF downloads even
+// when Content-Length is absent.
+TEST_F(DocumentDownloadTabHelperTest, ContentDispositionParsing) {
+  web_state_.SetContentsMimeType("application/pdf");
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/abc123xyz"));
+  web_state_.SetContentIsHTML(false);
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Disposition: inline; filename=\"document.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&context);
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(-1,
+            download_manager_delegate_.currentDownloadTask->GetTotalBytes());
+  EXPECT_EQ(
+      "inline; filename=\"document.pdf\"",
+      download_manager_delegate_.currentDownloadTask->GetContentDisposition());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("document.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
+}
+
+// Tests that both Content-Disposition and Content-Length are parsed when
+// present together.
+TEST_F(DocumentDownloadTabHelperTest,
+       ContentDispositionAndContentLengthParsing) {
+  web_state_.SetContentsMimeType("application/pdf");
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/abc123xyz"));
+  web_state_.SetContentIsHTML(false);
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Length: 12345678\r\n"
+      "Content-Disposition: inline; filename=\"document.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&context);
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(12345678,
+            download_manager_delegate_.currentDownloadTask->GetTotalBytes());
+  EXPECT_EQ(
+      "inline; filename=\"document.pdf\"",
+      download_manager_delegate_.currentDownloadTask->GetContentDisposition());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("document.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
+}
+
+// Tests that Content-Disposition is reset on subsequent navigations so a
+// previous document's filename is not reused.
+TEST_F(DocumentDownloadTabHelperTest, ContentDispositionClearedOnNavigation) {
+  web_state_.SetContentsMimeType("application/pdf");
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/abc123xyz"));
+  web_state_.SetContentIsHTML(false);
+  web::FakeNavigationContext first_context;
+  first_context.SetHasCommitted(true);
+  first_context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Disposition: inline; filename=\"document.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&first_context);
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("document.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
+
+  web::FakeNavigationContext second_context;
+  second_context.SetHasCommitted(true);
+  web_state_.OnNavigationStarted(&second_context);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return download_manager_delegate_.currentDownloadTask == nullptr;
+  }));
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/other_id"));
+  web_state_.OnNavigationFinished(&second_context);
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_TRUE(
+      download_manager_delegate_.currentDownloadTask->GetContentDisposition()
+          .empty());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("other_id.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
+}
+
+// Tests that uncommitted and same-document navigations do not overwrite or
+// clear Content-Disposition and Content-Length from the committed document.
+TEST_F(DocumentDownloadTabHelperTest,
+       ContentDispositionIgnoredOnUncommittedAndSameDocumentNavigations) {
+  web_state_.SetContentsMimeType("application/pdf");
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/abc123xyz"));
+  web_state_.SetContentIsHTML(false);
+
+  web::FakeNavigationContext committed_context;
+  committed_context.SetHasCommitted(true);
+  committed_context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Length: 12345678\r\n"
+      "Content-Disposition: inline; filename=\"document.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&committed_context);
+
+  web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetHasCommitted(false);
+  uncommitted_context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 204 No Content\r\n"
+      "Content-Length: 999\r\n"
+      "Content-Disposition: inline; filename=\"ignored.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&uncommitted_context);
+
+  web::FakeNavigationContext same_document_context;
+  same_document_context.SetHasCommitted(true);
+  same_document_context.SetIsSameDocument(true);
+  web_state_.OnNavigationFinished(&same_document_context);
+
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(12345678,
+            download_manager_delegate_.currentDownloadTask->GetTotalBytes());
+  EXPECT_EQ(
+      "inline; filename=\"document.pdf\"",
+      download_manager_delegate_.currentDownloadTask->GetContentDisposition());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("document.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
+}
+
+// Tests that Content-Disposition is preserved when the document download task
+// is queued behind an active download.
+TEST_F(DocumentDownloadTabHelperTest, ContentDispositionPreservedWhenQueued) {
+  DownloadManagerTabHelper* download_manager =
+      DownloadManagerTabHelper::FromWebState(&web_state_);
+  auto task = std::make_unique<web::FakeDownloadTask>(GURL("https://foo.bar"),
+                                                      "text/html");
+  task->SetState(web::DownloadTask::State::kInProgress);
+  web::FakeDownloadTask* task_ptr = task.get();
+  download_manager->SetCurrentDownload(std::move(task));
+
+  web_state_.SetContentsMimeType("application/pdf");
+  web_state_.SetCurrentURL(GURL("https://foo.test/files/abc123xyz"));
+  web_state_.SetContentIsHTML(false);
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetResponseHeaders(net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Disposition: inline; filename=\"queued.pdf\"\r\n\r\n"));
+  web_state_.OnNavigationFinished(&context);
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+  ASSERT_EQ(task_ptr, download_manager_delegate_.currentDownloadTask);
+  download_manager_delegate_.currentDownloadTask->Cancel();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return DocumentDownloadTabHelper::FromWebState(&web_state_)
+               ->IsDownloadTaskCreatedByCurrentTabHelper() &&
+           download_manager_delegate_.currentDownloadTask != nullptr;
+  }));
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(
+      "inline; filename=\"queued.pdf\"",
+      download_manager_delegate_.currentDownloadTask->GetContentDisposition());
+  EXPECT_EQ(base::FilePath(FILE_PATH_LITERAL("queued.pdf")),
+            download_manager_delegate_.currentDownloadTask->GenerateFileName());
 }
 
 // Tests that delegate is asked to follow fullscreen when download is not

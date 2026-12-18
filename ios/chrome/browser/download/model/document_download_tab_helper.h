@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <string>
+
 #import "ios/web/public/download/download_task.h"
 #import "ios/web/public/download/download_task_observer.h"
 #import "ios/web/public/web_state.h"
@@ -85,6 +87,9 @@ class DocumentDownloadTabHelper
 
   // The size of the file in bytes, if reported in the response headers.
   int64_t file_size_ = -1;
+
+  // The Content-Disposition header value, if reported in the response headers.
+  std::string content_disposition_;
 
   base::WeakPtrFactory<DocumentDownloadTabHelper> weak_ptr_factory_{this};
 };
