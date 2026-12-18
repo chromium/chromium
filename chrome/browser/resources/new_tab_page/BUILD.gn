@@ -55,7 +55,7 @@ build_webui("build") {
             target_gen_dir) ]
 
   html_to_wrapper_scheme = "chrome"
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   generate_code_cache = enable_webui_generate_code_cache
   if (optimize) {

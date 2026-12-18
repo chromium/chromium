@@ -42,7 +42,7 @@ build_webui("build") {
   ts_definitions =
       [ "//tools/typescript/definitions/chrome_request_presentation_time.d.ts" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   if (optimize) {
     optimize_webui_host = "omnibox-popup.top-chrome"

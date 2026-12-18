@@ -162,7 +162,7 @@ build_webui("build") {
       [ "//chrome/common/read_anything:mojo_webui_enums_ts__generator" ]
   mojo_files = [ "$root_gen_dir/chrome/common/read_anything/read_anything_webui_enums.mojom-webui.ts" ]
 
-  webui_context_type = "untrusted"
+  import_urls_type = "untrusted"
   optimize = optimize_webui
   if (optimize) {
     optimize_webui_host =

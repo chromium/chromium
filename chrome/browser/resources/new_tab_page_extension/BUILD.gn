@@ -148,7 +148,7 @@ build_webui("build") {
             target_gen_dir) ]
 
   html_to_wrapper_scheme = "chrome"
-  webui_context_type = "trusted_only"
+  import_urls_type = "trusted_only"
 
   optimize = optimize_webui
   if (optimize) {

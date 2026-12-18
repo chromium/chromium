@@ -42,6 +42,6 @@ build_webui("build") {
 
   # Used by both trusted and untrusted hosts so all imports in this folder
   # should be scheme-relative.
-  webui_context_type = "relative"
+  import_urls_type = "relative"
   generate_code_cache = enable_webui_generate_code_cache
 }

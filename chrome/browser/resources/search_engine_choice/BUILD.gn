@@ -53,5 +53,5 @@ build_webui("build") {
 
   ts_definitions = [ "//tools/typescript/definitions/metrics_private.d.ts" ]
   ts_composite = true
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

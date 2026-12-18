@@ -42,5 +42,5 @@ build_webui("build") {
 
   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom-webui.ts" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

@@ -18,7 +18,7 @@ build_webui("build") {
   ]
   css_files = [ "app.css" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   ts_deps = [
     "//third_party/lit/v3_0:build_ts",

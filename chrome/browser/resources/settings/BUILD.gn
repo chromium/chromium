@@ -993,7 +993,7 @@ build_webui("build") {
     ts_extra_deps = [ "//ash/webui/common/resources:generate_definitions" ]
   }
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   if (optimize) {
     optimize_webui_host = "settings"

@@ -119,7 +119,7 @@ build_webui("build") {
 
   # ts_composite is needed for JS tests to depend on this.
   ts_composite = true
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   generate_code_cache = enable_webui_generate_code_cache
   if (optimize) {

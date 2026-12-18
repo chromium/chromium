@@ -44,7 +44,7 @@ build_webui("build") {
 
   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom-webui.ts" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   if (optimize) {
     optimize_webui_host = "omnibox-popup.top-chrome"

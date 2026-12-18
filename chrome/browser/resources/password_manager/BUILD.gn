@@ -234,7 +234,7 @@ build_webui("build") {
             target_gen_dir) ]
 
   eslint_enable_web_component_missing_deps = true
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   optimize = optimize_webui
   if (optimize) {
     optimize_webui_host = "password-manager"

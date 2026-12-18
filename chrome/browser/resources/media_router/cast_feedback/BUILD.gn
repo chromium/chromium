@@ -26,5 +26,5 @@ build_webui("build") {
     "//tools/typescript/definitions/chrome_send.d.ts",
     "//tools/typescript/definitions/feedback_private.d.ts",
   ]
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

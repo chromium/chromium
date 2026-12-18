@@ -41,5 +41,5 @@ build_webui("build") {
     "$root_gen_dir/components/tab_groups/public/mojom/tab_group_types.mojom-webui.ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

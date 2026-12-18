@@ -65,7 +65,7 @@ build_webui("build") {
     "user_skills_page.css",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   mojo_files_deps = [
     "//chrome/browser/ui/webui/skills:mojo_bindings_ts__generator",
