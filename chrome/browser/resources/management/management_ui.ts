@@ -14,13 +14,10 @@ import './promotion_banner.js';
 import '/strings.m.js';
 
 // <if expr="not is_android">
-import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 // </if>
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-// <if expr="not is_android">
-import {assert} from 'chrome://resources/js/assert.js';
-// </if>
 import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {sanitizeInnerHtml} from 'chrome://resources/js/parse_html_subset.js';
@@ -196,12 +193,7 @@ export class ManagementUiElement extends ManagementUiElementBase {
     this.getThreatProtectionInfo_();
 
     // <if expr="not is_android">
-    const enableWebuiRefresh2026 =
-        loadTimeData.getString('webuiRefresh2026') !== '';
-    if (enableWebuiRefresh2026) {
-      this.addThemedColors_();
-      ColorChangeUpdater.forDocument().start();
-    }
+    ColorChangeUpdater.forDocument().start();
     // </if>
 
     // <if expr="not is_chromeos">
@@ -576,16 +568,6 @@ export class ManagementUiElement extends ManagementUiElementBase {
       // </if>
     });
   }
-
-  // <if expr="not is_android">
-  private addThemedColors_() {
-    assert(document.body.querySelector(COLORS_CSS_SELECTOR) === null);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'chrome://theme/colors.css?sets=ui,chrome';
-    document.body.appendChild(link);
-  }
-  // </if>
 }
 
 declare global {

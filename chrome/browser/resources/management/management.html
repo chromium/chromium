@@ -1,25 +1,33 @@
 <!doctype html>
 <html dir="$i18n{textdirection}" lang="$i18n{language}" class="loading"
-    $i18n{webuiRefresh2026} $i18n{webuiRoundedIconsAttribute}>
+    $i18n{webuiRoundedIconsAttribute}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, user-scalable=yes">
   <meta name="color-scheme" content="light dark">
   <title>$i18n{title}</title>
 
+<if expr="not is_android">
+  <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+</if>
   <link rel="stylesheet" href="chrome://resources/css/md_colors.css">
   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
   <style>
     html {
+<if expr="not is_android">
+      background: var(--color-webui-page-background);
+</if>
       height: 100%;
       overflow: hidden;
     }
 
+<if expr="is_android">
     @media (prefers-color-scheme: dark) {
       html {
         background: var(--md-background-color);
       }
     }
+</if>
 
     html.loading::before {
       border-bottom: var(--md-toolbar-border);
@@ -32,10 +40,6 @@
     body {
       height: 100%;
       margin: 0;
-    }
-
-    html[webui-refresh-2026] {
-      background: var(--color-webui-page-background);
     }
   </style>
 
