@@ -32,12 +32,12 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalExternalViewDragDropReorderStrategy.DropTargetResult;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.LocalizationUtils;
 
 /** Unit tests for {@link VerticalTabDropIndicatorDecoration}. */
@@ -212,7 +212,7 @@ public class VerticalTabDropIndicatorDecorationUnitTest {
                 new DropTargetResult(
                         DropTargetResult.TargetType.MAIN_LIST,
                         /* destTabIndex= */ TabList.INVALID_TAB_INDEX,
-                        /* destGroupId= */ new Token(1L, 2L),
+                        /* destGroupId= */ TabGroupId.generateNew(),
                         /* isPinned= */ false,
                         /* isZeroPinnedState= */ false,
                         /* isZeroNormalTabsState= */ false,
@@ -248,7 +248,7 @@ public class VerticalTabDropIndicatorDecorationUnitTest {
                 new DropTargetResult(
                         DropTargetResult.TargetType.MAIN_LIST,
                         /* destTabIndex= */ TabList.INVALID_TAB_INDEX,
-                        /* destGroupId= */ new Token(1L, 2L),
+                        /* destGroupId= */ TabGroupId.generateNew(),
                         /* isPinned= */ false,
                         /* isZeroPinnedState= */ false,
                         /* isZeroNormalTabsState= */ false,

@@ -40,7 +40,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
@@ -395,7 +394,8 @@ public class VerticalTabListRenderTest {
                     view[0] = inflateAndAttachTabItemView();
                     PropertyModel model =
                             createTabListItemModelBuilder(
-                                            "Child Glic Tab", /* groupId= */ Token.createRandom())
+                                            "Child Glic Tab",
+                                            /* groupId= */ TabGroupId.generateNew())
                                     .with(TabProperties.IS_GLIC_ACTIVE, true)
                                     .with(
                                             TabProperties.TAB_ACTION_BUTTON_DATA,
@@ -421,7 +421,7 @@ public class VerticalTabListRenderTest {
                     view[0] = inflateAndAttachTabItemView();
                     PropertyModel model =
                             createTabListItemModelBuilder(
-                                            "Child AI Tab", /* groupId= */ Token.createRandom())
+                                            "Child AI Tab", /* groupId= */ TabGroupId.generateNew())
                                     .with(TabProperties.ALERT_STATE, TabAlert.ACTOR_ACCESSING)
                                     .with(
                                             TabProperties.TAB_ACTION_BUTTON_DATA,
@@ -811,8 +811,8 @@ public class VerticalTabListRenderTest {
                                     .build());
 
                     // Tab Group Header and Nesting Tabs
-                    Token groupId = Token.createRandom();
-                    when(tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
+                    TabGroupId groupId = TabGroupId.generateNew();
+                    when(tabModel.getTabGroupColorWithFallback(groupId))
                             .thenReturn(TabGroupColorId.BLUE);
 
                     addGroupHeaderListItem(
@@ -1460,13 +1460,13 @@ public class VerticalTabListRenderTest {
                     view[0] = recyclerView;
 
                     // Build mock layout.
-                    Token groupId = Token.createRandom();
+                    TabGroupId groupId = TabGroupId.generateNew();
                     addGroupHeaderListItem(
                             tabListModel,
                             createGroupHeaderItemModelBuilder(
                                             "Group", groupId, TabGroupColorId.BLUE, isCollapsed)
                                     .build());
-                    when(tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
+                    when(tabModel.getTabGroupColorWithFallback(groupId))
                             .thenReturn(TabGroupColorId.BLUE);
                     if (!isCollapsed) {
                         addTabListItem(
@@ -1914,7 +1914,7 @@ public class VerticalTabListRenderTest {
     }
 
     private PropertyModel.Builder createTabListItemModelBuilder(
-            String title, @Nullable Token groupId) {
+            String title, @Nullable TabGroupId groupId) {
         // TAB_ID and RAIL_COLLAPSE_STATE are always set by TabListMediator for vertical tabs.
         return new PropertyModel.Builder(TabProperties.ALL_KEYS_VERTICAL_TAB)
                 .with(TabProperties.TAB_ID, mNextTabId++)
@@ -1927,7 +1927,7 @@ public class VerticalTabListRenderTest {
 
     private PropertyModel.Builder createGroupHeaderItemModelBuilder(
             String title,
-            Token headerId,
+            TabGroupId headerId,
             @Nullable @TabGroupColorId Integer color,
             boolean isCollapsed) {
         // RAIL_COLLAPSE_STATE is always set by TabListMediator for vertical tabs.

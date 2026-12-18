@@ -23,13 +23,13 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -137,9 +137,7 @@ public class PinnedTabGridMediatorUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, 1)
-                        .with(
-                                TabProperties.TAB_GROUP_HEADER_ID,
-                                new Token(/* high= */ 1L, /* low= */ 2L))
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew())
                         .with(CARD_TYPE, TAB_GROUP)
                         .build();
         mMainModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));

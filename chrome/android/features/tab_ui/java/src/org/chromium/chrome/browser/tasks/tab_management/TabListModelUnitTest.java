@@ -46,7 +46,7 @@ public class TabListModelUnitTest {
         PropertyModel groupModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
                         .build();
         tabListModel.add(new ListItem(UiType.TAB_GROUP, groupModel));
 
@@ -128,9 +128,7 @@ public class TabListModelUnitTest {
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
                         .with(TabProperties.TAB_ID, 1)
-                        .with(
-                                TabProperties.TAB_GROUP_HEADER_ID,
-                                TabGroupId.generateNew().getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew())
                         .build();
 
         TabItem matchingItem = tabItem(/* tabId= */ 1);
@@ -149,7 +147,7 @@ public class TabListModelUnitTest {
         PropertyModel tabWithHeaderModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
                         .build();
         PropertyModel tabModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -225,7 +223,7 @@ public class TabListModelUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, headerGroupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, headerGroupId)
                         .build();
         tabListModel.add(new ListItem(UiType.TAB, headerModel));
 
@@ -364,7 +362,7 @@ public class TabListModelUnitTest {
         PropertyModel propertyModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
                         .build();
         return new ListItem(UiType.TAB_GROUP, propertyModel);
     }

@@ -25,7 +25,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -1014,12 +1013,12 @@ class TabVerticalViewBinder {
      */
     private static void setupTabGroupHeaderHoverListener(PropertyModel model, ViewGroup view) {
         @Nullable View menuButton = view.findViewById(R.id.menu_button);
-        @Nullable Token tabGroupId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
+        @Nullable TabGroupId tabGroupId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
         @Nullable TabHoverListener listener = model.get(TabProperties.TAB_HOVER_LISTENER);
 
         VerticalTabItemHoverController.setupTabGroupHeaderHover(
                 listener,
-                TabGroupId.fromOptionalToken(tabGroupId),
+                tabGroupId,
                 view,
                 menuButton,
                 (isHovered) -> updateGroupHeaderIcons(model, view, isHovered));

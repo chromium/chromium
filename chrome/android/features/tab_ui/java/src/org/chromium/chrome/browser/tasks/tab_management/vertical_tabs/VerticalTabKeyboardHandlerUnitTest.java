@@ -33,7 +33,6 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -57,7 +56,7 @@ public class VerticalTabKeyboardHandlerUnitTest {
     private static final int TAB_ID_3 = 103;
     private static final int PINNED_TAB_ID_1 = 201;
     private static final int PINNED_TAB_ID_2 = 202;
-    private static final Token GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -222,11 +221,10 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
         focusItem(mRecyclerView, 0);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(GROUP_ID)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabsInGroup(GROUP_ID)).thenReturn(List.of(mTab1));
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(GROUP_ID), 1);
+        verify(mTabModel).moveGroupToIndex(GROUP_ID, 1);
     }
 
     @Test

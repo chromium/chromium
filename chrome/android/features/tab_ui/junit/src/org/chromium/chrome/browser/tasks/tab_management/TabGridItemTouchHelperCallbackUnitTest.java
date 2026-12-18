@@ -58,7 +58,6 @@ import org.robolectric.Robolectric;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.UserActionTester;
@@ -309,7 +308,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, Token.createRandom())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew())
                         .with(CARD_ANIMATION_STATUS, AnimationStatus.CARD_RESTORE)
                         .with(CARD_ALPHA, 1f)
                         .with(CARD_TYPE, ModelType.TAB_GROUP)
@@ -387,7 +386,7 @@ public class TabGridItemTouchHelperCallbackUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB3_ID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, Token.createRandom())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew())
                         .with(CARD_ANIMATION_STATUS, AnimationStatus.CARD_RESTORE)
                         .with(CARD_ALPHA, 1f)
                         .with(CARD_TYPE, ModelType.TAB_GROUP)
@@ -1336,13 +1335,11 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
     @Test
     public void onTabMergeToGroup_mergeWithExistingGroup() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         mModel.get(POSITION2).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION2).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        doReturn(List.of(mTab2))
-                .when(mTabModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
+        doReturn(List.of(mTab2)).when(mTabModel).getTabsInGroup(groupId);
 
         // Simulate the selection of card#1 in TabListModel.
         mItemTouchHelperCallback.setSelectedTabIndexForTesting(POSITION1);
@@ -1364,14 +1361,12 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
     @Test
     public void onTabMergeToGroup_mergeGroupOntoStandaloneTab() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         mModel.get(POSITION1).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION1).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        doReturn(List.of(mTab1, mTab3))
-                .when(mTabModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab3.getTabGroupId()).thenReturn(groupId);
+        doReturn(List.of(mTab1, mTab3)).when(mTabModel).getTabsInGroup(groupId);
 
         mItemTouchHelperCallback.setSelectedTabIndexForTesting(POSITION1);
         mItemTouchHelperCallback.setHoveredTabIndexForTesting(POSITION2);
@@ -1390,14 +1385,12 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
     @Test
     public void onReleaseTab_MergeGroupOntoTab_ListShifts_ResetsCardStates() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         mModel.get(POSITION1).model.set(CARD_TYPE, ModelType.TAB_GROUP);
         mModel.get(POSITION1).model.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        doReturn(List.of(mTab1, mTab3))
-                .when(mTabModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab3.getTabGroupId()).thenReturn(groupId);
+        doReturn(List.of(mTab1, mTab3)).when(mTabModel).getTabsInGroup(groupId);
 
         PropertyModel draggedModel = mModel.get(POSITION1).model;
         PropertyModel hoveredModel = mModel.get(POSITION2).model;

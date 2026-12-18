@@ -145,7 +145,7 @@ public class TabListModel extends ModelList {
         for (int i = 0; i < size(); i++) {
             PropertyModel model = get(i).model;
             if (model.get(CARD_TYPE) == TAB_GROUP
-                    && tabGroupId.getToken().equals(model.get(TAB_GROUP_HEADER_ID))) {
+                    && tabGroupId.equals(model.get(TAB_GROUP_HEADER_ID))) {
                 return i;
             }
         }
@@ -265,7 +265,7 @@ public class TabListModel extends ModelList {
                     && TabProperties.getTabId(model) == tabItem.getTabId();
         } else if (item instanceof TabGroupItem groupItem) {
             return TabProperties.isTabGroupHeader(model)
-                    && groupItem.getTabGroupId().getToken().equals(model.get(TAB_GROUP_HEADER_ID));
+                    && groupItem.getTabGroupId().equals(model.get(TAB_GROUP_HEADER_ID));
         }
         assert false : "Unsupported TabListItem: " + item;
         return false;
@@ -333,9 +333,7 @@ public class TabListModel extends ModelList {
     public @Nullable TabGroupId getTabGroupIdForIndex(int index) {
         if (!isValidIndex(index)) return null;
         PropertyModel model = get(index).model;
-        return TabProperties.isTabGroupHeader(model)
-                ? TabGroupId.fromOptionalToken(model.get(TAB_GROUP_HEADER_ID))
-                : null;
+        return TabProperties.isTabGroupHeader(model) ? model.get(TAB_GROUP_HEADER_ID) : null;
     }
 
     /**

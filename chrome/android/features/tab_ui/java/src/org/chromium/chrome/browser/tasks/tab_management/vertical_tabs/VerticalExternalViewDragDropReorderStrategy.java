@@ -12,7 +12,6 @@ import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.dragdrop.ChromeTabDropDataAndroid;
@@ -54,7 +53,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
 
         public final @TargetType int targetType;
         public final int destTabIndex;
-        public final @Nullable Token destGroupId;
+        public final @Nullable TabGroupId destGroupId;
         public final boolean isPinned;
         public final boolean isZeroPinnedState;
         public final boolean isZeroNormalTabsState;
@@ -67,7 +66,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
         public DropTargetResult(
                 @TargetType int targetType,
                 int destTabIndex,
-                @Nullable Token destGroupId,
+                @Nullable TabGroupId destGroupId,
                 boolean isPinned,
                 boolean isZeroPinnedState,
                 boolean isZeroNormalTabsState,
@@ -258,9 +257,9 @@ public class VerticalExternalViewDragDropReorderStrategy {
     }
 
     private static TabGroupRange getTabGroupRange(
-            TabModel tabModel, @Nullable Token groupId, int firstNonPinnedIndex) {
+            TabModel tabModel, @Nullable TabGroupId groupId, int firstNonPinnedIndex) {
         if (groupId != null) {
-            List<Tab> groupTabs = tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+            List<Tab> groupTabs = tabModel.getTabsInGroup(groupId);
             if (!groupTabs.isEmpty()) {
                 int firstIndex = TabGroupUtils.getFirstTabModelIndexForList(tabModel, groupTabs);
                 int lastIndex = TabGroupUtils.getLastTabModelIndexForList(tabModel, groupTabs);
@@ -271,7 +270,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
         return new TabGroupRange(firstNonPinnedIndex, firstNonPinnedIndex);
     }
 
-    private static @Nullable Token getGroupId(PropertyModel model) {
+    private static @Nullable TabGroupId getGroupId(PropertyModel model) {
         if (TabProperties.isTabGroupHeader(model)) {
             return model.get(TabProperties.TAB_GROUP_HEADER_ID);
         } else if (TabProperties.isTabInGroup(model)) {
@@ -321,10 +320,9 @@ public class VerticalExternalViewDragDropReorderStrategy {
         for (int i = adapterPos - 1; i >= 0; i--) {
             if (!mModelList.isValidIndex(i)) continue;
             PropertyModel model = mModelList.get(i).model;
-            Token groupId = getGroupId(model);
+            TabGroupId groupId = getGroupId(model);
             if (groupId != null) {
-                List<Tab> groupTabs =
-                        tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+                List<Tab> groupTabs = tabModel.getTabsInGroup(groupId);
                 if (!groupTabs.isEmpty()) {
                     return TabGroupUtils.getLastTabModelIndexForList(tabModel, groupTabs) + 1;
                 }
@@ -344,10 +342,9 @@ public class VerticalExternalViewDragDropReorderStrategy {
         for (int i = adapterPos + 1; i < mModelList.size(); i++) {
             if (!mModelList.isValidIndex(i)) continue;
             PropertyModel model = mModelList.get(i).model;
-            Token groupId = getGroupId(model);
+            TabGroupId groupId = getGroupId(model);
             if (groupId != null) {
-                List<Tab> groupTabs =
-                        tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId));
+                List<Tab> groupTabs = tabModel.getTabsInGroup(groupId);
                 if (!groupTabs.isEmpty()) {
                     return TabGroupUtils.getFirstTabModelIndexForList(tabModel, groupTabs);
                 }
@@ -570,7 +567,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
         boolean isGroupHeader = TabProperties.isTabGroupHeader(model);
         boolean isCollapsed = isGroupHeader && TabProperties.isTabGroupCollapsed(model);
         boolean isChildTab = TabProperties.isTabInGroup(model);
-        Token groupId = getGroupId(model);
+        TabGroupId groupId = getGroupId(model);
 
         float childCenterY = getViewCenterY(child);
         boolean isTopHalf = localY < childCenterY;
@@ -607,7 +604,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
             TabGroupRange range = getTabGroupRange(tabModel, groupId, firstNonPinnedIndex);
             int destTabIndex = MathUtils.clamp(range.firstIndex, firstNonPinnedIndex, tabCount);
             boolean insertBefore = isTopHalf;
-            Token destGroupId = insertBefore ? null : groupId;
+            TabGroupId destGroupId = insertBefore ? null : groupId;
             boolean isGroupTopOrBottomBoundary = insertBefore;
 
             return new DropTargetResult(
@@ -644,7 +641,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
                                     || localY > child.getBottom());
 
             int destTabIndex;
-            Token destGroupId;
+            TabGroupId destGroupId;
             boolean isGroupTopOrBottomBoundary;
             if (isBelowGroupThreshold) {
                 destTabIndex = MathUtils.clamp(range.lastIndex + 1, firstNonPinnedIndex, tabCount);
@@ -699,7 +696,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
 
         PropertyModel model = mModelList.get(adapterPos).model;
         int targetTabId = TabProperties.getTabId(model);
-        Token targetGroupId = getGroupId(model);
+        TabGroupId targetGroupId = getGroupId(model);
 
         int firstNonPinnedIndex = tabModel.findFirstNonPinnedTabIndex();
         int tabCount = tabModel.getCount();
@@ -723,7 +720,7 @@ public class VerticalExternalViewDragDropReorderStrategy {
                 if (pos == RecyclerView.NO_POSITION || !mModelList.isValidIndex(pos)) continue;
 
                 PropertyModel childModel = mModelList.get(pos).model;
-                Token gid = getGroupId(childModel);
+                TabGroupId gid = getGroupId(childModel);
                 if (Objects.equals(gid, targetGroupId)) {
                     if (v.getTop() < envelopeTop) {
                         envelopeTop = v.getTop();

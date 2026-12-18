@@ -482,14 +482,13 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
 
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(1L, 2L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, destGroupId); // It's a header.
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
 
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(List.of(mTab2));
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(List.of(mTab2));
 
         // distance > 0 -> dragging downward.
         setBindingAdapterPosition(mViewHolder, 0);
@@ -509,7 +508,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
 
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(1L, 2L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, destGroupId);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
 
@@ -518,8 +517,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
 
         // Mock target as lowest tab.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(List.of(mTab3, mTab2));
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(List.of(mTab3, mTab2));
 
         // distance < 0 -> dragging upward.
         setBindingAdapterPosition(mViewHolder, 2);
@@ -536,7 +534,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     public void testOnMove_ChildTab() {
         // Verify onMove appropriately moves the tab in the TabModel based on bounds constraints.
         mPropertyModel.set(TabProperties.TAB_ID, 1);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
@@ -545,7 +543,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab2.getIsPinned()).thenReturn(false);
 
         // Set a group ID to make it a child tab.
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
 
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
@@ -563,50 +561,50 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     public void testOnMove_SolitaryChildTabWithoutDataProvider() {
         // Solitary child tab (group of 1) should move as a group via moveGroupToIndex.
         mPropertyModel.set(TabProperties.TAB_ID, 1);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
 
         when(mTab1.getIsPinned()).thenReturn(false);
         when(mTab2.getIsPinned()).thenReturn(false);
 
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
 
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(1);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(1);
 
         when(mTabModel.indexOf(mTab2)).thenReturn(5);
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(0);
 
         assertTrue(mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder));
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 5);
+        verify(mTabModel).moveGroupToIndex(groupId, 5);
     }
 
     @Test
     public void testOnMove_SolitaryChild_MovesAsGroup() {
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
 
         when(mTab1.getIsPinned()).thenReturn(false);
         when(mTab2.getIsPinned()).thenReturn(false);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
         when(mDataProvider.getTabModelForTabId(1)).thenReturn(mTabModel);
         // Provider reports a solitary child while TabModel disagrees with 2 tabs.
-        when(mDataProvider.getTabCountForGroup(TabGroupId.fromRawToken(groupId))).thenReturn(1);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromRawToken(groupId))).thenReturn(2);
+        when(mDataProvider.getTabCountForGroup(groupId)).thenReturn(1);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(2);
         when(mTabModel.indexOf(mTab2)).thenReturn(5);
         when(mTabModel.findFirstNonPinnedTabIndex()).thenReturn(0);
 
         assertTrue(callback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder));
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 5);
+        verify(mTabModel).moveGroupToIndex(groupId, 5);
     }
 
     @Test
@@ -614,7 +612,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         // Verify onMove appropriately moves the tab in the TabModel when swapping with another
         // child tab in the same group that has more tabs.
         mPropertyModel.set(TabProperties.TAB_ID, 1);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
@@ -624,9 +622,9 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab3.getIsPinned()).thenReturn(false);
 
         // All tabs are in the same group.
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
+        when(mTab3.getTabGroupId()).thenReturn(groupId);
 
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
@@ -649,17 +647,17 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnMove_ChildTabToDifferentGroup_Ungroups() {
         mPropertyModel.set(TabProperties.TAB_ID, 1);
-        Token groupId1 = new Token(1L, 2L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId1);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
 
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token groupId2 = new Token(3L, 4L);
+        TabGroupId groupId2 = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId2);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
 
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId1));
+        when(mTab1.getTabGroupId()).thenReturn(groupId1);
 
         // distance > 0 -> dragging downward.
         setBindingAdapterPosition(mViewHolder, 0);
@@ -799,14 +797,13 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Test
     public void testClearView_AbortedByEsc_RevertsTabGroupWithoutDataProvider() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         when(mTab1.getId()).thenReturn(1);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1));
         when(mTabModel.indexOf(mTab1)).thenReturn(2);
 
         // Mimic a drag -> cancel (ESC key).
@@ -814,7 +811,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mCallback.markDragAbortedByEsc();
         mCallback.clearView(mRecyclerView, mViewHolder);
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 2);
+        verify(mTabModel).moveGroupToIndex(groupId, 2);
     }
 
     @Test
@@ -1112,7 +1109,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     public void testCanDropOver_GroupHeaderOnChild() {
         // Current is a group header.
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
 
         // Target is a tab in the same group.
@@ -1124,7 +1121,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         assertFalse(mCallback.canDropOver(mRecyclerView, mViewHolder, mTargetViewHolder));
 
         // Different group.
-        Token differentGroupId = new Token(3L, 4L);
+        TabGroupId differentGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, differentGroupId);
         // Dragging a group over a child of another group should still be atomic (return false).
         assertFalse(mCallback.canDropOver(mRecyclerView, mViewHolder, mTargetViewHolder));
@@ -1132,12 +1129,12 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testOnMove_GroupHeader_Downward() {
-        Token groupId = new Token(1L, 2L);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(3L, 4L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, destGroupId);
 
         setBindingAdapterPosition(mViewHolder, 0);
@@ -1151,8 +1148,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
 
         List<Tab> destinationGroup = List.of(mTab2, mTab3);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(destinationGroup);
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(destinationGroup);
 
         when(mTabModel.indexOf(mTab2)).thenReturn(5);
         when(mTabModel.indexOf(mTab3)).thenReturn(6);
@@ -1161,17 +1157,17 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         assertTrue(mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder));
 
         // For distance > 0, should use getLastTabModelIndexForList (which is 6).
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 6);
+        verify(mTabModel).moveGroupToIndex(groupId, 6);
     }
 
     @Test
     public void testOnMove_GroupHeader_Upward() {
-        Token groupId = new Token(1L, 2L);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(3L, 4L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, destGroupId);
 
         setBindingAdapterPosition(mViewHolder, 5);
@@ -1185,8 +1181,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
 
         List<Tab> destinationGroup = List.of(mTab2, mTab3);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(destinationGroup);
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(destinationGroup);
 
         when(mTabModel.indexOf(mTab2)).thenReturn(0);
         when(mTabModel.indexOf(mTab3)).thenReturn(1);
@@ -1195,7 +1190,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         assertTrue(mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder));
 
         // For distance < 0, should use getFirstTabModelIndexForList (which is 0).
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 0);
+        verify(mTabModel).moveGroupToIndex(groupId, 0);
     }
 
     // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
@@ -1213,7 +1208,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Test
     public void testOnSelectedChanged_DragGroupHeader_PreservesSelectionWithoutDataProvider() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
@@ -1221,8 +1216,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
 
         // Setup mModel indices.
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
@@ -1240,7 +1234,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testOnSelectedChanged_DragCollapsedGroupHeader_DoesNotSelectTab() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
@@ -1249,8 +1243,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
 
         // Setup mModel indices.
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
@@ -1279,7 +1272,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnSelectedChanged_GroupHeader_UpdatesInactiveChildren() {
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
@@ -1287,11 +1280,9 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
         when(mTab3.getId()).thenReturn(3);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(mTabModel);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(groupId))).thenReturn(List.of());
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(mTabModel);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of());
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
         when(mTabModel.indexOf(mTab2)).thenReturn(1);
         when(mTabModel.index()).thenReturn(1);
@@ -1315,17 +1306,15 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnSelectedChanged_GroupHeader_PreservesSelection() {
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(mTabModel);
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(mTabModel);
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
         when(mTabModel.indexOf(mTab2)).thenReturn(1);
         when(mTabModel.index()).thenReturn(1);
@@ -1341,7 +1330,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnChildDraw_DragsGroupChildren() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
 
         // Child view inside group.
@@ -1351,7 +1340,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Child view outside group.
         SimpleRecyclerViewAdapter.ViewHolder childVH2 =
-                createChildViewHolder(mChildView2, 3, new Token(3L, 4L));
+                createChildViewHolder(mChildView2, 3, TabGroupId.generateNew());
         View childView2 = childVH2.itemView;
 
         attachRecyclerViewChildren(childVH1, childVH2);
@@ -1377,7 +1366,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testClearView_RestoresChildren() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         // Setup a child view to simulate a drag in progress.
         SimpleRecyclerViewAdapter.ViewHolder childVH1 =
                 createChildViewHolder(mChildView, 2, groupId);
@@ -1413,9 +1402,9 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnChildDraw_SolitaryChild_HeaderScrolledOff_DoesNotResetOtherRows() {
         // Drag a group's only tab; its header (whose TAB_ID matches the tab) moves with it.
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromRawToken(groupId))).thenReturn(1);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(1);
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         headerHolder.model.set(TabProperties.TAB_ID, 1);
@@ -1433,7 +1422,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // The header scrolls off while another group's header, with the same TAB_ID, is shown.
         SimpleRecyclerViewAdapter.ViewHolder otherHeaderHolder =
-                createGroupHeaderViewHolder(new Token(3L, 4L), 100, 50);
+                createGroupHeaderViewHolder(TabGroupId.generateNew(), 100, 50);
         otherHeaderHolder.model.set(TabProperties.TAB_ID, 1);
         mockRecyclerViewChildren(mViewHolder, otherHeaderHolder);
         otherHeaderHolder.itemView.setTranslationY(7f);
@@ -1457,7 +1446,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnChildDraw_GroupHeader_FirstChildScrolledOff_DoesNotResetDraggedHeader() {
         // Drag a group header whose TAB_ID matches its first tab.
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 2);
@@ -1503,7 +1492,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Make target a child tab.
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
 
         assertTrue(mCallback.canDropOver(mRecyclerView, mViewHolder, mTargetViewHolder));
@@ -1516,12 +1505,12 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Setup currently dragged item (mViewHolder) as a group header.
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
-        mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, new Token(1L, 2L));
+        mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew());
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
 
         // Setup target item as a group header.
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
-        Token targetGroupId = new Token(3L, 4L);
+        TabGroupId targetGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, targetGroupId);
 
         // Add a child tab to the target group in the RecyclerView.
@@ -1552,7 +1541,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Setup target item as a group header.
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
-        Token targetGroupId = new Token(3L, 4L);
+        TabGroupId targetGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, targetGroupId);
 
         // Add a child tab to the target group in the RecyclerView.
@@ -1625,14 +1614,14 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Setup target item as a child tab of a group.
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
         mTargetViewHolder.itemView.layout(0, -200, 100, -100); // Center is y=-150.
 
         // Mock TabModel to target the lowest tab.
         when(mTab2.getId()).thenReturn(2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
+        when(mTabModel.getTabsInGroup(groupId))
                 .thenReturn(List.of(mTab1, mTab2)); // last item is target.
 
         List<RecyclerView.ViewHolder> targets = List.of(mTargetViewHolder);
@@ -1664,7 +1653,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                 /* left= */ 0, /* top= */ 0, /* right= */ 100, /* bottom= */ 100);
 
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
         mTargetViewHolder.itemView.layout(
@@ -1673,10 +1662,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         // Provider says mTab2 is the lowest tab while TabModel says mTab1 is lowest.
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab2, mTab1));
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab2, mTab1));
 
         List<RecyclerView.ViewHolder> targets = List.of(mTargetViewHolder);
 
@@ -1703,14 +1690,13 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_SolitaryChild() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
 
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1));
 
         assertFalse(mCallback.hasDragEscapedBounds(mRecyclerView, mViewHolder, 0, 0, 0, 0));
     }
@@ -1719,17 +1705,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_FirstChild_DragUp_ThresholdMetWithoutDataProvider() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
 
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
@@ -1743,7 +1728,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     public void testHasDragEscapedBounds_FirstChild_DragUp_UngroupsAtThreshold() {
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
 
@@ -1751,9 +1736,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab2.getId()).thenReturn(2);
         // Provider returns 2 group tabs while TabModel returns 1 tab.
         when(mDataProvider.getTabModelForTabId(1)).thenReturn(mTabModel);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(groupId))).thenReturn(List.of(mTab1));
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1));
 
         mViewHolder.itemView.layout(
                 /* left= */ 0, /* top= */ 200, /* right= */ 100, /* bottom= */ 300);
@@ -1773,17 +1757,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_FirstChild_DragUp_ThresholdNotMet() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
 
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
@@ -1794,17 +1777,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_LastChild_DragDown_ThresholdMet() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 2);
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2)); // tab2 is last.
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2)); // tab2 is last.
 
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
@@ -1817,18 +1799,18 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_MiddleChild_DragUpOrDown() {
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 2);
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
         when(mTab3.getId()).thenReturn(3);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab3.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
+        when(mTab3.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
+        when(mTabModel.getTabsInGroup(groupId))
                 .thenReturn(List.of(mTab1, mTab2, mTab3)); // tab2 is middle.
 
         mViewHolder.itemView.layout(0, 200, 100, 300);
@@ -2017,7 +1999,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     // ============================================================================================
 
     private SimpleRecyclerViewAdapter.ViewHolder createChildViewHolder(
-            View view, int tabId, Token groupId) {
+            View view, int tabId, TabGroupId groupId) {
         SimpleRecyclerViewAdapter.ViewHolder viewHolder =
                 new SimpleRecyclerViewAdapter.ViewHolder(view, /* binder= */ null);
         PropertyModel model = new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID).build();
@@ -2036,7 +2018,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     }
 
     private void setupDragGroupHeaderState() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
@@ -2044,8 +2026,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
 
         // Setup mModel indices.
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
@@ -2198,23 +2179,21 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         VerticalTabListItemTouchHelperCallback.DragDropResult.ABORTED_BY_ESC);
 
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         mPropertyModel.set(TabProperties.IS_COLLAPSED, true);
 
-        when(mDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(mTabModel);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(mTabModel);
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
         when(mTabModel.indexOf(mTab1)).thenReturn(2);
 
         callback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
         callback.markDragAbortedByEsc();
         callback.clearView(mRecyclerView, mViewHolder);
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 2);
+        verify(mTabModel).moveGroupToIndex(groupId, 2);
         histogramWatcher.assertExpected();
     }
 
@@ -2321,7 +2300,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         VerticalTabListItemTouchHelperCallback.DragDropResult.REORDERED);
 
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
@@ -2329,10 +2308,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mDataProvider.getTabsInGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(mTabModel);
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(mTabModel);
         when(mTabModel.getTabsInGroup(any())).thenReturn(Collections.emptyList());
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
 
@@ -2351,20 +2328,19 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         VerticalTabListItemTouchHelperCallback.DragDropResult.DRAGGED_OUT);
 
         VerticalTabListItemTouchHelperCallback callback = createCallback(mDataProvider);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         setBindingAdapterPosition(mViewHolder, 0);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         mPropertyModel.set(TabProperties.IS_COLLAPSED, true);
 
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
-        when(mDataProvider.getTabsInGroup(tabGroupId)).thenReturn(List.of(mTab1, mTab2));
-        when(mDataProvider.getTabModelForTabGroupId(tabGroupId)).thenReturn(mTabModel);
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(mTabModel);
         when(mTabModel.indexOf(mTab1)).thenReturn(0);
 
         callback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
-        when(mDataProvider.getTabsInGroup(tabGroupId)).thenReturn(Collections.emptyList());
-        when(mDataProvider.getTabModelForTabGroupId(tabGroupId)).thenReturn(null);
+        when(mDataProvider.getTabsInGroup(groupId)).thenReturn(Collections.emptyList());
+        when(mDataProvider.getTabModelForTabGroupId(groupId)).thenReturn(null);
         callback.clearView(mRecyclerView, mViewHolder);
 
         histogramWatcher.assertExpected();
@@ -2373,7 +2349,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testOnMove_GroupHeaderWithoutTabId_StaysBelowPinnedTabs() {
         // Groups are never pinned, so a moved group stays at or after the first non-pinned index.
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_ID, Tab.INVALID_TAB_ID);
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
@@ -2389,7 +2365,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         assertTrue(mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder));
 
-        verify(mTabModel).moveGroupToIndex(TabGroupId.fromRawToken(groupId), 1);
+        verify(mTabModel).moveGroupToIndex(groupId, 1);
     }
 
     @Test
@@ -2403,7 +2379,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, null);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(1L, 2L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, destGroupId);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
@@ -2414,7 +2390,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
         mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(destGroupId);
         mCallback.clearView(mRecyclerView, mViewHolder);
 
         histogramWatcher.assertExpected();
@@ -2428,17 +2404,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         VerticalTabListItemTouchHelperCallback.DragDropResult.UNGROUPED);
 
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.indexOf(mTab1)).thenReturn(1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
@@ -2460,7 +2435,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, null);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(1L, 2L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, destGroupId);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
@@ -2471,17 +2446,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
         mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(destGroupId);
         mCallback.clearView(mRecyclerView, mViewHolder);
 
         // 2. Ungroup Tab 1.
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, destGroupId);
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab2.getTabGroupId()).thenReturn(destGroupId);
         when(mTabModel.indexOf(mTab1)).thenReturn(1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(List.of(mTab1, mTab2));
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
@@ -2500,17 +2474,16 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         .build();
 
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mPropertyModel.set(TabProperties.TAB_ID, 1);
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.indexOf(mTab1)).thenReturn(1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab1, mTab2));
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
@@ -2534,7 +2507,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, null);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
-        Token destGroupId = new Token(1L, 2L);
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, destGroupId);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
@@ -2545,7 +2518,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
         mCallback.onMove(mRecyclerView, mViewHolder, mTargetViewHolder);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(destGroupId);
         mCallback.clearView(mRecyclerView, mViewHolder);
 
         // Advance clock past 3 minutes (e.g. 4 minutes).
@@ -2555,10 +2528,9 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, destGroupId);
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab2.getTabGroupId()).thenReturn(destGroupId);
         when(mTabModel.indexOf(mTab1)).thenReturn(1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(destGroupId)).thenReturn(List.of(mTab1, mTab2));
         mViewHolder.itemView.layout(0, 200, 100, 300);
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
@@ -2607,15 +2579,15 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         "Android.VerticalTabs.DragDropResult",
                         VerticalTabListItemTouchHelperCallback.DragDropResult.REORDERED);
 
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_ID, 1);
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         mTargetPropertyModel.set(TabProperties.TAB_ID, 2);
         mTargetPropertyModel.set(TabProperties.TAB_GROUP_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(mTab1.getTabGroupId()).thenReturn(groupId);
+        when(mTab2.getTabGroupId()).thenReturn(groupId);
         when(mTab1.getIsPinned()).thenReturn(false);
         when(mTab2.getIsPinned()).thenReturn(false);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
@@ -2639,8 +2611,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
                         "Android.VerticalTabs.DragDropResult",
                         VerticalTabListItemTouchHelperCallback.DragDropResult.GROUPED);
 
-        Token sourceGroupId = new Token(1L, 2L);
-        Token destGroupId = new Token(3L, 4L);
+        TabGroupId sourceGroupId = TabGroupId.generateNew();
+        TabGroupId destGroupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_ID, 1);
         mPropertyModel.set(TabProperties.TAB_GROUP_ID, sourceGroupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB);
@@ -2649,7 +2621,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         setItemViewType(mTargetViewHolder, TabProperties.UiType.TAB_GROUP);
         when(mTab1.getId()).thenReturn(1);
         when(mTab2.getId()).thenReturn(2);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(sourceGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(sourceGroupId);
         when(mTabModel.getTabById(1)).thenReturn(mTab1);
         when(mTabModel.getTabById(2)).thenReturn(mTab2);
         when(mTabModel.indexOf(mTab1)).thenReturn(1);
@@ -2657,7 +2629,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
         setBindingAdapterPosition(mTargetViewHolder, 5);
 
         mCallback.onSelectedChanged(mViewHolder, ItemTouchHelper.ACTION_STATE_DRAG);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(destGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(destGroupId);
         mCallback.clearView(mRecyclerView, mViewHolder);
 
         histogramWatcher.assertExpected();
@@ -2684,7 +2656,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testFindLiveViewHolder_GroupHeader() {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         mPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, groupId);
         setItemViewType(mViewHolder, TabProperties.UiType.TAB_GROUP);
 
@@ -2944,7 +2916,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     }
 
     private SimpleRecyclerViewAdapter.ViewHolder createGroupHeaderViewHolder(
-            Token groupId, int width, int height) {
+            TabGroupId groupId, int width, int height) {
         View view = new View(ApplicationProvider.getApplicationContext());
         view.setLayoutParams(new RecyclerView.LayoutParams(width, height));
         view.setAlpha(1.0f);
@@ -2963,7 +2935,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     }
 
     private SimpleRecyclerViewAdapter.ViewHolder createGroupChildViewHolder(
-            int tabId, Token groupId, int width, int height) {
+            int tabId, TabGroupId groupId, int width, int height) {
         View view = new View(ApplicationProvider.getApplicationContext());
         view.setLayoutParams(new RecyclerView.LayoutParams(width, height));
         view.setAlpha(1.0f);
@@ -2988,7 +2960,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testCollapseAndRestoreDraggedItem_TabGroup_CollapsesAndRestoresAllGroupViews() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         SimpleRecyclerViewAdapter.ViewHolder childHolder1 =
@@ -3040,7 +3012,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testCollapseDraggedItem_TabGroup_ClearsOverlayAndResetsTranslations() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3062,7 +3034,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testOnChildDraw_WhenCollapsed_DoesNotTranslateOrAddChildrenToOverlay() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3095,7 +3067,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void
             testOnExternalDragItemRebound_CollapsedGroupChild_RestoresOldHolderAndCollapsesNewHolder() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3131,7 +3103,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void
             testOnExternalDragItemRebound_CollapsedGroupChild_ReboundToUnrelatedTab_RestoresOldHolder() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3165,7 +3137,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testCollapseAndRestore_TabGroup_MultipleCycles() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3204,7 +3176,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testRestoreDraggedItem_OSNewWindowDrop_ChildDetached_RestoresAllGroupViews() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
 
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
@@ -3308,7 +3280,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testChooseDropTarget_WhenCollapsed_ReturnsNull() {
-        RecyclerView.ViewHolder selected = createGroupHeaderViewHolder(new Token(1L, 2L), 100, 50);
+        RecyclerView.ViewHolder selected =
+                createGroupHeaderViewHolder(TabGroupId.generateNew(), 100, 50);
         RecyclerView.ViewHolder target = createGroupChildViewHolder(2, null, 100, 50);
         List<RecyclerView.ViewHolder> targets = List.of(target);
 
@@ -3320,7 +3293,8 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testChooseDropTarget_WhenHeightOrWidthZero_ReturnsNull() {
-        RecyclerView.ViewHolder selected = createGroupHeaderViewHolder(new Token(1L, 2L), 0, 0);
+        RecyclerView.ViewHolder selected =
+                createGroupHeaderViewHolder(TabGroupId.generateNew(), 0, 0);
         RecyclerView.ViewHolder target = createGroupChildViewHolder(2, null, 100, 50);
         List<RecyclerView.ViewHolder> targets = List.of(target);
 
@@ -3330,7 +3304,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void testHasDragEscapedBounds_WhenCollapsed_ReturnsFalse() {
         SimpleRecyclerViewAdapter.ViewHolder childHolder =
-                createGroupChildViewHolder(2, new Token(1L, 2L), 100, 60);
+                createGroupChildViewHolder(2, TabGroupId.generateNew(), 100, 60);
 
         mCallback.collapseDraggedItem(childHolder);
         assertTrue(mCallback.isDraggedItemCollapsed());
@@ -3347,7 +3321,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testRestoreDraggedItem_AfterRebind_RestoresLiveViewsInRecyclerView() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         SimpleRecyclerViewAdapter.ViewHolder childHolder =
@@ -3386,7 +3360,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
     @Test
     public void
             testCollapseDraggedItem_TabGroup_OffscreenChildrenAttachedDuringDrag_AreCollapsed() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         mockRecyclerViewChildren(headerHolder);
@@ -3427,7 +3401,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testCollapseDraggedItem_TabGroup_UnrelatedTabAttachedDuringDrag_IsNotCollapsed() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         mockRecyclerViewChildren(headerHolder);
@@ -3437,7 +3411,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
         // Unrelated tab attaches
         SimpleRecyclerViewAdapter.ViewHolder unrelatedHolder =
-                createGroupChildViewHolder(99, new Token(30L, 40L), 100, 60);
+                createGroupChildViewHolder(99, TabGroupId.generateNew(), 100, 60);
         mockRecyclerViewChildren(headerHolder, unrelatedHolder);
 
         RecyclerView.OnChildAttachStateChangeListener attachListener =
@@ -3453,7 +3427,7 @@ public class VerticalTabListItemTouchHelperCallbackUnitTest {
 
     @Test
     public void testCollapseViewHolder_EndsRunningItemAnimations() {
-        Token groupId = new Token(10L, 20L);
+        TabGroupId groupId = TabGroupId.generateNew();
         SimpleRecyclerViewAdapter.ViewHolder headerHolder =
                 createGroupHeaderViewHolder(groupId, 100, 50);
         mockRecyclerViewChildren(headerHolder);

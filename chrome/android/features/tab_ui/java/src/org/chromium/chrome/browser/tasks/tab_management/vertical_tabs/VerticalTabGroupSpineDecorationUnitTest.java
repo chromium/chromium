@@ -35,11 +35,11 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -189,9 +189,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_HeaderScrolledOffScreen_StartsFromFirstVisibleChildTop() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
         // Model has Header (0), Tab 1 (1), Tab 2 (2)
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
@@ -227,9 +226,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_ScrambledChildren_SortsAndDrawsCorrectly() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         addTabModel(groupId);
@@ -291,7 +289,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     private void testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
             boolean isCollapsing, boolean useProvider) {
-        Token groupId = new Token(1L, 2L);
+        TabGroupId groupId = TabGroupId.generateNew();
         Runnable trigger;
         VerticalTabGroupSpineDecoration spineDecoration;
         if (useProvider) {
@@ -302,23 +300,19 @@ public class VerticalTabGroupSpineDecorationUnitTest {
                     () ->
                             observer.onItemUpdated(
                                     new TabGroupItem(
-                                            TabGroupId.fromRawToken(groupId),
+                                            groupId,
                                             /* isSelected= */ false,
                                             /* isCollapsed= */ isCollapsing),
                                     PayloadType.COLLAPSED);
         } else {
-            when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                    .thenReturn(0);
+            when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
             // Capture TabGroupObserver
             ArgumentCaptor<TabGroupObserver> captor =
                     ArgumentCaptor.forClass(TabGroupObserver.class);
             verify(mTabModel).addTabGroupObserver(captor.capture());
             TabGroupObserver observer = captor.getValue();
-            trigger =
-                    () ->
-                            observer.didChangeTabGroupCollapsed(
-                                    TabGroupId.fromRawToken(groupId), isCollapsing, true);
+            trigger = () -> observer.didChangeTabGroupCollapsed(groupId, isCollapsing, true);
             spineDecoration = mSpineDecoration;
         }
 
@@ -359,9 +353,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_CollapsedGroup_SkipsDrawing() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ true);
 
@@ -375,10 +368,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_GroupDragging_TranslatesSpine() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(2);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(2);
 
         PropertyModel headerModel = addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         float draggingY = 50f;
@@ -408,10 +400,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_SingleChildDragging_PromotedToGroupDragging() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(1);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(1);
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         PropertyModel tabModel = addTabModel(groupId);
@@ -441,10 +432,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_ChildDraggingInternally_LocksSpine() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(2);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(2);
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         addTabModel(groupId);
@@ -473,9 +463,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_DragOtherTabs_DoesNotAnimate() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
         // Add a standalone tab at position 0, which is being dragged
         PropertyModel otherTabModel = addTabModel(/* groupId= */ null);
@@ -517,9 +506,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_LastGroupOnScreen_AnimatesWithAlpha() {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        TabGroupId groupId = TabGroupId.generateNew();
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(0);
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         addTabModel(groupId);
@@ -554,13 +542,12 @@ public class VerticalTabGroupSpineDecorationUnitTest {
     @Test
     public void testOnDraw_IncognitoColorFallback() {
         Context context = mParent.getContext();
-        Token groupId = new Token(1L, 2L);
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
+        TabGroupId groupId = TabGroupId.generateNew();
         TabListDataProvider dataProvider = mock(TabListDataProvider.class);
         when(dataProvider.isIncognitoBranded()).thenReturn(true);
-        when(dataProvider.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.BLUE);
+        when(dataProvider.getTabGroupColor(groupId)).thenReturn(TabGroupColorId.BLUE);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
-        when(mTabModel.getTabGroupColorWithFallback(tabGroupId)).thenReturn(TabGroupColorId.RED);
+        when(mTabModel.getTabGroupColorWithFallback(groupId)).thenReturn(TabGroupColorId.RED);
 
         VerticalTabGroupSpineDecoration spineDecoration =
                 new VerticalTabGroupSpineDecoration(
@@ -588,13 +575,12 @@ public class VerticalTabGroupSpineDecorationUnitTest {
 
     @Test
     public void testOnDraw_SingleChildDragging_PromotesWithOneTabInGroup() {
-        Token groupId = new Token(1L, 2L);
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
+        TabGroupId groupId = TabGroupId.generateNew();
         TabListDataProvider dataProvider = mock(TabListDataProvider.class);
         when(dataProvider.isIncognitoBranded()).thenReturn(false);
-        when(dataProvider.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.BLUE);
-        when(dataProvider.getTabCountForGroup(tabGroupId)).thenReturn(1);
-        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(2);
+        when(dataProvider.getTabGroupColor(groupId)).thenReturn(TabGroupColorId.BLUE);
+        when(dataProvider.getTabCountForGroup(groupId)).thenReturn(1);
+        when(mTabModel.getTabCountForGroup(groupId)).thenReturn(2);
 
         VerticalTabGroupSpineDecoration spineDecoration =
                 new VerticalTabGroupSpineDecoration(
@@ -642,7 +628,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         return captor.getValue();
     }
 
-    private PropertyModel addGroupHeaderModel(Token groupId, boolean isCollapsed) {
+    private PropertyModel addGroupHeaderModel(TabGroupId groupId, boolean isCollapsed) {
         PropertyModel headerModel = mock(PropertyModel.class);
         when(headerModel.get(TabProperties.TAB_GROUP_HEADER_ID)).thenReturn(groupId);
         when(headerModel.get(TabProperties.IS_COLLAPSED)).thenReturn(isCollapsed);
@@ -650,7 +636,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         return headerModel;
     }
 
-    private PropertyModel addTabModel(Token groupId) {
+    private PropertyModel addTabModel(@Nullable TabGroupId groupId) {
         PropertyModel tabModel = mock(PropertyModel.class);
         when(tabModel.get(TabProperties.TAB_GROUP_ID)).thenReturn(groupId);
         mModel.add(new ListItem(0, tabModel));

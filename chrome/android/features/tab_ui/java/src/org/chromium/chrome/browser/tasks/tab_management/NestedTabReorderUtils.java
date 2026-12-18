@@ -374,10 +374,9 @@ public class NestedTabReorderUtils {
     /** Returns the {@link TabGroupId} from the given {@link PropertyModel}, if any. */
     public static @Nullable TabGroupId getTabGroupId(@Nullable PropertyModel model) {
         if (model == null) return null;
-        TabGroupId headerId =
-                TabGroupId.fromOptionalToken(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        TabGroupId headerId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
         if (headerId != null) return headerId;
-        return TabGroupId.fromOptionalToken(model.get(TabProperties.TAB_GROUP_ID));
+        return model.get(TabProperties.TAB_GROUP_ID);
     }
 
     /** Ungroups the given tab in the tab model. */
@@ -393,7 +392,7 @@ public class NestedTabReorderUtils {
         if (model == null || TabProperties.isTabGroupHeader(model)) {
             return null;
         }
-        return TabGroupId.fromOptionalToken(model.get(TabProperties.TAB_GROUP_ID));
+        return model.get(TabProperties.TAB_GROUP_ID);
     }
 
     /**

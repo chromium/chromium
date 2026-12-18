@@ -30,7 +30,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -300,7 +299,7 @@ public class VerticalTabListCoordinator {
             return new TabActionListener() {
                 @Override
                 public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
-                    mMediator.toggleTabGroupExpansion(tabGroupId.getToken());
+                    mMediator.toggleTabGroupExpansion(tabGroupId);
                 }
 
                 @Override
@@ -335,7 +334,7 @@ public class VerticalTabListCoordinator {
                 Tab tab,
                 PropertyModel model,
                 Supplier<TabActionListener> defaultOverflowListenerSupplier) {
-            Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+            TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId == null) {
                 return null;
             }
@@ -1341,10 +1340,7 @@ public class VerticalTabListCoordinator {
                     @Nullable TabGroupId tabGroupId = null;
                     List<Tab> draggedTabs;
                     if (isGroupHeader) {
-                        tabGroupId =
-                                TabGroupId.fromRawToken(
-                                        assumeNonNull(
-                                                model.get(TabProperties.TAB_GROUP_HEADER_ID)));
+                        tabGroupId = assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
                         draggedTabs = getTabsInGroup(tabGroupId);
                         if (draggedTabs.isEmpty()) return;
                     } else {
@@ -1702,13 +1698,12 @@ public class VerticalTabListCoordinator {
 
                     maybeUngroupTab(tab, (ChromeTabDropDataAndroid) globalState.getData());
 
-                    Token destGroupId = dropTarget.destGroupId;
+                    TabGroupId destGroupId = dropTarget.destGroupId;
                     int destTabIndex = dropTarget.destTabIndex;
                     int indexInGroup = 0;
 
                     if (destGroupId != null) {
-                        List<Tab> groupTabs =
-                                tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(destGroupId));
+                        List<Tab> groupTabs = tabModel.getTabsInGroup(destGroupId);
                         if (groupTabs.isEmpty()) {
                             destGroupId = null;
                         } else {
@@ -1732,7 +1727,7 @@ public class VerticalTabListCoordinator {
                     if (destGroupId != null) {
                         tabModel.mergeListOfTabsToExistingGroup(
                                 Collections.singletonList(tab),
-                                TabGroupId.fromRawToken(destGroupId),
+                                destGroupId,
                                 indexInGroup,
                                 TabGroupMergeNotificationType.DONT_NOTIFY);
                     }
@@ -2107,7 +2102,7 @@ public class VerticalTabListCoordinator {
             int tabId = TabProperties.getTabId(item.model);
             return showTabItemContextMenu(rectProvider, activity, tabId);
         } else if (resolvedItemViewType == UiType.TAB_GROUP) {
-            Token tabGroupId = item.model.get(TabProperties.TAB_GROUP_HEADER_ID);
+            TabGroupId tabGroupId = item.model.get(TabProperties.TAB_GROUP_HEADER_ID);
             if (tabGroupId != null) {
                 return showTabGroupHeaderContextMenu(rectProvider, tabGroupId);
             }
@@ -2120,17 +2115,15 @@ public class VerticalTabListCoordinator {
      * from the recycler view. This avoids capturing a stale tab item view across the asynchronous
      * group creation callback.
      */
-    private void showTabGroupHeaderContextMenuForGroupId(Token tabGroupId) {
+    private void showTabGroupHeaderContextMenuForGroupId(TabGroupId tabGroupId) {
         mRecyclerView.post(
                 () -> {
                     TabModel currentModel = mTabModelSelector.getCurrentModel();
-                    if (currentModel == null
-                            || !currentModel.containsTabGroup(
-                                    TabGroupId.fromOptionalToken(tabGroupId))) {
+                    if (currentModel == null || !currentModel.containsTabGroup(tabGroupId)) {
                         return;
                     }
 
-                    int index = mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+                    int index = mModelList.indexFromTabGroupId(tabGroupId);
                     if (index == TabModel.INVALID_TAB_INDEX) return;
 
                     mRecyclerView.findOrScrollToViewHolder(
@@ -2142,16 +2135,13 @@ public class VerticalTabListCoordinator {
                 });
     }
 
-    private boolean showTabGroupHeaderContextMenu(RectProvider rectProvider, Token tabGroupId) {
-        if (tabGroupId == null) return false;
-
+    private boolean showTabGroupHeaderContextMenu(
+            RectProvider rectProvider, TabGroupId tabGroupId) {
         TabModel currentModel = mTabModelSelector.getCurrentModel();
-        if (currentModel == null
-                || !currentModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))) {
+        if (currentModel == null || !currentModel.containsTabGroup(tabGroupId)) {
             return false;
         }
-        List<Tab> tabsInGroup =
-                currentModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        List<Tab> tabsInGroup = currentModel.getTabsInGroup(tabGroupId);
         if (tabsInGroup.isEmpty()) {
             return false;
         }
@@ -2184,7 +2174,7 @@ public class VerticalTabListCoordinator {
         }
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
-        mTabGroupContextMenuCoordinator.showMenu(rectProvider, TabGroupId.fromRawToken(tabGroupId));
+        mTabGroupContextMenuCoordinator.showMenu(rectProvider, tabGroupId);
         return true;
     }
 
@@ -2212,7 +2202,7 @@ public class VerticalTabListCoordinator {
             TabGroupCreationCallback tabGroupCreationCallback =
                     (newTabGroupId) -> {
                         if (newTabGroupId != null) {
-                            showTabGroupHeaderContextMenuForGroupId(newTabGroupId.getToken());
+                            showTabGroupHeaderContextMenuForGroupId(newTabGroupId);
                         }
                     };
 
@@ -2582,7 +2572,7 @@ public class VerticalTabListCoordinator {
         return handleContextMenuInteraction(activity, recyclerView, localX, localY);
     }
 
-    void showTabGroupHeaderContextMenuForGroupIdForTesting(Token tabGroupId) {
+    void showTabGroupHeaderContextMenuForGroupIdForTesting(TabGroupId tabGroupId) {
         showTabGroupHeaderContextMenuForGroupId(tabGroupId);
     }
 

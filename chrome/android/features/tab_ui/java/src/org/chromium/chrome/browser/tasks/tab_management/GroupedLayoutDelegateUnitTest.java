@@ -293,7 +293,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -336,7 +336,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -642,7 +642,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB2_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -680,7 +680,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -751,7 +751,7 @@ public class GroupedLayoutDelegateUnitTest {
     public void testDidMoveTab_ModelHasGroupMetadata_NoOp() {
         when(mTab1.getTabGroupId()).thenReturn(null);
         PropertyModel model1 = createAndAddPropertyModel(TAB1_ID);
-        model1.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID.getToken());
+        model1.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID);
         createAndAddPropertyModel(TAB2_ID);
 
         mDelegate.didMoveTab(mTab1, 1, 0);
@@ -847,7 +847,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB2_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -888,7 +888,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -915,7 +915,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -952,7 +952,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB2_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -974,7 +974,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB2_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -1012,12 +1012,12 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel sourceGroupCard =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, sourceGroupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, sourceGroupId)
                         .build();
         PropertyModel destGroupCard =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, destGroupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, destGroupId)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, sourceGroupCard));
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, destGroupCard));
@@ -1041,7 +1041,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCard =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCard));
@@ -1161,7 +1161,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCard1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         PropertyModel sourceCard =
@@ -1175,9 +1175,7 @@ public class GroupedLayoutDelegateUnitTest {
         delegate.didMergeTabToGroup(mTab1, true);
 
         assertEquals(1, mModelList.size());
-        assertEquals(
-                groupId1.getToken(),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(groupId1, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         verify(mMediator).updateTab(0, mTab1, true, false);
     }
@@ -1196,7 +1194,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCard =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCard));
@@ -1204,9 +1202,7 @@ public class GroupedLayoutDelegateUnitTest {
         delegate.didMergeTabToGroup(mTab2, false);
 
         assertEquals(1, mModelList.size());
-        assertEquals(
-                TAB_GROUP_ID.getToken(),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         verify(mMediator).updateTab(0, mTab2, true, false);
     }
@@ -1244,13 +1240,13 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCard2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId2.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId2)
                         .with(TabProperties.TAB_ID, TAB3_ID)
                         .build();
         PropertyModel groupCard1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
 
@@ -1274,7 +1270,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCard1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId1)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         createAndAddPropertyModel(TAB3_ID);
@@ -1332,7 +1328,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -1366,7 +1362,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -1523,7 +1519,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, groupCardModel));
@@ -1584,7 +1580,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel groupCardModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB1_ID)
                         .build();
 
@@ -1717,7 +1713,7 @@ public class GroupedLayoutDelegateUnitTest {
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
                         .with(TabProperties.TAB_ID, tabId)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId)
                         .with(TabProperties.TAB_GROUP_ID, null)
                         .with(TabProperties.IS_COLLAPSED, true)
                         .build();
@@ -1750,7 +1746,7 @@ public class GroupedLayoutDelegateUnitTest {
         PropertyModel model = mModelList.get(index).model;
         model.set(TabProperties.TAB_ID, tabId);
         model.set(CARD_TYPE, TAB_GROUP);
-        model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId.getToken());
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
         when(mMediator.getTabForIndex(index)).thenReturn(tab);
         when(tab.getTabGroupId()).thenReturn(tabGroupId);
         when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);

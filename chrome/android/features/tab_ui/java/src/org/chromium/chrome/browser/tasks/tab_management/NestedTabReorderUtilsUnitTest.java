@@ -88,7 +88,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel standaloneModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -109,17 +109,17 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel childModel2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));
@@ -137,17 +137,17 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel childModel2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel standaloneModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -170,17 +170,17 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel childModel2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));
@@ -203,13 +203,13 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.IS_COLLAPSED, false)
                         .build();
         PropertyModel childModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB, standaloneModel));
@@ -234,13 +234,13 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.IS_COLLAPSED, false)
                         .build();
         PropertyModel childModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel standaloneModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -273,7 +273,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.IS_COLLAPSED, true)
                         .build();
 
@@ -293,7 +293,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.IS_COLLAPSED, true)
                         .build();
         PropertyModel standaloneModel =
@@ -379,17 +379,17 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel childModel2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));
@@ -408,12 +408,12 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, Tab.INVALID_TAB_ID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));
@@ -431,7 +431,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, Tab.INVALID_TAB_ID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel standaloneModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -462,7 +462,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, Tab.INVALID_TAB_ID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB, standaloneModel));
@@ -484,17 +484,17 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel childModel1 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         PropertyModel childModel2 =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB, headerModel));
@@ -515,12 +515,12 @@ public class NestedTabReorderUtilsUnitTest {
                         .build();
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel solitaryChildModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
 
         mModelList.add(new ListItem(TabProperties.UiType.TAB, standaloneModel));
@@ -597,13 +597,13 @@ public class NestedTabReorderUtilsUnitTest {
 
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         assertEquals(GROUP_ID, NestedTabReorderUtils.getTabGroupId(headerModel));
 
         PropertyModel childModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .build();
         assertEquals(GROUP_ID, NestedTabReorderUtils.getTabGroupId(childModel));
 
@@ -618,14 +618,14 @@ public class NestedTabReorderUtilsUnitTest {
 
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
                         .build();
         assertNull(NestedTabReorderUtils.getChildTabGroupId(headerModel));
 
         PropertyModel childModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
                         .build();
         assertEquals(GROUP_ID, NestedTabReorderUtils.getChildTabGroupId(childModel));
@@ -644,14 +644,14 @@ public class NestedTabReorderUtilsUnitTest {
 
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
                         .build();
         assertFalse(NestedTabReorderUtils.isSolitaryChild(mTabModel, headerModel));
 
         PropertyModel childModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_ID, GROUP_ID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
                         .build();
 
@@ -679,7 +679,7 @@ public class NestedTabReorderUtilsUnitTest {
         PropertyModel groupHeaderModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(TabProperties.TAB_ID, TAB_ID_1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID.getToken())
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
                         .build();
         PropertyModel standaloneModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)

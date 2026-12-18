@@ -85,8 +85,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
         if (!TabProperties.isTabOrTabGroup(model)) return TabAlert.NONE;
         if (TabProperties.isTabGroupHeader(model)) {
             TabGroupId tabGroupHeaderId =
-                    TabGroupId.fromRawToken(
-                            assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID)));
+                    assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
             return getAlertStateForGroupHeader(tabGroupHeaderId);
         }
         return getAlertStateForTab(tab);

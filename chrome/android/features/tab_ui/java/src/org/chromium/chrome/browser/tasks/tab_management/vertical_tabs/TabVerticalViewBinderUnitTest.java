@@ -50,7 +50,6 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
@@ -87,7 +86,7 @@ public class TabVerticalViewBinderUnitTest {
     private static final int TEST_HEADER_TAB_ID = 42;
     private static final float HOVER_EVENT_X = 10f;
     private static final float HOVER_EVENT_Y = 10f;
-    private static final Token TEST_TAB_GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId TEST_TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private TabActionListener mCloseListener;
@@ -1605,10 +1604,7 @@ public class TabVerticalViewBinderUnitTest {
         enterEvent.setSource(InputDevice.SOURCE_MOUSE);
         headerView.dispatchGenericMotionEvent(enterEvent);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(
-                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
-                        headerView,
-                        /* isHovered= */ true);
+                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ true);
 
         @SuppressWarnings("unchecked")
         Callback<Boolean> visualCallback =
@@ -1630,10 +1626,7 @@ public class TabVerticalViewBinderUnitTest {
         exitEvent.setSource(InputDevice.SOURCE_MOUSE);
         headerView.dispatchGenericMotionEvent(exitEvent);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(
-                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
-                        headerView,
-                        /* isHovered= */ false);
+                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ false);
         visualCallback.onResult(false);
         assertEquals(View.GONE, menuButton.getVisibility());
         exitEvent.recycle();
@@ -1717,18 +1710,12 @@ public class TabVerticalViewBinderUnitTest {
         // Focus gain
         headerView.getOnFocusChangeListener().onFocusChange(headerView, true);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(
-                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
-                        headerView,
-                        /* isHovered= */ true);
+                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ true);
 
         // Focus loss
         headerView.getOnFocusChangeListener().onFocusChange(headerView, false);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(
-                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
-                        headerView,
-                        /* isHovered= */ false);
+                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ false);
     }
 
     @Test
@@ -1808,7 +1795,7 @@ public class TabVerticalViewBinderUnitTest {
                 new ViewGroup.MarginLayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        mModel.set(TabProperties.TAB_GROUP_ID, new Token(1L, 2L));
+        mModel.set(TabProperties.TAB_GROUP_ID, TEST_TAB_GROUP_ID);
         TabVerticalViewBinder.bindTab(mModel, mItemView, TabProperties.TAB_GROUP_ID);
 
         ViewGroup.MarginLayoutParams lp =
@@ -1995,7 +1982,7 @@ public class TabVerticalViewBinderUnitTest {
         TextResolver resolver = _ -> "Google";
         mModel.set(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER, resolver);
         mModel.set(TabProperties.RAIL_COLLAPSE_STATE, RailCollapseState.COLLAPSED);
-        mModel.set(TabProperties.TAB_GROUP_ID, new Token(1L, 2L)); // In group
+        mModel.set(TabProperties.TAB_GROUP_ID, TEST_TAB_GROUP_ID); // In group
 
         TabVerticalViewBinder.bindTab(mModel, mItemView, TabProperties.RAIL_COLLAPSE_STATE);
 
@@ -2055,7 +2042,7 @@ public class TabVerticalViewBinderUnitTest {
         mModel.set(TabProperties.TITLE, "Google");
         mModel.set(TabProperties.RAIL_COLLAPSE_STATE, RailCollapseState.EXPANDED);
         mModel.set(TabProperties.IS_SELECTED, true);
-        mModel.set(TabProperties.TAB_GROUP_ID, new Token(1L, 2L)); // In group
+        mModel.set(TabProperties.TAB_GROUP_ID, TEST_TAB_GROUP_ID); // In group
         mModel.set(
                 TabProperties.TAB_ACTION_BUTTON_DATA,
                 new TabActionButtonData(TabActionButtonType.CLOSE, mCloseListener));
@@ -2095,7 +2082,7 @@ public class TabVerticalViewBinderUnitTest {
         mModel.set(TabProperties.FAVICON_FETCHER, mFaviconFetcher);
         mModel.set(TabProperties.RAIL_COLLAPSE_STATE, RailCollapseState.EXPANDED_FOR_HOVERING);
         mModel.set(TabProperties.IS_SELECTED, true);
-        mModel.set(TabProperties.TAB_GROUP_ID, new Token(1L, 2L)); // In group
+        mModel.set(TabProperties.TAB_GROUP_ID, TEST_TAB_GROUP_ID); // In group
         mModel.set(
                 TabProperties.TAB_ACTION_BUTTON_DATA,
                 new TabActionButtonData(TabActionButtonType.CLOSE, mCloseListener));

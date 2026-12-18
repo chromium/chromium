@@ -17,7 +17,6 @@ import android.view.View.AccessibilityDelegate;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController.UiTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -119,7 +118,7 @@ public class TabProperties {
             new WritableIntDefPropertyKey<>(TabActionState.UNSET);
 
     // TODO(crbug.com/415829966): Combine TAB_ID and TAB_GROUP_SYNC_ID among other identifiers like
-    // tab group Token into a single value-type object that can be consolidated into one key.
+    // TabGroupId into a single value-type object that can be consolidated into one key.
     public static final WritableIntPropertyKey TAB_ID = new WritableIntPropertyKey();
 
     public static final ReadableBooleanPropertyKey IS_INCOGNITO = new ReadableBooleanPropertyKey();
@@ -144,10 +143,10 @@ public class TabProperties {
     public static final WritableObjectPropertyKey<Float> DRAGGING_Y =
             new WritableObjectPropertyKey<>();
 
-    public static final WritableObjectPropertyKey<Token> TAB_GROUP_ID =
+    public static final WritableObjectPropertyKey<TabGroupId> TAB_GROUP_ID =
             new WritableObjectPropertyKey<>();
 
-    public static final WritableObjectPropertyKey<Token> TAB_GROUP_HEADER_ID =
+    public static final WritableObjectPropertyKey<TabGroupId> TAB_GROUP_HEADER_ID =
             new WritableObjectPropertyKey<>();
 
     public static final WritableObjectPropertyKey<TabActionButtonData> TAB_ACTION_BUTTON_DATA =
@@ -232,9 +231,9 @@ public class TabProperties {
             new WritableObjectPropertyKey<>(/* skipEquality= */ true);
 
     // TODO(crbug.com/410841414): Consider updating the property to use a syncId (current
-    // implementation) and/or tab group Tokens.
+    // implementation) and/or TabGroupIds.
     // TODO(crbug.com/415829966): Combine TAB_ID and TAB_GROUP_SYNC_ID among other identifiers like
-    // tab group Token into a single value-type object that can be consolidated into one key.
+    // TabGroupId into a single value-type object that can be consolidated into one key.
     /** The {@link SavedTabGroup} syncId associated with tab groups shown on the Tab Grid. */
     public static final WritableObjectPropertyKey<String> TAB_GROUP_SYNC_ID =
             new WritableObjectPropertyKey<>();
@@ -422,7 +421,7 @@ public class TabProperties {
         }
         if (isTabGroupHeader(model)) {
             return TabListEditorItemSelectionId.createTabGroupId(
-                    TabGroupId.fromRawToken(assumeNonNull(model.get(TAB_GROUP_HEADER_ID))));
+                    assumeNonNull(model.get(TAB_GROUP_HEADER_ID)));
         }
         return TabListEditorItemSelectionId.createTabId(model.get(TAB_ID));
     }

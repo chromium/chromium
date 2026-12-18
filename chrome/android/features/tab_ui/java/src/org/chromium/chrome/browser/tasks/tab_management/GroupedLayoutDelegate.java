@@ -565,7 +565,7 @@ class GroupedLayoutDelegate extends TabListLayoutDelegate {
         if (newGroupId == null) return false;
         if (mUseTabGroupCardType) {
             return model.get(CARD_TYPE) == ModelType.TAB_GROUP
-                    && newGroupId.getToken().equals(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+                    && newGroupId.equals(model.get(TabProperties.TAB_GROUP_HEADER_ID));
         }
         int previousTabId = TabProperties.getTabId(model);
         Tab previousTab = mMediator.getCurrentTabModelChecked().getTabById(previousTabId);

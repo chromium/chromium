@@ -98,9 +98,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
 
             int effectiveBackendIndex = TabModel.INVALID_TAB_INDEX;
             if (TabProperties.isTabGroupHeader(currentModel)) {
-                TabGroupId groupId =
-                        TabGroupId.fromOptionalToken(
-                                currentModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+                TabGroupId groupId = currentModel.get(TabProperties.TAB_GROUP_HEADER_ID);
                 Integer index = groupIdToFirstBackendIndexMap.get(groupId);
                 if (index != null) effectiveBackendIndex = index;
             } else {
@@ -275,7 +273,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     void setupGroupPropertiesForChildTab(Tab tab, PropertyModel model) {
         TabGroupId tabGroupId = tab.getTabGroupId();
         if (tabGroupId != null) {
-            model.set(TabProperties.TAB_GROUP_ID, tabGroupId.getToken());
+            model.set(TabProperties.TAB_GROUP_ID, tabGroupId);
             @TabGroupColorId int colorId = mMediator.getTabGroupColor(tabGroupId);
             mMediator.updateTabGroupProperties(model, tabGroupId, colorId);
         } else {
@@ -298,7 +296,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
 
         if (mModelList.indexFromTabGroupId(tabGroupId) == TabModel.INVALID_TAB_INDEX) {
             mMediator.addTabInfoToModelForGroup(
-                    tab, tabGroupId.getToken(), targetUiIndex, isGroupCollapsed(tabGroupId));
+                    tab, tabGroupId, targetUiIndex, isGroupCollapsed(tabGroupId));
             return true;
         }
 
