@@ -82,6 +82,7 @@
 }
 
 - (void)clearAuthValidity {
+  _clearAuthValidityCallCount++;
 }
 
 @end

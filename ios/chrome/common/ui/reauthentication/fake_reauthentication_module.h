@@ -32,6 +32,9 @@
 // for testing some state while authentication is being requested.
 @property(nonatomic, assign) BOOL shouldSkipReAuth;
 
+// Number of times `-clearAuthValidity` has been called.
+@property(nonatomic, assign, readonly) NSUInteger clearAuthValidityCallCount;
+
 // Invokes the last handler passed to attemptReauthWithLocalizedReason with
 // `expectedResult`.
 - (void)returnMockedReauthenticationResult;

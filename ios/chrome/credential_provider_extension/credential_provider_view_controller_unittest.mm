@@ -14,11 +14,17 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
+#import "base/check_op.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
@@ -52,6 +58,7 @@
 #import "ios/chrome/credential_provider_extension/generated_localized_strings.h"
 #import "ios/chrome/credential_provider_extension/passkey_request_details.h"
 #import "ios/chrome/credential_provider_extension/ui/consent_view_controller.h"
+#import "ios/chrome/credential_provider_extension/ui/credential_details_view_controller.h"
 #import "ios/chrome/credential_provider_extension/ui/credential_list_view_controller.h"
 #import "ios/chrome/credential_provider_extension/ui/generic_error_view_controller.h"
 #import "ios/chrome/credential_provider_extension/ui/multi_profile_passkey_creation_view_controller.h"
@@ -69,9 +76,28 @@
 // Whether the validated account should be considered valid.
 @property(nonatomic, assign) BOOL isValid;
 
+// When `YES`, `validateValidationID:completionHandler:` stores completion
+// handlers instead of invoking them immediately.
+@property(nonatomic, assign) BOOL deferValidation;
+
+// Completes the oldest deferred validation handler with `isValid`.
+- (void)completeOldestValidationWithResult:(BOOL)isValid;
+
 @end
 
-@implementation FakeAccountVerificationProvider
+@implementation FakeAccountVerificationProvider {
+  // FIFO queue of deferred validation completion handlers when
+  // `deferValidation` is `YES`.
+  NSMutableArray<void (^)(BOOL, NSError*)>* _pendingValidationHandlers;
+}
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _pendingValidationHandlers = [[NSMutableArray alloc] init];
+  }
+  return self;
+}
 
 - (void)validationIDForAccountID:(NSString*)accountID
                completionHandler:
@@ -83,9 +109,21 @@
 
 - (void)validateValidationID:(NSString*)validationID
            completionHandler:(void (^)(BOOL, NSError*))handler {
-  if (handler) {
-    handler(self.isValid, nil);
+  if (!handler) {
+    return;
   }
+  if (self.deferValidation) {
+    [_pendingValidationHandlers addObject:[handler copy]];
+    return;
+  }
+  handler(self.isValid, nil);
+}
+
+- (void)completeOldestValidationWithResult:(BOOL)isValid {
+  CHECK_GT(_pendingValidationHandlers.count, 0u);
+  void (^handler)(BOOL, NSError*) = _pendingValidationHandlers.firstObject;
+  [_pendingValidationHandlers removeObjectAtIndex:0];
+  handler(isValid, nil);
 }
 
 @end
@@ -177,6 +215,56 @@ NSString* const kBrowserAssistedLoginHistogram =
 constexpr std::string_view kTestSignature = "sig";
 constexpr std::string_view kTestClientDataHash = "hash";
 constexpr std::string_view kTestAuthenticatorData = "auth";
+
+// Subclass of `FakePasskeyKeychainProvider` that can defer `FetchKeys()`
+// callbacks so tests can exercise races while a trusted vault key fetch is in
+// flight.
+class DeferredPasskeyKeychainProvider : public FakePasskeyKeychainProvider {
+ public:
+  using FakePasskeyKeychainProvider::FakePasskeyKeychainProvider;
+
+  // Controls whether `FetchKeys()` stores its callback instead of invoking it
+  // synchronously.
+  void SetDeferFetchKeys(bool defer) { defer_fetch_keys_ = defer; }
+
+  // Invokes the deferred `FetchKeys()` callback with `keys` and `error`.
+  void CompletePendingFetchKeys(
+      std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys,
+      NSError* error) {
+    CHECK(pending_fetch_keys_callback_);
+    std::move(pending_fetch_keys_callback_).Run(std::move(keys), error);
+  }
+
+  // PasskeyKeychainProvider:
+  void FetchKeys(NSString* gaia,
+                 webauthn::ReauthenticatePurpose purpose,
+                 webauthn::KeysWithVersionsFetchedCallback callback) override {
+    if (defer_fetch_keys_) {
+      CHECK(!pending_fetch_keys_callback_);
+      pending_fetch_keys_callback_ = std::move(callback);
+      return;
+    }
+    FakePasskeyKeychainProvider::FetchKeys(gaia, purpose, std::move(callback));
+  }
+
+ private:
+  // When true, `FetchKeys()` stores its callback instead of invoking it.
+  bool defer_fetch_keys_ = false;
+  // Deferred `FetchKeys()` completion callback waiting to be invoked.
+  webauthn::KeysWithVersionsFetchedCallback pending_fetch_keys_callback_;
+};
+
+// Returns the first `UIActivityIndicatorView` direct subview of `root_view`, or
+// `nil` if none is attached.
+UIActivityIndicatorView* FindActivityIndicatorView(UIView* root_view) {
+  for (UIView* subview in root_view.subviews) {
+    if (UIActivityIndicatorView* indicator =
+            ObjCCast<UIActivityIndicatorView>(subview)) {
+      return indicator;
+    }
+  }
+  return nil;
+}
 
 // Spins the run loop until `weak_object` is deallocated or a timeout is
 // reached. UIKit may defer releasing dismissed or popped view controllers
@@ -393,6 +481,13 @@ class CredentialProviderViewControllerTest : public PlatformTest {
         .andDo(^(NSInvocation* invocation) {
           completed_configuration_future_.SetValue(true);
         });
+    OCMStub([mock_extension_context_
+                completeRequestWithTextToInsert:[OCMArg any]
+                              completionHandler:[OCMArg any]])
+        .andDo(base::CallbackToBlock(
+            base::BindRepeating(&CredentialProviderViewControllerTest::
+                                    OnCompleteRequestWithTextToInsert,
+                                weak_ptr_factory_.GetWeakPtr())));
     controller_.onPresentViewController = ^(UIViewController* presented) {
       if (!presented_vc_future_.IsReady()) {
         presented_vc_future_.SetValue(presented);
@@ -408,7 +503,7 @@ class CredentialProviderViewControllerTest : public PlatformTest {
     fake_account_verificator_.isValid = YES;
     controller_.accountVerificator = fake_account_verificator_;
 
-    auto fake_provider = std::make_unique<FakePasskeyKeychainProvider>(
+    auto fake_provider = std::make_unique<DeferredPasskeyKeychainProvider>(
         std::vector<trusted_vault::TrustedVaultKeyAndVersion>{
             GetTestTrustedVaultKey()});
     fake_keychain_provider_ = fake_provider.get();
@@ -562,6 +657,30 @@ class CredentialProviderViewControllerTest : public PlatformTest {
     return welcome_screen_view_controller;
   }
 
+  // Handles `-completeRequestWithTextToInsert:completionHandler:` invocations
+  // on `mock_extension_context_`.
+  void OnCompleteRequestWithTextToInsert(NSInvocation* invocation) {
+    void* ptr = nullptr;
+    [invocation getArgument:&ptr atIndex:2];
+    completed_text_to_insert_future_.SetValue((__bridge NSString*)ptr);
+  }
+
+  // Drains pending callbacks enqueued on GCD's main queue and the Chromium task
+  // runner. Extension code (`validateUserWithCompletion:`) dispatches callbacks
+  // asynchronously via `dispatch_get_main_queue()` because app extensions do
+  // not run a Chromium `SequencedTaskRunner`, so a GCD main-queue barrier is
+  // required for FIFO ordering before draining the current task sequence.
+  void DrainMainQueue() {
+    TestFuture<void> main_queue_drained;
+    dispatch_async(dispatch_get_main_queue(),
+                   base::CallbackToBlock(main_queue_drained.GetCallback()));
+    ASSERT_TRUE(main_queue_drained.Wait());
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::MainThreadType::UI,
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -570,7 +689,7 @@ class CredentialProviderViewControllerTest : public PlatformTest {
   id mock_extension_context_;
   FakeReauthenticationModule* fake_reauth_module_;
   FakeAccountVerificationProvider* fake_account_verificator_;
-  raw_ptr<FakePasskeyKeychainProvider> fake_keychain_provider_ = nullptr;
+  raw_ptr<DeferredPasskeyKeychainProvider> fake_keychain_provider_ = nullptr;
   id<CredentialStore> credential_store_;
 
   TestFuture<NSError*> cancel_error_future_;
@@ -578,8 +697,11 @@ class CredentialProviderViewControllerTest : public PlatformTest {
   TestFuture<ASPasskeyAssertionCredential*> completed_assertion_future_;
   TestFuture<ASPasskeyRegistrationCredential*> completed_registration_future_;
   TestFuture<bool> completed_configuration_future_;
+  TestFuture<NSString*> completed_text_to_insert_future_;
   TestFuture<UIViewController*> presented_vc_future_;
   TestFuture<BOOL> uv_future_;
+  base::WeakPtrFactory<CredentialProviderViewControllerTest> weak_ptr_factory_{
+      this};
 };
 
 // Test that reporting an unknown public key credential marks the matching
@@ -2221,6 +2343,521 @@ TEST_F(
   ASSERT_TRUE(cancel_error_future_.Wait());
   EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
   EXPECT_TRUE(controller_.didDismissViewController);
+}
+
+// Tests that `prepareInterfaceForUserChoosingTextToInsert` followed by
+// `viewWillAppear:` validates the user, reauthenticates, and presents the
+// credential list in text-to-insert mode where selecting a credential opens its
+// details and selecting a field completes with
+// `completeRequestWithTextToInsert:`.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForUserChoosingTextToInsertCompletesWithSelectedText) {
+  AttachControllerToWindow();
+  ArchivableCredential* password = TestPasswordCredential();
+  CreateStoreWithCredentials(@[ password ]);
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  CredentialListViewController* list_vc =
+      ObjCCast<CredentialListViewController>(nav_controller.topViewController);
+  ASSERT_TRUE(list_vc);
+
+  // Wait for `CredentialListMediator` to load credentials onto the list.
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true,
+      ^BOOL {
+        return [list_vc.tableView numberOfSections] == 1 &&
+               [list_vc.tableView numberOfRowsInSection:0] == 1;
+      }));
+
+  // Select the credential row; in text-to-insert mode this pushes details.
+  [list_vc tableView:list_vc.tableView
+      didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+  CredentialDetailsViewController* details_vc =
+      ObjCCast<CredentialDetailsViewController>(
+          nav_controller.topViewController);
+  ASSERT_TRUE(details_vc);
+  EXPECT_TRUE(details_vc.forTextToInsert);
+  [details_vc loadViewIfNeeded];
+
+  // Select the password row (row 2) to insert the password text.
+  [details_vc tableView:details_vc.tableView
+      didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]];
+
+  ASSERT_TRUE(completed_text_to_insert_future_.Wait());
+  EXPECT_NSEQ(completed_text_to_insert_future_.Get(), kTestPassword);
+  EXPECT_EQ(fake_reauth_module_.clearAuthValidityCallCount, 2u);
+
+  // Dismissing the modal during cleanup triggers `-viewWillAppear:`, which
+  // must not re-register background observers and cancel the already-completed
+  // request when the extension host backgrounds.
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSExtensionHostDidEnterBackgroundNotification
+                    object:nil];
+  EXPECT_FALSE(cancel_error_future_.IsReady());
+}
+
+// Tests that `prepareInterfaceForUserChoosingTextToInsert` shows
+// `StaleCredentialsViewController` when managed user validation fails.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForTextToInsertWithInvalidUserShowsStaleCredentials) {
+  AttachControllerToWindow();
+  [GetGroupUserDefaults()
+      setObject:kTestManagedUserId
+         forKey:AppGroupUserDefaultsCredentialProviderManagedUserID()];
+  fake_account_verificator_.isValid = NO;
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  EXPECT_TRUE([nav_controller.topViewController
+      isKindOfClass:[StaleCredentialsViewController class]]);
+}
+
+// Tests that `prepareInterfaceForUserChoosingTextToInsert` exits with
+// `ASExtensionErrorCodeFailed` when reauthentication fails.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForTextToInsertWithReauthFailureExitsWithFailedError) {
+  AttachControllerToWindow();
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kFailure;
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeFailed);
+  EXPECT_FALSE(controller_.presentedViewController);
+}
+
+// Tests that `userSelectedTextToInsert:` fails with
+// `ASExtensionErrorCodeFailed` for empty text during an active session.
+TEST_F(CredentialProviderViewControllerTest,
+       UserSelectedTextToInsertHandlesEmptyText) {
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ userSelectedTextToInsert:@""];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeFailed);
+}
+
+// Tests that `userSelectedTextToInsert:` fails with
+// `ASExtensionErrorCodeFailed` for `nil` text during an active session.
+TEST_F(CredentialProviderViewControllerTest,
+       UserSelectedTextToInsertHandlesNilText) {
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ userSelectedTextToInsert:nil];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeFailed);
+}
+
+// Tests that `userSelectedTextToInsert:` is ignored when no text-to-insert
+// session is active.
+TEST_F(CredentialProviderViewControllerTest,
+       UserSelectedTextToInsertIgnoredWithoutActiveSession) {
+  [controller_ userSelectedTextToInsert:@"secret"];
+
+  EXPECT_FALSE(completed_text_to_insert_future_.IsReady());
+  EXPECT_FALSE(cancel_error_future_.IsReady());
+}
+
+// Tests that entering the background while text-to-insert validation is in
+// flight cancels with `ASExtensionErrorCodeUserCanceled` and suppresses late
+// credential list presentation.
+TEST_F(CredentialProviderViewControllerTest,
+       EnteringBackgroundDuringTextToInsertCancelsAndSuppressesPresentation) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  // Enter background before the async managed-user validation / reauth
+  // callbacks run on the main queue.
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSExtensionHostDidEnterBackgroundNotification
+                    object:nil];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
+
+  // Drain pending main-queue callbacks (e.g. `validateUserWithCompletion:`) and
+  // verify nothing is presented.
+  DrainMainQueue();
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+  EXPECT_FALSE(controller_.presentedViewController);
+}
+
+// Tests that tapping Cancel on the credential list in text-to-insert mode
+// exits with `ASExtensionErrorCodeUserCanceled`.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareInterfaceForTextToInsertCancelExitsWithUserCanceled) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  CredentialListViewController* list_vc =
+      ObjCCast<CredentialListViewController>(nav_controller.topViewController);
+  ASSERT_TRUE(list_vc);
+  EXPECT_TRUE(list_vc.forTextToInsert);
+  [list_vc loadViewIfNeeded];
+
+  UIBarButtonItem* cancel_button = list_vc.navigationItem.leftBarButtonItem;
+  ASSERT_TRUE(cancel_button);
+  ASSERT_TRUE([[UIApplication sharedApplication] sendAction:cancel_button.action
+                                                         to:cancel_button.target
+                                                       from:cancel_button
+                                                   forEvent:nil]);
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
+}
+
+// Tests that `prepareCredentialListForServiceIdentifiers:` clears pending
+// text-to-insert state from a prior
+// `prepareInterfaceForUserChoosingTextToInsert` call.
+TEST_F(CredentialProviderViewControllerTest,
+       PrepareCredentialListClearsPendingTextToInsertState) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  ASCredentialServiceIdentifier* identifier =
+      [[ASCredentialServiceIdentifier alloc]
+          initWithIdentifier:kTestServiceIdentifier
+                        type:ASCredentialServiceIdentifierTypeURL];
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ prepareCredentialListForServiceIdentifiers:@[ identifier ]];
+  [controller_ viewWillAppear:NO];
+
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  CredentialListViewController* list_vc =
+      ObjCCast<CredentialListViewController>(nav_controller.topViewController);
+  ASSERT_TRUE(list_vc);
+  EXPECT_FALSE(list_vc.forTextToInsert);
+}
+
+// Tests that a competing `prepare*` call while text-to-insert validation is in
+// flight cancels the stale text-to-insert presentation.
+TEST_F(CredentialProviderViewControllerTest,
+       CompetingPrepareInvalidatesInFlightTextToInsertValidation) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+
+  // A competing `prepare*` arrives before the async validation completes.
+  ASCredentialServiceIdentifier* identifier =
+      [[ASCredentialServiceIdentifier alloc]
+          initWithIdentifier:kTestServiceIdentifier
+                        type:ASCredentialServiceIdentifierTypeURL];
+  [controller_ prepareCredentialListForServiceIdentifiers:@[ identifier ]];
+
+  DrainMainQueue();
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+}
+
+// Tests that background observers are re-registered when the view controller is
+// reused for a subsequent text-to-insert request after cleanup.
+TEST_F(CredentialProviderViewControllerTest,
+       BackgroundObserverReRegisteredOnViewControllerReuse) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSExtensionHostDidEnterBackgroundNotification
+                    object:nil];
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
+
+  // Reuse the same view controller for a second text-to-insert request and
+  // verify backgrounding still cancels it.
+  cancel_error_future_.Clear();
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSExtensionHostDidEnterBackgroundNotification
+                    object:nil];
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
+}
+
+// Tests that a competing `prepare*` entry point clears pending
+// `serviceIdentifiers` and cached authentication validity so `viewWillAppear:`
+// does not launch a stale credential list.
+TEST_F(CredentialProviderViewControllerTest,
+       CompetingPrepareClearsPendingServiceIdentifiersAndAuthValidity) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  ASCredentialServiceIdentifier* identifier =
+      [[ASCredentialServiceIdentifier alloc]
+          initWithIdentifier:kTestServiceIdentifier
+                        type:ASCredentialServiceIdentifierTypeURL];
+  [controller_ prepareCredentialListForServiceIdentifiers:@[ identifier ]];
+  EXPECT_EQ(fake_reauth_module_.clearAuthValidityCallCount, 1u);
+
+  // A competing extension-configuration request arrives before
+  // `viewWillAppear:` and presents `ConsentViewController`.
+  [controller_ prepareInterfaceForExtensionConfiguration];
+  EXPECT_EQ(fake_reauth_module_.clearAuthValidityCallCount, 2u);
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  EXPECT_TRUE(
+      [presented_vc_future_.Get() isKindOfClass:[ConsentViewController class]]);
+
+  // `viewWillAppear:` must not launch the stale credential list.
+  presented_vc_future_.Clear();
+  [controller_ viewWillAppear:NO];
+  DrainMainQueue();
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+}
+
+// Tests that entering the background while managed-user validation is pending
+// hides the loading indicator immediately and clears auth validity.
+TEST_F(CredentialProviderViewControllerTest,
+       EnteringBackgroundDuringPendingValidationHidesLoadingIndicator) {
+  AttachControllerToWindow();
+  [GetGroupUserDefaults()
+      setObject:kTestManagedUserId
+         forKey:AppGroupUserDefaultsCredentialProviderManagedUserID()];
+  fake_account_verificator_.deferValidation = YES;
+
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  const NSUInteger clear_count_before_background =
+      fake_reauth_module_.clearAuthValidityCallCount;
+  [controller_ viewWillAppear:NO];
+  ASSERT_TRUE(FindActivityIndicatorView(controller_.view));
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSExtensionHostDidEnterBackgroundNotification
+                    object:nil];
+
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeUserCanceled);
+  EXPECT_FALSE(FindActivityIndicatorView(controller_.view));
+  EXPECT_EQ(fake_reauth_module_.clearAuthValidityCallCount,
+            clear_count_before_background + 1u);
+}
+
+// Tests that a stale user-validation callback from a superseded request does
+// not hide the loading indicator for the active request.
+TEST_F(CredentialProviderViewControllerTest,
+       StaleValidationCallbackDoesNotHideActiveLoadingIndicator) {
+  AttachControllerToWindow();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+  [GetGroupUserDefaults()
+      setObject:kTestManagedUserId
+         forKey:AppGroupUserDefaultsCredentialProviderManagedUserID()];
+  fake_account_verificator_.deferValidation = YES;
+
+  // Start Request 1 (text-to-insert) and leave its validation pending.
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+  [controller_ viewWillAppear:NO];
+  ASSERT_TRUE(FindActivityIndicatorView(controller_.view));
+
+  // Supersede Request 1 with Request 2 (credential list) while Request 1's
+  // validation is still pending.
+  ASCredentialServiceIdentifier* identifier =
+      [[ASCredentialServiceIdentifier alloc]
+          initWithIdentifier:kTestServiceIdentifier
+                        type:ASCredentialServiceIdentifierTypeURL];
+  [controller_ prepareCredentialListForServiceIdentifiers:@[ identifier ]];
+  [controller_ viewWillAppear:NO];
+  ASSERT_TRUE(FindActivityIndicatorView(controller_.view));
+
+  // Complete Request 1's stale validation; Request 2's spinner must remain
+  // attached and nothing should be presented yet.
+  [fake_account_verificator_ completeOldestValidationWithResult:YES];
+  DrainMainQueue();
+  EXPECT_TRUE(FindActivityIndicatorView(controller_.view));
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+
+  // Complete Request 2's validation; the spinner is removed and the credential
+  // list is presented in non-text-to-insert mode.
+  [fake_account_verificator_ completeOldestValidationWithResult:YES];
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  EXPECT_FALSE(FindActivityIndicatorView(controller_.view));
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  CredentialListViewController* list_vc =
+      ObjCCast<CredentialListViewController>(nav_controller.topViewController);
+  ASSERT_TRUE(list_vc);
+  EXPECT_FALSE(list_vc.forTextToInsert);
+}
+
+// Tests that a competing `prepare*` call while password reauthentication is in
+// flight for `prepareInterfaceToProvideCredentialForRequest:` ignores the stale
+// reauthentication completion.
+TEST_F(CredentialProviderViewControllerTest,
+       CompetingPrepareSupersedesInFlightPasswordReauth) {
+  AttachControllerToWindow();
+  ArchivableCredential* password = TestPasswordCredential();
+  CreateStoreWithCredentials(@[ password ]);
+  ASPasswordCredentialRequest* request = CreatePasswordRequest(password);
+
+  fake_reauth_module_.shouldSkipReAuth = NO;
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kSuccess;
+
+  [controller_ prepareInterfaceToProvideCredentialForRequest:request];
+  // Drain main queue so `validateUserWithCompletion:` completes and starts
+  // pending reauthentication.
+  DrainMainQueue();
+  EXPECT_FALSE(completed_password_future_.IsReady());
+
+  // Supersede with a text-to-insert request before reauthentication completes.
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+
+  // Deliver the stale password reauthentication result; it must be ignored.
+  [fake_reauth_module_ returnMockedReauthenticationResult];
+  DrainMainQueue();
+  EXPECT_FALSE(completed_password_future_.IsReady());
+  EXPECT_FALSE(cancel_error_future_.IsReady());
+}
+
+// Tests that a competing `prepare*` call stops an active `ConsentCoordinator`
+// started by `prepareInterfaceForExtensionConfiguration`.
+TEST_F(CredentialProviderViewControllerTest,
+       CompetingPrepareStopsConsentCoordinator) {
+  AttachControllerToWindow();
+  DrainMainQueue();
+  CreateStoreWithCredentials(@[ TestPasswordCredential() ]);
+
+  __block BOOL presentation_completed = NO;
+  controller_.onPresentationDidComplete = ^{
+    presentation_completed = YES;
+  };
+  [controller_ prepareInterfaceForExtensionConfiguration];
+  UIViewController* consent_vc = controller_.presentedViewController;
+  ASSERT_TRUE([consent_vc isKindOfClass:[ConsentViewController class]]);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true,
+      ^BOOL {
+        return presentation_completed && !consent_vc.beingPresented &&
+               !consent_vc.transitionCoordinator;
+      }));
+  controller_.onPresentationDidComplete = nil;
+  EXPECT_FALSE(controller_.didDismissViewController);
+
+  // Supersede extension configuration with a text-to-insert request.
+  presented_vc_future_.Clear();
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+
+  EXPECT_TRUE(controller_.didDismissViewController);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true,
+      ^BOOL {
+        return consent_vc.presentingViewController == nil;
+      }));
+  EXPECT_FALSE([controller_.presentedViewController
+      isKindOfClass:[ConsentViewController class]]);
+
+  // Presenting the superseding flow should now succeed cleanly.
+  [controller_ viewWillAppear:NO];
+  ASSERT_TRUE(presented_vc_future_.Wait());
+  UINavigationController* nav_controller =
+      ObjCCast<UINavigationController>(presented_vc_future_.Get());
+  ASSERT_TRUE(nav_controller);
+  EXPECT_EQ(controller_.presentedViewController, nav_controller);
+  CredentialListViewController* list_vc =
+      ObjCCast<CredentialListViewController>(nav_controller.topViewController);
+  ASSERT_TRUE(list_vc);
+  EXPECT_TRUE(list_vc.forTextToInsert);
+}
+
+// Tests that a competing `prepare*` call while
+// `prepareInterfaceForExtensionConfiguration` has an in-flight trusted vault
+// key fetch ignores the stale completion callback.
+TEST_F(CredentialProviderViewControllerTest,
+       CompetingPrepareInvalidatesInFlightExtensionConfigurationKeyFetch) {
+  AttachControllerToWindow();
+  [GetGroupUserDefaults()
+      setObject:kDefaultGaia
+         forKey:AppGroupUserDefaultsCredentialProviderUserID()];
+  CreateStoreWithCredentials(@[ TestPasskeyCredential() ]);
+  fake_keychain_provider_->SetDeferFetchKeys(true);
+
+  [controller_ prepareInterfaceForExtensionConfiguration];
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+  EXPECT_FALSE(completed_configuration_future_.IsReady());
+
+  // Supersede extension configuration while the trusted vault key fetch is in
+  // flight.
+  [controller_ prepareInterfaceForUserChoosingTextToInsert];
+
+  // Deliver the stale key-fetch completion; it must neither present consent
+  // nor complete extension configuration.
+  fake_keychain_provider_->CompletePendingFetchKeys({GetTestTrustedVaultKey()},
+                                                    nil);
+  DrainMainQueue();
+  EXPECT_FALSE(presented_vc_future_.IsReady());
+  EXPECT_FALSE(completed_configuration_future_.IsReady());
+  EXPECT_FALSE(controller_.presentedViewController);
+}
+
+// Tests that a stale password reauthentication completion does not overwrite
+// `userVerificationStatus` for a superseding passkey flow that requires user
+// verification.
+TEST_F(CredentialProviderViewControllerTest,
+       StaleReauthDoesNotMarkSupersedingPasskeyUserVerificationCompleted) {
+  AttachControllerToWindow();
+  ConfigureEligiblePasskeyCreationDefaults();
+  ArchivableCredential* password = TestPasswordCredential();
+  CreateStoreWithCredentials(@[ password ]);
+  ASPasswordCredentialRequest* password_request =
+      CreatePasswordRequest(password);
+
+  fake_reauth_module_.shouldSkipReAuth = NO;
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kSuccess;
+
+  [controller_ prepareInterfaceToProvideCredentialForRequest:password_request];
+  DrainMainQueue();
+  EXPECT_FALSE(completed_password_future_.IsReady());
+
+  // Supersede with a passkey registration request that requires user
+  // verification and hold its trusted vault key fetch in flight.
+  fake_keychain_provider_->SetDeferFetchKeys(true);
+  ASPasskeyCredentialRequest* passkey_request = CreatePasskeyRequest(
+      TestPasskeyCredential(),
+      ASAuthorizationPublicKeyCredentialUserVerificationPreferenceRequired);
+  [controller_ prepareInterfaceForPasskeyRegistration:passkey_request];
+  DrainMainQueue();
+
+  // Deliver the stale password reauth success; it must be ignored and must not
+  // mark user verification as completed for the active passkey request.
+  [fake_reauth_module_ returnMockedReauthenticationResult];
+  DrainMainQueue();
+  EXPECT_FALSE(completed_password_future_.IsReady());
+
+  // Verify user verification is still required (failing reauth fails UV).
+  fake_reauth_module_.shouldSkipReAuth = YES;
+  fake_reauth_module_.expectedResult = ReauthenticationResult::kFailure;
+  [controller_ performUserVerificationIfNeeded:base::CallbackToBlock(
+                                                   uv_future_.GetCallback())];
+  ASSERT_TRUE(uv_future_.Wait());
+  EXPECT_FALSE(uv_future_.Get());
+  ASSERT_TRUE(cancel_error_future_.Wait());
+  EXPECT_EQ(cancel_error_future_.Get().code, ASExtensionErrorCodeFailed);
 }
 
 }  // namespace
