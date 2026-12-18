@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/performance_manager/test_support/test_user_performance_tuning_manager_environment.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
@@ -15,6 +16,7 @@
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -33,6 +35,8 @@ using ::testing::Pointee;
 using ::testing::Property;
 
 TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
+  base::test::ScopedFeatureList feature_list(
+      optimization_guide::features::kAiSettingsPageForceAvailable);
   content::BrowserTaskEnvironment task_environment;
   performance_manager::user_tuning::TestUserPerformanceTuningManagerEnvironment
       performance_manager_env;
@@ -53,6 +57,9 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
       nullptr);
 #endif
 
+  EXPECT_THAT(registry.GetItems(),
+              Contains(Pointee(
+                  Property(&SettingsSearchItem::id, mojom::SettingId::kAi))));
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kAppearance))));

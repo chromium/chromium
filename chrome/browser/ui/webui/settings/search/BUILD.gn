@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/compose/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
 
 assert(is_win || is_mac || is_linux || is_chromeos)
@@ -9,6 +10,8 @@ assert(is_win || is_mac || is_linux || is_chromeos)
 # Native search backend for desktop chrome://settings.
 source_set("search") {
   sources = [
+    "ai_section.cc",
+    "ai_section.h",
     "appearance_section.cc",
     "appearance_section.h",
     "autofill_section.cc",
@@ -44,6 +47,7 @@ source_set("search") {
     "//chrome/app:generated_resources",
     "//chrome/browser/commerce",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/indigo/resources:indigo_strings",
     "//chrome/browser/prefs:util",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/regional_capabilities",
@@ -118,6 +122,7 @@ source_set("search") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "ai_section_unittest.cc",
     "appearance_section_unittest.cc",
     "autofill_section_unittest.cc",
     "on_startup_section_unittest.cc",
@@ -142,6 +147,9 @@ source_set("unit_tests") {
     "//chrome/app:generated_resources",
     "//chrome/browser/commerce",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/contextual_cueing",
+    "//chrome/browser/dictation",
+    "//chrome/browser/indigo/resources:indigo_strings",
     "//chrome/browser/net",
     "//chrome/browser/performance_manager:test_support",
     "//chrome/browser/performance_manager/public/user_tuning",
@@ -153,14 +161,18 @@ source_set("unit_tests") {
     "//chrome/browser/ui/omnibox",
     "//chrome/browser/ui/omnibox/omnibox_everywhere:prefs",
     "//chrome/browser/ui/tabs/organizer",
+    "//chrome/browser/ui/webui/settings",
     "//chrome/common",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
     "//components/autofill/core/common:features",
     "//components/commerce/core:shopping_service_test_support",
+    "//components/compose:buildflags",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/contextual_tasks/public:feature_list",
     "//components/metrics",
+    "//components/optimization_guide/core:features",
     "//components/permissions",
     "//components/prefs",
     "//components/search",
@@ -168,6 +180,7 @@ source_set("unit_tests") {
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
     "//components/signin/public/identity_manager:test_support",
+    "//components/skills:features",
     "//components/spellcheck/browser",
     "//components/strings",
     "//components/subresource_filter/core/browser",
@@ -214,6 +227,13 @@ source_set("unit_tests") {
     deps += [
       "//ui/color:color_provider_key",
       "//ui/ozone",
+    ]
+  }
+
+  if (enable_compose) {
+    deps += [
+      "//chrome/browser/compose",
+      "//components/compose/core/browser:features",
     ]
   }
 

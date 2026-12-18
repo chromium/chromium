@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/webui/settings/search/ai_section.h"
 #include "chrome/browser/ui/webui/settings/search/appearance_section.h"
 #include "chrome/browser/ui/webui/settings/search/autofill_section.h"
 #include "chrome/browser/ui/webui/settings/search/on_startup_section.h"
@@ -32,6 +33,7 @@ std::vector<std::unique_ptr<SettingsSection>> CreateSettingsSections(
   CHECK(registry);
   CHECK(profile);
   std::vector<std::unique_ptr<SettingsSection>> sections;
+  sections.push_back(std::make_unique<AiSection>(registry, profile));
   sections.push_back(std::make_unique<AppearanceSection>(registry, profile));
   sections.push_back(std::make_unique<AutofillSection>(registry, profile));
 #if !BUILDFLAG(IS_CHROMEOS)
