@@ -103,9 +103,6 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/multiwindow/MultiWindowUtils.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabFavicon.java",
   ],
-  "TabListEditorBookmarkAction\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerOpenerImpl.java",
-  ],
   "TabListEditorCoordinator\\.java": [
     "+chrome/android/java/src/org/chromium/chrome/browser/tab/TabFavicon.java",
   ],
@@ -152,14 +149,10 @@ specific_include_rules = {
   "IncognitoReauthPromoMessageServiceUnitTest\\.java": [
     "+chrome/browser/device_reauth/android",
   ],
-  "SelectableTabListEditorTest\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/app/bookmarks/BookmarkEditActivity.java",
-  ],
   "TabGridDialogMediatorUnitTest\\.java": [
     "+chrome/browser/signin/services/android",
   ],
   "TabGridDialogTest\\.java": [
-    "+chrome/android/java/src/org/chromium/chrome/browser/app/bookmarks/BookmarkEditActivity.java",
     "+chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepagePolicyManager.java",
     "+chrome/browser/ui/android/night_mode",
   ],
