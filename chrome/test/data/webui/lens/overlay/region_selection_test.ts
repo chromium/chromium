@@ -73,6 +73,16 @@ suite('ManualRegionSelection', function() {
     callbackRouterRemote =
         testBrowserProxy.callbackRouter.$.bindNewPipeAndPassRemote();
 
+    // The opening animation shrinks the screenshot canvas's border-radius to
+    // 0 while the canvas paints its outline, and painting that outline with a
+    // near-zero radius can hit a DCHECK in Blink's BoxBorderPainter. Region
+    // selection does not depend on this animation, so finish it before the
+    // first frame.
+    await selectionOverlayElement.updateComplete;
+    for (const animation of
+             selectionOverlayElement.$.backgroundImageCanvas.getAnimations()) {
+      animation.finish();
+    }
 
     // Wait for the flash animation to finish to avoid racing against the
     // selection overlay setting the canvas size.
