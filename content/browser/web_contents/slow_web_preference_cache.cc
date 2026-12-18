@@ -24,6 +24,9 @@
 #include "ui/events/devices/input_device_observer_android.h"
 #elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
 #include "ui/events/devices/input_device_observer_ios.h"
+#elif BUILDFLAG(IS_MAC)
+#include "ui/base/ui_base_features.h"
+#include "ui/events/devices/input_device_observer_mac.h"
 #endif
 
 namespace content {
@@ -61,6 +64,11 @@ SlowWebPreferenceCache::SlowWebPreferenceCache() {
   ui::InputDeviceObserverAndroid::GetInstance()->AddObserver(this);
 #elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
   ui::InputDeviceObserverIOS::GetInstance()->AddObserver(this);
+#elif BUILDFLAG(IS_MAC)
+  // Touchscreens are only reported with this feature.
+  if (features::IsMacDirectTouchEventsEnabled()) {
+    ui::InputDeviceObserverMac::GetInstance()->AddObserver(this);
+  }
 #endif
 }
 
@@ -73,6 +81,10 @@ SlowWebPreferenceCache::~SlowWebPreferenceCache() {
   ui::InputDeviceObserverAndroid::GetInstance()->RemoveObserver(this);
 #elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
   ui::InputDeviceObserverIOS::GetInstance()->RemoveObserver(this);
+#elif BUILDFLAG(IS_MAC)
+  if (features::IsMacDirectTouchEventsEnabled()) {
+    ui::InputDeviceObserverMac::GetInstance()->RemoveObserver(this);
+  }
 #endif
 }
 

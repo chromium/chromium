@@ -2405,6 +2405,7 @@ test("content_browsertests") {
       "../browser/keyboard_lock_browsertest_mac.mm",
       "../browser/media/capture/screen_capture_kit_device_mac_browsertest.mm",
       "../browser/pointer_lock_browsertest_mac.mm",
+      "../browser/renderer_host/input/interaction_mq_dynamic_browsertest_mac.mm",
       "../browser/renderer_host/render_frame_host_impl_mac_browsertest.mm",
       "../browser/renderer_host/render_widget_host_view_mac_browsertest.mm",
       "../browser/renderer_host/unbounded_element_mac_browsertest.mm",
@@ -2415,6 +2416,8 @@ test("content_browsertests") {
     deps += [
       "//components/remote_cocoa/app_shim",
       "//third_party/ocmock",
+      "//ui/base:features",
+      "//ui/events/devices",
       "//ui/gfx:native_ui_types",
     ]
     data_deps += [ "//content/shell:content_shell" ]

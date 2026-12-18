@@ -436,6 +436,8 @@ component("base") {
       sources += [ "pointer/pointer_device_android.cc" ]
     } else if (is_ios && target_platform == "iphoneos") {
       sources += [ "pointer/pointer_device_ios.cc" ]
+    } else if (is_mac) {
+      sources += [ "pointer/pointer_device_mac.cc" ]
     } else if (is_linux || is_chromeos) {
       sources += [ "pointer/pointer_device_linux.cc" ]
     } else if (is_fuchsia && is_web_engine) {
@@ -560,7 +562,10 @@ component("base") {
 
   if (is_mac) {
     public_deps += [ "//ui/base/cursor" ]
-    deps += [ "//ui/resources:ui_resources_grd" ]
+    deps += [
+      "//ui/events:velocity_tracker",
+      "//ui/resources:ui_resources_grd",
+    ]
   }
 
   if (toolkit_views) {
@@ -1163,6 +1168,13 @@ test("ui_base_unittests") {
       "//ui/events:events_base",
       "//ui/events:test_support",
     ]
+    if (is_mac) {
+      sources += [ "pointer/pointer_device_mac_unittest.cc" ]
+      deps += [
+        "//ui/base:features",
+        "//ui/events/devices",
+      ]
+    }
   }
 
   if (is_linux || is_chromeos) {

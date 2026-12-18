@@ -69,6 +69,14 @@ component("devices") {
     frameworks = [ "GameController.framework" ]
   }
 
+  if (is_mac) {
+    sources += [
+      "input_device_observer_mac.h",
+      "input_device_observer_mac.mm",
+    ]
+    frameworks = [ "AppKit.framework" ]
+  }
+
   defines = [ "EVENTS_DEVICES_IMPLEMENTATION" ]
 
   public_deps = [
@@ -112,11 +120,18 @@ source_set("unittests") {
     sources += [ "input_device_observer_ios_unittest.cc" ]
   }
 
+  if (is_mac) {
+    sources += [ "input_device_observer_mac_unittest.mm" ]
+    frameworks = [ "AppKit.framework" ]
+  }
+
   deps = [
     ":devices",
     "//base",
     "//base/test:test_support",
     "//build:blink_buildflags",
+    "//testing/gmock",
+    "//testing/gtest",
   ]
 }
 
