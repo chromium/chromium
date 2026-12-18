@@ -15,6 +15,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/extensions/extensions_container.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -149,7 +150,8 @@ WebUIToolbarExtensionsContainerWrapper::GetExtensionsButton() {
       delegate_->GetIconTable().RegisterImageModelTryReuse(
           ui::ImageModel::FromVectorIcon(
               ExtensionsToolbarViewModel::GetToolbarButtonIcon(
-                  extensions_button_state_)),
+                  extensions_button_state_),
+              kColorToolbarButtonIcon),
           extensions_button_icon_);
   button->accessible_name =
       ExtensionsToolbarViewModel::GetToolbarButtonAccessibleText(
