@@ -936,8 +936,8 @@ TEST_F(GlicEnablingProfileEligibilityTest,
   signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
                                       account_info);
 
-  EXPECT_TRUE(GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", "us",
-                                                        account_info));
+  EXPECT_TRUE(
+      GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", account_info));
 }
 
 TEST_F(GlicEnablingProfileEligibilityTest,
@@ -950,8 +950,8 @@ TEST_F(GlicEnablingProfileEligibilityTest,
   signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
                                       account_info);
 
-  EXPECT_FALSE(GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", "us",
-                                                         account_info));
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", account_info));
 }
 
 TEST_F(GlicEnablingProfileEligibilityTest,
@@ -969,10 +969,10 @@ TEST_F(GlicEnablingProfileEligibilityTest,
   signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
                                       account_info);
 
-  EXPECT_FALSE(GlicEnabling::IsEnabledForFirstRunProfile(profile(), "zz", "zz",
-                                                         account_info));
-  EXPECT_TRUE(GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", "us",
-                                                        account_info));
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForFirstRunProfile(profile(), "zz", account_info));
+  EXPECT_TRUE(
+      GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", account_info));
 }
 
 TEST_F(GlicEnablingProfileEligibilityTest, IsEnabledForFirstRunProfileU18) {
@@ -995,8 +995,7 @@ TEST_F(GlicEnablingProfileEligibilityTest, IsEnabledForFirstRunProfileU18) {
   EXPECT_TRUE(GlicEnabling::IsEnabledForProfile(profile()));
   // But FRE should NOT be enabled for U18 users.
   EXPECT_FALSE(GlicEnabling::IsEnabledForFirstRunProfile(
-      profile(), /*permanent_country=*/"us", /*session_country=*/"us",
-      account_info));
+      profile(), /*session_country=*/"us", account_info));
 }
 
 class GlicEnablingProfileReadyStateTestBase
@@ -5045,8 +5044,8 @@ TEST_F(GlicEnablingGeicPolicyCountryCheckTest,
   signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
                                       account_info);
 
-  EXPECT_FALSE(GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", "us",
-                                                         account_info));
+  EXPECT_FALSE(
+      GlicEnabling::IsEnabledForFirstRunProfile(profile(), "us", account_info));
 }
 
 // Gemini Enterprise doesn't support Chrome Skills.

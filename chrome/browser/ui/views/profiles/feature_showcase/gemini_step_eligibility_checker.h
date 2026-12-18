@@ -38,14 +38,9 @@ class GeminiStepEligibilityChecker
       signin::IdentityManager* identity_manager) override;
 
   // variations::VariationsService::Observer:
-  void OnSeedFetched() override;
+  void OnCountryOrAdminAreaChanged() override;
 
  private:
-  struct CountryData {
-    std::string stored_permanent_country;
-    std::string latest_country;
-  };
-
   void CheckCountry();
   void CheckAccountInfo();
   void MaybeResolveEligibility();
@@ -60,7 +55,7 @@ class GeminiStepEligibilityChecker
                           variations::VariationsService::Observer>
       variations_service_observation_{this};
 
-  std::optional<CountryData> country_data_;
+  std::optional<std::string> latest_country_;
   std::optional<AccountInfo> account_info_;
 };
 

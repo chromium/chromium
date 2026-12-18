@@ -78,7 +78,7 @@ void GeminiStepEligibilityChecker::OnIdentityManagerShutdown(
   }
 }
 
-void GeminiStepEligibilityChecker::OnSeedFetched() {
+void GeminiStepEligibilityChecker::OnCountryOrAdminAreaChanged() {
   CheckCountry();
 }
 
@@ -96,15 +96,7 @@ void GeminiStepEligibilityChecker::CheckCountry() {
     return;
   }
 
-  const std::string stored_permanent_country =
-      variations_service.GetStoredPermanentCountry();
-  if (stored_permanent_country.empty()) {
-    return;
-  }
-
-  country_data_ =
-      CountryData{.stored_permanent_country = stored_permanent_country,
-                  .latest_country = latest_country};
+  latest_country_ = latest_country;
   variations_service_observation_.Reset();
   MaybeResolveEligibility();
 }
@@ -128,14 +120,13 @@ void GeminiStepEligibilityChecker::CheckAccountInfo() {
 }
 
 void GeminiStepEligibilityChecker::MaybeResolveEligibility() {
-  if (!callback_ || !country_data_ || !account_info_) {
+  if (!callback_ || !latest_country_ || !account_info_) {
     return;
   }
 
   StopWaiting();
 
   const bool is_eligible = glic::GlicEnabling::IsEnabledForFirstRunProfile(
-      profile_, country_data_->stored_permanent_country,
-      country_data_->latest_country, *account_info_);
+      profile_, *latest_country_, *account_info_);
   std::move(callback_).Run(is_eligible);
 }

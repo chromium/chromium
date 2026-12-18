@@ -386,7 +386,6 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // Certain users may not be eligible for the GiC opt-in in Chrome First Run
   // (e.g. U18).
   static bool IsEnabledForFirstRunProfile(Profile* profile,
-                                          std::string_view permanent_country,
                                           std::string_view session_country,
                                           const AccountInfo& account_info);
 

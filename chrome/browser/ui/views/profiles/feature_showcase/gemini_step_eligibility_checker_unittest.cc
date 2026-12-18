@@ -33,16 +33,6 @@
 
 namespace {
 
-class TestVariationsService : public variations::TestVariationsService {
- public:
-  using variations::TestVariationsService::TestVariationsService;
-
-  void NotifySeedFetched() {
-    OnSeedStoreResult(/*is_delta_compressed=*/false, /*store_success=*/true,
-                      variations::VariationsSeed());
-  }
-};
-
 class GeminiStepEligibilityCheckerTest : public testing::Test {
  public:
   GeminiStepEligibilityCheckerTest() {
@@ -57,7 +47,7 @@ class GeminiStepEligibilityCheckerTest : public testing::Test {
         &metrics_enabled_state_provider_, std::wstring(), base::FilePath(),
         metrics::StartupVisibility::kUnknown);
 
-    variations_service_ = std::make_unique<TestVariationsService>(
+    variations_service_ = std::make_unique<variations::TestVariationsService>(
         TestingBrowserProcess::GetGlobal()->local_state(),
         metrics_state_manager_.get());
 
@@ -76,12 +66,9 @@ class GeminiStepEligibilityCheckerTest : public testing::Test {
   }
 
   void SetCountry(const std::string& country) {
-    variations_service_->OverrideStoredPermanentCountry(country);
     scoped_command_line_.GetProcessCommandLine()->AppendSwitchASCII(
         variations::switches::kVariationsOverrideCountry, country);
   }
-
-  void NotifySeedFetched() { variations_service_->NotifySeedFetched(); }
 
   AccountInfo MakePrimaryAccountAvailable(const std::string& email) {
     return identity_test_env().MakePrimaryAccountAvailable(
@@ -104,7 +91,7 @@ class GeminiStepEligibilityCheckerTest : public testing::Test {
   metrics::TestEnabledStateProvider metrics_enabled_state_provider_{false,
                                                                     false};
   std::unique_ptr<metrics::MetricsStateManager> metrics_state_manager_;
-  std::unique_ptr<TestVariationsService> variations_service_;
+  std::unique_ptr<variations::TestVariationsService> variations_service_;
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;
@@ -131,13 +118,13 @@ TEST_F(GeminiStepEligibilityCheckerTest, WaitsForCountryData) {
   SetCountry("us");
   ASSERT_FALSE(future.IsReady());
 
-  NotifySeedFetched();
+  checker.OnCountryOrAdminAreaChanged();
 
   EXPECT_TRUE(future.IsReady());
 }
 
 TEST_F(GeminiStepEligibilityCheckerTest,
-       WaitsForCountryDataAcrossMultipleSeedFetches) {
+       WaitsForCountryDataAcrossMultipleCountryUpdates) {
   GeminiStepEligibilityChecker checker;
   base::test::TestFuture<bool> future;
 
@@ -147,13 +134,14 @@ TEST_F(GeminiStepEligibilityCheckerTest,
 
   ASSERT_FALSE(future.IsReady());
 
-  // Seed fetch without country being populated should not resolve eligibility.
-  NotifySeedFetched();
+  // Country update notification without country being populated should not
+  // resolve eligibility.
+  checker.OnCountryOrAdminAreaChanged();
   EXPECT_FALSE(future.IsReady());
 
-  // Once country is available and seed fetch occurs, eligibility resolves.
+  // Once country is available and an update occurs, eligibility resolves.
   SetCountry("us");
-  NotifySeedFetched();
+  checker.OnCountryOrAdminAreaChanged();
 
   EXPECT_TRUE(future.IsReady());
 }
