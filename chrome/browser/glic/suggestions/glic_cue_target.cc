@@ -15,6 +15,7 @@
 #include "base/notimplemented.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/account_settings/account_setting_service_factory.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_controller.h"
 #include "chrome/browser/contextual_cueing/contextual_cueing_metrics.h"
 #include "chrome/browser/contextual_cueing/cueing_log.h"
@@ -39,6 +40,8 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/chrome_features.h"
+#include "components/account_settings/account_setting_service.h"
+#include "components/account_settings/account_settings.h"
 #include "components/contextual_cueing/contextual_cueing_utils.h"
 #include "components/optimization_guide/proto/features/contextual_cueing.pb.h"
 #include "components/pdf/common/constants.h"
@@ -288,6 +291,32 @@ bool GlicCueTarget::ShouldIncludeActiveTabScriptTools() const {
          glic_keyed_service_->actor_policy_checker().Evaluate(
              web_contents->GetLastCommittedURL()) !=
              GlicActorPolicyChecker::UrlBlockReason::kExplicitlyBlocked;
+}
+
+bool GlicCueTarget::SupportsPersonalContext() const {
+  Profile* profile = tab_->GetProfile();
+  if (!profile || !GetGlicProviderSpec(profile).SupportsFeature(
+                      GlicFeature::kPersonalContext)) {
+    return false;
+  }
+  account_settings::AccountSettingService* account_setting_service =
+      AccountSettingServiceFactory::GetForProfile(profile);
+  if (!account_setting_service) {
+    return false;
+  }
+  static constexpr std::array<const account_settings::AccountSetting*, 4>
+      kPersonalContextSettings = {
+          &account_settings::kAccountSettingContextWorkspace,
+          &account_settings::kAccountSettingContextPhotos,
+          &account_settings::kAccountSettingContextSearch,
+          &account_settings::kAccountSettingContextYoutube,
+      };
+  return std::ranges::any_of(
+      kPersonalContextSettings,
+      [account_setting_service](
+          const account_settings::AccountSetting* setting) {
+        return account_setting_service->GetBoolean(*setting).value_or(false);
+      });
 }
 
 bool GlicCueTarget::IsEligible() const {

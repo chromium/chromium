@@ -228,6 +228,8 @@ void GlicCueTabState::PostEligibilityResult(
   const bool eligible = !matched_keys.empty();
   const bool include_active_tab_script_tools =
       eligible && target && target->ShouldIncludeActiveTabScriptTools();
+  const bool supports_personal_context =
+      eligible && target && target->SupportsPersonalContext();
   CUEING_LOG(base::StringPrintf("GlicCueTabState::%s: eligible=%d", source,
                                 eligible));
 
@@ -239,7 +241,8 @@ void GlicCueTabState::PostEligibilityResult(
               .eligible = eligible,
               .ucb_keys = std::move(matched_keys),
               .include_active_tab_script_tools =
-                  include_active_tab_script_tools}));
+                  include_active_tab_script_tools,
+              .supports_personal_context = supports_personal_context}));
 }
 
 void GlicCueTabState::OnAnnotationTimeout() {

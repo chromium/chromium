@@ -1,5 +1,6 @@
 include_rules = [
   "+chrome/browser/contextual_cueing",
+  "+components/account_settings",
   "+components/contextual_cueing",
   "+components/keyed_service/core",
   "+pdf/mojom/pdf.mojom.h",
