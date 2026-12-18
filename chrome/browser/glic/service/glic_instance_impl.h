@@ -213,7 +213,7 @@ class GlicInstanceImpl : public GlicInstance,
   base::TimeDelta GetTimeSinceLastActive() const override;
   base::TimeDelta GetTimeSinceLastPromptSubmission() const override;
   bool IsEligibleForHibernation() const;
-  void Hibernate();
+  void Hibernate(GlicHibernationReason reason);
   // Outcome returned by `ShowWithResult()`.
   struct ShowResult {
     // True when a non-empty `ShowOptions::turn_id` was included in a
@@ -410,7 +410,7 @@ class GlicInstanceImpl : public GlicInstance,
   void CreateGeminiEnterpriseHandler(
       mojo::PendingReceiver<mojom::GeminiEnterpriseHandler> receiver) override;
   GlicActuationLocalityTracker& actuation_locality_tracker() override;
-  bool HibernateIfEligible() override;
+  bool HibernateIfEligible(GlicHibernationReason reason) override;
   ObservableValueView<bool>& awaiting_response() override;
   // GlicUiEmbedder::Delegate:
 

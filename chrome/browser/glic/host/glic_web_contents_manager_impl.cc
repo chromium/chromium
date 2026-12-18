@@ -838,7 +838,8 @@ void GlicWebContentsManagerImpl::OnHibernationTimerExpired() {
   // Route through the instance so eligibility stays unified, any active
   // embedder is deactivated, and in-flight show-only invocations are cancelled
   // rather than stranded. May destroy `this` when it returns true.
-  if (!host_->instance_delegate().HibernateIfEligible()) {
+  if (!host_->instance_delegate().HibernateIfEligible(
+          GlicHibernationReason::kDisconnectedClient)) {
     unconnected_hibernation_timer_.Start(
         FROM_HERE,
         std::max(kHibernateDisconnectedClientDelay, GetMaxLoadingTime()), this,

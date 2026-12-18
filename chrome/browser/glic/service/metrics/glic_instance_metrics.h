@@ -59,6 +59,21 @@ struct ShowOptions;
 
 using SafeEmbedderKey = std::variant<tabs::TabHandle, FloatingEmbedderKey>;
 
+// Latest conversation status of a Glic instance when it was hibernated.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(GlicHibernationTaskStatus)
+enum class GlicHibernationTaskStatus {
+  kNone = 0,
+  kIdle = 1,
+  kResponding = 2,
+  kNeedsAttention = 3,
+  kResponseReady = 4,
+  kError = 5,
+  kMaxValue = kError,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicHibernationTaskStatus)
+
 // Tracks and logs lifecycle events for a single GlicInstance.
 class GlicInstanceMetrics {
  public:
@@ -305,6 +320,13 @@ class GlicInstanceMetrics {
 
   // Called when the client is ready to show.
   void OnClientReady();
+
+  // Called when the web client reports a conversation status update.
+  void OnConversationStatusChanged(mojom::ConversationStatus::Tag status);
+
+  // Called when an awake instance is hibernated for `reason`. Records the
+  // latest conversation status at hibernation time.
+  void OnHibernated(GlicHibernationReason reason);
 
   // Called when the web client is cleared (reload, crash, navigation, or
   // hibernation).
@@ -649,6 +671,9 @@ class GlicInstanceMetrics {
 
   // The last web ui state received.
   mojom::WebUiState last_web_ui_state_ = mojom::WebUiState::kUninitialized;
+  // Latest conversation status reported by the current web client; reset when
+  // the web client is cleared.
+  std::optional<mojom::ConversationStatus::Tag> last_conversation_status_;
   // The last invocation source that was used to show the panel.
   mojom::InvocationSource last_invocation_source_ =
       mojom::InvocationSource::kUnsupported;

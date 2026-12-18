@@ -164,7 +164,7 @@ class Host : public GlicSharingManagerProvider {
     // hibernation, deactivating any embedder and cancelling in-flight
     // invocations before hibernating this host. Returns whether hibernation
     // occurred.
-    virtual bool HibernateIfEligible() = 0;
+    virtual bool HibernateIfEligible(GlicHibernationReason reason) = 0;
 
     // Whether the owning instance is waiting for or streaming a response from
     // the web client.

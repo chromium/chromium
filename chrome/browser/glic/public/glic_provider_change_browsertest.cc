@@ -331,7 +331,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeminiBrowserTest,
   ASSERT_OK(CloseGlicForTabAndWait(tab));
 
   UpdateGeminiEnterpriseUrlPolicy(kPolicyUrl);
-  instance->Hibernate();
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
   ASSERT_TRUE(instance->IsHibernated());
 
   ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());

@@ -661,7 +661,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
       },
       true));
 
-  instance->Hibernate();
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
   ASSERT_TRUE(instance->IsHibernated());
   ASSERT_TRUE(activity_manager().activities().contains(key));
   EXPECT_EQ(activity_manager().activities().at(key).state,
@@ -684,7 +684,7 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   EXPECT_EQ(activity_manager().activities().at(key).state,
             GlicActivityState::kCompleted);
 
-  instance->Hibernate();
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
   ASSERT_TRUE(instance->IsHibernated());
   EXPECT_EQ(activity_manager().activities().at(key).state,
             GlicActivityState::kCompleted);

@@ -424,6 +424,27 @@ enum class InstanceRemovalReason {
   kShutdown,
 };
 
+// Why a Glic instance was hibernated.
+// LINT.IfChange(GlicHibernationReason)
+enum class GlicHibernationReason {
+  // Opening or waking an instance would exceed the awake instance limit, or
+  // a memory release without memory pressure.
+  kAwakeLimit,
+  // Memory pressure below critical (when stateful memory pressure is enabled,
+  // which lowers the awake instance limit).
+  kModeratePressure,
+  // Critical memory pressure.
+  kCriticalPressure,
+  // The instance stayed inactive for the 23-hour inactivity timeout.
+  kInactivity,
+  // The web client stayed disconnected (e.g. load failure, error, or
+  // disconnect) while hidden until the hibernation timer expired.
+  kDisconnectedClient,
+  // Entered locked fullscreen mode.
+  kLockedFullscreen,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/histograms.xml:GlicHibernationReason)
+
 }  // namespace glic
 
 #endif  // CHROME_BROWSER_GLIC_GLIC_ENUMS_H_

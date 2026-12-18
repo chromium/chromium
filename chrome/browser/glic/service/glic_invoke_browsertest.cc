@@ -752,7 +752,7 @@ void ExpectHibernateThenShowStopsOffscreenRendering(GlicInstanceImpl& instance,
   ASSERT_TRUE(old_contents);
   content::WebContentsDestroyedWatcher old_contents_watcher(old_contents);
 
-  instance.Hibernate();
+  instance.Hibernate(GlicHibernationReason::kAwakeLimit);
   EXPECT_TRUE(old_contents_watcher.IsDestroyed());
   EXPECT_FALSE(instance.is_offscreen_rendering_active_for_testing());
 

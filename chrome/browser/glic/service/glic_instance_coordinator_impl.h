@@ -319,7 +319,8 @@ class GlicInstanceCoordinatorImpl
   // `target_total_awake_count`. Instances that are currently showing or
   // actuating are not eligible for hibernation, so if they exceed the target,
   // the limit may be temporarily exceeded.
-  void TrimAwakeInstancesTo(size_t target_total_awake_count);
+  void TrimAwakeInstancesTo(size_t target_total_awake_count,
+                            GlicHibernationReason reason);
 
   // Returns the current count of unhibernated (awake) Glic instances.
   size_t GetAwakeInstancesCount() const;

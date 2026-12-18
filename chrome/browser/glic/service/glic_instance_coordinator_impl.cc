@@ -16,7 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
-#include "base/memory_coordinator/utils.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 #include "base/task/sequenced_task_runner.h"
@@ -803,7 +803,7 @@ void GlicInstanceCoordinatorImpl::CloseAllForLockedFullscreen() {
     CancelInvoke(instance.get(), GlicInvokeError::kCancelled);
     instance->CancelTask();
     instance->CloseAllEmbedders({.suppress_animations = true});
-    instance->Hibernate();
+    instance->Hibernate(GlicHibernationReason::kLockedFullscreen);
   }
 }
 
@@ -1513,7 +1513,8 @@ size_t GlicInstanceCoordinatorImpl::GetCurrentMaxAwakeInstancesLimit() const {
 }
 
 void GlicInstanceCoordinatorImpl::TrimAwakeInstancesTo(
-    size_t target_total_awake_count) {
+    size_t target_total_awake_count,
+    GlicHibernationReason reason) {
   size_t total_awake_count = 0;
   std::vector<GlicInstanceImpl*> hibernatable_instances;
   for (const auto& [id, instance] : instances_) {
@@ -1550,7 +1551,7 @@ void GlicInstanceCoordinatorImpl::TrimAwakeInstancesTo(
   }
 
   for (size_t i = 0; i < excess_count; ++i) {
-    hibernatable_instances[i]->Hibernate();
+    hibernatable_instances[i]->Hibernate(reason);
   }
 }
 
@@ -1562,7 +1563,7 @@ void GlicInstanceCoordinatorImpl::ApplyMaxAwakeInstancesLimit() {
   // Subtract 1 from the limit to make room for the instance that is about to
   // awaken. The limit must be at least 1 to avoid an underflow.
   const size_t limit = std::max<size_t>(1, GetCurrentMaxAwakeInstancesLimit());
-  TrimAwakeInstancesTo(limit - 1);
+  TrimAwakeInstancesTo(limit - 1, GlicHibernationReason::kAwakeLimit);
 }
 
 GlicInstanceImpl* GlicInstanceCoordinatorImpl::CreateGlicInstance(
@@ -2007,8 +2008,8 @@ void GlicInstanceCoordinatorImpl::OnReleaseMemory() {
 
   if (!base::FeatureList::IsEnabled(kGlicMaxAwakeInstances) ||
       !base::ShouldUseStatefulMemoryPressure(kMemoryConsumerName)) {
-    if (memory_limit() <= base::kCriticalMemoryPressureThreshold) {
-      TrimAwakeInstancesTo(0u);
+    if (memory_limit() <= base::MemoryLimit::CriticalPressureThreshold()) {
+      TrimAwakeInstancesTo(0u, GlicHibernationReason::kCriticalPressure);
     }
     return;
   }
@@ -2016,7 +2017,15 @@ void GlicInstanceCoordinatorImpl::OnReleaseMemory() {
   // Both features are enabled; dynamically trim awake instances to the limit
   // configured for the current memory pressure level.
   current_max_awake_limit_ = ComputeTargetMaxAwakeInstancesLimit();
-  TrimAwakeInstancesTo(GetCurrentMaxAwakeInstancesLimit());
+  GlicHibernationReason reason = GlicHibernationReason::kAwakeLimit;
+  if (memory_limit() <= base::MemoryLimit::CriticalPressureThreshold()) {
+    reason = GlicHibernationReason::kCriticalPressure;
+  } else if (memory_limit() < base::MemoryLimit::NoPressureThreshold()) {
+    // Any memory limit below normal lowers the awake limit (see
+    // `CalculateAwakeInstancesLimit()`).
+    reason = GlicHibernationReason::kModeratePressure;
+  }
+  TrimAwakeInstancesTo(GetCurrentMaxAwakeInstancesLimit(), reason);
 }
 
 GlicInstanceImpl* GlicInstanceCoordinatorImpl::GetOrRestoreInstanceImpl(

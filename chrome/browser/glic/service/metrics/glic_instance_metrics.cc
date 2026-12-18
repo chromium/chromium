@@ -20,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
@@ -1742,8 +1744,57 @@ void GlicInstanceMetrics::RecordPanelPresentationTime(
   invocation_load_state_ = {};
 }
 
+void GlicInstanceMetrics::OnConversationStatusChanged(
+    mojom::ConversationStatus::Tag status) {
+  last_conversation_status_ = status;
+}
+
+void GlicInstanceMetrics::OnHibernated(GlicHibernationReason reason) {
+  auto to_task_status = [](std::optional<mojom::ConversationStatus::Tag> status) {
+    if (!status.has_value()) {
+      return GlicHibernationTaskStatus::kNone;
+    }
+    switch (*status) {
+      case mojom::ConversationStatus::Tag::kIdle:
+        return GlicHibernationTaskStatus::kIdle;
+      case mojom::ConversationStatus::Tag::kResponding:
+        return GlicHibernationTaskStatus::kResponding;
+      case mojom::ConversationStatus::Tag::kNeedsAttention:
+        return GlicHibernationTaskStatus::kNeedsAttention;
+      case mojom::ConversationStatus::Tag::kResponseReady:
+        return GlicHibernationTaskStatus::kResponseReady;
+      case mojom::ConversationStatus::Tag::kError:
+        return GlicHibernationTaskStatus::kError;
+    }
+    NOTREACHED();
+  };
+
+  auto reason_suffix = [](GlicHibernationReason r) -> std::string_view {
+    switch (r) {
+      case GlicHibernationReason::kAwakeLimit:
+        return "AwakeLimit";
+      case GlicHibernationReason::kModeratePressure:
+        return "ModeratePressure";
+      case GlicHibernationReason::kCriticalPressure:
+        return "CriticalPressure";
+      case GlicHibernationReason::kInactivity:
+        return "Inactivity";
+      case GlicHibernationReason::kDisconnectedClient:
+        return "DisconnectedClient";
+      case GlicHibernationReason::kLockedFullscreen:
+        return "LockedFullscreen";
+    }
+    NOTREACHED();
+  };
+
+  metric_reporter_.RecordEnumeration(
+      base::StrCat({"Instance.Hibernation.", reason_suffix(reason)}),
+      to_task_status(last_conversation_status_));
+}
+
 void GlicInstanceMetrics::OnWebClientCleared() {
   web_client_mode_ = mojom::WebClientMode::kUnknown;
+  last_conversation_status_.reset();
   tooltip_currently_visible_ = false;
   last_tooltip_impression_time_ = base::TimeTicks();
   tooltip_shown_in_session_ = false;

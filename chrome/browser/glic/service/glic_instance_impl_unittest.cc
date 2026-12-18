@@ -17,6 +17,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 #include "chrome/browser/glic/common/glic_instance_observer.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom-test-utils.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -41,6 +43,7 @@
 #include "chrome/browser/glic/service/glic_instance_helper.h"
 #include "chrome/browser/glic/service/glic_native_fre_controller.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/fake_web_contents_manager.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
@@ -699,7 +702,8 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
   instance->OnUserInputSubmitted(mojom::WebClientMode::kText,
                                  mojom::PromptType::kUnspecified);
   EXPECT_FALSE(instance->IsEligibleForHibernation());
-  EXPECT_FALSE(instance->HibernateIfEligible());
+  EXPECT_FALSE(
+      instance->HibernateIfEligible(GlicHibernationReason::kDisconnectedClient));
   EXPECT_FALSE(instance->IsHibernated());
 
   // Registering an empty conversation ID must not clear protection.
@@ -709,7 +713,8 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
   // Once a conversation ID is registered, the instance is hibernatable again.
   RegisterConversation(*instance, "conv-1");
   EXPECT_TRUE(instance->IsEligibleForHibernation());
-  EXPECT_TRUE(instance->HibernateIfEligible());
+  EXPECT_TRUE(
+      instance->HibernateIfEligible(GlicHibernationReason::kDisconnectedClient));
   EXPECT_TRUE(instance->IsHibernated());
 }
 
@@ -721,7 +726,8 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
   instance->OnUserInputSubmitted(mojom::WebClientMode::kText,
                                  mojom::PromptType::kUnspecified);
   EXPECT_TRUE(instance->IsEligibleForHibernation());
-  EXPECT_TRUE(instance->HibernateIfEligible());
+  EXPECT_TRUE(
+      instance->HibernateIfEligible(GlicHibernationReason::kDisconnectedClient));
   EXPECT_TRUE(instance->IsHibernated());
 }
 
@@ -765,7 +771,7 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
                                  mojom::PromptType::kUnspecified);
   ASSERT_FALSE(instance->IsEligibleForHibernation());
 
-  instance->Hibernate();
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
   instance->host().Awaken();
   EXPECT_TRUE(instance->IsEligibleForHibernation());
 }
@@ -789,7 +795,8 @@ TEST_F(GlicInstanceHibernationEligibilityKillswitchDisabledTest,
   instance->OnUserInputSubmitted(mojom::WebClientMode::kText,
                                  mojom::PromptType::kUnspecified);
   EXPECT_TRUE(instance->IsEligibleForHibernation());
-  EXPECT_TRUE(instance->HibernateIfEligible());
+  EXPECT_TRUE(
+      instance->HibernateIfEligible(GlicHibernationReason::kDisconnectedClient));
   EXPECT_TRUE(instance->IsHibernated());
 }
 
@@ -1077,6 +1084,36 @@ TEST_F(HostTryCoalescePendingPanelOpenTurnIdTest,
   EXPECT_EQ(opening_data->fre_override, mojom::FreOverride::kNativeFre);
   ASSERT_TRUE(opening_data->conversation_info);
   EXPECT_EQ(opening_data->conversation_info->turn_id, "turn-1");
+}
+
+TEST_F(GlicInstanceHibernationEligibilityTest,
+       HibernateRecordsLatestConversationStatusOnceWhenAwake) {
+  base::HistogramTester histogram_tester;
+  auto instance = CreateAwakeHiddenInstance();
+
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
+
+  // Expiring the awaiting-response guard does not clear the latest status.
+  task_environment_.FastForwardBy(base::Minutes(3));
+  EXPECT_FALSE(*instance->awaiting_response());
+
+  instance->Hibernate(GlicHibernationReason::kInactivity);
+  histogram_tester.ExpectUniqueSample("Glic.Instance.Hibernation.Inactivity",
+                                      GlicHibernationTaskStatus::kResponding,
+                                      1);
+
+  // Hibernating an already-hibernated instance does not record again.
+  instance->Hibernate(GlicHibernationReason::kInactivity);
+  histogram_tester.ExpectTotalCount("Glic.Instance.Hibernation.Inactivity", 1);
+
+  // After awakening, status was cleared by the prior hibernation.
+  instance->host().Awaken();
+  instance->Hibernate(GlicHibernationReason::kLockedFullscreen);
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Instance.Hibernation.LockedFullscreen",
+      GlicHibernationTaskStatus::kNone, 1);
 }
 }  // namespace
 }  // namespace glic

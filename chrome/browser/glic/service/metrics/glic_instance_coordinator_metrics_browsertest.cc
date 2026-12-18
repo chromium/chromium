@@ -5,19 +5,29 @@
 #include "chrome/browser/glic/service/metrics/glic_instance_coordinator_metrics.h"
 
 #include <cstdint>
+#include <utility>
 
+#include "base/memory_coordinator/memory_coordinator_features.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/test/run_until.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
+#include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
+#include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
+#include "chrome/browser/profiles/profile.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -35,6 +45,23 @@ class GlicInstanceCoordinatorMetricsBrowserTest : public GlicBrowserTest {
         /*enabled_features=*/{{features::kGlicActor, {}},
                               {features::kGlicActorPolicyControlExemption, {}}},
         /*disabled_features=*/{});
+  }
+
+ protected:
+  // Opens Glic in the active tab, then in a new tab, so that the first instance
+  // is hidden but awake. Returns the hidden instance.
+  TestResult<GlicInstanceImpl*> OpenHiddenInstance() {
+    GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled, false);
+    ASSIGN_OR_RETURN(GlicInstanceImpl * hidden, OpenGlicForActiveTab());
+    PreventDeletionOnClose(hidden, "hidden_conversation");
+    CreateAndActivateTab(GURL("about:blank"));
+    RETURN_IF_ERROR(WaitForGlicClose(hidden));
+    RETURN_IF_ERROR(OpenGlicForActiveTab().transform([](auto*) {}));
+    if (hidden->IsHibernated()) {
+      return base::unexpected("Expected hidden instance to remain awake.");
+    }
+    return hidden;
   }
 
  private:
@@ -416,6 +443,108 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsHibernationTest,
   // Instance 2 was hibernated, so AwakeDuration should be recorded twice in
   // total.
   histogram_tester.ExpectTotalCount("Glic.Host.AwakeDuration", 2);
+}
+
+void SetStatus(GlicInstanceImpl* instance,
+               mojom::ConversationStatusPtr status) {
+  instance->OnConversationStatusChanged(
+      std::move(status),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsBrowserTest,
+                       HibernationOnCriticalPressure) {
+  GlicHistogramTester histogram_tester;
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenHiddenInstance());
+
+  content::test::ScopedMemoryLimitOverride memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  memory_limit_override.SetLimit(
+      base::MemoryLimit::CriticalPressureThreshold());
+  memory_limit_override.NotifyReleaseMemory();
+
+  ASSERT_TRUE(instance->IsHibernated());
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Instance.Hibernation.CriticalPressure",
+      GlicHibernationTaskStatus::kNone, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Consumer.Instance.Hibernation.CriticalPressure",
+      GlicHibernationTaskStatus::kNone, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsBrowserTest,
+                       HibernationWithNeedsAttention) {
+  GlicHistogramTester histogram_tester;
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenHiddenInstance());
+  // A conversation that needs the user's attention isn't awaiting a response,
+  // so it can hibernate.
+  SetStatus(instance,
+            mojom::ConversationStatus::NewNeedsAttention(
+                mojom::ConversationNeedsAttention::New(
+                    mojom::ConversationAttentionReason::kConfirmation)));
+  ASSERT_TRUE(instance->IsEligibleForHibernation());
+
+  content::test::ScopedMemoryLimitOverride memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  memory_limit_override.SetLimit(
+      base::MemoryLimit::CriticalPressureThreshold());
+  memory_limit_override.NotifyReleaseMemory();
+
+  ASSERT_TRUE(instance->IsHibernated());
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Instance.Hibernation.CriticalPressure",
+      GlicHibernationTaskStatus::kNeedsAttention, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsHibernationTest,
+                       HibernationForAwakeLimit) {
+  GlicHistogramTester histogram_tester;
+
+  // With a limit of 2, opening a 3rd instance hibernates the 1st one.
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance1, OpenGlicForActiveTab());
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(OpenGlicForActiveTab());
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  ASSERT_TRUE(instance1->IsHibernated());
+  histogram_tester.ExpectUniqueSample("Glic.Instance.Hibernation.AwakeLimit",
+                                      GlicHibernationTaskStatus::kNone, 1);
+}
+
+class GlicInstanceCoordinatorMetricsModeratePressureTest
+    : public GlicInstanceCoordinatorMetricsBrowserTest {
+ public:
+  GlicInstanceCoordinatorMetricsModeratePressureTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{base::kStatefulMemoryPressure, {}},
+         {kGlicMaxAwakeInstances,
+          {{"limit", "4"}, {"moderate_pressure_limit", "1"}}}},
+        /*disabled_features=*/{});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorMetricsModeratePressureTest,
+                       HibernationOnModeratePressure) {
+  GlicHistogramTester histogram_tester;
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenHiddenInstance());
+
+  // Moderate pressure scales the limit down to 1, which only leaves room for
+  // the visible instance.
+  content::test::ScopedMemoryLimitOverride memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  memory_limit_override.SetLimit(
+      base::MemoryLimit::ModeratePressureThreshold());
+  memory_limit_override.NotifyReleaseMemory();
+
+  ASSERT_TRUE(instance->IsHibernated());
+  histogram_tester.ExpectUniqueSample(
+      "Glic.Instance.Hibernation.ModeratePressure",
+      GlicHibernationTaskStatus::kNone, 1);
 }
 
 }  // namespace

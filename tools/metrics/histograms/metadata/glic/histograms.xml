@@ -2761,6 +2761,34 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
+<histogram name="Glic{GlicProvider}.Instance.Hibernation.{HibernationReason}"
+    enum="GlicHibernationTaskStatus" expires_after="2027-12-01">
+  <owner>esalma@google.com</owner>
+  <owner>glic-dev@google.com</owner>
+  <summary>
+    Latest conversation status of an awake Glic instance when Chrome hibernated
+    it due to {HibernationReason}. Recorded once per awake-to-hibernated
+    transition. Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+<!-- LINT.IfChange(GlicHibernationReason) -->
+
+  <token key="HibernationReason">
+    <variant name="AwakeLimit" summary="exceeding the awake instance limit"/>
+    <variant name="CriticalPressure" summary="critical memory pressure"/>
+    <variant name="DisconnectedClient"
+        summary="the hidden web client staying disconnected (e.g. error,
+                 crash, or load failure) until the hibernation timer expired"/>
+    <variant name="Inactivity" summary="the 23-hour inactivity timeout"/>
+    <variant name="LockedFullscreen" summary="entering locked fullscreen mode"/>
+    <variant name="ModeratePressure"
+        summary="moderate memory pressure (when stateful memory pressure is
+                 enabled and lowers the awake instance limit)"/>
+  </token>
+<!-- LINT.ThenChange(//chrome/browser/glic/glic_enums.h:GlicHibernationReason) -->
+
+</histogram>
+
 <histogram name="Glic{GlicProvider}.Instance.InitialInvocationSource"
     enum="GlicInvocationSource" expires_after="2027-06-01">
   <owner>birnie@google.com</owner>

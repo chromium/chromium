@@ -1025,6 +1025,7 @@ void GlicInstanceImpl::OnConversationStatusChanged(
   if (!status) {
     return;
   }
+  instance_metrics_.OnConversationStatusChanged(status->which());
   SetAwaitingResponse(status->is_responding());
   if (source == Host::InstanceDelegate::ConversationStatusSource::kExplicit) {
     observers_.Notify(
@@ -2386,7 +2387,8 @@ void GlicInstanceImpl::NotifyInstanceActivationChanged(bool is_active) {
     if (!IsHibernated()) {
       inactivity_timer_.Start(
           FROM_HERE, base::Hours(23),
-          base::BindOnce(&GlicInstanceImpl::Hibernate, base::Unretained(this)));
+          base::BindOnce(&GlicInstanceImpl::Hibernate, base::Unretained(this),
+                         GlicHibernationReason::kInactivity));
     }
   }
 
@@ -2438,11 +2440,11 @@ bool GlicInstanceImpl::IsEligibleForHibernation() const {
   return true;
 }
 
-bool GlicInstanceImpl::HibernateIfEligible() {
+bool GlicInstanceImpl::HibernateIfEligible(GlicHibernationReason reason) {
   if (!IsEligibleForHibernation()) {
     return false;
   }
-  Hibernate();
+  Hibernate(reason);
   return true;
 }
 
@@ -2450,7 +2452,7 @@ void GlicInstanceImpl::EnsureHostAwake() {
   host_.Awaken();
 }
 
-void GlicInstanceImpl::Hibernate() {
+void GlicInstanceImpl::Hibernate(GlicHibernationReason reason) {
   VLOG(1) << "Glic [InstanceImpl] Hibernate, id=" << id_.value();
   DeactivateCurrentEmbedder();
   UpdateActivationState();
@@ -2464,6 +2466,9 @@ void GlicInstanceImpl::Hibernate() {
   SetAwaitingResponse(false);
   has_input_submitted_in_current_web_client_ = false;
   const bool was_awake = host_.IsAwake();
+  if (was_awake) {
+    instance_metrics_.OnHibernated(reason);
+  }
   host_.Hibernate();
   if (was_awake) {
     instance_metrics_.OnWebClientCleared();

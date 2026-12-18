@@ -383,7 +383,9 @@ class FakeHostInstanceDelegate : public Host::InstanceDelegate {
   GlicActuationLocalityTracker& actuation_locality_tracker() override {
     NOTREACHED();
   }
-  bool HibernateIfEligible() override { return false; }
+  bool HibernateIfEligible(GlicHibernationReason reason) override {
+    return false;
+  }
   ObservableValueView<bool>& awaiting_response() override {
     return awaiting_response_;
   }

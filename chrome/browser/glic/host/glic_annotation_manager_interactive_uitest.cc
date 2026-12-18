@@ -1337,7 +1337,9 @@ IN_PROC_BROWSER_TEST_F(
         fake_service()->NotifyAttachment(
             gfx::Rect(20, 20), blink::mojom::AttachmentResult::kSuccess);
       }),
-      Do([&]() { GetOnlyGlicInstance()->Hibernate(); }),
+      Do([&]() {
+        GetOnlyGlicInstance()->Hibernate(GlicHibernationReason::kAwakeLimit);
+      }),
       WaitForHide(kGlicViewElementId),
       Check([&]() { return !fake_service()->HighlightIsActive(); },
             "Annotations should be dropped"));

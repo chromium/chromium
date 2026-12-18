@@ -8,18 +8,23 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
@@ -6510,5 +6515,73 @@ TEST_F(GlicInstanceMetricsTest, WindowOpenUkm) {
       entries[1], "InvocationSource",
       static_cast<int64_t>(mojom::InvocationSource::kTopChromeButton));
   EXPECT_EQ(entries[1]->source_id, ukm::NoURLSourceId());
+}
+
+TEST_F(GlicInstanceMetricsTest, OnHibernated_RecordsAllTaskStatuses) {
+  // No status reported yet -> kNone.
+  metrics_.OnHibernated(GlicHibernationReason::kAwakeLimit);
+  histogram_tester_.ExpectBucketCount("Glic.Instance.Hibernation.AwakeLimit",
+                                      GlicHibernationTaskStatus::kNone, 1);
+  histogram_tester_.ExpectBucketCount(
+      "Glic.Consumer.Instance.Hibernation.AwakeLimit",
+      GlicHibernationTaskStatus::kNone, 1);
+
+  const std::pair<mojom::ConversationStatus::Tag, GlicHibernationTaskStatus>
+      kStatusMappings[] = {
+          {mojom::ConversationStatus::Tag::kIdle,
+           GlicHibernationTaskStatus::kIdle},
+          {mojom::ConversationStatus::Tag::kResponding,
+           GlicHibernationTaskStatus::kResponding},
+          {mojom::ConversationStatus::Tag::kNeedsAttention,
+           GlicHibernationTaskStatus::kNeedsAttention},
+          {mojom::ConversationStatus::Tag::kResponseReady,
+           GlicHibernationTaskStatus::kResponseReady},
+          {mojom::ConversationStatus::Tag::kError,
+           GlicHibernationTaskStatus::kError},
+      };
+
+  for (const auto& [tag, expected] : kStatusMappings) {
+    metrics_.OnConversationStatusChanged(tag);
+    metrics_.OnHibernated(GlicHibernationReason::kAwakeLimit);
+    histogram_tester_.ExpectBucketCount("Glic.Instance.Hibernation.AwakeLimit",
+                                        expected, 1);
+    histogram_tester_.ExpectBucketCount(
+        "Glic.Consumer.Instance.Hibernation.AwakeLimit", expected, 1);
+  }
+  histogram_tester_.ExpectTotalCount("Glic.Instance.Hibernation.AwakeLimit", 6);
+}
+
+TEST_F(GlicInstanceMetricsTest, OnHibernated_RecordsAllReasons) {
+  metrics_.OnConversationStatusChanged(
+      mojom::ConversationStatus::Tag::kNeedsAttention);
+
+  const std::pair<GlicHibernationReason, std::string_view> kReasonSuffixes[] = {
+      {GlicHibernationReason::kAwakeLimit, "AwakeLimit"},
+      {GlicHibernationReason::kModeratePressure, "ModeratePressure"},
+      {GlicHibernationReason::kCriticalPressure, "CriticalPressure"},
+      {GlicHibernationReason::kInactivity, "Inactivity"},
+      {GlicHibernationReason::kDisconnectedClient, "DisconnectedClient"},
+      {GlicHibernationReason::kLockedFullscreen, "LockedFullscreen"},
+  };
+
+  for (const auto& [reason, suffix] : kReasonSuffixes) {
+    metrics_.OnHibernated(reason);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({"Glic.Instance.Hibernation.", suffix}),
+        GlicHibernationTaskStatus::kNeedsAttention, 1);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({"Glic.Consumer.Instance.Hibernation.", suffix}),
+        GlicHibernationTaskStatus::kNeedsAttention, 1);
+  }
+}
+
+TEST_F(GlicInstanceMetricsTest, OnWebClientCleared_ResetsConversationStatus) {
+  metrics_.OnConversationStatusChanged(
+      mojom::ConversationStatus::Tag::kResponding);
+  metrics_.OnWebClientCleared();
+  metrics_.OnHibernated(GlicHibernationReason::kInactivity);
+
+  histogram_tester_.ExpectUniqueSample("Glic.Instance.Hibernation.Inactivity",
+                                       GlicHibernationTaskStatus::kNone, 1);
 }
 }  // namespace glic

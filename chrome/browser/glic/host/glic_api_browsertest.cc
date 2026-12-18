@@ -3387,7 +3387,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testPanelWillOpenBeforeClientReady) {
   // Open Glic to create an instance bound to the active tab, then hibernate it
   // to destroy the guest WebContents and disconnect the web client.
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
-  instance->Hibernate();
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
 
   // Register conversation metadata while the instance is offline/hibernated.
   auto info = mojom::ConversationInfo::New();
