@@ -2507,6 +2507,7 @@ targets.tests.gtest_test(
     name = "services_webnn_unittests",
     args = [
         "--gtest_filter=WebNN*",
+        "--use-gpu-in-tests",
     ],
     binary = "services_unittests",
 )

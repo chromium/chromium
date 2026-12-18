@@ -4190,22 +4190,6 @@ targets.bundle(
 )
 
 targets.bundle(
-    name = "gpu_fyi_and_optional_win_specific_gtests",
-    targets = [
-        # WebNN DirectML backend unit tests, which currently only run on
-        # Windows OS, and require physical hardware.
-        "services_webnn_unittests",
-    ],
-    per_test_modifications = {
-        "services_webnn_unittests": targets.mixin(
-            args = [
-                "--use-gpu-in-tests",
-            ],
-        ),
-    },
-)
-
-targets.bundle(
     name = "gpu_fyi_android_arm64_release_gtests",
     targets = [
         # Identical to the arm tests at the moment.
@@ -4466,12 +4450,14 @@ targets.bundle(
     targets = [
         "gpu_default_and_optional_win_media_foundation_specific_gtests",
         "gpu_default_and_optional_win_specific_gtests",
-        "gpu_fyi_and_optional_win_specific_gtests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
         # directly included.
         "gpu_unittests",
+        # WebNN DirectML backend unit tests, which currently only run on
+        # Windows OS, and require physical hardware.
+        "services_webnn_unittests",
     ],
 )
 
