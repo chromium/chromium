@@ -33,6 +33,8 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/timer/elapsed_timer.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybuffer_string.h"
@@ -223,7 +225,7 @@ bool FileReader::HasPendingActivity() const {
 
 void FileReader::readAsArrayBuffer(Blob* blob,
                                    ExceptionState& exception_state) {
-  DCHECK(blob);
+  CHECK(blob, base::NotFatalUntil::M164);
   DVLOG(1) << "reading as array buffer: " << blob->MaybeUuid() << " "
            << Utf8FilePath(blob).data();
 
@@ -232,7 +234,7 @@ void FileReader::readAsArrayBuffer(Blob* blob,
 
 void FileReader::readAsBinaryString(Blob* blob,
                                     ExceptionState& exception_state) {
-  DCHECK(blob);
+  CHECK(blob, base::NotFatalUntil::M164);
   DVLOG(1) << "reading as binary: " << blob->MaybeUuid() << " "
            << Utf8FilePath(blob).data();
 
@@ -242,7 +244,7 @@ void FileReader::readAsBinaryString(Blob* blob,
 void FileReader::readAsText(Blob* blob,
                             const String& encoding,
                             ExceptionState& exception_state) {
-  DCHECK(blob);
+  CHECK(blob, base::NotFatalUntil::M164);
   DVLOG(1) << "reading as text: " << blob->MaybeUuid() << " "
            << Utf8FilePath(blob).data();
 
@@ -255,7 +257,7 @@ void FileReader::readAsText(Blob* blob, ExceptionState& exception_state) {
 }
 
 void FileReader::readAsDataURL(Blob* blob, ExceptionState& exception_state) {
-  DCHECK(blob);
+  CHECK(blob, base::NotFatalUntil::M164);
   DVLOG(1) << "reading as data URL: " << blob->MaybeUuid() << " "
            << Utf8FilePath(blob).data();
 
@@ -303,12 +305,12 @@ void FileReader::ReadInternal(Blob* blob,
   task_state_ = CaptureCurrentTaskState(context);
   error_ = nullptr;
   result_ = nullptr;
-  DCHECK(ThrottlingController::From(context));
+  CHECK(ThrottlingController::From(context), base::NotFatalUntil::M164);
   ThrottlingController::PushReader(context, this);
 }
 
 void FileReader::ExecutePendingRead() {
-  DCHECK_EQ(loading_state_, kLoadingStatePending);
+  CHECK_EQ(loading_state_, kLoadingStatePending, base::NotFatalUntil::M164);
   loading_state_ = kLoadingStateLoading;
 
   loader_ = MakeGarbageCollected<FileReaderLoader>(
@@ -326,7 +328,7 @@ void FileReader::abort() {
   }
   loading_state_ = kLoadingStateAborted;
 
-  DCHECK_NE(kDone, state_);
+  CHECK_NE(kDone, state_, base::NotFatalUntil::M164);
   // Synchronously cancel the loader before dispatching events. This way we make
   // sure the FileReader internal state stays consistent even if another load
   // is started from one of the event handlers, or right after abort returns.
@@ -377,9 +379,12 @@ void FileReader::Terminate() {
 }
 
 FileErrorCode FileReader::DidStartLoading() {
+  // The event may abort the load and/or start a new one, so report failure to
+  // `FileReaderLoader` if `loader_` changes.
+  FileReaderLoader* loader = loader_;
   base::AutoReset<bool> firing_events(&still_firing_events_, true);
   FireEvent(event_type_names::kLoadstart, task_state_);
-  return FileErrorCode::kOK;
+  return loader_ == loader ? FileErrorCode::kOK : FileErrorCode::kAbortErr;
 }
 
 FileErrorCode FileReader::DidReceiveData() {
@@ -388,8 +393,14 @@ FileErrorCode FileReader::DidReceiveData() {
     last_progress_notification_time_ = base::ElapsedTimer();
   } else if (last_progress_notification_time_->Elapsed() >
              kProgressNotificationInterval) {
+    // The event may abort the load and/or start a new one, so report failure to
+    // `FileReaderLoader` if `loader_` changes.
+    FileReaderLoader* loader = loader_;
     base::AutoReset<bool> firing_events(&still_firing_events_, true);
     FireEvent(event_type_names::kProgress, task_state_);
+    if (loader_ != loader) {
+      return FileErrorCode::kAbortErr;
+    }
     last_progress_notification_time_ = base::ElapsedTimer();
   }
   return FileErrorCode::kOK;
@@ -398,7 +409,7 @@ FileErrorCode FileReader::DidReceiveData() {
 void FileReader::DidFinishLoading(FileReaderData contents) {
   if (loading_state_ == kLoadingStateAborted)
     return;
-  DCHECK_EQ(loading_state_, kLoadingStateLoading);
+  CHECK_EQ(loading_state_, kLoadingStateLoading, base::NotFatalUntil::M164);
 
   if (read_type_ == FileReadType::kReadAsArrayBuffer) {
     result_ = MakeGarbageCollected<V8UnionArrayBufferOrString>(
@@ -423,7 +434,12 @@ void FileReader::DidFinishLoading(FileReaderData contents) {
     FireEvent(event_type_names::kProgress, task_state_);
   }
 
-  DCHECK_NE(kDone, state_);
+  // Any time an event is fired, `this` could have its context destroyed.
+  if (!GetExecutionContext()) {
+    return;
+  }
+
+  CHECK_NE(kDone, state_, base::NotFatalUntil::M164);
   state_ = kDone;
 
   // Unregister the reader.
@@ -448,10 +464,10 @@ void FileReader::DidFail(FileErrorCode error_code) {
 
   base::AutoReset<bool> firing_events(&still_firing_events_, true);
 
-  DCHECK_EQ(kLoadingStateLoading, loading_state_);
+  CHECK_EQ(kLoadingStateLoading, loading_state_, base::NotFatalUntil::M164);
   loading_state_ = kLoadingStateNone;
 
-  DCHECK_NE(kDone, state_);
+  CHECK_NE(kDone, state_, base::NotFatalUntil::M164);
   state_ = kDone;
 
   error_ = file_error::CreateDOMException(error_code);

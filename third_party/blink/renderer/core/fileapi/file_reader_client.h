@@ -57,15 +57,15 @@ class CORE_EXPORT FileReaderClient : public GarbageCollectedMixin {
   // If an error occurred while processing the data, a FileErrorCode can be
   // returned. In such case, the blob's processing will end a DidFail will be
   // called with the returned error.
-  // Clients must not make re-entrant calls to the FileReaderLoader in this
-  // method.
+  // Clients may abort the loader in this message, but if so, must return a
+  // non-ok error status.
   virtual FileErrorCode DidStartLoading(uint64_t total_size) = 0;
   // Clients must implement this method to receive the blob's data.
   // If an error occurred while processing the data, a FileErrorCode can be
   // returned. In such case, the blob's processing will end a DidFail will be
   // called with the returned error.
-  // Clients must not make re-entrant calls to the FileReaderLoader in this
-  // method.
+  // Clients may abort the loader in this message, but if so, must return a
+  // non-ok error status.
   virtual FileErrorCode DidReceiveData(base::span<const uint8_t> data) = 0;
   // Clients must implement this method to be informed about when the loading
   // ended.

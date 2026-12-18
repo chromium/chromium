@@ -31,7 +31,6 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FILEAPI_FILE_READER_LOADER_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FILEAPI_FILE_READER_LOADER_H_
 
-#include "base/dcheck_is_on.h"
 #include "base/task/single_thread_task_runner.h"
 #include "third_party/blink/public/mojom/blob/blob.mojom-blink.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -149,9 +148,7 @@ class CORE_EXPORT FileReaderLoader : public GarbageCollected<FileReaderLoader>,
       this, nullptr};
   bool received_all_data_ = false;
   bool received_on_complete_ = false;
-#if DCHECK_IS_ON()
   bool started_loading_ = false;
-#endif  // DCHECK_IS_ON()
 
   bool is_sync_ = false;
 
