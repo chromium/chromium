@@ -5,6 +5,7 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/file_analysis_request_base.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -21,7 +22,7 @@
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
-#include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/file_opening_job.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/features.h"
@@ -265,10 +266,7 @@ GetFileDataBlocking(
                                  file_data.size / 1024, 1,
                                  kMaxUploadSizeMetricsKB, 50);
 
-  size_t max_file_size_bytes = BinaryUploadService::kMaxUploadSizeBytes;
-  if (base::FeatureList::IsEnabled(kEnableNewUploadSizeLimit)) {
-    max_file_size_bytes = 1024 * 1024 * kMaxContentAnalysisFileSizeMB.Get();
-  }
+  const uint64_t max_file_size_bytes = GetMaxUploadSizeBytes();
 
   if (detect_mime_type) {
     std::optional<std::string> detected_mime_type =

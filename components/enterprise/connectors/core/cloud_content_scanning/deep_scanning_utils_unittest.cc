@@ -4,6 +4,8 @@
 
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 
+#include <cstdint>
+
 #include "base/json/json_reader.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
@@ -14,6 +16,7 @@
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/analysis_test_utils.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/mock_content_analysis_info.h"
@@ -571,6 +574,83 @@ TEST_F(CalculateRequestHandlerResultTest, UserCancelled) {
   EXPECT_EQ(FinalContentAnalysisResult::CANCELLED, handler_result.final_result);
   EXPECT_EQ("Cancelled",
             FinalContentAnalysisResultToString(handler_result.final_result));
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kEnableNewUploadSizeLimit);
+
+  EXPECT_EQ(GetMaxUploadSizeBytes(), BinaryUploadService::kMaxUploadSizeBytes);
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesDefaultParam) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kEnableNewUploadSizeLimit);
+
+  constexpr uint64_t kBytesPerMB = 1024ull * 1024ull;
+  EXPECT_EQ(GetMaxUploadSizeBytes(),
+            static_cast<uint64_t>(kMaxContentAnalysisFileSizeMB.default_value) *
+                kBytesPerMB);
+  EXPECT_EQ(GetMaxUploadSizeBytes(), 2048ull * kBytesPerMB);
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesValidOverrides) {
+  constexpr uint64_t kBytesPerMB = 1024ull * 1024ull;
+
+  const struct {
+    const char* param_value;
+    uint64_t expected_bytes;
+  } kCases[] = {
+      {"1", 1ull * kBytesPerMB},
+      {"250", 250ull * kBytesPerMB},
+      {"2048", 2048ull * kBytesPerMB},
+      {"4096", 4096ull * kBytesPerMB},
+      {"2147483647", 2147483647ull * kBytesPerMB},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.param_value);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kEnableNewUploadSizeLimit,
+        {{"max_file_size_mb", test_case.param_value}});
+
+    EXPECT_EQ(GetMaxUploadSizeBytes(), test_case.expected_bytes);
+  }
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesZeroClampedToMin) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kEnableNewUploadSizeLimit, {{"max_file_size_mb", "0"}});
+
+  EXPECT_EQ(GetMaxUploadSizeBytes(), 1024ull * 1024ull);
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesNegativeFallsBackToDefault) {
+  constexpr uint64_t kDefaultBytes = 2048ull * 1024ull * 1024ull;
+
+  for (const char* param_value : {"-1", "-2147483648"}) {
+    SCOPED_TRACE(param_value);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kEnableNewUploadSizeLimit, {{"max_file_size_mb", param_value}});
+
+    EXPECT_EQ(GetMaxUploadSizeBytes(), kDefaultBytes);
+  }
+}
+
+TEST(DeepScanningUtilsTest, GetMaxUploadSizeBytesInvalidFallsBackToDefault) {
+  constexpr uint64_t kDefaultBytes = 2048ull * 1024ull * 1024ull;
+
+  for (const char* param_value : {"2147483648", "invalid"}) {
+    SCOPED_TRACE(param_value);
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        kEnableNewUploadSizeLimit, {{"max_file_size_mb", param_value}});
+
+    EXPECT_EQ(GetMaxUploadSizeBytes(), kDefaultBytes);
+  }
 }
 
 }  // namespace enterprise_connectors

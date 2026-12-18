@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_DEEP_SCANNING_UTILS_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_DEEP_SCANNING_UTILS_H_
 
+#include <cstdint>
+
 #include "base/time/time.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
@@ -151,6 +153,13 @@ void DecrementCrashKey(ScanningCrashKey key, int delta = 1);
 // Maps `request` to the corresponding DeepScanAccessPoint.
 DeepScanAccessPoint AccessPointFromRequest(
     const ContentAnalysisRequest& request);
+
+// Returns the maximum payload size in bytes that can be uploaded for cloud
+// content analysis. When `kEnableNewUploadSizeLimit` is enabled, enforces a
+// positive lower bound on `kMaxContentAnalysisFileSizeMB` and scales to bytes
+// using overflow-checked arithmetic. Otherwise returns
+// `BinaryUploadService::kMaxUploadSizeBytes`.
+uint64_t GetMaxUploadSizeBytes();
 
 }  // namespace enterprise_connectors
 

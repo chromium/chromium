@@ -10,7 +10,6 @@
 
 #include "base/barrier_callback.h"
 #include "base/byte_size.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -20,9 +19,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/types/optional_util.h"
-#include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
-#include "components/enterprise/connectors/core/features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -33,18 +30,6 @@
 namespace enterprise_connectors {
 
 namespace {
-
-// Returns the maximum body size that can be uploaded for cloud analysis. This
-// mirrors the limit `FileAnalysisRequestBase` applies to file scans so that a
-// given payload is treated consistently regardless of which request type
-// carries it.
-uint64_t GetMaxUploadSizeBytes() {
-  if (base::FeatureList::IsEnabled(kEnableNewUploadSizeLimit)) {
-    return 1024 * 1024 *
-           static_cast<uint64_t>(kMaxContentAnalysisFileSizeMB.Get());
-  }
-  return BinaryUploadService::kMaxUploadSizeBytes;
-}
 
 // Returns the number of bytes a `network::DataElementFile` will actually
 // contribute to the upload, or `std::nullopt` if that can't be determined.

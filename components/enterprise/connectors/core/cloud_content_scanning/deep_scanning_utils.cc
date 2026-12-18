@@ -4,14 +4,21 @@
 
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <type_traits>
+
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/checked_math.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
 #include "components/download/public/common/download_utils.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -22,6 +29,11 @@ namespace {
 
 constexpr int kMinBytesPerSecond = 1;
 constexpr int kMaxBytesPerSecond = 100 * 1024 * 1024;  // 100 MB/s
+
+// Minimum limit (in MiB) for `kMaxContentAnalysisFileSizeMB` so a 0 value
+// cannot produce a 0-byte limit.
+constexpr uint64_t kMinUploadSizeLimitMB = 1;
+constexpr uint64_t kBytesPerMB = 1024 * 1024;
 
 std::string MaybeGetUnscannedReason(ScanRequestUploadResult result) {
   switch (result) {
@@ -684,6 +696,24 @@ DeepScanAccessPoint AccessPointFromRequest(
     case ANALYSIS_CONNECTOR_UNSPECIFIED:
       return DeepScanAccessPoint::UPLOAD;
   }
+}
+
+uint64_t GetMaxUploadSizeBytes() {
+  if (!base::FeatureList::IsEnabled(kEnableNewUploadSizeLimit)) {
+    return BinaryUploadService::kMaxUploadSizeBytes;
+  }
+
+  static_assert(
+      std::is_unsigned_v<decltype(kMaxContentAnalysisFileSizeMB.Get())>,
+      "kMaxContentAnalysisFileSizeMB must be unsigned so negative Finch "
+      "values are rejected before scaling.");
+
+  const uint64_t max_size_mb = std::max<uint64_t>(
+      kMaxContentAnalysisFileSizeMB.Get(), kMinUploadSizeLimitMB);
+  base::CheckedNumeric<uint64_t> max_size_bytes = max_size_mb;
+  max_size_bytes *= kBytesPerMB;
+  return max_size_bytes.ValueOrDefault(
+      BinaryUploadService::kMaxUploadSizeBytes);
 }
 
 }  // namespace enterprise_connectors

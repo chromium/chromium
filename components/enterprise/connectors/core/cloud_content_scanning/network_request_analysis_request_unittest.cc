@@ -178,6 +178,85 @@ TEST_F(NetworkRequestAnalysisRequestTest, MaxSizeEnforcementNewLimit) {
   }
 }
 
+TEST_F(NetworkRequestAnalysisRequestTest,
+       MaxSizeEnforcementZeroParamClampedToMin) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kEnableNewUploadSizeLimit, {{"max_file_size_mb", "0"}});
+
+  constexpr uint64_t kMinLimitBytes = 1024ull * 1024ull;
+
+  // At the clamped 1 MiB minimum, accepted.
+  {
+    auto body = base::MakeRefCounted<network::ResourceRequestBody>();
+    body->AppendFileRange(base::FilePath(FILE_PATH_LITERAL("nonexistent_file")),
+                          0, kMinLimitBytes, base::Time());
+
+    auto [result, size] = GetResultAndSize(body);
+    EXPECT_EQ(result, ScanRequestUploadResult::kSuccess);
+    EXPECT_EQ(size, kMinLimitBytes);
+  }
+
+  // Over the clamped 1 MiB minimum, rejected.
+  {
+    auto body = base::MakeRefCounted<network::ResourceRequestBody>();
+    body->AppendFileRange(base::FilePath(FILE_PATH_LITERAL("nonexistent_file")),
+                          0, kMinLimitBytes + 1, base::Time());
+
+    auto [result, size] = GetResultAndSize(body);
+    EXPECT_EQ(result, ScanRequestUploadResult::kFileTooLarge);
+    EXPECT_EQ(size, kMinLimitBytes + 1);
+  }
+}
+
+TEST_F(NetworkRequestAnalysisRequestTest,
+       MaxSizeEnforcementLargeParamAbove4GiB) {
+  constexpr uint64_t kLargeLimitBytes = 4096ull * 1024ull * 1024ull;
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kEnableNewUploadSizeLimit, {{"max_file_size_mb", "4096"}});
+
+  // At the 4096 MiB limit, accepted (no 32-bit size_t wraparound).
+  {
+    auto body = base::MakeRefCounted<network::ResourceRequestBody>();
+    body->AppendFileRange(base::FilePath(FILE_PATH_LITERAL("nonexistent_file")),
+                          0, kLargeLimitBytes, base::Time());
+
+    auto [result, size] = GetResultAndSize(body);
+    EXPECT_EQ(result, ScanRequestUploadResult::kSuccess);
+    EXPECT_EQ(size, kLargeLimitBytes);
+  }
+
+  // Over the 4096 MiB limit, rejected.
+  {
+    auto body = base::MakeRefCounted<network::ResourceRequestBody>();
+    body->AppendFileRange(base::FilePath(FILE_PATH_LITERAL("nonexistent_file")),
+                          0, kLargeLimitBytes + 1, base::Time());
+
+    auto [result, size] = GetResultAndSize(body);
+    EXPECT_EQ(result, ScanRequestUploadResult::kFileTooLarge);
+    EXPECT_EQ(size, kLargeLimitBytes + 1);
+  }
+}
+
+TEST_F(NetworkRequestAnalysisRequestTest,
+       MaxSizeEnforcementNegativeParamFallsBackToDefault) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kEnableNewUploadSizeLimit, {{"max_file_size_mb", "-1"}});
+
+  constexpr uint64_t kDefaultLimitBytes = 2048ull * 1024ull * 1024ull;
+
+  auto body = base::MakeRefCounted<network::ResourceRequestBody>();
+  body->AppendFileRange(base::FilePath(FILE_PATH_LITERAL("nonexistent_file")),
+                        0, kDefaultLimitBytes + 1, base::Time());
+
+  auto [result, size] = GetResultAndSize(body);
+  EXPECT_EQ(result, ScanRequestUploadResult::kFileTooLarge);
+  EXPECT_EQ(size, kDefaultLimitBytes + 1);
+}
+
 TEST_F(NetworkRequestAnalysisRequestTest, SizeOverflowIsTooLarge) {
   // Two elements that each nearly fill a uint64_t. Summing them overflows,
   // which must saturate to "too large" rather than wrapping to a small size.
