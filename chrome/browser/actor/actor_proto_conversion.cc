@@ -1190,7 +1190,6 @@ constexpr absl::Overload kGetCapabilityFn{
     ToUnknown<GetScreenshotToolRequest>,
     ToUnknown<OpenKnownPageToolRequest>,
     ToUnknown<OpenUrlToolRequest>,
-    ToUnknown<PerformSearchToolRequest>,
     ToUnknown<PromptGeminiPanelToolRequest>,
     ToUnknown<ReloadPageToolRequest>,
     ToUnknown<RemoveBookmarkToolRequest>,

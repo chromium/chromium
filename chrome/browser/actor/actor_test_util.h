@@ -47,6 +47,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/protobuf/src/google/protobuf/descriptor.h"
 #include "ui/gfx/geometry/point.h"
+#include "url/gurl.h"
 
 class Profile;
 
@@ -246,11 +247,13 @@ std::unique_ptr<ToolRequest> MakeMouseMoveRequest(tabs::TabInterface& tab,
                                                   const gfx::Point& move_point);
 std::unique_ptr<ToolRequest> MakeNavigateRequest(tabs::TabInterface& tab,
                                                  std::string_view target_url);
-std::unique_ptr<ToolRequest> MakePerformSearchRequest(tabs::TabInterface& tab,
-                                                      std::string_view query);
 std::unique_ptr<ToolRequest> MakeSiteBasedSearchRequest(tabs::TabInterface& tab,
                                                         const GURL& site_url,
                                                         std::string_view query);
+std::unique_ptr<ToolRequest> MakeTemplateUrlSearchRequest(
+    tabs::TabInterface& tab,
+    std::optional<GURL> site_url,
+    std::string_view query);
 std::unique_ptr<ToolRequest> MakeTypeRequest(content::RenderFrameHost& rfh,
                                              int content_node_id,
                                              std::string_view text,

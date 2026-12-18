@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,7 +14,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -42,9 +42,9 @@ constexpr char kStartUrlPath[] = "/actor/blank.html?start";
 constexpr char kSearchUrlPath[] = "/actor/blank.html?q={searchTerms}";
 constexpr char16_t kKeyword[] = u"test";
 
-class ActorPerformSearchToolBrowserTest : public ActorToolsTest {
+class ActorTemplateUrlSearchToolBrowserTest : public ActorToolsTest {
  public:
-  ActorPerformSearchToolBrowserTest() {
+  ActorTemplateUrlSearchToolBrowserTest() {
     scoped_feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {{features::kGlicActor, {}},
@@ -52,7 +52,7 @@ class ActorPerformSearchToolBrowserTest : public ActorToolsTest {
           {{kGlicConfirmNavigationToNewOrigins.name, "true"}}}},
         /*disabled_features=*/{});
   }
-  ~ActorPerformSearchToolBrowserTest() override = default;
+  ~ActorTemplateUrlSearchToolBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
     ActorToolsTest::SetUpOnMainThread();
@@ -94,15 +94,15 @@ class ActorPerformSearchToolBrowserTest : public ActorToolsTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// Test PerformSearch in current tab.
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
-                       PerformSearch_Success) {
+// Test default-engine TemplateUrlSearch in current tab.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearch_Success) {
   constexpr char kQuery[] = "test query";
   const GURL url_start = embedded_test_server()->GetURL(kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
@@ -110,10 +110,10 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
 }
 
-// Verifies that PerformSearch can run on a crashed tab and recover it by
-// navigating to the search results page.
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
-                       PerformSearch_CrashedTab) {
+// Verifies that default-engine TemplateUrlSearch can run on a crashed tab and
+// recover it by navigating to the search results page.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearch_CrashedTab) {
   constexpr char kQuery[] = "test query";
   SetDefaultSearchProviderUrl(
       embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
@@ -124,8 +124,8 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   content::CrashTab(web_contents());
   ASSERT_TRUE(web_contents()->IsCrashed());
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
@@ -134,11 +134,11 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
 }
 
-// Verifies that PerformSearch grants the default search provider's origin
-// because the NavigationConfirmationRequest handler is stubbed to fail-open
-// without GLIC.
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
-                       PerformSearchCrossOriginDefaultSearchProviderAllowed) {
+// Verifies that default-engine TemplateUrlSearch grants the default search
+// provider's origin because the NavigationConfirmationRequest handler is
+// stubbed to fail-open without GLIC.
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       DefaultSearchCrossOriginDefaultSearchProviderAllowed) {
   constexpr char kQuery[] = "test query";
   SetDefaultSearchProviderUrl(
       embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
@@ -147,8 +147,8 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
       embedded_https_test_server().GetURL("a.test", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectOkResult(result);
@@ -156,10 +156,10 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   EXPECT_EQ(web_contents()->GetURL(), GetDefaultSearchURLForQuery(kQuery));
 }
 
-class ActorPerformSearchToolExplicitGrantBrowserTest
-    : public ActorPerformSearchToolBrowserTest {
+class ActorTemplateUrlSearchToolExplicitGrantBrowserTest
+    : public ActorTemplateUrlSearchToolBrowserTest {
  public:
-  ActorPerformSearchToolExplicitGrantBrowserTest() {
+  ActorTemplateUrlSearchToolExplicitGrantBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
         kGlicCrossOriginNavigationGating,
         {{kGlicAllowImplicitToolOriginGrants.name, "false"},
@@ -167,7 +167,7 @@ class ActorPerformSearchToolExplicitGrantBrowserTest
   }
 
   void SetUpOnMainThread() override {
-    ActorPerformSearchToolBrowserTest::SetUpOnMainThread();
+    ActorTemplateUrlSearchToolBrowserTest::SetUpOnMainThread();
     StubNavigationConfirmationRequest(/*permission_granted=*/false);
   }
 
@@ -176,10 +176,10 @@ class ActorPerformSearchToolExplicitGrantBrowserTest
 };
 
 // Verifies that when implicit tool origin grants are disabled, cross-origin
-// PerformSearch navigations are blocked by origin gating.
+// default-engine TemplateUrlSearch navigations are blocked by origin gating.
 IN_PROC_BROWSER_TEST_F(
-    ActorPerformSearchToolExplicitGrantBrowserTest,
-    PerformSearchCrossOriginBlockedWhenImplicitGrantsDisabled) {
+    ActorTemplateUrlSearchToolExplicitGrantBrowserTest,
+    DefaultSearchCrossOriginBlockedWhenImplicitGrantsDisabled) {
   constexpr char kQuery[] = "test query";
   SetDefaultSearchProviderUrl(
       embedded_https_test_server().GetURL("b.test", kSearchUrlPath));
@@ -188,32 +188,33 @@ IN_PROC_BROWSER_TEST_F(
       embedded_https_test_server().GetURL("a.test", kStartUrlPath);
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kTriggeredNavigationBlocked);
 }
 
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest, EmptyQueryFails) {
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), "");
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest, EmptyQueryFails) {
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, "");
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
 }
 
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
                        WhitespaceOnlyQueryFails) {
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), "   ");
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, "   ");
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
 }
 
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest, TabWentAwayFails) {
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
+                       TabWentAwayFails) {
   constexpr char kQuery[] = "test query";
   int index = browser()->tab_strip_model()->count();
   std::unique_ptr<content::WebContents> new_contents =
@@ -225,7 +226,7 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest, TabWentAwayFails) {
       browser()->tab_strip_model()->GetTabAtIndex(index);
 
   std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*new_tab, kQuery);
+      MakeTemplateUrlSearchRequest(*new_tab, /*site_url=*/std::nullopt, kQuery);
 
   browser()->tab_strip_model()->CloseWebContentsAt(index,
                                                    TabCloseTypes::CLOSE_NONE);
@@ -235,7 +236,7 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest, TabWentAwayFails) {
   ExpectErrorResult(result, mojom::ActionResultCode::kTabWentAway);
 }
 
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
                        NoDefaultSearchProviderSetFails) {
   constexpr char kQuery[] = "test query";
   DefaultSearchManager::SetFallbackSearchEnginesDisabledForTesting(true);
@@ -248,21 +249,21 @@ IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
   ASSERT_TRUE(template_url_service);
   template_url_service->SetUserSelectedDefaultSearchProvider(nullptr);
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result,
                     mojom::ActionResultCode::kDefaultSearchProviderNotSet);
 }
 
-IN_PROC_BROWSER_TEST_F(ActorPerformSearchToolBrowserTest,
+IN_PROC_BROWSER_TEST_F(ActorTemplateUrlSearchToolBrowserTest,
                        DefaultSearchProviderWithoutReplacementFails) {
   constexpr char kQuery[] = "test query";
   SetDefaultSearchProviderUrl(embedded_test_server()->GetURL(kStartUrlPath));
 
-  std::unique_ptr<ToolRequest> action =
-      MakePerformSearchRequest(*active_tab(), kQuery);
+  std::unique_ptr<ToolRequest> action = MakeTemplateUrlSearchRequest(
+      *active_tab(), /*site_url=*/std::nullopt, kQuery);
   ActResultFuture result;
   actor_task().Act(ToRequestList(std::move(action)), result.GetCallback());
   ExpectErrorResult(result,

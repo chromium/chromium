@@ -108,9 +108,6 @@ class ConvertToVariantFn : public ToolRequestVisitorFunctor {
   void Apply(const PauseMediaToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }
-  void Apply(const PerformSearchToolRequest& tr) override {
-    var_ = ToolRequestVariant(tr);
-  }
   void Apply(const PlayMediaToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }

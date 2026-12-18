@@ -32,8 +32,9 @@ class ToolRequestVisitorFunctor;
 // user has visited and searched the site; or from manual user entries. When
 // `site_url` is nullopt, uses the profile's default search engine.
 //
-// This isn't exposed to the model; `SiteBasedSearchToolRequest` and
-// `PerformSearchToolRequest` use it internally. When `site_url` is provided
+// This isn't exposed directly to the model via ToolRegistry;
+// `SiteBasedSearchToolRequest` uses it internally, and clients such as TTC can
+// invoke it directly for default-engine searches. When `site_url` is provided
 // and the profile has no usable search TemplateURL for the site, it fails with
 // `kSiteBasedSearchNotAvailable` (and with other codes for other failures), so
 // the caller can fall back to a default search.

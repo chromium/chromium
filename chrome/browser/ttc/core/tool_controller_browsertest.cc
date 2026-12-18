@@ -56,7 +56,6 @@
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/open_known_page_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
@@ -296,10 +295,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, PerformSearchCurrentTab) {
   base::test::TestFuture<ToolResponse> future;
 
   ToolRequest tool_request;
-  tool_request.name =
-      std::string(actor::PerformSearchToolRequest::kModelFacingName);
-  tool_request.arguments.Set(actor::PerformSearchToolRequest::kQueryParam,
-                             "kittens");
+  tool_request.name = "perform_search";
+  tool_request.arguments.Set("query", "kittens");
 
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
@@ -320,8 +317,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, PerformSearchMissingQuery) {
   base::test::TestFuture<ToolResponse> future;
 
   ToolRequest tool_request;
-  tool_request.name =
-      std::string(actor::PerformSearchToolRequest::kModelFacingName);
+  tool_request.name = "perform_search";
 
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
@@ -3243,27 +3239,16 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
 #endif
 
   static constexpr actor::ToolIdSet kExpectedToolIds = {
-      actor::ToolId::kOpenUrl,
-      actor::ToolId::kPerformSearch,
-      actor::ToolId::kGoBack,
-      actor::ToolId::kGoForward,
-      actor::ToolId::kReloadPage,
-      actor::ToolId::kFindAndHighlight,
-      actor::ToolId::kPlayVideo,
-      actor::ToolId::kPauseVideo,
-      actor::ToolId::kSeekToTimestamp,
-      actor::ToolId::kTranslatePage,
-      actor::ToolId::kCloseTab,
-      actor::ToolId::kCreateTab,
-      actor::ToolId::kSwitchTab,
-      actor::ToolId::kEnterFullscreen,
-      actor::ToolId::kExitFullscreen,
-      actor::ToolId::kOpenKnownPage,
-      actor::ToolId::kPromptGeminiPanel,
-      actor::ToolId::kCloseGeminiPanel,
-      actor::ToolId::kSiteBasedSearch,
-      actor::ToolId::kUndoCloseTab,
-      actor::ToolId::kClick,
+      actor::ToolId::kOpenUrl,          actor::ToolId::kGoBack,
+      actor::ToolId::kGoForward,        actor::ToolId::kReloadPage,
+      actor::ToolId::kFindAndHighlight, actor::ToolId::kPlayVideo,
+      actor::ToolId::kPauseVideo,       actor::ToolId::kSeekToTimestamp,
+      actor::ToolId::kTranslatePage,    actor::ToolId::kCloseTab,
+      actor::ToolId::kCreateTab,        actor::ToolId::kSwitchTab,
+      actor::ToolId::kEnterFullscreen,  actor::ToolId::kExitFullscreen,
+      actor::ToolId::kOpenKnownPage,    actor::ToolId::kPromptGeminiPanel,
+      actor::ToolId::kCloseGeminiPanel, actor::ToolId::kSiteBasedSearch,
+      actor::ToolId::kUndoCloseTab,     actor::ToolId::kClick,
       actor::ToolId::kScrollPage,
   };
   actor::ToolIdSet expected_tool_ids = kExpectedToolIds;
@@ -3275,9 +3260,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor_service->tool_registry().GetToolsByIds(expected_tool_ids);
   ASSERT_EQ(expected_tools.size(), expected_tool_ids.size());
 
-  // set_text, select_option, close_voice_interface, and close_window where
-  // window tools are supported.
-  const size_t num_local_tools = window_tools_supported ? 4 : 3;
+  // perform_search, set_text, select_option, close_voice_interface, and
+  // close_window where window tools are supported.
+  const size_t num_local_tools = window_tools_supported ? 5 : 4;
   std::vector<ToolDefinition> tools = session_controller->GetToolDefinitions();
   ASSERT_EQ(tools.size(), expected_tools.size() + num_local_tools);
 
@@ -3300,7 +3285,32 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   }
 
   // Verify the remaining locally defined tool definitions.
-  const ToolDefinition& set_text = tools[expected_tools.size()];
+  const ToolDefinition& perform_search = tools[expected_tools.size()];
+  EXPECT_EQ(perform_search.declaration.name, "perform_search");
+  EXPECT_FALSE(perform_search.declaration.description.empty());
+  EXPECT_EQ(perform_search.behavior, ToolDefinition::Behavior::kBlocking);
+  EXPECT_EQ(perform_search.verbalization,
+            ToolDefinition::Verbalization::kSilentAction);
+  EXPECT_TRUE(perform_search.declaration.resolved_arguments.empty());
+
+  const base::DictValue& perform_search_schema =
+      perform_search.declaration.parameters_json_schema;
+  const std::string* perform_search_schema_type =
+      perform_search_schema.FindString("type");
+  ASSERT_TRUE(perform_search_schema_type);
+  EXPECT_EQ(*perform_search_schema_type, "object");
+
+  const std::string* perform_search_query_type =
+      perform_search_schema.FindStringByDottedPath("properties.query.type");
+  ASSERT_TRUE(perform_search_query_type);
+  EXPECT_EQ(*perform_search_query_type, "string");
+
+  const base::ListValue* perform_search_required =
+      perform_search_schema.FindList("required");
+  ASSERT_TRUE(perform_search_required);
+  EXPECT_EQ(*perform_search_required, base::ListValue().Append("query"));
+
+  const ToolDefinition& set_text = tools[expected_tools.size() + 1];
   EXPECT_EQ(set_text.declaration.name, "set_text");
   EXPECT_FALSE(set_text.declaration.description.empty());
   EXPECT_EQ(set_text.behavior, ToolDefinition::Behavior::kBlocking);
@@ -3332,7 +3342,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(*set_text_required,
             base::ListValue().Append("node_id").Append("text"));
 
-  const ToolDefinition& select_option = tools[expected_tools.size() + 1];
+  const ToolDefinition& select_option = tools[expected_tools.size() + 2];
   EXPECT_EQ(select_option.declaration.name, "select_option");
   EXPECT_FALSE(select_option.declaration.description.empty());
   EXPECT_EQ(select_option.behavior, ToolDefinition::Behavior::kBlocking);
@@ -3364,7 +3374,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
             base::ListValue().Append("node_id").Append("text"));
 
   const ToolDefinition& close_voice_interface =
-      tools[expected_tools.size() + 2];
+      tools[expected_tools.size() + 3];
   EXPECT_EQ(close_voice_interface.declaration.name, "close_voice_interface");
   EXPECT_FALSE(close_voice_interface.declaration.description.empty());
   EXPECT_EQ(close_voice_interface.behavior,
@@ -3375,7 +3385,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_TRUE(close_voice_interface.declaration.resolved_arguments.empty());
 
   if (window_tools_supported) {
-    const ToolDefinition& close_window = tools[expected_tools.size() + 3];
+    const ToolDefinition& close_window = tools[expected_tools.size() + 4];
     EXPECT_EQ(close_window.declaration.name,
               actor::CloseWindowToolRequest::kModelFacingName);
     EXPECT_FALSE(close_window.declaration.description.empty());

@@ -33,7 +33,6 @@
 #include "chrome/browser/actor/tools/open_known_page_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_definition_test_util.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
@@ -254,19 +253,6 @@ TEST(ToolRegistryTest, PlayMediaToolDefinition) {
   EXPECT_THAT(definition->declaration.parameters_json_schema,
               base::test::DictionaryHasValue("properties",
                                              base::Value(base::DictValue())));
-}
-
-TEST(ToolRegistryTest, PerformSearchToolDefinition) {
-  const std::optional<ToolDefinition> definition =
-      PerformSearchToolRequest::GetToolDefinition();
-  ASSERT_TRUE(definition.has_value());
-  EXPECT_EQ(definition->id, ToolId::kPerformSearch);
-  EXPECT_EQ(definition->declaration.name,
-            PerformSearchToolRequest::kModelFacingName);
-  EXPECT_THAT(*definition,
-              HasParamOfType(PerformSearchToolRequest::kQueryParam, "string"));
-  EXPECT_THAT(*definition,
-              RequiresParam(PerformSearchToolRequest::kQueryParam));
 }
 
 TEST(ToolRegistryTest, AttemptFormFillingToolDefinition) {
@@ -830,18 +816,6 @@ TEST(ToolRegistryTest, GetAllToolsContainsPlayMediaTool) {
 
   EXPECT_TRUE(std::ranges::contains(service->tool_registry().GetAllTools(),
                                     ToolId::kPlayVideo, &ToolDefinition::id));
-}
-
-TEST(ToolRegistryTest, GetAllToolsContainsPerformSearchTool) {
-  base::test::ScopedFeatureList scoped_feature_list(features::kGlicActor);
-  content::BrowserTaskEnvironment task_environment;
-  TestingProfile profile;
-  ActorKeyedService* service = ActorKeyedService::Get(&profile);
-  CHECK(service);
-
-  EXPECT_TRUE(std::ranges::contains(service->tool_registry().GetAllTools(),
-                                    ToolId::kPerformSearch,
-                                    &ToolDefinition::id));
 }
 
 TEST(ToolRegistryTest, GetAllToolsContainsAttemptFormFillingTool) {

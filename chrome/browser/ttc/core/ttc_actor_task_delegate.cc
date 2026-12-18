@@ -207,7 +207,7 @@ void TtcActorTaskDelegate::RequestToConfirmNavigation(
     const url::Origin& navigation_origin,
     NavigationConfirmationCallback callback) {
   // Note: Cross-origin TTC tool navigations that do not pass an explicit
-  // `ActorTaskMetadata` origin grant (such as `PerformSearchToolRequest`,
+  // `ActorTaskMetadata` origin grant (such as `TemplateUrlSearchToolRequest`,
   // which resolves the default search provider URL on the client) rely on this
   // fail-open response to allow navigation to the destination origin.
   auto response = webui_mojom::NavigationConfirmationResponse::New();

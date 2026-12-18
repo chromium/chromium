@@ -42,8 +42,7 @@ enum class ToolId {
   kPauseVideo = 11,
   // Starts or resumes media playback in the active tab.
   kPlayVideo = 12,
-  // Search using the default search engine.
-  kPerformSearch = 13,
+  // 13 was kPerformSearch (removed; do not reuse).
   // Exits fullscreen mode for the active tab.
   kExitFullscreen = 14,
   // Opens a known URL or browser page.

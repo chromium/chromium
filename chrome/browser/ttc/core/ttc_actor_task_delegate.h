@@ -66,9 +66,9 @@ class TtcActorTaskDelegate : public actor::ActorTaskDelegate {
   // by asking its server whether the navigation fits the user's task; TTC has
   // no such check, so without this the actor framework would deny every such
   // navigation, e.g. following a search result or navigating to the user's
-  // default search engine via `PerformSearchToolRequest` (which resolves the
-  // search provider origin on the client without an `ActorTaskMetadata` origin
-  // grant).
+  // default search engine via `TemplateUrlSearchToolRequest` (which resolves
+  // the search provider origin on the client without an `ActorTaskMetadata`
+  // origin grant).
   // TODO(b/578062960): Decide how TTC should confirm these navigations (and
   // ensure `perform_search`/`site_based_search` still grant the search
   // engine provider origin if this stops failing open).

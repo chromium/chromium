@@ -30,7 +30,6 @@
 #include "chrome/browser/actor/tools/page_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/change_password/change_password_tool_request.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_to_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
@@ -171,8 +170,6 @@ TEST_F(ToolRequestTest, SubclassSurfaceConstructorsStoreTarget) {
       /*new_password_field=*/std::nullopt,
       /*confirm_new_password_field=*/std::nullopt,
       /*confirm_button=*/std::nullopt));
-  expect_targets_surface(
-      PerformSearchToolRequest(actor_surface_handle_, "query"));
   expect_targets_surface(ScriptToolRequest(
       actor_surface_handle_, base::UnguessableToken::Create(), "name", "{}"));
   expect_targets_surface(ScrollToToolRequest(actor_surface_handle_, target));
@@ -266,13 +263,14 @@ TEST_F(ToolRequestTest, ActsOnWebContents) {
   non_web_contents_tools.push_back(std::make_unique<OpenUrlToolRequest>(
       actor_surface_handle_, GURL("https://example.com"),
       OpenUrlToolRequest::TargetTab::kExistingTab));
-  non_web_contents_tools.push_back(std::make_unique<PerformSearchToolRequest>(
-      actor_surface_handle_, "test query"));
   non_web_contents_tools.push_back(std::make_unique<SiteBasedSearchToolRequest>(
       actor_surface_handle_, GURL("https://example.com"), "test query"));
   non_web_contents_tools.push_back(
       std::make_unique<TemplateUrlSearchToolRequest>(
           actor_surface_handle_, GURL("https://example.com"), "test query"));
+  non_web_contents_tools.push_back(
+      std::make_unique<TemplateUrlSearchToolRequest>(
+          actor_surface_handle_, std::nullopt, "test query"));
 #if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
   non_web_contents_tools.push_back(
       std::make_unique<ActivateTabToolRequest>(actor_surface_handle_));

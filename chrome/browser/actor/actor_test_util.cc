@@ -37,13 +37,13 @@
 #include "chrome/browser/actor/tools/navigate_tool_request.h"
 #include "chrome/browser/actor/tools/page_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool_request.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/script_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_to_tool_request.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
 #include "chrome/browser/actor/tools/select_tool_request.h"
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
+#include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
@@ -671,17 +671,20 @@ std::unique_ptr<ToolRequest> MakeNavigateRequest(TabInterface& tab,
   return std::make_unique<NavigateToolRequest>(
       ActorSurfaceHandle::From(tab.GetHandle()), GURL(target_url));
 }
-std::unique_ptr<ToolRequest> MakePerformSearchRequest(TabInterface& tab,
-                                                      std::string_view query) {
-  return std::make_unique<PerformSearchToolRequest>(
-      ActorSurfaceHandle::From(tab.GetHandle()), std::string(query));
-}
 std::unique_ptr<ToolRequest> MakeSiteBasedSearchRequest(
     TabInterface& tab,
     const GURL& site_url,
     std::string_view query) {
   return std::make_unique<SiteBasedSearchToolRequest>(
       ActorSurfaceHandle::From(tab.GetHandle()), site_url, std::string(query));
+}
+std::unique_ptr<ToolRequest> MakeTemplateUrlSearchRequest(
+    TabInterface& tab,
+    std::optional<GURL> site_url,
+    std::string_view query) {
+  return std::make_unique<TemplateUrlSearchToolRequest>(
+      ActorSurfaceHandle::From(tab.GetHandle()), std::move(site_url),
+      std::string(query));
 }
 std::unique_ptr<ToolRequest> MakeTypeRequest(content::RenderFrameHost& rfh,
                                              int content_node_id,

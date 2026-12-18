@@ -48,7 +48,6 @@
 #include "chrome/browser/actor/tools/media_control_tool_request.h"
 #include "chrome/browser/actor/tools/open_known_page_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
-#include "chrome/browser/actor/tools/perform_search_tool_request.h"
 #include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
@@ -525,9 +524,6 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
   if (std::optional<actor::ToolId> tool_id =
           actor::ToolRegistry::NameToToolId(tool_request.name)) {
     switch (*tool_id) {
-      case actor::ToolId::kPerformSearch:
-        PerformSearch(tool_request.arguments, std::move(callback));
-        return;
       case actor::ToolId::kGoBack:
         GoBack(std::move(callback));
         return;
@@ -620,6 +616,11 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
     }
   }
 
+  if (tool_request.name == "perform_search") {
+    PerformSearch(tool_request.arguments, std::move(callback));
+    return;
+  }
+
   if (tool_request.name == "set_text") {
     SetText(tool_request.arguments, std::move(callback));
     return;
@@ -653,7 +654,6 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   CHECK(actor_service);
 
   static constexpr actor::ToolIdSet kSupportedToolIds = {
-      actor::ToolId::kPerformSearch,
       actor::ToolId::kGoBack,
       actor::ToolId::kGoForward,
       actor::ToolId::kReloadPage,
@@ -690,16 +690,35 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   std::vector<const actor::ToolDefinition*> actor_tools =
       actor_service->tool_registry().GetToolsByIds(supported_tool_ids);
 
-  // Tools defined below rather than taken from the registry: set_text,
-  // select_option, and close_voice_interface; close_window where window tools
-  // are supported; delegate_task when enabled and an agent extension is
-  // installed.
-  constexpr size_t kNumLocalTools = 5;
+  // Tools defined below rather than taken from the registry: select_option and
+  // close_voice_interface; close_window where window tools are supported;
+  // delegate_task when enabled and an agent extension is installed.
+  constexpr size_t kNumLocalTools = 4;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
     tools.push_back(FromActorToolDefinition(*actor_tool));
   }
+
+  // Defined here rather than taken from the registry: default-engine search is
+  // implemented by TemplateUrlSearchToolRequest with a nullopt site_url, which
+  // is internal and not exposed in the registry. Defining perform_search
+  // locally exposes a fixed-argument default-search tool to the model without
+  // optional parameters.
+  actor::ToolDeclaration perform_search(
+      "perform_search", "Search using the default search engine.",
+      base::DictValue()
+          .Set("type", "object")
+          .Set("properties", base::DictValue().Set(
+                                 "query", base::DictValue()
+                                              .Set("type", "string")
+                                              .Set("description",
+                                                   "The terms to search for.")))
+          .Set("required", base::ListValue().Append("query")),
+      {});
+  tools.emplace_back(std::move(perform_search),
+                     ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
 
   // Defined here rather than taken from the registry: the registry's type tool
   // exposes a follow_by_enter parameter that TTC omits, and server prompts
@@ -1291,8 +1310,7 @@ void ToolController::PauseVideo(ToolResponseCallback callback) {
 
 void ToolController::PerformSearch(const base::DictValue& arguments,
                                    ToolResponseCallback callback) {
-  const std::string* query =
-      arguments.FindString(actor::PerformSearchToolRequest::kQueryParam);
+  const std::string* query = arguments.FindString("query");
   if (!query) {
     std::move(callback).Run(
         ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
@@ -1303,8 +1321,8 @@ void ToolController::PerformSearch(const base::DictValue& arguments,
   PerformActionOnTrackedContents(
       [&query](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
-        return std::make_unique<actor::PerformSearchToolRequest>(
-            actor_surface_handle, *query);
+        return std::make_unique<actor::TemplateUrlSearchToolRequest>(
+            actor_surface_handle, /*site_url=*/std::nullopt, *query);
       },
       std::move(callback));
 }
