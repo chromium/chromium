@@ -51,6 +51,10 @@ BASE_DECLARE_FEATURE(kEnableBulkDataEntryAndroid);
 // Controls whether files attached to web pages (file picker, drag-and-drop)
 // are scanned by enterprise content analysis on Clank.
 BASE_DECLARE_FEATURE(kEnableFileAttachedEnterpriseScanOnClank);
+
+// Controls whether the cancel button is shown on the pending content analysis
+// dialog on Android.
+BASE_DECLARE_FEATURE(kEnablePendingDialogCancelButtonAndroid);
 #endif
 
 // Controls whether cancellation of uploads is enabled for content analysis.

@@ -11,10 +11,12 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
@@ -309,9 +311,7 @@ TEST_P(ContentAnalysisDialogDelegateAndroidPasteTest,
             l10n_util::GetStringUTF16(
                 IDS_ENTERPRISE_CONTENT_ANALYSIS_PENDING_MESSAGE));
   auto buttons = dialog_delegate.GetDialogButtons();
-  EXPECT_EQ(
-      buttons.cancel_text,
-      l10n_util::GetStringUTF16(IDS_DEEP_SCANNING_DIALOG_CANCEL_UPLOAD_BUTTON));
+  EXPECT_TRUE(buttons.cancel_text.empty());
   EXPECT_TRUE(buttons.accept_text.empty());
   EXPECT_FALSE(buttons.accept_enabled);
 
@@ -370,6 +370,27 @@ TEST_P(ContentAnalysisDialogDelegateAndroidPasteTest,
                 IDS_DEEP_SCANNING_DIALOG_UPLOAD_FAIL_CLOSED_MESSAGE));
   buttons = dialog_delegate.GetDialogButtons();
   EXPECT_EQ(buttons.cancel_text, l10n_util::GetStringUTF16(IDS_CLOSE));
+  EXPECT_TRUE(buttons.accept_text.empty());
+  EXPECT_FALSE(buttons.accept_enabled);
+}
+
+TEST_P(ContentAnalysisDialogDelegateAndroidPasteTest,
+       PendingCancelButtonEnabledByFeature) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kEnablePendingDialogCancelButtonAndroid};
+  FakeContentAnalysisDelegate delegate;
+  TestDialogDelegate dialog_delegate(
+      &delegate,
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroidTest::web_contents,
+          base::Unretained(this)),
+      /*is_cloud=*/true, GetParam(), /*files_count=*/0,
+      FinalContentAnalysisResult::SUCCESS);
+
+  auto buttons = dialog_delegate.GetDialogButtons();
+  EXPECT_EQ(
+      buttons.cancel_text,
+      l10n_util::GetStringUTF16(IDS_DEEP_SCANNING_DIALOG_CANCEL_UPLOAD_BUTTON));
   EXPECT_TRUE(buttons.accept_text.empty());
   EXPECT_FALSE(buttons.accept_enabled);
 }

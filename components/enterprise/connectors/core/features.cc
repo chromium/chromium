@@ -48,6 +48,12 @@ BASE_FEATURE(kEnableBulkDataEntryAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 // are scanned by enterprise content analysis on Clank.
 BASE_FEATURE(kEnableFileAttachedEnterpriseScanOnClank,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Controls whether the cancel button is shown on the pending content analysis
+// dialog on Android.
+// TODO(crbug.com/593783930): Enable by default and remove after UX approval.
+BASE_FEATURE(kEnablePendingDialogCancelButtonAndroid,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
 // Controls whether cancellation of uploads is enabled for content analysis.

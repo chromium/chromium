@@ -11,11 +11,13 @@
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -242,6 +244,11 @@ ContentAnalysisDialogDelegateAndroid::DialogButtons
 ContentAnalysisDialogDelegateAndroid::GetDialogButtons() const {
   switch (dialog_state()) {
     case State::PENDING:
+      if (!base::FeatureList::IsEnabled(
+              kEnablePendingDialogCancelButtonAndroid)) {
+        return {};
+      }
+      return {.cancel_text = GetCancelButtonText()};
     case State::FAILURE:
       return {.cancel_text = GetCancelButtonText()};
     case State::SUCCESS:
