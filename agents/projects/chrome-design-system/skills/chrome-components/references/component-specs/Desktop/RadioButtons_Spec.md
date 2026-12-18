@@ -90,17 +90,13 @@ ______________________________________________________________________
   `--cr-hover-on-subtle-background-color` and
   `--cr-active-neutral-on-subtle-background-color` exist but are unused. Views
   derives ink-drop colors from `kColorSecondaryForeground` (on-surface-subtle)
-  with default ink-drop opacities rather than the sys state tokens. In Figma,
-  the hover layer is neutral for both selected and unselected states; WebUI's
-  dark-mode legacy path (`html:not([webui-refresh-2026])`) uses a blue ripple
-  for the checked state.
+  with default ink-drop opacities rather than the sys state tokens.
 - **Indicator size**: Figma and Views use a 20px indicator; WebUI renders a 16px
   disc with a 2px border (8px dot). The WebUI glyph is therefore slightly
   smaller with a thicker relative stroke than the Material glyph in Figma.
 - **Dark mode**: Figma's variable values shown are light-mode only. Both code
   paths resolve dark-mode values through the color pipeline (`kColorSys*` /
-  `--color-sys-*`), with additional legacy hardcoded Google-palette overrides in
-  WebUI when `webui-refresh-2026` is not set.
+  `--color-sys-*`).
 
 ______________________________________________________________________
 
