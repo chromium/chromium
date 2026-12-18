@@ -30,6 +30,7 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
@@ -38,7 +39,16 @@
 namespace updater {
 
 TEST(PrefsTest, PrefsCommitPendingWrites) {
+#if BUILDFLAG(IS_WIN)
+  // Declared before `task_environment` so background tasks finish before the
+  // registry override is torn down.
+  registry_util::RegistryOverrideManager registry_override;
+#endif
   base::test::TaskEnvironment task_environment;
+#if BUILDFLAG(IS_WIN)
+  ASSERT_NO_FATAL_FAILURE(registry_override.OverrideRegistry(
+      UpdaterScopeToHKeyRoot(GetUpdaterScopeForTesting())));
+#endif
   auto pref = std::make_unique<TestingPrefServiceSimple>();
   update_client::RegisterPrefs(pref->registry());
   RegisterPersistedDataPrefs(pref->registry());

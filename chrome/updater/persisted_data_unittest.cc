@@ -28,6 +28,7 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
@@ -37,6 +38,16 @@ namespace updater {
 
 class PersistedDataTest : public testing::Test {
  protected:
+#if BUILDFLAG(IS_WIN)
+  void SetUp() override {
+    ASSERT_NO_FATAL_FAILURE(registry_override_.OverrideRegistry(
+        UpdaterScopeToHKeyRoot(GetUpdaterScopeForTesting())));
+  }
+
+  // Declared before `environment_` so background tasks finish before the
+  // registry override is torn down.
+  registry_util::RegistryOverrideManager registry_override_;
+#endif
   base::test::TaskEnvironment environment_;
 };
 
@@ -269,25 +280,7 @@ TEST_F(PersistedDataTest, SetEulaRequired) {
 }
 #endif
 
-class PersistedDataRegistrationRequestTest : public PersistedDataTest {
-#if BUILDFLAG(IS_WIN)
- protected:
-  void SetUp() override { DeleteValuesInRegistry(); }
-  void TearDown() override { DeleteValuesInRegistry(); }
-
- private:
-  void DeleteValuesInRegistry() {
-    for (const auto value : {kRegValueBrandCode, kRegValueLang}) {
-      base::win::RegKey(UpdaterScopeToHKeyRoot(GetUpdaterScopeForTesting()),
-                        GetAppClientStateKey(L"someappid").c_str(),
-                        Wow6432(KEY_SET_VALUE))
-          .DeleteValue(value);
-    }
-  }
-#endif
-};
-
-TEST_F(PersistedDataRegistrationRequestTest, RegistrationRequest) {
+TEST_F(PersistedDataTest, RegistrationRequest) {
   auto pref = std::make_unique<TestingPrefServiceSimple>();
   update_client::RegisterPrefs(pref->registry());
   RegisterPersistedDataPrefs(pref->registry());
@@ -340,7 +333,7 @@ TEST_F(PersistedDataRegistrationRequestTest, RegistrationRequest) {
 #endif
 }
 
-TEST_F(PersistedDataRegistrationRequestTest, RegistrationRequestPartial) {
+TEST_F(PersistedDataTest, RegistrationRequestPartial) {
   auto pref = std::make_unique<TestingPrefServiceSimple>();
   update_client::RegisterPrefs(pref->registry());
   RegisterPersistedDataPrefs(pref->registry());
