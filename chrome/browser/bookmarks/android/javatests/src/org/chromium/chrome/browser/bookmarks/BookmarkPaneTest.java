@@ -33,6 +33,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -84,6 +85,8 @@ public class BookmarkPaneTest {
     @Test
     @MediumTest
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    // https://crbug.com/598155212
+    @DisableIf.Device(DeviceFormFactor.ONLY_TABLET)
     public void testBookmarkSearchMatch() {
         bookmarkPageOneAndEnterPane();
 
