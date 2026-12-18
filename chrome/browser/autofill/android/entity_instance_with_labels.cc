@@ -41,23 +41,8 @@ namespace jni_zero {
 
 using autofill::EntityInstanceWithLabels;
 
-template <>
-EntityInstanceWithLabels FromJniType<EntityInstanceWithLabels>(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobj) {
-  EntityInstanceWithLabels instance(
-      autofill::Java_EntityInstanceWithLabels_getGuid(env, jobj),
-      autofill::Java_EntityInstanceWithLabels_getEntityType(env, jobj),
-      autofill::Java_EntityInstanceWithLabels_getEntityInstanceLabel(env, jobj),
-      autofill::Java_EntityInstanceWithLabels_getEntityInstanceSubLabel(env,
-                                                                        jobj),
-      autofill::Java_EntityInstanceWithLabels_isStoredInWallet(env, jobj),
-      autofill::Java_EntityInstanceWithLabels_getWalletEntityUrl(env, jobj));
-  return instance;
-}
-
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<EntityInstanceWithLabels>(
+ScopedJavaLocalRef<JEntityInstanceWithLabels>
+ToJniTrait<JEntityInstanceWithLabels, EntityInstanceWithLabels>::Convert(
     JNIEnv* env,
     const EntityInstanceWithLabels& native_instance) {
   return autofill::Java_EntityInstanceWithLabels_Constructor(

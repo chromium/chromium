@@ -47,33 +47,27 @@ public class EntityInstanceWithLabels {
         mWalletEntityUrl = walletEntityUrl;
     }
 
-    @CalledByNative
-    public @JniType("std::string") String getGuid() {
+    public String getGuid() {
         return mGuid;
     }
 
-    @CalledByNative
-    public @JniType("std::u16string") String getEntityInstanceLabel() {
+    public String getEntityInstanceLabel() {
         return mEntityInstanceLabel;
     }
 
-    @CalledByNative
-    public @JniType("autofill::EntityTypeAndroid") EntityType getEntityType() {
+    public EntityType getEntityType() {
         return mType;
     }
 
-    @CalledByNative
-    public @JniType("std::u16string") String getEntityInstanceSubLabel() {
+    public String getEntityInstanceSubLabel() {
         return mEntityInstanceSubLabel;
     }
 
-    @CalledByNative
     public boolean isStoredInWallet() {
         return mStoredInWallet;
     }
 
-    @CalledByNative
-    public @JniType("std::optional<std::string>") @Nullable String getWalletEntityUrl() {
+    public @Nullable String getWalletEntityUrl() {
         return mWalletEntityUrl;
     }
 }

@@ -105,13 +105,11 @@ TEST_F(AutofillAiSourceAttributionInfoTest, DoubleConversion) {
       Source::Type::kGmail, GURL("https://mail.google.com/mail/u/0/#inbox/123"),
       u"Flight Confirmation");
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
-      jni_zero::ToJniType<AutofillAiSourceAttributionInfo>(env, original);
+  jni_zero::ScopedJavaLocalRef<JAutofillAiSourceAttributionInfo> java_instance =
+      jni_zero::ToJniType<JAutofillAiSourceAttributionInfo>(original);
 
   AutofillAiSourceAttributionInfo converted =
-      jni_zero::FromJniType<AutofillAiSourceAttributionInfo>(env,
-                                                             java_instance);
+      jni_zero::FromJniType<AutofillAiSourceAttributionInfo>(java_instance);
 
   EXPECT_EQ(original, converted);
 }

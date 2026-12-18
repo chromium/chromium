@@ -531,7 +531,7 @@ TEST_F(EntityDataManagerAndroidTest,
               env(), static_cast<int>(EntityTypeName::kVehicle));
   ASSERT_EQ(response, expected_response);
   // Verify that `ToJniType` converts raw binary bytes to a Java byte array.
-  EXPECT_TRUE(jni_zero::ToJniType(env(), *response));
+  EXPECT_TRUE(jni_zero::ToJniType<JDetailsForUpsertPass>(*response));
 
   // Invalid entity type returns `std::nullopt` without calling the manager.
   EXPECT_CALL(mock_wallet_pass_access_manager(),

@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "components/autofill/android/main_autofill_jni_headers/AutofillAiSourceAttributionInfo_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
@@ -48,16 +49,20 @@ struct AutofillAiSourceAttributionInfo {
 namespace jni_zero {
 
 template <>
-autofill::AutofillAiSourceAttributionInfo
-FromJniType<autofill::AutofillAiSourceAttributionInfo>(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobj);
+struct FromJniTrait<autofill::AutofillAiSourceAttributionInfo,
+                    JAutofillAiSourceAttributionInfo> {
+  static autofill::AutofillAiSourceAttributionInfo Convert(
+      JNIEnv* env,
+      JavaRef<JAutofillAiSourceAttributionInfo> jobj);
+};
 
 template <>
-ScopedJavaLocalRef<jobject>
-ToJniType<autofill::AutofillAiSourceAttributionInfo>(
-    JNIEnv* env,
-    const autofill::AutofillAiSourceAttributionInfo& source_attribution_info);
+struct ToJniTrait<JAutofillAiSourceAttributionInfo,
+                  autofill::AutofillAiSourceAttributionInfo> {
+  static ScopedJavaLocalRef<JAutofillAiSourceAttributionInfo> Convert(
+      JNIEnv* env,
+      const autofill::AutofillAiSourceAttributionInfo& source_attribution_info);
+};
 
 }  // namespace jni_zero
 

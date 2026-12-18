@@ -35,10 +35,9 @@ namespace jni_zero {
 
 using autofill::AutofillAiSourceAttributionInfo;
 
-template <>
-AutofillAiSourceAttributionInfo FromJniType<AutofillAiSourceAttributionInfo>(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobj) {
+AutofillAiSourceAttributionInfo FromJniTrait<AutofillAiSourceAttributionInfo,
+                                             JAutofillAiSourceAttributionInfo>::
+    Convert(JNIEnv* env, JavaRef<JAutofillAiSourceAttributionInfo> jobj) {
   int raw_source_type =
       autofill::Java_AutofillAiSourceAttributionInfo_getSourceType(env, jobj);
   CHECK_GE(raw_source_type, 0);
@@ -51,10 +50,10 @@ AutofillAiSourceAttributionInfo FromJniType<AutofillAiSourceAttributionInfo>(
       autofill::Java_AutofillAiSourceAttributionInfo_getTitle(env, jobj));
 }
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<AutofillAiSourceAttributionInfo>(
-    JNIEnv* env,
-    const AutofillAiSourceAttributionInfo& source_attribution_info) {
+ScopedJavaLocalRef<JAutofillAiSourceAttributionInfo>
+ToJniTrait<JAutofillAiSourceAttributionInfo, AutofillAiSourceAttributionInfo>::
+    Convert(JNIEnv* env,
+            const AutofillAiSourceAttributionInfo& source_attribution_info) {
   return autofill::Java_AutofillAiSourceAttributionInfo_Constructor(
       env, std::to_underlying(source_attribution_info.source_type),
       source_attribution_info.url, source_attribution_info.title);

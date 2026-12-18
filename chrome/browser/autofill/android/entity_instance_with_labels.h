@@ -11,6 +11,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/autofill/android/entity_type_android.h"
+#include "components/autofill/android/main_autofill_jni_headers/EntityInstanceWithLabels_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
@@ -42,14 +43,12 @@ struct EntityInstanceWithLabels {
 namespace jni_zero {
 
 template <>
-autofill::EntityInstanceWithLabels
-FromJniType<autofill::EntityInstanceWithLabels>(JNIEnv* env,
-                                                const JavaRef<jobject>& jobj);
-
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<autofill::EntityInstanceWithLabels>(
-    JNIEnv* env,
-    const autofill::EntityInstanceWithLabels& native_instance);
+struct ToJniTrait<JEntityInstanceWithLabels,
+                  autofill::EntityInstanceWithLabels> {
+  static ScopedJavaLocalRef<JEntityInstanceWithLabels> Convert(
+      JNIEnv* env,
+      const autofill::EntityInstanceWithLabels& native_instance);
+};
 
 }  // namespace jni_zero
 

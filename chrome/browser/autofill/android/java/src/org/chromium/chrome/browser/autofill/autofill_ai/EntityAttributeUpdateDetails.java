@@ -32,22 +32,18 @@ public class EntityAttributeUpdateDetails {
         this.mUpdateType = updateType;
     }
 
-    @CalledByNative
-    public @JniType("std::u16string") String getAttributeName() {
+    public String getAttributeName() {
         return mAttributeName;
     }
 
-    @CalledByNative
-    public @JniType("std::u16string") String getAttributeValue() {
+    public String getAttributeValue() {
         return mAttributeValue;
     }
 
-    @CalledByNative
-    public @JniType("std::u16string") String getOldAttributeValue() {
+    public String getOldAttributeValue() {
         return mOldAttributeValue;
     }
 
-    @CalledByNative
     public @EntityAttributeUpdateType int getUpdateType() {
         return mUpdateType;
     }

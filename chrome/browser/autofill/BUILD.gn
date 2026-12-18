@@ -131,6 +131,7 @@ static_library("autofill") {
       "android/autofill_profile_bridge.h",
       "android/details_for_upsert_pass_android.cc",
       "android/details_for_upsert_pass_android.h",
+      "android/entity_attribute_update_details_android.cc",
       "android/entity_attribute_update_details_android.h",
       "android/entity_data_manager_android.cc",
       "android/entity_data_manager_android.h",
@@ -153,6 +154,7 @@ static_library("autofill") {
       "manual_filling_view_interface.h",
     ]
     public_deps += [
+      "//chrome/browser/autofill/android:jni_headers",
       "//components/autofill/android:main_autofill_jni_headers",
       "//components/messages/android",
       "//third_party/jni_zero",
@@ -160,7 +162,6 @@ static_library("autofill") {
     deps += [
       "//chrome/android:jni_headers",
       "//chrome/browser/android:resource_mapper",
-      "//chrome/browser/autofill/android:jni_headers",
       "//chrome/browser/consent_auditor",
       "//chrome/browser/keyboard_accessory/android",
       "//chrome/browser/metrics",

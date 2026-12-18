@@ -12,12 +12,12 @@
 
 namespace jni_zero {
 
-template <>
-base::android::ScopedJavaLocalRef<jobject>
-ToJniType<autofill::WalletPassAccessManager::GetDetailsForUpsertPassResponse>(
-    JNIEnv* env,
-    const autofill::WalletPassAccessManager::GetDetailsForUpsertPassResponse&
-        response) {
+ScopedJavaLocalRef<JDetailsForUpsertPass>
+ToJniTrait<JDetailsForUpsertPass,
+           autofill::WalletPassAccessManager::GetDetailsForUpsertPassResponse>::
+    Convert(JNIEnv* env,
+            const autofill::WalletPassAccessManager::
+                GetDetailsForUpsertPassResponse& response) {
   return autofill::Java_DetailsForUpsertPass_Constructor(
       env, response.legal_message_lines,
       base::android::ToJavaByteArray(env, response.legal_message_token));
