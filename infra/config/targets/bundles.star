@@ -4402,12 +4402,11 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_mac_release_gtests",
     targets = [
-        "gpu_fyi_mac_specific_gtests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "gpu_unittests",
+        "screen_capture_kit_mac_tests",
+        # Face and barcode detection unit tests, which currently only run on
+        # Mac OS, and require physical hardware.
+        "services_detection_unittests",
     ],
 )
 
@@ -4419,24 +4418,6 @@ targets.bundle(
         "webgl2_conformance_metal_passthrough_graphite_tests",
         "webrtc_metal_passthrough_graphite_tests",
     ],
-)
-
-targets.bundle(
-    name = "gpu_fyi_mac_specific_gtests",
-    targets = [
-        "screen_capture_kit_mac_tests",
-        # Face and barcode detection unit tests, which currently only run on
-        # Mac OS, and require physical hardware.
-        "services_unittests",
-    ],
-    per_test_modifications = {
-        "services_unittests": targets.mixin(
-            args = [
-                "--gtest_filter=*Detection*",
-                "--use-gpu-in-tests",
-            ],
-        ),
-    },
 )
 
 targets.bundle(

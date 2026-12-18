@@ -141,7 +141,7 @@
         },
         "module_name": "//services:services_unittests",
         "module_scheme": "gtest",
-        "name": "services_unittests",
+        "name": "services_detection_unittests",
         "swarming": {
           "containment_type": "AUTO",
           "dimensions": {
@@ -477,7 +477,7 @@
         },
         "module_name": "//services:services_unittests",
         "module_scheme": "gtest",
-        "name": "services_unittests",
+        "name": "services_detection_unittests",
         "swarming": {
           "containment_type": "AUTO",
           "dimensions": {
@@ -1132,7 +1132,7 @@
         },
         "module_name": "//services:services_unittests",
         "module_scheme": "gtest",
-        "name": "services_unittests",
+        "name": "services_detection_unittests",
         "swarming": {
           "containment_type": "AUTO",
           "dimensions": {

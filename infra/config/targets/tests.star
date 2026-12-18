@@ -2486,6 +2486,15 @@ targets.tests.gpu_telemetry_test(
     module_scheme = "flat",
 )
 
+targets.tests.gtest_test(
+    name = "services_detection_unittests",
+    args = [
+        "--gtest_filter=*Detection*",
+        "--use-gpu-in-tests",
+    ],
+    binary = "services_unittests",
+)
+
 targets.tests.isolated_script_test(
     name = "services_junit_tests",
 )
