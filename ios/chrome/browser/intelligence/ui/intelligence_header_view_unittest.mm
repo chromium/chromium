@@ -91,6 +91,43 @@ class IntelligenceHeaderViewTest : public PlatformTest {
     [window_ addSubview:header_view_];
   }
 
+  // Returns a configuration titled `kTestTitle` with `primary_item` as its only
+  // accessory.
+  IntelligenceHeaderConfiguration* ConfigurationWithPrimaryItem(
+      IntelligenceHeaderItem* primary_item) {
+    return [[IntelligenceHeaderConfiguration alloc]
+        initWithLeadingIcon:nil
+                      title:kTestTitle
+                   subtitle:nil
+                   activity:IntelligenceHeaderActivity::kIdle
+                    density:IntelligenceHeaderDensity::kRegular
+                primaryItem:primary_item
+             secondaryItems:nil];
+  }
+
+  // Attaches a laid out `header_view_` showing a close button to a window, then
+  // removes the button with an animated update. Returns the button, which is
+  // still sliding out.
+  UIButton* StartSlidingOutCloseButton() {
+    AttachHeaderToWindow();
+    [header_view_
+        applyConfiguration:ConfigurationWithPrimaryItem(CreateIconItem(
+                               SymbolXMark, kCloseTitle, kCloseButtonId))];
+    CGSize fitting_size = [header_view_
+          systemLayoutSizeFittingSize:CGSizeMake(
+                                          kTestWindowDimension,
+                                          UILayoutFittingCompressedSize.height)
+        withHorizontalFittingPriority:UILayoutPriorityRequired
+              verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    header_view_.frame = {CGPointZero, fitting_size};
+    [header_view_ layoutIfNeeded];
+    UIButton* close_button =
+        FindViewById<UIButton>(header_view_, kCloseButtonId);
+    [header_view_ applyConfiguration:ConfigurationWithPrimaryItem(nil)
+                            animated:YES];
+    return close_button;
+  }
+
   UIWindow* window_;
   IntelligenceHeaderView* header_view_;
   FakeIntelligenceHeaderViewDelegate* delegate_;
@@ -495,6 +532,42 @@ TEST_F(IntelligenceHeaderViewTest,
   EXPECT_EQ(header_view_.secondaryItems, nil);
   EXPECT_EQ(FindViewById<UIButton>(header_view_, kCallToActionButtonId), nil);
   EXPECT_EQ(FindViewById<UIButton>(header_view_, kHistoryButtonId), nil);
+}
+
+// Tests that an animated update removes accessories still sliding out from a
+// previous animated update, so that none are left behind in the hierarchy.
+TEST_F(IntelligenceHeaderViewTest, AnimatedUpdateRemovesOutgoingAccessories) {
+  UIButton* close_button = StartSlidingOutCloseButton();
+  ASSERT_NE(close_button, nil);
+  // The removed button stays in the header while it slides out.
+  EXPECT_EQ(close_button.superview, header_view_);
+
+  [header_view_ applyConfiguration:ConfigurationWithPrimaryItem(nil)
+                          animated:YES];
+  EXPECT_EQ(close_button.superview, nil);
+}
+
+// Tests that a non-animated update removes accessories still sliding out from a
+// previous animated update.
+TEST_F(IntelligenceHeaderViewTest,
+       NonAnimatedUpdateRemovesOutgoingAccessories) {
+  UIButton* close_button = StartSlidingOutCloseButton();
+  ASSERT_NE(close_button, nil);
+  ASSERT_EQ(close_button.superview, header_view_);
+
+  [header_view_ applyConfiguration:ConfigurationWithPrimaryItem(nil)];
+  EXPECT_EQ(close_button.superview, nil);
+}
+
+// Tests that `reset` removes accessories still sliding out from a previous
+// animated update.
+TEST_F(IntelligenceHeaderViewTest, ResetRemovesOutgoingAccessories) {
+  UIButton* close_button = StartSlidingOutCloseButton();
+  ASSERT_NE(close_button, nil);
+  ASSERT_EQ(close_button.superview, header_view_);
+
+  [header_view_ reset];
+  EXPECT_EQ(close_button.superview, nil);
 }
 
 }  // namespace

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_view.h"
 
+#import <vector>
+
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
@@ -35,6 +37,17 @@ const CGFloat kHeaderMinHeight = 44.0;
 const CGFloat kButtonShadowRadius = 6.0;
 const CGFloat kButtonShadowOpacity = 0.16f;
 const CGFloat kButtonShadowOffset = 2.0;
+
+// Duration of animated configuration changes.
+constexpr NSTimeInterval kConfigurationAnimationDuration = 0.25;
+// Horizontal distance travelled by accessories sliding in or out.
+constexpr CGFloat kAccessorySlideDistance = 24.0;
+
+// Returns whether `lhs` and `rhs` display the same text, treating nil and empty
+// strings as equal.
+bool AreTextsEqual(NSString* lhs, NSString* rhs) {
+  return lhs.length == 0 ? rhs.length == 0 : [lhs isEqualToString:rhs];
+}
 
 // TODO(crbug.com/552996431): Centralize default leading logo in a shared symbol
 // helper.
@@ -221,6 +234,18 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   return true;
 }
 
+// Cross-dissolves `view` from its last rendered content to its current one.
+// The content change was already applied, so the transition's animations block
+// is empty.
+void CrossDissolveView(UIView* view) {
+  [UIView transitionWithView:view
+                    duration:kConfigurationAnimationDuration
+                     options:UIViewAnimationOptionTransitionCrossDissolve
+                  animations:^{
+                  }
+                  completion:nil];
+}
+
 }  // namespace
 
 @implementation IntelligenceHeaderView {
@@ -236,6 +261,8 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   UIStackView* _accessoryStackView;
   UIStackView* _contentStackView;
   UIButton* _primaryButton;
+  // Removed accessories still sliding out. Not part of `_accessoryStackView`.
+  NSMutableArray<UIView*>* _outgoingAccessoryViews;
 }
 
 #pragma mark - Public
@@ -245,6 +272,7 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   if (self) {
     _activity = IntelligenceHeaderActivity::kIdle;
     _density = IntelligenceHeaderDensity::kRegular;
+    _outgoingAccessoryViews = [NSMutableArray array];
 
     [self setupSubviews];
     [self setupConstraints];
@@ -253,17 +281,63 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
 }
 
 - (void)applyConfiguration:(IntelligenceHeaderConfiguration*)configuration {
+  [self applyConfiguration:configuration animated:NO];
+}
+
+- (void)applyConfiguration:(IntelligenceHeaderConfiguration*)configuration
+                  animated:(BOOL)animated {
   CHECK(configuration);
-  self.leadingIcon = configuration.leadingIcon;
-  self.title = configuration.title;
-  self.subtitle = configuration.subtitle;
-  self.activity = configuration.activity;
-  self.density = configuration.density;
-  self.primaryItem = configuration.primaryItem;
-  self.secondaryItems = configuration.secondaryItems;
+  [self finishAccessoryAnimations];
+  if (!animated || !self.window) {
+    [self applyConfigurationImmediately:configuration];
+    return;
+  }
+
+  BOOL titleChanged = !AreTextsEqual(self.title, configuration.title);
+  BOOL subtitleChanged = !AreTextsEqual(self.subtitle, configuration.subtitle);
+
+  // Captures the accessories' positions before the update, in this view's
+  // coordinates. `center` is used since it ignores transforms.
+  NSArray<UIView*>* oldViews = [_accessoryStackView.arrangedSubviews copy];
+  std::vector<CGPoint> oldCenters;
+  for (UIView* view in oldViews) {
+    oldCenters.push_back([self convertPoint:view.center
+                                   fromView:view.superview]);
+  }
+
+  // Applies and lays out the new content without animation, so that the
+  // enclosing animation (e.g. a detent change) does not stretch new subviews
+  // from stale or zero frames. The animations below start from this state.
+  [UIView performWithoutAnimation:^{
+    [self applyConfigurationImmediately:configuration];
+    [self layoutIfNeeded];
+  }];
+
+  if (titleChanged) {
+    CrossDissolveView(_titleLabel);
+  }
+  if (subtitleChanged) {
+    CrossDissolveView(_subtitleLabel);
+  }
+
+  NSArray<UIView*>* newViews = _accessoryStackView.arrangedSubviews;
+  for (NSUInteger i = 0; i < oldViews.count; ++i) {
+    if ([newViews indexOfObjectIdenticalTo:oldViews[i]] == NSNotFound) {
+      [self slideOutAccessoryView:oldViews[i] fromCenter:oldCenters[i]];
+    }
+  }
+  for (UIView* view in newViews) {
+    NSUInteger oldIndex = [oldViews indexOfObjectIdenticalTo:view];
+    if (oldIndex == NSNotFound) {
+      [self slideInAccessoryView:view];
+    } else {
+      [self moveAccessoryView:view fromCenter:oldCenters[oldIndex]];
+    }
+  }
 }
 
 - (void)reset {
+  [self finishAccessoryAnimations];
   self.leadingIcon = nil;
   self.title = nil;
   self.subtitle = nil;
@@ -389,6 +463,131 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   } else {
     [_activityIndicator stop];
   }
+}
+
+// Applies `configuration` to the properties, without any animation of its own.
+- (void)applyConfigurationImmediately:
+    (IntelligenceHeaderConfiguration*)configuration {
+  self.leadingIcon = configuration.leadingIcon;
+  self.title = configuration.title;
+  self.subtitle = configuration.subtitle;
+  self.activity = configuration.activity;
+  self.density = configuration.density;
+  self.primaryItem = configuration.primaryItem;
+  self.secondaryItems = configuration.secondaryItems;
+}
+
+// Returns the signed horizontal distance pointing towards the trailing edge.
+// Accessories only fade when Reduce Motion is enabled.
+- (CGFloat)accessorySlideDistance {
+  if (UIAccessibilityIsReduceMotionEnabled()) {
+    return 0.0;
+  }
+  return self.effectiveUserInterfaceLayoutDirection ==
+                 UIUserInterfaceLayoutDirectionRightToLeft
+             ? -kAccessorySlideDistance
+             : kAccessorySlideDistance;
+}
+
+// Jumps all in-flight accessory animations to their end state, so that a new
+// update starts from a settled layout.
+- (void)finishAccessoryAnimations {
+  // Copied since removing animations may synchronously run completions that
+  // mutate `_outgoingAccessoryViews`.
+  NSArray<UIView*>* outgoingViews = [_outgoingAccessoryViews copy];
+  [_outgoingAccessoryViews removeAllObjects];
+  for (UIView* view in outgoingViews) {
+    [view.layer removeAllAnimations];
+    [view removeFromSuperview];
+  }
+  NSArray<UIView*>* arrangedViews = _accessoryStackView.arrangedSubviews;
+  [UIView performWithoutAnimation:^{
+    for (UIView* view in arrangedViews) {
+      [view.layer removeAllAnimations];
+      view.alpha = 1.0;
+      view.transform = CGAffineTransformIdentity;
+    }
+  }];
+}
+
+// Keeps the removed accessory `view` visible at `center`, in this view's
+// coordinates, while it slides out towards the trailing edge and fades out.
+- (void)slideOutAccessoryView:(UIView*)view fromCenter:(CGPoint)center {
+  CGFloat slideDistance = [self accessorySlideDistance];
+  UIView* contentView = _contentStackView;
+  [UIView performWithoutAnimation:^{
+    // Positioned by frame since it is no longer arranged by the stack view.
+    view.translatesAutoresizingMaskIntoConstraints = YES;
+    view.userInteractionEnabled = NO;
+    view.accessibilityElementsHidden = YES;
+    // Below the content so that it never covers the kept accessories.
+    [self insertSubview:view belowSubview:contentView];
+    view.center = center;
+  }];
+  [_outgoingAccessoryViews addObject:view];
+
+  __weak __typeof(self) weakSelf = self;
+  __weak UIView* weakView = view;
+  [UIView animateWithDuration:kConfigurationAnimationDuration
+      animations:^{
+        weakView.alpha = 0.0;
+        weakView.transform = CGAffineTransformMakeTranslation(slideDistance, 0);
+      }
+      completion:^(BOOL) {
+        [weakSelf removeOutgoingAccessoryView:weakView];
+      }];
+}
+
+// Removes `view` once it has finished sliding out.
+- (void)removeOutgoingAccessoryView:(UIView*)view {
+  if (!view) {
+    return;
+  }
+  [_outgoingAccessoryViews removeObjectIdenticalTo:view];
+  [view removeFromSuperview];
+}
+
+// Slides the added accessory `view` in from the trailing edge while fading in.
+- (void)slideInAccessoryView:(UIView*)view {
+  CGFloat slideDistance = [self accessorySlideDistance];
+  [UIView performWithoutAnimation:^{
+    view.alpha = 0.0;
+    view.transform = CGAffineTransformMakeTranslation(slideDistance, 0);
+  }];
+  [UIView animateWithDuration:kConfigurationAnimationDuration
+                        delay:0
+                      options:UIViewAnimationOptionAllowUserInteraction
+                   animations:^{
+                     view.alpha = 1.0;
+                     view.transform = CGAffineTransformIdentity;
+                   }
+                   completion:nil];
+}
+
+// Moves the kept accessory `view` from `oldCenter`, in this view's coordinates,
+// to its current position. The view is already laid out at its final position
+// and offset back with a transform, which is then animated away. Kept
+// accessories jump to their new position when Reduce Motion is enabled.
+- (void)moveAccessoryView:(UIView*)view fromCenter:(CGPoint)oldCenter {
+  if (UIAccessibilityIsReduceMotionEnabled()) {
+    return;
+  }
+  CGPoint newCenter = [self convertPoint:view.center fromView:view.superview];
+  CGFloat dx = oldCenter.x - newCenter.x;
+  CGFloat dy = oldCenter.y - newCenter.y;
+  if (dx == 0 && dy == 0) {
+    return;
+  }
+  [UIView performWithoutAnimation:^{
+    view.transform = CGAffineTransformMakeTranslation(dx, dy);
+  }];
+  [UIView animateWithDuration:kConfigurationAnimationDuration
+                        delay:0
+                      options:UIViewAnimationOptionAllowUserInteraction
+                   animations:^{
+                     view.transform = CGAffineTransformIdentity;
+                   }
+                   completion:nil];
 }
 
 // Creates and configures the subviews including the root horizontal stack.

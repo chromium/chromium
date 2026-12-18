@@ -82,7 +82,7 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
     return;
   }
   _displayMode = displayMode;
-  [self updateHeader];
+  [self updateHeaderAnimated:YES];
   [self updateVisibility];
 }
 
@@ -204,11 +204,19 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
 
 // Applies the current header configuration for `displayMode` to `_headerView`.
 - (void)updateHeader {
+  [self updateHeaderAnimated:NO];
+}
+
+// Applies the current header configuration for `displayMode` to `_headerView`,
+// animating the content change if `animated`.
+- (void)updateHeaderAnimated:(BOOL)animated {
   if (!_headerView) {
     return;
   }
-  [_headerView applyConfiguration:
-                   [self headerConfigurationForDisplayMode:self.displayMode]];
+  [_headerView
+      applyConfiguration:[self
+                             headerConfigurationForDisplayMode:self.displayMode]
+                animated:animated];
   // The header's height depends on its content.
   // TODO(crbug.com/583897274): Remove once the host owns the header.
   [self notifyHeightDidChange];

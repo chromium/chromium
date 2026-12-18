@@ -85,6 +85,13 @@
 // single-field tweaks.
 - (void)applyConfiguration:(IntelligenceHeaderConfiguration*)configuration;
 
+// Applies `configuration` like `applyConfiguration:`. When `animated`, the
+// title and subtitle cross-dissolve, removed accessories slide out towards the
+// trailing edge, added accessories slide in from it and kept accessories move
+// to their new position. The leading icon is never animated.
+- (void)applyConfiguration:(IntelligenceHeaderConfiguration*)configuration
+                  animated:(BOOL)animated;
+
 // Resets the header state, clearing all content and accessory properties.
 - (void)reset;
 
