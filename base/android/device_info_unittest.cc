@@ -43,4 +43,17 @@ TEST(DeviceInfoTest, ScopedDeviceName) {
   EXPECT_EQ(original_device_name, device_name());
 }
 
+TEST(DeviceInfoTest, RetailDemoModeOverrideUpdatesCachedValue) {
+  // Test builds report false unless a test overrides it. Reading the value
+  // fills the native cache.
+  EXPECT_FALSE(is_retail_demo_mode());
+
+  set_is_retail_demo_mode_for_testing(true);
+  EXPECT_TRUE(is_retail_demo_mode());
+  EXPECT_TRUE(is_retail_demo_mode());
+
+  reset_is_retail_demo_mode_for_testing();
+  EXPECT_FALSE(is_retail_demo_mode());
+}
+
 }  // namespace base::android::device_info

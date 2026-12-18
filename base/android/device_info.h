@@ -52,6 +52,8 @@ BASE_EXPORT void set_is_automotive_for_testing(bool is_automotive);
 BASE_EXPORT void reset_is_automotive_for_testing();
 BASE_EXPORT void set_is_foldable_for_testing(bool is_foldable);
 BASE_EXPORT void reset_is_foldable_for_testing();
+BASE_EXPORT void set_is_retail_demo_mode_for_testing(bool is_retail_demo_mode);
+BASE_EXPORT void reset_is_retail_demo_mode_for_testing();
 
 // For testing use only; use `ScopedDeviceName` in
 // `base/android/device_info_test_support.h`.

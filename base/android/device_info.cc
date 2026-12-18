@@ -4,6 +4,8 @@
 
 #include "base/android/device_info.h"
 
+#include <atomic>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -55,6 +57,14 @@ static base::Lock& get_device_info_lock() {
   static base::NoDestructor<base::Lock> lock;
   return *lock;
 }
+
+// Read lazily on first use because the Java side does a Binder call to
+// system_server, and cached here so later reads skip JNI. Atomic rather than
+// guarded by get_device_info_lock() so that reads never wait on
+// gms_version_code(), which holds that lock across its own Binder call.
+enum class RetailDemoModeState : uint8_t { kUnknown, kDisabled, kEnabled };
+std::atomic<RetailDemoModeState> g_retail_demo_mode_state{
+    RetailDemoModeState::kUnknown};
 
 IDeviceInfo& get_device_info() {
   std::optional<IDeviceInfo>& holder = get_holder();
@@ -167,7 +177,33 @@ std::string device_name() {
 }
 
 bool is_retail_demo_mode() {
-  return Java_DeviceInfo_isRetailDemoMode(AttachCurrentThread());
+  RetailDemoModeState state =
+      g_retail_demo_mode_state.load(std::memory_order_relaxed);
+  if (state == RetailDemoModeState::kUnknown) {
+    // Threads racing on the first read all get the same value from Java.
+    state = Java_DeviceInfo_isRetailDemoModeForNative(AttachCurrentThread())
+                ? RetailDemoModeState::kEnabled
+                : RetailDemoModeState::kDisabled;
+    g_retail_demo_mode_state.store(state, std::memory_order_relaxed);
+  }
+  return state == RetailDemoModeState::kEnabled;
+}
+
+static void JNI_DeviceInfo_ClearRetailDemoModeCacheForTesting() {
+  g_retail_demo_mode_state.store(RetailDemoModeState::kUnknown,
+                                 std::memory_order_relaxed);
+}
+
+void set_is_retail_demo_mode_for_testing(bool is_retail_demo_mode) {
+  // The Java setter clears the native cache.
+  Java_DeviceInfo_setIsRetailDemoModeForTesting(  // IN-TEST
+      AttachCurrentThread(), is_retail_demo_mode);
+}
+
+void reset_is_retail_demo_mode_for_testing() {
+  // The Java reset clears the native cache.
+  Java_DeviceInfo_resetIsRetailDemoModeForTesting(  // IN-TEST
+      AttachCurrentThread());
 }
 
 void set_is_xr_for_testing() {

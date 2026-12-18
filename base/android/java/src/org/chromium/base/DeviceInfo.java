@@ -92,6 +92,7 @@ public final class DeviceInfo {
 
     private static boolean sIsNativeLoaded;
     private static volatile boolean sIsGmsVersionNativeLoaded;
+    private static volatile boolean sIsRetailDemoModeNativeLoaded;
 
     private static final class GmsInfo {
         final String mVersionCode;
@@ -310,7 +311,6 @@ public final class DeviceInfo {
         return (sIsXrForTesting != null) ? sIsXrForTesting : getInstance().mIDeviceInfo.isXr;
     }
 
-    @CalledByNative
     public static boolean isRetailDemoMode() {
         if (sIsRetailDemoModeForTesting != null) {
             return sIsRetailDemoModeForTesting;
@@ -330,6 +330,12 @@ public final class DeviceInfo {
             instance.mIsRetailDemoMode = ret;
         }
         return ret;
+    }
+
+    @CalledByNative
+    private static boolean isRetailDemoModeForNative() {
+        sIsRetailDemoModeNativeLoaded = true;
+        return isRetailDemoMode();
     }
 
     @CalledByNative
@@ -409,14 +415,27 @@ public final class DeviceInfo {
         resetInstance();
     }
 
+    @CalledByNativeForTesting
     public static void setIsRetailDemoModeForTesting(boolean value) {
         sIsRetailDemoModeForTesting = value;
-        ResettersForTesting.register(
-                () -> {
-                    sIsRetailDemoModeForTesting = null;
-                    resetInstance();
-                });
+        ResettersForTesting.register(DeviceInfo::resetIsRetailDemoModeForTesting);
         resetInstance();
+        clearNativeRetailDemoModeCache();
+    }
+
+    @CalledByNativeForTesting
+    static void resetIsRetailDemoModeForTesting() {
+        sIsRetailDemoModeForTesting = null;
+        resetInstance();
+        clearNativeRetailDemoModeCache();
+    }
+
+    private static void clearNativeRetailDemoModeCache() {
+        // Native caches the value only after its first read, which also means the library is
+        // loaded.
+        if (sIsRetailDemoModeNativeLoaded) {
+            DeviceInfoJni.get().clearRetailDemoModeCacheForTesting(); // IN-TEST
+        }
     }
 
     @CalledByNativeForTesting
@@ -723,5 +742,7 @@ public final class DeviceInfo {
         void setGmsVersionCode(@JniType("std::string") String gmsVersionCode);
 
         boolean isFoldable();
+
+        void clearRetailDemoModeCacheForTesting(); // IN-TEST
     }
 }

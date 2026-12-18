@@ -93,6 +93,18 @@ public class DeviceInfoUnitTest {
     }
 
     @Test
+    public void testRetailDemoModeOverrideAndReset() {
+        assertFalse(DeviceInfo.isRetailDemoMode());
+
+        // Native has not read the value, so the setters must not call into JNI.
+        DeviceInfo.setIsRetailDemoModeForTesting(true);
+        assertTrue(DeviceInfo.isRetailDemoMode());
+
+        DeviceInfo.resetIsRetailDemoModeForTesting();
+        assertFalse(DeviceInfo.isRetailDemoMode());
+    }
+
+    @Test
     public void testGmsInfoIsInitializedLazilyAndCached() {
         PackageInfo packageInfo = new PackageInfo();
         packageInfo.packageName = GMS_PACKAGE_NAME;
