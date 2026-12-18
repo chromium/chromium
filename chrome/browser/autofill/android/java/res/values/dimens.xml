@@ -32,4 +32,12 @@ found in the LICENSE file.
     <dimen name="anchored_dialog_elevation">3dp</dimen>
     <dimen name="anchored_dialog_margin">18dp</dimen>
     <dimen name="anchored_dialog_width">412dp</dimen>
+
+    <!-- Google Pay bottom sheet header dimensions. Kept aligned with
+         ttf_header_product_icon_* and ttf_sheet_default_header_title_bottom_margin
+         in //chrome/browser/touch_to_fill/common/android without introducing a
+         reverse resource dependency. -->
+    <dimen name="gpay_bottom_sheet_header_logo_height">28dp</dimen>
+    <dimen name="gpay_bottom_sheet_header_logo_margin_vertical">12dp</dimen>
+    <dimen name="gpay_bottom_sheet_header_title_bottom_margin">16dp</dimen>
 </resources>
