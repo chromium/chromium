@@ -280,69 +280,6 @@ class BookmarkBridge {
         return BookmarkBridgeJni.get().getDefaultBookmarkFolder(mNativeBookmarkBridge);
     }
 
-    /**
-     * Populates {@code folderList} with {@link BookmarkId}s of folders users can move bookmarks to,
-     * with corresponding depth values in {@code depthList}. The Mobile, Desktop (Bookmarks bar),
-     * and Other folders are included at depth 0 in fixed order; their direct child folders have
-     * depth 1, and so on.
-     *
-     * <p>Child folders within each parent are sorted alphabetically by title. The root node,
-     * managed folders, and partner folders are excluded.
-     */
-    @VisibleForTesting
-    public void getAllFoldersWithDepths(List<BookmarkId> folderList, List<Integer> depthList) {
-        ThreadUtils.assertOnUiThread();
-        if (mNativeBookmarkBridge == 0) return;
-        assert mIsNativeBookmarkModelLoaded;
-        BookmarkBridgeJni.get()
-                .getAllFoldersWithDepths(mNativeBookmarkBridge, folderList, depthList);
-    }
-
-    /**
-     * Calls {@link #getAllFoldersWithDepths(List, List)} and remove all folders and children in
-     * bookmarksToMove. This method is useful when finding a list of possible parent folers when
-     * moving some folders (a folder cannot be moved to its own children).
-     */
-    public void getMoveDestinations(
-            List<BookmarkId> folderList,
-            List<Integer> depthList,
-            List<BookmarkId> bookmarksToMove) {
-        if (mNativeBookmarkBridge == 0) return;
-        ThreadUtils.assertOnUiThread();
-        assert mIsNativeBookmarkModelLoaded;
-        BookmarkBridgeJni.get()
-                .getAllFoldersWithDepths(mNativeBookmarkBridge, folderList, depthList);
-        if (bookmarksToMove == null || bookmarksToMove.size() == 0) return;
-
-        boolean shouldTrim = false;
-        int trimThreshold = -1;
-        for (int i = 0; i < folderList.size(); i++) {
-            int depth = depthList.get(i);
-            if (shouldTrim) {
-                if (depth <= trimThreshold) {
-                    shouldTrim = false;
-                    trimThreshold = -1;
-                } else {
-                    folderList.remove(/* index */ i);
-                    depthList.remove(/* index */ i);
-                    i--;
-                }
-            }
-            // Do not use else here because shouldTrim could be set true after if (shouldTrim)
-            // statement.
-            if (!shouldTrim) {
-                BookmarkId folder = folderList.get(i);
-                if (bookmarksToMove.contains(folder)) {
-                    shouldTrim = true;
-                    trimThreshold = depth;
-                    folderList.remove(/* index */ i);
-                    depthList.remove(/* index */ i);
-                    i--;
-                }
-            }
-        }
-    }
-
     /** Returns the BookmarkId for root folder node. */
     public @Nullable BookmarkId getRootFolderId() {
         ThreadUtils.assertOnUiThread();
@@ -1076,17 +1013,6 @@ class BookmarkBridge {
         bookmarkIdList.add(new BookmarkId(id, type));
     }
 
-    @CalledByNative
-    private static void addToBookmarkIdListWithDepth(
-            List<BookmarkId> folderList,
-            long id,
-            @BookmarkType int type,
-            List<Integer> depthList,
-            int depth) {
-        folderList.add(new BookmarkId(id, type));
-        depthList.add(depth);
-    }
-
     /** Returns the profile this bookmark model was created for. */
     Profile getProfile() {
         return mProfile;
@@ -1161,10 +1087,6 @@ class BookmarkBridge {
         BookmarkId getDefaultReadingListFolder(long nativeBookmarkBridge);
 
         BookmarkId getDefaultBookmarkFolder(long nativeBookmarkBridge);
-
-        // TODO(crbug.com/41487884): Remove this method.
-        void getAllFoldersWithDepths(
-                long nativeBookmarkBridge, List<BookmarkId> folderList, List<Integer> depthList);
 
         BookmarkId getRootFolderId(long nativeBookmarkBridge);
 

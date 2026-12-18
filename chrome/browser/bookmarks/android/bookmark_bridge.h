@@ -125,10 +125,6 @@ class BookmarkBridge : public ProfileObserver,
                                                              int64_t id,
                                                              int32_t type);
 
-  void GetAllFoldersWithDepths(JNIEnv* env,
-                               base::android::JavaRef<jobject> j_folders_obj,
-                               base::android::JavaRef<jobject> j_depths_obj);
-
   void GetTopLevelFolderIds(JNIEnv* env,
                             int32_t j_force_visible_mask,
                             base::android::JavaRef<jobject> j_result_obj);

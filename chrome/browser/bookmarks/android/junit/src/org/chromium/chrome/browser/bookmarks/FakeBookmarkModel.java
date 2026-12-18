@@ -535,12 +535,6 @@ public class FakeBookmarkModel extends BookmarkModel {
         }
 
         @Override
-        public void getAllFoldersWithDepths(
-                long nativeBookmarkBridge, List<BookmarkId> folderList, List<Integer> depthList) {
-            assert false : "Not implemented!";
-        }
-
-        @Override
         public BookmarkId getRootFolderId(long nativeBookmarkBridge) {
             return mRootFolderId;
         }

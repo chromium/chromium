@@ -23,10 +23,8 @@
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_set.h"
-#include "base/containers/stack.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/i18n/string_compare.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -96,38 +94,6 @@ namespace {
 // The key used to connect the instance of the bookmark bridge to the bookmark
 // model.
 const char kBookmarkBridgeUserDataKey[] = "bookmark_bridge";
-
-// Compares titles of different instance of BookmarkNode.
-class BookmarkTitleComparer {
- public:
-  explicit BookmarkTitleComparer(BookmarkBridge* bookmark_bridge,
-                                 const icu::Collator* collator)
-      : bookmark_bridge_(bookmark_bridge), collator_(collator) {}
-
-  bool operator()(const BookmarkNode* lhs, const BookmarkNode* rhs) {
-    if (collator_) {
-      return base::i18n::CompareString16WithCollator(
-                 *collator_, bookmark_bridge_->GetTitle(lhs),
-                 bookmark_bridge_->GetTitle(rhs)) == UCOL_LESS;
-    } else {
-      return lhs->GetTitle() < rhs->GetTitle();
-    }
-  }
-
- private:
-  raw_ptr<BookmarkBridge> bookmark_bridge_;  // weak
-  raw_ptr<const icu::Collator> collator_;
-};
-
-std::unique_ptr<icu::Collator> GetICUCollator() {
-  UErrorCode error = U_ZERO_ERROR;
-  std::unique_ptr<icu::Collator> collator_;
-  collator_.reset(icu::Collator::createInstance(error));
-  if (U_FAILURE(error))
-    collator_.reset(nullptr);
-
-  return collator_;
-}
 
 const bookmarks::BookmarkNode* GetNodeFromReadingListIfLoaded(
     const ReadingListManager* manager,
@@ -409,51 +375,6 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::GetBookmarkById(JNIEnv* env,
 bool BookmarkBridge::IsDoingExtensiveChanges(JNIEnv* env) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   return bookmark_model_->IsDoingExtensiveChanges();
-}
-
-void BookmarkBridge::GetAllFoldersWithDepths(JNIEnv* env,
-                                             JavaRef<jobject> j_folders_obj,
-                                             JavaRef<jobject> j_depths_obj) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  CHECK(IsLoaded(), base::NotFatalUntil::M161);
-
-  std::unique_ptr<icu::Collator> collator = GetICUCollator();
-
-  // Vector to temporarily contain all child bookmarks at same level for sorting
-  std::vector<const BookmarkNode*> bookmarks = {
-      bookmark_model_->mobile_node(),
-      bookmark_model_->bookmark_bar_node(),
-      bookmark_model_->other_node(),
-  };
-
-  // Push all sorted top folders in stack and give them depth of 0.
-  // Note the order to push folders to stack should be opposite to the order in
-  // output.
-  base::stack<std::pair<const BookmarkNode*, int>> stk;
-  for (const auto* bookmark : std::views::reverse(bookmarks)) {
-    stk.emplace(bookmark, 0);
-  }
-
-  while (!stk.empty()) {
-    const BookmarkNode* node = stk.top().first;
-    int depth = stk.top().second;
-    stk.pop();
-    Java_BookmarkBridge_addToBookmarkIdListWithDepth(
-        env, j_folders_obj, node->id(), GetBookmarkType(node), j_depths_obj,
-        depth);
-    bookmarks.clear();
-    for (const BookmarkNode* child : node->children()) {
-      if (child->is_folder() &&
-          !managed_bookmark_service_->IsNodeManaged(child)) {
-        bookmarks.push_back(child);
-      }
-    }
-    std::stable_sort(bookmarks.begin(), bookmarks.end(),
-                     BookmarkTitleComparer(this, collator.get()));
-    for (const auto* bookmark : std::views::reverse(bookmarks)) {
-      stk.emplace(bookmark, depth + 1);
-    }
-  }
 }
 
 void BookmarkBridge::GetTopLevelFolderIds(JNIEnv* env,
