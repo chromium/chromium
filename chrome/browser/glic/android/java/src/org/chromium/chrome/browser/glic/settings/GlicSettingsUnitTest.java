@@ -417,6 +417,8 @@ public class GlicSettingsUnitTest {
     @Test
     public void testCameraPermissionToggle() {
         doTestToggle(GlicPrefNames.GLIC_CAMERA_ENABLED, GlicSettings.PERMISSION_CAMERA);
+        assertEquals(1, mUserActionTester.getActionCount("Glic.Settings.Camera.Enabled"));
+        assertEquals(1, mUserActionTester.getActionCount("Glic.Settings.Camera.Disabled"));
     }
 
     @Test

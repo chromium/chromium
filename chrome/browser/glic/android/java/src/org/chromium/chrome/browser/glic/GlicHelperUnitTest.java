@@ -388,7 +388,7 @@ public class GlicHelperUnitTest {
         ArgumentCaptor<Snackbar> captor = ArgumentCaptor.forClass(Snackbar.class);
         verify(mSnackbarManagerMock).showSnackbar(captor.capture());
         Snackbar snackbar = captor.getValue();
-        assertEquals(Snackbar.UMA_GLIC, snackbar.getIdentifierForTesting());
+        assertEquals(Snackbar.UMA_GLIC_CAMERA_DISABLED, snackbar.getIdentifierForTesting());
         assertEquals(
                 activity.getString(R.string.glic_camera_disabled_snackbar),
                 snackbar.getTextForTesting());
@@ -400,6 +400,10 @@ public class GlicHelperUnitTest {
         assertNotNull(controller);
         controller.onAction(null);
 
+        assertEquals(
+                1,
+                mUserActionTester.getActionCount(
+                        "Glic.Interaction.CameraDisabledSnackbar.SettingsClicked"));
         ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
         verify(mContextMock).startActivity(intentCaptor.capture(), isNull());
         Intent intent = intentCaptor.getValue();
@@ -428,6 +432,10 @@ public class GlicHelperUnitTest {
                 snackbar.getTextForTesting());
         snackbar.getController().onAction(null);
 
+        assertEquals(
+                1,
+                mUserActionTester.getActionCount(
+                        "Glic.Interaction.CameraDisabledSnackbar.SettingsClicked"));
         ArgumentCaptor<Bundle> argsCaptor = ArgumentCaptor.forClass(Bundle.class);
         verify(settingsNavigation)
                 .startSettings(eq(activity), eq(GlicSettings.class), argsCaptor.capture());

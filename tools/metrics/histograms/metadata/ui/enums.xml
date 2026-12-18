@@ -647,6 +647,7 @@ chromium-metrics-reviews@google.com.
       label="(Obsolete) UMA_IN_APP_UPDATE_DISCOVERY. Removed in 2026/11."/>
   <int value="100" label="UMA_IN_APP_UPDATE_RESTART"/>
   <int value="101" label="UMA_HISTORY_GEMINI_CHAT_ERROR"/>
+  <int value="102" label="UMA_GLIC_CAMERA_DISABLED"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/messages/android/java/src/org/chromium/chrome/browser/ui/messages/snackbar/Snackbar.java:SnackbarIdentifier) -->

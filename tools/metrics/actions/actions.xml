@@ -14469,6 +14469,17 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Glic.Interaction.CameraDisabledSnackbar.SettingsClicked">
+  <owner>lindaywang@google.com</owner>
+  <description>
+    User tapped 'Manage' on the snackbar shown when they tried to use the camera
+    in Glic on Android after declining Chrome's camera dialog (opens Gemini
+    settings at the camera toggle), or while Chrome doesn't have the Android
+    camera permission and Android won't ask for it anymore (opens Chrome's
+    Android app settings).
+  </description>
+</action>
+
 <action name="Glic.Interaction.MicDisabledSnackbar.SettingsClicked">
   <owner>haileywang@google.com</owner>
   <description>
@@ -14644,6 +14655,20 @@ should be able to be added at any place in this file.
   <owner>ckitagawa@chromium.org</owner>
   <description>
     Logged if the user enables the Gemini button in bottom toolbar settings.
+  </description>
+</action>
+
+<action name="Glic.Settings.Camera.Disabled">
+  <owner>lindaywang@google.com</owner>
+  <description>
+    Logged if the user turns off camera access in Glic settings on Android.
+  </description>
+</action>
+
+<action name="Glic.Settings.Camera.Enabled">
+  <owner>lindaywang@google.com</owner>
+  <description>
+    Logged if the user turns on camera access in Glic settings on Android.
   </description>
 </action>
 

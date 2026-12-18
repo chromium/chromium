@@ -142,6 +142,8 @@ public class GlicHelper {
                 new SnackbarController() {
                     @Override
                     public void onAction(@Nullable Object actionData) {
+                        RecordUserAction.record(
+                                "Glic.Interaction.CameraDisabledSnackbar.SettingsClicked");
                         if (openGlicSettings) {
                             GlicNavigationUtils.showGlicSettings(
                                     activity,
@@ -161,7 +163,7 @@ public class GlicHelper {
                                 activity.getString(R.string.glic_camera_disabled_snackbar),
                                 controller,
                                 Snackbar.TYPE_ACTION,
-                                Snackbar.UMA_GLIC)
+                                Snackbar.UMA_GLIC_CAMERA_DISABLED)
                         .setAction(
                                 activity.getString(R.string.glic_camera_disabled_snackbar_action),
                                 null));
