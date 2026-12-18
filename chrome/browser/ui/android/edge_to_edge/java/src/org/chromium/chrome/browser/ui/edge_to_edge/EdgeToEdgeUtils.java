@@ -284,25 +284,9 @@ public class EdgeToEdgeUtils {
         return ChromeFeatureList.sEdgeToEdgeTablet.isEnabled();
     }
 
-    /**
-     * Returns whether the tablet's smallest screen width meets the minimum width threshold ({@code
-     * MinWidthThreshold}) for bottom edge-to-edge.
-     *
-     * <ul>
-     *   <li>width < MinWidthThreshold: bottom e2e disabled.
-     *   <li>MinWidthThreshold <= width < SMALL_TABLET_MIN_WIDTH_DP: bottom e2e enabled and the
-     *       bottom chin is visible by default when {@code ShowBottomChinOnSmallTablets} is enabled.
-     *       Same as behavior on phone.
-     *   <li>SMALL_TABLET_MIN_WIDTH_DP <= width: fully e2e and the bottom chin is invisible by
-     *       default.
-     * </ul>
-     */
+    /** Returns whether bottom edge-to-edge is supported on tablet. */
     public static boolean isBottomEdgeToEdgeSupportedOnTablet(Context context) {
-        int widthThreshold = ChromeFeatureList.sEdgeToEdgeTabletMinWidthThreshold.getValue();
-        if (widthThreshold == -1) {
-            return true;
-        }
-        return DisplayUtil.getCurrentSmallestScreenWidth(context) >= widthThreshold;
+        return true;
     }
 
     /**

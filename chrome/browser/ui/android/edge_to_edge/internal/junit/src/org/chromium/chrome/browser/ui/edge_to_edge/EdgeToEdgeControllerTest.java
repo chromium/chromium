@@ -727,7 +727,7 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @Config(qualifiers = "xlarge")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void enabledOnTabletWhenFeatureEnabled() {
         // Even these always-draw flags do not override the device abilities.
         EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(true);
@@ -773,7 +773,7 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @Config(qualifiers = "sw600dp")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void supportFormFactor() {
         assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
         assertTrue(
@@ -788,16 +788,6 @@ public class EdgeToEdgeControllerTest {
         assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
         assertFalse(
                 "e2e bottom chin should be disabled on tablet when feature is disabled",
-                EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(mActivity));
-    }
-
-    @Test
-    @Config(qualifiers = "sw600dp")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/10000")
-    public void supportFormFactor_minWidth() {
-        assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
-        assertFalse(
-                "e2e bottom chin should be disabled on tablet when width is less than min width",
                 EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(mActivity));
     }
 

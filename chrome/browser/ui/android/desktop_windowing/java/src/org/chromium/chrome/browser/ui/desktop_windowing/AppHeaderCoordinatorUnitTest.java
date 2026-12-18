@@ -575,7 +575,7 @@ public class AppHeaderCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void overlappingKeyboard_SwitchToAndFromDesktopWindowingMode_E2ETabletEnabled() {
         verifyDesktopWindowingDisabled(
                 /* error= */ "DesktopWindowing should exit when no insets is supplied.");
@@ -644,7 +644,7 @@ public class AppHeaderCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void overlappingKeyboard_MoveDesktopWindow_E2ETabletEnabled() {
         // Simulate switching to desktop windowing mode.
         setupWithLeftAndRightBoundingRect();
@@ -713,7 +713,7 @@ public class AppHeaderCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void overlappingNavBar_SwitchToAndFromDesktopWindowingMode_E2ETabletEnabled() {
         verifyDesktopWindowingDisabled(
                 /* error= */ "Desktop windowing mode should be disabled initially.");
@@ -778,7 +778,7 @@ public class AppHeaderCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void overlappingNavBar_MoveDesktopWindow_E2ETabletEnabled() {
         // Simulate switching to desktop windowing mode.
         setupWithLeftAndRightBoundingRect();
@@ -819,7 +819,7 @@ public class AppHeaderCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET + ":e2e_tablet_width_threshold/-1")
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void overlappingKeyboardAndNavBar_E2ETabletEnabled() {
         // Simulate switching to desktop windowing mode.
         setupWithLeftAndRightBoundingRect();

@@ -2215,9 +2215,6 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, "use_gesture_insets", false);
 
-    public static final IntCachedFeatureParam sEdgeToEdgeTabletMinWidthThreshold =
-            newIntCachedFeatureParam(EDGE_TO_EDGE_TABLET, "e2e_tablet_width_threshold", -1);
-
     public static final BooleanCachedFeatureParam sEnableAndroidSidePanelDisableAnimations =
             newBooleanCachedFeatureParam(ENABLE_ANDROID_SIDE_PANEL, "disable_animations", false);
 
@@ -2373,7 +2370,6 @@ public abstract class ChromeFeatureList {
                     sClankOmniboxMinimizationSuppressPullToRefreshReveal,
                     sDisablePartnerHomepageAndroidApplyToAllCountries,
                     sDisablePartnerHomepageAndroidForZeroTabs,
-                    sEdgeToEdgeTabletMinWidthThreshold,
                     sEdgeToEdgeTopInsetEnableTopEdgeToEdge,
                     sEdgeToEdgeUseBackupNavbarInsetsOemList,
                     sEdgeToEdgeUseBackupNavbarInsetsOemMinVersions,
