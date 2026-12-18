@@ -5,11 +5,13 @@
 #include <stdlib.h>
 
 #include <string_view>
+#include <utility>
 
 #include "base/base_paths.h"
 #include "base/base_switches.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/debug/debugger.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -169,6 +171,24 @@ void SkipFallbackNetworkFetcher() {
 #endif  // BUILDFLAG(IS_MAC)
 }
 
+// Initializes file logging after `base::TestSuite::Initialize()` so that
+// `base::TestSuite::Initialize()` does not overwrite the `LOG_TO_FILE` target.
+class UpdaterTestSuite : public base::TestSuite {
+ public:
+  UpdaterTestSuite(int argc, char** argv, base::FilePath log_base_path)
+      : base::TestSuite(argc, argv), log_base_path_(std::move(log_base_path)) {}
+
+ protected:
+  void Initialize() override {
+    base::TestSuite::Initialize();
+    updater::test::InitLoggingForUnitTest(log_base_path_);
+    updater::test::InstallCustomLogPrinter();
+  }
+
+ private:
+  const base::FilePath log_base_path_;
+};
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -249,15 +269,32 @@ int main(int argc, char** argv) {
   }
 
   // Use the {ISOLATED_OUTDIR} as a log destination for the test suite.
-  base::TestSuite test_suite(argc, argv);
-  updater::test::InitLoggingForUnitTest(base::FilePath([] {
+  const base::FilePath log_base_path([] {
     switch (updater::GetUpdaterScopeForTesting()) {
       case updater::UpdaterScope::kSystem:
         return FILE_PATH_LITERAL("updater_test_system.log");
       case updater::UpdaterScope::kUser:
         return FILE_PATH_LITERAL("updater_test.log");
     }
-  }()));
+  }());
+  UpdaterTestSuite test_suite(argc, argv, log_base_path);
+  // In multi-process mode, the parent launcher does not run
+  // `UpdaterTestSuite::Initialize()`, so initialize file logging here so
+  // `timeout_callback` below writes to the log file and stderr. Skip modes
+  // where `LaunchUnitTestsWithOptions()` runs `UpdaterTestSuite::Run()`
+  // in-process.
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  const bool in_process_mode =
+      command_line->HasSwitch(switches::kSingleProcessTests) ||
+      command_line->HasSwitch(switches::kTestChildProcess) ||
+      command_line->HasSwitch("gtest_list_tests") ||
+      command_line->HasSwitch("gtest_help") ||
+      (base::debug::BeingDebugged() &&
+       !command_line->HasSwitch(switches::kTestLauncherDebugLauncher));
+  if (!in_process_mode) {
+    updater::test::InitLoggingForUnitTest(log_base_path);
+  }
   chrome::RegisterPathProvider();
   return base::LaunchUnitTestsWithOptions(
       argc, argv, 1, 10, true, base::BindRepeating([] {

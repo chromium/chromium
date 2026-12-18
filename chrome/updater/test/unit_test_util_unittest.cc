@@ -4,12 +4,15 @@
 
 #include "chrome/updater/test/unit_test_util.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/base_paths.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -17,16 +20,29 @@
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/test_timeouts.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/updater/test/integration_tests_impl.h"
 #include "chrome/updater/test/test_scope.h"
+#include "chrome/updater/updater_scope.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/re2/src/re2/re2.h"
 
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_POSIX)
+#include <signal.h>
+#include <unistd.h>
+
+#include "base/files/scoped_file.h"
+#include "base/posix/eintr_wrapper.h"
+#include "base/test/multiprocess_test.h"
+#include "testing/multiprocess_func_list.h"
+#elif BUILDFLAG(IS_WIN)
 #include <windows.h>
 
 #include "base/strings/string_number_conversions_win.h"
@@ -180,6 +196,158 @@ TEST(UnitTestUtil, FindProcesses) {
   EXPECT_TRUE(test::WaitFor([&] { return !process.IsRunning(); }));
   EXPECT_TRUE(test::FindProcesses(kTestProcessExecutableName).empty());
 }
+
+TEST(UnitTestUtil, TerminateTimedOutProcess) {
+  base::Process process =
+      LongRunningProcess(GetUpdaterScopeForTesting(), test::GetTestName(),
+                         /*command_line=*/nullptr);
+  ASSERT_TRUE(process.IsValid());
+
+  EXPECT_TRUE(TerminateTimedOutProcess(UpdaterScope::kUser, process));
+  int exit_code = 0;
+  EXPECT_TRUE(process.WaitForExitWithTimeout(base::TimeDelta(), &exit_code));
+  EXPECT_EQ(exit_code, -1);
+}
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_POSIX)
+namespace {
+
+// Dedicated inherited pipe FDs avoid interference from test startup stdout/
+// stderr logging.
+constexpr int kBlockReadFd = STDERR_FILENO + 1;
+constexpr int kReadyWriteFd = STDERR_FILENO + 2;
+
+int WaitOnPipeAfterSignalingReady() {
+  constexpr char kReady = 'r';
+  if (HANDLE_EINTR(write(kReadyWriteFd, &kReady, 1)) != 1) {
+    return 1;
+  }
+  char buf = 0;
+  while (HANDLE_EINTR(read(kBlockReadFd, &buf, 1)) > 0) {
+  }
+  return 0;
+}
+
+void RunTerminateTimedOutChildTest(const char* child_main_name,
+                                   base::TimeDelta sigterm_wait_timeout) {
+  base::ScopedFD block_read;
+  base::ScopedFD block_write;
+  base::ScopedFD ready_read;
+  base::ScopedFD ready_write;
+  ASSERT_TRUE(base::CreatePipe(&block_read, &block_write));
+  ASSERT_TRUE(base::CreatePipe(&ready_read, &ready_write));
+
+  base::LaunchOptions options = base::LaunchOptionsForTest();
+  options.fds_to_remap.emplace_back(block_read.get(), kBlockReadFd);
+  options.fds_to_remap.emplace_back(ready_write.get(), kReadyWriteFd);
+  base::Process child = base::SpawnMultiProcessTestChild(
+      child_main_name, base::GetMultiProcessTestChildBaseCommandLine(),
+      options);
+  ASSERT_TRUE(child.IsValid());
+  block_read.reset();
+  ready_write.reset();
+
+  char ready = 0;
+  ASSERT_EQ(HANDLE_EINTR(read(ready_read.get(), &ready, 1)), 1);
+  ASSERT_EQ(ready, 'r');
+
+  ASSERT_TRUE(TerminateTimedOutProcess(UpdaterScope::kUser, child,
+                                       sigterm_wait_timeout));
+  // EOF on the child's write pipe confirms the child process has exited.
+  char eof_check = 0;
+  EXPECT_EQ(HANDLE_EINTR(read(ready_read.get(), &eof_check, 1)), 0);
+}
+
+}  // namespace
+
+MULTIPROCESS_TEST_MAIN(TerminateTimedOutChild) {
+  return WaitOnPipeAfterSignalingReady();
+}
+
+MULTIPROCESS_TEST_MAIN(TerminateTimedOutChildIgnoreSigTerm) {
+  signal(SIGTERM, SIG_IGN);
+  return WaitOnPipeAfterSignalingReady();
+}
+
+TEST(UnitTestUtil, TerminateTimedOutProcessSigTerm) {
+  RunTerminateTimedOutChildTest("TerminateTimedOutChild", base::Seconds(2));
+}
+
+TEST(UnitTestUtil, TerminateTimedOutProcessSigKillEscalation) {
+  RunTerminateTimedOutChildTest("TerminateTimedOutChildIgnoreSigTerm",
+                                base::Milliseconds(100));
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
+TEST(UnitTestUtil, TerminateTimedOutProcessInvalid) {
+  EXPECT_FALSE(TerminateTimedOutProcess(UpdaterScope::kUser, base::Process()));
+}
+
+TEST(UnitTestUtil, GetLogDestinationDirSwitch) {
+  base::test::ScopedCommandLine scoped_command_line;
+  const base::FilePath expected(FILE_PATH_LITERAL("/tmp/updater_test_logs"));
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchPath(
+      kLogDestinationDirSwitch, expected);
+  EXPECT_EQ(GetLogDestinationDir(), expected);
+}
+
+TEST(UnitTestUtil, GetFileLengthAndReadLogDelta) {
+  EXPECT_EQ(GetFileLength(base::FilePath()), 0);
+  EXPECT_EQ(ReadLogDelta(base::FilePath(), 0), "");
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath missing =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("missing.log"));
+  EXPECT_EQ(GetFileLength(missing), 0);
+  EXPECT_EQ(ReadLogDelta(missing, 0), "");
+
+  // Keep an append handle open (matching `base::logging`) to verify live file
+  // length and reads while the writer handle remains open.
+  const base::FilePath log_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("updater_test_system.log"));
+  base::File writer(log_path, base::File::FLAG_CREATE_ALWAYS |
+                                  base::File::FLAG_APPEND |
+                                  base::File::FLAG_WIN_SHARE_DELETE);
+  ASSERT_TRUE(writer.IsValid());
+
+  const std::string line1 = "first line\n";
+  ASSERT_TRUE(writer.WriteAtCurrentPosAndCheck(base::as_byte_span(line1)));
+  const int64_t offset_after_line1 = GetFileLength(log_path);
+  EXPECT_EQ(offset_after_line1, static_cast<int64_t>(line1.size()));
+  EXPECT_EQ(ReadLogDelta(log_path, offset_after_line1), "");
+
+  const std::string appended = "line2\nline3\n";
+  ASSERT_TRUE(writer.WriteAtCurrentPosAndCheck(base::as_byte_span(appended)));
+  EXPECT_EQ(GetFileLength(log_path),
+            static_cast<int64_t>(line1.size() + appended.size()));
+  EXPECT_EQ(ReadLogDelta(log_path, offset_after_line1), appended);
+  EXPECT_EQ(ReadLogDelta(log_path, offset_after_line1, /*max_bytes=*/0), "");
+
+  // Truncation across multiple lines aligns to the next newline boundary.
+  EXPECT_EQ(ReadLogDelta(log_path, 0, /*max_bytes=*/14),
+            "... (truncated) ...\nline2\nline3\n");
+
+  // Single line exceeding `max_bytes` with multi-byte UTF-8 characters (`€` is
+  // 3 bytes: 0xE2 0x82 0xAC) and a trailing newline: slicing mid-codepoint
+  // advances past leading continuation bytes and preserves valid UTF-8.
+  const base::FilePath utf8_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("utf8.log"));
+  const std::string utf8_line = "prefix \xE2\x82\xAC\xE2\x82\xAC\xE2\x82\xAC\n";
+  ASSERT_TRUE(base::WriteFile(utf8_path, utf8_line));
+  // Tail of 9 bytes starts at the second byte (0x82) of the first `€`, followed
+  // by 0xAC, two full `€` codepoints (6 bytes), and `\n`.
+  const std::string utf8_tail = ReadLogDelta(utf8_path, 0, /*max_bytes=*/9);
+  EXPECT_TRUE(base::IsStringUTF8(utf8_tail));
+  EXPECT_EQ(utf8_tail, "... (truncated) ...\n\xE2\x82\xAC\xE2\x82\xAC\n");
+
+  // Single line exceeding `max_bytes` without any newline at all.
+  const base::FilePath no_newline_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("no_newline.log"));
+  ASSERT_TRUE(base::WriteFile(no_newline_path, "abcdefghij"));
+  EXPECT_EQ(ReadLogDelta(no_newline_path, /*start_offset=*/-5, /*max_bytes=*/4),
+            "... (truncated) ...\nghij");
+}
 
 }  // namespace updater::test

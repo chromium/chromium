@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#include <algorithm>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -17,6 +19,9 @@
 
 #include "base/base_paths.h"
 #include "base/check.h"
+#include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -256,8 +261,76 @@ bool DeleteFileAndEmptyParentDirectories(
 }
 
 base::FilePath GetLogDestinationDir() {
+  if (base::CommandLine::InitializedForCurrentProcess()) {
+    const base::FilePath switch_dir =
+        base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
+            kLogDestinationDirSwitch);
+    if (!switch_dir.empty()) {
+      return switch_dir;
+    }
+  }
   const char* var = getenv("ISOLATED_OUTDIR");
   return var ? base::FilePath::FromUTF8Unsafe(var) : base::FilePath();
+}
+
+int64_t GetFileLength(const base::FilePath& file_path) {
+  if (file_path.empty()) {
+    return 0;
+  }
+  base::File file(file_path, base::File::FLAG_OPEN | base::File::FLAG_READ |
+                                 base::File::FLAG_WIN_SHARE_DELETE);
+  if (!file.IsValid()) {
+    return 0;
+  }
+  return std::max<int64_t>(0, file.GetLength());
+}
+
+std::string ReadLogDelta(const base::FilePath& log_path,
+                         int64_t start_offset,
+                         int64_t max_bytes) {
+  if (log_path.empty() || max_bytes <= 0) {
+    return {};
+  }
+  base::File log_file(log_path, base::File::FLAG_OPEN | base::File::FLAG_READ |
+                                    base::File::FLAG_WIN_SHARE_DELETE);
+  if (!log_file.IsValid()) {
+    return {};
+  }
+  const int64_t clamped_max_bytes =
+      std::min<int64_t>(max_bytes, std::numeric_limits<int>::max());
+  const int64_t clamped_start = std::max<int64_t>(0, start_offset);
+  const int64_t end_size = std::max<int64_t>(0, log_file.GetLength());
+  if (end_size <= clamped_start) {
+    return {};
+  }
+  const int64_t read_offset = end_size - clamped_start > clamped_max_bytes
+                                  ? end_size - clamped_max_bytes
+                                  : clamped_start;
+  const size_t read_len = static_cast<size_t>(end_size - read_offset);
+  std::string buffer(read_len, '\0');
+  std::optional<size_t> bytes_read =
+      log_file.Read(read_offset, base::as_writable_byte_span(buffer));
+  if (!bytes_read || *bytes_read == 0) {
+    return {};
+  }
+  buffer.resize(*bytes_read);
+  if (read_offset > clamped_start) {
+    if (const size_t newline_pos = buffer.find('\n');
+        newline_pos != std::string::npos && newline_pos + 1 < buffer.size()) {
+      buffer.erase(0, newline_pos + 1);
+    } else {
+      // Single line exceeded `max_bytes`; advance past any leading UTF-8
+      // continuation bytes (`10xxxxxx`) to keep valid UTF-8.
+      size_t pos = 0;
+      while (pos < buffer.size() &&
+             (static_cast<unsigned char>(buffer[pos]) & 0xC0) == 0x80) {
+        ++pos;
+      }
+      buffer.erase(0, pos);
+    }
+    buffer.insert(0, "... (truncated) ...\n");
+  }
+  return buffer;
 }
 
 void InitLoggingForUnitTest(const base::FilePath& log_base_path) {
@@ -281,10 +354,15 @@ void InitLoggingForUnitTest(const base::FilePath& log_base_path) {
                        /*enable_thread_id=*/true,
                        /*enable_timestamp=*/true,
                        /*enable_tickcount=*/false);
+}
+
+void InstallCustomLogPrinter() {
   testing::TestEventListeners& listeners =
       testing::UnitTest::GetInstance()->listeners();
-  listeners.Append(new CustomLogPrinter(
-      listeners.Release(listeners.default_result_printer())));
+  if (testing::TestEventListener* default_printer =
+          listeners.Release(listeners.default_result_printer())) {
+    listeners.Append(new CustomLogPrinter(default_printer));
+  }
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -420,10 +498,12 @@ std::string PrintProcesses(const base::FilePath::StringType& executable_name,
 }
 
 bool WaitFor(base::FunctionRef<bool()> predicate,
-             base::FunctionRef<void()> still_waiting) {
+             base::FunctionRef<void()> still_waiting,
+             std::optional<base::TimeDelta> timeout) {
   static constexpr base::TimeDelta kOutputInterval = base::Seconds(10);
   auto notify_next = base::TimeTicks::Now() + kOutputInterval;
-  const auto deadline = base::TimeTicks::Now() + TestTimeouts::action_timeout();
+  const auto deadline =
+      base::TimeTicks::Now() + timeout.value_or(TestTimeouts::action_timeout());
   while (base::TimeTicks::Now() < deadline) {
     if (predicate()) {
       return true;

@@ -650,17 +650,31 @@ class TersePrinter : public EmptyTestEventListener {
   void OnTestEnd(const TestInfo& /*test_info*/) override {}
 };
 
+// Initializes file logging after `base::TestSuite::Initialize()` (which resets
+// Chromium logging to stderr-only) and installs `TersePrinter` instead of
+// gtest's default result printer.
+class HelperTestSuite : public base::TestSuite {
+ public:
+  HelperTestSuite(int argc, char** argv) : base::TestSuite(argc, argv) {}
+
+ protected:
+  void Initialize() override {
+    base::TestSuite::Initialize();
+    // The integration test helper always logs into the same file as
+    // `updater_tests_system` because the programs are used together.
+    updater::test::InitLoggingForUnitTest(
+        base::FilePath(FILE_PATH_LITERAL("updater_test_system.log")));
+    TestEventListeners& listeners = UnitTest::GetInstance()->listeners();
+    delete listeners.Release(listeners.default_result_printer());
+    listeners.Append(new TersePrinter);
+  }
+};
+
 int IntegrationTestsHelperMain(int argc, char** argv) {
   base::PlatformThread::SetName("IntegrationTestsHelperMain");
   base::CommandLine::Init(argc, argv);
 
-  // Use the ${ISOLATED_OUTDIR} as a log destination. `test_suite` must be
-  // defined before setting log items. The integration test helper always
-  // logs into the same file as the `updater_tests_system` because the programs
-  // are used together.
-  base::TestSuite test_suite(argc, argv);
-  updater::test::InitLoggingForUnitTest(
-      base::FilePath(FILE_PATH_LITERAL("updater_test_system.log")));
+  HelperTestSuite test_suite(argc, argv);
 #if BUILDFLAG(IS_WIN)
   auto scoped_com_initializer =
       std::make_unique<base::win::ScopedCOMInitializer>(
@@ -670,9 +684,6 @@ int IntegrationTestsHelperMain(int argc, char** argv) {
       << "Failed to disable COM exception handling.";
 #endif
   chrome::RegisterPathProvider();
-  TestEventListeners& listeners = UnitTest::GetInstance()->listeners();
-  delete listeners.Release(listeners.default_result_printer());
-  listeners.Append(new TersePrinter);
   return base::LaunchUnitTestsSerially(
       argc, argv,
       base::BindOnce(&base::TestSuite::Run, base::Unretained(&test_suite)));

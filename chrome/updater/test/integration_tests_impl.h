@@ -16,6 +16,7 @@
 #include "base/functional/function_ref.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
+#include "base/time/time.h"
 #include "base/version.h"
 #include "build/build_config.h"
 #include "chrome/updater/external_constants.h"
@@ -45,8 +46,6 @@ namespace base {
 class CommandLine;
 class DictValue;
 class ListValue;
-class Time;
-class TimeDelta;
 }  // namespace base
 
 namespace updater {
@@ -325,18 +324,28 @@ void DeleteUpdaterDirectory(UpdaterScope scope);
 // configuration, app registration, etc.
 void DeleteActiveUpdaterExecutable(UpdaterScope scope);
 
+// Terminates a timed-out child process with bounded waits so a hung helper
+// does not stall past the outer test-launcher timeout before assertions and
+// `TearDown()` run. Returns true if the process exited (and was reaped).
+bool TerminateTimedOutProcess(
+    UpdaterScope scope,
+    const base::Process& process,
+    base::TimeDelta sigterm_wait_timeout = base::Seconds(2));
+
 // Runs `command_line`, adding `--system` (and `sudo` on macOS and Linux) for
 // system scope, and fails the test if it cannot be launched. Returns without
 // waiting if `exit_code` is null. Otherwise waits up to
 // 2 * `TestTimeouts::action_max_timeout()` and stores the exit code in
-// `*exit_code`; on timeout, fails the test and leaves `*exit_code` unchanged.
+// `*exit_code`; on timeout, terminates the process, fails the test, and leaves
+// `*exit_code` unchanged.
 void Run(
     UpdaterScope scope,
     base::CommandLine command_line,
     int* exit_code = nullptr,
     base::FunctionRef<base::Process(const base::CommandLine&)> launch_process =
         [](const base::CommandLine& command_line) {
-          return base::LaunchProcess(command_line, {});
+          return base::LaunchProcess(command_line,
+                                     base::LaunchOptionsForTest());
         });
 
 // Similar to `Run`, but runs the command de-elevated on Windows.

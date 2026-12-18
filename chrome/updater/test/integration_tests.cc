@@ -483,11 +483,25 @@ class IntegrationTest : public ::testing::Test {
     PrintLog();
     CopyLog();
 
-    // Updater process must not be running for `Clean()` to succeed.
-    ASSERT_TRUE(WaitForUpdaterExit());
+    // Updater process must not be running for `Clean()` to succeed. If a
+    // process is still hung after `WaitForUpdaterExit()`, record a non-fatal
+    // failure and proceed directly to `Clean()` (which runs elevated on system
+    // scope and calls `CleanProcesses()`) so subsequent tests in the batch do
+    // not fail `ExpectClean()`. Skip a redundant wait if `WaitForUpdaterExit()`
+    // already timed out earlier in this test.
+    if (!updater_exit_timed_out_ && !WaitForUpdaterExit()) {
+      ADD_FAILURE() << "Timed out waiting for updater processes to exit in "
+                       "TearDown; proceeding to Clean().";
+    }
     Clean();
 
     VLOG(2) << __func__ << "completed.";
+  }
+
+  [[nodiscard]] bool WaitForUpdaterExit() {
+    const bool exited = updater::test::WaitForUpdaterExit();
+    updater_exit_timed_out_ = !exited;
+    return exited;
   }
 
   void ExpectNoCrashes() { test_commands_->ExpectNoCrashes(); }
@@ -1113,6 +1127,7 @@ class IntegrationTest : public ::testing::Test {
  private:
   base::test::TaskEnvironment environment_;
   ScopedIPCSupportWrapper ipc_support_;
+  bool updater_exit_timed_out_ = false;
 };
 
 #if defined(ADDRESS_SANITIZER)
@@ -1654,7 +1669,8 @@ TEST_F(IntegrationTestLinuxUser, WaitForUpdaterExitBlocksUntilUnlinkedExit) {
 
   base::test::TestFuture<bool> wait_result;
   base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock()}, base::BindOnce(&WaitForUpdaterExit),
+      FROM_HERE, {base::MayBlock()},
+      base::BindOnce(&updater::test::WaitForUpdaterExit),
       wait_result.GetCallback());
 
   base::RunLoop run_loop;
@@ -2522,12 +2538,12 @@ class IntegrationMetainstallerTest
   }
 
   void TearDown() override {
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ExpectInstallEvent(*test_server_, kUpdaterAppId);
     ASSERT_NO_FATAL_FAILURE(Install());
     ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-
-    IntegrationTest::TearDown();
   }
 
   std::string appname() const { return GetParam(); }
@@ -2572,12 +2588,12 @@ class IntegrationMetainstallerLangTest
   }
 
   void TearDown() override {
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ExpectInstallEvent(*test_server_, kUpdaterAppId);
     ASSERT_NO_FATAL_FAILURE(Install());
     ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-
-    IntegrationTest::TearDown();
   }
 
   std::string lang() const { return GetParam(); }
@@ -4458,10 +4474,11 @@ class IntegrationTestUserInSystem : public IntegrationTest {
   void InstallUserUpdater() { user_test_commands_->Install(base::ListValue()); }
 
   void UninstallUserUpdater() {
-    ASSERT_TRUE(WaitForUpdaterExit());
+    const bool exited = WaitForUpdaterExit();
     ExpectNoCrashes();
     PrintUserLog();
     CopyUserLog();
+    ASSERT_TRUE(exited);
     user_test_commands_->Uninstall();
     ASSERT_TRUE(WaitForUpdaterExit());
   }
@@ -5256,11 +5273,14 @@ class IntegrationTestKSAdminFourApps
       // Did not set up; no setup actions to reverse.
       return;
     }
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] {
+      IntegrationTestKSAdminUserInSystem::TearDown();
+    };
     ExpectUserUninstallPing(*test_server_);
     ASSERT_NO_FATAL_FAILURE(UninstallUserUpdater());
     ExpectUninstallPing(*test_server_);
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-    IntegrationTestKSAdminUserInSystem::TearDown();
   }
 
   static constexpr char kSystemAppID[] = "system-app";
@@ -5745,13 +5765,13 @@ class IntegrationLegacyAppCommandWebTest
     if (IsSkipped()) {
       return;
     }
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
 
     // Cleanup by overinstalling the current version and uninstalling.
     ASSERT_NO_FATAL_FAILURE(Install());
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-
-    IntegrationTest::TearDown();
   }
 
   std::unique_ptr<ScopedServer> test_server_;
@@ -6405,13 +6425,13 @@ class IntegrationLegacyUpdate3WebNewInstallTest
     if (IsSkipped()) {
       return;
     }
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
 
     // Cleanup by overinstalling the current version and uninstalling.
     ASSERT_NO_FATAL_FAILURE(Install());
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-
-    IntegrationTest::TearDown();
   }
 
   std::unique_ptr<ScopedServer> test_server_;
@@ -6499,13 +6519,13 @@ class IntegrationLegacyUpdate3WebTest
     if (IsSkipped()) {
       return;
     }
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
 
     // Cleanup by overinstalling the current version and uninstalling.
     ASSERT_NO_FATAL_FAILURE(Install());
     ASSERT_NO_FATAL_FAILURE(Uninstall());
-
-    IntegrationTest::TearDown();
   }
 
   TestUpdaterVersion GetSetup() { return std::get<0>(GetParam()); }
@@ -6614,9 +6634,10 @@ class IntegrationTestMsi : public IntegrationTest {
     if (IsSkipped()) {
       return;
     }
+    // Run the base `TearDown()` (and `Clean()`) even after a fatal failure.
+    absl::Cleanup base_teardown = [this] { IntegrationTest::TearDown(); };
     ASSERT_NO_FATAL_FAILURE(RemoveMsiProductData(kMsiProductIdInitialVersion));
     ASSERT_NO_FATAL_FAILURE(RemoveMsiProductData(kMsiProductIdUpdatedVersion));
-    IntegrationTest::TearDown();
   }
 
   void GetMsiPathForVersion(const base::Version& version,

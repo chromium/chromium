@@ -151,6 +151,33 @@ std::set<base::FilePath> GetTempDirs() {
   return dirs;
 }
 
+bool WaitForUpdaterExitWithTimeout(base::TimeDelta timeout) {
+  const UpdaterProcessFilter filter;
+  return WaitFor(
+      [&] {
+        return base::ProcessIterator(&filter).NextProcessEntry() == nullptr;
+      },
+      [&] {
+        VLOG(0) << "Still waiting for updater to exit...";
+        const base::ProcessIterator::ProcessEntries entries =
+            base::ProcessIterator(&filter).Snapshot();
+        if (entries.empty()) {
+          return;
+        }
+        std::string message = "Found processes:";
+        for (const base::ProcessEntry& entry : entries) {
+          base::StrAppend(
+              &message,
+              {"\n  ", entry.exe_file(),
+               ", pid=", base::NumberToString(entry.pid()),
+               ", ppid=", base::NumberToString(entry.parent_pid()),
+               ", exe=", base::GetProcessExecutablePath(entry.pid()).value()});
+        }
+        VLOG(0) << message;
+      },
+      timeout);
+}
+
 }  // namespace
 
 UpdaterProcessFilter::UpdaterProcessFilter()
@@ -221,29 +248,7 @@ std::optional<base::FilePath> GetInstalledExecutablePath(UpdaterScope scope) {
 }
 
 bool WaitForUpdaterExit() {
-  const UpdaterProcessFilter filter;
-  return WaitFor(
-      [&] {
-        return base::ProcessIterator(&filter).NextProcessEntry() == nullptr;
-      },
-      [&] {
-        VLOG(0) << "Still waiting for updater to exit...";
-        const base::ProcessIterator::ProcessEntries entries =
-            base::ProcessIterator(&filter).Snapshot();
-        if (entries.empty()) {
-          return;
-        }
-        std::string message = "Found processes:";
-        for (const base::ProcessEntry& entry : entries) {
-          base::StrAppend(
-              &message,
-              {"\n  ", entry.exe_file(),
-               ", pid=", base::NumberToString(entry.pid()),
-               ", ppid=", base::NumberToString(entry.parent_pid()),
-               ", exe=", base::GetProcessExecutablePath(entry.pid()).value()});
-        }
-        VLOG(0) << message;
-      });
+  return WaitForUpdaterExitWithTimeout(TestTimeouts::action_timeout());
 }
 
 void Uninstall(UpdaterScope scope) {
@@ -277,10 +282,13 @@ void Clean(UpdaterScope scope) {
   // socket activation cannot restart the updater while retrying deletion.
   EXPECT_TRUE(UninstallSystemdUnits(scope));
 
-  // `ChromiumUpdater.service` uses `KillMode=process`, so wait for or terminate
-  // detached children (such as `--crash-handler`) before deleting the install
-  // directory.
-  if (!WaitForUpdaterExit()) {
+  // `ChromiumUpdater.service` uses `KillMode=process`, so give detached
+  // children (such as `--crash-handler`) a short grace period to exit after
+  // stopping systemd units before forcibly terminating lingering processes.
+  // Keep this wait bounded so a hung process that already timed out
+  // `WaitForUpdaterExit()` in `TearDown()` still reaches `CleanProcesses()`
+  // before the outer test-launcher timeout.
+  if (!WaitForUpdaterExitWithTimeout(base::Seconds(5))) {
     CleanProcesses();
   }
 

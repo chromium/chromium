@@ -5,6 +5,7 @@
 #ifndef CHROME_UPDATER_TEST_UNIT_TEST_UTIL_H_
 #define CHROME_UPDATER_TEST_UNIT_TEST_UTIL_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -15,10 +16,10 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/process/process_iterator.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/time/time.h"
 #include "chrome/updater/tag.h"
 
 namespace base {
-class TimeDelta;
 class Version;
 }  // namespace base
 
@@ -30,6 +31,11 @@ enum class UpdaterScope;
 namespace updater::test {
 
 inline constexpr char kChromeAppId[] = "{8A69D345-D564-463C-AFF1-A69D9E530F96}";
+
+// Switch overriding `${ISOLATED_OUTDIR}` for `GetLogDestinationDir()`,
+// forwarded to elevated/de-elevated test helpers where environment variables
+// may be reset.
+inline constexpr char kLogDestinationDirSwitch[] = "log-destination-dir";
 
 // Returns true if a process based on the named executable and optional filter
 // is running.
@@ -64,17 +70,36 @@ std::string GetTestName();
 bool DeleteFileAndEmptyParentDirectories(
     std::optional<base::FilePath> file_path);
 
-// Fetches the path to the ${ISOLATED_OUTDIR} env var.
+// Fetches the log destination directory from `--log-destination-dir`, falling
+// back to the `${ISOLATED_OUTDIR}` environment variable.
 // ResultDB reads logs and test artifacts info from there.
 base::FilePath GetLogDestinationDir();
 
+// Returns the live byte length of `file_path` (using an open handle so Windows
+// NTFS reports bytes written to an open append log), or `0` if the file cannot
+// be opened or queried.
+int64_t GetFileLength(const base::FilePath& file_path);
+
+// Reads up to the last `max_bytes` appended to `log_path` after `start_offset`.
+// If truncated, aligns to a newline (or UTF-8 codepoint boundary for a single
+// line exceeding `max_bytes`) and prefixes `... (truncated) ...\n`.
+std::string ReadLogDelta(const base::FilePath& log_path,
+                         int64_t start_offset,
+                         int64_t max_bytes = 8192);
+
 // Initializes the logging for the unit test and redirects the log output to
-// ${ISOLATED_OUTDIR} if the directory is available. `log_base_path` is the base
-// name of the log file in the above directory. The unit tests can't log into
-// the updater directory because that directory is touched by the integration
-// tests. This function must be called after the `base::TestSuite` instance is
-// created, because `base::TestSuite` initializes logging too.
+// `GetLogDestinationDir()` if the directory is available. `log_base_path` is
+// the base name of the log file in that directory. The unit tests can't log
+// into the updater directory because that directory is touched by the
+// integration tests. This function must be called after
+// `base::TestSuite::Initialize()`, because `base::TestSuite::Initialize()`
+// resets logging settings.
 void InitLoggingForUnitTest(const base::FilePath& log_base_path);
+
+// Wraps gtest's default result printer so test failures are emitted through
+// Chromium logging (with process IDs and timestamps). Must be called after
+// `testing::InitGoogleTest()` (e.g. inside `base::TestSuite::Initialize()`).
+void InstallCustomLogPrinter();
 
 #if BUILDFLAG(IS_WIN)
 // Starts procmon logging if admin and procmon exists at
@@ -101,10 +126,12 @@ std::string PrintProcesses(const base::FilePath::StringType& executable_name,
 
 // Waits for a given `predicate` to become true. Invokes `still_waiting`
 // periodically to provide a indication of progress. Returns true if the
-// predicate becomes true before a timeout, otherwise returns false.
+// predicate becomes true before `timeout` (defaulting to
+// `TestTimeouts::action_timeout()`), otherwise returns false.
 [[nodiscard]] bool WaitFor(
     base::FunctionRef<bool()> predicate,
-    base::FunctionRef<void()> still_waiting = [] {});
+    base::FunctionRef<void()> still_waiting = [] {},
+    std::optional<base::TimeDelta> timeout = std::nullopt);
 
 struct EventHolder {
   base::WaitableEvent event;

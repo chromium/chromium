@@ -99,7 +99,15 @@
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/test/test_executables.h"
 #include "chrome/updater/win/win_constants.h"
-#elif BUILDFLAG(IS_LINUX)
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#elif BUILDFLAG(IS_POSIX)
+#include <errno.h>
+#include <signal.h>
+#include <sys/types.h>
+#include <unistd.h>
+#endif
+
+#if BUILDFLAG(IS_LINUX)
 #include "chrome/updater/util/linux_util.h"
 #include "chrome/updater/util/posix_util.h"
 #endif
@@ -490,7 +498,161 @@ json::ValueMatcher HasTrueOrLacksKey(std::string key, bool value) {
                : json::LacksKey(std::move(key));
 }
 
+// Waits up to 2 * `TestTimeouts::action_max_timeout()` for `process` to exit
+// and stores its exit code in `*exit_code`. On timeout, terminates `process`
+// and fails the test with `command_line` in the assertion message.
+void WaitForProcessExitOrTerminate(UpdaterScope scope,
+                                   const base::CommandLine& command_line,
+                                   const base::Process& process,
+                                   int* exit_code) {
+  // macOS requires a larger timeout value for --install.
+  const base::TimeDelta timeout = 2 * TestTimeouts::action_max_timeout();
+  const bool exited = process.WaitForExitWithTimeout(timeout, exit_code);
+  VLOG_IF(0, exited) << "Exit code: " << *exit_code;
+  if (!exited) {
+    VLOG(0) << "Process " << process.Pid() << " ("
+            << command_line.GetCommandLineString() << ") did not exit within "
+            << timeout << "; terminating.";
+    TerminateTimedOutProcess(scope, process);
+  }
+  ASSERT_TRUE(exited) << "Process " << process.Pid() << " ("
+                      << command_line.GetCommandLineString()
+                      << ") did not exit within " << timeout;
+}
+
 }  // namespace
+
+bool TerminateTimedOutProcess(
+    [[maybe_unused]] UpdaterScope scope,
+    const base::Process& process,
+    [[maybe_unused]] base::TimeDelta sigterm_wait_timeout) {
+  if (!process.IsValid()) {
+    return false;
+  }
+  static constexpr base::TimeDelta kTerminateWaitTimeout = base::Seconds(5);
+#if BUILDFLAG(IS_WIN)
+  const bool terminated = process.Terminate(/*exit_code=*/-1, /*wait=*/false);
+  VPLOG_IF(0, !terminated) << "Failed to terminate process " << process.Pid();
+  if (!process.WaitForExitWithTimeout(kTerminateWaitTimeout, nullptr)) {
+    VLOG(0) << "Process " << process.Pid() << " did not exit within "
+            << kTerminateWaitTimeout << " after Terminate().";
+    return false;
+  }
+  return true;
+#elif BUILDFLAG(IS_POSIX)
+  const pid_t pid = process.Pid();
+  if (pid <= 0) {
+    return false;
+  }
+
+  // `kKillTimedOut`: a launched `/bin/kill` did not exit in time and may still
+  // deliver its signal later.
+  enum class SignalResult { kSent, kAlreadyGone, kFailed, kKillTimedOut };
+  auto send_signal = [scope, pid](int sig,
+                                  std::string_view sig_name) -> SignalResult {
+    if (!IsSystemInstall(scope)) {
+      if (kill(pid, sig) == 0) {
+        return SignalResult::kSent;
+      }
+      if (errno == ESRCH) {
+        return SignalResult::kAlreadyGone;
+      }
+      VPLOG(0) << "Failed to send SIG" << sig_name << " to process " << pid;
+      return SignalResult::kFailed;
+    }
+
+    // On macOS/Linux system tests, `MakeElevated()` wraps the command in
+    // setuid-root `/usr/bin/sudo`, so `pid` is the sudo wrapper. Unprivileged
+    // `kill()` cannot signal it (`EPERM`), and on Linux, sudo before 1.9.13
+    // ignores signals sent from its own process group, which includes this
+    // process. So send the signal with `/bin/kill`, via non-interactive
+    // `sudo -n` unless already root, launched in a new process group. sudo
+    // relays SIGTERM to the command, but SIGKILL reaches only the sudo wrapper
+    // and can leave the elevated command running.
+    const bool use_sudo = geteuid() != 0;
+    std::vector<std::string> kill_argv;
+    if (use_sudo) {
+      kill_argv = {"/usr/bin/sudo", "-n"};
+    }
+    kill_argv.insert(kill_argv.end(),
+                     {"/bin/kill", base::StrCat({"-", sig_name}),
+                      base::NumberToString(pid)});
+    const std::string kill_command = base::JoinString(kill_argv, " ");
+    // `LaunchOptionsForTest()` sets `allow_new_privs` on Linux, so that the
+    // setuid sudo can elevate.
+    base::LaunchOptions options = base::LaunchOptionsForTest();
+    options.new_process_group = true;
+#if BUILDFLAG(IS_LINUX)
+    if (!use_sudo) {
+      // Without setuid `sudo`, `PR_SET_PDEATHSIG` survives `execve`, ensuring a
+      // stalled `/bin/kill` does not outlive this test process (whose exit
+      // releases the PID reservation on an unreaped `process`).
+      options.kill_on_parent_death = true;
+    }
+#endif
+    base::Process kill_process = base::LaunchProcess(kill_argv, options);
+    if (!kill_process.IsValid()) {
+      VPLOG(0) << "Failed to launch `" << kill_command << "`";
+      return SignalResult::kFailed;
+    }
+    int kill_exit_code = -1;
+    if (!kill_process.WaitForExitWithTimeout(kTerminateWaitTimeout,
+                                             &kill_exit_code)) {
+      VLOG(0) << "Timed out waiting for `" << kill_command << "`";
+      if (!use_sudo && kill_process.Pid() > 0) {
+        // Already root and exec'd `/bin/kill` directly: kill and reap the
+        // stalled helper so it cannot deliver a late signal after test exit.
+        kill(kill_process.Pid(), SIGKILL);
+        if (kill_process.WaitForExitWithTimeout(kTerminateWaitTimeout,
+                                                nullptr)) {
+          return SignalResult::kFailed;
+        }
+      }
+      return SignalResult::kKillTimedOut;
+    }
+    if (kill_exit_code != 0) {
+      VLOG(0) << "`" << kill_command << "` exited with code " << kill_exit_code;
+      return SignalResult::kFailed;
+    }
+    return SignalResult::kSent;
+  };
+
+  // After `kKillTimedOut`, return without reaping `process`: while this test
+  // process stays alive, keeping `process` unreaped reserves its PID so a late
+  // signal cannot hit a reused PID. (When `use_sudo` is true, an unprivileged
+  // parent cannot signal a stalled setuid `sudo` and Linux clears
+  // `PR_SET_PDEATHSIG` across setuid `execve`, so PID reservation holds only
+  // until this test process exits.)
+  SignalResult result = send_signal(SIGTERM, "TERM");
+  if (result == SignalResult::kKillTimedOut) {
+    return false;
+  }
+  if (result != SignalResult::kSent) {
+    // Still attempt a non-blocking reap in case the process already exited.
+    return process.WaitForExitWithTimeout(base::TimeDelta(), nullptr) ||
+           result == SignalResult::kAlreadyGone;
+  }
+  if (process.WaitForExitWithTimeout(sigterm_wait_timeout, nullptr)) {
+    return true;
+  }
+  result = send_signal(SIGKILL, "KILL");
+  if (result == SignalResult::kKillTimedOut) {
+    return false;
+  }
+  if (result != SignalResult::kSent) {
+    return process.WaitForExitWithTimeout(base::TimeDelta(), nullptr) ||
+           result == SignalResult::kAlreadyGone;
+  }
+  if (!process.WaitForExitWithTimeout(kTerminateWaitTimeout, nullptr)) {
+    VLOG(0) << "Process " << pid << " did not exit within "
+            << kTerminateWaitTimeout << " after SIGKILL.";
+    return false;
+  }
+  return true;
+#else
+  return false;
+#endif
+}
 
 void ExitTestMode(UpdaterScope scope) {
   DeleteFileAndEmptyParentDirectories(GetOverrideFilePath(scope));
@@ -646,12 +808,17 @@ void InstallUpdaterAndApp(UpdaterScope scope,
 #if BUILDFLAG(IS_WIN)
     ASSERT_TRUE(wait_for_the_installer);
     base::Process process;
-    ASSERT_NO_FATAL_FAILURE(
-        Run(scope, command_line, /*exit_code=*/nullptr,
-            [&process](const base::CommandLine& command_line) {
-              process = base::LaunchProcess(command_line, {});
-              return process.Duplicate();
-            }));
+    absl::Cleanup terminate_on_early_exit = [&] {
+      TerminateTimedOutProcess(scope, process);
+    };
+    base::CommandLine launched_command_line(base::CommandLine::NO_PROGRAM);
+    ASSERT_NO_FATAL_FAILURE(Run(
+        scope, command_line, /*exit_code=*/nullptr,
+        [&process, &launched_command_line](const base::CommandLine& cmd_line) {
+          launched_command_line = cmd_line;
+          process = base::LaunchProcess(cmd_line, {});
+          return process.Duplicate();
+        }));
 
     std::u16string bundle_name;
     std::wstring lang;
@@ -666,11 +833,10 @@ void InstallUpdaterAndApp(UpdaterScope scope,
         bundle_name, lang, base::UTF8ToWide(child_window_text_to_find),
         verify_app_logo_loaded));
 
-    // The same timeout as `Run()` uses when it waits for the install.
-    const base::TimeDelta timeout = 2 * TestTimeouts::action_max_timeout();
+    std::move(terminate_on_early_exit).Cancel();
     int exit_code = -1;
-    ASSERT_TRUE(process.WaitForExitWithTimeout(timeout, &exit_code))
-        << "Process " << process.Pid() << " did not exit within " << timeout;
+    ASSERT_NO_FATAL_FAILURE(WaitForProcessExitOrTerminate(
+        scope, launched_command_line, process, &exit_code));
     ASSERT_EQ(exit_code, expected_exit_code);
 #else
     ADD_FAILURE();
@@ -1396,12 +1562,7 @@ void Run(
     return;
   }
 
-  // macOS requires a larger timeout value for --install.
-  const base::TimeDelta timeout = 2 * TestTimeouts::action_max_timeout();
-  const bool exited = process.WaitForExitWithTimeout(timeout, exit_code);
-  VLOG_IF(0, exited) << "Exit code: " << *exit_code;
-  ASSERT_TRUE(exited) << "Process " << process.Pid() << " did not exit within "
-                      << timeout;
+  WaitForProcessExitOrTerminate(scope, command_line, process, exit_code);
 }
 
 void RunDeElevated(UpdaterScope scope,

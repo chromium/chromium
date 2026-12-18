@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -30,6 +31,7 @@
 #include "chrome/updater/test/integration_test_commands.h"
 #include "chrome/updater/test/integration_tests_impl.h"
 #include "chrome/updater/test/json_matchers.h"
+#include "chrome/updater/test/unit_test_util.h"
 #include "chrome/updater/update_service.h"
 #include "chrome/updater/updater_scope.h"
 #include "chrome/updater/util/util.h"
@@ -804,17 +806,42 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
                                           command_line.GetSwitchValueNative(s));
       }
     }
+    if (const base::FilePath log_dir = GetLogDestinationDir();
+        !log_dir.empty()) {
+      // Forward the log directory explicitly because `/usr/bin/sudo`
+      // (`env_reset`) on POSIX and `base::win::RunDeElevated()` on Windows UAC
+      // may strip `ISOLATED_OUTDIR` from the helper's environment.
+      helper_command.AppendSwitchPath(kLogDestinationDirSwitch, log_dir);
+    }
     return helper_command;
+  }
+
+  static base::FilePath GetHelperLogPath() {
+    const base::FilePath log_dir = GetLogDestinationDir();
+    return log_dir.empty()
+               ? base::FilePath()
+               : log_dir.Append(FILE_PATH_LITERAL("updater_test_system.log"));
   }
 
   // Invokes the test helper command by running a unit test from the
   // "updater_integration_tests_helper" program. The program returns 0 if
   // the unit test passes.
-  void RunCommand(const std::string& command_switch,
-                  const std::vector<Param>& params) const {
+  void RunCommandImpl(bool run_elevated,
+                      const std::string& command_switch,
+                      const std::vector<Param>& params) const {
+    const base::CommandLine helper_command =
+        GenerateHelperCommand(command_switch, params);
+    const base::FilePath log_path = GetHelperLogPath();
+    const int64_t log_offset = GetFileLength(log_path);
+    const char* const label = run_elevated ? "Helper" : "De-elevated helper";
     int exit_code = -1;
-    Run(updater_scope_, GenerateHelperCommand(command_switch, params),
-        &exit_code);
+    ASSERT_NO_FATAL_FAILURE(
+        run_elevated
+            ? Run(updater_scope_, helper_command, &exit_code)
+            : RunDeElevated(updater_scope_, helper_command, &exit_code))
+        << label << " command did not complete ("
+        << helper_command.GetCommandLineString() << "):\n"
+        << ReadLogDelta(log_path, log_offset);
 
     // A failure here indicates that the integration test helper
     // process ran but the invocation of the test helper command was not
@@ -823,27 +850,24 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
     // the code invoked by the test command. This is the most common case.
     // Other exit codes mean that the helper command is not defined or the
     // helper command line syntax is wrong for some reason.
-    ASSERT_EQ(exit_code, 0);
+    ASSERT_EQ(exit_code, 0) << label << " command failed ("
+                            << helper_command.GetCommandLineString() << "):\n"
+                            << ReadLogDelta(log_path, log_offset);
+  }
+
+  void RunCommand(const std::string& command_switch,
+                  const std::vector<Param>& params) const {
+    RunCommandImpl(/*run_elevated=*/true, command_switch, params);
   }
 
   void RunCommand(const std::string& command_switch) const {
     RunCommand(command_switch, {});
   }
 
-  // Similar to `RunCommand` above, but runs the test helper de-elevated.
-  void RunCommandDeElevated(const std::string& command_switch,
-                            const std::vector<Param>& params) const {
-    int exit_code = -1;
-    RunDeElevated(updater_scope_, GenerateHelperCommand(command_switch, params),
-                  &exit_code);
-    ASSERT_EQ(exit_code, 0);
-  }
-
   void RunCommand(bool run_elevated,
                   const std::string& command_switch,
                   const std::vector<Param>& params) const {
-    run_elevated ? RunCommand(command_switch, params)
-                 : RunCommandDeElevated(command_switch, params);
+    RunCommandImpl(run_elevated, command_switch, params);
   }
 
   const UpdaterScope updater_scope_;
