@@ -143,9 +143,9 @@ class CORE_EXPORT SVGAnimateElement : public SVGAnimationElement {
 
  protected:
   Member<const SVGAnimatedPropertyBase> target_property_;
-  QualifiedName attribute_name_;
-  AnimatedPropertyType type_;
-  CSSPropertyID css_property_id_;
+  QualifiedName attribute_name_ = AnyQName();
+  AnimatedPropertyType type_ = kAnimatedUnknown;
+  CSSPropertyID css_property_id_ = CSSPropertyID::kInvalid;
 
   bool IsAnimatingSVGDom() const { return target_property_ != nullptr; }
   bool IsAnimatingCSSProperty() const {
@@ -153,12 +153,12 @@ class CORE_EXPORT SVGAnimateElement : public SVGAnimationElement {
   }
 
  private:
-  AnimatedPropertyValueType from_property_value_type_;
-  AnimatedPropertyValueType to_property_value_type_;
+  AnimatedPropertyValueType from_property_value_type_ = kRegularPropertyValue;
+  AnimatedPropertyValueType to_property_value_type_ = kRegularPropertyValue;
   HeapVector<Member<SVGPropertyBase>> values_;
   std::vector<bool> values_is_inherit_
       ALLOW_DISCOURAGED_TYPE("More space-efficient than Vector<bool>");
-  AttributeType attribute_type_;
+  AttributeType attribute_type_ = kAttributeTypeAuto;
 };
 
 inline bool IsSVGAnimateElement(const SVGElement& element) {

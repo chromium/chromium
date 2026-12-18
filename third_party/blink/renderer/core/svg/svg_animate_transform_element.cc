@@ -30,8 +30,7 @@
 namespace blink {
 
 SVGAnimateTransformElement::SVGAnimateTransformElement(Document& document)
-    : SVGAnimateElement(svg_names::kAnimateTransformTag, document),
-      transform_type_(SVGTransformType::kTranslate) {}
+    : SVGAnimateElement(svg_names::kAnimateTransformTag, document) {}
 
 bool SVGAnimateTransformElement::HasValidAnimation() const {
   if (GetAttributeType() == kAttributeTypeCSS)

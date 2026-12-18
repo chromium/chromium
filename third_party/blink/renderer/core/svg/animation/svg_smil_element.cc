@@ -218,9 +218,6 @@ SMILTime SMILInstanceTimeList::NextAfter(SMILTime time) const {
   return next_item->Time();
 }
 
-// This is used for duration type time values that can't be negative.
-static constexpr SMILTime kInvalidCachedTime = SMILTime::Earliest();
-
 class ConditionEventListener final : public NativeEventListener {
  public:
   ConditionEventListener(SVGSMILElement* animation,
@@ -333,30 +330,7 @@ void SVGSMILElement::Condition::DisconnectEventBase(
 }
 
 SVGSMILElement::SVGSMILElement(const QualifiedName& tag_name, Document& doc)
-    : SVGElement(tag_name, doc),
-      target_element_(nullptr),
-      conditions_connected_(false),
-      has_end_event_conditions_(false),
-      has_end_attribute_specified_(false),
-      is_waiting_for_first_interval_(true),
-      is_scheduled_(false),
-      interval_(SMILInterval::Unresolved()),
-      previous_interval_(SMILInterval::Unresolved()),
-      active_state_(kInactive),
-      restart_(kRestartAlways),
-      fill_(kFillRemove),
-      last_progress_{0.0f, 0},
-      document_order_index_(0),
-      queue_handle_(kNotFound),
-      cached_dur_(kInvalidCachedTime),
-      cached_repeat_dur_(kInvalidCachedTime),
-      cached_repeat_count_(SMILRepeatCount::Invalid()),
-      cached_min_(kInvalidCachedTime),
-      cached_max_(kInvalidCachedTime),
-      interval_has_changed_(false),
-      instance_lists_have_changed_(false),
-      interval_needs_revalidation_(false),
-      is_notifying_dependents_(false) {}
+    : SVGElement(tag_name, doc) {}
 
 SVGSMILElement::~SVGSMILElement() = default;
 

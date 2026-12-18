@@ -133,13 +133,13 @@ class CORE_EXPORT SMILTimeContainer final
   // The time on the document timeline corresponding to |presentation_time_|.
   base::TimeDelta reference_time_;
 
-  FrameSchedulingState frame_scheduling_state_;
-  bool started_ : 1;  // The timeline has been started.
-  bool paused_ : 1;   // The timeline is paused.
+  FrameSchedulingState frame_scheduling_state_ = kIdle;
+  bool started_ : 1 = false;  // The timeline has been started.
+  bool paused_ : 1 = false;   // The timeline is paused.
 
   const bool should_dispatch_events_ : 1;
-  bool document_order_indexes_dirty_ : 1;
-  bool is_updating_intervals_;
+  bool document_order_indexes_dirty_ : 1 = false;
+  bool is_updating_intervals_ = false;
 
   HeapTaskRunnerTimer<SMILTimeContainer> wakeup_timer_;
 

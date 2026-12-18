@@ -46,7 +46,7 @@ class SVGAnimateTransformElement final : public SVGAnimateElement {
   SVGPropertyBase* CreateUnderlyingValueForAnimation() const override;
   ParsedAnimationValue ParseValue(const String&) const override;
 
-  SVGTransformType transform_type_;
+  SVGTransformType transform_type_ = SVGTransformType::kTranslate;
 };
 
 }  // namespace blink

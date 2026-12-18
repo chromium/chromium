@@ -306,12 +306,12 @@ class CORE_EXPORT SVGSMILElement : public SVGElement {
   Member<IdTargetObserver> target_id_observer_;
 
   HeapVector<Member<Condition>> conditions_;
-  bool conditions_connected_;
-  bool has_end_event_conditions_;
-  bool has_end_attribute_specified_;
+  bool conditions_connected_ = false;
+  bool has_end_event_conditions_ = false;
+  bool has_end_attribute_specified_ = false;
 
-  bool is_waiting_for_first_interval_;
-  bool is_scheduled_;
+  bool is_waiting_for_first_interval_ = true;
+  bool is_scheduled_ = false;
 
   using TimeDependentSet = HeapHashSet<Member<SVGSMILElement>>;
   TimeDependentSet sync_base_dependents_;
@@ -321,30 +321,33 @@ class CORE_EXPORT SVGSMILElement : public SVGElement {
   SMILInstanceTimeList end_times_;
 
   // This is the upcoming or current interval
-  SMILInterval interval_;
+  SMILInterval interval_ = SMILInterval::Unresolved();
   // This is the previous interval. It should always be non-overlapping and
   // "before" |interval_|.
-  SMILInterval previous_interval_;
+  SMILInterval previous_interval_ = SMILInterval::Unresolved();
 
-  uint32_t active_state_ : 2;
-  uint32_t restart_ : 2;
-  uint32_t fill_ : 1;
-  ProgressState last_progress_;
+  uint32_t active_state_ : 2 = kInactive;
+  uint32_t restart_ : 2 = kRestartAlways;
+  uint32_t fill_ : 1 = kFillRemove;
+  ProgressState last_progress_{0.0f, 0};
 
   Member<SMILTimeContainer> time_container_;
-  wtf_size_t document_order_index_;
-  wtf_size_t queue_handle_;
+  wtf_size_t document_order_index_ = 0;
+  wtf_size_t queue_handle_ = kNotFound;
 
-  mutable SMILTime cached_dur_;
-  mutable SMILTime cached_repeat_dur_;
-  mutable SMILRepeatCount cached_repeat_count_;
-  mutable SMILTime cached_min_;
-  mutable SMILTime cached_max_;
+  // This is used for duration type time values that can't be negative.
+  static constexpr SMILTime kInvalidCachedTime = SMILTime::Earliest();
 
-  bool interval_has_changed_;
-  bool instance_lists_have_changed_;
-  bool interval_needs_revalidation_;
-  bool is_notifying_dependents_;
+  mutable SMILTime cached_dur_ = kInvalidCachedTime;
+  mutable SMILTime cached_repeat_dur_ = kInvalidCachedTime;
+  mutable SMILRepeatCount cached_repeat_count_ = SMILRepeatCount::Invalid();
+  mutable SMILTime cached_min_ = kInvalidCachedTime;
+  mutable SMILTime cached_max_ = kInvalidCachedTime;
+
+  bool interval_has_changed_ = false;
+  bool instance_lists_have_changed_ = false;
+  bool interval_needs_revalidation_ = false;
+  bool is_notifying_dependents_ = false;
 
   mutable Member<SVGTests> tests_;
 

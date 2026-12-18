@@ -185,10 +185,10 @@ class CORE_EXPORT SVGAnimationElement : public SVGSMILElement {
     kValid,
     kInvalid,
   };
-  AnimationValidity animation_valid_;
-  bool always_revalidate_animation_value_;
-  bool registered_animation_;
-  bool use_paced_key_times_;
+  AnimationValidity animation_valid_ = AnimationValidity::kUnknown;
+  bool always_revalidate_animation_value_ = false;
+  bool registered_animation_ = false;
+  bool use_paced_key_times_ = false;
 
   // FIXME: We should probably use doubles for this, but there's no point
   // making such a change unless all SVG logic for sampling animations is
@@ -202,9 +202,9 @@ class CORE_EXPORT SVGAnimationElement : public SVGSMILElement {
 
   HeapVector<float> key_points_;
   Vector<gfx::CubicBezier> key_splines_;
-  CalcMode calc_mode_;
+  CalcMode calc_mode_ = kCalcModeLinear;
   Keyframe last_keyframe_;
-  AnimationMode animation_mode_;
+  AnimationMode animation_mode_ = kNoAnimation;
 };
 
 }  // namespace blink

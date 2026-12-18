@@ -169,12 +169,7 @@ void SMILTimeContainer::TimingUpdate::HandleEvents(
 }
 
 SMILTimeContainer::SMILTimeContainer(SVGSVGElement& owner)
-    : frame_scheduling_state_(kIdle),
-      started_(false),
-      paused_(false),
-      should_dispatch_events_(!SVGImage::IsInSVGImage(&owner)),
-      document_order_indexes_dirty_(false),
-      is_updating_intervals_(false),
+    : should_dispatch_events_(!SVGImage::IsInSVGImage(&owner)),
       wakeup_timer_(
           owner.GetDocument().GetTaskRunner(TaskType::kInternalDefault),
           this,

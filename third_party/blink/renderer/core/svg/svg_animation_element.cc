@@ -48,12 +48,7 @@ namespace blink {
 
 SVGAnimationElement::SVGAnimationElement(const QualifiedName& tag_name,
                                          Document& document)
-    : SVGSMILElement(tag_name, document),
-      animation_valid_(AnimationValidity::kUnknown),
-      always_revalidate_animation_value_(false),
-      registered_animation_(false),
-      calc_mode_(kCalcModeLinear),
-      animation_mode_(kNoAnimation) {
+    : SVGSMILElement(tag_name, document) {
   UseCounter::Count(document, WebFeature::kSVGAnimationElement);
 }
 
