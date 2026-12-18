@@ -49,6 +49,7 @@ struct OptimizeTxb2dParams;
 struct aom_variance_vtable;
 struct search_site_config;
 struct FULLPEL_MOTION_SEARCH_PARAMS;
+struct FULLPEL_MV_STATS;
 struct yv12_buffer_config;
 #if CONFIG_PYRAMID_ME
 struct PmeMvCost;
@@ -173,7 +174,7 @@ void av1_convolve_y_sr_intrabc_c(const uint8_t *src, int src_stride, uint8_t *ds
 int av1_cost_coeffs_txb_2d_c(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 #define av1_cost_coeffs_txb_2d av1_cost_coeffs_txb_2d_c
 
-int av1_cost_coeffs_txb_coeffs_c(const tran_low_t *const qcoeff, const TX_SIZE tx_size, const TX_TYPE tx_type, const int dc_sign_ctx, const struct lv_map_coeff_cost *const coeff_costs, const int eob, int cost);
+int av1_cost_coeffs_txb_coeffs_c(const tran_low_t *const qcoeff, TX_SIZE tx_size, TX_TYPE tx_type, int dc_sign_ctx, const struct lv_map_coeff_cost *const coeff_costs, int eob, int cost);
 #define av1_cost_coeffs_txb_coeffs av1_cost_coeffs_txb_coeffs_c
 
 void av1_cost_tokens_from_cdf_2_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
@@ -223,6 +224,9 @@ void av1_filter_intra_edge_from_c(uint8_t *dst, const uint8_t *src, uint8_t corn
 
 void av1_filter_intra_predictor_c(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
 #define av1_filter_intra_predictor av1_filter_intra_predictor_c
+
+int av1_full_pixel_diamond_c(FULLPEL_MV start_mv, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int step_param, FULLPEL_MV *best_mv, struct FULLPEL_MV_STATS *best_mv_stats, FULLPEL_MV *second_best_mv);
+#define av1_full_pixel_diamond av1_full_pixel_diamond_c
 
 void av1_fwd_txfm2d_16x16_c(const int16_t *input, int32_t *output, int stride, TX_TYPE tx_type, int bd);
 #define av1_fwd_txfm2d_16x16 av1_fwd_txfm2d_16x16_c

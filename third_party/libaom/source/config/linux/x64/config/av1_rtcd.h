@@ -49,6 +49,7 @@ struct OptimizeTxb2dParams;
 struct aom_variance_vtable;
 struct search_site_config;
 struct FULLPEL_MOTION_SEARCH_PARAMS;
+struct FULLPEL_MV_STATS;
 struct yv12_buffer_config;
 #if CONFIG_PYRAMID_ME
 struct PmeMvCost;
@@ -207,7 +208,7 @@ int av1_cost_coeffs_txb_2d_c(const tran_low_t *const qcoeff, const int16_t *cons
 int av1_cost_coeffs_txb_2d_avx2(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 RTCD_EXTERN int (*av1_cost_coeffs_txb_2d)(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 
-int av1_cost_coeffs_txb_coeffs_c(const tran_low_t *const qcoeff, const TX_SIZE tx_size, const TX_TYPE tx_type, const int dc_sign_ctx, const struct lv_map_coeff_cost *const coeff_costs, const int eob, int cost);
+int av1_cost_coeffs_txb_coeffs_c(const tran_low_t *const qcoeff, TX_SIZE tx_size, TX_TYPE tx_type, int dc_sign_ctx, const struct lv_map_coeff_cost *const coeff_costs, int eob, int cost);
 #define av1_cost_coeffs_txb_coeffs av1_cost_coeffs_txb_coeffs_c
 
 void av1_cost_tokens_from_cdf_2_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
@@ -278,6 +279,10 @@ void av1_filter_intra_edge_from_sse2(uint8_t *dst, const uint8_t *src, uint8_t c
 void av1_filter_intra_predictor_c(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
 void av1_filter_intra_predictor_sse4_1(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
 RTCD_EXTERN void (*av1_filter_intra_predictor)(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
+
+int av1_full_pixel_diamond_c(FULLPEL_MV start_mv, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int step_param, FULLPEL_MV *best_mv, struct FULLPEL_MV_STATS *best_mv_stats, FULLPEL_MV *second_best_mv);
+int av1_full_pixel_diamond_avx2(FULLPEL_MV start_mv, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int step_param, FULLPEL_MV *best_mv, struct FULLPEL_MV_STATS *best_mv_stats, FULLPEL_MV *second_best_mv);
+RTCD_EXTERN int (*av1_full_pixel_diamond)(FULLPEL_MV start_mv, const struct FULLPEL_MOTION_SEARCH_PARAMS *ms_params, int step_param, FULLPEL_MV *best_mv, struct FULLPEL_MV_STATS *best_mv_stats, FULLPEL_MV *second_best_mv);
 
 void av1_fwd_txfm2d_16x16_c(const int16_t *input, int32_t *output, int stride, TX_TYPE tx_type, int bd);
 void av1_fwd_txfm2d_16x16_sse4_1(const int16_t *input, int32_t *output, int stride, TX_TYPE tx_type, int bd);
@@ -456,7 +461,8 @@ RTCD_EXTERN void (*av1_inv_txfm_add)(const tran_low_t *dqcoeff, uint8_t *dst, in
 
 void av1_lowbd_compute_gradient_info_sb_c(struct macroblock *const x, BLOCK_SIZE sb_size, PLANE_TYPE plane);
 void av1_lowbd_compute_gradient_info_sb_sse2(struct macroblock *const x, BLOCK_SIZE sb_size, PLANE_TYPE plane);
-#define av1_lowbd_compute_gradient_info_sb av1_lowbd_compute_gradient_info_sb_sse2
+void av1_lowbd_compute_gradient_info_sb_avx2(struct macroblock *const x, BLOCK_SIZE sb_size, PLANE_TYPE plane);
+RTCD_EXTERN void (*av1_lowbd_compute_gradient_info_sb)(struct macroblock *const x, BLOCK_SIZE sb_size, PLANE_TYPE plane);
 
 void av1_lowbd_fwd_txfm_c(const int16_t *src_diff, tran_low_t *coeff, int diff_stride, TxfmParam *txfm_param);
 void av1_lowbd_fwd_txfm_sse4_1(const int16_t *src_diff, tran_low_t *coeff, int diff_stride, TxfmParam *txfm_param);
@@ -465,7 +471,8 @@ RTCD_EXTERN void (*av1_lowbd_fwd_txfm)(const int16_t *src_diff, tran_low_t *coef
 
 void av1_lowbd_generate_hog_c(const uint8_t *src, int stride, int rows, int cols, float *hist);
 void av1_lowbd_generate_hog_sse2(const uint8_t *src, int stride, int rows, int cols, float *hist);
-#define av1_lowbd_generate_hog av1_lowbd_generate_hog_sse2
+void av1_lowbd_generate_hog_avx2(const uint8_t *src, int stride, int rows, int cols, float *hist);
+RTCD_EXTERN void (*av1_lowbd_generate_hog)(const uint8_t *src, int stride, int rows, int cols, float *hist);
 
 void av1_nn_fast_softmax_16_c(const float *input_nodes, float *output);
 void av1_nn_fast_softmax_16_sse3(const float *input_nodes, float *output);
@@ -709,6 +716,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_dr_prediction_z3 = av1_dr_prediction_z3_avx2;
     av1_filter_intra_predictor = av1_filter_intra_predictor_c;
     if (flags & HAS_SSE4_1) av1_filter_intra_predictor = av1_filter_intra_predictor_sse4_1;
+    av1_full_pixel_diamond = av1_full_pixel_diamond_c;
+    if (flags & HAS_AVX2) av1_full_pixel_diamond = av1_full_pixel_diamond_avx2;
     av1_fwd_txfm2d_16x16 = av1_fwd_txfm2d_16x16_c;
     if (flags & HAS_SSE4_1) av1_fwd_txfm2d_16x16 = av1_fwd_txfm2d_16x16_sse4_1;
     if (flags & HAS_AVX2) av1_fwd_txfm2d_16x16 = av1_fwd_txfm2d_16x16_avx2;
@@ -764,9 +773,13 @@ static void setup_rtcd_internal(void)
     av1_inv_txfm_add = av1_inv_txfm_add_c;
     if (flags & HAS_SSSE3) av1_inv_txfm_add = av1_inv_txfm_add_ssse3;
     if (flags & HAS_AVX2) av1_inv_txfm_add = av1_inv_txfm_add_avx2;
+    av1_lowbd_compute_gradient_info_sb = av1_lowbd_compute_gradient_info_sb_sse2;
+    if (flags & HAS_AVX2) av1_lowbd_compute_gradient_info_sb = av1_lowbd_compute_gradient_info_sb_avx2;
     av1_lowbd_fwd_txfm = av1_lowbd_fwd_txfm_c;
     if (flags & HAS_SSE4_1) av1_lowbd_fwd_txfm = av1_lowbd_fwd_txfm_sse4_1;
     if (flags & HAS_AVX2) av1_lowbd_fwd_txfm = av1_lowbd_fwd_txfm_avx2;
+    av1_lowbd_generate_hog = av1_lowbd_generate_hog_sse2;
+    if (flags & HAS_AVX2) av1_lowbd_generate_hog = av1_lowbd_generate_hog_avx2;
     av1_nn_predict = av1_nn_predict_sse3;
     if (flags & HAS_AVX2) av1_nn_predict = av1_nn_predict_avx2;
     av1_optimize_txb_2d = av1_optimize_txb_2d_c;
