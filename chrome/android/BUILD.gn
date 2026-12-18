@@ -1316,6 +1316,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/wallet/android:junit",
       "//chrome/browser/webid:junit",
       "//chrome/browser/xsurface_provider:junit",
+      "//chrome/test/android:chrome_java_transit_junit",
       "//components/browser_ui/accessibility/android:junit",
       "//components/browser_ui/modaldialog/android:junit",
       "//components/browser_ui/notifications/android:junit",

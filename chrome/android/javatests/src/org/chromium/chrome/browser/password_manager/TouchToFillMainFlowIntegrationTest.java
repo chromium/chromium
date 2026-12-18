@@ -7,8 +7,6 @@ package org.chromium.chrome.browser.password_manager;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
-import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
-
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
@@ -22,8 +20,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.Condition;
-import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisableIf;
@@ -37,9 +33,6 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
 import org.chromium.content_public.browser.test.transit.WebPage;
@@ -62,7 +55,6 @@ public class TouchToFillMainFlowIntegrationTest {
     private static final String TEST_ACCOUNT_NAME = "Test user";
     private static final String TEST_ACCOUNT_PASSWORD = "S3cr3t";
     private EmbeddedTestServer mTestServer;
-    private BottomSheetController mBottomSheetController;
     private PasswordStoreBridge mPasswordStoreBridge;
 
     @Rule
@@ -78,34 +70,13 @@ public class TouchToFillMainFlowIntegrationTest {
                 declareHtmlElement("#" + PASSWORD_NODE_ID + "[" + PASSWORD_ATTRIBUTE_NAME + "]");
     }
 
-    // TODO(crbug.com/428032441): Drop the sheet state condition once BottomSheetFacility waits
-    // for the sheet to settle.
     private static class TouchToFillPasswordFacility extends BottomSheetFacility<WebPageStation> {
-        private final BottomSheetController mController;
-
-        TouchToFillPasswordFacility(BottomSheetController controller, String username) {
-            mController = controller;
+        TouchToFillPasswordFacility(String username) {
             ViewElement<RecyclerView> credentialList =
                     declareDescendantView(RecyclerView.class, withId(R.id.sheet_item_list));
             declareView(
                     credentialList.descendant(
                             TextView.class, withId(R.id.username), withText(username)));
-        }
-
-        @Override
-        public void declareExtraElements() {
-            declareEnterCondition(
-                    SimpleConditions.uiThreadCondition(
-                            "Bottom sheet is open",
-                            () -> {
-                                @SheetState int state = mController.getSheetState();
-                                return Condition.whether(
-                                        state == SheetState.HALF || state == SheetState.FULL,
-                                        "sheetState=%d (expected HALF=%d or FULL=%d)",
-                                        state,
-                                        SheetState.HALF,
-                                        SheetState.FULL);
-                            }));
         }
     }
 
@@ -128,13 +99,6 @@ public class TouchToFillMainFlowIntegrationTest {
                 EmbeddedTestServer.createAndStartHTTPSServer(
                         InstrumentationRegistry.getInstrumentation().getContext(),
                         ServerCertificate.CERT_OK);
-
-        runOnUiThreadBlocking(
-                () -> {
-                    mBottomSheetController =
-                            BottomSheetControllerProvider.from(
-                                    mStartingPage.getActivity().getWindowAndroid());
-                });
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -176,7 +140,6 @@ public class TouchToFillMainFlowIntegrationTest {
         passwordFormPage
                 .annotatedPasswordField
                 .clickTo()
-                .enterFacility(
-                        new TouchToFillPasswordFacility(mBottomSheetController, TEST_ACCOUNT_NAME));
+                .enterFacility(new TouchToFillPasswordFacility(TEST_ACCOUNT_NAME));
     }
 }

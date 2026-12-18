@@ -25,8 +25,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.FakeTimeTestRule;
-import org.chromium.base.test.transit.Condition;
-import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.DisableIf;
@@ -41,9 +39,6 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.payments.ui.InputProtector;
 import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.WebContents;
@@ -95,7 +90,6 @@ public class TouchToFillCreditCardTest {
                     0,
                     NETWORK_NAME);
 
-    private BottomSheetController mBottomSheetController;
     private WebContents mWebContents;
     private WebPageStation mPage;
     private CreditCardFormPage mCardFormPage;
@@ -108,35 +102,6 @@ public class TouchToFillCreditCardTest {
                 declareHtmlElement("#" + CREDIT_CARD_EXP_MONTH_FIELD_ID);
         public final HtmlElement cardExpYear =
                 declareHtmlElement("#" + CREDIT_CARD_EXP_YEAR_FIELD_ID);
-    }
-
-    // TODO(crbug.com/428032441): Move the sheet state conditions to BottomSheetFacility.
-    private static class TouchToFillCreditCardFacility extends BottomSheetFacility<WebPageStation> {
-        private final BottomSheetController mController;
-
-        TouchToFillCreditCardFacility(BottomSheetController controller) {
-            mController = controller;
-        }
-
-        @Override
-        public void declareExtraElements() {
-            declareEnterCondition(
-                    SimpleConditions.uiThreadCondition(
-                            "Bottom sheet is open",
-                            () -> {
-                                @SheetState int state = mController.getSheetState();
-                                return Condition.whether(
-                                        state == SheetState.HALF || state == SheetState.FULL,
-                                        "sheetState=%d",
-                                        state);
-                            }));
-            declareExitCondition(
-                    SimpleConditions.uiThreadCondition(
-                            "Bottom sheet is hidden",
-                            () ->
-                                    Condition.whetherEquals(
-                                            SheetState.HIDDEN, mController.getSheetState())));
-        }
     }
 
     @Before
@@ -152,12 +117,6 @@ public class TouchToFillCreditCardTest {
         PasswordManagerTestUtilsBridge.disableServerPredictions();
         new AutofillTestHelper().setCreditCard(VISA);
 
-        runOnUiThreadBlocking(
-                () -> {
-                    mBottomSheetController =
-                            BottomSheetControllerProvider.from(
-                                    mActivityTestRule.getActivity().getWindowAndroid());
-                });
         mWebContents = mActivityTestRule.getWebContents();
 
         ImeAdapter imeAdapter = WebContentsUtils.getImeAdapter(mWebContents);
@@ -172,11 +131,8 @@ public class TouchToFillCreditCardTest {
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511288092
     public void testSelectingLocalCard() {
         // Focus the field to bring up the touch to fill for credit cards.
-        TouchToFillCreditCardFacility sheet =
-                mCardFormPage
-                        .cardNumber
-                        .clickTo()
-                        .enterFacility(new TouchToFillCreditCardFacility(mBottomSheetController));
+        BottomSheetFacility<WebPageStation> sheet =
+                mCardFormPage.cardNumber.clickTo().enterFacility(new BottomSheetFacility<>());
         // Check that keyboard is not displayed.
         pollUiThread(
                 () -> {
