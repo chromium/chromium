@@ -234,6 +234,10 @@ void NewTabPageMojoHandlers::Bind(
       GetSearchboxPluralStringIds();
   message_ids.emplace("modulesTabGroupsTabsText",
                       IDS_SAVED_TAB_GROUP_TABS_COUNT);
+  message_ids.emplace("modulesTabGroupsWidgetGroupCount",
+                      IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GROUP_COUNT);
+  message_ids.emplace("modulesTabGroupsWidgetTabsMore",
+                      IDS_NTP_MODULES_TAB_GROUPS_WIDGET_TABS_MORE);
   PluralStringProvider::Create(std::move(pending_receiver),
                                std::move(message_ids));
 }

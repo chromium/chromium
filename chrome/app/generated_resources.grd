@@ -8684,6 +8684,50 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_TAB_GROUPS_ZERO_STATE_TEXT" desc="Text shown in the zero state tab groups module.">
         You can group tabs to keep related pages together and saved across your devices
       </message>
+      <!-- TODO(crbug.com/594405637): Mark widget strings translateable before launch. -->
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TITLE" translateable="false" desc="Title shown in the zero state of the Tab Groups widget on the New Tab Page.">
+        No tab groups yet
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TEXT" translateable="false" desc="Helper text shown in the zero state of the Tab Groups widget on the New Tab Page.">
+        Right-click a tab and pick Add tab to new group. Your groups stay here, even after you close them.
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_HERE" translateable="false" desc="Status label indicating a tab group is currently open in the active browser window.">
+        Open here
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_ELSEWHERE" translateable="false" desc="Status label indicating a tab group is currently open in another browser window.">
+        Open in another window
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_THIS_COMPUTER" translateable="false" desc="Device label shown in the Tab Groups widget when a group belongs to the current device.">
+        This computer
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO" translateable="false" desc="Action button label on an open tab group row that switches to that group.">
+        Go to
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN" translateable="false" desc="Action button label on a closed saved tab group row that reopens it.">
+        Reopen
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GROUP_COUNT" translateable="false" desc="Footer count label for the number of saved tab groups in the Tab Groups widget. [ICU_Syntax]">
+        {COUNT, plural,
+          =1 {1 group}
+          other {# groups}}
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_META" translateable="false" desc="Secondary text on a Tab Groups widget row combining the tab count and the group's open status.">
+        <ph name="TAB_COUNT">$1<ex>3 tabs</ex></ph> · <ph name="STATUS">$2<ex>Open here</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_ARIA_LABEL" translateable="false" desc="Accessible label for a Tab Groups widget row, combining the group title, its secondary text, and the row action.">
+        <ph name="TITLE">$1<ex>Work</ex></ph>, <ph name="META">$2<ex>3 tabs · Open here</ex></ph>. <ph name="ACTION">$3<ex>Go to group</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_TABS_MORE" translateable="false" desc="Summary of tab titles in a group when additional tabs are not listed. [ICU_Syntax]">
+        {COUNT, plural,
+          =1 {<ph name="TAB_TITLES">$1<ex>Spec, Bugs, Figma</ex></ph> and 1 more}
+          other {<ph name="TAB_TITLES">$1<ex>Spec, Bugs, Figma</ex></ph> and # more}}
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO_ACTION" translateable="false" desc="Accessible action description appended to an open tab group row label.">
+        Go to group
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN_ACTION" translateable="false" desc="Accessible action description appended to a closed tab group row label.">
+        Reopen in this window
+      </message>
       <message name="IDS_NTP_MICROSOFT_AUTHENTICATION_DISABLE_BUTTON_TEXT" desc="Text shown on the disable button of the Microsoft Authentication module.">
        Don't show this card
       </message>

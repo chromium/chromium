@@ -1,3 +1,6 @@
+<!-- #html_wrapper_imports_start
+import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+#html_wrapper_imports_end -->
 <ntp-module-header
     header-text="${this.i18n('modulesTabGroupsTitle')}"
     .menuItems="${this.getMenuItems_()}"
@@ -7,7 +10,81 @@
     @info-button-click="${this.onInfoButtonClick_}">
 </ntp-module-header>
 <div id="tabGroups">
-  ${this.showZeroState ? html`
+  ${this.widgetPlatformEnabled_ ? html`
+    <div id="widgetContainer">
+      ${this.isWidgetZeroState_() ? html`
+        <div id="widgetZeroState">
+          <span class="cookie-mark cookie-mark-large" aria-hidden="true">
+            <cr-icon class="cookie-bg" icon="tab_groups:cookie"></cr-icon>
+            <cr-icon class="cookie-glyph" icon="tab_groups:tab-group">
+            </cr-icon>
+          </span>
+          <div id="widgetZeroStateTitle">
+            ${this.i18n('modulesTabGroupsWidgetZeroStateTitle')}
+          </div>
+          <p id="widgetZeroStateText">
+            ${this.i18n('modulesTabGroupsWidgetZeroStateText')}
+          </p>
+        </div>
+      ` : html`
+        <div id="widgetList" role="list">
+          ${repeat(this.getWidgetTabGroups_(), item => item.id,
+              (item, index) => html`
+            <div class="widget-row" role="listitem">
+              <button class="widget-row-button" type="button"
+                  data-index="${index}" data-id="${item.id}"
+                  aria-label="${this.computeWidgetRowAriaLabel_(item)}"
+                  @click="${this.onTabGroupClick_}">
+                <span class="cookie-mark" aria-hidden="true">
+                  <cr-icon class="cookie-bg" icon="tab_groups:cookie"></cr-icon>
+                  <span class="widget-color-dot ${
+                      item.isOpen ? '' : 'closed-ring'}"
+                      style="${this.computeWidgetDotStyle_(item)}">
+                  </span>
+                </span>
+                <span class="widget-row-main">
+                  <span class="widget-row-title-line">
+                    <span class="widget-row-title">${item.title}</span>
+                    ${item.isSharedTabGroup ? html`
+                      <cr-icon class="widget-shared-icon"
+                          icon="${this.getGroupIcon_()}" aria-hidden="true">
+                      </cr-icon>
+                    ` : ''}
+                  </span>
+                  <span class="widget-row-meta">${
+                      this.computeWidgetMeta_(item)}</span>
+                </span>
+                <span class="widget-col widget-col-tabs">${
+                    this.computeWidgetTabTitles_(item)}</span>
+                <span class="widget-col widget-col-device">${
+                    this.computeWidgetDevice_(item)}</span>
+                <span class="widget-col widget-col-used">${
+                    item.updateTime}</span>
+              </button>
+              <span class="widget-row-actions">
+                <button class="widget-action-button" type="button"
+                    tabindex="-1" aria-hidden="true"
+                    data-index="${index}" data-id="${item.id}"
+                    @click="${this.onWidgetRowActionClick_}">${
+                    this.i18n(
+                        item.isOpen ? 'modulesTabGroupsWidgetGoTo' :
+                                      'modulesTabGroupsWidgetReopen')}</button>
+              </span>
+            </div>
+          `)}
+        </div>
+      `}
+      <div id="widgetFooter">
+        <button id="widgetCreateNewButton" class="widget-text-button"
+            type="button" @click="${this.onCreateNewTabGroupFromWidgetClick_}">
+          ${this.i18n('modulesTabGroupsWidgetNewTabGroup')}
+        </button>
+        ${!this.isWidgetZeroState_() ? html`
+          <span id="widgetFooterCount">${this.widgetGroupCount_}</span>
+        ` : ''}
+      </div>
+    </div>
+  ` : html`${this.showZeroState ? html`
     <div id="zeroTabGroupsContainer" class="tab-groups">
       <div id="zeroTabGroupsImageContainer">
         <img id="zeroTabGroupsImageLight" class="zero-tab-groups-image"
@@ -89,7 +166,7 @@
         </cr-button>
       </div>
     </div>
-  `}
+  `}`}
 </div>
 ${this.showInfoDialog ? html`
   <ntp-info-dialog show-on-attach

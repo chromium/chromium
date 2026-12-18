@@ -23,12 +23,30 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
   let metrics: MetricsTracker;
 
   setup(() => {
+    loadTimeData.overrideValues({widgetPlatformEnabled: false});
     handler = installMock(
         PageHandlerRemote,
         mock => TabGroupsProxyImpl.setInstance(new TabGroupsProxyImpl(mock)));
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     metrics = fakeMetricsPrivate();
   });
+
+  function createTabGroup(overrides: Partial<TabGroup> = {}): TabGroup {
+    return {
+      id: '0',
+      color: Color.kBlue,
+      title: 'Tab Group',
+      updateTime: 'Recently used',
+      deviceName: 'Test Device',
+      faviconUrls: [],
+      totalTabCount: 1,
+      isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
+      ...overrides,
+    };
+  }
 
   async function createModule(
       tabGroups: TabGroup[]|null,
@@ -548,5 +566,320 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       assertEquals(
           1, metrics.count('NewTabPage.TabGroups.CreateNewTabGroup.ZeroState'));
     });
+  });
+
+  suite('WidgetPlatform', () => {
+    class WidgetPluralStringProxy extends TestPluralStringProxy {
+      override getPluralString(messageName: string, itemCount: number) {
+        this.methodCalled('getPluralString', {messageName, itemCount});
+        if (messageName === 'modulesTabGroupsWidgetGroupCount') {
+          return Promise.resolve(
+              itemCount === 1 ? '1 group' : `${itemCount} groups`);
+        }
+        if (messageName === 'modulesTabGroupsWidgetTabsMore') {
+          return Promise.resolve(
+              itemCount === 1 ? '$1 and 1 more' : `$1 and ${itemCount} more`);
+        }
+        return Promise.resolve(itemCount === 1 ? '1 tab' : `${itemCount} tabs`);
+      }
+    }
+
+    setup(() => {
+      document.body.toggleAttribute('widget-platform-enabled', true);
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesTabGroupsWidgetRowMeta: '$1 · $2',
+        modulesTabGroupsWidgetRowAriaLabel: '$1, $2. $3',
+      });
+      NTPPluralStringProxyImpl.setInstance(new WidgetPluralStringProxy());
+    });
+
+    teardown(() => {
+      document.body.toggleAttribute('widget-platform-enabled', false);
+    });
+
+    test(
+        'renders refreshed rows with open dot, closed ring, and columns',
+        async () => {
+          const module = await createModule([
+            createTabGroup({
+              id: 'g1',
+              color: Color.kRed,
+              title: 'NTP',
+              updateTime: 'Recently used',
+              deviceName: null,
+              totalTabCount: 5,
+              isSharedTabGroup: true,
+              isOpen: true,
+              isOpenInCurrentWindow: true,
+              tabTitles: ['Spec', 'Bugs', 'Figma'],
+            }),
+            createTabGroup({
+              id: 'g2',
+              color: Color.kBlue,
+              title: 'Work',
+              updateTime: 'Used 1 day ago',
+              deviceName: 'Pixel 9',
+              totalTabCount: 2,
+              isSharedTabGroup: false,
+              isOpen: true,
+              isOpenInCurrentWindow: false,
+              tabTitles: ['Mail', 'Chat'],
+            }),
+            createTabGroup({
+              id: 'g3',
+              color: Color.kGreen,
+              title: 'Iceland',
+              updateTime: 'Used 1 week ago',
+              deviceName: null,
+              totalTabCount: 1,
+              isSharedTabGroup: false,
+              isOpen: false,
+              isOpenInCurrentWindow: false,
+              tabTitles: ['Blue Lagoon'],
+            }),
+          ]);
+          await microtasksFinished();
+
+          assertTrue(!!module);
+          assertEquals(
+              0, module.shadowRoot.querySelectorAll('.tab-group').length);
+
+          const rows =
+              module.shadowRoot.querySelectorAll<HTMLElement>('.widget-row');
+          assertEquals(3, rows.length);
+
+          // Open in current window: solid dot, "Open here", "Go to" button.
+          const dot0 =
+              rows[0]!.querySelector<HTMLElement>('.widget-color-dot')!;
+          assertFalse(dot0.classList.contains('closed-ring'));
+          assertTrue(dot0.getAttribute('style')!.includes('background-color'));
+          assertEquals(
+              '5 tabs · Open here',
+              rows[0]!.querySelector('.widget-row-meta')!.textContent.trim());
+          assertEquals(
+              'Spec, Bugs, Figma and 2 more',
+              rows[0]!.querySelector('.widget-col-tabs')!.textContent.trim());
+          assertEquals(
+              'This computer',
+              rows[0]!.querySelector('.widget-col-device')!.textContent.trim());
+          assertEquals(
+              'Go to',
+              rows[0]!.querySelector(
+                          '.widget-action-button')!.textContent.trim());
+          assertTrue(!!rows[0]!.querySelector('.widget-shared-icon'));
+
+          // Open in another window: solid dot, "Open in another window".
+          assertEquals(
+              '2 tabs · Open in another window',
+              rows[1]!.querySelector('.widget-row-meta')!.textContent.trim());
+          assertEquals(
+              'Mail, Chat',
+              rows[1]!.querySelector('.widget-col-tabs')!.textContent.trim());
+          assertEquals(
+              'Pixel 9',
+              rows[1]!.querySelector('.widget-col-device')!.textContent.trim());
+
+          // Closed group: hollow ring, updateTime, "Reopen" button.
+          const dot2 =
+              rows[2]!.querySelector<HTMLElement>('.widget-color-dot')!;
+          assertTrue(dot2.classList.contains('closed-ring'));
+          assertTrue(dot2.getAttribute('style')!.includes('border-color'));
+          assertEquals(
+              '1 tab · Used 1 week ago',
+              rows[2]!.querySelector('.widget-row-meta')!.textContent.trim());
+          assertEquals(
+              'Reopen',
+              rows[2]!.querySelector(
+                          '.widget-action-button')!.textContent.trim());
+
+          // Footer group count.
+          assertEquals(
+              '3 groups',
+              module.shadowRoot.querySelector(
+                                   '#widgetFooterCount')!.textContent.trim());
+        });
+
+    test('row button and action pill open group', async () => {
+      const module = await createModule([
+        createTabGroup({id: 'open-1', title: 'Open', isOpen: true}),
+        createTabGroup({id: 'closed-1', title: 'Closed', isOpen: false}),
+      ]);
+
+      const rowButtons = module.shadowRoot.querySelectorAll<HTMLButtonElement>(
+          '.widget-row-button');
+      assertEquals(2, rowButtons.length);
+      rowButtons[0]!.click();
+      await microtasksFinished();
+      assertEquals(1, handler.getCallCount('openTabGroup'));
+      assertEquals('open-1', handler.getArgs('openTabGroup')[0]);
+      assertEquals(
+          1, metrics.count('NewTabPage.TabGroups.ClickTabGroupIndex', 0));
+
+      // Clicking the Reopen pill on a closed row opens it and prepends it to
+      // the open section without double-firing the row button handler.
+      const rows =
+          module.shadowRoot.querySelectorAll<HTMLElement>('.widget-row');
+      const reopenButton =
+          rows[1]!.querySelector<HTMLButtonElement>('.widget-action-button')!;
+      reopenButton.click();
+      await microtasksFinished();
+      assertEquals(2, handler.getCallCount('openTabGroup'));
+      assertEquals('closed-1', handler.getArgs('openTabGroup')[1]);
+      assertEquals(
+          'Closed',
+          module.shadowRoot.querySelector(
+                               '.widget-row-title')!.textContent.trim());
+    });
+
+    test(
+        'renders singular footer count, empty tab titles, creates new group',
+        async () => {
+          const module = await createModule([createTabGroup({
+            id: 'g-single',
+            title: 'Archived',
+            isOpen: false,
+            tabTitles: [],
+          })]);
+          await microtasksFinished();
+
+          assertEquals(
+              '1 group',
+              module.shadowRoot.querySelector(
+                                   '#widgetFooterCount')!.textContent.trim());
+          assertEquals(
+              '',
+              module.shadowRoot.querySelector(
+                                   '.widget-col-tabs')!.textContent.trim());
+
+          module.shadowRoot
+              .querySelector<HTMLButtonElement>(
+                  '#widgetCreateNewButton')!.click();
+          await microtasksFinished();
+          assertEquals(1, handler.getCallCount('createNewTabGroup'));
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.TabGroups.CreateNewTabGroup.SteadyState'));
+        });
+
+    test(
+        'shows refreshed zero state when empty and creates new group',
+        async () => {
+          const module = await createModule([], false);
+          assertTrue(!!module);
+
+          const zeroState = module.shadowRoot.querySelector('#widgetZeroState');
+          assertTrue(!!zeroState);
+          assertTrue(isVisible(zeroState));
+          assertEquals(
+              'No tab groups yet',
+              module.shadowRoot.querySelector('#widgetZeroStateTitle')!
+                  .textContent.trim());
+          assertFalse(!!module.shadowRoot.querySelector('#widgetFooterCount'));
+
+          const createButton =
+              module.shadowRoot.querySelector<HTMLButtonElement>(
+                  '#widgetCreateNewButton')!;
+          createButton.click();
+          await microtasksFinished();
+
+          assertEquals(1, handler.getCallCount('createNewTabGroup'));
+          assertEquals(
+              1, metrics.count('NewTabPage.TabGroups.CreateNewTabGroup'));
+          assertEquals(
+              1,
+              metrics.count(
+                  'NewTabPage.TabGroups.CreateNewTabGroup.ZeroState'));
+        });
+
+    test(
+        'truncates to whole rows in a fixed-height card and expands on resize',
+        async () => {
+          const wrapper = document.createElement('div');
+          wrapper.style.height = '220px';
+          wrapper.style.width = '312px';
+          document.body.appendChild(wrapper);
+
+          const groups = Array.from(
+              {length: 6},
+              (_, i) => createTabGroup({id: `g${i}`, title: `Group ${i}`}));
+          handler.setPromiseResolveFor(
+              'getTabGroups', {tabGroups: groups, showZeroState: false});
+          const module =
+              await tabGroupsDescriptor.initialize(0) as TabGroupsModuleElement;
+          wrapper.appendChild(module);
+          await microtasksFinished();
+          await new Promise<void>(r => requestAnimationFrame(() => r()));
+          await microtasksFinished();
+
+          const initialRows =
+              module.shadowRoot.querySelectorAll('.widget-row').length;
+          assertTrue(initialRows >= 1 && initialRows < 6);
+
+          // Expanding container height allows all 6 rows to render.
+          wrapper.style.height = '480px';
+          await new Promise<void>(
+              r => requestAnimationFrame(
+                  () => requestAnimationFrame(() => r())));
+          await microtasksFinished();
+          assertEquals(
+              6, module.shadowRoot.querySelectorAll('.widget-row').length);
+        });
+
+    test('renders singular remaining tab titles summary', async () => {
+      const module = await createModule([createTabGroup({
+        id: 'g1',
+        totalTabCount: 3,
+        tabTitles: ['Spec', 'Bugs'],
+      })]);
+      await microtasksFinished();
+
+      assertEquals(
+          'Spec, Bugs and 1 more',
+          module.shadowRoot.querySelector('.widget-col-tabs')
+              ?.textContent.trim());
+    });
+
+    test(
+        'reattaches resize observer after DOM disconnect and reconnect',
+        async () => {
+          const wrapper = document.createElement('div');
+          wrapper.style.height = '220px';
+          wrapper.style.width = '312px';
+          document.body.appendChild(wrapper);
+
+          const groups = Array.from(
+              {length: 6},
+              (_, i) => createTabGroup({id: `g${i}`, title: `Group ${i}`}));
+          handler.setPromiseResolveFor(
+              'getTabGroups', {tabGroups: groups, showZeroState: false});
+          const module =
+              await tabGroupsDescriptor.initialize(0) as TabGroupsModuleElement;
+          wrapper.appendChild(module);
+          await microtasksFinished();
+          await new Promise<void>(r => requestAnimationFrame(() => r()));
+          await microtasksFinished();
+
+          const initialRows =
+              module.shadowRoot.querySelectorAll('.widget-row').length;
+          assertTrue(initialRows >= 1 && initialRows < 6);
+
+          // Move the module out of and back into the DOM without changing
+          // any properties, as happens during drag-and-drop reordering.
+          module.remove();
+          wrapper.appendChild(module);
+          await new Promise<void>(r => requestAnimationFrame(() => r()));
+          await microtasksFinished();
+
+          // Resizing after reconnect still updates the visible rows.
+          wrapper.style.height = '480px';
+          await new Promise<void>(
+              r => requestAnimationFrame(
+                  () => requestAnimationFrame(() => r())));
+          await microtasksFinished();
+          assertEquals(
+              6, module.shadowRoot.querySelectorAll('.widget-row').length);
+        });
   });
 });

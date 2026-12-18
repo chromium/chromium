@@ -34,6 +34,9 @@ export const COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_PREFIX =
 export const COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX =
     '--color-new-tab-page-module-tab-groups-dot-';
 
+const WIDGET_ROW_HEIGHT_PX = 46;
+const WIDGET_ROW_GAP_PX = 2;
+
 const TabGroupsModuleElementBase = I18nMixinLit(CrLitElement);
 
 export function colorIdToString(colorPrefix: string, id: Color): string {
@@ -75,25 +78,63 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
       ariaLabels: {type: Object},
       tabGroups: {type: Array},
       showInfoDialog: {type: Boolean},
+      showZeroState: {type: Boolean},
+      maxVisibleWidgetRows_: {type: Number},
+      widgetTabCounts_: {type: Object},
+      widgetGroupCount_: {type: String},
+      widgetTabTitlesMore_: {type: Object},
     };
   }
 
   accessor ariaLabels: Map<string, string> = new Map();
   accessor tabGroups: TabGroup[] = [];
   accessor showInfoDialog: boolean = false;
-  showZeroState: boolean = false;
+  accessor showZeroState: boolean = false;
+  private accessor maxVisibleWidgetRows_: number|null = null;
+  private accessor widgetTabCounts_: Record<string, string> = {};
+  protected accessor widgetGroupCount_: string = '';
+  private accessor widgetTabTitlesMore_: Record<string, string> = {};
+
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
 
   private handler_: PageHandlerRemote;
+  private listResizeObserver_: ResizeObserver|null = null;
+  private observedListEl_: HTMLElement|null = null;
+  private measureRafId_: number|null = null;
+  private widgetPluralSeq_: number = 0;
 
   constructor() {
     super();
     this.handler_ = TabGroupsProxyImpl.getInstance().handler;
   }
 
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.widgetPlatformEnabled_ && this.hasUpdated) {
+      this.syncListObserver_();
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.disconnectListObserver_();
+  }
+
   override async updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
-    if (changedProperties.has('tabGroups')) {
+    if (this.widgetPlatformEnabled_ &&
+        (!this.observedListEl_ || changedProperties.has('tabGroups') ||
+         changedProperties.has('showZeroState'))) {
+      this.syncListObserver_();
+    }
+
+    if (changedProperties.has('tabGroups') && this.widgetPlatformEnabled_) {
+      await this.updateWidgetPluralStrings_();
+    }
+
+    if (changedProperties.has('tabGroups') && !this.widgetPlatformEnabled_) {
       const entries = await Promise.all(this.tabGroups.map(async group => {
         const label = await this.computeTabGroupButtonAriaLabel_(group);
         return [group.id, label] as const;
@@ -113,6 +154,11 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
   protected computeTabGroupDotColor_(color: Color): string {
     return colorIdToString(
         COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX, color);
+  }
+
+  protected computeWidgetDotStyle_(group: TabGroup): string {
+    const prop = group.isOpen ? 'background-color' : 'border-color';
+    return `${prop}: var(${this.computeTabGroupDotColor_(group.color)})`;
   }
 
   private async computeTabGroupButtonAriaLabel_(group: TabGroup):
@@ -152,6 +198,100 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
     return this.tabGroups.slice(0, MAX_TAB_GROUPS);
   }
 
+  protected getWidgetTabGroups_(): TabGroup[] {
+    if (this.maxVisibleWidgetRows_ !== null) {
+      return this.tabGroups.slice(0, this.maxVisibleWidgetRows_);
+    }
+    return this.tabGroups;
+  }
+
+  protected isWidgetZeroState_(): boolean {
+    return this.showZeroState || this.tabGroups.length === 0;
+  }
+
+  private async updateWidgetPluralStrings_() {
+    const seq = ++this.widgetPluralSeq_;
+    const proxy = MojoPluralStringProxy.getInstance();
+    const groups = this.tabGroups;
+    const [tabCounts, groupCount, tabTitlesMore] = await Promise.all([
+      Promise.all(groups.map(async group => {
+        const count = await proxy.getPluralString(
+            'modulesTabGroupsTabsText', group.totalTabCount);
+        return [group.id, count] as const;
+      })),
+      proxy.getPluralString('modulesTabGroupsWidgetGroupCount', groups.length),
+      Promise.all(groups.map(async group => {
+        if (!group.tabTitles || group.tabTitles.length === 0) {
+          return null;
+        }
+        const remaining =
+            Math.max(0, group.totalTabCount - group.tabTitles.length);
+        if (remaining === 0) {
+          return null;
+        }
+        const template = await proxy.getPluralString(
+            'modulesTabGroupsWidgetTabsMore', remaining);
+        return [
+          group.id,
+          loadTimeData.substituteString(template, group.tabTitles.join(', ')),
+        ] as const;
+      })),
+    ]);
+    if (seq !== this.widgetPluralSeq_) {
+      // A newer tabGroups update superseded this one; drop stale results.
+      return;
+    }
+    this.widgetTabCounts_ = Object.fromEntries(tabCounts);
+    this.widgetGroupCount_ = groupCount;
+    this.widgetTabTitlesMore_ = Object.fromEntries(tabTitlesMore.filter(
+        (entry): entry is readonly[string, string] => entry !== null));
+  }
+
+  private computeWidgetStatus_(group: TabGroup): string {
+    if (group.isOpenInCurrentWindow) {
+      return this.i18n('modulesTabGroupsWidgetOpenHere');
+    }
+    if (group.isOpen) {
+      return this.i18n('modulesTabGroupsWidgetOpenElsewhere');
+    }
+    return group.updateTime;
+  }
+
+  protected computeWidgetMeta_(group: TabGroup): string {
+    const count = this.widgetTabCounts_[group.id] ?? '';
+    const status = this.computeWidgetStatus_(group);
+    if (!count) {
+      return status;
+    }
+    return status ? this.i18n('modulesTabGroupsWidgetRowMeta', count, status) :
+                    count;
+  }
+
+  protected computeWidgetTabTitles_(group: TabGroup): string {
+    if (!group.tabTitles || group.tabTitles.length === 0) {
+      return '';
+    }
+    const joined = group.tabTitles.join(', ');
+    const remaining = Math.max(0, group.totalTabCount - group.tabTitles.length);
+    return remaining > 0 ? (this.widgetTabTitlesMore_[group.id] ?? joined) :
+                           joined;
+  }
+
+  protected computeWidgetDevice_(group: TabGroup): string {
+    return group.deviceName && group.deviceName.trim().length > 0 ?
+        group.deviceName.trim() :
+        this.i18n('modulesTabGroupsWidgetThisComputer');
+  }
+
+  protected computeWidgetRowAriaLabel_(group: TabGroup): string {
+    const action = this.i18n(
+        group.isOpen ? 'modulesTabGroupsWidgetGoToAction' :
+                       'modulesTabGroupsWidgetReopenAction');
+    return this.i18n(
+        'modulesTabGroupsWidgetRowAriaLabel', group.title,
+        this.computeWidgetMeta_(group), action);
+  }
+
   protected onDisableButtonClick_() {
     this.fire('disable-module', {
       message: this.i18n('modulesTabGroupsDisableToastMessage'),
@@ -174,6 +314,11 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
     this.onCreateNewTabGroupClick_(false);
   }
 
+  protected onCreateNewTabGroupFromWidgetClick_(e: Event) {
+    e.stopPropagation();
+    this.onCreateNewTabGroupClick_(this.isWidgetZeroState_());
+  }
+
   private onCreateNewTabGroupClick_(fromZeroStateCard: boolean) {
     this.fire('usage');
     const histogram = 'NewTabPage.TabGroups.CreateNewTabGroup';
@@ -188,9 +333,110 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
     const target = e.currentTarget as HTMLElement;
     const id = target.dataset['id']!;
     const index = Number(target.dataset['index']);
+    this.openTabGroup_(id, index);
+  }
+
+  protected onWidgetRowActionClick_(e: Event) {
+    e.stopPropagation();
+    this.onTabGroupClick_(e);
+  }
+
+  private openTabGroup_(id: string, index: number) {
     this.fire('usage');
     recordSmallCount('NewTabPage.TabGroups.ClickTabGroupIndex', index);
     this.handler_.openTabGroup(id);
+
+    if (this.widgetPlatformEnabled_) {
+      const group = this.tabGroups.find(item => item.id === id);
+      if (group && !group.isOpen) {
+        const updated = this.tabGroups.map(
+            item => item.id === id ? {
+              ...item,
+              isOpen: true,
+              isOpenInCurrentWindow: true,
+              updateTime: this.i18n('modulesTabGroupsRecentlyUsed'),
+            } :
+                                     item);
+        const target = updated.find(item => item.id === id)!;
+        const openHere = [
+          target,
+          ...updated.filter(
+              item => item.isOpenInCurrentWindow && item.id !== id),
+        ];
+        const openOther =
+            updated.filter(item => item.isOpen && !item.isOpenInCurrentWindow);
+        const closed = updated.filter(item => !item.isOpen);
+        this.tabGroups = [...openHere, ...openOther, ...closed];
+      }
+    }
+  }
+
+  private syncListObserver_() {
+    const list = this.shadowRoot.querySelector<HTMLElement>('#widgetList');
+    if (list === this.observedListEl_) {
+      if (list) {
+        this.scheduleRowFitMeasurement_();
+      }
+      return;
+    }
+    this.disconnectListObserver_();
+    if (!list) {
+      if (this.maxVisibleWidgetRows_ !== null) {
+        this.scheduleRowFitMeasurement_();
+      }
+      return;
+    }
+    this.observedListEl_ = list;
+    this.listResizeObserver_ = new ResizeObserver(() => {
+      if (this.observedListEl_) {
+        this.updateMaxVisibleWidgetRows_(this.observedListEl_);
+      }
+    });
+    this.listResizeObserver_.observe(list);
+  }
+
+  private scheduleRowFitMeasurement_() {
+    if (this.measureRafId_ !== null) {
+      return;
+    }
+    this.measureRafId_ = requestAnimationFrame(() => {
+      this.measureRafId_ = null;
+      if (this.observedListEl_) {
+        this.updateMaxVisibleWidgetRows_(this.observedListEl_);
+      } else {
+        this.maxVisibleWidgetRows_ = null;
+      }
+    });
+  }
+
+  private disconnectListObserver_() {
+    if (this.measureRafId_ !== null) {
+      cancelAnimationFrame(this.measureRafId_);
+      this.measureRafId_ = null;
+    }
+    if (this.listResizeObserver_) {
+      this.listResizeObserver_.disconnect();
+      this.listResizeObserver_ = null;
+    }
+    this.observedListEl_ = null;
+  }
+
+  private updateMaxVisibleWidgetRows_(list: HTMLElement) {
+    const availableHeight = list.clientHeight;
+    if (availableHeight <= 0) {
+      return;
+    }
+    const fitCount = Math.max(
+        1,
+        Math.floor(
+            (availableHeight + WIDGET_ROW_GAP_PX) /
+            (WIDGET_ROW_HEIGHT_PX + WIDGET_ROW_GAP_PX)));
+    if (list.scrollHeight > availableHeight) {
+      this.maxVisibleWidgetRows_ = fitCount;
+    } else if (this.maxVisibleWidgetRows_ !== null) {
+      this.maxVisibleWidgetRows_ =
+          fitCount >= this.tabGroups.length ? null : fitCount;
+    }
   }
 
   protected getLibraryAddIcon_(): string {
@@ -225,14 +471,17 @@ async function createElement(): Promise<TabGroupsModuleElement|null> {
     return null;
   }
 
-  if (!showZeroState && tabGroups.length === 0) {
+  const widgetPlatformEnabled =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
+  if (!showZeroState && !widgetPlatformEnabled && tabGroups.length === 0) {
     // If zero-state is disabled and there are no groups, skip rendering module.
     return null;
   }
 
   const element = document.createElement('ntp-tab-groups-module');
   element.tabGroups = tabGroups;
-  element.showZeroState = showZeroState;
+  element.showZeroState =
+      showZeroState || (widgetPlatformEnabled && tabGroups.length === 0);
   return element;
 }
 
