@@ -123,6 +123,8 @@ class AwContents : public FindHelper::Listener,
                                  const std::string& realm);
 
   void SetOffscreenPreRaster(bool enabled);
+  // Sets whether scrolling uses async BeginFrames; see BrowserViewRenderer.
+  void SetAsyncScrollingEnabled(bool enabled);
 
   // Methods called from Java.
   void SetJavaPeers(JNIEnv* env,

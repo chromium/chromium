@@ -38,6 +38,10 @@ BASE_FEATURE(kWebViewObserveAccessibilityState,
 // Kill switch for Profile.addQuicHints.
 BASE_FEATURE(kWebViewAddQuicHints, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch allowing eligible surfaces (such as WebSurface) to scroll
+// asynchronously without blocking the UI thread after VSync.
+BASE_FEATURE(kWebViewAsyncScrolling, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables kAvoidUnnecessaryBeforeUnloadCheckSync on Android WebView, allowing
 // navigations without beforeunload handlers to continue synchronously. Note
 // that this will only take effect iff both this feature flag and the

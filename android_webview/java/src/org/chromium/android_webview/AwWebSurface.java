@@ -52,6 +52,7 @@ public class AwWebSurface {
     @Nullable private AwContents mAwContents;
     private int mWidth;
     private int mHeight;
+    private boolean mAsyncScrollingEnabled;
 
     public AwWebSurface(EventListener eventListener) {
         assert eventListener != null : "EventListener cannot be null.";
@@ -82,6 +83,7 @@ public class AwWebSurface {
         if (mAwContents != null && mAwContents != awContents) {
             mAwContents.setWebSurface(null);
             mAwContents.setInvalidateListener(null);
+            mAwContents.setAsyncScrollingEnabled(false);
             mAwContents.getSettings().setForceFullscreenUnsupported(false);
             AwDisplayCutoutController cutoutController = mAwContents.getDisplayCutoutController();
             if (cutoutController != null) {
@@ -96,6 +98,7 @@ public class AwWebSurface {
         if (mAwContents != null) {
             mAwContents.setWebSurface(this);
             mAwContents.setInvalidateListener(mEventListener::onInvalidate);
+            mAwContents.setAsyncScrollingEnabled(mAsyncScrollingEnabled);
             mAwContents
                     .getSettings()
                     .setForceFullscreenUnsupported(!mAwContents.hasFullscreenListener());
@@ -120,6 +123,14 @@ public class AwWebSurface {
         WebContents webContents = mAwContents == null ? null : mAwContents.getWebContents();
         if (webContents != null) {
             AwWebSurfaceJni.get().setForWebContents(webContents, this);
+        }
+    }
+
+    public void setAsyncScrollingEnabled(boolean enabled) {
+        if (mAsyncScrollingEnabled == enabled) return;
+        mAsyncScrollingEnabled = enabled;
+        if (mAwContents != null) {
+            mAwContents.setAsyncScrollingEnabled(enabled);
         }
     }
 

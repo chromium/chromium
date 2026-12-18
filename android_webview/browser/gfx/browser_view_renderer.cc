@@ -18,6 +18,7 @@
 #include "android_webview/common/aw_features.h"
 #include "base/auto_reset.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
@@ -640,6 +641,7 @@ void BrowserViewRenderer::DidInitializeCompositor(
     root_frame_sink_proxy_->AddChildFrameSinkId(frame_sink_id);
 
   compositor->SetBeginFrameSource(begin_frame_source_.get());
+  compositor->SetBeginFrameMode(begin_frame_mode_);
 
   // At this point, the RVHChanged event for the new RVH that contains the
   // |compositor| might have been fired already, in which case just set the
@@ -922,6 +924,16 @@ void BrowserViewRenderer::DidOverscroll(
 
 void BrowserViewRenderer::SetOverscrollCallback(OverscrollCallback callback) {
   overscroll_callback_ = std::move(callback);
+}
+
+void BrowserViewRenderer::SetAsyncScrollingEnabled(bool enabled) {
+  begin_frame_mode_ =
+      enabled && base::FeatureList::IsEnabled(features::kWebViewAsyncScrolling)
+          ? content::SynchronousCompositor::BeginFrameMode::kAsynchronous
+          : content::SynchronousCompositor::BeginFrameMode::kSynchronous;
+  for (const auto& [frame_sink_id, compositor] : compositor_map_) {
+    compositor->SetBeginFrameMode(begin_frame_mode_);
+  }
 }
 
 ui::TouchHandleDrawable* BrowserViewRenderer::CreateDrawable() {

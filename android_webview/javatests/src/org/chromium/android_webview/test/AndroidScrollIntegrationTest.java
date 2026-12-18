@@ -10,6 +10,9 @@ import static org.chromium.android_webview.test.AwActivityTestRule.WAIT_TIMEOUT_
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.ViewTreeObserver;
 
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
@@ -33,6 +36,8 @@ import org.chromium.android_webview.test.util.GraphicsTestUtils;
 import org.chromium.android_webview.test.util.JavascriptEventObserver;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.content_public.browser.GestureListenerManager;
@@ -40,16 +45,27 @@ import org.chromium.content_public.browser.GestureStateListener;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.net.test.util.TestWebServer;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Integration tests for synchronous scrolling. */
+/** Integration tests for synchronous and asynchronous scrolling. */
 @RunWith(Parameterized.class)
 @UseParametersRunnerFactory(AwJUnit4ClassRunnerWithParameters.Factory.class)
 public class AndroidScrollIntegrationTest extends AwParameterizedTest {
     private static final double EPSILON = 1e-5;
+    // CSS-to-physical pixel rounding can differ by up to 2 px between JS and View scroll offsets.
+    private static final int ASYNC_SCROLL_TOLERANCE_PX = 2;
+    // Scroll offset halfway down the 10000 CSS px test page used by async-scroll tests.
+    private static final int ASYNC_MID_PAGE_SCROLL_CSS_PX = 5000;
+    // Drag distance large enough to visibly scroll the page during async drag tests.
+    private static final int ASYNC_SCROLL_DRAG_DISTANCE_PX = 400;
 
     @Rule public AwActivityTestRule mActivityTestRule;
 
@@ -185,7 +201,8 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
                     height: 10000px;
                     background-color: blue;
                 }
-            </style>""";
+            </style>
+            """;
     private static final String TEST_PAGE_COMMON_CONTENT = "<div>test div</div> ";
 
     private String makeTestPage(
@@ -199,7 +216,8 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
                             window.onscroll = function(oEvent) {
                                 %s.notifyJava();
                             }
-                            </script>""",
+                            </script>
+                            """,
                             onscrollObserver);
         }
         if (firstFrameObserver != null) {
@@ -217,7 +235,8 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
                                 }
                             };
                             window.requestAnimationFrame(window.onAnimationFrame);
-                            </script>""",
+                            </script>
+                            """,
                             firstFrameObserver);
         }
         return CommonResources.makeHtmlPageFrom(TEST_PAGE_COMMON_HEADERS, content);
@@ -854,7 +873,8 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
                 """
                 <div>
                     <div style="width:10000px; height: 10000px;"> force scrolling </div>
-                </div>""");
+                </div>
+                """);
 
         InstrumentationRegistry.getInstrumentation()
                 .runOnMainSync(
@@ -1034,5 +1054,401 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
                     int[] scroll = getScrollOnMainSync(testContainerView);
                     return scroll[1] > 0;
                 });
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    // Test drags are sent at once, so latency compensation could drop their scroll updates.
+    @CommandLineFlags.Add({"disable-features=CompensateGestureScrollUpdateLatency"})
+    public void testAsyncScroll_dragRenders() throws Throwable {
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+
+        dragDown(view, ASYNC_SCROLL_DRAG_DISTANCE_PX);
+
+        CriteriaHelper.pollUiThread(
+                () -> view.getScrollY() > 0, "Drag didn't scroll the container view");
+        // Times out and fails if no frame is drawn after the drag.
+        mActivityTestRule.waitForVisualStateCallback(view.getAwContents());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        "disable-features=WebViewAsyncScrolling,CompensateGestureScrollUpdateLatency"
+    })
+    public void testAsyncScroll_dragRendersWithKillSwitch() throws Throwable {
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+
+        dragDown(view, ASYNC_SCROLL_DRAG_DISTANCE_PX);
+
+        CriteriaHelper.pollUiThread(
+                () -> view.getScrollY() > 0, "Drag didn't scroll the container view");
+        // Times out and fails if no frame is drawn after the drag.
+        mActivityTestRule.waitForVisualStateCallback(view.getAwContents());
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_flingProgresses() throws Throwable {
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+        int flingVelocityPxPerSec = 2000;
+
+        ThreadUtils.runOnUiThreadBlocking(() -> awContents.flingScroll(0, flingVelocityPxPerSec));
+        CriteriaHelper.pollUiThread(() -> view.getScrollY() > 0);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> getPageScrollY(awContents, contentsClient) > 0);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=CompensateGestureScrollUpdateLatency"})
+    public void testAsyncScroll_dragIntoBottomEdgeKeepsScrollPosition() throws Throwable {
+        // Regression check: dragging past the bottom edge in async mode must not snap scrollY back.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+
+        // Read v.getScrollY() directly; the callback's scrollY also receives drawn frame offsets.
+        LinkedBlockingQueue<Integer> scrollOffsets = new LinkedBlockingQueue<>();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        view.setOnScrollChangeListener(
+                                (v, _, _, _, _) -> scrollOffsets.add(v.getScrollY())));
+
+        String maxScrollY = "(document.documentElement.scrollHeight - window.innerHeight)";
+        int viewHeight = ThreadUtils.runOnUiThreadBlocking(view::getHeight);
+        float touchX = 50;
+        float edgeMarginPx = 50;
+        int dragSteps = 30;
+        int dragStepPx = 60;
+
+        // Start 300 CSS px above the bottom edge (several drag steps away) and offset by 6 CSS px
+        // per pass so consecutive runs cross the bottom edge at different fractions of a drag step.
+        int[] distancesFromBottomCssPx = new int[] {300, 306, 312, 318};
+        for (int distanceCssPx : distancesFromBottomCssPx) {
+            mActivityTestRule.executeJavaScriptAndWaitForResult(
+                    awContents,
+                    contentsClient,
+                    "window.scrollTo(0, " + maxScrollY + " - " + distanceCssPx + ")");
+            int startScrollY = waitForContainerViewScrollY(view, contentsClient);
+            // Drop offsets from the scrollTo() above so only this drag's offsets are checked.
+            scrollOffsets.clear();
+
+            float startY = Math.min(1000, viewHeight - edgeMarginPx);
+            dragUpWithoutFling(view, touchX, startY, dragSteps, dragStepPx);
+
+            String atBottom = "window.scrollY > " + maxScrollY + " - " + ASYNC_SCROLL_TOLERANCE_PX;
+            CriteriaHelper.pollInstrumentationThread(
+                    () ->
+                            Boolean.parseBoolean(
+                                    mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                            awContents, contentsClient, atBottom)));
+            // Wait two frames to ensure late overscroll acks do not pull the page back.
+            mActivityTestRule.waitForVisualStateCallback(awContents);
+            mActivityTestRule.waitForVisualStateCallback(awContents);
+            Assert.assertEquals(
+                    "true",
+                    mActivityTestRule.executeJavaScriptAndWaitForResult(
+                            awContents, contentsClient, atBottom));
+            int endScrollY = waitForContainerViewScrollY(view, contentsClient);
+
+            // Verify the container View's scroll offset progressed monotonically downward
+            // throughout the drag (never snapped backward when overscrolling at the bottom edge)
+            // and ended at the final settled scroll position.
+            List<Integer> dragScrollOffsets = new ArrayList<>();
+            scrollOffsets.drainTo(dragScrollOffsets);
+            int previousScrollY = startScrollY;
+            for (int scrollY : dragScrollOffsets) {
+                Assert.assertTrue(
+                        "Scrolled back from " + previousScrollY + " to " + scrollY,
+                        scrollY >= previousScrollY);
+                previousScrollY = scrollY;
+            }
+            Assert.assertEquals(endScrollY, previousScrollY);
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_pageDownScrollsFromCurrentPosition() throws Throwable {
+        // pageDown() reads the container View's scrollY, so it must start from the async offset.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                awContents,
+                contentsClient,
+                "window.scrollTo(0, " + ASYNC_MID_PAGE_SCROLL_CSS_PX + ")");
+        int scrollY = waitForContainerViewScrollY(view, contentsClient);
+
+        Assert.assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(() -> awContents.pageDown(/* bottom= */ false)));
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        getPageScrollY(awContents, contentsClient)
+                                > scrollY + ASYNC_SCROLL_TOLERANCE_PX);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=CompensateGestureScrollUpdateLatency"})
+    public void testAsyncScroll_enablingSynchronousScrollingKeepsScrollPosition() throws Throwable {
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                awContents,
+                contentsClient,
+                "window.scrollTo(0, " + ASYNC_MID_PAGE_SCROLL_CSS_PX + ")");
+        int scrollY = waitForContainerViewScrollY(view, contentsClient);
+        Assert.assertTrue(scrollY > 0);
+
+        ThreadUtils.runOnUiThreadBlocking(() -> awContents.setAsyncScrollingEnabled(false));
+        mActivityTestRule.waitForVisualStateCallback(awContents);
+        Assert.assertEquals(
+                scrollY, getPageScrollY(awContents, contentsClient), ASYNC_SCROLL_TOLERANCE_PX);
+        Assert.assertEquals(scrollY, (int) ThreadUtils.runOnUiThreadBlocking(view::getScrollY));
+
+        dragDown(view, ASYNC_SCROLL_DRAG_DISTANCE_PX);
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        getPageScrollY(awContents, contentsClient)
+                                > scrollY + ASYNC_SCROLL_TOLERANCE_PX);
+        Assert.assertTrue(waitForContainerViewScrollY(view, contentsClient) > scrollY);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_scrollToDuringFlingKeepsPositionInSync() throws Throwable {
+        // Verify programmatic scrollTo() mid-fling isn't overwritten by late async fling updates.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+        int flingVelocityPxPerSec = 6000;
+        int flingStartedScrollY = 100;
+        long settlePollIntervalMs = 200; // Two equal reads 200 ms apart confirm settle.
+
+        int targetScrollY = getMaxScrollY(awContents, contentsClient) / 2;
+        Assert.assertTrue(targetScrollY > flingStartedScrollY);
+
+        ThreadUtils.runOnUiThreadBlocking(() -> awContents.flingScroll(0, flingVelocityPxPerSec));
+        CriteriaHelper.pollUiThread(() -> view.getScrollY() > flingStartedScrollY);
+        ThreadUtils.runOnUiThreadBlocking(() -> view.scrollTo(0, targetScrollY));
+
+        // Starts below any scroll offset so the first poll can't look settled.
+        AtomicInteger lastScrollY = new AtomicInteger(-1);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    int pageScrollY = getPageScrollY(awContents, contentsClient);
+                    int previousScrollY = lastScrollY.getAndSet(pageScrollY);
+                    return pageScrollY >= targetScrollY - ASYNC_SCROLL_TOLERANCE_PX
+                            && pageScrollY == previousScrollY;
+                },
+                CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL,
+                settlePollIntervalMs);
+        int containerViewScrollY = waitForContainerViewScrollY(view, contentsClient);
+        Assert.assertTrue(containerViewScrollY >= targetScrollY - ASYNC_SCROLL_TOLERANCE_PX);
+        Assert.assertEquals(
+                getPageScrollY(awContents, contentsClient),
+                containerViewScrollY,
+                ASYNC_SCROLL_TOLERANCE_PX);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_scrollToAfterIdlePersistsOnSwitchToSync() throws Throwable {
+        // Verify a prior async BeginFrame response does not clobber a later programmatic scrollTo()
+        // when drained on mode switch or the next BeginFrame.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+        // Trigger a one-off async BeginFrame at scrollY == 0 and wait for the frame to settle.
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                awContents, contentsClient, "document.body.style.opacity = '0.99'");
+        mActivityTestRule.waitForVisualStateCallback(awContents);
+        int targetScrollY = getMaxScrollY(awContents, contentsClient) / 2;
+        Assert.assertTrue(targetScrollY > ASYNC_SCROLL_TOLERANCE_PX);
+
+        int scrollAfterSwitch =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            view.scrollTo(0, targetScrollY);
+                            awContents.setAsyncScrollingEnabled(false);
+                            return view.getScrollY();
+                        });
+        Assert.assertEquals(targetScrollY, scrollAfterSwitch, ASYNC_SCROLL_TOLERANCE_PX);
+        mActivityTestRule.waitForVisualStateCallback(awContents);
+
+        Assert.assertEquals(
+                targetScrollY,
+                ThreadUtils.runOnUiThreadBlocking(view::getScrollY),
+                ASYNC_SCROLL_TOLERANCE_PX);
+        Assert.assertEquals(
+                targetScrollY,
+                getPageScrollY(awContents, contentsClient),
+                ASYNC_SCROLL_TOLERANCE_PX);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_reportsScrollVelocityDuringFling() throws Throwable {
+        // Verify scroll velocity stays populated in async mode even when UpdateState updates
+        // root_scroll_offset_ before the previous BeginFrame response is drained.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+        int flingVelocityPxPerSec = 6000;
+        int minPositiveVelocityFrames = 3;
+        CountDownLatch positiveVelocityFrames = new CountDownLatch(minPositiveVelocityFrames);
+        ViewTreeObserver.OnPreDrawListener preDrawListener =
+                () -> {
+                    if (awContents.getVelocityInPixelsPerSecondForTesting() > 0f) {
+                        positiveVelocityFrames.countDown();
+                    }
+                    return true;
+                };
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    view.getViewTreeObserver().addOnPreDrawListener(preDrawListener);
+                    awContents.flingScroll(0, flingVelocityPxPerSec);
+                });
+
+        try {
+            Assert.assertTrue(
+                    positiveVelocityFrames.await(WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS));
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> view.getViewTreeObserver().removeOnPreDrawListener(preDrawListener));
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_scrollOffsetAfterCapturePicture() throws Throwable {
+        // Verify software draws (DemandDrawSw via capturePicture) preserve the async scroll offset.
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        ScrollTestContainerView view = createAsyncScrollTestView(contentsClient);
+        AwContents awContents = view.getAwContents();
+        int targetScrollYPix = 322;
+
+        scrollToOnMainSync(view, 0, targetScrollYPix);
+        int scrolledYPix = waitForContainerViewScrollY(view, contentsClient);
+        Assert.assertTrue(scrolledYPix > 0);
+
+        ThreadUtils.runOnUiThreadBlocking(awContents::capturePicture);
+
+        Assert.assertEquals(
+                scrolledYPix,
+                ThreadUtils.runOnUiThreadBlocking(view::getScrollY),
+                ASYNC_SCROLL_TOLERANCE_PX);
+        Assert.assertEquals(
+                scrolledYPix,
+                getPageScrollY(awContents, contentsClient),
+                ASYNC_SCROLL_TOLERANCE_PX);
+    }
+
+    private ScrollTestContainerView createAsyncScrollTestView(TestAwContentsClient contentsClient)
+            throws Exception {
+        ScrollTestContainerView view =
+                (ScrollTestContainerView)
+                        mActivityTestRule.createAwTestContainerViewOnMainSync(contentsClient);
+        loadTestPageAndWaitForFirstFrame(view, contentsClient, null, "");
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> view.getAwContents().setAsyncScrollingEnabled(true));
+        return view;
+    }
+
+    private static void dragDown(ScrollTestContainerView view, int distancePx) {
+        AwTestTouchUtils.dragCompleteView(
+                view,
+                /* fromX= */ 0,
+                /* toX= */ 0,
+                /* fromY= */ 0,
+                /* toY= */ -distancePx,
+                /* stepCount= */ 10);
+    }
+
+    // Drags up at ~60 Hz, then pauses before lifting so the drag doesn't fling.
+    private static void dragUpWithoutFling(
+            ScrollTestContainerView view, float x, float startY, int steps, int stepPx) {
+        long frameIntervalMs = 16; // ~60 Hz frame pacing.
+        long pauseBeforeUpMs = 100; // Pause long enough to avoid triggering a fling.
+        long downTime = SystemClock.uptimeMillis();
+        float y = startY;
+        dispatchTouchEventOnUiThread(view, downTime, MotionEvent.ACTION_DOWN, x, y);
+        for (int i = 0; i < steps; i++) {
+            y -= stepPx;
+            dispatchTouchEventOnUiThread(view, downTime, MotionEvent.ACTION_MOVE, x, y);
+            SystemClock.sleep(frameIntervalMs);
+        }
+        SystemClock.sleep(pauseBeforeUpMs);
+        dispatchTouchEventOnUiThread(view, downTime, MotionEvent.ACTION_MOVE, x, y);
+        dispatchTouchEventOnUiThread(view, downTime, MotionEvent.ACTION_UP, x, y);
+    }
+
+    private static void dispatchTouchEventOnUiThread(
+            ScrollTestContainerView view, long downTime, int action, float x, float y) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    MotionEvent event =
+                            MotionEvent.obtain(
+                                    downTime,
+                                    SystemClock.uptimeMillis(),
+                                    action,
+                                    x,
+                                    y,
+                                    /* metaState= */ 0);
+                    view.dispatchTouchEvent(event);
+                    event.recycle();
+                });
+    }
+
+    private int getPageScrollY(AwContents awContents, TestAwContentsClient contentsClient)
+            throws Exception {
+        return Integer.parseInt(
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        awContents,
+                        contentsClient,
+                        "Math.round(window.scrollY * window.devicePixelRatio)"));
+    }
+
+    private int getMaxScrollY(AwContents awContents, TestAwContentsClient contentsClient)
+            throws Exception {
+        return Integer.parseInt(
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        awContents,
+                        contentsClient,
+                        "Math.round((document.documentElement.scrollHeight - window.innerHeight)"
+                                + " * window.devicePixelRatio)"));
+    }
+
+    private int waitForContainerViewScrollY(
+            ScrollTestContainerView view, TestAwContentsClient contentsClient) {
+        AwContents awContents = view.getAwContents();
+        AtomicInteger containerViewScrollY = new AtomicInteger();
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    int pageScrollY = getPageScrollY(awContents, contentsClient);
+                    int scrollY = ThreadUtils.runOnUiThreadBlocking(view::getScrollY);
+                    containerViewScrollY.set(scrollY);
+                    return Math.abs(scrollY - pageScrollY) <= ASYNC_SCROLL_TOLERANCE_PX;
+                });
+        return containerViewScrollY.get();
     }
 }

@@ -15,10 +15,12 @@
 #include "android_webview/browser/gfx/compositor_frame_consumer.h"
 #include "android_webview/browser/gfx/render_thread_manager.h"
 #include "android_webview/browser/gfx/test/rendering_test.h"
+#include "android_webview/common/aw_features.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "content/public/test/test_synchronous_compositor_android.h"
@@ -867,5 +869,49 @@ class SoftwareDrawTopControlsTest : public RenderingTest {
 };
 
 RENDERING_TEST_F(SoftwareDrawTopControlsTest);
+
+class BeginFrameModePropagatesToCompositorsTest : public RenderingTest {
+ public:
+  void StartTest() override {
+    using BeginFrameMode = content::SynchronousCompositor::BeginFrameMode;
+    EXPECT_EQ(BeginFrameMode::kSynchronous, compositor_->begin_frame_mode());
+
+    browser_view_renderer_->SetAsyncScrollingEnabled(true);
+    EXPECT_EQ(BeginFrameMode::kAsynchronous, compositor_->begin_frame_mode());
+
+    // Compositors initialized later inherit the current mode.
+    content::TestSynchronousCompositor new_compositor(viz::FrameSinkId(2, 0));
+    new_compositor.SetClient(browser_view_renderer_.get());
+    EXPECT_EQ(BeginFrameMode::kAsynchronous, new_compositor.begin_frame_mode());
+
+    browser_view_renderer_->SetAsyncScrollingEnabled(false);
+    EXPECT_EQ(BeginFrameMode::kSynchronous, compositor_->begin_frame_mode());
+    EXPECT_EQ(BeginFrameMode::kSynchronous, new_compositor.begin_frame_mode());
+
+    EndTest();
+  }
+};
+
+RENDERING_TEST_F(BeginFrameModePropagatesToCompositorsTest);
+
+class BeginFrameModeKillSwitchKeepsSyncTest : public RenderingTest {
+ public:
+  void StartTest() override {
+    using BeginFrameMode = content::SynchronousCompositor::BeginFrameMode;
+    base::test::ScopedFeatureList disabled_feature;
+    disabled_feature.InitAndDisableFeature(features::kWebViewAsyncScrolling);
+
+    browser_view_renderer_->SetAsyncScrollingEnabled(true);
+    EXPECT_EQ(BeginFrameMode::kSynchronous, compositor_->begin_frame_mode());
+
+    content::TestSynchronousCompositor new_compositor(viz::FrameSinkId(2, 0));
+    new_compositor.SetClient(browser_view_renderer_.get());
+    EXPECT_EQ(BeginFrameMode::kSynchronous, new_compositor.begin_frame_mode());
+
+    EndTest();
+  }
+};
+
+RENDERING_TEST_F(BeginFrameModeKillSwitchKeepsSyncTest);
 
 }  // namespace android_webview

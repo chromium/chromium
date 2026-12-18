@@ -206,6 +206,9 @@ class BrowserViewRenderer : public content::SynchronousCompositorClient,
       const gfx::Vector2dF& fling_velocity,
       const cc::OverscrollBehavior& overscroll_behavior)>;
   void SetOverscrollCallback(OverscrollCallback callback);
+  // Sets whether compositors, including ones added later, use async
+  // BeginFrames. Has no effect while kWebViewAsyncScrolling is disabled.
+  void SetAsyncScrollingEnabled(bool enabled);
 
   // Visible for testing.
   content::SynchronousCompositor* GetActiveCompositorForTesting() const {
@@ -306,6 +309,10 @@ class BrowserViewRenderer : public content::SynchronousCompositorClient,
   // spot over a period of time).
   gfx::Vector2dF overscroll_rounding_error_;
   OverscrollCallback overscroll_callback_;
+  // Applied to every compositor in `compositor_map_`, including ones added
+  // later.
+  content::SynchronousCompositor::BeginFrameMode begin_frame_mode_ =
+      content::SynchronousCompositor::BeginFrameMode::kSynchronous;
 
   // The scroll to apply after the next scroll state update.
   std::optional<gfx::Point> scroll_on_scroll_state_update_;

@@ -764,6 +764,11 @@ void AwContents::SetOffscreenPreRaster(bool enabled) {
   browser_view_renderer_.SetOffscreenPreRaster(enabled);
 }
 
+void AwContents::SetAsyncScrollingEnabled(bool enabled) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  browser_view_renderer_.SetAsyncScrollingEnabled(enabled);
+}
+
 void AwContents::AddVisitedLinks(
     const std::vector<std::string>& visited_link_strings) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);

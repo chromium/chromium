@@ -43,6 +43,8 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.net.test.util.TestWebServer;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 /** Tests for {@link AwWebSurface}. */
 @RunWith(Parameterized.class)
 @UseParametersRunnerFactory(AwJUnit4ClassRunnerWithParameters.Factory.class)
@@ -50,6 +52,13 @@ import org.chromium.net.test.util.TestWebServer;
 // Test drags are sent at once, so latency compensation could drop their scroll updates.
 @CommandLineFlags.Add({"disable-features=CompensateGestureScrollUpdateLatency"})
 public class AwWebSurfaceTest extends AwParameterizedTest {
+    // CSS-to-physical pixel rounding can differ by up to 2 px between JS and View scroll offsets.
+    private static final int SCROLL_TOLERANCE_PX = 2;
+    // Scroll offset halfway down the 5000 CSS px test page used by async-scroll tests.
+    private static final int MID_PAGE_SCROLL_CSS_PX = 2500;
+    // Drag distance large enough to scroll past the 50 CSS px red header into the green body.
+    private static final int SCROLL_DRAG_DISTANCE_PX = 400;
+
     @Rule public AwActivityTestRule mActivityTestRule;
 
     private TestAwContentsClient mContentsClient;
@@ -201,6 +210,10 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
     @SmallTest
     @Feature({"AndroidWebView"})
     public void testOverscroll() throws Throwable {
+        verifyOverscroll(/* synchronousScrollingEnabled= */ true);
+    }
+
+    private void verifyOverscroll(boolean synchronousScrollingEnabled) throws Throwable {
         CallbackHelper overScrollHelper = new CallbackHelper();
         float[] firstOverScrollDelta = new float[2];
         AwWebSurface surface =
@@ -227,7 +240,11 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
                 "<html><body style='margin:0; height: 100px;'></body></html>");
         mActivityTestRule.waitForVisualStateCallback(mAwContents);
 
-        ThreadUtils.runOnUiThreadBlocking(() -> surface.setAwContents(mAwContents));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    surface.setAsyncScrollingEnabled(!synchronousScrollingEnabled);
+                    surface.setAwContents(mAwContents);
+                });
 
         // Drag down in a single move, so everything beyond the touch slop overscrolls at once.
         long downTime = SystemClock.uptimeMillis();
@@ -240,6 +257,8 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
         int touchSlop = ViewConfiguration.get(mContainerView.getContext()).getScaledTouchSlop();
         assertEquals(0f, firstOverScrollDelta[0], 0f);
         assertEquals(200 - touchSlop, firstOverScrollDelta[1], 2f);
+
+        ThreadUtils.runOnUiThreadBlocking(() -> surface.setAwContents(null));
     }
 
     @Test
@@ -582,6 +601,126 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
         } finally {
             webServer.shutdown();
         }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_drawsAndUpdatesContainerViewScroll() throws Throwable {
+        AwWebSurface surface = bindAsyncScrollSurface();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> assertEquals(Color.RED, drawAndGetTopPixel(surface)));
+
+        scrollDownByDragging(SCROLL_DRAG_DISTANCE_PX);
+        CriteriaHelper.pollUiThread(() -> drawAndGetTopPixel(surface) == Color.GREEN);
+        CriteriaHelper.pollUiThread(() -> mAwContents.getScrollY() > 0);
+
+        ThreadUtils.runOnUiThreadBlocking(() -> surface.setAwContents(null));
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_overscrollStillReported() throws Throwable {
+        verifyOverscroll(/* synchronousScrollingEnabled= */ false);
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testAsyncScroll_unbindingKeepsScrollPosition() throws Throwable {
+        AwWebSurface surface = bindAsyncScrollSurface();
+
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "window.scrollTo(0, " + MID_PAGE_SCROLL_CSS_PX + ")");
+        int scrollY = waitForContainerViewScrollY();
+        assertTrue(scrollY > 0);
+
+        ThreadUtils.runOnUiThreadBlocking(() -> surface.setAwContents(null));
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        assertEquals(scrollY, getPageScrollY(), SCROLL_TOLERANCE_PX);
+        assertEquals(
+                scrollY, (int) ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.getScrollY()));
+
+        scrollDownByDragging(SCROLL_DRAG_DISTANCE_PX);
+        CriteriaHelper.pollInstrumentationThread(
+                () -> getPageScrollY() > scrollY + SCROLL_TOLERANCE_PX);
+        assertTrue(waitForContainerViewScrollY() > scrollY);
+    }
+
+    /**
+     * Loads a tall page with a 50 CSS px red header above a 5000 CSS px green body and binds an
+     * async-scrolling {@link AwWebSurface} to {@code mAwContents}.
+     */
+    private AwWebSurface bindAsyncScrollSurface() throws Throwable {
+        AwWebSurface surface =
+                new AwWebSurface(
+                        new TestEventListener() {
+                            @Override
+                            public void onInvalidate(boolean insideVSync) {
+                                super.onInvalidate(insideVSync);
+                                mContainerView.invalidate();
+                            }
+                        });
+
+        mAwContents.getSettings().setJavaScriptEnabled(true);
+        mActivityTestRule.loadHtmlSync(
+                mAwContents,
+                mContentsClient.getOnPageFinishedHelper(),
+                "<html><body style='margin:0;'>"
+                        + "<div style='height:50px;background-color:rgb(255,0,0);'></div>"
+                        + "<div style='height:5000px;background-color:rgb(0,255,0);'></div>"
+                        + "</body></html>");
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    surface.setAsyncScrollingEnabled(true);
+                    surface.setAwContents(mAwContents);
+                });
+        return surface;
+    }
+
+    /**
+     * Drags upward on {@code mContainerView} so the page scrolls downward by {@code distancePx}.
+     */
+    private void scrollDownByDragging(int distancePx) {
+        AwTestTouchUtils.dragCompleteView(
+                mContainerView,
+                /* fromX= */ 0,
+                /* toX= */ 0,
+                /* fromY= */ 0,
+                /* toY= */ -distancePx,
+                /* stepCount= */ 10);
+    }
+
+    /** Draws the top-left 100x100 px of {@code surface} and samples a pixel inside the header. */
+    private static int drawAndGetTopPixel(AwWebSurface surface) {
+        Bitmap bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        surface.draw(new Canvas(bitmap));
+        return bitmap.getPixel(50, 10);
+    }
+
+    /** Returns the page's vertical scroll offset in physical pixels. */
+    private int getPageScrollY() throws Exception {
+        return Integer.parseInt(
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        mAwContents,
+                        mContentsClient,
+                        "Math.round(window.scrollY * window.devicePixelRatio)"));
+    }
+
+    /** Waits for the container View's scroll offset to match the page and returns it. */
+    private int waitForContainerViewScrollY() {
+        AtomicInteger containerViewScrollY = new AtomicInteger();
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    int pageScrollY = getPageScrollY();
+                    int scrollY = ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.getScrollY());
+                    containerViewScrollY.set(scrollY);
+                    return Math.abs(scrollY - pageScrollY) <= SCROLL_TOLERANCE_PX;
+                });
+        return containerViewScrollY.get();
     }
 
     /** Records invalidations and leaves all scrolling to the page. */

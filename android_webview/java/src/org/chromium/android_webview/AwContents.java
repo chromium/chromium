@@ -4229,6 +4229,11 @@ public class AwContents implements SmartClipProvider {
         return AwContentsJni.get().isDisplayingInterstitialForTesting(mNativeAwContents);
     }
 
+    /** Returns the last compositor scroll velocity in pixels/s. Only for tests. */
+    public float getVelocityInPixelsPerSecondForTesting() {
+        return AwContentsJni.get().getVelocityInPixelsPerSecond(mNativeAwContents);
+    }
+
     /** Key for opaque state in bundle. Note this is only public for tests. */
     public static final String SAVE_RESTORE_STATE_KEY = "WEBVIEW_CHROMIUM_STATE";
 
@@ -4770,6 +4775,11 @@ public class AwContents implements SmartClipProvider {
 
     void setWebSurface(@Nullable AwWebSurface webSurface) {
         mWebSurface = webSurface;
+    }
+
+    public void setAsyncScrollingEnabled(boolean enabled) {
+        if (isDestroyed(NO_WARN)) return;
+        AwContentsJni.get().setAsyncScrollingEnabled(mNativeAwContents, enabled);
     }
 
     public int getScrollX() {
@@ -5719,6 +5729,8 @@ public class AwContents implements SmartClipProvider {
         void setWindowVisibility(JniPtr<NativeAwContents> self, boolean visible);
 
         void setIsPaused(JniPtr<NativeAwContents> self, boolean paused);
+
+        void setAsyncScrollingEnabled(JniPtr<NativeAwContents> self, boolean enabled);
 
         void onAttachedToWindow(JniPtr<NativeAwContents> self, int w, int h);
 
