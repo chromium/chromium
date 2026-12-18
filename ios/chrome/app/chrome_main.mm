@@ -4,6 +4,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import <limits>
+
 #import "base/allocator/partition_alloc_support.h"
 #import "base/apple/bundle_locations.h"
 #import "base/at_exit.h"
@@ -138,6 +140,18 @@ int ChromeMain(int argc, char* argv[]) {
       return;
     }
 
+#if defined(__aarch64__)
+    // Reject pointers with non-MTE top-byte bits [63:60] set, and defensively
+    // strip ARM64 MTE tag bits [59:56] so extra memory ranges record canonical
+    // untagged addresses even if a caller passes a tagged pointer.
+    constexpr uintptr_t kNonMteTopByteMask = 0xf000000000000000ULL;
+    constexpr uintptr_t kMteTagMask = 0x0f00000000000000ULL;
+    if ((address & kNonMteTopByteMask) != 0) {
+      return;
+    }
+    address &= ~kMteTagMask;
+#endif
+
     static size_t pagesize = base::GetPageSize();
     uintptr_t page_size_u = static_cast<uintptr_t>(pagesize);
     uintptr_t offset_mask = page_size_u - 1;
@@ -146,8 +160,11 @@ int ChromeMain(int argc, char* argv[]) {
         crash_reporter::ExtraMemoryRanges();
 
     // Crashpad's extra memory ranges bag prohibits writing the first
-    // page (i.e., address zero).
-    if (page_base_addr < pagesize * 2) {
+    // page (i.e., address zero), and guard against wraparound on the
+    // `[page_base_addr + pagesize, page_base_addr + 2 * pagesize)` range.
+    if (page_base_addr < page_size_u * 2 ||
+        page_base_addr >
+            std::numeric_limits<uintptr_t>::max() - page_size_u * 2) {
       return;
     }
 
