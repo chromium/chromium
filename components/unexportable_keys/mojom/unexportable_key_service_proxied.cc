@@ -11,7 +11,12 @@
 
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
@@ -77,8 +82,32 @@ ServiceErrorOr<KeyIdType> OnKeyLoadedImpl(
   return key_id;
 }
 
-}  // namespace
+// Wraps `callback` so that if it is destroyed without being run (e.g. because
+// the Mojo pipe is or becomes disconnected, `UnexportableKeyServiceProxied` is
+// destroyed, or its weak pointers are invalidated), `callback` is posted to the
+// current sequence with `ServiceError::kOperationCancelled`. This guarantees
+// that `callback` never runs synchronously from within the `*SlowlyAsync()`
+// call, while normal Mojo replies still run `callback` directly.
+template <typename T>
+base::OnceCallback<void(ServiceErrorOr<T>)> CancelAsyncIfDropped(
+    base::OnceCallback<void(ServiceErrorOr<T>)> callback,
+    const base::Location& location = FROM_HERE) {
+  return mojo::WrapCallbackWithDefaultInvokeCallbackIfNotRun(
+      std::move(callback),
+      base::BindOnce(
+          [](scoped_refptr<base::SequencedTaskRunner> task_runner,
+             base::Location location,
+             base::OnceCallback<void(ServiceErrorOr<T>)> callback) {
+            task_runner->PostTask(
+                location,
+                base::BindOnce(
+                    std::move(callback),
+                    base::unexpected(ServiceError::kOperationCancelled)));
+          },
+          base::SequencedTaskRunner::GetCurrentDefault(), location));
+}
 
+}  // namespace
 
 UnexportableKeyServiceProxied::UnexportableKeyServiceProxied(
     mojo::PendingRemote<mojom::UnexportableKeyService> pending_remote)
@@ -93,13 +122,9 @@ void UnexportableKeyServiceProxied::GenerateSigningKeySlowlyAsync(
         callback) {
   remote_->GenerateSigningKey(
       base::ToVector(acceptable_algorithms), priority,
-      // SAFETY: remote_ will not call any pending callbacks after it is
-      // destroyed. Since we own remote_, it is guaranteed that this will be
-      // alive when a callback is called.
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&UnexportableKeyServiceProxied::OnSigningKeyGenerated,
-                         base::Unretained(this), std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(&UnexportableKeyServiceProxied::OnSigningKeyGenerated,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     CancelAsyncIfDropped(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::OnSigningKeyGenerated(
@@ -117,13 +142,9 @@ void UnexportableKeyServiceProxied::FromWrappedSigningKeySlowlyAsync(
         callback) {
   remote_->FromWrappedSigningKey(
       base::ToVector(wrapped_key), priority,
-      // SAFETY: remote_ will not call any pending callbacks after it is
-      // destroyed. Since we own remote_, it is guaranteed that this will be
-      // alive when a callback is called.
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&UnexportableKeyServiceProxied::OnSigningKeyLoaded,
-                         base::Unretained(this), std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(&UnexportableKeyServiceProxied::OnSigningKeyLoaded,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     CancelAsyncIfDropped(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::OnSigningKeyLoaded(
@@ -139,16 +160,11 @@ void UnexportableKeyServiceProxied::GenerateAttestationKeySlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableAttestationKeyId>)>
         callback) {
-  // SAFETY: remote_ will not call any pending callbacks after it is destroyed.
-  // Since we own remote_, it is guaranteed that this will be alive when a
-  // callback is called.
   remote_->GenerateAttestationKey(
       base::ToVector(acceptable_algorithms), priority,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(
-              &UnexportableKeyServiceProxied::OnAttestationKeyGenerated,
-              base::Unretained(this), std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(&UnexportableKeyServiceProxied::OnAttestationKeyGenerated,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     CancelAsyncIfDropped(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::OnAttestationKeyGenerated(
@@ -164,15 +180,11 @@ void UnexportableKeyServiceProxied::FromWrappedAttestationKeySlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableAttestationKeyId>)>
         callback) {
-  // SAFETY: remote_ will not call any pending callbacks after it is destroyed.
-  // Since we own remote_, it is guaranteed that this will be alive when a
-  // callback is called.
   remote_->FromWrappedAttestationKey(
       base::ToVector(wrapped_key), priority,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&UnexportableKeyServiceProxied::OnAttestationKeyLoaded,
-                         base::Unretained(this), std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(&UnexportableKeyServiceProxied::OnAttestationKeyLoaded,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     CancelAsyncIfDropped(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::OnAttestationKeyLoaded(
@@ -189,9 +201,8 @@ void UnexportableKeyServiceProxied::SignSlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<std::vector<uint8_t>>)> callback) {
   remote_->Sign(key_id, base::ToVector(data), priority,
-                mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                    std::move(callback),
-                    base::unexpected(ServiceError::kOperationCancelled)));
+                CancelAsyncIfDropped(
+                    WrapCallbackWithErrorIfCancelled(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::CertifySlowlyAsync(
@@ -203,9 +214,8 @@ void UnexportableKeyServiceProxied::CertifySlowlyAsync(
         callback) {
   remote_->Certify(attestation_key_id, signing_key_id,
                    base::ToVector(challenge), priority,
-                   mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                       std::move(callback),
-                       base::unexpected(ServiceError::kOperationCancelled)));
+                   CancelAsyncIfDropped(
+                       WrapCallbackWithErrorIfCancelled(std::move(callback))));
 }
 
 ServiceErrorOr<std::vector<uint8_t>>
@@ -266,40 +276,45 @@ void UnexportableKeyServiceProxied::DeleteKeysSlowlyAsync(
   });
 
   if (to_delete.empty()) {
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    // Post the error to keep the callback asynchronous. Report cancellation
+    // instead if `DeleteAllKeysSlowlyAsync()` or destruction happens first.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(WrapCallbackWithErrorIfCancelled(std::move(callback)),
+                       base::unexpected(ServiceError::kKeyNotFound)));
     return;
   }
 
   remote_->DeleteKeys(
       to_delete, priority,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&AdaptSizeType).Then(std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(&AdaptSizeType)
+          .Then(CancelAsyncIfDropped(
+              WrapCallbackWithErrorIfCancelled(std::move(callback)))));
 }
 
 void UnexportableKeyServiceProxied::DeleteAllKeysSlowlyAsync(
     base::OnceCallback<void(ServiceErrorOr<size_t>)> callback) {
   key_cache_.clear();
+  // Cancel outstanding requests so that their replies don't repopulate
+  // `key_cache_` or deliver stale results for keys that were just deleted.
+  weak_ptr_factory_.InvalidateWeakPtrs();
 
-  remote_->DeleteAllKeys(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-      base::BindOnce(&AdaptSizeType).Then(std::move(callback)),
-      base::unexpected(ServiceError::kOperationCancelled)));
+  remote_->DeleteAllKeys(
+      base::BindOnce(&AdaptSizeType)
+          .Then(CancelAsyncIfDropped(
+              WrapCallbackWithErrorIfCancelled(std::move(callback)))));
 }
 
 void UnexportableKeyServiceProxied::GetAllKeysForGarbageCollectionSlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<
         void(ServiceErrorOr<std::vector<UnexportableSigningKeyId>>)> callback) {
-  // SAFETY: remote_ will not call any pending callbacks after it is destroyed.
-  // Since we own remote_, it is guaranteed that this will be alive when a
-  // callback is called.
   remote_->GetAllKeysForGarbageCollection(
       priority,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(
-              &UnexportableKeyServiceProxied::OnGetAllKeysForGarbageCollection,
-              base::Unretained(this), std::move(callback)),
-          base::unexpected(ServiceError::kOperationCancelled)));
+      base::BindOnce(
+          &UnexportableKeyServiceProxied::OnGetAllKeysForGarbageCollection,
+          weak_ptr_factory_.GetWeakPtr(),
+          CancelAsyncIfDropped(std::move(callback))));
 }
 
 void UnexportableKeyServiceProxied::OnGetAllKeysForGarbageCollection(

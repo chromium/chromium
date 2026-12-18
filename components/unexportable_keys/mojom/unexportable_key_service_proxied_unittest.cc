@@ -12,6 +12,8 @@
 
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/stack_allocated.h"
 #include "base/no_destructor.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
@@ -547,7 +549,27 @@ TEST_F(UnexportableKeyServiceProxiedTest, DeleteKeysNotFoundInCache) {
                                          BackgroundTaskPriority::kUserVisible,
                                          delete_keys_future.GetCallback());
 
+  // The error must be delivered asynchronously.
+  EXPECT_FALSE(delete_keys_future.IsReady());
   EXPECT_THAT(delete_keys_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
+}
+
+TEST_F(UnexportableKeyServiceProxiedTest,
+       DeleteKeysNotFoundInCacheCancelledByDeleteAllKeys) {
+  UnexportableSigningKeyId unknown_key_id;
+
+  base::test::TestFuture<ServiceErrorOr<size_t>> delete_keys_future;
+  proxied_service_.DeleteKeysSlowlyAsync({unknown_key_id},
+                                         BackgroundTaskPriority::kUserVisible,
+                                         delete_keys_future.GetCallback());
+
+  fake_service_.SetDeleteAllKeysResponse(base::ok(0));
+  base::test::TestFuture<ServiceErrorOr<size_t>> delete_all_future;
+  proxied_service_.DeleteAllKeysSlowlyAsync(delete_all_future.GetCallback());
+
+  EXPECT_THAT(delete_keys_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+  EXPECT_THAT(delete_all_future.Get(), ValueIs(0));
 }
 
 TEST_F(UnexportableKeyServiceProxiedTest, DeleteKeysErrorFromService) {
@@ -845,5 +867,216 @@ TEST_F(UnexportableKeyServiceProxiedTest, CertifyCancelled) {
   receiver_.reset();
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kOperationCancelled));
 }
+
+template <typename T>
+base::OnceCallback<void(ServiceErrorOr<T>)> DiscardValue(
+    base::OnceCallback<void(ServiceErrorOr<void>)> cb) {
+  return base::BindOnce([](ServiceErrorOr<T> result) -> ServiceErrorOr<void> {
+           return result.transform([](const T&) {});
+         })
+      .Then(std::move(cb));
+}
+
+struct CallContext {
+  UnexportableKeyServiceProxied& service;
+  UnexportableSigningKeyId signing_key_id;
+  UnexportableAttestationKeyId attestation_key_id;
+  base::OnceCallback<void(ServiceErrorOr<void>)> cb;
+
+  STACK_ALLOCATED();
+};
+
+struct DisconnectedMethodCase {
+  const char* name;
+  void (*invoke)(CallContext);
+};
+
+class UnexportableKeyServiceProxiedDisconnectedTest
+    : public UnexportableKeyServiceProxiedTest,
+      public testing::WithParamInterface<DisconnectedMethodCase> {};
+
+// Verifies that each `*SlowlyAsync()` method runs its callback asynchronously
+// when the Mojo pipe is already known to be disconnected and the request is
+// dropped synchronously.
+TEST_P(UnexportableKeyServiceProxiedDisconnectedTest,
+       CallbackIsAsyncWhenDisconnected) {
+  const UnexportableSigningKeyId signing_key_id = GenerateSigningKeyOrDie();
+  const UnexportableAttestationKeyId attestation_key_id =
+      GenerateAttestationKeyOrDie();
+
+  receiver_.reset();
+  // Wait for `proxied_service_` to observe the pipe disconnect so the call
+  // under test hits the already-disconnected synchronous-drop path.
+  base::test::TestFuture<ServiceErrorOr<std::vector<UnexportableSigningKeyId>>>
+      disconnect_future;
+  proxied_service_.GetAllKeysForGarbageCollectionSlowlyAsync(
+      BackgroundTaskPriority::kUserVisible, disconnect_future.GetCallback());
+  ASSERT_THAT(disconnect_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+
+  base::test::TestFuture<ServiceErrorOr<void>> future;
+  GetParam().invoke({proxied_service_, signing_key_id, attestation_key_id,
+                     future.GetCallback()});
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    UnexportableKeyServiceProxiedDisconnectedTest,
+    testing::Values(
+        DisconnectedMethodCase{"GenerateSigningKey",
+                               [](CallContext ctx) {
+                                 ctx.service.GenerateSigningKeySlowlyAsync(
+                                     {crypto::sign::RSA_PKCS1_SHA256},
+                                     BackgroundTaskPriority::kUserVisible,
+                                     DiscardValue<UnexportableSigningKeyId>(
+                                         std::move(ctx.cb)));
+                               }},
+        DisconnectedMethodCase{
+            "FromWrappedSigningKey",
+            [](CallContext ctx) {
+              ctx.service.FromWrappedSigningKeySlowlyAsync(
+                  kTestWrappedKey, BackgroundTaskPriority::kUserVisible,
+                  DiscardValue<UnexportableSigningKeyId>(std::move(ctx.cb)));
+            }},
+        DisconnectedMethodCase{"GenerateAttestationKey",
+                               [](CallContext ctx) {
+                                 ctx.service.GenerateAttestationKeySlowlyAsync(
+                                     kTestAttestationAlgorithms,
+                                     BackgroundTaskPriority::kUserVisible,
+                                     DiscardValue<UnexportableAttestationKeyId>(
+                                         std::move(ctx.cb)));
+                               }},
+        DisconnectedMethodCase{
+            "FromWrappedAttestationKey",
+            [](CallContext ctx) {
+              ctx.service.FromWrappedAttestationKeySlowlyAsync(
+                  kTestWrappedAttestationKey,
+                  BackgroundTaskPriority::kUserVisible,
+                  DiscardValue<UnexportableAttestationKeyId>(
+                      std::move(ctx.cb)));
+            }},
+        DisconnectedMethodCase{"Sign",
+                               [](CallContext ctx) {
+                                 ctx.service.SignSlowlyAsync(
+                                     ctx.signing_key_id, kTestChallenge,
+                                     BackgroundTaskPriority::kUserVisible,
+                                     DiscardValue<std::vector<uint8_t>>(
+                                         std::move(ctx.cb)));
+                               }},
+        DisconnectedMethodCase{"Certify",
+                               [](CallContext ctx) {
+                                 ctx.service.CertifySlowlyAsync(
+                                     ctx.attestation_key_id, ctx.signing_key_id,
+                                     kTestChallenge,
+                                     BackgroundTaskPriority::kUserVisible,
+                                     DiscardValue<crypto::AttestationStatement>(
+                                         std::move(ctx.cb)));
+                               }},
+        DisconnectedMethodCase{
+            "GetAllKeysForGarbageCollection",
+            [](CallContext ctx) {
+              ctx.service.GetAllKeysForGarbageCollectionSlowlyAsync(
+                  BackgroundTaskPriority::kUserVisible,
+                  DiscardValue<std::vector<UnexportableSigningKeyId>>(
+                      std::move(ctx.cb)));
+            }},
+        DisconnectedMethodCase{"DeleteKeys",
+                               [](CallContext ctx) {
+                                 ctx.service.DeleteKeysSlowlyAsync(
+                                     {ctx.signing_key_id},
+                                     BackgroundTaskPriority::kUserVisible,
+                                     DiscardValue<size_t>(std::move(ctx.cb)));
+                               }},
+        DisconnectedMethodCase{"DeleteAllKeys",
+                               [](CallContext ctx) {
+                                 ctx.service.DeleteAllKeysSlowlyAsync(
+                                     DiscardValue<size_t>(std::move(ctx.cb)));
+                               }}),
+    [](const testing::TestParamInfo<DisconnectedMethodCase>& info) {
+      return info.param.name;
+    });
+
+// Verifies that `DeleteAllKeysSlowlyAsync()` cancels an in-flight key
+// generation, and that its reply doesn't repopulate the key cache.
+TEST_F(UnexportableKeyServiceProxiedTest,
+       DeleteAllKeysCancelsInFlightGenerateSigningKey) {
+  const UnexportableSigningKeyId key_id;
+  fake_service_.SetGenerateResponse(ToMojomKeyData(
+      key_id,
+      {
+          .subject_public_key_info = base::ToVector(kTestSubjectPublicKeyInfo),
+          .wrapped_key = base::ToVector(kTestWrappedKey),
+          .algorithm = crypto::sign::RSA_PKCS1_SHA256,
+      }));
+  fake_service_.SetDeleteAllKeysResponse(base::ok(1));
+
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      generate_future;
+  proxied_service_.GenerateSigningKeySlowlyAsync(
+      {crypto::sign::RSA_PKCS1_SHA256}, BackgroundTaskPriority::kUserVisible,
+      generate_future.GetCallback());
+  base::test::TestFuture<ServiceErrorOr<size_t>> delete_all_future;
+  proxied_service_.DeleteAllKeysSlowlyAsync(delete_all_future.GetCallback());
+
+  EXPECT_THAT(generate_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+  EXPECT_THAT(delete_all_future.Get(), ValueIs(1));
+  EXPECT_THAT(proxied_service_.GetSubjectPublicKeyInfo(key_id),
+              ErrorIs(ServiceError::kKeyNotFound));
+}
+
+// Verifies that `DeleteAllKeysSlowlyAsync()` cancels an in-flight signing
+// request even if the remote already queued a reply on the pipe.
+TEST_F(UnexportableKeyServiceProxiedTest, DeleteAllKeysCancelsInFlightSign) {
+  const UnexportableSigningKeyId key_id = GenerateSigningKeyOrDie();
+  fake_service_.SetDeleteAllKeysResponse(base::ok(1));
+
+  base::test::TestFuture<ServiceErrorOr<std::vector<uint8_t>>> sign_future;
+  proxied_service_.SignSlowlyAsync(key_id, kTestChallenge,
+                                   BackgroundTaskPriority::kUserVisible,
+                                   sign_future.GetCallback());
+  base::test::TestFuture<ServiceErrorOr<size_t>> delete_all_future;
+  proxied_service_.DeleteAllKeysSlowlyAsync(delete_all_future.GetCallback());
+
+  EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+  EXPECT_THAT(delete_all_future.Get(), ValueIs(1));
+}
+
+// Verifies that destroying the service with requests in flight cancels them
+// asynchronously.
+TEST_F(UnexportableKeyServiceProxiedTest, DestroyServiceWithRequestsInFlight) {
+  mojo::Receiver<mojom::UnexportableKeyService> receiver(&fake_service_);
+  auto service = std::make_unique<UnexportableKeyServiceProxied>(
+      receiver.BindNewPipeAndPassRemote());
+
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      generate_future;
+  service->GenerateSigningKeySlowlyAsync({crypto::sign::RSA_PKCS1_SHA256},
+                                         BackgroundTaskPriority::kUserVisible,
+                                         generate_future.GetCallback());
+  base::test::TestFuture<ServiceErrorOr<std::vector<UnexportableSigningKeyId>>>
+      get_all_keys_future;
+  service->GetAllKeysForGarbageCollectionSlowlyAsync(
+      BackgroundTaskPriority::kUserVisible, get_all_keys_future.GetCallback());
+  base::test::TestFuture<ServiceErrorOr<size_t>> delete_keys_future;
+  service->DeleteKeysSlowlyAsync({UnexportableSigningKeyId()},
+                                 BackgroundTaskPriority::kUserVisible,
+                                 delete_keys_future.GetCallback());
+
+  service.reset();
+  EXPECT_FALSE(generate_future.IsReady());
+  EXPECT_FALSE(get_all_keys_future.IsReady());
+  EXPECT_FALSE(delete_keys_future.IsReady());
+
+  EXPECT_THAT(generate_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+  EXPECT_THAT(get_all_keys_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+  EXPECT_THAT(delete_keys_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+}
+
 }  // namespace
 }  // namespace unexportable_keys

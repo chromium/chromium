@@ -8,8 +8,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "components/unexportable_keys/background_task_priority.h"
 #include "components/unexportable_keys/mojom/unexportable_key_service.mojom.h"
 #include "components/unexportable_keys/ref_counted_unexportable_key.h"
@@ -39,6 +44,10 @@ struct CachedKeyData {
 //
 // `UnexportableKeyServiceProxied` caches some information about the keys
 // locally in order to implement synchronous methods.
+//
+// Requests that are dropped before a reply arrives (e.g. because the Mojo pipe
+// is disconnected, `this` is destroyed, or `DeleteAllKeysSlowlyAsync()` is
+// called) complete asynchronously with `ServiceError::kOperationCancelled`.
 class UnexportableKeyServiceProxied : public UnexportableKeyService {
  public:
   explicit UnexportableKeyServiceProxied(
@@ -128,8 +137,29 @@ class UnexportableKeyServiceProxied : public UnexportableKeyService {
           original_callback,
       ServiceErrorOr<std::vector<mojom::NewSigningKeyDataPtr>> result);
 
+  // Wraps `callback` so that if `this` is destroyed or
+  // `DeleteAllKeysSlowlyAsync()` invalidates `weak_ptr_factory_` before the
+  // callback runs, it is invoked with `ServiceError::kOperationCancelled`
+  // instead of the original result.
+  template <typename T>
+  base::OnceCallback<void(ServiceErrorOr<T>)> WrapCallbackWithErrorIfCancelled(
+      base::OnceCallback<void(ServiceErrorOr<T>)> callback) {
+    return base::BindOnce(
+        [](base::WeakPtr<UnexportableKeyServiceProxied> weak_this,
+           base::OnceCallback<void(ServiceErrorOr<T>)> callback,
+           ServiceErrorOr<T> result) {
+          std::move(callback).Run(
+              weak_this ? std::move(result)
+                        : base::unexpected(ServiceError::kOperationCancelled));
+        },
+        weak_ptr_factory_.GetWeakPtr(), std::move(callback));
+  }
+
   const mojo::Remote<mojom::UnexportableKeyService> remote_;
   absl::flat_hash_map<UnexportableSigningKeyId, CachedKeyData> key_cache_;
+
+  // Invalidated by `DeleteAllKeysSlowlyAsync()` to cancel in-flight requests.
+  base::WeakPtrFactory<UnexportableKeyServiceProxied> weak_ptr_factory_{this};
 };
 }  // namespace unexportable_keys
 #endif  // COMPONENTS_UNEXPORTABLE_KEYS_MOJOM_UNEXPORTABLE_KEY_SERVICE_PROXIED_H_
