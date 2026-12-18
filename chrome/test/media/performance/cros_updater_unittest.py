@@ -379,6 +379,7 @@ class CastPerfEntryPointTest(fakes.SenderTestCase):
         self._patch('subprocess.run', return_value=completed())
         self._patch('common.verify_receiver_connectivity')
         self._patch('test_results.result_sink.TryInitClient', return_value=None)
+        self._patch('senders.cft_channel_version', return_value='160.0.0.0')
         self._patch(
             'openscreen_cast_performance_test.setup_test_environment',
             return_value=cast_test.SenderSession(

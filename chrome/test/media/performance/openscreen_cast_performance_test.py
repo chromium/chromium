@@ -31,6 +31,7 @@ import cros_setup
 import cros_updater
 import perf_config
 import remote_transport
+import senders
 import test_results
 
 # Must follow common, which puts these modules on sys.path.
@@ -849,6 +850,48 @@ def _case_name(codec_name, video):
     return f"{codec_name}/{video['name']}"
 
 
+def pick_chrome_channel(requested, environ=None):
+    """Returns the Chrome channel this run tests.
+
+    For 'auto', each Swarming shard takes the next channel in
+    perf_config.CHROME_CHANNELS, so one build with N shards per rig repeats
+    every channel N / 4 times. An unsharded run tests Canary.
+    """
+    if requested != 'auto':
+        return requested
+    environ = os.environ if environ is None else environ
+    try:
+        shard_index = int(environ.get('GTEST_SHARD_INDEX', '0'))
+    except ValueError:
+        shard_index = 0
+    channels = perf_config.CHROME_CHANNELS
+    return channels[shard_index % len(channels)]
+
+
+def resolve_chrome_build(args, environ=None):
+    """Returns (Chrome version or None, channel or None) for this run.
+
+    An explicit --chrome-version is tested as is, with no channel. ChromeOS
+    senders test the Chrome in their Canary image, and their version string
+    already names the image's channel, so they get no channel either.
+    """
+    if args.chrome_version:
+        return args.chrome_version, None
+    if args.sender_os == 'cros':
+        return None, None
+    channel = pick_chrome_channel(args.chrome_channel, environ)
+    version = senders.cft_channel_version(channel)
+    logging.info("Testing Chrome %s %s.", channel, version)
+    return version, channel
+
+
+def result_tag(chrome_version, channel):
+    """Returns the results tag: the version, then the channel if known."""
+    if chrome_version and channel:
+        return f"{chrome_version} {channel}"
+    return chrome_version
+
+
 def _run_tests(reporter):
     """Runs every codec/video case, reporting each one to `reporter`."""
     parser = argparse.ArgumentParser(
@@ -860,8 +903,15 @@ def _run_tests(reporter):
     parser.add_argument(
         '--chrome-version',
         default=None,
-        help='Chrome for Testing version to use. Defaults to the latest '
-        'known good version.',
+        help='Chrome for Testing version to use. Overrides --chrome-channel.',
+    )
+    parser.add_argument(
+        '--chrome-channel',
+        choices=('auto',) + perf_config.CHROME_CHANNELS,
+        default='auto',
+        help='Chrome channel to test. "auto" rotates through the channels '
+        'across Swarming shards and tests Canary when unsharded. ChromeOS '
+        'senders always test the Chrome in their Canary image.',
     )
     parser.add_argument(
         '--sender-os',
@@ -874,7 +924,7 @@ def _run_tests(reporter):
         help='Skip auto-updating a ChromeOS sender DUT to LATEST-main.',
     )
     args, _ = parser.parse_known_args()
-    cv = args.chrome_version
+    cv, channel = resolve_chrome_build(args)
     run_vp9_tests = should_run_vp9_tests(args)
     logging.info("Should run VP9 tests: %s", run_vp9_tests)
 
@@ -1113,12 +1163,24 @@ def _run_tests(reporter):
                         reporter.fail(case_id, display_error)
             raise display_error
         _run_configurations(
-            args, cv, reporter, CONFIGURATIONS, skip_reasons, skipped_cases
+            args,
+            cv,
+            reporter,
+            CONFIGURATIONS,
+            skip_reasons,
+            skipped_cases,
+            channel=channel,
         )
 
 
 def _run_configurations(
-    args, cv, reporter, configurations, skip_reasons, skipped_cases
+    args,
+    cv,
+    reporter,
+    configurations,
+    skip_reasons,
+    skipped_cases,
+    channel=None,
 ):
     """Runs every planned codec/video case and cleans up the sender."""
     actual_version = None
@@ -1230,7 +1292,7 @@ def _run_configurations(
         final_version = actual_version or last_version
         common.cleanup_binaries(args, final_version)
         # Last, since it raises if the upload fails.
-        common.finalize_results(final_version)
+        common.finalize_results(result_tag(final_version, channel))
 
 
 if __name__ == '__main__':

@@ -499,6 +499,12 @@ class ScriptWiringTest(unittest.TestCase):
         ):
             self.patch(common, name)
         self.patch(test_results.result_sink, 'TryInitClient', return_value=None)
+        # The Cast test looks up the Canary version when it is not sharded.
+        self.patch(
+            cast_test.senders,
+            'cft_channel_version',
+            return_value=CHROME_VERSION,
+        )
         # The scripts' best-effort adb setup.
         adb_ok = subprocess.CompletedProcess([], 0, stdout='', stderr='')
         self.patch(cast_test.subprocess, 'run', return_value=adb_ok)
@@ -599,7 +605,9 @@ class ScriptWiringTest(unittest.TestCase):
             output['num_failures_by_type'],
             {Status.PASS: 6, Status.FAIL: 0, Status.SKIP: 0},
         )
-        self.finalize_results.assert_called_once_with(CHROME_VERSION)
+        self.finalize_results.assert_called_once_with(
+            f'{CHROME_VERSION} canary'
+        )
 
     def test_cast_failure_after_setup_keeps_the_chrome_version(self):
         self.patch(cast_test, 'should_run_vp9_tests', return_value=False)
@@ -624,7 +632,9 @@ class ScriptWiringTest(unittest.TestCase):
             raises=RuntimeError,
         )
 
-        self.finalize_results.assert_called_once_with(CHROME_VERSION)
+        self.finalize_results.assert_called_once_with(
+            f'{CHROME_VERSION} canary'
+        )
 
     def test_remoting_unreachable(self):
         self.patch(remoting_test, 'setup_android_receiver')

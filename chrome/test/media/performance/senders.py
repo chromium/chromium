@@ -55,15 +55,20 @@ WIN_REMOTE_TMP_DIR = 'C:/cft_temp'
 WIN_SYSTEM32_TAR = 'C:/Windows/System32/tar.exe'
 
 
-def _fetch_cft_json():
-    """Downloads and parses the Chrome for Testing versions JSON."""
+def _fetch_cft_json(url=None):
+    """Downloads and parses a Chrome for Testing JSON endpoint.
+
+    Args:
+        url: Endpoint to read. None means the known-good versions list.
+    """
+    url = url or perf_config.CFT_JSON_URL
     last_error = None
     for attempt in range(1, _CFT_JSON_ATTEMPTS + 1):
         try:
             with urllib.request.urlopen(
-                perf_config.CFT_JSON_URL, timeout=_CFT_JSON_TIMEOUT_SECS
-            ) as url:
-                return json.loads(url.read().decode())
+                url, timeout=_CFT_JSON_TIMEOUT_SECS
+            ) as response:
+                return json.loads(response.read().decode())
         except (
             urllib.error.URLError,
             http.client.HTTPException,
@@ -81,9 +86,26 @@ def _fetch_cft_json():
                 time.sleep(_CFT_JSON_RETRY_DELAY_SECS * (2 ** (attempt - 1)))
     raise RuntimeError(
         f'Failed to download Chrome for Testing JSON from '
-        f'{perf_config.CFT_JSON_URL} after {_CFT_JSON_ATTEMPTS} attempts: '
+        f'{url} after {_CFT_JSON_ATTEMPTS} attempts: '
         f'{last_error}'
     ) from last_error
+
+
+def cft_channel_version(channel):
+    """Returns the last known good Chrome for Testing version of a channel.
+
+    Args:
+        channel: One of perf_config.CHROME_CHANNELS, e.g. 'beta'.
+    """
+    if channel not in perf_config.CHROME_CHANNELS:
+        raise ValueError(f'Unknown Chrome channel: {channel}')
+    data = _fetch_cft_json(perf_config.CFT_CHANNELS_JSON_URL)
+    try:
+        return data['channels'][channel.capitalize()]['version']
+    except KeyError as e:
+        raise RuntimeError(
+            f'Chrome for Testing has no {channel} version: {e}'
+        ) from e
 
 
 def download_cft_urls(platform_name, version=None):

@@ -32,6 +32,14 @@ CFT_JSON_URL = (
     'https://googlechromelabs.github.io/chrome-for-testing/'
     'known-good-versions-with-downloads.json'
 )
+# Latest known good version of each release channel.
+CFT_CHANNELS_JSON_URL = (
+    'https://googlechromelabs.github.io/chrome-for-testing/'
+    'last-known-good-versions.json'
+)
+# Order matters: sharded runs rotate through it, and unsharded runs use the
+# first entry.
+CHROME_CHANNELS = ('canary', 'dev', 'beta', 'stable')
 
 CHROMEDRIVER_PORT = int(os.environ.get('CHROMEDRIVER_PORT', '49573'))
 SERVER_PORT = int(os.environ.get('SERVER_PORT', '8000'))

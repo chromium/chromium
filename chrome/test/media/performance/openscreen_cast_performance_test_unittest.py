@@ -44,6 +44,14 @@ class TraceConfigTest(unittest.TestCase):
 
 
 class MainLoopContinuationTest(unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        channel_patch = mock.patch.object(
+            cast_test.senders, 'cft_channel_version', return_value='159.0.0.1'
+        )
+        self.addCleanup(channel_patch.stop)
+        channel_patch.start()
+
     def test_later_videos_still_run_and_collect_traces_after_clip_failure(self):
         ran_videos = []
         copied_traces = []
@@ -121,7 +129,7 @@ class MainLoopContinuationTest(unittest.TestCase):
         # H264 (2 videos) + VP8 (2 videos) all ran despite the first failing.
         self.assertEqual(len(ran_videos), 4)
         self.assertEqual(len(copied_traces), 4)
-        finalize.assert_called_once_with('159.0.0.1')
+        finalize.assert_called_once_with('159.0.0.1 canary')
         # Each case keeps its outcome without a duplicate harness error.
         self.assertNotIn(test_results.HARNESS_CASE, results_json['tests'])
         self.assertEqual(
@@ -484,6 +492,74 @@ class MainLoopContinuationTest(unittest.TestCase):
                 'is_unexpected', False
             )
         )
+
+
+class ChromeChannelTest(unittest.TestCase):
+    def _args(self, sender_os='mac', chrome_version=None, channel='auto'):
+        args = make_args(sender_os=sender_os)
+        args.chrome_version = chrome_version
+        args.chrome_channel = channel
+        return args
+
+    def test_auto_rotates_channels_across_shards(self):
+        picked = [
+            cast_test.pick_chrome_channel('auto', {'GTEST_SHARD_INDEX': str(i)})
+            for i in range(6)
+        ]
+        self.assertEqual(
+            picked, ['canary', 'dev', 'beta', 'stable', 'canary', 'dev']
+        )
+
+    def test_auto_without_shards_tests_canary(self):
+        self.assertEqual(cast_test.pick_chrome_channel('auto', {}), 'canary')
+
+    def test_explicit_channel_ignores_shard(self):
+        self.assertEqual(
+            cast_test.pick_chrome_channel('beta', {'GTEST_SHARD_INDEX': '0'}),
+            'beta',
+        )
+
+    def test_resolve_uses_channel_version(self):
+        with (
+            mock.patch.object(
+                cast_test.senders,
+                'cft_channel_version',
+                return_value='158.0.1.0',
+            ) as channel_version,
+            self.assertLogs(level='INFO'),
+        ):
+            result = cast_test.resolve_chrome_build(
+                self._args(), {'GTEST_SHARD_INDEX': '3'}
+            )
+        self.assertEqual(result, ('158.0.1.0', 'stable'))
+        channel_version.assert_called_once_with('stable')
+
+    def test_explicit_version_has_no_channel(self):
+        with mock.patch.object(
+            cast_test.senders, 'cft_channel_version'
+        ) as channel_version:
+            result = cast_test.resolve_chrome_build(
+                self._args(chrome_version='157.0.0.1')
+            )
+        self.assertEqual(result, ('157.0.0.1', None))
+        channel_version.assert_not_called()
+
+    def test_cros_tests_its_canary_image(self):
+        with mock.patch.object(
+            cast_test.senders, 'cft_channel_version'
+        ) as channel_version:
+            result = cast_test.resolve_chrome_build(
+                self._args(sender_os='cros'), {'GTEST_SHARD_INDEX': '2'}
+            )
+        self.assertEqual(result, (None, None))
+        channel_version.assert_not_called()
+
+    def test_result_tag(self):
+        self.assertEqual(
+            cast_test.result_tag('159.0.0.1', 'beta'), '159.0.0.1 beta'
+        )
+        self.assertEqual(cast_test.result_tag('159.0.0.1', None), '159.0.0.1')
+        self.assertIsNone(cast_test.result_tag(None, 'beta'))
 
 
 class SetupTestEnvironmentTest(unittest.TestCase):

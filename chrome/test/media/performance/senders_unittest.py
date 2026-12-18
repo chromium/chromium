@@ -124,6 +124,41 @@ class MakeSenderTest(unittest.TestCase):
                 )
 
 
+class CftChannelVersionTest(unittest.TestCase):
+    def _response(self, payload):
+        resp = io.BytesIO(json.dumps(payload).encode())
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = lambda *args: None
+        return resp
+
+    def test_returns_channel_version(self):
+        payload = {
+            'channels': {
+                'Stable': {'version': '157.0.1.0'},
+                'Beta': {'version': '158.0.2.0'},
+            }
+        }
+        with mock.patch(
+            'urllib.request.urlopen', return_value=self._response(payload)
+        ) as urlopen:
+            self.assertEqual(senders.cft_channel_version('beta'), '158.0.2.0')
+        urlopen.assert_called_once_with(
+            senders.perf_config.CFT_CHANNELS_JSON_URL, timeout=30
+        )
+
+    def test_missing_channel_raises(self):
+        with mock.patch(
+            'urllib.request.urlopen',
+            return_value=self._response({'channels': {}}),
+        ):
+            with self.assertRaisesRegex(RuntimeError, 'no dev version'):
+                senders.cft_channel_version('dev')
+
+    def test_unknown_channel_raises(self):
+        with self.assertRaises(ValueError):
+            senders.cft_channel_version('nightly')
+
+
 class DownloadCftUrlsTest(unittest.TestCase):
     def setUp(self):
         super().setUp()
