@@ -19,8 +19,12 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/trace_event/memory_allocator_dump_guid.h"
+#include "base/trace_event/memory_dump_manager.h"
+#include "base/trace_event/memory_dump_request_args.h"
+#include "base/trace_event/process_memory_dump.h"
 #include "components/services/storage/dom_storage/db_status.h"
 #include "components/services/storage/dom_storage/dom_storage_rollout.h"
 #include "components/services/storage/dom_storage/leveldb/dom_storage_batch_operation_leveldb.h"
@@ -89,12 +93,14 @@ class DomStorageDatabaseLevelDBTest : public testing::Test {
   // success.
   void Open(const base::FilePath& directory,
             std::unique_ptr<DomStorageDatabaseLevelDB>* result,
-            bool write_tag_file = false) {
+            bool write_tag_file = false,
+            const std::optional<base::trace_event::MemoryAllocatorDumpGuid>&
+                memory_dump_id = std::nullopt) {
     StatusOr<std::unique_ptr<DomStorageDatabaseLevelDB>> database =
         DomStorageDatabaseLevelDB::Open(
-            StorageType::kLocalStorage, directory,
-            /*memory_dump_id=*/std::nullopt, kTestVersionKey,
-            kTestMinSupportedVersion, kTestMaxSupportedVersion, write_tag_file);
+            StorageType::kLocalStorage, directory, memory_dump_id,
+            kTestVersionKey, kTestMinSupportedVersion, kTestMaxSupportedVersion,
+            write_tag_file);
 
     ASSERT_TRUE(database.has_value()) << database.error().ToString();
     *result = *std::move(database);
@@ -442,6 +448,120 @@ TEST_F(DomStorageDatabaseLevelDBTest,
   EXPECT_STATUS_OK(DomStorageDatabaseLevelDB::Destroy(db_dir));
 
   EXPECT_FALSE(base::PathExists(db_dir));
+}
+
+TEST_F(DomStorageDatabaseLevelDBTest, RewriteDBWithExperimentalTag) {
+  // Create a LevelDB that writes an experimental tag file.
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath db_dir = temp_dir.GetPath().AppendASCII("leveldb");
+
+  std::unique_ptr<DomStorageDatabaseLevelDB> db;
+  ASSERT_NO_FATAL_FAILURE(Open(db_dir, &db, /*write_tag_file=*/true));
+
+  // Write an entry to the database.
+  const char kKey1[] = "key1";
+  const char kValue1[] = "value1";
+  EXPECT_STATUS_OK(db->Put(base::byte_span_from_cstring(kKey1),
+                           base::byte_span_from_cstring(kValue1)));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  ASSERT_TRUE(base::PathExists(GetLevelDbExperimentalTagPath(db_dir)));
+
+  // Rewriting the database must succeed and rewrite the experimental tag file.
+  EXPECT_STATUS_OK(db->RewriteDB());
+  EXPECT_TRUE(base::PathExists(GetLevelDbExperimentalTagPath(db_dir)));
+
+  ASSERT_OK_AND_ASSIGN(DomStorageDatabase::Value value1,
+                       db->Get(base::byte_span_from_cstring(kKey1)));
+  EXPECT_VALUE_EQ(kValue1, value1);
+
+  // Write a new entry to the rewritten database.
+  const char kKey2[] = "key2";
+  const char kValue2[] = "value2";
+  EXPECT_STATUS_OK(db->Put(base::byte_span_from_cstring(kKey2),
+                           base::byte_span_from_cstring(kValue2)));
+
+  ASSERT_OK_AND_ASSIGN(DomStorageDatabase::Value value2,
+                       db->Get(base::byte_span_from_cstring(kKey2)));
+  EXPECT_VALUE_EQ(kValue2, value2);
+}
+
+TEST_F(DomStorageDatabaseLevelDBTest, RewriteDBReopenedWithExperimentalTag) {
+  // Create a LevelDB that writes an experimental tag file.
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath db_dir = temp_dir.GetPath().AppendASCII("leveldb");
+
+  std::unique_ptr<DomStorageDatabaseLevelDB> db;
+  ASSERT_NO_FATAL_FAILURE(Open(db_dir, &db, /*write_tag_file=*/true));
+
+  // Write an entry to the database.
+  const char kKey1[] = "key1";
+  const char kValue1[] = "value1";
+  EXPECT_STATUS_OK(db->Put(base::byte_span_from_cstring(kKey1),
+                           base::byte_span_from_cstring(kValue1)));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  ASSERT_TRUE(base::PathExists(GetLevelDbExperimentalTagPath(db_dir)));
+
+  // Reopen with `write_tag_file=false` to simulate opening an already-tagged
+  // database.
+  db.reset();
+  ASSERT_NO_FATAL_FAILURE(Open(db_dir, &db, /*write_tag_file=*/false));
+
+  // Rewriting the database must succeed and rewrite the experimental tag file.
+  EXPECT_STATUS_OK(db->RewriteDB());
+  EXPECT_TRUE(base::PathExists(GetLevelDbExperimentalTagPath(db_dir)));
+
+  ASSERT_OK_AND_ASSIGN(DomStorageDatabase::Value value1,
+                       db->Get(base::byte_span_from_cstring(kKey1)));
+  EXPECT_VALUE_EQ(kValue1, value1);
+
+  // Write a new entry to the rewritten database.
+  const char kKey2[] = "key2";
+  const char kValue2[] = "value2";
+  EXPECT_STATUS_OK(db->Put(base::byte_span_from_cstring(kKey2),
+                           base::byte_span_from_cstring(kValue2)));
+
+  ASSERT_OK_AND_ASSIGN(DomStorageDatabase::Value value2,
+                       db->Get(base::byte_span_from_cstring(kKey2)));
+  EXPECT_VALUE_EQ(kValue2, value2);
+}
+
+TEST_F(DomStorageDatabaseLevelDBTest, OnMemoryDumpAfterFailedRewriteDB) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath db_dir = temp_dir.GetPath().AppendASCII("leveldb");
+
+  std::unique_ptr<DomStorageDatabaseLevelDB> db;
+  ASSERT_NO_FATAL_FAILURE(Open(db_dir, &db, /*write_tag_file=*/false,
+                               base::trace_event::MemoryAllocatorDumpGuid(1)));
+
+  // Place an unexpected file in the database directory so `RewriteDB()` fails
+  // to replace the directory and leaves `db_` null.
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  ASSERT_TRUE(base::WriteFile(db_dir.AppendASCII("unexpected-file"), ""));
+
+  DbStatus status = db->RewriteDB();
+  ASSERT_FALSE(status.ok());
+
+  // Creating a memory dump must not crash after `RewriteDB()` fails.
+  base::trace_event::MemoryDumpRequestArgs request_args{
+      /*dump_guid=*/1, base::trace_event::MemoryDumpType::kExplicitlyTriggered,
+      base::trace_event::MemoryDumpLevelOfDetail::kDetailed,
+      base::trace_event::MemoryDumpDeterminism::kNone};
+
+  base::test::TestFuture<base::trace_event::ProcessMemoryDumpOutcome, uint64_t,
+                         std::unique_ptr<base::trace_event::ProcessMemoryDump>>
+      future;
+
+  base::trace_event::MemoryDumpManager::GetInstance()->CreateProcessDump(
+      request_args, future.GetSequenceBoundCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(future.Get<base::trace_event::ProcessMemoryDumpOutcome>(),
+            base::trace_event::ProcessMemoryDumpOutcome::kSuccess);
 }
 
 }  // namespace storage

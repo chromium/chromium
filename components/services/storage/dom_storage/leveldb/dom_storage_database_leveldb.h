@@ -13,21 +13,16 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/memory_allocator_dump_guid.h"
 #include "base/trace_event/memory_dump_provider.h"
 #include "base/types/pass_key.h"
 #include "components/services/storage/dom_storage/db_status.h"
 #include "components/services/storage/dom_storage/dom_storage_database.h"
 #include "third_party/leveldatabase/env_chromium.h"
-
-namespace base {
-class FilePath;
-}  // namespace base
 
 namespace leveldb {
 class DB;
@@ -105,8 +100,19 @@ class DomStorageDatabaseLevelDB
       const std::optional<base::trace_event::MemoryAllocatorDumpGuid>&
           memory_dump_id);
 
-  // Opens `db_` using `options_` and `name_` then returns the result.
+  // The name of the LevelDB, which is `directory_path_`.
+  std::string GetName() const;
+
+  // Returns true when `directory_path_` is empty.
+  bool IsDatabaseInMemory() const;
+
+  // Opens `db_` using `options_` and `directory_path_` then returns the result.
   DbStatus InitializeLevelDB();
+
+  // For the SQLite new database experiment.  The tag file indicates that this
+  // LevelDB participates in the control group.
+  DbStatus WriteExperimentalTagFile();
+  bool ExperimentalTagFileExists();
 
   // Verify that the value in the database for `version_key` is between
   // `min_supported_version` and `max_supported_version`. Both session storage
@@ -122,7 +128,9 @@ class DomStorageDatabaseLevelDB
   bool OnMemoryDump(const base::trace_event::MemoryDumpArgs& args,
                     base::trace_event::ProcessMemoryDump* pmd) override;
 
-  std::string name_;
+  // Used for the LevelDB's name.  Empty for in-memory databases.
+  base::FilePath directory_path_;
+
   std::unique_ptr<leveldb::Env> env_;
   leveldb_env::Options options_;
   const std::optional<base::trace_event::MemoryAllocatorDumpGuid>

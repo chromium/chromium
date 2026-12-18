@@ -13,6 +13,7 @@
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -94,6 +95,18 @@ std::string ToString(StorageType storage_type) {
   NOTREACHED();
 }
 
+// Uses LevelDB's `FilesystemProxy` to delete the experimental tag file because
+// the storage utility process is sandboxed.
+DbStatus DeleteExperimentalTagFile(
+    leveldb::Env* leveldb_environment,
+    const base::FilePath& leveldb_directory_path) {
+  base::FilePath tag_file_path =
+      GetLevelDbExperimentalTagPath(leveldb_directory_path);
+
+  return FromLevelDBStatus(
+      leveldb_environment->RemoveFile(tag_file_path.AsUTF8Unsafe()));
+}
+
 }  // namespace
 
 DomStorageDatabaseLevelDB::DomStorageDatabaseLevelDB(
@@ -108,7 +121,7 @@ DomStorageDatabaseLevelDB::DomStorageDatabaseLevelDB(
     options_.env = env_.get();
   } else {
     CHECK(directory.IsAbsolute());
-    name_ = directory.AsUTF8Unsafe();
+    directory_path_ = directory;
     options_ = MakeOnDiskOptions();
   }
   base::trace_event::MemoryDumpManager::GetInstance()
@@ -117,9 +130,37 @@ DomStorageDatabaseLevelDB::DomStorageDatabaseLevelDB(
           MemoryDumpProvider::Options());
 }
 
+std::string DomStorageDatabaseLevelDB::GetName() const {
+  return directory_path_.AsUTF8Unsafe();
+}
+
+bool DomStorageDatabaseLevelDB::IsDatabaseInMemory() const {
+  return directory_path_.empty();
+}
+
 DbStatus DomStorageDatabaseLevelDB::InitializeLevelDB() {
-  leveldb::Status status = leveldb_env::OpenDB(options_, name_, &db_);
+  leveldb::Status status = leveldb_env::OpenDB(options_, GetName(), &db_);
   return FromLevelDBStatus(status);
+}
+
+DbStatus DomStorageDatabaseLevelDB::WriteExperimentalTagFile() {
+  CHECK(!IsDatabaseInMemory());
+
+  base::FilePath tag_file_path = GetLevelDbExperimentalTagPath(directory_path_);
+
+  // The storage service is sandboxed, so the write must go through LevelDB's
+  // `FilesystemProxy`.
+  return FromLevelDBStatus(leveldb::WriteStringToFile(
+      options_.env, leveldb::Slice(), tag_file_path.AsUTF8Unsafe()));
+}
+
+bool DomStorageDatabaseLevelDB::ExperimentalTagFileExists() {
+  if (IsDatabaseInMemory()) {
+    return false;
+  }
+
+  base::FilePath tag_file_path = GetLevelDbExperimentalTagPath(directory_path_);
+  return options_.env->FileExists(tag_file_path.AsUTF8Unsafe());
 }
 
 DomStorageDatabaseLevelDB::~DomStorageDatabaseLevelDB() {
@@ -155,13 +196,7 @@ DomStorageDatabaseLevelDB::Open(
   }
 
   if (write_tag_file) {
-    // The storage service is sandboxed, so the write must go through the env's
-    // `FilesystemProxy`. The tag is only written for on-disk databases, so
-    // `directory` is non-empty.
-    CHECK(!directory.empty());
-    status = FromLevelDBStatus(leveldb::WriteStringToFile(
-        instance->options_.env, leveldb::Slice(),
-        GetLevelDbExperimentalTagPath(directory).AsUTF8Unsafe()));
+    status = instance->WriteExperimentalTagFile();
     if (!status.ok()) {
       return base::unexpected(std::move(status));
     }
@@ -177,8 +212,7 @@ DbStatus DomStorageDatabaseLevelDB::Destroy(const base::FilePath& directory) {
   // Remove the experimental tag file if one exists so `DestroyDB()` can clear
   // the folder after removing LevelDB related files. The storage service is
   // sandboxed, so this goes through the env's `FilesystemProxy`.
-  DbStatus status = FromLevelDBStatus(options.env->RemoveFile(
-      GetLevelDbExperimentalTagPath(directory).AsUTF8Unsafe()));
+  DbStatus status = DeleteExperimentalTagFile(options.env, directory);
   if (!status.ok()) {
     return status;
   }
@@ -267,11 +301,31 @@ DbStatus DomStorageDatabaseLevelDB::RewriteDB() {
   if (!db_) {
     return DbStatus::IOError(kInvalidDatabaseMessage);
   }
-  leveldb::Status status = leveldb_env::RewriteDB(options_, name_, &db_);
+
+  // Remove the experimental tag file before rewriting the database.  Otherwise,
+  // `leveldb::DestroyDB()` inside `leveldb_env::RewriteDB()` cannot remove the
+  // old directory because it's not empty.
+  bool tag_file_exists = ExperimentalTagFileExists();
+  if (tag_file_exists) {
+    DbStatus status = DeleteExperimentalTagFile(options_.env, directory_path_);
+    if (!status.ok()) {
+      return status;
+    }
+  }
+
+  DbStatus status =
+      FromLevelDBStatus(leveldb_env::RewriteDB(options_, GetName(), &db_));
   if (!status.ok()) {
     db_.reset();
+    return status;
   }
-  return FromLevelDBStatus(status);
+
+  // Re-create the tag after a successful rewrite to preserve experiment
+  // attribution.
+  if (tag_file_exists) {
+    status = WriteExperimentalTagFile();
+  }
+  return status;
 }
 
 bool DomStorageDatabaseLevelDB::ShouldFailAllCommitsForTesting() {
@@ -327,6 +381,10 @@ DbStatus DomStorageDatabaseLevelDB::EnsureVersion(
 bool DomStorageDatabaseLevelDB::OnMemoryDump(
     const base::trace_event::MemoryDumpArgs&,
     base::trace_event::ProcessMemoryDump* pmd) {
+  if (!db_) {
+    // `db_` is null after `RewriteDB()` fails.
+    return true;
+  }
   auto* dump = leveldb_env::DBTracker::GetOrCreateAllocatorDump(pmd, db_.get());
   if (!dump) {
     return true;
