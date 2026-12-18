@@ -21,20 +21,18 @@ export function getHtml(this: SearchboxInputElement) {
       ${this.inputKeywordModel!.displayText}
     </span>
   ` : ''}
-  <!-- Target of the input's aria-activedescendant while a selection is
-       active. It distracts screen readers from the input's value, which
-       previews the selection, so the notification of the selection's label
-       wins over the value change. Must share the input's shadow root for
-       element reflection to work. It is an option of a listbox the combobox
-       controls because that is the one kind of active descendant VoiceOver
-       accepts as keyboard focus after a key press: told that focus is on a
-       plain group, it re-anchors keyboard focus on the web area, which blurs
-       the input and closes the popup, whatever the group's position or
-       focusability. Hidden, hence out of the accessibility tree, while there
-       is no selection (see setSelectionA11yLabel()). -->
-  <div id="selectionListbox" role="listbox" hidden>
-    <div id="selectionAnnouncement" role="option" aria-selected="true"></div>
-  </div>
+  <!-- Holds the target of the input's aria-activedescendant while a selection
+       is active: an option labeled with the selection, created for each one
+       (see setSelectionA11yLabel()). It distracts screen readers from the
+       input's value, which previews the selection, so they narrate the label
+       instead. Must share the input's shadow root for element reflection to
+       work. It is an option of a listbox the combobox controls because that is
+       the one kind of active descendant VoiceOver accepts as keyboard focus
+       after a key press: told that focus is on a plain group, it re-anchors
+       keyboard focus on the web area, which blurs the input and closes the
+       popup, whatever the group's position or focusability. Hidden, hence out
+       of the accessibility tree, while there is no selection. -->
+  <div id="selectionListbox" role="listbox" hidden></div>
   <div id="mirrorContainer">
     <div id="mirror" part="mirror" aria-hidden="true"
         ?hidden="${!this.urlEmphasisEnabled}"><!--

@@ -4,6 +4,7 @@
 
 import {adjustUrlEmphasisForEdit} from 'chrome://resources/cr_components/searchbox/searchbox_input.js';
 import type {SearchboxInputElement} from 'chrome://resources/cr_components/searchbox/searchbox_input.js';
+import {afterNextPaint} from 'chrome://resources/cr_components/searchbox/utils.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {KeywordType, UrlDeemphasisMode} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -1795,4 +1796,156 @@ suite('SearchboxInputTest', () => {
                 mirror.scrollLeft -
                 -(mirror.scrollWidth - mirror.clientWidth)) <= 1);
       });
+
+  test('Each selection label is narrated by a new labeled option', async () => {
+    input = await createInput();
+    const inputElement = input.inputElement;
+    const listbox = input.$.selectionListbox;
+    const paintFinished = () => {
+      return new Promise<void>(resolve => afterNextPaint(resolve));
+    };
+    // Screen readers narrate a focus change onto the new option, and some
+    // narrate changes to the focused option's name too, so options must not
+    // change once added, except for replaced ones being unselected: a name
+    // change would be narrated on top of the focus change by some screen
+    // readers, and not at all by VoiceOver.
+    const optionMutations: MutationRecord[] = [];
+    const isReplacedOptionUnselected = (record: MutationRecord) => {
+      return record.attributeName === 'aria-selected' &&
+          (record.target as Element).getAttribute('aria-selected') === 'false';
+    };
+    const observer = new MutationObserver(records => {
+      optionMutations.push(...records.filter(record => {
+        return record.target !== listbox && !isReplacedOptionUnselected(record);
+      }));
+    });
+    observer.observe(listbox, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    // Nothing is notified on top of the focus change.
+    const notifications: string[] = [];
+    document.ariaNotify = (message: string) => {
+      notifications.push(message);
+    };
+    function assertActiveOption(label: string): Element {
+      const option = inputElement.ariaActiveDescendantElement;
+      assertTrue(!!option);
+      assertEquals(listbox, option.parentElement);
+      assertEquals('option', option.getAttribute('role'));
+      assertEquals('true', option.getAttribute('aria-selected'));
+      assertEquals('1', option.getAttribute('aria-posinset'));
+      assertEquals('1', option.getAttribute('aria-setsize'));
+      assertEquals(label, option.textContent);
+      assertFalse(listbox.hidden);
+      // It is the only selected option, even while replaced ones remain, so
+      // screen readers that follow the listbox's selection stay on it.
+      assertDeepEquals(
+          [option],
+          Array.from(listbox.querySelectorAll('[aria-selected=true]')));
+      for (const replaced of listbox.children) {
+        if (replaced !== option) {
+          assertEquals('false', replaced.getAttribute('aria-selected'));
+        }
+      }
+      return option;
+    }
+
+    try {
+      // The first selection moves screen readers onto an option holding its
+      // label, which braille and "read current item" present while it lasts.
+      input.setSelectionA11yLabel('cats, search suggestion, 2 of 10');
+      const first = assertActiveOption('cats, search suggestion, 2 of 10');
+
+      // A later selection, e.g. of a button, moves them onto a new option,
+      // rather than changing the focused option's name. The replaced option
+      // stays until after the next paint, so they don't see the option they
+      // are on disappear.
+      input.setSelectionA11yLabel('Switch to this tab');
+      const second = assertActiveOption('Switch to this tab');
+      assertNotEquals(first, second);
+      assertDeepEquals([first, second], Array.from(listbox.children));
+      await paintFinished();
+      assertDeepEquals([second], Array.from(listbox.children));
+
+      // The same label again is still a new option, so it is narrated again.
+      input.setSelectionA11yLabel('Switch to this tab');
+      const third = assertActiveOption('Switch to this tab');
+      assertNotEquals(second, third);
+
+      // Rapid selections leave only the last one's option.
+      input.setSelectionA11yLabel('one');
+      input.setSelectionA11yLabel('two');
+      const two = assertActiveOption('two');
+      await paintFinished();
+      assertDeepEquals([two], Array.from(listbox.children));
+
+      // Clearing the label returns screen readers to the input, silently.
+      input.setSelectionA11yLabel('');
+      assertEquals(null, inputElement.ariaActiveDescendantElement);
+      assertTrue(listbox.hidden);
+      assertEquals(0, listbox.children.length);
+
+      await microtasksFinished();
+      assertDeepEquals([], optionMutations);
+      assertDeepEquals([], notifications);
+    } finally {
+      observer.disconnect();
+      // Remove the stub of the native ariaNotify().
+      delete document.ariaNotify;
+    }
+  });
+
+  test(
+      'Replaced options stay until the paint after their replacement',
+      async () => {
+        input = await createInput();
+        const listbox = input.$.selectionListbox;
+        input.setSelectionA11yLabel('zero');
+        input.setSelectionA11yLabel('one');
+        const [zero, one] = Array.from(listbox.children);
+        assertTrue(!!zero);
+        assertTrue(!!one);
+
+        // The next selection comes after the frame that is to remove `zero`,
+        // but before the removal itself, as a quick key press may.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        input.setSelectionA11yLabel('two');
+        const two = input.inputElement.ariaActiveDescendantElement;
+        assertTrue(!!two);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        // Only `zero` is removed: `one` stays until the paint that follows its
+        // own replacement, so screen readers don't see it disappear in the
+        // update that moves them off it.
+        assertDeepEquals([one, two], Array.from(listbox.children));
+
+        await new Promise<void>(resolve => afterNextPaint(resolve));
+        assertDeepEquals([two], Array.from(listbox.children));
+      });
+
+  test('Clearing the label with a removal pending', async () => {
+    input = await createInput();
+    const listbox = input.$.selectionListbox;
+    input.setSelectionA11yLabel('a');
+    input.setSelectionA11yLabel('b');
+    // Clearing removes every option right away, including the one whose
+    // removal is pending, and the next label starts afresh.
+    input.setSelectionA11yLabel('');
+    assertEquals(0, listbox.children.length);
+    assertTrue(listbox.hidden);
+    input.setSelectionA11yLabel('c');
+    const c = input.inputElement.ariaActiveDescendantElement;
+    assertTrue(!!c);
+    assertEquals('c', c.textContent);
+    assertEquals('true', c.getAttribute('aria-selected'));
+    assertFalse(listbox.hidden);
+
+    // The pending removal leaves the new option alone.
+    await new Promise<void>(resolve => afterNextPaint(resolve));
+    assertDeepEquals([c], Array.from(listbox.children));
+    assertEquals(c, input.inputElement.ariaActiveDescendantElement);
+    assertEquals('true', c.getAttribute('aria-selected'));
+  });
 });

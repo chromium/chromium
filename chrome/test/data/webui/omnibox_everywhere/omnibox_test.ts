@@ -1370,12 +1370,23 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     assertFalse(omnibox.showContextEntrypoint);
   });
 
+  // The label last passed to the input's `setSelectionA11yLabel()`, i.e. the
+  // selection screen readers were last told about.
+  let selectionA11yLabel: string = '';
+
   async function createOmniboxWithProfilePicker() {
     loadTimeData.overrideValues({omniboxEverywhereProfilePickerEnabled: true});
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     omnibox = document.createElement('omnibox-everywhere-omnibox');
     document.body.appendChild(omnibox);
     await microtasksFinished();
+    selectionA11yLabel = '';
+    const input = omnibox.$.input;
+    const setSelectionA11yLabel = input.setSelectionA11yLabel.bind(input);
+    input.setSelectionA11yLabel = (label: string) => {
+      selectionA11yLabel = label;
+      setSelectionA11yLabel(label);
+    };
   }
 
   async function showDropdownWithVirtualFocus(matches: AutocompleteMatch[]) {
@@ -1448,8 +1459,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         assertTrue(profileIcon.hasAttribute('has-virtual-focus'));
         assertNotEquals('none', profileRing());
         assertEquals(
-            'Chrome profile Test Profile test@example.com',
-            omnibox.$.input.$.selectionAnnouncement.textContent);
+            'Chrome profile Test Profile test@example.com', selectionA11yLabel);
 
         // Tab 3 -> Contextual entrypoint (+) button.
         await dispatchTab();
@@ -1753,7 +1763,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         await microtasksFinished();
         await closeMenu();
         assertEquals(omnibox.$.input.inputElement, getDeepActiveElement());
-        assertEquals('', omnibox.$.input.$.selectionAnnouncement.textContent);
+        assertEquals('', selectionA11yLabel);
 
         // Enter on the virtually focused profile button opens the menu without
         // navigating, and closing it restores input focus and re-narrates.
@@ -1773,19 +1783,18 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         await closeMenu();
         assertEquals(omnibox.$.input.inputElement, getDeepActiveElement());
         assertEquals(
-            'Chrome profile Test Profile test@example.com',
-            omnibox.$.input.$.selectionAnnouncement.textContent);
+            'Chrome profile Test Profile test@example.com', selectionA11yLabel);
 
         // Closing while inactive (persistent mode keeps the window visible)
         // leaves focus and narration untouched.
-        omnibox.$.input.$.selectionAnnouncement.textContent = '';
+        selectionA11yLabel = '';
         dispatchKeyOnInput({key: 'Enter'});
         await microtasksFinished();
         assertTrue(profileIcon.$.profileMenu.open);
         omnibox.isActive = false;
         await closeMenu();
         assertEquals(profileIcon.$.profileContainer, getDeepActiveElement());
-        assertEquals('', omnibox.$.input.$.selectionAnnouncement.textContent);
+        assertEquals('', selectionA11yLabel);
         omnibox.isActive = true;
         await microtasksFinished();
 
@@ -1802,7 +1811,7 @@ suite('OmniboxEverywhereOmniboxTest', () => {
           document.dispatchEvent(new Event('visibilitychange'));
           await closed;
           assertEquals(profileIcon.$.profileContainer, getDeepActiveElement());
-          assertEquals('', omnibox.$.input.$.selectionAnnouncement.textContent);
+          assertEquals('', selectionA11yLabel);
         } finally {
           Reflect.deleteProperty(document, 'hidden');
         }

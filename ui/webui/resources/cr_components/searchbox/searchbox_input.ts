@@ -19,7 +19,7 @@ import type {Range as MojomRange} from '//resources/mojo/ui/gfx/range/mojom/rang
 import type {SearchboxIconElement} from './searchbox_icon.js';
 import {getCss} from './searchbox_input.css.js';
 import {getHtml} from './searchbox_input.html.js';
-import {afterNextPaint, announce, markOnce} from './utils.js';
+import {afterNextPaint, markOnce} from './utils.js';
 
 // Register --placeholder-opacity as type <number> so that we can animate it.
 CSS.registerProperty({
@@ -159,7 +159,6 @@ export interface SearchboxInputElement {
   $: {
     icon: SearchboxIconElement,
     mirrorContainer: HTMLElement,
-    selectionAnnouncement: HTMLElement,
     selectionListbox: HTMLElement,
   };
 }
@@ -255,9 +254,6 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
   private inputBlurred_: boolean = false;
   private resizeObserver_: ResizeObserver|null = null;
   private onDocumentSelectionChangeBound_ = () => this.updateEllipsisState_();
-  // Bumped by each `setSelectionA11yLabel()` call, so that a deferred
-  // notification can tell whether it has been superseded.
-  private selectionA11yLabelGeneration_: number = 0;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -425,49 +421,72 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
 
   /**
    * While a selection is active, the input's value previews it. Screen readers
-   * narrate that value change, drowning out the selection's own announcement.
-   * Like the WebUI toolbar's readonly omnibox, this distracts them from the
-   * input by pointing aria-activedescendant at an offscreen element, then
-   * notifies the label, so that is all they narrate. This is the only
-   * narration of selection changes, so callers must not announce the label by
-   * other means too. Pass an empty string to narrate the input itself again,
-   * e.g. when the user edits.
+   * narrate that value change, drowning out the selection's own label. Like the
+   * WebUI toolbar's readonly omnibox, this distracts them from the input by
+   * pointing aria-activedescendant at an offscreen element, here an option
+   * holding the label, so the label is what they narrate, and what braille
+   * displays and VoiceOver's "read current item" present while the selection
+   * lasts. This is the only narration of selection changes, so callers must
+   * not announce the label by other means too. Pass an empty string to narrate
+   * the input itself again, e.g. when the user edits.
    *
-   * Pointing aria-activedescendant at the distraction is reported to screen
-   * readers as a focus change. The distraction is an option of a listbox the
-   * combobox controls (see the template) because, after a key press, VoiceOver
-   * re-anchors keyboard focus on whatever it deems appropriate for the element
-   * it is told has focus: for an option of the combobox's listbox that is the
-   * combobox itself, a no-op; for a plain group it is the web area, which
-   * blurs the input and closes the popup.
+   * Pointing aria-activedescendant at the option is reported to screen readers
+   * as a focus change. It is an option of a listbox the combobox controls (see
+   * the template) because, after a key press, VoiceOver re-anchors keyboard
+   * focus on whatever it deems appropriate for the element it is told has
+   * focus: for an option of the combobox's listbox that is the combobox itself,
+   * a no-op; for a plain group it is the web area, which blurs the input and
+   * closes the popup.
    *
-   * Every label is notified the same way, with the accessibility tree update
-   * that follows the next paint, whether or not screen readers were already
-   * on the distraction. Deferring the notification past the update that
-   * reports the focus change makes the label the last thing they are told,
-   * and doing so always means each selection change is narrated identically
-   * rather than depending on what the user did last. Labels set before the
-   * notification goes out supersede it, so rapid key presses narrate only
-   * where they end up.
+   * Each label gets a new option, so every selection change reaches screen
+   * readers the same way, whatever the user did last: as a focus change onto
+   * an option that already holds its label, which they all narrate once.
+   * Relabeling the focused option instead would be a name change, which
+   * VoiceOver ignores but Orca narrates. Since a new option is never one screen
+   * readers were told about, however accessibility tree updates are batched,
+   * labels set before an update supersede each other, so rapid key presses
+   * narrate only where they end up. Each replaced option is removed after the
+   * paint that follows its replacement, so screen readers normally learn of
+   * the removal in a later update than the focus change and don't see the
+   * option they are on disappear; meanwhile, explicit positions keep each
+   * option "1 of 1". Replaced options are unselected right away, though, so
+   * the new option is the only one screen readers find selected when they
+   * follow the listbox's selection, as Orca does, rather than its focus.
    */
   setSelectionA11yLabel(label: string) {
     const input = this.inputElement;
-    const distraction = this.$.selectionAnnouncement;
-    distraction.textContent = label;
-    // Out of the accessibility tree altogether while there is no selection;
-    // it may enter it in the same update that makes it the active descendant.
-    this.$.selectionListbox.hidden = !label;
-    input.ariaActiveDescendantElement = label ? distraction : null;
-    const generation = ++this.selectionA11yLabelGeneration_;
+    const listbox = this.$.selectionListbox;
     if (!label) {
+      input.ariaActiveDescendantElement = null;
+      // Out of the accessibility tree altogether while there is no selection.
+      listbox.hidden = true;
+      listbox.replaceChildren();
       return;
     }
-    afterNextPaint(() => {
-      if (generation !== this.selectionA11yLabelGeneration_) {
-        return;  // Superseded by a newer label, or cancelled by an edit.
-      }
-      announce(this, label);
-    });
+    const option = document.createElement('div');
+    option.setAttribute('role', 'option');
+    option.setAttribute('aria-selected', 'true');
+    option.setAttribute('aria-posinset', '1');
+    option.setAttribute('aria-setsize', '1');
+    option.textContent = label;
+    const replaced = Array.from(listbox.children);
+    for (const old of replaced) {
+      old.setAttribute('aria-selected', 'false');
+    }
+    listbox.append(option);
+    // The listbox may enter the accessibility tree in the same update that
+    // makes the option the active descendant.
+    listbox.hidden = false;
+    input.ariaActiveDescendantElement = option;
+    if (replaced.length) {
+      // Only the options replaced now: any replaced later stay until the paint
+      // that follows their own replacement.
+      afterNextPaint(() => {
+        for (const old of replaced) {
+          old.remove();
+        }
+      });
+    }
   }
 
   isMultiline(): boolean {

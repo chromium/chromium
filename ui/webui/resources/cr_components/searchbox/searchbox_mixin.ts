@@ -1076,10 +1076,11 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
     /**
      * Narrates `selection` to screen readers with the label from
      * `getSelectionA11yLabel()`. This is the only narration of selection
-     * changes, so nothing else may announce them. Call it after the input
-     * reflects the selection (see `fillInputForSelection()`), so the label is
-     * the last thing screen readers are told about and the value change does
-     * not talk over it.
+     * changes, so nothing else may announce them. Call it in the same task as
+     * the input is filled for the selection (see `fillInputForSelection()`),
+     * so screen readers learn of the value change and of the focus change onto
+     * the label in the same update, and narrate the label rather than the
+     * value.
      */
     narrateSelection(selection: OmniboxPopupSelection) {
       this.getInputElement().setSelectionA11yLabel(
