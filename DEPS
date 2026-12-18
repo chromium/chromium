@@ -413,7 +413,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling devtools-frontend
   # and whatever else without interference from each other.
-  'devtools_frontend_revision': 'fc2ee01d7617f4f7291c44e6f98a5c793f8c4543',
+  'devtools_frontend_revision': 'fe46fe68120526a0b2b34a3024a2600c3e915bab',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling libprotobuf-mutator
   # and whatever else without interference from each other.
