@@ -5,13 +5,17 @@
 #ifndef COMPONENTS_SODA_SODA_INSTALLER_H_
 #define COMPONENTS_SODA_SODA_INSTALLER_H_
 
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include "base/component_export.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/soda/constants.h"
 
@@ -212,6 +216,12 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   // installed SODA language packs.
   void UnregisterLanguages(PrefService* global_prefs);
 
+  // Removes any scheduled deletion time recorded for a ChromeOS regional
+  // language pack in `prefs::kSodaRegionalScheduledDeletionTimes`. No-op on
+  // non-ChromeOS platforms.
+  void ClearRegionalDeletionTime(PrefService* global_prefs,
+                                 std::string_view language);
+
   // Returns whether or not the language pack for a given language is
   // installed. The language should be localized in BCP-47, e.g. "en-US".
   bool IsLanguageInstalled(LanguageCode language_code) const;
@@ -233,8 +243,29 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
  private:
   friend class SodaInstallerImplChromeOSTest;
   friend class SodaInstallerImplTest;
+
   // Any new feature using SODA should add its pref here.
   bool IsAnyFeatureUsingSodaEnabled(PrefService* prefs) const;
+
+  // Returns the scheduled deletion time for `language`, or a null `base::Time`
+  // if no timer is set or `language` is unsupported.
+  base::Time GetScheduledDeletionTime(const PrefService* global_prefs,
+                                      std::string_view language) const;
+
+  // Returns the scheduled deletion time stored in
+  // `prefs::kSodaRegionalScheduledDeletionTimes` for `regional_key`, or a null
+  // `base::Time` if unset or on non-ChromeOS platforms.
+  base::Time GetRegionalScheduledDeletionTime(
+      const PrefService* global_prefs,
+      std::string_view regional_key) const;
+
+  // Returns the canonical locale key in
+  // `prefs::kSodaRegionalScheduledDeletionTimes` if `language` is an available
+  // ChromeOS regional pack without an entry in `kLanguageComponentConfigs`.
+  // Always returns `std::nullopt` on non-ChromeOS platforms or when
+  // `kCrosSodaRegionalAutoUninstall` is disabled.
+  std::optional<std::string> GetRegionalDeletionTimeKey(
+      std::string_view language) const;
 
 #if !BUILDFLAG(IS_CHROMEOS)
   bool IsLanguageActiveDefault(std::string_view language,

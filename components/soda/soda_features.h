@@ -14,6 +14,8 @@ COMPONENT_EXPORT(SODA_INSTALLER)
 BASE_DECLARE_FEATURE(kFeatureManagementCrosSodaConchLanguages);
 COMPONENT_EXPORT(SODA_INSTALLER)
 BASE_DECLARE_FEATURE(kAlwaysUsePreloadedSodaModelEnUsForTesting);
+COMPONENT_EXPORT(SODA_INSTALLER)
+BASE_DECLARE_FEATURE(kCrosSodaRegionalAutoUninstall);
 #endif
 }  // namespace speech
 

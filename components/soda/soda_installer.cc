@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/check_deref.h"
 #include "base/feature_list.h"
@@ -15,7 +16,9 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "base/strings/string_split.h"
+#include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/live_caption/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -26,6 +29,9 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
+#include "base/json/values_util.h"
+#include "base/strings/string_util.h"
+#include "components/soda/soda_features.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
@@ -74,7 +80,9 @@ void SodaInstaller::RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
                                base::Time());
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS)
+  registry->RegisterDictionaryPref(prefs::kSodaRegionalScheduledDeletionTimes);
+#else
   // Handle non-Chrome-OS logic here. We need to keep the implementation of this
   // method in the parent class to avoid duplicate declaration build errors
   // (specifically on Windows).
@@ -85,7 +93,7 @@ void SodaInstaller::RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
        kLanguageComponentConfigs) {
     registry->RegisterFilePathPref(config.config_path_pref, base::FilePath());
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void SodaInstaller::Init(PrefService* profile_prefs,
@@ -143,15 +151,22 @@ void SodaInstaller::InitLanguages(PrefService* profile_prefs,
 
 void SodaInstaller::SetUninstallTimer(PrefService* global_prefs,
                                       std::string_view language) {
-  const auto config = GetLanguageComponentConfig(language);
-  if (!config.has_value()) {
+  const base::Time deletion_time =
+      base::Time::Now() + base::Days(kSodaCleanUpDelayInDays);
+  if (const std::optional<SodaLanguagePackComponentConfig> config =
+          GetLanguageComponentConfig(language)) {
+    global_prefs->SetTime(config->scheduled_deletion_time_pref, deletion_time);
     return;
   }
 
-  // Schedule deletion.
-  global_prefs->SetTime(
-      config->scheduled_deletion_time_pref,
-      base::Time::Now() + base::Days(kSodaCleanUpDelayInDays));
+#if BUILDFLAG(IS_CHROMEOS)
+  if (const std::optional<std::string> regional_key =
+          GetRegionalDeletionTimeKey(language)) {
+    ScopedDictPrefUpdate update(global_prefs,
+                                prefs::kSodaRegionalScheduledDeletionTimes);
+    update->Set(*regional_key, base::TimeToValue(deletion_time));
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 std::string SodaInstaller::GetLanguageDlcNameForLocale(
@@ -306,12 +321,35 @@ void SodaInstaller::UnregisterLanguage(std::string_view language,
   if (update->contains(language)) {
     update->EraseValue(base::Value(language));
   }
+  ClearRegionalDeletionTime(global_prefs, language);
 }
 
 void SodaInstaller::UnregisterLanguages(PrefService* global_prefs) {
   ScopedListPrefUpdate update(global_prefs,
                               prefs::kSodaRegisteredLanguagePacks);
   update->clear();
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!global_prefs->GetDict(prefs::kSodaRegionalScheduledDeletionTimes)
+           .empty()) {
+    global_prefs->ClearPref(prefs::kSodaRegionalScheduledDeletionTimes);
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
+
+void SodaInstaller::ClearRegionalDeletionTime(PrefService* global_prefs,
+                                              std::string_view language) {
+#if BUILDFLAG(IS_CHROMEOS)
+  const std::optional<std::string> regional_key =
+      GetRegionalDeletionTimeKey(language);
+  if (!regional_key.has_value() ||
+      !global_prefs->GetDict(prefs::kSodaRegionalScheduledDeletionTimes)
+           .contains(*regional_key)) {
+    return;
+  }
+  ScopedDictPrefUpdate update(global_prefs,
+                              prefs::kSodaRegionalScheduledDeletionTimes);
+  update->Remove(*regional_key);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 bool SodaInstaller::IsLanguageEnabled(std::string_view language) {
@@ -389,46 +427,64 @@ std::vector<std::string> SodaInstaller::GetLiveCaptionEnabledLanguages() const {
 
 void SodaInstaller::MaybeUninstallSoda(PrefService* profile_prefs,
                                        PrefService* global_prefs) {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (IsAnyFeatureUsingSodaEnabled(profile_prefs)) {
+    // Don't uninstall any language packs if any feature using SODA is enabled
+    // on ChromeOS.
+    // TODO(crbug.com/433572124): Implement IsLanguageActiveDefault on
+    // ChromeOS.
+    return;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   // Iterate through language packs and uninstall if scheduled deletion time
   // has passed.
   std::vector<std::string> languages_to_uninstall;
   for (const auto& language :
        global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
-    const auto config = GetLanguageComponentConfig(language.GetString());
-    if (!config.has_value()) {
+    const std::string& language_name = language.GetString();
+    const std::optional<SodaLanguagePackComponentConfig> config =
+        GetLanguageComponentConfig(language_name);
+    const std::optional<std::string> regional_key =
+        config.has_value() ? std::nullopt
+                           : GetRegionalDeletionTimeKey(language_name);
+    if (!config.has_value() && !regional_key.has_value()) {
       continue;
     }
 
 #if !BUILDFLAG(IS_CHROMEOS)
     // Don't uninstall language pack if it's the default language for a feature
     // that's currently enabled.
-    if (IsLanguageActiveDefault(language.GetString(), profile_prefs)) {
+    if (IsLanguageActiveDefault(language_name, profile_prefs)) {
       continue;
     }
-#else
-    if (IsAnyFeatureUsingSodaEnabled(profile_prefs)) {
-      // Don't uninstall any language packs if any feature using SODA is enabled
-      // on ChromeOS.
-      // TODO(crbug.com/433572124): Implement IsLanguageActiveDefault on
-      // ChromeOS.
-      return;
-    }
-#endif
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
     const base::Time language_deletion_time =
-        global_prefs->GetTime(config->scheduled_deletion_time_pref);
+        config.has_value()
+            ? global_prefs->GetTime(config->scheduled_deletion_time_pref)
+            : GetRegionalScheduledDeletionTime(global_prefs, *regional_key);
+
+    if (regional_key.has_value() && language_deletion_time.is_null()) {
+      // Seed a deletion timer for regional packs persisted before regional
+      // deletion times were tracked so they expire after the cleanup delay.
+      SetUninstallTimer(global_prefs, *regional_key);
+      continue;
+    }
 
     if (!language_deletion_time.is_null() &&
         language_deletion_time <= base::Time::Now()) {
-      languages_to_uninstall.push_back(language.GetString());
+      const std::string& uninstall_language =
+          regional_key.has_value() ? *regional_key : language_name;
+      languages_to_uninstall.push_back(uninstall_language);
       base::UmaHistogramBoolean(
-          GetUninstalledDueToExpirationMetricForLanguage(language.GetString()),
+          GetUninstalledDueToExpirationMetricForLanguage(uninstall_language),
           true);
 
       ScopedListPrefUpdate removed_update(
           global_prefs, prefs::kSodaLanguagePacksRemovedDueToExpiration);
-      if (!removed_update->contains(language.GetString())) {
-        removed_update->Append(language.GetString());
+      if (!removed_update->contains(uninstall_language)) {
+        removed_update->Append(uninstall_language);
       }
     }
   }
@@ -449,13 +505,8 @@ void SodaInstaller::MaybeUninstallSoda(PrefService* profile_prefs,
 bool SodaInstaller::WasSodaUsedRecently(PrefService* global_prefs) {
   for (const auto& language :
        global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
-    const auto config = GetLanguageComponentConfig(language.GetString());
-    if (!config.has_value()) {
-      continue;
-    }
-
     const base::Time language_deletion_time =
-        global_prefs->GetTime(config->scheduled_deletion_time_pref);
+        GetScheduledDeletionTime(global_prefs, language.GetString());
 
     // The deletion time will be set if a feature using SODA was disabled.
     if (!language_deletion_time.is_null() &&
@@ -465,6 +516,53 @@ bool SodaInstaller::WasSodaUsedRecently(PrefService* global_prefs) {
   }
 
   return false;
+}
+
+base::Time SodaInstaller::GetScheduledDeletionTime(
+    const PrefService* global_prefs,
+    std::string_view language) const {
+  if (const std::optional<SodaLanguagePackComponentConfig> config =
+          GetLanguageComponentConfig(language)) {
+    return global_prefs->GetTime(config->scheduled_deletion_time_pref);
+  }
+
+  if (const std::optional<std::string> regional_key =
+          GetRegionalDeletionTimeKey(language)) {
+    return GetRegionalScheduledDeletionTime(global_prefs, *regional_key);
+  }
+
+  return base::Time();
+}
+
+base::Time SodaInstaller::GetRegionalScheduledDeletionTime(
+    const PrefService* global_prefs,
+    std::string_view regional_key) const {
+#if BUILDFLAG(IS_CHROMEOS)
+  const base::DictValue& regional_times =
+      global_prefs->GetDict(prefs::kSodaRegionalScheduledDeletionTimes);
+  if (const std::optional<base::Time> deletion_time =
+          base::ValueToTime(regional_times.Find(regional_key))) {
+    return *deletion_time;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  return base::Time();
+}
+
+std::optional<std::string> SodaInstaller::GetRegionalDeletionTimeKey(
+    std::string_view language) const {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!base::FeatureList::IsEnabled(kCrosSodaRegionalAutoUninstall) ||
+      GetLanguageComponentConfig(language).has_value()) {
+    return std::nullopt;
+  }
+  const std::string canonical = CanonicalizeLocale(language);
+  for (const std::string& available : GetAvailableLanguages()) {
+    if (base::EqualsCaseInsensitiveASCII(available, canonical)) {
+      return available;
+    }
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  return std::nullopt;
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

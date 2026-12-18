@@ -216,6 +216,12 @@ inline constexpr std::string_view kSodaRegisteredLanguagePacks =
 inline constexpr std::string_view kSodaLanguagePacksRemovedDueToExpiration =
     "accessibility.captions.soda_language_packs_removed_due_to_expiration";
 
+// Maps canonical BCP-47 locale strings for ChromeOS regional SODA language
+// packs (those without an entry in `kLanguageComponentConfigs`) to their
+// scheduled deletion times.
+inline constexpr std::string_view kSodaRegionalScheduledDeletionTimes =
+    "accessibility.captions.soda_regional_scheduled_deletion_times";
+
 }  // namespace prefs
 
 #endif  // COMPONENTS_SODA_PREF_NAMES_H_

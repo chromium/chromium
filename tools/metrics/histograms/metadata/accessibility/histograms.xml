@@ -48,12 +48,26 @@ chromium-metrics-reviews@google.com.
 <variants name="SodaLanguageCode">
   <variant name="cmn-Hans-CN" summary="Chinese (Simplified) language code"/>
   <variant name="cmn-Hant-TW" summary="Chinese (Traditional) language code"/>
+  <variant name="de-AT" summary="German (Austria) language code"/>
+  <variant name="de-BE" summary="German (Belgium) language code"/>
+  <variant name="de-CH" summary="German (Switzerland) language code"/>
   <variant name="de-DE" summary="German language code"/>
+  <variant name="en-AU" summary="English (Australia) language code"/>
+  <variant name="en-CA" summary="English (Canada) language code"/>
+  <variant name="en-GB" summary="English (United Kingdom) language code"/>
+  <variant name="en-IE" summary="English (Ireland) language code"/>
+  <variant name="en-IN" summary="English (India) language code"/>
+  <variant name="en-SG" summary="English (Singapore) language code"/>
   <variant name="en-US" summary="English language code"/>
   <variant name="es-ES" summary="Spanish language code"/>
+  <variant name="es-US" summary="Spanish (United States) language code"/>
+  <variant name="fr-BE" summary="French (Belgium) language code"/>
+  <variant name="fr-CA" summary="French (Canada) language code"/>
+  <variant name="fr-CH" summary="French (Switzerland) language code"/>
   <variant name="fr-FR" summary="French language code"/>
   <variant name="hi-IN" summary="Hindi language code"/>
   <variant name="id-ID" summary="Indonesian language code"/>
+  <variant name="it-CH" summary="Italian (Switzerland) language code"/>
   <variant name="it-IT" summary="Italian language code"/>
   <variant name="ja-JP" summary="Japanese language code"/>
   <variant name="ko-KR" summary="Korean language code"/>

@@ -4,6 +4,7 @@
 
 #include "components/soda/soda_installer_impl_chromeos.h"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -12,12 +13,12 @@
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "base/containers/fixed_flat_map.h"
-#include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice.pb.h"
@@ -121,18 +122,29 @@ bool IsConchLanguagesEnabled() {
   return base::FeatureList::IsEnabled(kFeatureManagementCrosSodaConchLanguages);
 }
 
+template <typename Map>
+const LanguageInfo* FindLanguageCaseInsensitive(const Map& languages,
+                                                std::string_view locale) {
+  auto it = std::ranges::find_if(languages, [locale](const auto& entry) {
+    return base::EqualsCaseInsensitiveASCII(entry.first, locale);
+  });
+  return it != languages.end() ? &it->second : nullptr;
+}
+
 const LanguageInfo* FindAvailableLanguage(std::string_view language) {
   const std::string normalized_language = CanonicalizeLocale(language);
   if (IsConchLanguagesEnabled() &&
-      !(normalized_language == kUsEnglishLocale &&
+      !(base::EqualsCaseInsensitiveASCII(normalized_language,
+                                         kUsEnglishLocale) &&
         base::FeatureList::IsEnabled(
             kAlwaysUsePreloadedSodaModelEnUsForTesting))) {
-    if (const LanguageInfo* info =
-            base::FindOrNull(kConchAvailableLanguages, normalized_language)) {
+    if (const LanguageInfo* info = FindLanguageCaseInsensitive(
+            kConchAvailableLanguages, normalized_language)) {
       return info;
     }
   }
-  return base::FindOrNull(kDefaultAvailableLanguages, normalized_language);
+  return FindLanguageCaseInsensitive(kDefaultAvailableLanguages,
+                                     normalized_language);
 }
 
 }  // namespace
@@ -299,12 +311,16 @@ void SodaInstallerImplChromeOS::UninstallLanguage(std::string_view language,
   std::vector<std::string> registered_aliases;
   for (const base::Value& entry :
        global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
-    if (CanonicalizeLocale(entry.GetString()) == canonical_language) {
+    if (base::EqualsCaseInsensitiveASCII(CanonicalizeLocale(entry.GetString()),
+                                         canonical_language)) {
       registered_aliases.push_back(entry.GetString());
     }
   }
   for (const std::string& alias : registered_aliases) {
     SodaInstaller::UnregisterLanguage(alias, global_prefs);
+  }
+  if (registered_aliases.empty()) {
+    ClearRegionalDeletionTime(global_prefs, canonical_language);
   }
   const LanguageInfo* language_info = FindAvailableLanguage(canonical_language);
   // Remove from retry list in case it's in there.
