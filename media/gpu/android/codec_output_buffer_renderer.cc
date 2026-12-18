@@ -16,9 +16,6 @@
 #include "ui/gl/scoped_make_current.h"
 
 namespace media {
-namespace {
-BASE_FEATURE(kHandleUpdateTexImageFailures, base::FEATURE_ENABLED_BY_DEFAULT);
-}
 
 CodecOutputBufferRenderer::CodecOutputBufferRenderer(
     std::unique_ptr<CodecOutputBuffer> output_buffer,
@@ -108,15 +105,13 @@ bool CodecOutputBufferRenderer::RenderToTextureOwnerFrontBuffer() {
 
   if (!codec_buffer_wait_coordinator_->texture_owner()->UpdateTexImage(
           /*discard=*/false)) {
-    if (base::FeatureList::IsEnabled(kHandleUpdateTexImageFailures)) {
-      // The buffer stays in the front buffer, so this was the only chance to
-      // report its frame info. Report none, so that FrameInfoHelper doesn't
-      // hold back every later frame waiting for it.
-      if (frame_info_callback_) {
-        std::move(frame_info_callback_).Run(std::nullopt, std::nullopt);
-      }
-      return false;
+    // The buffer stays in the front buffer, so this was the only chance to
+    // report its frame info. Report none, so that FrameInfoHelper doesn't
+    // hold back every later frame waiting for it.
+    if (frame_info_callback_) {
+      std::move(frame_info_callback_).Run(std::nullopt, std::nullopt);
     }
+    return false;
   }
 
   if (frame_info_callback_) {
