@@ -30,8 +30,8 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/mock_render_process_host.h"
-#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/unique_receiver_set.h"
 #include "net/http/http_util.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "services/network/public/cpp/features.h"
@@ -134,22 +134,14 @@ class URLLoaderInterceptor::IOState
 
 class URLLoaderClientInterceptor : public network::mojom::URLLoaderClient {
  public:
-  explicit URLLoaderClientInterceptor(
-      base::OnceCallback<network::mojom::URLLoaderFactory*()> factory_getter,
-      URLLoaderInterceptor::RequestParams params,
+  URLLoaderClientInterceptor(
+      mojo::Remote<network::mojom::URLLoaderClient> original_client,
       const URLLoaderInterceptor::URLLoaderCompletionStatusCallback&
-          completion_status_callback)
-      : original_client_(std::move(params.client)),
-        completion_status_callback_(std::move(completion_status_callback)),
-        request_url_(params.url_request.url) {
-    std::move(factory_getter)
-        .Run()
-        ->CreateLoaderAndStart(
-            std::move(params.receiver), params.request_id, params.options,
-            std::move(params.url_request),
-            delegating_client_receiver_.BindNewPipeAndPassRemote(),
-            params.traffic_annotation);
-  }
+          completion_status_callback,
+      GURL request_url)
+      : original_client_(std::move(original_client)),
+        completion_status_callback_(completion_status_callback),
+        request_url_(std::move(request_url)) {}
 
   void OnReceiveEarlyHints(network::mojom::EarlyHintsPtr early_hints) override {
     original_client_->OnReceiveEarlyHints(std::move(early_hints));
@@ -187,8 +179,6 @@ class URLLoaderClientInterceptor : public network::mojom::URLLoaderClient {
 
  private:
   mojo::Remote<network::mojom::URLLoaderClient> original_client_;
-  mojo::Receiver<network::mojom::URLLoaderClient> delegating_client_receiver_{
-      this};
   URLLoaderInterceptor::URLLoaderCompletionStatusCallback
       completion_status_callback_;
   GURL request_url_;
@@ -208,7 +198,9 @@ class URLLoaderInterceptor::Interceptor
         process_id_getter_(std::move(process_id_getter)),
         original_factory_getter_(std::move(original_factory_getter)) {
     receivers_.set_disconnect_handler(base::BindRepeating(
-        &Interceptor::OnConnectionError, base::Unretained(this)));
+        &Interceptor::OnReceiverDisconnected, base::Unretained(this)));
+    url_loader_client_interceptors_.set_disconnect_handler(base::BindRepeating(
+        &Interceptor::MaybeRunErrorHandler, base::Unretained(this)));
   }
 
   Interceptor(const Interceptor&) = delete;
@@ -223,6 +215,10 @@ class URLLoaderInterceptor::Interceptor
 
   void SetConnectionErrorHandler(base::OnceClosure handler) {
     error_handler_ = std::move(handler);
+  }
+
+  void SetReceiversEmptyHandler(base::OnceClosure handler) {
+    receivers_empty_handler_ = std::move(handler);
   }
 
  private:
@@ -247,10 +243,16 @@ class URLLoaderInterceptor::Interceptor
     if (parent_->Intercept(&params))
       return;
 
-    url_loader_client_interceptors_.push_back(
+    mojo::PendingRemote<network::mojom::URLLoaderClient> delegating_client;
+    url_loader_client_interceptors_.Add(
         std::make_unique<URLLoaderClientInterceptor>(
-            original_factory_getter_, std::move(params),
-            parent_->GetCompletionStatusCallback()));
+            std::move(params.client), parent_->GetCompletionStatusCallback(),
+            params.url_request.url),
+        delegating_client.InitWithNewPipeAndPassReceiver());
+    original_factory_getter_.Run()->CreateLoaderAndStart(
+        std::move(params.receiver), params.request_id, params.options,
+        std::move(params.url_request), std::move(delegating_client),
+        params.traffic_annotation);
   }
 
   void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver)
@@ -258,17 +260,34 @@ class URLLoaderInterceptor::Interceptor
     BindReceiver(std::move(receiver));
   }
 
-  void OnConnectionError() {
-    if (receivers_.empty() && error_handler_)
+  void OnReceiverDisconnected() {
+    if (!receivers_.empty()) {
+      return;
+    }
+    if (receivers_empty_handler_) {
+      std::move(receivers_empty_handler_).Run();
+    }
+    MaybeRunErrorHandler();
+  }
+
+  // Keep `Interceptor` (and thus `url_loader_client_interceptors_`) alive while
+  // in-flight `URLLoader`s still hold a client remote, since loaders may
+  // outlive the `URLLoaderFactory` pipe that created them and still deliver
+  // `OnComplete()`.
+  void MaybeRunErrorHandler() {
+    if (receivers_.empty() && url_loader_client_interceptors_.empty() &&
+        error_handler_) {
       std::move(error_handler_).Run();
+    }
   }
 
   raw_ptr<URLLoaderInterceptor::IOState> parent_;
   ProcessIdGetter process_id_getter_;
   OriginalFactoryGetter original_factory_getter_;
   mojo::ReceiverSet<network::mojom::URLLoaderFactory> receivers_;
+  base::OnceClosure receivers_empty_handler_;
   base::OnceClosure error_handler_;
-  std::vector<std::unique_ptr<URLLoaderClientInterceptor>>
+  mojo::UniqueReceiverSet<network::mojom::URLLoaderClient>
       url_loader_client_interceptors_;
 };
 
@@ -286,6 +305,8 @@ class URLLoaderInterceptor::Wrapper final {
             base::BindRepeating(&Wrapper::GetOriginalFactory,
                                 base::Unretained(this))),
         original_factory_(std::move(original_factory)) {
+    interceptor_.SetReceiversEmptyHandler(
+        base::BindOnce(&Wrapper::OnReceiversEmpty, base::Unretained(this)));
     interceptor_.BindReceiver(std::move(factory_receiver));
   }
 
@@ -300,6 +321,8 @@ class URLLoaderInterceptor::Wrapper final {
   network::mojom::URLLoaderFactory* GetOriginalFactory() {
     return original_factory_.get();
   }
+
+  void OnReceiversEmpty() { original_factory_.reset(); }
 
   Interceptor interceptor_;
   mojo::Remote<network::mojom::URLLoaderFactory> original_factory_;

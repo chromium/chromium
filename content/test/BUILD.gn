@@ -3133,6 +3133,7 @@ test("content_unittests") {
     "../public/test/permission_type_unittest.cc",
     "../public/test/referrer_unittest.cc",
     "../public/test/test_utils_unittest.cc",
+    "../public/test/url_loader_interceptor_unittest.cc",
     "../renderer/accessibility/annotations/ax_image_stopwords_unittest.cc",
     "../renderer/chrome_object_extensions_utils_unittest.cc",
     "../renderer/client_navigation_throttler_unittest.cc",
