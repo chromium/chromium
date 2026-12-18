@@ -636,9 +636,26 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             if (tab != null) {
                 mBrowserVisibilityDelegate.showControlsTransient();
                 if (tab.isUserInteractable()) restoreControlsPositions();
-                // The tab's renderer might not know where the controls are, e.g. if its state
-                // updates arrived before the tab became the current tab.
-                syncRendererWithControls(tab);
+                // With CIB, state updates for this tab that arrived before it became the current
+                // tab were dropped, see onBrowserControlsStateUpdated(). Nothing else hides the
+                // controls again, e.g. for a Trusted Web Activity that verified its origin before
+                // its tab became current, so apply HIDDEN constraints now. SHOWN and BOTH are
+                // handled by showControlsTransient() and the updates that follow the tab being
+                // shown.
+                if (BrowserControlsUtils.isBrowserPositioningControls()
+                        && !tab.isNativePage()
+                        && TabBrowserControlsConstraintsHelper.getConstraints(tab)
+                                == BrowserControlsState.HIDDEN) {
+                    // This also tells the renderer where the controls are.
+                    applyConstraintsToControlsAndRenderer(
+                            BrowserControlsState.HIDDEN,
+                            BrowserControlsState.BOTH,
+                            /* animate= */ false);
+                } else {
+                    // The tab's renderer might not know where the controls are, e.g. if its state
+                    // updates arrived before the tab became the current tab.
+                    syncRendererWithControls(tab);
+                }
             }
         }
 

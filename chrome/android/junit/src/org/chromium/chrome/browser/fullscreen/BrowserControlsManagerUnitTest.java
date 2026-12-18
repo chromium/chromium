@@ -73,22 +73,28 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
 import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelperJni;
 import org.chromium.chrome.browser.tab.TabBrowserControlsOffsetHelper;
 import org.chromium.chrome.browser.tab.TabCreationState;
+import org.chromium.chrome.browser.tab.TabDelegateFactory;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.toolbar.ControlContainer;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
+import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.BrowserControlsOffsetTagDefinitions;
 import org.chromium.ui.OffsetTagConstraints;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.util.TokenHolder;
 
 import java.util.Collections;
@@ -125,6 +131,7 @@ public class BrowserControlsManagerUnitTest {
     private View mContainerView;
     private ContentView mContentView;
     private final UserDataHost mUserDataHost = new UserDataHost();
+    private WindowAndroid mWindowAndroid;
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
     private BrowserControlsManager mBrowserControlsManager;
     private BrowserStateBrowserControlsVisibilityDelegate mControlsDelegate;
@@ -193,6 +200,56 @@ public class BrowserControlsManagerUnitTest {
         when(mTab.getContentView()).thenReturn(mContentView);
         notifyAddTab(mTab);
         mActivityTabProvider.setForTesting(mTab);
+    }
+
+    /**
+     * Creates a tab with a real {@link TabBrowserControlsConstraintsHelper}, whose constraints come
+     * from {@code constraintsDelegate}. Destroy it with {@link #destroyTab(MockTab)}.
+     */
+    private MockTab createTabWithConstraints(
+            BrowserControlsVisibilityDelegate constraintsDelegate, boolean isUserInteractable) {
+        TabTestUtils.mockTabJni();
+        TabDelegateFactory delegateFactory = mock(TabDelegateFactory.class);
+        when(delegateFactory.createBrowserControlsVisibilityDelegate(any()))
+                .thenReturn(constraintsDelegate);
+        MockTab tab =
+                new MockTab(1, mock(Profile.class)) {
+                    @Override
+                    public ContentView getContentView() {
+                        return mContentView;
+                    }
+
+                    @Override
+                    public boolean isUserInteractable() {
+                        return isUserInteractable;
+                    }
+
+                    @Override
+                    public boolean isHidden() {
+                        return false;
+                    }
+
+                    @Override
+                    public void willShowBrowserControls() {}
+                };
+        tab.setWebContentsOverrideForTesting(mWebContents);
+        // Use the mocked offsets helper, like the tests that use mTab.
+        tab.getUserDataHost()
+                .setUserData(
+                        TabBrowserControlsOffsetHelper.USER_DATA_KEY,
+                        mTabBrowserControlsOffsetHelper);
+        TabBrowserControlsConstraintsHelper.createForTab(tab);
+        mWindowAndroid = new WindowAndroid(mActivity, /* occlusionTrackingAllowed= */ false);
+        tab.updateAttachment(mWindowAndroid, delegateFactory);
+        tab.setIsInitialized(true);
+        TabBrowserControlsConstraintsHelper.updateVisibilityDelegate(tab);
+        return tab;
+    }
+
+    private void destroyTab(MockTab tab) {
+        tab.destroy();
+        mWindowAndroid.destroy();
+        ShadowLooper.runUiThreadTasks();
     }
 
     private void stubTabWithUserData() {
@@ -1978,6 +2035,60 @@ public class BrowserControlsManagerUnitTest {
                         anyFloat(),
                         anyFloat(),
                         anyFloat());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_setTabAppliesHiddenConstraintsSentBeforeTabWasCurrent() {
+        // Hold a show token, so that showControlsTransient() in setTab() doesn't change the
+        // browser's constraints, and attach a tab that isn't interactable, so that
+        // restoreControlsPositions() doesn't run. Neither of them moves the controls then.
+        mControlsDelegate.showControlsPersistent();
+        BrowserControlsVisibilityDelegate constraints =
+                new BrowserControlsVisibilityDelegate(BrowserControlsState.BOTH);
+        MockTab tab = createTabWithConstraints(constraints, /* isUserInteractable= */ false);
+        notifyAddTab(tab);
+
+        // The tab's constraints become HIDDEN before it's the current tab, e.g. a Trusted Web
+        // Activity verifying its origin, so its state update is dropped.
+        constraints.set(BrowserControlsState.HIDDEN);
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+
+        // Once the tab is the current tab, its HIDDEN constraints hide the controls, and the
+        // renderer is told where they are once.
+        clearInvocations(mConstraintsHelperJni);
+        mActivityTabProvider.setForTesting(tab);
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(0, mBrowserControlsManager.getContentOffset());
+        assertTrue(mBrowserControlsManager.areBrowserControlsAtMinHeight());
+        verify(mConstraintsHelperJni, times(1))
+                .startBrowserControlsAnimation(
+                        any(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyLong(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat(),
+                        anyFloat());
+
+        destroyTab(tab);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_setTabDoesNotHideControlsForShownConstraints() {
+        // E.g. the tab is still loading when it becomes the current tab.
+        BrowserControlsVisibilityDelegate constraints =
+                new BrowserControlsVisibilityDelegate(BrowserControlsState.SHOWN);
+        MockTab tab = createTabWithConstraints(constraints, /* isUserInteractable= */ true);
+        notifyAddTab(tab);
+
+        mActivityTabProvider.setForTesting(tab);
+        assertEquals(0, mBrowserControlsManager.getTopControlOffset());
+        assertEquals(TOOLBAR_HEIGHT, mBrowserControlsManager.getContentOffset());
+
+        destroyTab(tab);
     }
 
     @Test
