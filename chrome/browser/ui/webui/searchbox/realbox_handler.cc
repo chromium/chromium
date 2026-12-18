@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker_factory.h"
@@ -44,7 +45,9 @@
 #include "ui/base/window_open_disposition_utils.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
+#include "chrome/browser/ui/tabs/search_cuj_controller.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace {
@@ -75,6 +78,10 @@ class RealboxOmniboxClient final : public ContextualOmniboxClient {
   // SearchboxOmniboxClient:
   std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator()
       const override;
+  base::OnceCallback<void(content::NavigationHandle&)>
+  GetAutocompleteAcceptNavigationCallback(
+      ui::mojom::WindowOpenDisposition disposition,
+      omnibox::AutocompleteMatchType match_type) const override;
 };
 
 RealboxOmniboxClient::RealboxOmniboxClient(Profile* profile,
@@ -125,6 +132,22 @@ void RealboxOmniboxClient::OnAutocompleteAccept(
 std::optional<page_load_metrics::NavigationInitiator>
 RealboxOmniboxClient::GetNavigationInitiator() const {
   return chrome_navigation_initiator::kNewTabPageRealbox;
+}
+
+base::OnceCallback<void(content::NavigationHandle&)>
+RealboxOmniboxClient::GetAutocompleteAcceptNavigationCallback(
+    ui::mojom::WindowOpenDisposition disposition,
+    omnibox::AutocompleteMatchType match_type) const {
+#if !BUILDFLAG(IS_ANDROID)
+  if (AutocompleteMatch::IsSearchType(match_type) &&
+      SearchCujController::IsForegroundDisposition(disposition)) {
+    return base::BindOnce([](content::NavigationHandle& navigation_handle) {
+      SearchCujController::MaybeStartSearch(
+          SearchCujController::EntryPoint::kNtpSearchbox, &navigation_handle);
+    });
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+  return {};
 }
 
 }  // namespace
