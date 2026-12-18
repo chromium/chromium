@@ -285,6 +285,13 @@ void ExtractUnderlines(NSAttributedString* string,
 - (void)invalidateTouchBar;
 - (void)synchronizeFirstResponderWithKeyTrackingWindow:(BOOL)isFirstResponder;
 
+// RenderWidgetHostDirectTouchGestureRecognizer support
+- (BOOL)hasActiveDirectTouches;
+- (void)handleDirectTouchEvent:(NSEvent*)event
+                       touches:(NSSet<NSTouch*>*)touches
+                         phase:(NSTouchPhase)phase;
+- (void)cancelTrackedDirectTouchesAndCancelRecognizer:(BOOL)cancelRecognizer;
+
 // NSCandidateListTouchBarItemDelegate implementation
 - (void)candidateListTouchBarItem:(NSCandidateListTouchBarItem*)anItem
      endSelectingCandidateAtIndex:(NSInteger)index;
@@ -336,6 +343,121 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 }
 
 }  // namespace
+
+// Receives direct (touchscreen) touches for web content on macOS 27+. AppKit
+// only delivers direct touches to gesture recognizers, not through
+// -sendEvent: or the responder chain.
+@interface RenderWidgetHostDirectTouchGestureRecognizer : NSGestureRecognizer
+- (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView;
+@end
+
+@implementation RenderWidgetHostDirectTouchGestureRecognizer {
+  RenderWidgetHostViewCocoa* __weak _hostView;
+}
+
+- (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView {
+  if ((self = [super initWithTarget:nil action:nil])) {
+    _hostView = hostView;
+  }
+  return self;
+}
+
+- (NSSet<NSTouch*>*)touchesForEvent:(NSEvent*)event {
+  return [event touchesMatchingPhase:NSTouchPhaseAny inView:self.view];
+}
+
+- (void)endGestureUnlessTouching:(NSSet<NSTouch*>*)touches {
+  for (NSTouch* touch in touches) {
+    if (touch.phase & NSTouchPhaseTouching) {
+      return;
+    }
+  }
+
+  self.state = (self.state == NSGestureRecognizerStatePossible)
+                   ? NSGestureRecognizerStateFailed
+                   : NSGestureRecognizerStateEnded;
+}
+
+#pragma mark - NSGestureRecognizer (NSSubclassUse)
+
+// Once tracking, this recognizer stops others (such as AppKit's mouse
+// emulation) from also turning the same touches into mouse or scroll events.
+// Nothing may prevent it, since web content needs the complete touch stream.
+- (BOOL)canPreventGestureRecognizer:
+    (NSGestureRecognizer*)preventedGestureRecognizer {
+  return YES;
+}
+
+- (BOOL)canBePreventedByGestureRecognizer:
+    (NSGestureRecognizer*)preventingGestureRecognizer {
+  return NO;
+}
+
+- (void)touchesBeganWithEvent:(NSEvent*)event {
+  [super touchesBeganWithEvent:event];
+  RenderWidgetHostViewCocoa* hostView = _hostView;
+  if (!hostView) {
+    self.state = NSGestureRecognizerStateFailed;
+    return;
+  }
+
+  [hostView handleDirectTouchEvent:event
+                           touches:[self touchesForEvent:event]
+                             phase:NSTouchPhaseBegan];
+  if ([hostView hasActiveDirectTouches]) {
+    self.state = (self.state == NSGestureRecognizerStatePossible)
+                     ? NSGestureRecognizerStateBegan
+                     : NSGestureRecognizerStateChanged;
+  }
+}
+
+- (void)touchesMovedWithEvent:(NSEvent*)event {
+  [super touchesMovedWithEvent:event];
+  RenderWidgetHostViewCocoa* hostView = _hostView;
+  if (!hostView) {
+    return;
+  }
+
+  [hostView handleDirectTouchEvent:event
+                           touches:[self touchesForEvent:event]
+                             phase:NSTouchPhaseMoved];
+  if (self.state == NSGestureRecognizerStateBegan ||
+      self.state == NSGestureRecognizerStateChanged) {
+    self.state = NSGestureRecognizerStateChanged;
+  }
+}
+
+- (void)touchesEndedWithEvent:(NSEvent*)event {
+  [super touchesEndedWithEvent:event];
+  RenderWidgetHostViewCocoa* hostView = _hostView;
+  NSSet<NSTouch*>* touches = [self touchesForEvent:event];
+  [hostView handleDirectTouchEvent:event
+                           touches:touches
+                             phase:NSTouchPhaseEnded];
+  if (![hostView hasActiveDirectTouches]) {
+    [self endGestureUnlessTouching:touches];
+  } else if (self.state == NSGestureRecognizerStateBegan ||
+             self.state == NSGestureRecognizerStateChanged) {
+    self.state = NSGestureRecognizerStateChanged;
+  }
+}
+
+- (void)touchesCancelledWithEvent:(NSEvent*)event {
+  [super touchesCancelledWithEvent:event];
+  [_hostView cancelTrackedDirectTouchesAndCancelRecognizer:NO];
+  self.state = (self.state == NSGestureRecognizerStatePossible)
+                   ? NSGestureRecognizerStateFailed
+                   : NSGestureRecognizerStateCancelled;
+}
+
+- (void)reset {
+  [super reset];
+  // AppKit sends no more updates for touches that began before a reset, so
+  // cancel any that are still tracked.
+  [_hostView cancelTrackedDirectTouchesAndCancelRecognizer:NO];
+}
+
+@end
 
 @implementation RenderWidgetHostViewCocoa {
   // Dummy host and host helper that are always valid (see comments below about
@@ -517,6 +639,9 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   std::optional<PendingCorrection> _pendingCorrection;
   bool _sonomaAccessibilityRefinementsAreActive;
   std::unique_ptr<content::ScopedAccessibilityMode> _basic_accessibility_mode;
+  input::MacDirectTouchEventBuilder _directTouchEventBuilder;
+  RenderWidgetHostDirectTouchGestureRecognizer* __strong
+      _directTouchGestureRecognizer;
 }
 
 @synthesize markedRange = _markedRange;
@@ -540,7 +665,8 @@ static NSWindow* __weak _deferredResignKeyWindow;
               withHostHelper:(RenderWidgetHostNSViewHostHelper*)hostHelper {
   self = [super initWithFrame:NSZeroRect tracking:YES];
   if (self) {
-    // Enable trackpad touches ("direct" touches are touchbar touches).
+    // Enable trackpad touches. Direct (touchscreen) touches go to
+    // RenderWidgetHostDirectTouchGestureRecognizer below.
     self.allowedTouchTypes |= NSTouchTypeMaskIndirect;
     _editCommandHelper =
         std::make_unique<RenderWidgetHostViewMacEditCommandHelper>();
@@ -556,6 +682,12 @@ static NSWindow* __weak _deferredResignKeyWindow;
         base::mac::MacOSVersion() >= 14'00'00 &&
         base::FeatureList::IsEnabled(
             features::kSonomaAccessibilityActivationRefinements);
+    if (features::IsMacDirectTouchEventsEnabled()) {
+      _directTouchGestureRecognizer =
+          [[RenderWidgetHostDirectTouchGestureRecognizer alloc]
+              initWithHostView:self];
+      [self addGestureRecognizer:_directTouchGestureRecognizer];
+    }
   }
   return self;
 }
@@ -1122,6 +1254,8 @@ static NSWindow* __weak _deferredResignKeyWindow;
   _host = _dummyHost.get();
   _hostHelper = _dummyHostHelper.get();
   _unmatchedKeyDownEvents.clear();
+  _directTouchEventBuilder.CancelAllActiveTouches();
+  _directTouchGestureRecognizer.enabled = NO;
 
   // |responderDelegate_| may attempt to access the RenderWidgetHostViewMac
   // through its internal pointers, so detach it here.
@@ -1190,6 +1324,11 @@ static NSWindow* __weak _deferredResignKeyWindow;
   }
 
   _showingContextMenu = showing;
+  if (showing) {
+    // The context menu's tracking loop swallows touch-ups, so cancel active
+    // touches now.
+    [self cancelActiveDirectTouches];
+  }
 
   // Create a fake mouse event to inform the render widget that the mouse
   // left or entered.
@@ -2043,6 +2182,72 @@ static NSWindow* __weak _deferredResignKeyWindow;
   }
 }
 
+#pragma mark - Direct Touch Handling
+
+- (BOOL)hasActiveDirectTouches {
+  return _directTouchEventBuilder.HasActiveTouches();
+}
+
+- (void)handleDirectTouchEvent:(NSEvent*)event
+                       touches:(NSSet<NSTouch*>*)touches
+                         phase:(NSTouchPhase)phase {
+  if (ui::PlatformEventSource::ShouldIgnoreNativePlatformEvents() ||
+      [self hostIsDisconnected]) {
+    return;
+  }
+
+  if (phase == NSTouchPhaseBegan) {
+    // Like -mouseEvent:, commit any IME composition and become first
+    // responder.
+    [self finishComposingText];
+    if ([self acceptsFirstResponder]) {
+      if ([self.window firstResponder] != self) {
+        [self.window makeFirstResponder:self];
+      } else if ([[self keyTrackingWindow] firstResponder] != self) {
+        [self synchronizeFirstResponderWithKeyTrackingWindow:YES];
+      }
+    }
+
+    // Either of the above can disconnect the host or hide the view.
+    if ([self hostIsDisconnected] || self.isHiddenOrHasHiddenAncestor) {
+      return;
+    }
+  }
+
+  std::vector<blink::WebTouchEvent> webEvents =
+      _directTouchEventBuilder.Build(event, touches, self, phase);
+  for (const blink::WebTouchEvent& webEvent : webEvents) {
+    if ([self hostIsDisconnected]) {
+      break;
+    }
+
+    _hostHelper->RouteOrProcessTouchEvent(webEvent);
+  }
+}
+
+- (void)cancelActiveDirectTouches {
+  [self cancelTrackedDirectTouchesAndCancelRecognizer:YES];
+}
+
+// Ends all active touches with a touchcancel. If `cancelRecognizer`, also
+// cancels the recognizer so AppKit stops delivering the interrupted touches;
+// pass NO when AppKit has already ended the recognizer's gesture.
+- (void)cancelTrackedDirectTouchesAndCancelRecognizer:(BOOL)cancelRecognizer {
+  std::optional<blink::WebTouchEvent> cancelEvent =
+      _directTouchEventBuilder.CancelAllActiveTouches();
+  if (cancelEvent && ![self hostIsDisconnected]) {
+    _hostHelper->RouteOrProcessTouchEvent(*cancelEvent);
+  }
+
+  const NSGestureRecognizerState state = _directTouchGestureRecognizer.state;
+  if (cancelRecognizer && (state == NSGestureRecognizerStateBegan ||
+                           state == NSGestureRecognizerStateChanged)) {
+    // Disable the recognizer to cancel it.
+    _directTouchGestureRecognizer.enabled = NO;
+    _directTouchGestureRecognizer.enabled = YES;
+  }
+}
+
 - (void)touchesMovedWithEvent:(NSEvent*)event {
   [_responderDelegate touchesMovedWithEvent:event];
 }
@@ -2143,8 +2348,16 @@ static NSWindow* __weak _deferredResignKeyWindow;
   return self.keyTrackingWindow.isKeyWindow;
 }
 
+- (void)viewDidHide {
+  [self cancelActiveDirectTouches];
+  [super viewDidHide];
+}
+
 - (void)viewWillMoveToWindow:(NSWindow*)newWindow {
   NSWindow* oldWindow = [self window];
+  if (oldWindow != newWindow) {
+    [self cancelActiveDirectTouches];
+  }
   NSWindow* oldKeyTrackingWindow = [self keyTrackingWindow];
 
   NSNotificationCenter* notificationCenter =
@@ -2362,6 +2575,9 @@ static NSWindow* __weak _deferredResignKeyWindow;
   }
   RenderWidgetHostViewCocoa.deferredResignKeyWindow = nil;
 
+  // AppKit keeps delivering active touches to a window that is no longer key,
+  // even after the app is deactivated.
+  [self cancelActiveDirectTouches];
   _host->OnWindowIsKeyChanged(false);
   if (base::FeatureList::IsEnabled(
           features::kCancelCompositionWhenWindowLosesFocus)) {

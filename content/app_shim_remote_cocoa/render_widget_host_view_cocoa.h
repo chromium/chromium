@@ -92,6 +92,9 @@ CONTENT_EXPORT
 - (void)updateScreenProperties;
 // Indicate if the embedding WebContents is showing a web content context menu.
 - (void)setShowingContextMenu:(BOOL)showing;
+// Ends any active touchscreen touches with a touchcancel. For interruptions
+// that AppKit doesn't report, such as a nested menu loop or a navigation.
+- (void)cancelActiveDirectTouches;
 // Indicate if the native context menu should display "AutoFill" items.
 - (void)setSupportsAutoFill:(BOOL)supports;
 // Set the current TextInputManager::TextSelection from the renderer.

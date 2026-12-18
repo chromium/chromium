@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -42,12 +43,14 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "cc/trees/commit_state.h"
 #include "cc/trees/layer_tree_host.h"
+#include "components/input/switches.h"
 #include "components/viz/client/frame_eviction_manager.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
@@ -107,6 +110,9 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/blink/blink_features.h"
 #include "ui/events/blink/web_input_event_traits.h"
+#include "ui/events/gesture_detection/gesture_configuration.h"
+#include "ui/events/gesture_detection/gesture_event_data.h"
+#include "ui/events/gesture_event_details.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -304,6 +310,98 @@ TouchBarCharacterPickerTestState* g_character_picker_test_state = nullptr;
              : nil;
 }
 
+@end
+
+@interface FakeRWHVMDirectTouch : NSTouch
+- (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
+                           phase:(NSTouchPhase)phase
+                            type:(NSTouchType)type
+                        location:(NSPoint)location;
+@end
+
+@implementation FakeRWHVMDirectTouch {
+  id<NSObject, NSCopying> __strong _identity;
+  NSTouchPhase _phase;
+  NSTouchType _type;
+  NSPoint _location;
+}
+
+- (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
+                           phase:(NSTouchPhase)phase
+                            type:(NSTouchType)type
+                        location:(NSPoint)location {
+  if ((self = [super init])) {
+    _identity = [identity copyWithZone:nil];
+    _phase = phase;
+    _type = type;
+    _location = location;
+  }
+  return self;
+}
+
+- (id<NSObject, NSCopying>)identity {
+  return _identity;
+}
+
+- (NSTouchPhase)phase {
+  return _phase;
+}
+
+- (NSTouchType)type {
+  return _type;
+}
+
+- (NSPoint)locationInView:(NSView*)view {
+  return _location;
+}
+
+@end
+
+// Records what reaches the (trackpad-only) responder delegate.
+@interface TestDirectTouchResponderDelegate
+    : NSObject <RenderWidgetHostViewMacDelegate>
+@property(nonatomic, assign) int handledGestureScrollCount;
+@property(nonatomic, assign) int handledOverscrollCount;
+// Returned from -shouldRefuseBecomingKeyView.
+@property(nonatomic, assign) BOOL refusesBecomingKeyView;
+@end
+
+@implementation TestDirectTouchResponderDelegate
+
+@synthesize handledGestureScrollCount = _handledGestureScrollCount;
+@synthesize handledOverscrollCount = _handledOverscrollCount;
+@synthesize refusesBecomingKeyView = _refusesBecomingKeyView;
+
+- (BOOL)shouldRefuseBecomingKeyView {
+  return _refusesBecomingKeyView;
+}
+
+- (void)touchesMovedWithEvent:(NSEvent*)event {
+}
+
+- (void)touchesBeganWithEvent:(NSEvent*)event {
+}
+
+- (void)touchesCancelledWithEvent:(NSEvent*)event {
+}
+
+- (void)touchesEndedWithEvent:(NSEvent*)event {
+}
+
+- (void)rendererHandledGestureScrollEvent:(const blink::WebGestureEvent&)event
+                                 consumed:(BOOL)consumed {
+  _handledGestureScrollCount++;
+}
+
+- (void)rendererHandledOverscrollEvent:(const ui::DidOverscrollParams&)params {
+  _handledOverscrollCount++;
+}
+
+@end
+
+@interface RenderWidgetHostViewCocoa (DirectTouchTesting)
+- (BOOL)hasActiveDirectTouches;
+- (void)windowDidResignKey:(NSNotification*)notification;
 @end
 
 namespace content {
@@ -4233,6 +4331,441 @@ TEST_F(RenderWidgetHostViewMacDragPressTest, ClearedWhenRemovedFromWindow) {
   [rwhv_cocoa_ removeFromSuperview];
   [window_.contentView addSubview:rwhv_cocoa_];
   EXPECT_TRUE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+namespace {
+
+id MockDirectTouchEventForView(NSSet<NSTouch*>* touches, NSView* view) {
+  id mock_event = [OCMockObject niceMockForClass:[NSEvent class]];
+  NSEventType event_type = NSEventTypeDirectTouch;
+  NSEventModifierFlags flags = 0;
+  NSTimeInterval timestamp = 1.0;
+  [(NSEvent*)[[mock_event stub] andReturnValue:OCMOCK_VALUE(event_type)] type];
+  [(NSEvent*)[[mock_event stub] andReturnValue:OCMOCK_VALUE(flags)]
+      modifierFlags];
+  [(NSEvent*)[[mock_event stub] andReturnValue:OCMOCK_VALUE(timestamp)]
+      timestamp];
+  [[[mock_event stub] andReturn:touches] touchesMatchingPhase:NSTouchPhaseAny
+                                                       inView:view];
+  return mock_event;
+}
+
+NSGestureRecognizer* FindDirectTouchRecognizer(NSView* view) {
+  Class recognizer_class =
+      NSClassFromString(@"RenderWidgetHostDirectTouchGestureRecognizer");
+  for (NSGestureRecognizer* recognizer in view.gestureRecognizers) {
+    if ([recognizer isKindOfClass:recognizer_class]) {
+      return recognizer;
+    }
+  }
+  return nil;
+}
+
+FakeRWHVMDirectTouch* MakeDirectTouch(id<NSObject, NSCopying> identity,
+                                      NSTouchPhase phase,
+                                      NSPoint location = NSMakePoint(20, 20)) {
+  return [[FakeRWHVMDirectTouch alloc] initWithIdentity:identity
+                                                  phase:phase
+                                                   type:NSTouchTypeDirect
+                                               location:location];
+}
+
+// Returns the touch events dispatched to the renderer since the last call.
+std::vector<blink::WebTouchEvent> TakeDispatchedTouchEvents(
+    MockRenderWidgetHostImpl* host) {
+  std::vector<blink::WebTouchEvent> result;
+  for (auto& message : host->GetAndResetDispatchedMessages()) {
+    MockWidgetInputHandler::DispatchedEventMessage* event_message =
+        message->ToEvent();
+    if (!event_message) {
+      continue;
+    }
+
+    const blink::WebInputEvent& event = event_message->Event()->Event();
+    if (blink::WebInputEvent::IsTouchEventType(event.GetType())) {
+      result.push_back(static_cast<const blink::WebTouchEvent&>(event));
+    }
+  }
+
+  return result;
+}
+
+ui::GestureEventData MakeTouchscreenGesture(ui::EventType type) {
+  ui::GestureEventDetails details(type);
+  details.set_device_type(ui::GestureDeviceType::DEVICE_TOUCHSCREEN);
+  return ui::GestureEventData(details, /*motion_event_id=*/0,
+                              ui::MotionEvent::ToolType::FINGER,
+                              ui::EventTimeForNow(), 20, 20, 20, 20,
+                              /*touch_point_count=*/2, gfx::RectF(20, 20, 1, 1),
+                              /*flags=*/0, /*unique_touch_event_id=*/0);
+}
+
+}  // namespace
+
+// Touch events are sent with the gesture detector's slop state, whatever the
+// incoming event says.
+TEST_F(RenderWidgetHostViewMacTest, TouchMoveBeyondSlopIsMarked) {
+  blink::SyntheticWebTouchEvent touch;
+  touch.PressPoint(20, 20);
+  rwhv_mac_->RouteOrProcessTouchEvent(touch);
+
+  // A move within the slop region, on an event that claims to be beyond it.
+  touch.ResetPoints();
+  touch.MovePoint(0, 25, 20);
+  touch.moved_beyond_slop_region = true;
+  rwhv_mac_->RouteOrProcessTouchEvent(touch);
+
+  // A move beyond the slop region, on an event that claims to be within it.
+  touch.ResetPoints();
+  touch.MovePoint(0, 120, 20);
+  touch.moved_beyond_slop_region = false;
+  rwhv_mac_->RouteOrProcessTouchEvent(touch);
+
+  std::vector<blink::WebTouchEvent> events =
+      TakeDispatchedTouchEvents(host_.get());
+  ASSERT_EQ(3u, events.size());
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchStart, events[0].GetType());
+  EXPECT_FALSE(events[0].moved_beyond_slop_region);
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchMove, events[1].GetType());
+  EXPECT_FALSE(events[1].moved_beyond_slop_region);
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchMove, events[2].GetType());
+  EXPECT_TRUE(events[2].moved_beyond_slop_region);
+}
+
+class RenderWidgetHostViewMacDirectTouchDisabledTest
+    : public RenderWidgetHostViewMacTest {
+ public:
+  RenderWidgetHostViewMacDirectTouchDisabledTest() {
+    feature_list_.InitAndDisableFeature(features::kMacDirectTouchEvents);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// With the feature off, no recognizer is attached and the gesture
+// configuration has no touchscreen settings.
+TEST_F(RenderWidgetHostViewMacDirectTouchDisabledTest,
+       NoRecognizerOrTouchscreenGestureSettings) {
+  EXPECT_EQ(nil, FindDirectTouchRecognizer(rwhv_cocoa_));
+  EXPECT_FALSE(
+      ui::GestureConfiguration::GetInstance()->two_finger_tap_enabled());
+}
+
+class RenderWidgetHostViewMacDirectTouchTest
+    : public RenderWidgetHostViewMacTest {
+ public:
+  RenderWidgetHostViewMacDirectTouchTest() {
+    feature_list_.InitAndEnableFeature(features::kMacDirectTouchEvents);
+  }
+
+  void SetUp() override {
+    RenderWidgetHostViewMacTest::SetUp();
+    recognizer_ = FindDirectTouchRecognizer(rwhv_cocoa_);
+    ASSERT_NE(nil, recognizer_);
+    responder_delegate_ = [[TestDirectTouchResponderDelegate alloc] init];
+    [rwhv_cocoa_ setResponderDelegate:responder_delegate_];
+
+    // AppKit ignores writes to a recognizer's `state` made outside its own
+    // event dispatch. So `state` is mocked to return the last value the
+    // recognizer set, and the values set for `state` and `enabled` are
+    // recorded.
+    recognizer_mock_ = [OCMockObject partialMockForObject:recognizer_];
+    [[[recognizer_mock_ stub] andDo:^(NSInvocation* invocation) {
+      [invocation setReturnValue:&recognizer_state_];
+    }] state];
+    [[[[recognizer_mock_ stub] ignoringNonObjectArgs]
+        andDo:^(NSInvocation* invocation) {
+          [invocation getArgument:&recognizer_state_ atIndex:2];
+          recognizer_states_.push_back(recognizer_state_);
+        }] setState:NSGestureRecognizerStatePossible];
+    [[[[recognizer_mock_ stub] ignoringNonObjectArgs]
+        andDo:^(NSInvocation* invocation) {
+          BOOL enabled;
+          [invocation getArgument:&enabled atIndex:2];
+          recognizer_enabled_values_.push_back(enabled);
+        }] setEnabled:NO];
+  }
+
+  void TearDown() override {
+    [recognizer_mock_ stopMocking];
+    recognizer_mock_ = nil;
+    recognizer_ = nil;
+    responder_delegate_ = nil;
+    RenderWidgetHostViewMacTest::TearDown();
+  }
+
+ protected:
+  void Begin(NSSet<NSTouch*>* touches) {
+    [recognizer_ touchesBeganWithEvent:MockDirectTouchEventForView(
+                                           touches, rwhv_cocoa_)];
+  }
+
+  void Move(NSSet<NSTouch*>* touches) {
+    [recognizer_ touchesMovedWithEvent:MockDirectTouchEventForView(
+                                           touches, rwhv_cocoa_)];
+  }
+
+  void End(NSSet<NSTouch*>* touches) {
+    [recognizer_ touchesEndedWithEvent:MockDirectTouchEventForView(
+                                           touches, rwhv_cocoa_)];
+  }
+
+  void Cancel(NSSet<NSTouch*>* touches) {
+    [recognizer_ touchesCancelledWithEvent:MockDirectTouchEventForView(
+                                               touches, rwhv_cocoa_)];
+  }
+
+  // Starts a one-finger touch and discards the events it dispatched.
+  void BeginTouch() {
+    Begin([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseBegan)]);
+    ASSERT_TRUE([rwhv_cocoa_ hasActiveDirectTouches]);
+    TakeDispatchedTouchEvents(host_.get());
+  }
+
+  // Resets the recognizer, as AppKit does once a gesture is over.
+  void ResetRecognizer() {
+    [recognizer_ reset];
+    recognizer_state_ = NSGestureRecognizerStatePossible;
+    recognizer_states_.clear();
+    recognizer_enabled_values_.clear();
+  }
+
+  size_t TakeDispatchedTouchCancelCount() {
+    return std::ranges::count_if(
+        TakeDispatchedTouchEvents(host_.get()),
+        [](const blink::WebTouchEvent& e) {
+          return e.GetType() == blink::WebInputEvent::Type::kTouchCancel;
+        });
+  }
+
+  base::AutoReset<bool> ignore_macos_version_ =
+      features::IgnoreMacOSVersionForMacDirectTouchEventsForTesting();
+  base::test::ScopedFeatureList feature_list_;
+  NSGestureRecognizer* __strong recognizer_;
+  id __strong recognizer_mock_;
+  NSGestureRecognizerState recognizer_state_ = NSGestureRecognizerStatePossible;
+  std::vector<NSGestureRecognizerState> recognizer_states_;
+  std::vector<bool> recognizer_enabled_values_;
+  TestDirectTouchResponderDelegate* __strong responder_delegate_;
+};
+
+TEST_F(RenderWidgetHostViewMacDirectTouchTest, UsesTouchscreenGestureSettings) {
+  const ui::GestureConfiguration* config =
+      ui::GestureConfiguration::GetInstance();
+  EXPECT_TRUE(config->two_finger_tap_enabled());
+  EXPECT_TRUE(config->fling_touchscreen_tap_suppression_enabled());
+  EXPECT_EQ(config->default_radius(), config->min_gesture_bounds_length());
+}
+
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       PinchRespectsPinchToZoomSetting) {
+  auto send_pinch = [&] {
+    blink::SyntheticWebTouchEvent touch;
+    touch.PressPoint(20, 20);
+    rwhv_mac_->RouteOrProcessTouchEvent(touch);
+    rwhv_mac_->OnGestureEvent(
+        MakeTouchscreenGesture(ui::EventType::kGestureScrollBegin));
+    rwhv_mac_->OnGestureEvent(
+        MakeTouchscreenGesture(ui::EventType::kGesturePinchBegin));
+    rwhv_mac_->OnGestureEvent(
+        MakeTouchscreenGesture(ui::EventType::kGesturePinchEnd));
+    rwhv_mac_->OnGestureEvent(
+        MakeTouchscreenGesture(ui::EventType::kGestureScrollEnd));
+    return GetMessageNames(host_->GetAndResetDispatchedMessages());
+  };
+
+  EXPECT_THAT(send_pinch(), ::testing::HasSubstr("GesturePinchBegin"));
+
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      input::switches::kDisablePinch);
+  EXPECT_THAT(send_pinch(),
+              ::testing::Not(::testing::HasSubstr("GesturePinchBegin")));
+}
+
+// Like a click, a touch makes the view first responder, even when the delegate
+// keeps the view out of the key view loop.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest, TouchMakesViewFirstResponder) {
+  responder_delegate_.refusesBecomingKeyView = YES;
+  [window_ makeFirstResponder:nil];
+  ASSERT_NE(rwhv_cocoa_, window_.firstResponder);
+
+  BeginTouch();
+  EXPECT_EQ(rwhv_cocoa_, window_.firstResponder);
+}
+
+// The recognizer's state follows the touches the view is tracking.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest, RecognizerStateFollowsTouches) {
+  Begin([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseBegan)]);
+  Begin([NSSet setWithObjects:MakeDirectTouch(@1, NSTouchPhaseStationary),
+                              MakeDirectTouch(@2, NSTouchPhaseBegan,
+                                              NSMakePoint(60, 60)),
+                              nil]);
+  Move([NSSet setWithObjects:MakeDirectTouch(@1, NSTouchPhaseMoved,
+                                             NSMakePoint(30, 30)),
+                             MakeDirectTouch(@2, NSTouchPhaseStationary,
+                                             NSMakePoint(60, 60)),
+                             nil]);
+  End([NSSet setWithObjects:MakeDirectTouch(@1, NSTouchPhaseEnded,
+                                            NSMakePoint(30, 30)),
+                            MakeDirectTouch(@2, NSTouchPhaseStationary,
+                                            NSMakePoint(60, 60)),
+                            nil]);
+  End([NSSet setWithObject:MakeDirectTouch(@2, NSTouchPhaseEnded,
+                                           NSMakePoint(60, 60))]);
+  EXPECT_THAT(recognizer_states_,
+              ::testing::ElementsAre(NSGestureRecognizerStateBegan,
+                                     NSGestureRecognizerStateChanged,
+                                     NSGestureRecognizerStateChanged,
+                                     NSGestureRecognizerStateChanged,
+                                     NSGestureRecognizerStateEnded));
+}
+
+// A touch that the view doesn't take fails the recognizer once it lifts.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       RecognizerFailsForUntrackedTouch) {
+  rwhv_cocoa_.hidden = YES;
+  Begin([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseBegan)]);
+  EXPECT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+  End([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseEnded)]);
+  EXPECT_THAT(recognizer_states_,
+              ::testing::ElementsAre(NSGestureRecognizerStateFailed));
+}
+
+// One event where the last finger lifts and a new one lands must not end the
+// gesture, even if AppKit reports the end first.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest, EndAndBeginInSameEvent) {
+  BeginTouch();
+  NSSet<NSTouch*>* touches =
+      [NSSet setWithObjects:MakeDirectTouch(@1, NSTouchPhaseEnded),
+                            MakeDirectTouch(@2, NSTouchPhaseBegan,
+                                            NSMakePoint(60, 60)),
+                            nil];
+
+  End(touches);
+  Begin(touches);
+  EXPECT_TRUE([rwhv_cocoa_ hasActiveDirectTouches]);
+  EXPECT_THAT(recognizer_states_,
+              ::testing::ElementsAre(NSGestureRecognizerStateBegan,
+                                     NSGestureRecognizerStateChanged));
+
+  std::vector<blink::WebTouchEvent> events =
+      TakeDispatchedTouchEvents(host_.get());
+  ASSERT_EQ(2u, events.size());
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchEnd, events[0].GetType());
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchStart, events[1].GetType());
+}
+
+// When AppKit cancels the touches, the view sends one touchcancel and doesn't
+// cancel the recognizer a second time.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       RecognizerCancelDispatchesExactlyOneTouchCancel) {
+  BeginTouch();
+  Cancel([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseCancelled)]);
+  EXPECT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+  EXPECT_EQ(1u, TakeDispatchedTouchCancelCount());
+  EXPECT_EQ(NSGestureRecognizerStateCancelled, recognizer_state_);
+  EXPECT_TRUE(recognizer_enabled_values_.empty());
+}
+
+// AppKit sends no more updates for touches that began before a reset, so a
+// reset cancels any that are still tracked.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       RecognizerResetCancelsActiveTouches) {
+  BeginTouch();
+  [recognizer_ reset];
+  EXPECT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+  EXPECT_EQ(1u, TakeDispatchedTouchCancelCount());
+  EXPECT_TRUE(recognizer_enabled_values_.empty());
+}
+
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       ExternalInterruptionsCancelActiveTouches) {
+  // Checks that the touch from BeginTouch() was cancelled, for the renderer
+  // and for the recognizer, then gets the recognizer ready for the next touch.
+  auto expect_cancelled = [&](const char* interruption) {
+    SCOPED_TRACE(interruption);
+    EXPECT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+    EXPECT_EQ(1u, TakeDispatchedTouchCancelCount());
+    EXPECT_THAT(recognizer_enabled_values_,
+                ::testing::ElementsAre(false, true));
+    ResetRecognizer();
+  };
+
+  BeginTouch();
+  [rwhv_cocoa_ setShowingContextMenu:YES];
+  expect_cancelled("showing a native context menu");
+  [rwhv_cocoa_ setShowingContextMenu:NO];
+
+  BeginTouch();
+  rwhv_cocoa_.hidden = YES;
+  expect_cancelled("hiding the view");
+  rwhv_cocoa_.hidden = NO;
+
+  BeginTouch();
+  [rwhv_cocoa_
+      windowDidResignKey:
+          [NSNotification notificationWithName:NSWindowDidResignKeyNotification
+                                        object:window_]];
+  expect_cancelled("the window resigning key");
+
+  BeginTouch();
+  [rwhv_cocoa_ removeFromSuperview];
+  expect_cancelled("removing the view from its window");
+  [window_.contentView addSubview:rwhv_cocoa_];
+
+  BeginTouch();
+  rwhv_mac_->OnNewViewDidNavigatePostCommit();
+  expect_cancelled("a navigation");
+}
+
+// Touchscreen scroll ACKs and overscroll don't reach the responder delegate;
+// touchpad ones do.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       TouchscreenScrollAcksNotForwardedToResponderDelegate) {
+  const base::TimeTicks now = ui::EventTimeForNow();
+  blink::WebGestureEvent touchscreen_update(
+      blink::WebInputEvent::Type::kGestureScrollUpdate,
+      blink::WebInputEvent::kNoModifiers, now,
+      blink::WebGestureDevice::kTouchscreen);
+  rwhv_mac_->GestureEventAck(
+      touchscreen_update,
+      blink::mojom::InputEventResultSource::kCompositorThread,
+      blink::mojom::InputEventResultState::kNotConsumed);
+  EXPECT_EQ(0, responder_delegate_.handledGestureScrollCount);
+
+  ui::DidOverscrollParams overscroll;
+  overscroll.source_device = blink::WebGestureDevice::kTouchscreen;
+  rwhv_mac_->DidOverscroll(overscroll);
+  EXPECT_EQ(0, responder_delegate_.handledOverscrollCount);
+
+  blink::WebGestureEvent touchpad_update(
+      blink::WebInputEvent::Type::kGestureScrollUpdate,
+      blink::WebInputEvent::kNoModifiers, now,
+      blink::WebGestureDevice::kTouchpad);
+  rwhv_mac_->GestureEventAck(
+      touchpad_update, blink::mojom::InputEventResultSource::kCompositorThread,
+      blink::mojom::InputEventResultState::kNotConsumed);
+  EXPECT_EQ(1, responder_delegate_.handledGestureScrollCount);
+
+  overscroll.source_device = blink::WebGestureDevice::kTouchpad;
+  rwhv_mac_->DidOverscroll(overscroll);
+  EXPECT_EQ(1, responder_delegate_.handledOverscrollCount);
+}
+
+// ResetGestureDetection() sends a touchcancel for a touch the NSView isn't
+// tracking, as with an out-of-process NSView.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       ResetGestureDetectionCancelsActiveTouchSynchronously) {
+  blink::SyntheticWebTouchEvent touch;
+  touch.PressPoint(20, 20);
+  rwhv_mac_->RouteOrProcessTouchEvent(touch);
+  ASSERT_EQ(1u, TakeDispatchedTouchEvents(host_.get()).size());
+  ASSERT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+
+  rwhv_mac_->ResetGestureDetection();
+  EXPECT_EQ(1u, TakeDispatchedTouchCancelCount());
 }
 
 }  // namespace content

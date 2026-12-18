@@ -10,7 +10,10 @@
 #include <stddef.h>
 
 #include <array>
+#include <cmath>
+#include <string>
 #import <string_view>
+#include <vector>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/check.h"
@@ -18,6 +21,7 @@
 #include "base/mac/mac_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversion_utils.h"
+#include "components/input/touch_event_stream_validator.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "ui/events/cocoa/cocoa_event_utils.h"
 #include "ui/events/event.h"
@@ -902,4 +906,337 @@ TEST(WebInputEventBuilderMacTest, BuildWebMouseEventsWithForwardButton) {
   EXPECT_EQ(blink::WebPointerProperties::PointerType::kMouse,
             mouse_event.pointer_type);
   EXPECT_EQ(blink::WebMouseEvent::Button::kForward, mouse_event.button);
+}
+
+@interface FakeDirectTouch : NSTouch
+- (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
+                           phase:(NSTouchPhase)phase
+                            type:(NSTouchType)type
+                  windowLocation:(NSPoint)location;
+@end
+
+@implementation FakeDirectTouch {
+  id<NSObject, NSCopying> __strong _identity;
+  NSTouchPhase _phase;
+  NSTouchType _type;
+  NSPoint _windowLocation;
+}
+
+- (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
+                           phase:(NSTouchPhase)phase
+                            type:(NSTouchType)type
+                  windowLocation:(NSPoint)location {
+  if ((self = [super init])) {
+    _identity = identity;
+    _phase = phase;
+    _type = type;
+    _windowLocation = location;
+  }
+  return self;
+}
+
+- (id<NSObject, NSCopying>)identity {
+  return _identity;
+}
+
+- (NSTouchPhase)phase {
+  return _phase;
+}
+
+- (NSTouchType)type {
+  return _type;
+}
+
+- (NSPoint)locationInView:(NSView*)view {
+  if (!view) {
+    return _windowLocation;
+  }
+  return [view convertPoint:_windowLocation fromView:nil];
+}
+
+@end
+
+@interface FlippedTestView : NSView
+@end
+
+@implementation FlippedTestView
+- (BOOL)isFlipped {
+  return YES;
+}
+@end
+
+namespace {
+
+using State = blink::WebTouchPoint::State;
+
+FakeDirectTouch* Touch(id<NSObject, NSCopying> identity,
+                       NSTouchPhase phase,
+                       NSPoint window_location = NSMakePoint(10, 10),
+                       NSTouchType type = NSTouchTypeDirect) {
+  return [[FakeDirectTouch alloc] initWithIdentity:identity
+                                             phase:phase
+                                              type:type
+                                    windowLocation:window_location];
+}
+
+NSWindow* CreateTestWindowForDirectTouch() {
+  NSWindow* window =
+      [[NSWindow alloc] initWithContentRect:NSMakeRect(300, 200, 200, 100)
+                                  styleMask:NSWindowStyleMaskBorderless
+                                    backing:NSBackingStoreBuffered
+                                      defer:NO];
+  window.releasedWhenClosed = NO;
+  return window;
+}
+
+NSEvent* CreateTouchCarrierEvent(NSEventModifierFlags flags = 0) {
+  return [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                            location:NSZeroPoint
+                       modifierFlags:flags
+                           timestamp:0
+                        windowNumber:0
+                             context:nil
+                             subtype:0
+                               data1:0
+                               data2:0];
+}
+
+class MacDirectTouchEventBuilderTest : public testing::Test {
+ protected:
+  // Builds events for `touches` in `phase` and checks they form a valid
+  // stream.
+  std::vector<blink::WebTouchEvent> Build(NSSet<NSTouch*>* touches,
+                                          NSTouchPhase phase,
+                                          NSView* view = nil) {
+    std::vector<blink::WebTouchEvent> events =
+        builder_.Build(event_, touches, view ? view : view_, phase);
+    for (const auto& event : events) {
+      std::string error;
+      EXPECT_TRUE(validator_.Validate(event, &error)) << error;
+    }
+    return events;
+  }
+
+  NSWindow* __strong window_ = CreateTestWindowForDirectTouch();
+  NSView* __strong view_ = window_.contentView;
+  NSEvent* __strong event_ = CreateTouchCarrierEvent();
+  input::MacDirectTouchEventBuilder builder_;
+  input::TouchEventStreamValidator validator_;
+};
+
+}  // namespace
+
+TEST_F(MacDirectTouchEventBuilderTest, SingleTouchLifecycleAndProperties) {
+  event_ = CreateTouchCarrierEvent(NSEventModifierFlagShift);
+
+  // Distinct but equal identities, to check tracking uses -isEqual:.
+  auto finger = [] { return [@"finger" mutableCopy]; };
+
+  // (20, 30) in AppKit's Y-up window coordinates is (20, 70) in Blink's.
+  auto start_events =
+      Build([NSSet setWithObject:Touch(finger(), NSTouchPhaseBegan,
+                                       NSMakePoint(20, 30))],
+            NSTouchPhaseBegan);
+  ASSERT_EQ(1u, start_events.size());
+  const blink::WebTouchEvent& start = start_events[0];
+  EXPECT_EQ(WebInputEvent::Type::kTouchStart, start.GetType());
+  EXPECT_EQ(WebInputEvent::DispatchType::kBlocking, start.dispatch_type);
+  EXPECT_FALSE(start.hovering);
+  EXPECT_EQ(WebInputEvent::kShiftKey, start.GetModifiers());
+  EXPECT_NE(0u, start.unique_touch_event_id);
+  ASSERT_EQ(1u, start.touches_length);
+  EXPECT_EQ(State::kStatePressed, start.touches[0].state);
+  EXPECT_EQ(blink::WebPointerProperties::PointerType::kTouch,
+            start.touches[0].pointer_type);
+  EXPECT_EQ(blink::WebPointerProperties::Button::kNoButton,
+            start.touches[0].button);
+  EXPECT_TRUE(std::isnan(start.touches[0].force));
+  EXPECT_FLOAT_EQ(0.5f, start.touches[0].radius_x);
+  EXPECT_FLOAT_EQ(0.5f, start.touches[0].radius_y);
+  EXPECT_FLOAT_EQ(20.0f, start.touches[0].PositionInWidget().x());
+  EXPECT_FLOAT_EQ(70.0f, start.touches[0].PositionInWidget().y());
+  // On screen, the touch is (20, 30) from the window's origin in AppKit's Y-up
+  // coordinates. Blink measures Y down from the top of the primary screen.
+  const NSPoint window_origin = window_.frame.origin;
+  const CGFloat primary_screen_height =
+      NSHeight(NSScreen.screens.firstObject.frame);
+  EXPECT_FLOAT_EQ(static_cast<float>(window_origin.x + 20),
+                  start.touches[0].PositionInScreen().x());
+  EXPECT_FLOAT_EQ(
+      static_cast<float>(primary_screen_height - (window_origin.y + 30)),
+      start.touches[0].PositionInScreen().y());
+  const int pointer_id = start.touches[0].id;
+  EXPECT_EQ(0, pointer_id);
+
+  auto move_events =
+      Build([NSSet setWithObject:Touch(finger(), NSTouchPhaseMoved,
+                                       NSMakePoint(45, 60))],
+            NSTouchPhaseMoved);
+  ASSERT_EQ(1u, move_events.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchMove, move_events[0].GetType());
+  ASSERT_EQ(1u, move_events[0].touches_length);
+  EXPECT_EQ(pointer_id, move_events[0].touches[0].id);
+  EXPECT_EQ(State::kStateMoved, move_events[0].touches[0].state);
+  EXPECT_FLOAT_EQ(45.0f, move_events[0].touches[0].PositionInWidget().x());
+  EXPECT_FLOAT_EQ(40.0f, move_events[0].touches[0].PositionInWidget().y());
+
+  auto end_events =
+      Build([NSSet setWithObject:Touch(finger(), NSTouchPhaseEnded,
+                                       NSMakePoint(45, 60))],
+            NSTouchPhaseEnded);
+  ASSERT_EQ(1u, end_events.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchEnd, end_events[0].GetType());
+  EXPECT_FALSE(end_events[0].hovering);
+  ASSERT_EQ(1u, end_events[0].touches_length);
+  EXPECT_EQ(pointer_id, end_events[0].touches[0].id);
+  EXPECT_EQ(State::kStateReleased, end_events[0].touches[0].state);
+  EXPECT_FALSE(builder_.HasActiveTouches());
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, MultiTouch) {
+  // Two fingers landing in one event produce two kTouchStarts.
+  auto start_events =
+      Build([NSSet setWithObjects:Touch(@1, NSTouchPhaseBegan),
+                                  Touch(@2, NSTouchPhaseBegan), nil],
+            NSTouchPhaseBegan);
+  ASSERT_EQ(2u, start_events.size());
+  EXPECT_EQ(1u, start_events[0].touches_length);
+  EXPECT_EQ(2u, start_events[1].touches_length);
+  EXPECT_NE(start_events[1].touches[0].id, start_events[1].touches[1].id);
+
+  // Both fingers move -> one kTouchMove.
+  auto move_events = Build(
+      [NSSet setWithObjects:Touch(@1, NSTouchPhaseMoved, NSMakePoint(15, 20)),
+                            Touch(@2, NSTouchPhaseMoved, NSMakePoint(60, 70)),
+                            nil],
+      NSTouchPhaseMoved);
+  ASSERT_EQ(1u, move_events.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchMove, move_events[0].GetType());
+  ASSERT_EQ(2u, move_events[0].touches_length);
+  EXPECT_EQ(State::kStateMoved, move_events[0].touches[0].state);
+  EXPECT_EQ(State::kStateMoved, move_events[0].touches[1].state);
+
+  // One event where @1 moves, @2 ends and @3 begins. AppKit calls the
+  // recognizer once per phase with the same touches.
+  NSSet<NSTouch*>* mixed =
+      [NSSet setWithObjects:Touch(@1, NSTouchPhaseMoved, NSMakePoint(20, 25)),
+                            Touch(@2, NSTouchPhaseEnded),
+                            Touch(@3, NSTouchPhaseBegan), nil];
+  auto mixed_start = Build(mixed, NSTouchPhaseBegan);
+  ASSERT_EQ(1u, mixed_start.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchStart, mixed_start[0].GetType());
+  EXPECT_EQ(3u, mixed_start[0].touches_length);
+  auto mixed_move = Build(mixed, NSTouchPhaseMoved);
+  ASSERT_EQ(1u, mixed_move.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchMove, mixed_move[0].GetType());
+  auto mixed_end = Build(mixed, NSTouchPhaseEnded);
+  ASSERT_EQ(1u, mixed_end.size());
+  EXPECT_EQ(WebInputEvent::Type::kTouchEnd, mixed_end[0].GetType());
+  EXPECT_EQ(3u, mixed_end[0].touches_length);
+
+  // Both remaining fingers end -> two kTouchEnds.
+  auto end_events =
+      Build([NSSet setWithObjects:Touch(@1, NSTouchPhaseEnded),
+                                  Touch(@3, NSTouchPhaseEnded), nil],
+            NSTouchPhaseEnded);
+  ASSERT_EQ(2u, end_events.size());
+  EXPECT_EQ(2u, end_events[0].touches_length);
+  EXPECT_EQ(1u, end_events[1].touches_length);
+  EXPECT_FALSE(builder_.HasActiveTouches());
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, IgnoresIndirectTouches) {
+  EXPECT_TRUE(Build([NSSet setWithObject:Touch(@1, NSTouchPhaseBegan,
+                                               NSMakePoint(10, 10),
+                                               NSTouchTypeIndirect)],
+                    NSTouchPhaseBegan)
+                  .empty());
+  EXPECT_FALSE(builder_.HasActiveTouches());
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, CancelAllActiveTouches) {
+  EXPECT_FALSE(builder_.CancelAllActiveTouches().has_value());
+
+  Build([NSSet setWithObject:Touch(@1, NSTouchPhaseBegan)], NSTouchPhaseBegan);
+  auto cancel = builder_.CancelAllActiveTouches();
+  ASSERT_TRUE(cancel.has_value());
+  std::string error;
+  EXPECT_TRUE(validator_.Validate(*cancel, &error)) << error;
+  EXPECT_FALSE(builder_.HasActiveTouches());
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, RefreshesStationaryTouches) {
+  Build([NSSet setWithObject:Touch(@1, NSTouchPhaseBegan, NSMakePoint(10, 20))],
+        NSTouchPhaseBegan);
+
+  // @1 has moved slightly but is reported as stationary while @2 begins.
+  auto events = Build(
+      [NSSet
+          setWithObjects:Touch(@1, NSTouchPhaseStationary, NSMakePoint(12, 25)),
+                         Touch(@2, NSTouchPhaseBegan, NSMakePoint(60, 40)),
+                         nil],
+      NSTouchPhaseBegan);
+  ASSERT_EQ(1u, events.size());
+  ASSERT_EQ(2u, events[0].touches_length);
+  EXPECT_EQ(State::kStateStationary, events[0].touches[0].state);
+  EXPECT_FLOAT_EQ(12.0f, events[0].touches[0].PositionInWidget().x());
+  EXPECT_FLOAT_EQ(75.0f, events[0].touches[0].PositionInWidget().y());
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, DropsTouchesBeyondCap) {
+  constexpr size_t kCap = blink::WebTouchEvent::kTouchesLengthCap;
+  // Fingers 1..kCap-1 held still, plus `extra`.
+  auto others_plus = [](NSArray<NSTouch*>* extra) {
+    NSMutableSet<NSTouch*>* touches = [NSMutableSet setWithArray:extra];
+    for (size_t i = 1; i < kCap; ++i) {
+      [touches addObject:Touch(@(i), NSTouchPhaseStationary)];
+    }
+    return touches;
+  };
+
+  NSMutableSet<NSTouch*>* touches = [NSMutableSet set];
+  for (size_t i = 0; i < kCap; ++i) {
+    [touches addObject:Touch(@(i), NSTouchPhaseBegan)];
+  }
+  EXPECT_EQ(kCap, Build(touches, NSTouchPhaseBegan).size());
+
+  // One more finger is dropped.
+  EXPECT_TRUE(Build(others_plus(@[
+                      Touch(@0, NSTouchPhaseStationary),
+                      Touch(@(kCap), NSTouchPhaseBegan)
+                    ]),
+                    NSTouchPhaseBegan)
+                  .empty());
+
+  // After a finger lifts, a new one is accepted and reuses its ID.
+  auto end_events =
+      Build(others_plus(@[ Touch(@0, NSTouchPhaseEnded) ]), NSTouchPhaseEnded);
+  ASSERT_EQ(1u, end_events.size());
+  int freed_id = -1;
+  for (unsigned i = 0; i < end_events[0].touches_length; ++i) {
+    if (end_events[0].touches[i].state == State::kStateReleased) {
+      freed_id = end_events[0].touches[i].id;
+    }
+  }
+  auto start_events =
+      Build(others_plus(@[ Touch(@(kCap + 1), NSTouchPhaseBegan) ]),
+            NSTouchPhaseBegan);
+  ASSERT_EQ(1u, start_events.size());
+  ASSERT_EQ(kCap, start_events[0].touches_length);
+  EXPECT_EQ(freed_id, start_events[0].touches[kCap - 1].id);
+}
+
+TEST_F(MacDirectTouchEventBuilderTest, FlippedView) {
+  FlippedTestView* flipped_view =
+      [[FlippedTestView alloc] initWithFrame:NSMakeRect(10, 20, 100, 50)];
+  [view_ addSubview:flipped_view];
+
+  // Window (35, 60) is 25pt right of the view's left edge (10) and 10pt below
+  // its top edge (20 + 50 = 70).
+  auto events = Build(
+      [NSSet setWithObject:Touch(@1, NSTouchPhaseBegan, NSMakePoint(35, 60))],
+      NSTouchPhaseBegan, flipped_view);
+  ASSERT_EQ(1u, events.size());
+  EXPECT_FLOAT_EQ(25.0f, events[0].touches[0].PositionInWidget().x());
+  EXPECT_FLOAT_EQ(10.0f, events[0].touches[0].PositionInWidget().y());
 }

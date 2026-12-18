@@ -34,8 +34,16 @@
 #import <Cocoa/Cocoa.h>
 #include <stdint.h>
 
+#include <algorithm>
+#include <optional>
+#include <vector>
+
+#include "base/check_op.h"
+#include "base/containers/to_vector.h"
+#include "base/logging.h"
 #include "base/mac/mac_util.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -721,6 +729,213 @@ blink::WebTouchEvent WebTouchEventBuilder::Build(NSEvent* event, NSView* view) {
     rotation_angle = 180.f - rotation_angle;
   result.touches[0].rotation_angle = rotation_angle;
   return result;
+}
+
+// MacDirectTouchEventBuilder -------------------------------------------------
+
+namespace {
+
+// AppKit screen coordinates start at the bottom left of the primary screen and
+// Blink's at its top left, on every display, so converting between them flips
+// around `primary_screen_height`.
+blink::WebTouchPoint BuildDirectTouchPoint(NSTouch* touch,
+                                           int pointer_id,
+                                           NSView* view,
+                                           CGFloat primary_screen_height) {
+  blink::WebTouchPoint point;
+  point.id = pointer_id;
+  point.pointer_type = blink::WebPointerProperties::PointerType::kTouch;
+  // NSTouch has no pressure or contact size. The default NaN force means
+  // "unsupported", so PointerEvent.pressure reports 0.5 while down and 0 when
+  // up. This radius gives the spec's default 1px width/height.
+  point.radius_x = 0.5f;
+  point.radius_y = 0.5f;
+
+  NSPoint content_local = [touch locationInView:view];
+  CGFloat widget_y = view.isFlipped ? content_local.y
+                                    : NSHeight(view.bounds) - content_local.y;
+  point.SetPositionInWidget(content_local.x, widget_y);
+
+  NSPoint screen_local = [view.window
+      convertPointToScreen:[view convertPoint:content_local toView:nil]];
+  point.SetPositionInScreen(screen_local.x,
+                            primary_screen_height - screen_local.y);
+  return point;
+}
+
+ui::EventType UiEventTypeForWebTouchType(blink::WebInputEvent::Type type) {
+  switch (type) {
+    case blink::WebInputEvent::Type::kTouchStart:
+      return ui::EventType::kTouchPressed;
+    case blink::WebInputEvent::Type::kTouchMove:
+      return ui::EventType::kTouchMoved;
+    case blink::WebInputEvent::Type::kTouchEnd:
+      return ui::EventType::kTouchReleased;
+    default:
+      NOTREACHED();
+  }
+}
+
+blink::WebTouchPoint::State ChangedTouchStateForType(
+    blink::WebInputEvent::Type type) {
+  switch (type) {
+    case blink::WebInputEvent::Type::kTouchStart:
+      return blink::WebTouchPoint::State::kStatePressed;
+    case blink::WebInputEvent::Type::kTouchMove:
+      return blink::WebTouchPoint::State::kStateMoved;
+    case blink::WebInputEvent::Type::kTouchEnd:
+      return blink::WebTouchPoint::State::kStateReleased;
+    case blink::WebInputEvent::Type::kTouchCancel:
+      return blink::WebTouchPoint::State::kStateCancelled;
+    default:
+      NOTREACHED();
+  }
+}
+
+}  // namespace
+
+MacDirectTouchEventBuilder::MacDirectTouchEventBuilder() = default;
+
+MacDirectTouchEventBuilder::~MacDirectTouchEventBuilder() = default;
+
+bool MacDirectTouchEventBuilder::HasActiveTouches() const {
+  return !active_touches_.empty();
+}
+
+MacDirectTouchEventBuilder::ActiveTouch*
+MacDirectTouchEventBuilder::FindActiveTouch(id<NSObject, NSCopying> identity) {
+  if (!identity) {
+    return nullptr;
+  }
+
+  auto it = std::ranges::find_if(active_touches_, [identity](const auto& a) {
+    return [a.identity isEqual:identity];
+  });
+  return it == active_touches_.end() ? nullptr : &*it;
+}
+
+blink::WebTouchEvent MacDirectTouchEventBuilder::BuildEvent(
+    blink::WebInputEvent::Type type,
+    base::span<const int> changed_ids,
+    int modifiers,
+    base::TimeTicks timestamp) const {
+  CHECK_LE(active_touches_.size(), blink::WebTouchEvent::kTouchesLengthCap);
+  blink::WebTouchEvent event(type, modifiers, timestamp);
+  event.dispatch_type =
+      type == blink::WebInputEvent::Type::kTouchCancel
+          ? blink::WebInputEvent::DispatchType::kEventNonBlocking
+          : blink::WebInputEvent::DispatchType::kBlocking;
+  event.unique_touch_event_id = ui::GetNextEventId();
+  const blink::WebTouchPoint::State changed_state =
+      ChangedTouchStateForType(type);
+  for (size_t i = 0; i < active_touches_.size(); ++i) {
+    event.touches[i] = active_touches_[i].point;
+    event.touches[i].state =
+        std::ranges::contains(changed_ids, event.touches[i].id)
+            ? changed_state
+            : blink::WebTouchPoint::State::kStateStationary;
+  }
+  event.touches_length = static_cast<unsigned>(active_touches_.size());
+  return event;
+}
+
+std::optional<blink::WebTouchEvent>
+MacDirectTouchEventBuilder::CancelAllActiveTouches() {
+  if (active_touches_.empty()) {
+    return std::nullopt;
+  }
+
+  // MotionEventWeb requires every point in a kTouchCancel to be cancelled.
+  const std::vector<int> all_ids = base::ToVector(
+      active_touches_, [](const ActiveTouch& a) { return a.point.id; });
+  blink::WebTouchEvent event =
+      BuildEvent(blink::WebInputEvent::Type::kTouchCancel, all_ids,
+                 /*modifiers=*/0, ui::EventTimeForNow());
+  active_touches_.clear();
+  return event;
+}
+
+std::vector<blink::WebTouchEvent> MacDirectTouchEventBuilder::Build(
+    NSEvent* event,
+    NSSet<NSTouch*>* touches,
+    NSView* view,
+    NSTouchPhase phase) {
+  const CGFloat primary_screen_height =
+      NSHeight(NSScreen.screens.firstObject.frame);
+  const int modifiers = ui::EventFlagsToWebEventModifiers(
+      ui::EventFlagsFromModifiers(event.modifierFlags));
+  const base::TimeTicks timestamp =
+      ui::EventTimeFromNative(ui::OwnedNSEvent(event));
+  NSSet<NSTouch*>* direct_touches =
+      [touches objectsPassingTest:^BOOL(NSTouch* touch, BOOL* stop) {
+        return touch.type == NSTouchTypeDirect && touch.identity;
+      }];
+
+  std::vector<blink::WebTouchEvent> events;
+
+  // Refresh every tracked finger's position, including ones not in `phase`.
+  for (NSTouch* touch in direct_touches) {
+    if (ActiveTouch* active = FindActiveTouch(touch.identity)) {
+      active->point = BuildDirectTouchPoint(touch, active->point.id, view,
+                                            primary_screen_height);
+    }
+  }
+
+  // MotionEventWeb expects exactly one changed pointer per start and end, so
+  // each new or lifted finger gets its own event. Moves are batched.
+  using Type = blink::WebInputEvent::Type;
+  std::vector<int> moved_ids;
+  for (NSTouch* touch in direct_touches) {
+    if (touch.phase != phase) {
+      continue;
+    }
+
+    ActiveTouch* active = FindActiveTouch(touch.identity);
+    if (phase == NSTouchPhaseBegan && !active) {
+      int pointer_id = 0;
+      while (std::ranges::any_of(active_touches_, [pointer_id](const auto& a) {
+        return a.point.id == pointer_id;
+      })) {
+        pointer_id++;
+      }
+
+      if (pointer_id >=
+          static_cast<int>(blink::WebTouchEvent::kTouchesLengthCap)) {
+        DVLOG(1) << "Dropping direct touch: too many active touches";
+        continue;
+      }
+
+      // id<NSCopying> declares -copyWithZone: but not -copy.
+      active_touches_.push_back({[touch.identity copyWithZone:nil],
+                                 BuildDirectTouchPoint(touch, pointer_id, view,
+                                                       primary_screen_height)});
+      events.push_back(
+          BuildEvent(Type::kTouchStart, {pointer_id}, modifiers, timestamp));
+    } else if (phase == NSTouchPhaseMoved && active) {
+      moved_ids.push_back(active->point.id);
+    } else if (phase == NSTouchPhaseEnded && active) {
+      const int ended_id = active->point.id;
+      events.push_back(
+          BuildEvent(Type::kTouchEnd, {ended_id}, modifiers, timestamp));
+      std::erase_if(active_touches_, [ended_id](const auto& a) {
+        return a.point.id == ended_id;
+      });
+    }
+  }
+
+  if (!moved_ids.empty()) {
+    events.push_back(
+        BuildEvent(Type::kTouchMove, moved_ids, modifiers, timestamp));
+  }
+
+  // Record one OS latency sample per call, however many events it produced.
+  if (!events.empty()) {
+    ui::ComputeEventLatencyOS(
+        UiEventTypeForWebTouchType(events.front().GetType()), timestamp,
+        ui::EventTimeForNow());
+  }
+
+  return events;
 }
 
 }  // namespace input

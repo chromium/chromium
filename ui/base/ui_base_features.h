@@ -11,6 +11,10 @@
 #include "build/build_config.h"
 #include "ui/base/buildflags.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "base/auto_reset.h"
+#endif
+
 namespace features {
 
 COMPONENT_EXPORT(UI_BASE_FEATURES)
@@ -89,6 +93,17 @@ BASE_DECLARE_FEATURE(kAlphaInsteadOfCATransaction);
 
 COMPONENT_EXPORT(UI_BASE_FEATURES)
 BASE_DECLARE_FEATURE(kDetectSpaceChangeViaOcclusion);
+
+COMPONENT_EXPORT(UI_BASE_FEATURES)
+BASE_DECLARE_FEATURE(kMacDirectTouchEvents);
+
+// Returns true if kMacDirectTouchEvents is enabled on macOS 27 or later.
+COMPONENT_EXPORT(UI_BASE_FEATURES) bool IsMacDirectTouchEventsEnabled();
+
+// Makes IsMacDirectTouchEventsEnabled() ignore the macOS version, so tests can
+// run on bots with older macOS versions.
+COMPONENT_EXPORT(UI_BASE_FEATURES)
+base::AutoReset<bool> IgnoreMacOSVersionForMacDirectTouchEventsForTesting();
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)

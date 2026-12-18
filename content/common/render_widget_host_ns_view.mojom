@@ -91,6 +91,9 @@ interface RenderWidgetHostNSView {
   // Indicate if the WebContext is showing a context menu or not.
   SetShowingContextMenu(bool showing);
 
+  // End any active touchscreen touches with a touchcancel.
+  CancelActiveDirectTouches();
+
   // Indicate if the native context menu should display "AutoFill" items.
   SetSupportsAutoFill(bool supports);
 

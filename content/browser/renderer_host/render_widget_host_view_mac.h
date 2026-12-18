@@ -164,6 +164,7 @@ class CONTENT_EXPORT RenderWidgetHostViewMac
   input::CursorManager* GetCursorManager() override;
   void OnOldViewDidNavigatePreCommit() override;
   void OnNewViewDidNavigatePostCommit() override;
+  void ResetGestureDetection() override;
   void DidEnterBackForwardCache() override;
   void ActivatedOrEvictedFromBackForwardCache() override;
   void SetIsLoading(bool is_loading) override;

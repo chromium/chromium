@@ -109,6 +109,24 @@ BASE_FEATURE(kAlphaInsteadOfCATransaction, base::FEATURE_ENABLED_BY_DEFAULT);
 // detect when a window becomes visible during space transition gestures before
 // the active space changes.
 BASE_FEATURE(kDetectSpaceChangeViaOcclusion, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// On macOS 27+, sends touchscreen input on web content through Chromium's
+// touch and gesture pipeline instead of AppKit's mouse emulation.
+BASE_FEATURE(kMacDirectTouchEvents, base::FEATURE_DISABLED_BY_DEFAULT);
+
+namespace {
+bool g_ignore_macos_version_for_direct_touch = false;
+}  // namespace
+
+bool IsMacDirectTouchEventsEnabled() {
+  return (base::mac::MacOSMajorVersion() >= 27 ||
+          g_ignore_macos_version_for_direct_touch) &&
+         base::FeatureList::IsEnabled(kMacDirectTouchEvents);
+}
+
+base::AutoReset<bool> IgnoreMacOSVersionForMacDirectTouchEventsForTesting() {
+  return base::AutoReset<bool>(&g_ignore_macos_version_for_direct_touch, true);
+}
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)

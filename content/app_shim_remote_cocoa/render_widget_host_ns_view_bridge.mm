@@ -324,6 +324,10 @@ void RenderWidgetHostNSViewBridge::SetShowingContextMenu(bool showing) {
   [cocoa_view_ setShowingContextMenu:showing];
 }
 
+void RenderWidgetHostNSViewBridge::CancelActiveDirectTouches() {
+  [cocoa_view_ cancelActiveDirectTouches];
+}
+
 void RenderWidgetHostNSViewBridge::SetSupportsAutoFill(bool supports) {
   [cocoa_view_ setSupportsAutoFill:supports];
 }
@@ -594,6 +598,9 @@ void RenderWidgetHostNSViewBridge::DisplayPopupMenu(
     // web-content menus are initiated by IPC message the setup has to
     // be done manually.
     base::mac::ScopedSendingEvent sending_event_scoper;
+
+    // The menu's tracking loop swallows touch ends.
+    [cocoa_view cancelActiveDirectTouches];
 
     // Now run a NESTED EVENT LOOP until the pop-up is finished.
     [runner runMenuInView:cocoa_view

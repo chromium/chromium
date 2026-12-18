@@ -82,11 +82,13 @@
 #include "ui/display/display.h"
 #include "ui/display/display_util.h"
 #include "ui/display/screen.h"
+#include "ui/events/blink/blink_event_util.h"
 #include "ui/events/blink/did_overscroll_params.h"
 #include "ui/events/cocoa/cocoa_event_utils.h"
 #include "ui/events/gesture_detection/gesture_provider_config_helper.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_keyboard_layout_map.h"
+#include "ui/events/velocity_tracker/motion_event.h"
 #include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/rect.h"
@@ -753,11 +755,37 @@ input::CursorManager* RenderWidgetHostViewMac::GetCursorManager() {
 void RenderWidgetHostViewMac::OnOldViewDidNavigatePreCommit() {
   CHECK(browser_compositor_) << "Shouldn't be called during destruction!";
   browser_compositor_->DidNavigateMainFramePreCommit();
-  gesture_provider_->ResetDetection();
+  ResetGestureDetection();
 }
 
 void RenderWidgetHostViewMac::OnNewViewDidNavigatePostCommit() {
-  gesture_provider_->ResetDetection();
+  ResetGestureDetection();
+}
+
+void RenderWidgetHostViewMac::ResetGestureDetection() {
+  if (!features::IsMacDirectTouchEventsEnabled()) {
+    gesture_provider_->ResetDetection();
+    return;
+  }
+
+  // Send the touchcancel from here; one from an out-of-process NSView would
+  // arrive too late.
+  ScopedInputDispatchPin pin(this);
+  if (gesture_provider_->GetCurrentDownEvent()) {
+    std::unique_ptr<ui::MotionEvent> cancel_event =
+        gesture_provider_->GetLastEventWithoutHistory()->Cancel();
+    RouteOrProcessTouchEvent(ui::CreateWebTouchEventFromMotionEvent(
+        *cancel_event, /*may_cause_scrolling=*/false, /*hovering=*/false));
+  } else {
+    gesture_provider_->ResetDetection();
+  }
+
+  if (!destroy_pending()) {
+    // For an out-of-process view, this cancellation is sent over IPC. If that
+    // view receives a new touch before it processes the cancellation, the new
+    // touch is cancelled as well.
+    ns_view_->CancelActiveDirectTouches();
+  }
 }
 
 void RenderWidgetHostViewMac::DidEnterBackForwardCache() {
@@ -914,12 +942,37 @@ void RenderWidgetHostViewMac::OnTextSelectionChanged(
 
 void RenderWidgetHostViewMac::OnGestureEvent(
     const ui::GestureEventData& gesture) {
-  if (!host()) {
+  if (!host() || destroy_pending()) {
     return;
   }
+
+  const bool direct_touch_enabled = features::IsMacDirectTouchEventsEnabled();
+  if (direct_touch_enabled &&
+      (gesture.type() == ui::EventType::kGesturePinchBegin ||
+       gesture.type() == ui::EventType::kGesturePinchUpdate ||
+       gesture.type() == ui::EventType::kGesturePinchEnd) &&
+      !host()->IsPinchToZoomEnabled()) {
+    return;
+  }
+
   ScopedInputDispatchPin pin(this);
   blink::WebGestureEvent web_gesture =
       ui::CreateWebGestureEventFromGestureEventData(gesture);
+
+  if (direct_touch_enabled) {
+    if (gesture.type() == ui::EventType::kGestureScrollBegin) {
+      // End any pending wheel scroll first to keep wheel latching correct.
+      mouse_wheel_phase_handler_.DispatchPendingWheelEndEvent();
+      if (!host() || destroy_pending()) {
+        return;
+      }
+    } else if (gesture.type() == ui::EventType::kGestureScrollEnd ||
+               gesture.type() == ui::EventType::kScrollFlingStart) {
+      // Wheel events are ignored during a touchscreen scroll, so make sure the
+      // next one starts a new wheel scroll.
+      mouse_wheel_phase_handler_.IgnorePendingWheelEndEvent();
+    }
+  }
 
   ui::LatencyInfo latency_info;
 
@@ -1676,6 +1729,13 @@ void RenderWidgetHostViewMac::GestureEventAck(
   // but not consumed.
   StopFlingingIfNecessary(event, ack_result);
 
+  // Touchscreen scrolls don't affect wheel latching, and the responder
+  // delegate (HistorySwiper) only handles trackpad scrolls.
+  if (event.SourceDevice() == blink::WebGestureDevice::kTouchscreen &&
+      features::IsMacDirectTouchEventsEnabled()) {
+    return;
+  }
+
   mouse_wheel_phase_handler_.GestureEventAck(event, ack_result);
 
   bool consumed = ack_result == blink::mojom::InputEventResultState::kConsumed;
@@ -1722,6 +1782,12 @@ void RenderWidgetHostViewMac::ProcessAckedTouchEvent(
 
 void RenderWidgetHostViewMac::DidOverscroll(
     const ui::DidOverscrollParams& params) {
+  // The responder delegate (HistorySwiper) only handles trackpad overscroll.
+  if (params.source_device == blink::WebGestureDevice::kTouchscreen &&
+      features::IsMacDirectTouchEventsEnabled()) {
+    return;
+  }
+
   ns_view_->DidOverscroll(blink::mojom::DidOverscrollParams::New(
       params.accumulated_overscroll, params.latest_overscroll_delta,
       params.current_fling_velocity, params.causal_event_viewport_point,
@@ -2244,6 +2310,13 @@ void RenderWidgetHostViewMac::RouteOrProcessTouchEvent(
   if (destroy_pending()) {
     return;
   }
+
+  // Ignore cancels when no touch sequence is active.
+  if (const_web_event.GetType() == WebInputEvent::Type::kTouchCancel &&
+      !gesture_provider_->GetCurrentDownEvent()) {
+    return;
+  }
+
   blink::WebTouchEvent web_event = const_web_event;
   ScopedInputDispatchPin pin(this);
   scoped_refptr<ui::FilteredGestureProvider> protector(gesture_provider_);
@@ -2253,6 +2326,7 @@ void RenderWidgetHostViewMac::RouteOrProcessTouchEvent(
     return;
   }
 
+  web_event.moved_beyond_slop_region = result.moved_beyond_slop_region;
   ui::LatencyInfo latency_info;
   latency_info.AddLatencyNumber(ui::INPUT_EVENT_LATENCY_UI_COMPONENT);
   if (ShouldRouteEvents()) {
