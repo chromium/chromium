@@ -48,17 +48,35 @@ namespace omnibox_everywhere {
 
 namespace {
 
-int GetStatusIconTooltipMessageId() {
+int GetChannelMessageId(int default_id,
+                        int beta_id,
+                        int dev_id,
+                        int canary_id) {
   switch (chrome::GetChannel()) {
     case version_info::Channel::BETA:
-      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_BETA;
+      return beta_id;
     case version_info::Channel::DEV:
-      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_DEV;
+      return dev_id;
     case version_info::Channel::CANARY:
-      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_CANARY;
+      return canary_id;
     default:
-      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP;
+      return default_id;
   }
+}
+
+int GetStatusIconTooltipMessageId() {
+  return GetChannelMessageId(IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP,
+                             IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_BETA,
+                             IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_DEV,
+                             IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_CANARY);
+}
+
+int GetStatusIconMenuToggleMessageId() {
+  return GetChannelMessageId(
+      IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE,
+      IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_BETA,
+      IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_DEV,
+      IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_CANARY);
 }
 
 }  // namespace
@@ -386,8 +404,7 @@ void OmniboxEverywhereBackgroundModeManager::UpdateStatusIconContextMenu() {
   PrefService* local_state =
       g_browser_process ? g_browser_process->local_state() : nullptr;
   menu->AddItem(IDC_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE,
-                l10n_util::GetStringUTF16(
-                    IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE));
+                l10n_util::GetStringUTF16(GetStatusIconMenuToggleMessageId()));
   if (prefs::HasOmniboxEverywhereHotkey(local_state)) {
     ui::Accelerator hotkey = prefs::GetOmniboxEverywhereHotkey(local_state);
     menu->SetAcceleratorForCommandId(

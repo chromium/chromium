@@ -3159,10 +3159,28 @@ Google Chrome is unable to recover your settings.
         <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE" desc="In Title Case: Label for the toggle item in the Search in Chrome status tray context menu.">
           Open Search with Chrome
         </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_BETA" desc="In Title Case: Label for the toggle item in the Search in Chrome status tray context menu in Chrome Beta.">
+          Open Search with Chrome (Beta)
+        </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_DEV" desc="In Title Case: Label for the toggle item in the Search in Chrome status tray context menu in Chrome Dev.">
+          Open Search with Chrome (Dev)
+        </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_CANARY" desc="In Title Case: Label for the toggle item in the Search in Chrome status tray context menu in Chrome Canary.">
+          Open Search with Chrome (Canary)
+        </message>
       </if>
       <if expr="not is_macosx">
         <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE" desc="Label for the toggle item in the Search in Chrome status tray context menu.">
           Open search with Chrome
+        </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_BETA" desc="Label for the toggle item in the Search in Chrome status tray context menu in Chrome Beta.">
+          Open search with Chrome (Beta)
+        </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_DEV" desc="Label for the toggle item in the Search in Chrome status tray context menu in Chrome Dev.">
+          Open search with Chrome (Dev)
+        </message>
+        <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_CANARY" desc="Label for the toggle item in the Search in Chrome status tray context menu in Chrome Canary.">
+          Open search with Chrome (Canary)
         </message>
       </if>
       <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP" desc="Tooltip text for the Search with Chrome status tray icon.">

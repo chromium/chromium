@@ -817,4 +817,32 @@ TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
             l10n_util::GetStringUTF16(expected_message_id));
 }
 
+TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
+       StatusIconMenuToggleMatchesChannel) {
+  OmniboxEverywhereBackgroundModeManager manager(base::DoNothing());
+  manager.SetProfile(profile());
+
+  auto* menu = manager.context_menu_for_testing();
+  ASSERT_NE(menu, nullptr);
+  ASSERT_GT(menu->GetItemCount(), 0u);
+
+  int expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE;
+  switch (chrome::GetChannel()) {
+    case version_info::Channel::BETA:
+      expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_BETA;
+      break;
+    case version_info::Channel::DEV:
+      expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_DEV;
+      break;
+    case version_info::Channel::CANARY:
+      expected_message_id =
+          IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE_CANARY;
+      break;
+    default:
+      break;
+  }
+  EXPECT_EQ(menu->GetLabelAt(0),
+            l10n_util::GetStringUTF16(expected_message_id));
+}
+
 }  // namespace omnibox_everywhere
