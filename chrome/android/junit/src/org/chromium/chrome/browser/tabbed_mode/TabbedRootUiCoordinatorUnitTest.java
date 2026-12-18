@@ -1062,7 +1062,9 @@ public class TabbedRootUiCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testActionRegistry_nullHostManager_settingEnabled_noRegistry() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        when(mOriginalProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
+        when(mOriginalProfile.getBaseName()).thenReturn("Default");
+        BottomBarConfigUtils.setBottomBarUserEnabled(mOriginalProfile, true);
         mCoordinator =
                 createCoordinator(
                         /* bottomBarHostManager= */ null, ObservableSuppliers.alwaysNull());

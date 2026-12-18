@@ -63,9 +63,8 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.TestProfile;
@@ -169,6 +168,7 @@ public class BottomBarEducationCoordinatorUnitTest {
         when(mVisibilityManager.getBrowserVisibilityDelegate()).thenReturn(mVisibilityDelegate);
         when(mVisibilityManager.getControlsPosition()).thenReturn(ControlsPosition.TOP);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
     }
@@ -179,8 +179,10 @@ public class BottomBarEducationCoordinatorUnitTest {
             mCoordinator.destroy();
         }
         TrackerFactory.setTrackerForTests(null);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        if (mProfile != null) {
+            BottomBarConfigUtils.getPrefs(mProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        }
     }
 
     @Test
@@ -254,8 +256,8 @@ public class BottomBarEducationCoordinatorUnitTest {
         assertNull(mCoordinator.getBubbleViewForTesting());
         assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
+                BottomBarConfigUtils.getPrefs(mProfile)
+                        .contains(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
     }
 
     @Test
@@ -340,8 +342,8 @@ public class BottomBarEducationCoordinatorUnitTest {
         assertTrue(isBubbleShowing());
 
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.BOTTOM_BAR_ENABLED));
+                BottomBarConfigUtils.getPrefs(mProfile)
+                        .contains(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED));
 
         View bubbleView = mCoordinator.getBubbleViewForTesting();
         View switchBackBtn = bubbleView.findViewById(R.id.negative_button);
@@ -349,9 +351,9 @@ public class BottomBarEducationCoordinatorUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.BOTTOM_BAR_ENABLED));
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+                BottomBarConfigUtils.getPrefs(mProfile)
+                        .contains(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED));
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         verifyNoInteractions(settingsNavigation);
         verify(mTracker).dismissed(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
         assertEquals(BrowserControlsState.BOTH, mVisibilityDelegate.get().intValue());
@@ -2228,13 +2230,13 @@ public class BottomBarEducationCoordinatorUnitTest {
         ResettersForTesting.register(() -> UiWidgetFactory.setInstance(originalFactory));
     }
 
-    private static @DefaultPinState int readPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    private @DefaultPinState int readPinState() {
+        return BottomBarConfigUtils.getPrefs(mProfile)
+                .readInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
     }
 
-    private static void writePinState(@DefaultPinState int state) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
+    private void writePinState(@DefaultPinState int state) {
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
     }
 }

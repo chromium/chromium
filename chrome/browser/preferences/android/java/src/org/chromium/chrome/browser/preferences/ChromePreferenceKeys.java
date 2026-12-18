@@ -99,17 +99,6 @@ public final class ChromePreferenceKeys {
     public static final String BACKUP_RESTORE_STATUS = "android_restore_status";
     public static final String BACKUP_RESTORE_STATUS_RECORDED = "android_restore_status_recorded";
 
-    /**
-     * Saved {@code BottomBarConfigUtils.DefaultPinState} for AndroidBottomBar experiment users
-     * (both their saved default_user_enabled value and whether they saw the onboarding flow).
-     * Stored in SharedPreferences because bottom bar visibility is read before native loads, and
-     * kept defaults must outlive Feature Engagement's 360-day storage window.
-     */
-    public static final String BOTTOM_BAR_DEFAULT_PIN_STATE = "Chrome.BottomBar.DefaultPinState";
-
-    /** Whether the bottom bar is enabled by the user. Default value is true. */
-    public static final String BOTTOM_BAR_ENABLED = "Chrome.BottomBar.Enabled";
-
     /** Whether Chrome is set as the default browser. Default value is false. */
     public static final String CHROME_DEFAULT_BROWSER = "applink.chrome_default_browser";
 
@@ -875,8 +864,6 @@ public final class ChromePreferenceKeys {
                 "Chrome.Bookmarks.BookmarkRowSortOrder",
                 // Migrated 12/2026 to bookmarks::prefs::kBookmarksRowDisplay.
                 "Chrome.Bookmarks.BookmarkRowDisplay",
-                BOTTOM_BAR_DEFAULT_PIN_STATE,
-                BOTTOM_BAR_ENABLED,
                 // Migrated 12/2026 to prefs::kBottomBarGlicButtonEnabled.
                 "Chrome.BottomBar.GlicButtonEnabled",
                 CLIPBOARD_SHARED_URI,

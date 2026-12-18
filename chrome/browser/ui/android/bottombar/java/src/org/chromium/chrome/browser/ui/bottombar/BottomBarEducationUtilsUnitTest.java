@@ -46,9 +46,8 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -80,6 +79,8 @@ public class BottomBarEducationUtilsUnitTest {
     public void setUp() {
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mContext =
                 new ContextThemeWrapper(
@@ -91,8 +92,8 @@ public class BottomBarEducationUtilsUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }
 
     @Test
@@ -165,7 +166,7 @@ public class BottomBarEducationUtilsUnitTest {
 
         // Feature Engagement posts its init callbacks, so education can show before this callback
         // runs. Once KEPT_ON is recorded, the callback returns early without querying the Tracker.
-        BottomBarConfigUtils.recordEducationShown();
+        BottomBarConfigUtils.recordEducationShown(mProfile);
         mInitCallbackCaptor.getValue().onResult(true);
 
         verify(mTracker, never()).hasEverTriggered(any(), anyBoolean());
@@ -299,13 +300,13 @@ public class BottomBarEducationUtilsUnitTest {
         verify(mOnNegativeClicked).run();
     }
 
-    private static @DefaultPinState int readPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    private @DefaultPinState int readPinState() {
+        return BottomBarConfigUtils.getPrefs(mProfile)
+                .readInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
     }
 
-    private static void writePinState(@DefaultPinState int state) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
+    private void writePinState(@DefaultPinState int state) {
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
     }
 }

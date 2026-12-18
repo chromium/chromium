@@ -27,6 +27,20 @@ import java.util.List;
  */
 @NullMarked
 public final class ProfilePreferenceKeys {
+    /**
+     * Saved {@code BottomBarConfigUtils.DefaultPinState} for AndroidBottomBar experiment users
+     * (both their saved default_user_enabled value and whether they saw the onboarding flow).
+     * Stored in SharedPreferences because bottom bar visibility is read before native loads, and
+     * kept defaults must outlive Feature Engagement's 360-day storage window.
+     */
+    public static final String BOTTOM_BAR_DEFAULT_PIN_STATE = "Chrome.BottomBar.DefaultPinState";
+
+    /**
+     * Whether the bottom bar is enabled by the user. Stored in SharedPreferences because bottom bar
+     * visibility is read before native loads.
+     */
+    public static final String BOTTOM_BAR_ENABLED = "Chrome.BottomBar.Enabled";
+
     public static final @Nullable PreferenceKeyRegistry REGISTRY =
             BuildConfig.ENABLE_ASSERTS
                     ? new PreferenceKeyRegistry(
@@ -39,7 +53,9 @@ public final class ProfilePreferenceKeys {
     /** Returns the modern {@code "Chrome.[Feature].[Key]"} keys and prefixes in use. */
     @CheckDiscard("Validation is performed in tests and in debug builds.")
     static List<String> getKeysInUse() {
-        return Collections.emptyList();
+        return List.of(
+                BOTTOM_BAR_DEFAULT_PIN_STATE,
+                BOTTOM_BAR_ENABLED);
     }
 
     /** Returns legacy-format per-profile keys migrated from {@link ChromePreferenceKeys}. */

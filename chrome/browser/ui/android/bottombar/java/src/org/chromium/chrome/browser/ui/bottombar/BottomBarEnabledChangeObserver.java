@@ -17,8 +17,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.DestroyObserver;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /**
  * Tracks whether the user's bottom bar Settings choice still matches the state the owning
@@ -46,6 +46,7 @@ public class BottomBarEnabledChangeObserver
     @VisibleForTesting static final long RECREATE_SETTLE_DELAY_MS = 500;
 
     private final Activity mActivity;
+    private final Profile mProfile;
     private final ActivityLifecycleDispatcher mLifecycleDispatcher;
     private final boolean mInitialEnabledState;
     private final Runnable mRecreateCallback;
@@ -59,6 +60,7 @@ public class BottomBarEnabledChangeObserver
      * immediately.
      *
      * @param activity The activity whose bottom bar state is being observed.
+     * @param profile The profile whose bottom bar preference is observed.
      * @param lifecycleDispatcher Used to observe {@link #onStartWithNative()} and {@link
      *     #onDestroy()}.
      * @param initialEnabledState Whether the bottom bar was enabled when the activity's UI was
@@ -67,18 +69,20 @@ public class BottomBarEnabledChangeObserver
      */
     public BottomBarEnabledChangeObserver(
             Activity activity,
+            Profile profile,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             boolean initialEnabledState,
             Runnable recreateCallback) {
         mActivity = activity;
+        mProfile = profile.getOriginalProfile();
         mLifecycleDispatcher = lifecycleDispatcher;
         mInitialEnabledState = initialEnabledState;
         mRecreateCallback = recreateCallback;
         mLifecycleDispatcher.register(this);
         mPreferenceObserver =
-                ChromeSharedPreferences.getInstance()
+                BottomBarConfigUtils.getPrefs(mProfile)
                         .observe(
-                                ChromePreferenceKeys.BOTTOM_BAR_ENABLED,
+                                ProfilePreferenceKeys.BOTTOM_BAR_ENABLED,
                                 this::onBottomBarEnabledChanged);
         recreateIfEnabledStateChanged();
     }
@@ -90,7 +94,7 @@ public class BottomBarEnabledChangeObserver
      */
     @VisibleForTesting
     boolean hasEnabledStateChanged() {
-        return BottomBarConfigUtils.isBottomBarUserEnabled() != mInitialEnabledState;
+        return BottomBarConfigUtils.isBottomBarUserEnabled(mProfile) != mInitialEnabledState;
     }
 
     private void onBottomBarEnabledChanged() {

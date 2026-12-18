@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.ui.bottombar;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -42,6 +44,7 @@ public class BottomBarEducationDialogCoordinator
     private @Nullable PropertyModel mDialogModel;
     private @Nullable Tracker mTracker;
     private @Nullable PropertyModel mContentModel;
+    private @Nullable Profile mProfile;
     private @State int mState = State.IDLE;
 
     @IntDef({State.IDLE, State.SHOWING, State.OUTCOME_RECORDED})
@@ -118,12 +121,13 @@ public class BottomBarEducationDialogCoordinator
         }
 
         mTracker = tracker;
+        mProfile = profile.getOriginalProfile();
 
         showDialog();
         // Record session state and the kept default at request time even if ModalDialogManager
         // queues the dialog, since Feature Engagement already counts the education as shown.
         BottomBarEducationCoordinator.setEducationShownThisSession(profile);
-        BottomBarConfigUtils.recordEducationShown();
+        BottomBarConfigUtils.recordEducationShown(mProfile);
         return true;
     }
 
@@ -164,11 +168,12 @@ public class BottomBarEducationDialogCoordinator
     private void onPositiveClicked() {
         if (!maybeRecordOutcome(EducationOnboardingEvent.ACCEPTED)) return;
 
+        Profile profile = assertNonNull(mProfile);
         if (mDialogModel != null) {
             mModalDialogManager.dismissDialog(
                     mDialogModel, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
         }
-        BottomBarConfigUtils.setBottomBarUserEnabled(/* enabled= */ true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(profile, /* enabled= */ true);
     }
 
     private void onNegativeClicked() {
@@ -246,5 +251,6 @@ public class BottomBarEducationDialogCoordinator
         mDialogModel = null;
         mContentModel = null;
         mTracker = null;
+        mProfile = null;
     }
 }

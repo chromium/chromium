@@ -31,8 +31,9 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.chrome.browser.ui.bottombar.R;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -62,9 +63,11 @@ public class BottomBarIntegrationTest {
     @After
     public void tearDown() {
         GlicEnabling.setEnabledForTesting(/* isEnabled= */ false);
-        SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
-        prefs.removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
-        prefs.removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+        SharedPreferencesManager prefs =
+                ProfileSharedPreferences.getForProfileToken(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
+        prefs.removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        prefs.removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     @Test
@@ -118,9 +121,9 @@ public class BottomBarIntegrationTest {
                 + ":default_user_enabled/true/pin_default_user_enabled/false"
     })
     public void testKeptDefaultOff_LaunchedDefaultOn_NoBottomBar() {
-        ChromeSharedPreferences.getInstance()
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .writeInt(
-                        ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
+                        ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
                         DefaultPinState.KEPT_OFF);
 
         mPage = mActivityTestRule.startOnBlankPage();

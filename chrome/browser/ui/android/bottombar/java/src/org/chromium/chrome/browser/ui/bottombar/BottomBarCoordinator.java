@@ -105,7 +105,7 @@ public class BottomBarCoordinator implements BottomBar, Destroyable {
         mButtonManager =
                 new BottomBarButtonManager(configs, actionRegistry, mModel, ActionId.NEW_TAB);
 
-        if (BottomBarConfigUtils.isEducationEnabled()) {
+        if (BottomBarConfigUtils.isEducationEnabled(context)) {
             mEducationCoordinator =
                     new BottomBarEducationCoordinator(
                             scrimManager,
@@ -231,7 +231,7 @@ public class BottomBarCoordinator implements BottomBar, Destroyable {
             return false;
         }
 
-        if (BottomBarConfigUtils.isEducationEnabled()) {
+        if (BottomBarConfigUtils.isEducationEnabled(profile)) {
             return mMediator.maybeClaimPromoSlotForEducation(profile);
         }
 

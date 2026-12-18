@@ -16,16 +16,20 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 
 /** Unit tests for {@link ToolbarVariationUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ToolbarVariationUtilsUnitTest {
+    private final Profile mProfile = TestProfile.createRegular();
+
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+        ProfileSharedPreferences.get(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     @Test
@@ -63,7 +67,7 @@ public class ToolbarVariationUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsNewToolbarUiEnabled_UserDisabled() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         assertFalse(
                 ToolbarVariationUtils.isToolbarUiRefactorEnabled(
                         RuntimeEnvironment.getApplication()));

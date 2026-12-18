@@ -3822,7 +3822,7 @@ public class ToolbarManager
 
         View locationBarView = mControlContainer.findViewById(R.id.location_bar);
         if (BottomBarConfigUtils.isBottomBarEnabled(mActivity)
-                && BottomBarConfigUtils.isEducationAddressBarIphEnabled()) {
+                && BottomBarConfigUtils.isEducationAddressBarIphEnabled(mActivity)) {
             if (mBrowserControlsSizer.getControlsPosition() == ControlsPosition.TOP
                     && (mToolbarPositionController == null
                             || !mToolbarPositionController.doesPrefMismatchPosition())) {

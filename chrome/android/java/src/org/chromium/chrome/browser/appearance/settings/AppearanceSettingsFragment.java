@@ -322,7 +322,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         bottomBarSwitch.setOnPreferenceChangeListener(
                 (pref, newValue) -> {
                     boolean enabled = (boolean) newValue;
-                    BottomBarConfigUtils.setBottomBarUserEnabled(enabled);
+                    BottomBarConfigUtils.setBottomBarUserEnabled(getProfile(), enabled);
                     RecordUserAction.record(
                             enabled
                                     ? USER_ACTION_BOTTOM_BAR_ENABLED
@@ -366,7 +366,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
     private void updateGlicBottomBarButtonPref() {
         ChromeSwitchPreference glicSwitch = findPreference(PREF_GLIC_BOTTOM_BAR_BUTTON_SWITCH);
         if (glicSwitch == null) return;
-        glicSwitch.setVisible(BottomBarConfigUtils.isBottomBarUserEnabled());
+        glicSwitch.setVisible(BottomBarConfigUtils.isBottomBarUserEnabled(getProfile()));
         // Rows cache their card corners by position, so refresh them after a visibility change.
         notifyPreferencesUpdated();
         glicSwitch.setChecked(
@@ -382,7 +382,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
     private void updateBottomBarPref() {
         ChromeSwitchPreference bottomBarSwitch = findPreference(PREF_BOTTOM_BAR_SWITCH);
         if (bottomBarSwitch == null) return;
-        bottomBarSwitch.setChecked(BottomBarConfigUtils.isBottomBarUserEnabled());
+        bottomBarSwitch.setChecked(BottomBarConfigUtils.isBottomBarUserEnabled(getProfile()));
     }
 
     private void removePreference(String prefKey) {
@@ -563,7 +563,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
                     }
 
                     if (!shouldOfferGlicBottomBarButtonPref(context, profile)
-                            || !BottomBarConfigUtils.isBottomBarUserEnabled()) {
+                            || !BottomBarConfigUtils.isBottomBarUserEnabled(profile)) {
                         indexData.removeEntryForKey(
                                 prefFragment, PREF_GLIC_BOTTOM_BAR_BUTTON_SWITCH);
                     }

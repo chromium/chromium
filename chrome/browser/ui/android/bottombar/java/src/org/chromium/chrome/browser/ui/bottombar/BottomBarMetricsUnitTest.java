@@ -20,14 +20,17 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 
 /** Unit tests for {@link BottomBarMetrics}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(qualifiers = "sw300dp")
 public class BottomBarMetricsUnitTest {
     private static final String ENABLED_STATE_HISTOGRAM = "Android.BottomBar.EnabledState";
+
+    private final Profile mProfile = TestProfile.createRegular();
 
     private Context mContext;
 
@@ -38,13 +41,13 @@ public class BottomBarMetricsUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+        BottomBarConfigUtils.getPrefs(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testMaybeRecordEnabledState_enabled_recordsTrue() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(ENABLED_STATE_HISTOGRAM, true);
 
@@ -56,7 +59,7 @@ public class BottomBarMetricsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testMaybeRecordEnabledState_userDisabled_recordsFalse() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(ENABLED_STATE_HISTOGRAM, false);
 

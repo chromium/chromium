@@ -33,8 +33,9 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 
 import java.util.concurrent.TimeUnit;
 
@@ -50,6 +51,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @Mock private Runnable mRecreateCallback;
 
     private ActivityController<Activity> mActivityController;
+    private final Profile mProfile = TestProfile.createRegular();
     private Activity mActivity;
     private BottomBarEnabledChangeObserver mObserver;
 
@@ -64,24 +66,24 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @After
     public void tearDown() {
         mObserver.onDestroy();
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        BottomBarConfigUtils.getPrefs(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }
 
     @Test
     public void testRecreatesImmediatelyWhenVisibleAndPrefFlipsToFalse() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         verify(mRecreateCallback).run();
     }
 
     @Test
     public void testRecreatesImmediatelyWhenVisibleAndPrefFlipsToTrue() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         createObserver(/* initialEnabledState= */ false);
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
 
         verify(mRecreateCallback).run();
     }
@@ -89,18 +91,18 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @Test
     public void testRecreatesImmediatelyWhenPausedOrStarted() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.PAUSED);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         verify(mRecreateCallback).run();
 
         createObserver(/* initialEnabledState= */ false);
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STARTED);
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         verify(mRecreateCallback).run();
     }
 
     @Test
     public void testRecreatesImmediatelyOnConstructionWhenStateAlreadyDiverged() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         createObserver(/* initialEnabledState= */ true);
 
@@ -111,7 +113,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
     public void testDelaysRecreateWhenStoppedUntilSettleDelayElapses() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         verify(mRecreateCallback, never()).run();
 
         ShadowLooper.idleMainLooper(
@@ -123,8 +125,8 @@ public class BottomBarEnabledChangeObserverUnitTest {
     public void testStoppedToggleRestoredBeforeDelayDoesNotRecreate() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         ShadowLooper.idleMainLooper(
                 BottomBarEnabledChangeObserver.RECREATE_SETTLE_DELAY_MS, TimeUnit.MILLISECONDS);
 
@@ -136,11 +138,11 @@ public class BottomBarEnabledChangeObserverUnitTest {
     public void testRapidStoppedTogglesResetSettleDelay() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
         verify(mRecreateCallback, never()).run();
@@ -152,7 +154,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @Test
     public void testOnStartWithNativeRecreatesBeforeDelayAndCancelsTimer() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         mObserver.onStartWithNative();
         verify(mRecreateCallback).run();
@@ -165,28 +167,28 @@ public class BottomBarEnabledChangeObserverUnitTest {
 
     @Test
     public void testRecreateUnregistersAndRunsAtMostOnce() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         verify(mRecreateCallback).run();
         verify(mLifecycleDispatcher).unregister(mObserver);
 
         clearInvocations(mRecreateCallback);
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         verify(mRecreateCallback, never()).run();
     }
 
     @Test
     public void testDoesNotRecreateWhenPrefWrittenWithSameState() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
 
         verify(mRecreateCallback, never()).run();
     }
 
     @Test
     public void testIgnoresOtherKeys() {
-        ChromeSharedPreferences.getInstance()
+        BottomBarConfigUtils.getPrefs(mProfile)
                 .writeInt(
-                        ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
+                        ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
                         BottomBarConfigUtils.DefaultPinState.KEPT_OFF);
 
         verify(mRecreateCallback, never()).run();
@@ -206,7 +208,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
     public void testDoesNotRecreateWhenActivityFinishing() {
         mActivity.finish();
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         assertTrue(mObserver.hasEnabledStateChanged());
         verify(mRecreateCallback, never()).run();
@@ -216,7 +218,7 @@ public class BottomBarEnabledChangeObserverUnitTest {
     public void testDoesNotRecreateWhenActivityDestroyed() {
         mActivityController.destroy();
 
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         assertTrue(mObserver.hasEnabledStateChanged());
         verify(mRecreateCallback, never()).run();
@@ -225,26 +227,56 @@ public class BottomBarEnabledChangeObserverUnitTest {
     @Test
     public void testOnDestroyUnregistersAndCancelsPendingRecreate() {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.STOPPED);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         mObserver.onDestroy();
         ShadowLooper.idleMainLooper(
                 BottomBarEnabledChangeObserver.RECREATE_SETTLE_DELAY_MS, TimeUnit.MILLISECONDS);
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.RESUMED);
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
 
         verify(mLifecycleDispatcher).unregister(mObserver);
         verify(mRecreateCallback, never()).run();
     }
 
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR, ChromeFeatureList.ANDROID_MULTIPROFILE})
+    public void testOtherProfileChangeDoesNotRecreate() {
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        try {
+            createObserver(secondProfile, /* initialEnabledState= */ true);
+
+            // Changing Default does not notify an observer bound to Profile 1.
+            BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
+            assertFalse(mObserver.hasEnabledStateChanged());
+            verify(mRecreateCallback, never()).run();
+
+            // Changing Profile 1 does recreate it.
+            BottomBarConfigUtils.setBottomBarUserEnabled(secondProfile, false);
+            assertTrue(mObserver.hasEnabledStateChanged());
+            verify(mRecreateCallback).run();
+        } finally {
+            BottomBarConfigUtils.getPrefs(secondProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        }
+    }
+
     private void createObserver(boolean initialEnabledState) {
+        createObserver(mProfile, initialEnabledState);
+    }
+
+    private void createObserver(Profile profile, boolean initialEnabledState) {
         if (mObserver != null) {
             mObserver.onDestroy();
         }
         clearInvocations(mRecreateCallback);
         mObserver =
                 new BottomBarEnabledChangeObserver(
-                        mActivity, mLifecycleDispatcher, initialEnabledState, mRecreateCallback);
+                        mActivity,
+                        profile,
+                        mLifecycleDispatcher,
+                        initialEnabledState,
+                        mRecreateCallback);
     }
 }

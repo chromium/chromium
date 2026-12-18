@@ -10,16 +10,17 @@ import androidx.annotation.IntDef;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.TriState;
-import org.chromium.base.TriStateUtils;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -29,6 +30,8 @@ import org.chromium.ui.base.DeviceFormFactor;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Utility class for determining the configuration of the bottom bar. */
 @NullMarked
@@ -38,12 +41,13 @@ public class BottomBarConfigUtils {
     public static final int MAX_BOTTOM_BAR_HEIGHT_DP = 60;
 
     /**
-     * In-memory override holding the bottom bar state that was already used at startup when Feature
-     * Engagement releases a conflicting saved default mid-process. Keeps bottom bar visibility
-     * stable and suppresses education until the next app start.
+     * Per-profile in-memory override holding the bottom bar state that was already used at startup
+     * when Feature Engagement releases a conflicting saved default mid-process. Keeps bottom bar
+     * visibility stable and suppresses education for that profile until the next app start.
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-    private static @TriState int sReleasedPinForProcess = TriState.NOT_SET;
+    private static final Map<SharedPreferencesManager, Boolean> sReleasedPinsForProcess =
+            new HashMap<>();
 
     /**
      * Saved bottom bar default and onboarding state for AndroidBottomBar experiment users.
@@ -124,7 +128,21 @@ public class BottomBarConfigUtils {
      * active should use this method.
      */
     public static boolean isBottomBarEnabled(Context context) {
-        return isBottomBarEligible(context) && isBottomBarUserEnabled();
+        return isBottomBarEligible(context) && isBottomBarUserEnabled(getPrefs(context));
+    }
+
+    /**
+     * Returns whether the bottom bar is enabled for {@code profile}. Prefer this over {@link
+     * #isBottomBarEnabled(Context)} when a {@link Profile} is available and {@code context} is not
+     * an Activity.
+     */
+    public static boolean isBottomBarEnabled(Context context, Profile profile) {
+        return isBottomBarEligible(context) && isBottomBarUserEnabled(getPrefs(profile));
+    }
+
+    /** Same as {@link #isBottomBarEnabled(Context, Profile)}, using a {@link ProfileToken}. */
+    public static boolean isBottomBarEnabled(Context context, ProfileToken profileToken) {
+        return isBottomBarEligible(context) && isBottomBarUserEnabled(getPrefs(profileToken));
     }
 
     /**
@@ -156,7 +174,7 @@ public class BottomBarConfigUtils {
      */
     public static boolean shouldObserveBottomBarEnabledChanges(Context context) {
         return shouldShowSettingsToggle(context)
-                || (isEducationEnabled() && isBottomBarEligible(context));
+                || (isEducationEnabled(context) && isBottomBarEligible(context));
     }
 
     /**
@@ -186,38 +204,50 @@ public class BottomBarConfigUtils {
      *
      * <p>Feature consumers should call {@link #isBottomBarEnabled(Context)} instead.
      */
-    public static boolean isBottomBarUserEnabled() {
+    public static boolean isBottomBarUserEnabled(Profile profile) {
+        return isBottomBarUserEnabled(getPrefs(profile));
+    }
+
+    private static boolean isBottomBarUserEnabled(SharedPreferencesManager prefs) {
         boolean defaultValue = ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.getValue();
         if (ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.getValue()) {
+            Boolean releasedPin = sReleasedPinsForProcess.get(prefs);
             defaultValue =
-                    sReleasedPinForProcess == TriState.NOT_SET
-                            ? getPinnedDefault(defaultValue)
-                            : sReleasedPinForProcess == TriState.TRUE;
+                    releasedPin != null ? releasedPin : getPinnedDefault(prefs, defaultValue);
         }
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.BOTTOM_BAR_ENABLED, defaultValue);
+        return prefs.readBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, defaultValue);
     }
 
     /**
-     * Saves {@code default_user_enabled} as a pending pin on the first start with pinning, unless
-     * the user already chose, and records the saved default this run started with. Reads the cached
-     * pinning and education params first, so this run keeps them after {@code
-     * ChromeCachedFlags#cacheNativeFlags()} refreshes the cache.
+     * Reads the cached pinning and education params before {@code
+     * ChromeCachedFlags#cacheNativeFlags()} refreshes the cache, so this process keeps one
+     * consistent set of params across pre-native and post-native startup.
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-    public static void maybePinDefaultUserEnabled() {
+    public static void cacheStartupFlags() {
         if (!ChromeFeatureList.sAndroidBottomBar.isEnabled()) return;
-        // Read cached params now so non-tabbed starts (for example Custom Tabs) and unfolded
-        // foldables do not mix pre-native and post-cacheNativeFlags() seeds in the same process.
-        boolean defaultValue = ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.getValue();
-        boolean pinDefault = ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.getValue();
+        ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.getValue();
+        ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.getValue();
         ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.getValue();
         ChromeFeatureList.sAndroidBottomBarEducationEnabled.getValue();
+    }
+
+    /**
+     * Saves {@code default_user_enabled} as a pending pin for {@code profile} on the first start
+     * with pinning, unless the user already chose, and records the saved default this run started
+     * with.
+     */
+    // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
+    public static void maybePinDefaultUserEnabled(Profile profile) {
+        if (!ChromeFeatureList.sAndroidBottomBar.isEnabled()) return;
+        boolean defaultValue = ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.getValue();
+        boolean pinDefault = ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.getValue();
+        SharedPreferencesManager prefs = getPrefs(profile);
         // Record the state carried over from earlier runs. A default saved on this start shows up
         // in the Transition histogram instead, and users who chose in Settings or education are
         // skipped because the saved default does not apply to them.
-        @DefaultPinState int state = getDefaultPinState();
-        boolean userChose = hasUserSetBottomBarEnabled();
+        @DefaultPinState int state = getDefaultPinState(prefs);
+        boolean userChose = hasUserSetBottomBarEnabled(prefs);
         if (!userChose) {
             RecordHistogram.recordEnumeratedHistogram(
                     "Android.BottomBar.DefaultPinState.OnStartup", state, DefaultPinState.COUNT);
@@ -225,26 +255,28 @@ public class BottomBarConfigUtils {
         if (state != DefaultPinState.NONE || userChose || !pinDefault) {
             return;
         }
-        setDefaultPinState(toPendingPinState(defaultValue));
+        setDefaultPinState(prefs, toPendingPinState(defaultValue));
         recordTransition(
                 defaultValue ? DefaultPinTransition.PINNED_ON : DefaultPinTransition.PINNED_OFF);
     }
 
     /**
-     * Marks the bottom bar education as shown and promotes the currently active default to {@code
-     * DefaultPinState.KEPT_*} when pinning is enabled and the user has no explicit setting.
+     * Marks the bottom bar education as shown for {@code profile} and promotes the currently active
+     * default to {@code DefaultPinState.KEPT_*} when pinning is enabled and the user has no
+     * explicit setting.
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-    static void recordEducationShown() {
+    static void recordEducationShown(Profile profile) {
+        SharedPreferencesManager prefs = getPrefs(profile);
         if (!ChromeFeatureList.sAndroidBottomBar.isEnabled()
                 || !ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.getValue()
-                || hasUserSetBottomBarEnabled()) {
+                || hasUserSetBottomBarEnabled(prefs)) {
             return;
         }
         // Read isBottomBarUserEnabled() rather than getDefaultPinState() so we keep the state
         // actually shown (for example when use_pinned_default_user_enabled is false).
-        boolean shown = isBottomBarUserEnabled();
-        setDefaultPinState(toKeptPinState(shown));
+        boolean shown = isBottomBarUserEnabled(prefs);
+        setDefaultPinState(prefs, toKeptPinState(shown));
         recordTransition(
                 shown
                         ? DefaultPinTransition.KEPT_ON_ON_EDUCATION
@@ -252,12 +284,12 @@ public class BottomBarConfigUtils {
     }
 
     /**
-     * Returns whether {@code BOTTOM_BAR_DEFAULT_PIN_STATE} is pending its one-time Feature
-     * Engagement Tracker backfill.
+     * Returns whether {@code BOTTOM_BAR_DEFAULT_PIN_STATE} for {@code profile} is pending its
+     * one-time Feature Engagement Tracker backfill.
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-    static boolean shouldBackfillEducationSeen() {
-        @DefaultPinState int state = getDefaultPinState();
+    static boolean shouldBackfillEducationSeen(Profile profile) {
+        @DefaultPinState int state = getDefaultPinState(getPrefs(profile));
         return state == DefaultPinState.PENDING_OFF || state == DefaultPinState.PENDING_ON;
     }
 
@@ -268,36 +300,52 @@ public class BottomBarConfigUtils {
      * process if releasing it would flip the bar mid-run.
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-    static void backfillEducationSeen(boolean seen) {
-        assert shouldBackfillEducationSeen();
+    static void backfillEducationSeen(Profile profile, boolean seen) {
+        SharedPreferencesManager prefs = getPrefs(profile);
+        assert shouldBackfillEducationSeen(profile);
         if (seen) {
-            boolean pendingOn = getDefaultPinState() == DefaultPinState.PENDING_ON;
-            setDefaultPinState(toKeptPinState(pendingOn));
+            boolean pendingOn = getDefaultPinState(prefs) == DefaultPinState.PENDING_ON;
+            setDefaultPinState(prefs, toKeptPinState(pendingOn));
             recordTransition(
                     pendingOn
                             ? DefaultPinTransition.KEPT_ON_ON_BACKFILL
                             : DefaultPinTransition.KEPT_OFF_ON_BACKFILL);
             return;
         }
-        boolean shown = isBottomBarUserEnabled();
-        setDefaultPinState(DefaultPinState.RELEASED);
-        boolean held = isBottomBarUserEnabled() != shown;
+        boolean shown = isBottomBarUserEnabled(prefs);
+        setDefaultPinState(prefs, DefaultPinState.RELEASED);
+        boolean held = isBottomBarUserEnabled(prefs) != shown;
         if (held) {
-            sReleasedPinForProcess = TriStateUtils.from(shown);
-            ResettersForTesting.register(() -> sReleasedPinForProcess = TriState.NOT_SET);
+            sReleasedPinsForProcess.put(prefs, shown);
+            ResettersForTesting.register(sReleasedPinsForProcess::clear);
         }
         recordTransition(
                 held ? DefaultPinTransition.RELEASED_AND_HELD : DefaultPinTransition.RELEASED);
     }
 
-    private static @DefaultPinState int getDefaultPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    static SharedPreferencesManager getPrefs(Profile profile) {
+        return ProfileSharedPreferences.get(profile.getOriginalProfile());
     }
 
-    private static void setDefaultPinState(@DefaultPinState int state) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
+    private static SharedPreferencesManager getPrefs(ProfileToken profileToken) {
+        if (!profileToken.getOtrProfileId().isEmpty()) {
+            profileToken = profileToken.toBuilder().clearOtrProfileId().build();
+        }
+        return ProfileSharedPreferences.getForProfileToken(profileToken);
+    }
+
+    private static SharedPreferencesManager getPrefs(Context context) {
+        return getPrefs(ProfileTokenProvider.fromContextOrDefault(context));
+    }
+
+    private static @DefaultPinState int getDefaultPinState(SharedPreferencesManager prefs) {
+        return prefs.readInt(
+                ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    }
+
+    private static void setDefaultPinState(
+            SharedPreferencesManager prefs, @DefaultPinState int state) {
+        prefs.writeInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
     }
 
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
@@ -308,8 +356,8 @@ public class BottomBarConfigUtils {
                 DefaultPinTransition.COUNT);
     }
 
-    private static boolean getPinnedDefault(boolean fallback) {
-        switch (getDefaultPinState()) {
+    private static boolean getPinnedDefault(SharedPreferencesManager prefs, boolean fallback) {
+        switch (getDefaultPinState(prefs)) {
             case DefaultPinState.PENDING_OFF:
             case DefaultPinState.KEPT_OFF:
                 return false;
@@ -334,9 +382,12 @@ public class BottomBarConfigUtils {
     /**
      * Returns whether the user has explicitly set the bottom bar enabled preference in Settings.
      */
-    public static boolean hasUserSetBottomBarEnabled() {
-        return ChromeSharedPreferences.getInstance()
-                .contains(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+    public static boolean hasUserSetBottomBarEnabled(Profile profile) {
+        return hasUserSetBottomBarEnabled(getPrefs(profile));
+    }
+
+    private static boolean hasUserSetBottomBarEnabled(SharedPreferencesManager prefs) {
+        return prefs.contains(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     /**
@@ -345,9 +396,8 @@ public class BottomBarConfigUtils {
      * ToolbarManager#enableBottomControls()}), toggling this setting requires recreating {@code
      * ChromeTabbedActivity} (e.g. via {@code Activity#recreate()}) to take effect.
      */
-    public static void setBottomBarUserEnabled(boolean enabled) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.BOTTOM_BAR_ENABLED, enabled);
+    public static void setBottomBarUserEnabled(Profile profile, boolean enabled) {
+        getPrefs(profile).writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, enabled);
     }
 
     /**
@@ -456,11 +506,21 @@ public class BottomBarConfigUtils {
      * from the new default, so education does not describe a bar state that only takes effect on
      * the next start.
      */
-    public static boolean isEducationEnabled() {
-        // TODO(crbug.com/582747594): Remove sReleasedPinForProcess once AndroidBottomBar is
+    public static boolean isEducationEnabled(Profile profile) {
+        // TODO(crbug.com/582747594): Remove sReleasedPinsForProcess once AndroidBottomBar is
         // enabled by default.
+        return isEducationFeatureEnabled()
+                && !sReleasedPinsForProcess.containsKey(getPrefs(profile));
+    }
+
+    /** Same as {@link #isEducationEnabled(Profile)}, using an Activity {@link Context}. */
+    public static boolean isEducationEnabled(Context context) {
+        return isEducationFeatureEnabled()
+                && !sReleasedPinsForProcess.containsKey(getPrefs(context));
+    }
+
+    private static boolean isEducationFeatureEnabled() {
         return ChromeFeatureList.sAndroidBottomBar.isEnabled()
-                && sReleasedPinForProcess == TriState.NOT_SET
                 && ChromeFeatureList.sAndroidBottomBarEducationEnabled.getValue();
     }
 
@@ -478,17 +538,20 @@ public class BottomBarConfigUtils {
      * explicitly turned it on or off.
      */
     public static boolean isEligibleForEducationDialog(Context context) {
-        return isEducationEnabled()
-                && isBottomBarEligible(context)
-                && !isBottomBarUserEnabled()
-                && !hasUserSetBottomBarEnabled();
+        if (!isEducationFeatureEnabled() || !isBottomBarEligible(context)) {
+            return false;
+        }
+        SharedPreferencesManager prefs = getPrefs(context);
+        return !sReleasedPinsForProcess.containsKey(prefs)
+                && !isBottomBarUserEnabled(prefs)
+                && !hasUserSetBottomBarEnabled(prefs);
     }
 
     /**
      * Returns whether the bottom bar user education flow should show the address bar position IPH.
      */
-    public static boolean isEducationAddressBarIphEnabled() {
-        return isEducationEnabled()
+    public static boolean isEducationAddressBarIphEnabled(Context context) {
+        return isEducationEnabled(context)
                 && ChromeFeatureList.sAndroidBottomBarEducationAddressBarIphEnabled.getValue();
     }
 

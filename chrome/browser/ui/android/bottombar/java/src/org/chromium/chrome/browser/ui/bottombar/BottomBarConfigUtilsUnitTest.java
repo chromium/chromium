@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -32,10 +33,13 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinTransition;
@@ -69,6 +73,7 @@ public class BottomBarConfigUtilsUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
@@ -77,9 +82,9 @@ public class BottomBarConfigUtilsUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        BottomBarConfigUtils.getPrefs(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     @Test
@@ -111,21 +116,21 @@ public class BottomBarConfigUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsBottomBarEnabled_UserDisabled() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         assertFalse(BottomBarConfigUtils.isBottomBarEnabled(mContext));
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsBottomBarEnabled_UserEnabledFlagDisabled() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         assertFalse(BottomBarConfigUtils.isBottomBarEnabled(mContext));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsBottomBarEligible_Phone_IgnoresUserPref() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         assertTrue(BottomBarConfigUtils.isBottomBarEligible(mContext));
     }
 
@@ -152,27 +157,27 @@ public class BottomBarConfigUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":default_user_enabled/true")
     public void testIsBottomBarUserEnabled_PrefUnset_DefaultParamTrue() {
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":default_user_enabled/false")
     public void testIsBottomBarUserEnabled_PrefUnset_DefaultParamFalse() {
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":default_user_enabled/false")
     public void testIsBottomBarUserEnabled_UserChoiceWinsOverDefaultParamFalse() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":default_user_enabled/true")
     public void testIsBottomBarUserEnabled_UserChoiceWinsOverDefaultParamTrue() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
     }
 
     @Test
@@ -185,8 +190,8 @@ public class BottomBarConfigUtilsUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testSavingDefault_SkippedWhenFlagOffPinningOffOrUserChose() {
         Runnable[] writers = {
-            BottomBarConfigUtils::maybePinDefaultUserEnabled,
-            BottomBarConfigUtils::recordEducationShown
+            () -> BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile),
+            () -> BottomBarConfigUtils.recordEducationShown(mProfile)
         };
         for (Runnable writer : writers) {
             FeatureOverrides.disable(ChromeFeatureList.ANDROID_BOTTOM_BAR);
@@ -200,11 +205,11 @@ public class BottomBarConfigUtilsUnitTest {
             assertFalse(hasPinState());
             ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.setForTesting(true);
 
-            BottomBarConfigUtils.setBottomBarUserEnabled(false);
+            BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
             writer.run();
             assertFalse(hasPinState());
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+            BottomBarConfigUtils.getPrefs(mProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         }
     }
 
@@ -212,10 +217,10 @@ public class BottomBarConfigUtilsUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testMaybePinDefaultUserEnabled_SavesDefaultOnce() {
         for (boolean armDefault : new boolean[] {false, true}) {
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+            BottomBarConfigUtils.getPrefs(mProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
             ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.setForTesting(armDefault);
-            BottomBarConfigUtils.maybePinDefaultUserEnabled();
+            BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
             assertEquals(pendingState(armDefault), readPinState());
 
             // Later starts with the other default leave a pending, kept or released state alone.
@@ -225,7 +230,7 @@ public class BottomBarConfigUtilsUnitTest {
             };
             for (@DefaultPinState int state : savedStates) {
                 writePinState(state);
-                BottomBarConfigUtils.maybePinDefaultUserEnabled();
+                BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
                 assertEquals(state, readPinState());
             }
         }
@@ -239,19 +244,19 @@ public class BottomBarConfigUtilsUnitTest {
             int[] savedStates = {pendingState(armDefault), keptState(armDefault)};
             for (@DefaultPinState int state : savedStates) {
                 writePinState(state);
-                assertEquals(armDefault, BottomBarConfigUtils.isBottomBarUserEnabled());
+                assertEquals(armDefault, BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
                 // Saving a default does not count as an explicit user setting, so the opt-in
                 // dialog still shows while the bar is off.
                 assertEquals(
                         !armDefault, BottomBarConfigUtils.isEligibleForEducationDialog(mContext));
 
                 ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.setForTesting(false);
-                assertEquals(!armDefault, BottomBarConfigUtils.isBottomBarUserEnabled());
+                assertEquals(!armDefault, BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
                 ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.setForTesting(true);
             }
 
             writePinState(DefaultPinState.RELEASED);
-            assertEquals(!armDefault, BottomBarConfigUtils.isBottomBarUserEnabled());
+            assertEquals(!armDefault, BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         }
     }
 
@@ -259,7 +264,7 @@ public class BottomBarConfigUtilsUnitTest {
     public void testBackfillEducationSeen_Seen_KeepsSavedDefault() {
         for (boolean armDefault : new boolean[] {false, true}) {
             writePinState(pendingState(armDefault));
-            BottomBarConfigUtils.backfillEducationSeen(/* seen= */ true);
+            BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ true);
             assertEquals(keptState(armDefault), readPinState());
         }
     }
@@ -281,11 +286,11 @@ public class BottomBarConfigUtilsUnitTest {
             ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.setForTesting(true);
 
             // An explicit choice wins over the saved default.
-            BottomBarConfigUtils.setBottomBarUserEnabled(!armDefault);
+            BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, !armDefault);
             writePinState(pendingState(armDefault));
             backfillNeverSeenAndAssertThisRunUnchanged();
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+            BottomBarConfigUtils.getPrefs(mProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         }
     }
 
@@ -295,11 +300,11 @@ public class BottomBarConfigUtilsUnitTest {
                     + ":default_user_enabled/true/education_enabled/true")
     public void testBackfillEducationSeen_NeverSeen_KeepsShownBarUntilNextStart() {
         writePinState(DefaultPinState.PENDING_OFF);
-        BottomBarConfigUtils.backfillEducationSeen(/* seen= */ false);
+        BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ false);
         assertEquals(DefaultPinState.RELEASED, readPinState());
         // The bar stays off for this run, and the education waits for the next start.
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
-        assertFalse(BottomBarConfigUtils.isEducationEnabled());
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+        assertFalse(BottomBarConfigUtils.isEducationEnabled(mProfile));
     }
 
     @Test
@@ -311,7 +316,7 @@ public class BottomBarConfigUtilsUnitTest {
             int[] savedStates = {pendingState(armDefault), keptState(armDefault)};
             for (@DefaultPinState int state : savedStates) {
                 writePinState(state);
-                BottomBarConfigUtils.recordEducationShown();
+                BottomBarConfigUtils.recordEducationShown(mProfile);
                 assertEquals(keptState(armDefault), readPinState());
             }
 
@@ -321,12 +326,12 @@ public class BottomBarConfigUtilsUnitTest {
             int[] unsavedStates = {DefaultPinState.NONE, DefaultPinState.RELEASED};
             for (@DefaultPinState int state : unsavedStates) {
                 writePinState(state);
-                BottomBarConfigUtils.recordEducationShown();
+                BottomBarConfigUtils.recordEducationShown(mProfile);
                 assertEquals(keptState(armDefault), readPinState());
             }
             ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.setForTesting(false);
             writePinState(pendingState(!armDefault));
-            BottomBarConfigUtils.recordEducationShown();
+            BottomBarConfigUtils.recordEducationShown(mProfile);
             assertEquals(keptState(armDefault), readPinState());
             ChromeFeatureList.sAndroidBottomBarUsePinnedDefaultUserEnabled.setForTesting(true);
         }
@@ -350,14 +355,14 @@ public class BottomBarConfigUtilsUnitTest {
                         ChromeFeatureList.ANDROID_BOTTOM_BAR + ":education_enabled");
 
         // Simulate a cold start where isBottomBarUserEnabled() has not run before native init
-        // (for example Custom Tabs or an unfolded foldable). maybePinDefaultUserEnabled() locks
-        // this process's cached bottom bar params before cacheNativeFlags() writes the new seed.
+        // (for example Custom Tabs or an unfolded foldable). cacheStartupFlags() locks this
+        // process's cached bottom bar params before cacheNativeFlags() writes the new seed.
         writePinState(DefaultPinState.PENDING_OFF);
         cachedPrefs.writeBoolean(cachedDefaultKey, false);
         cachedPrefs.writeBoolean(cachedPinningKey, true);
         cachedPrefs.writeBoolean(cachedUsePinnedKey, true);
         cachedPrefs.writeBoolean(cachedEducationKey, true);
-        BottomBarConfigUtils.maybePinDefaultUserEnabled();
+        BottomBarConfigUtils.cacheStartupFlags();
         cachedPrefs.writeBoolean(cachedDefaultKey, true);
         cachedPrefs.writeBoolean(cachedPinningKey, false);
         cachedPrefs.writeBoolean(cachedUsePinnedKey, false);
@@ -365,11 +370,11 @@ public class BottomBarConfigUtilsUnitTest {
 
         // When a tabbed activity opens later in the same process, it still uses the pre-launch
         // seed and keeps the default that onboarding showed.
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
-        BottomBarConfigUtils.backfillEducationSeen(/* seen= */ false);
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+        BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ false);
         assertEquals(DefaultPinState.RELEASED, readPinState());
-        assertTrue(BottomBarConfigUtils.isEducationEnabled());
-        BottomBarConfigUtils.recordEducationShown();
+        assertTrue(BottomBarConfigUtils.isEducationEnabled(mProfile));
+        BottomBarConfigUtils.recordEducationShown(mProfile);
         assertEquals(DefaultPinState.KEPT_OFF, readPinState());
     }
 
@@ -377,8 +382,8 @@ public class BottomBarConfigUtilsUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testMaybePinDefaultUserEnabled_RecordsStartupStateAndPin() {
         for (boolean armDefault : new boolean[] {false, true}) {
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+            BottomBarConfigUtils.getPrefs(mProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
             ChromeFeatureList.sAndroidBottomBarDefaultUserEnabled.setForTesting(armDefault);
 
             // The first start with pinning records the state it started with, then saves the arm
@@ -392,7 +397,7 @@ public class BottomBarConfigUtilsUnitTest {
                                             ? DefaultPinTransition.PINNED_ON
                                             : DefaultPinTransition.PINNED_OFF)
                             .build();
-            BottomBarConfigUtils.maybePinDefaultUserEnabled();
+            BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
             watcher.assertExpected();
 
             // Later starts only record the state.
@@ -401,7 +406,7 @@ public class BottomBarConfigUtilsUnitTest {
                             .expectIntRecord(ON_STARTUP, pendingState(armDefault))
                             .expectNoRecords(TRANSITION)
                             .build();
-            BottomBarConfigUtils.maybePinDefaultUserEnabled();
+            BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
             watcher.assertExpected();
         }
     }
@@ -416,7 +421,7 @@ public class BottomBarConfigUtilsUnitTest {
                         .expectNoRecords(ON_STARTUP)
                         .expectNoRecords(TRANSITION)
                         .build();
-        BottomBarConfigUtils.maybePinDefaultUserEnabled();
+        BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
         watcher.assertExpected();
         FeatureOverrides.enable(ChromeFeatureList.ANDROID_BOTTOM_BAR);
 
@@ -427,19 +432,19 @@ public class BottomBarConfigUtilsUnitTest {
                         .expectIntRecord(ON_STARTUP, DefaultPinState.NONE)
                         .expectNoRecords(TRANSITION)
                         .build();
-        BottomBarConfigUtils.maybePinDefaultUserEnabled();
+        BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
         watcher.assertExpected();
         ChromeFeatureList.sAndroidBottomBarPinDefaultUserEnabled.setForTesting(true);
 
         // A user who chose in Settings is not counted, whatever pin state they carry.
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
         writePinState(DefaultPinState.KEPT_OFF);
         watcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(ON_STARTUP)
                         .expectNoRecords(TRANSITION)
                         .build();
-        BottomBarConfigUtils.maybePinDefaultUserEnabled();
+        BottomBarConfigUtils.maybePinDefaultUserEnabled(mProfile);
         watcher.assertExpected();
     }
 
@@ -455,7 +460,7 @@ public class BottomBarConfigUtilsUnitTest {
                             armDefault
                                     ? DefaultPinTransition.KEPT_ON_ON_EDUCATION
                                     : DefaultPinTransition.KEPT_OFF_ON_EDUCATION);
-            BottomBarConfigUtils.recordEducationShown();
+            BottomBarConfigUtils.recordEducationShown(mProfile);
             watcher.assertExpected();
         }
     }
@@ -474,7 +479,7 @@ public class BottomBarConfigUtilsUnitTest {
                             armDefault
                                     ? DefaultPinTransition.KEPT_ON_ON_BACKFILL
                                     : DefaultPinTransition.KEPT_OFF_ON_BACKFILL);
-            BottomBarConfigUtils.backfillEducationSeen(/* seen= */ true);
+            BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ true);
             watcher.assertExpected();
 
             // Never seen with the same default releases it without a hold.
@@ -482,7 +487,7 @@ public class BottomBarConfigUtilsUnitTest {
             watcher =
                     HistogramWatcher.newSingleRecordWatcher(
                             TRANSITION, DefaultPinTransition.RELEASED);
-            BottomBarConfigUtils.backfillEducationSeen(/* seen= */ false);
+            BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ false);
             watcher.assertExpected();
         }
 
@@ -493,25 +498,107 @@ public class BottomBarConfigUtilsUnitTest {
         HistogramWatcher watcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         TRANSITION, DefaultPinTransition.RELEASED_AND_HELD);
-        BottomBarConfigUtils.backfillEducationSeen(/* seen= */ false);
+        BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ false);
         watcher.assertExpected();
     }
 
     @Test
     public void testHasUserSetBottomBarEnabled() {
-        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled());
-        BottomBarConfigUtils.setBottomBarUserEnabled(/* enabled= */ true);
-        assertTrue(BottomBarConfigUtils.hasUserSetBottomBarEnabled());
-        BottomBarConfigUtils.setBottomBarUserEnabled(/* enabled= */ false);
-        assertTrue(BottomBarConfigUtils.hasUserSetBottomBarEnabled());
+        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, /* enabled= */ true);
+        assertTrue(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, /* enabled= */ false);
+        assertTrue(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR, ChromeFeatureList.ANDROID_MULTIPROFILE})
+    public void testUserEnabledAndPinState_ArePerProfile() {
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        SharedPreferencesManager defaultPrefs = ProfileSharedPreferences.get(mProfile);
+        SharedPreferencesManager secondPrefs = ProfileSharedPreferences.get(secondProfile);
+        try {
+            BottomBarConfigUtils.setBottomBarUserEnabled(secondProfile, /* enabled= */ false);
+            secondPrefs.writeInt(
+                    ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
+                    DefaultPinState.PENDING_OFF);
+
+            assertTrue(BottomBarConfigUtils.hasUserSetBottomBarEnabled(secondProfile));
+            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(secondProfile));
+            assertTrue(BottomBarConfigUtils.shouldBackfillEducationSeen(secondProfile));
+            assertFalse(defaultPrefs.contains(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED));
+            assertFalse(defaultPrefs.contains(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
+            assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+            assertFalse(BottomBarConfigUtils.shouldBackfillEducationSeen(mProfile));
+
+            // Pre-native / Context-only callers resolve the Activity's ProfileToken.
+            TokenActivity defaultActivity = new TokenActivity(mContext, "Default");
+            TokenActivity secondActivity = new TokenActivity(mContext, "Profile 1");
+            assertTrue(BottomBarConfigUtils.isBottomBarEnabled(defaultActivity));
+            assertFalse(BottomBarConfigUtils.isBottomBarEnabled(secondActivity));
+            assertTrue(BottomBarConfigUtils.isBottomBarEnabled(mContext, mProfile));
+            assertFalse(BottomBarConfigUtils.isBottomBarEnabled(mContext, secondProfile));
+            assertTrue(
+                    BottomBarConfigUtils.isBottomBarEnabled(
+                            mContext, defaultActivity.getProfileToken()));
+            assertFalse(
+                    BottomBarConfigUtils.isBottomBarEnabled(
+                            mContext, secondActivity.getProfileToken()));
+
+            // Off-the-record Profile and ProfileToken unwrap to their regular profile's prefs.
+            ProfileToken secondOtrToken =
+                    ProfileToken.newBuilder()
+                            .setRelativePath("Profile 1")
+                            .setOtrProfileId("PrimaryOTR")
+                            .build();
+            assertFalse(BottomBarConfigUtils.isBottomBarEnabled(mContext, secondOtrToken));
+            assertTrue(BottomBarConfigUtils.isBottomBarEnabled(mContext, mIncognitoProfile));
+            BottomBarConfigUtils.setBottomBarUserEnabled(mIncognitoProfile, /* enabled= */ false);
+            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mIncognitoProfile));
+        } finally {
+            secondPrefs.removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+            secondPrefs.removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        }
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_BOTTOM_BAR
+                + ":default_user_enabled/true/education_enabled/true",
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    public void testReleasedPinForProcess_IsPerProfile() {
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        SharedPreferencesManager secondPrefs = ProfileSharedPreferences.get(secondProfile);
+        try {
+            secondPrefs.writeInt(
+                    ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE,
+                    DefaultPinState.PENDING_OFF);
+            BottomBarConfigUtils.backfillEducationSeen(secondProfile, /* seen= */ false);
+
+            // Second profile holds the released pin and suppresses education for this run.
+            TokenActivity defaultActivity = new TokenActivity(mContext, "Default");
+            TokenActivity secondActivity = new TokenActivity(mContext, "Profile 1");
+            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(secondProfile));
+            assertFalse(BottomBarConfigUtils.isEducationEnabled(secondProfile));
+            assertFalse(BottomBarConfigUtils.isEducationEnabled(secondActivity));
+            assertFalse(BottomBarConfigUtils.isEligibleForEducationDialog(secondActivity));
+            // Default profile is unaffected.
+            assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+            assertTrue(BottomBarConfigUtils.isEducationEnabled(mProfile));
+            assertTrue(BottomBarConfigUtils.isEducationEnabled(defaultActivity));
+        } finally {
+            secondPrefs.removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        }
     }
 
     @Test
     public void testSetBottomBarUserEnabled_RoundTrip() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
-        BottomBarConfigUtils.setBottomBarUserEnabled(true);
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, true);
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
     }
 
     @Test
@@ -551,7 +638,7 @@ public class BottomBarConfigUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_settings_toggle/true")
     public void testShouldShowSettingsToggle_IgnoresUserPref() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         assertTrue(BottomBarConfigUtils.shouldShowSettingsToggle(mContext));
     }
 
@@ -579,7 +666,7 @@ public class BottomBarConfigUtilsUnitTest {
     public void testShouldObserveBottomBarEnabledChanges_Tablet_EducationEnabled() {
         // The observer only compares the user's choice, which defaults to true, so observing where
         // the bar is not eligible would recreate the activity in a loop.
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         assertFalse(BottomBarConfigUtils.shouldObserveBottomBarEnabledChanges(mContext));
     }
 
@@ -937,8 +1024,8 @@ public class BottomBarConfigUtilsUnitTest {
             ChromeFeatureList.ANDROID_BOTTOM_BAR
                     + ":default_user_enabled/false/education_enabled/true")
     public void testIsEligibleForEducationDialog_TrueWhenConditionsMet() {
-        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled());
-        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+        assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         assertTrue(BottomBarConfigUtils.isEligibleForEducationDialog(mContext));
     }
 
@@ -962,7 +1049,7 @@ public class BottomBarConfigUtilsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":education_enabled/true")
     public void testIsEligibleForEducationDialog_UserHasSetPref() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         assertFalse(BottomBarConfigUtils.isEligibleForEducationDialog(mContext));
     }
 
@@ -971,32 +1058,32 @@ public class BottomBarConfigUtilsUnitTest {
             ChromeFeatureList.ANDROID_BOTTOM_BAR
                     + ":default_user_enabled/true/education_enabled/true")
     public void testIsEligibleForEducationDialog_DefaultUserEnabledTrue() {
-        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled());
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         assertFalse(BottomBarConfigUtils.isEligibleForEducationDialog(mContext));
     }
 
-    private static void backfillNeverSeenAndAssertThisRunUnchanged() {
-        boolean shown = BottomBarConfigUtils.isBottomBarUserEnabled();
-        BottomBarConfigUtils.backfillEducationSeen(/* seen= */ false);
+    private void backfillNeverSeenAndAssertThisRunUnchanged() {
+        boolean shown = BottomBarConfigUtils.isBottomBarUserEnabled(mProfile);
+        BottomBarConfigUtils.backfillEducationSeen(mProfile, /* seen= */ false);
         assertEquals(DefaultPinState.RELEASED, readPinState());
-        assertEquals(shown, BottomBarConfigUtils.isBottomBarUserEnabled());
-        assertTrue(BottomBarConfigUtils.isEducationEnabled());
+        assertEquals(shown, BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
+        assertTrue(BottomBarConfigUtils.isEducationEnabled(mProfile));
     }
 
-    private static boolean hasPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .contains(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+    private boolean hasPinState() {
+        return BottomBarConfigUtils.getPrefs(mProfile)
+                .contains(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }
 
-    private static @DefaultPinState int readPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    private @DefaultPinState int readPinState() {
+        return BottomBarConfigUtils.getPrefs(mProfile)
+                .readInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
     }
 
-    private static void writePinState(@DefaultPinState int state) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
+    private void writePinState(@DefaultPinState int state) {
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
     }
 
     private static @DefaultPinState int pendingState(boolean enabled) {
@@ -1005,5 +1092,19 @@ public class BottomBarConfigUtilsUnitTest {
 
     private static @DefaultPinState int keptState(boolean enabled) {
         return enabled ? DefaultPinState.KEPT_ON : DefaultPinState.KEPT_OFF;
+    }
+
+    private static class TokenActivity extends Activity implements ProfileTokenProvider {
+        private final ProfileToken mToken;
+
+        TokenActivity(Context base, String profileDir) {
+            attachBaseContext(base);
+            mToken = ProfileToken.newBuilder().setRelativePath(profileDir).build();
+        }
+
+        @Override
+        public ProfileToken getProfileToken() {
+            return mToken;
+        }
     }
 }

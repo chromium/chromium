@@ -25,7 +25,6 @@ import static org.chromium.chrome.browser.appearance.settings.AppearanceSettings
 import static org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment.PREF_TAB_POSITION;
 import static org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment.PREF_TOOLBAR_SHORTCUT;
 import static org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment.PREF_UI_THEME;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.BOTTOM_BAR_ENABLED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.HOMEPAGE_ENABLED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TOOLBAR_TOP_ANCHORED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
@@ -74,8 +73,10 @@ import org.chromium.chrome.browser.night_mode.ThemeType;
 import org.chromium.chrome.browser.night_mode.settings.ThemeSettingsFragment;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.toolbar.ToolbarPositionController.ToolbarPositionAndSource;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarStatePredictor;
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
@@ -136,6 +137,7 @@ public class AppearanceSettingsFragmentTest {
         TrackerFactory.setTrackerForTests(mTracker);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
 
         // Set up natives.
@@ -197,7 +199,7 @@ public class AppearanceSettingsFragmentTest {
     public void tearDownPerTest() {
         mUserActionTester.tearDown();
         ChromeSharedPreferences.getInstance().removeKey(VERTICAL_TABS_ENABLED);
-        ChromeSharedPreferences.getInstance().removeKey(BOTTOM_BAR_ENABLED);
+        ProfileSharedPreferences.get(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.TOP_SETTINGS);
         ChromeSharedPreferences.getInstance().removeKey(TOOLBAR_TOP_ANCHORED);
         ChromeSharedPreferences.getInstance().removeKey(HOMEPAGE_ENABLED);
@@ -573,7 +575,7 @@ public class AppearanceSettingsFragmentTest {
     @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testBottomBarPreferenceReflectsPref() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         launchSettings();
         Assert.assertFalse(assertSwitchExists(PREF_BOTTOM_BAR_SWITCH).isChecked());
         Assert.assertEquals(0, mUserActionTester.getActionCount("Settings.BottomBar.Enabled"));
@@ -591,7 +593,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(bottomBarSwitch::performClick);
 
         Assert.assertFalse(bottomBarSwitch.isChecked());
-        Assert.assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+        Assert.assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         Assert.assertEquals(0, mUserActionTester.getActionCount("Settings.BottomBar.Enabled"));
         Assert.assertEquals(1, mUserActionTester.getActionCount("Settings.BottomBar.Disabled"));
     }
@@ -601,14 +603,14 @@ public class AppearanceSettingsFragmentTest {
     @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testBottomBarPreferenceTurnsOn() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         launchSettings();
         final var bottomBarSwitch = assertSwitchExists(PREF_BOTTOM_BAR_SWITCH);
 
         ThreadUtils.runOnUiThreadBlocking(bottomBarSwitch::performClick);
 
         Assert.assertTrue(bottomBarSwitch.isChecked());
-        Assert.assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        Assert.assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         Assert.assertEquals(1, mUserActionTester.getActionCount("Settings.BottomBar.Enabled"));
         Assert.assertEquals(0, mUserActionTester.getActionCount("Settings.BottomBar.Disabled"));
     }
@@ -682,7 +684,7 @@ public class AppearanceSettingsFragmentTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGlicBottomBarButtonPreferenceShowsWhenBottomBarTurnsOn() {
         when(mGlicEnablingJni.isEnabledForProfile(mProfile)).thenReturn(true);
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         launchSettings();
 
         ThreadUtils.runOnUiThreadBlocking(assertSwitchExists(PREF_BOTTOM_BAR_SWITCH)::performClick);
@@ -736,7 +738,7 @@ public class AppearanceSettingsFragmentTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testSearchIndex_GlicBottomBarButtonOffered_BottomBarOff() {
         offerGlicBottomBarButton();
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfile, false);
         AppearanceSettingsFragment.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
                 ContextUtils.getApplicationContext(), mIndexData, mProfile);
         verify(mIndexData)

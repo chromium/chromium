@@ -121,6 +121,7 @@ public class GlicSettingsUnitTest {
         GlicEnabling.setVoiceEnabledForTesting(true);
 
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        when(mProfileMock.getBaseName()).thenReturn("Default");
         when(mUserPrefsJniMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
         // Back the bottom bar GLIC button pref with a field so writes are seen by later reads,
         // starting from its registered default.
@@ -862,7 +863,7 @@ public class GlicSettingsUnitTest {
     @EnableFeatures(BOTTOM_BAR_WITH_GLIC_TOGGLE)
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testGeminiShortcut_BottomBarOff_ToolbarShortcutGlic() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfileMock, false);
         setToolbarShortcut(AdaptiveToolbarButtonVariant.GLIC);
         GlicSettings fragment = launchFragmentWithGlicEnabled();
         assertGeminiShortcut(fragment, R.string.settings_show_gemini_shortcut_in_address_bar);
@@ -873,7 +874,7 @@ public class GlicSettingsUnitTest {
     @EnableFeatures(BOTTOM_BAR_WITH_GLIC_TOGGLE)
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testGeminiShortcut_BottomBarOff_ToolbarShortcutGlicButSwitchOff() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfileMock, false);
         setToolbarShortcut(AdaptiveToolbarButtonVariant.GLIC);
         AdaptiveToolbarPrefs.saveToolbarSettingsToggleState(mProfileMock, false);
         GlicSettings fragment = launchFragmentWithGlicEnabled();
@@ -885,7 +886,7 @@ public class GlicSettingsUnitTest {
     @EnableFeatures(BOTTOM_BAR_WITH_GLIC_TOGGLE)
     @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
     public void testGeminiShortcut_BottomBarOff_ToolbarShortcutNotGlic() {
-        BottomBarConfigUtils.setBottomBarUserEnabled(false);
+        BottomBarConfigUtils.setBottomBarUserEnabled(mProfileMock, false);
         setToolbarShortcut(AdaptiveToolbarButtonVariant.AUTO);
         GlicSettings fragment = launchFragmentWithGlicEnabled();
         assertGeminiShortcut(fragment, R.string.text_off);

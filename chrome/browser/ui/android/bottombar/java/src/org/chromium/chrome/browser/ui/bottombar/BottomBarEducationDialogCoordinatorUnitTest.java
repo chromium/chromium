@@ -44,8 +44,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -84,6 +83,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         TrackerFactory.setTrackerForTests(mTracker);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mTracker.isInitialized()).thenReturn(true);
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION))
                 .thenReturn(true);
@@ -94,9 +94,9 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.BOTTOM_BAR_ENABLED);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
+        BottomBarConfigUtils.getPrefs(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
     }
 
     @Test
@@ -120,8 +120,8 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
 
     @Test
     public void testNotShownWhenUserEnabled() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.BOTTOM_BAR_ENABLED, /* value= */ true);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, /* value= */ true);
         assertFalse(mCoordinator.maybeShow(mProfile));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
     }
@@ -129,8 +129,8 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
     @Test
     public void testNotShownWhenHasUserSetBottomBarEnabled() {
         // Preference contains the key, even if false
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.BOTTOM_BAR_ENABLED, /* value= */ false);
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, /* value= */ false);
         assertFalse(mCoordinator.maybeShow(mProfile));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
     }
@@ -141,8 +141,8 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
                 .thenReturn(false);
         assertFalse(mCoordinator.maybeShow(mProfile));
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
+                BottomBarConfigUtils.getPrefs(mProfile)
+                        .contains(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
     }
 
@@ -232,7 +232,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
 
         doAnswer(
                         invocation -> {
-                            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled());
+                            assertFalse(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
                             return null;
                         })
                 .when(mModalDialogManager)
@@ -250,7 +250,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         inOrder.verify(mModalDialogManager)
                 .dismissDialog(model, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
 
-        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled());
+        assertTrue(BottomBarConfigUtils.isBottomBarUserEnabled(mProfile));
         histogramWatcher.assertExpected();
     }
 
@@ -280,8 +280,8 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
                 .notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_OPT_IN_ACCEPTED);
         verify(mTracker, times(1)).dismissed(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .contains(ChromePreferenceKeys.BOTTOM_BAR_ENABLED));
+                BottomBarConfigUtils.getPrefs(mProfile)
+                        .contains(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED));
         verify(mModalDialogManager)
                 .dismissDialog(model, DialogDismissalCause.NEGATIVE_BUTTON_CLICKED);
         histogramWatcher.assertExpected();
@@ -471,13 +471,13 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(profileB));
     }
 
-    private static @DefaultPinState int readPinState() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
+    private @DefaultPinState int readPinState() {
+        return BottomBarConfigUtils.getPrefs(mProfile)
+                .readInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, DefaultPinState.NONE);
     }
 
-    private static void writePinState(@DefaultPinState int state) {
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
+    private void writePinState(@DefaultPinState int state) {
+        BottomBarConfigUtils.getPrefs(mProfile)
+                .writeInt(ProfilePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE, state);
     }
 }

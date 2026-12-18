@@ -117,6 +117,7 @@ public class BottomBarCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        when(mProfile.getBaseName()).thenReturn("Default");
         TrackerFactory.setTrackerForTests(mTracker);
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);

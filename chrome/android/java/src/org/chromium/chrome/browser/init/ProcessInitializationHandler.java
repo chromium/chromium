@@ -436,7 +436,7 @@ public class ProcessInitializationHandler {
     protected void handlePostNativeInitialization() {
         // Must run before cacheNativeFlags() overwrites this start's cached bottom bar params.
         // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-        BottomBarConfigUtils.maybePinDefaultUserEnabled();
+        BottomBarConfigUtils.cacheStartupFlags();
         // Triggered early in post native startup to allow any flags that have not be accessed to
         // use the most up to date flag state from the server
         // (see ChromeCachedFlags#cacheNativeFlags for more details).
@@ -598,6 +598,7 @@ public class ProcessInitializationHandler {
                 AccessibilitySettingsBridge.ACCESSIBILITY_CARET_BROWSING_ENABLED_HISTOGRAM,
                 AccessibilitySettingsBridge.isCaretBrowsingEnabled(profile));
         // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
+        BottomBarConfigUtils.maybePinDefaultUserEnabled(profile);
         BottomBarEducationUtils.maybeBackfillEducationSeen(profile);
     }
 

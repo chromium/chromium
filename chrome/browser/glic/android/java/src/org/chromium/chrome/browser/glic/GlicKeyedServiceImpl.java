@@ -191,7 +191,8 @@ public class GlicKeyedServiceImpl implements GlicKeyedService {
 
     @CalledByNative
     public boolean isGlicShortcutActive(Profile profile) {
-        if (BottomBarConfigUtils.isBottomBarEnabled(ContextUtils.getApplicationContext())) {
+        if (BottomBarConfigUtils.isBottomBarEnabled(
+                ContextUtils.getApplicationContext(), profile)) {
             return false;
         }
         int setting = AdaptiveToolbarPrefs.getCustomizationSetting(profile);

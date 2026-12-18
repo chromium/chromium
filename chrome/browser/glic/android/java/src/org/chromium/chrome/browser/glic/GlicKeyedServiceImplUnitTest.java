@@ -105,6 +105,7 @@ public class GlicKeyedServiceImplUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testIsGlicShortcutActive_FalseWhenBottomBarEnabled() {
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        when(mProfileMock.getBaseName()).thenReturn("Default");
         setAdaptiveToolbarButton(AdaptiveToolbarButtonVariant.GLIC);
         assertFalse(mService.isGlicShortcutActive(mProfileMock));
         assertTrue(mService.isBottomBarEnabled());

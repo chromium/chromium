@@ -1791,6 +1791,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             if (BottomBarConfigUtils.shouldObserveBottomBarEnabledChanges(this)) {
                 new BottomBarEnabledChangeObserver(
                         this,
+                        originalProfile,
                         getLifecycleDispatcher(),
                         mBottomBarHostManager != null,
                         this::doRecreateActivity);

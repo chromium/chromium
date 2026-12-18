@@ -234,7 +234,7 @@ public class BottomBarEducationCoordinator
      * @param profile The current Profile.
      */
     public boolean wouldShow(Profile profile) {
-        if (!BottomBarConfigUtils.isEducationEnabled()) return false;
+        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return false;
         if (wouldShowTooltips(profile)) return true;
         Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
         if (!tracker.isInitialized()) return false;
@@ -242,16 +242,16 @@ public class BottomBarEducationCoordinator
         // this run.
         // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
         BottomBarEducationUtils.maybeBackfillEducationSeen(profile);
-        if (!BottomBarConfigUtils.isEducationEnabled()) return false;
+        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return false;
         return tracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
     }
 
     /** Attempts to show the education bubble if the conditions are met. */
     public void maybeShow() {
-        if (!BottomBarConfigUtils.isEducationEnabled()) return;
         if (mState != State.IDLE) return;
         Profile profile = mProfileSupplier.get();
         if (profile == null) return;
+        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return;
 
         if (!mBottomBarView.isLaidOut() || !mBottomBarView.isShown()) {
             waitForLayout(this::maybeShow);
@@ -283,7 +283,7 @@ public class BottomBarEducationCoordinator
 
         // Record session state and the kept default as soon as Feature Engagement triggers, since
         // Feature Engagement already counts the education as shown at this point.
-        BottomBarConfigUtils.recordEducationShown();
+        BottomBarConfigUtils.recordEducationShown(profile);
         activate(
                 profile,
                 State.SHOWING_BUBBLE,
@@ -357,8 +357,9 @@ public class BottomBarEducationCoordinator
     }
 
     private @Nullable View getEligibleGlicAnchor() {
-        if (!BottomBarConfigUtils.isEducationEnabled()) return null;
         if (mState != State.IDLE) return null;
+        Profile profile = mProfileSupplier.get();
+        if (profile == null || !BottomBarConfigUtils.isEducationEnabled(profile)) return null;
         Tab currentTab = mTabSupplier.get();
         if (currentTab == null || currentTab.isOffTheRecord()) return null;
         BottomBarButtonContainer glicContainer =
@@ -552,7 +553,9 @@ public class BottomBarEducationCoordinator
                     // Dismiss before writing the pref: pref listeners are notified synchronously,
                     // and ChromeTabbedActivity recreates itself without the bottom bar in response.
                     dismiss();
-                    BottomBarConfigUtils.setBottomBarUserEnabled(/* enabled= */ false);
+                    if (profile != null) {
+                        BottomBarConfigUtils.setBottomBarUserEnabled(profile, /* enabled= */ false);
+                    }
                 };
 
         Runnable onPositiveClicked =
