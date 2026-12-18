@@ -86,9 +86,7 @@ class Range {
     return (from() < rhs.from() || (from() == rhs.from() && to() < rhs.to()));
   }
 
-  bool operator==(const Range& rhs) const {
-    return from() == rhs.from() && to() == rhs.to();
-  }
+  bool operator==(const Range& rhs) const = default;
 
  private:
   uint8_t from_;

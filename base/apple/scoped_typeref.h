@@ -157,9 +157,7 @@ class ScopedTypeRef {
     return &object_;
   }
 
-  bool operator==(const ScopedTypeRef& that) const {
-    return object_ == that.object_;
-  }
+  bool operator==(const ScopedTypeRef& that) const = default;
 
   explicit operator bool() const { return object_ != Traits::InvalidValue(); }
 

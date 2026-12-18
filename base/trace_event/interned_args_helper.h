@@ -44,11 +44,7 @@ struct BASE_EXPORT TraceSourceLocation {
         file_name(location.file_name()),
         line_number(location.line_number()) {}
 
-  bool operator==(const TraceSourceLocation& other) const {
-    return file_name == other.file_name &&
-           function_name == other.function_name &&
-           line_number == other.line_number;
-  }
+  bool operator==(const TraceSourceLocation& other) const = default;
 };
 
 // Data structure for constructing an interned
@@ -61,9 +57,7 @@ struct BASE_EXPORT UnsymbolizedSourceLocation {
   UnsymbolizedSourceLocation(uint64_t mapping_id, uint64_t rel_pc)
       : mapping_id(mapping_id), rel_pc(rel_pc) {}
 
-  bool operator==(const UnsymbolizedSourceLocation& other) const {
-    return mapping_id == other.mapping_id && rel_pc == other.rel_pc;
-  }
+  bool operator==(const UnsymbolizedSourceLocation& other) const = default;
 };
 
 }  // namespace trace_event

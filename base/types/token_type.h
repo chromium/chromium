@@ -47,9 +47,7 @@ class TokenType : public StrongAlias<TypeMarker, UnguessableToken> {
                                     const TokenType& rhs) {
     return lhs.value() <=> rhs.value();
   }
-  friend constexpr bool operator==(const TokenType& lhs, const TokenType& rhs) {
-    return lhs.value() == rhs.value();
-  }
+  friend bool operator==(const TokenType& lhs, const TokenType& rhs) = default;
 
   template <typename H>
   friend H AbslHashValue(H h, const TokenType& token_type) {

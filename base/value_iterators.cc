@@ -55,9 +55,7 @@ dict_iterator dict_iterator::operator--(int) {
   return tmp;
 }
 
-bool operator==(const dict_iterator& lhs, const dict_iterator& rhs) {
-  return lhs.dict_iter_ == rhs.dict_iter_;
-}
+bool operator==(const dict_iterator& lhs, const dict_iterator& rhs) = default;
 
 // ----------------------------------------------------------------------------
 // const_dict_iterator.
@@ -108,8 +106,6 @@ const_dict_iterator const_dict_iterator::operator--(int) {
 }
 
 bool operator==(const const_dict_iterator& lhs,
-                const const_dict_iterator& rhs) {
-  return lhs.dict_iter_ == rhs.dict_iter_;
-}
+                const const_dict_iterator& rhs) = default;
 
 }  // namespace base::detail
