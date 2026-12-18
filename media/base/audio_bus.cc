@@ -266,7 +266,6 @@ void AudioBus::SetBitstreamFrames(size_t frames) {
 void AudioBus::ZeroFramesPartial(int start, int count) {
   CHECK(!is_bitstream_format_);
 
-  // TODO(crbug.com/373960632): Update the parameters to be `size_t`.
   size_t start_frame = base::checked_cast<size_t>(start);
   size_t frames = base::checked_cast<size_t>(count);
 
@@ -348,7 +347,7 @@ void AudioBus::BuildChannelData(int channels, base::span<float> data) {
   CHECK(IsAligned(data));
   CHECK(channel_data_.empty());
 
-  // Initialize |channel_data_| with pointers into |data|.
+  // Initialize `channel_data_` with spans into `data`.
   channel_data_.reserve(channels);
   const size_t frames_per_channel = AlignFramesUp(frames_);
 
@@ -414,9 +413,11 @@ void AudioBus::Scale(float volume) {
 
 void AudioBus::SwapChannels(int a, int b) {
   CHECK(!is_bitstream_format_);
-  DCHECK(a < channels() && a >= 0);
-  DCHECK(b < channels() && b >= 0);
-  DCHECK_NE(a, b);
+  CHECK_GE(a, 0);
+  CHECK_LT(a, channels());
+  CHECK_GE(b, 0);
+  CHECK_LT(b, channels());
+  CHECK_NE(a, b);
   std::swap(channel_data_[a], channel_data_[b]);
 }
 

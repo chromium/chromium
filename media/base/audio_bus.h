@@ -193,9 +193,10 @@ class MEDIA_EXPORT AudioBus {
                            int dest_start_frame,
                            AudioBus* dest) const;
 
-  // Returns a raw pointer to the requested channel.  Pointer is guaranteed to
-  // have a 16-byte alignment.  Warning: Do not rely on having sane (i.e. not
-  // inf, nan, or between [-1.0, 1.0]) values in the channel data.
+  // Returns a `Channel` / `ConstChannel` span for the requested channel. The
+  // underlying data is guaranteed to be aligned to `kChannelAlignment` bytes.
+  // Warning: Do not rely on having sane (i.e. not inf, nan, or between
+  // [-1.0, 1.0]) values in the channel data.
   Channel channel(int channel) {
     CHECK(!is_bitstream_format_);
     return channel_data_[channel];
@@ -228,8 +229,8 @@ class MEDIA_EXPORT AudioBus {
   // is provided, no adjustment is done.
   void Scale(float volume);
 
-  // Swaps channels identified by |a| and |b|.  The caller needs to make sure
-  // the channels are valid.
+  // Swaps channels identified by `a` and `b`. Both indices must be in
+  // [0, `channels()`) and distinct.
   void SwapChannels(int a, int b);
 
  private:
@@ -282,10 +283,10 @@ class MEDIA_EXPORT AudioBus {
   // The PCM frame count for a compressed bitstream.
   size_t bitstream_frames_ = 0;
 
-  // One float pointer per channel pointing to a contiguous block of memory for
-  // that channel. If the memory is owned by this instance, this will
-  // point to the memory in `data_`. Otherwise, it may point to memory provided
-  // by the client. Empty for bitstream formats.
+  // One `Channel` span per channel, viewing a contiguous block of memory for
+  // that channel. If the memory is owned by this instance, each span views
+  // memory in `data_`. Otherwise, it may view memory provided by the client.
+  // Empty for bitstream formats.
   //
   // RAW_PTR_EXCLUSION: `raw_ptr` atomic operations can cause latency issues on
   // real-time audio threads.

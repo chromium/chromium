@@ -784,6 +784,46 @@ TEST_F(AudioBusTest, Scale) {
   }
 }
 
+TEST_F(AudioBusTest, SwapChannels) {
+  static constexpr int kFirstChannel = 0;
+  static constexpr int kSecondChannel = kDefaultChannels - 1;
+
+  std::unique_ptr<AudioBus> bus =
+      AudioBus::Create(kDefaultChannels, kFrameCount);
+
+  // Fill each channel with a distinct value.
+  for (int ch = 0; ch < bus->channels(); ++ch) {
+    std::ranges::fill(bus->channel(ch), static_cast<float>(ch + 1));
+  }
+
+  const float* orig_first_data = bus->channel(kFirstChannel).data();
+  const float* orig_second_data = bus->channel(kSecondChannel).data();
+
+  // Swap two channels and verify both data pointers and contents are swapped,
+  // while other channels remain untouched.
+  bus->SwapChannels(kFirstChannel, kSecondChannel);
+  EXPECT_EQ(bus->channel(kFirstChannel).data(), orig_second_data);
+  EXPECT_EQ(bus->channel(kSecondChannel).data(), orig_first_data);
+  for (int ch = 0; ch < bus->channels(); ++ch) {
+    int expected_ch = ch;
+    if (ch == kFirstChannel) {
+      expected_ch = kSecondChannel;
+    } else if (ch == kSecondChannel) {
+      expected_ch = kFirstChannel;
+    }
+    VerifySpanIsFilledWithValue(bus->channel(ch),
+                                static_cast<float>(expected_ch + 1));
+  }
+
+  // Swap back with reversed argument order and verify restoration.
+  bus->SwapChannels(kSecondChannel, kFirstChannel);
+  EXPECT_EQ(bus->channel(kFirstChannel).data(), orig_first_data);
+  EXPECT_EQ(bus->channel(kSecondChannel).data(), orig_second_data);
+  for (int ch = 0; ch < bus->channels(); ++ch) {
+    VerifySpanIsFilledWithValue(bus->channel(ch), static_cast<float>(ch + 1));
+  }
+}
+
 TEST_F(AudioBusTest, Bitstream) {
   static constexpr size_t kDataSize = kFrameCount / 2;
   std::unique_ptr<AudioBus> bus = AudioBus::CreateBitstream(1, kFrameCount);
@@ -870,6 +910,20 @@ TEST_F(AudioBusDeathTest, BitstreamFormat) {
   EXPECT_CHECK_DEATH(
       pcm_bus->CopyPartialFramesTo(0, kFrameCount, 0, bitstream_bus.get()));
   EXPECT_CHECK_DEATH(pcm_bus->CopyAndClipTo(bitstream_bus.get()));
+}
+
+TEST_F(AudioBusDeathTest, SwapChannels) {
+  std::unique_ptr<AudioBus> bus =
+      AudioBus::Create(kDefaultChannels, kFrameCount);
+  EXPECT_CHECK_DEATH(bus->SwapChannels(-1, 0));
+  EXPECT_CHECK_DEATH(bus->SwapChannels(kDefaultChannels, 0));
+  EXPECT_CHECK_DEATH(bus->SwapChannels(0, -1));
+  EXPECT_CHECK_DEATH(bus->SwapChannels(0, kDefaultChannels));
+  EXPECT_CHECK_DEATH(bus->SwapChannels(0, 0));
+
+  std::unique_ptr<AudioBus> bitstream_bus =
+      AudioBus::CreateBitstream(kDefaultChannels, kFrameCount);
+  EXPECT_CHECK_DEATH(bitstream_bus->SwapChannels(0, 1));
 }
 #endif  // GTEST_HAS_DEATH_TEST
 
