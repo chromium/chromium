@@ -10,11 +10,11 @@ import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymen
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillUiUtils;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ProgressScreenProperties;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -33,8 +33,6 @@ public class FacilitatedPaymentsProgressScreen implements FacilitatedPaymentsSeq
                                 R.layout.facilitated_payments_progress_screen,
                                 viewContainer,
                                 false);
-        ImageView gpayIcon = mView.findViewById(R.id.gpay_icon);
-        gpayIcon.setImageResource(AutofillUiUtils.getGPayLogoDrawableId());
     }
 
     @Override
@@ -65,8 +63,14 @@ public class FacilitatedPaymentsProgressScreen implements FacilitatedPaymentsSeq
                 messageView.setVisibility(View.VISIBLE);
             }
         } else if (propertyKey == SHOW_GPAY_ICON) {
-            View gpayIcon = view.findViewById(R.id.gpay_icon);
-            gpayIcon.setVisibility(model.get(SHOW_GPAY_ICON) ? View.VISIBLE : View.GONE);
+            GPayBottomSheetHeaderView gpayIcon = view.findViewById(R.id.gpay_icon);
+            boolean showGPayIcon = model.get(SHOW_GPAY_ICON);
+            gpayIcon.setVisibility(showGPayIcon ? View.VISIBLE : View.GONE);
+            if (showGPayIcon) {
+                gpayIcon.setLogoDrawable(AutofillUiUtils.getGPayLogoDrawableId());
+                gpayIcon.setLogoContentDescription(
+                        view.getContext().getString(R.string.facilitated_payments_google_pay));
+            }
         }
     }
 

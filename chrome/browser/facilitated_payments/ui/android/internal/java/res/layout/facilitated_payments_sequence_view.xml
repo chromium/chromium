@@ -10,5 +10,6 @@ found in the LICENSE file.
     android:layout_height="wrap_content"
     android:layout_width="match_parent"
     android:paddingStart="@dimen/ttf_sheet_margin"
-    android:paddingEnd="@dimen/ttf_sheet_margin">
+    android:paddingEnd="@dimen/ttf_sheet_margin"
+    android:paddingTop="@dimen/ttf_drag_handlebar_margin">
 </FrameLayout>

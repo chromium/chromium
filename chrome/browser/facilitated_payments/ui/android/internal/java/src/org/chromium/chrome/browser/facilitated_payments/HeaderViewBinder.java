@@ -11,6 +11,7 @@ import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymen
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.PRODUCT_ICON_HEIGHT;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.SECURITY_CHECK_DRAWABLE_ID;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.TITLE;
+import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.USE_GPAY_HEADER;
 
 import android.view.LayoutInflater;
 import android.view.View;
@@ -21,6 +22,7 @@ import android.widget.TextView;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -40,19 +42,50 @@ class HeaderViewBinder {
     }
 
     static void bindHeaderView(PropertyModel model, View view, PropertyKey propertyKey) {
+        boolean useGPayHeader = model.get(USE_GPAY_HEADER);
+        boolean showTitleInGPayHeader = useGPayHeader && model.get(SECURITY_CHECK_DRAWABLE_ID) == 0;
         if (propertyKey == TITLE) {
             TextView sheetTitleText = view.findViewById(R.id.sheet_title);
-            sheetTitleText.setText(model.get(TITLE));
+            GPayBottomSheetHeaderView gpayHeader = view.findViewById(R.id.gpay_header);
+            if (showTitleInGPayHeader) {
+                gpayHeader.setTitle(model.get(TITLE));
+                sheetTitleText.setVisibility(View.GONE);
+            } else {
+                gpayHeader.setTitle(null);
+                sheetTitleText.setText(model.get(TITLE));
+                sheetTitleText.setVisibility(View.VISIBLE);
+            }
         } else if (propertyKey == DESCRIPTION_ID) {
             TextView sheetDescriptionText = view.findViewById(R.id.description_text);
             sheetDescriptionText.setText(view.getContext().getString(model.get(DESCRIPTION_ID)));
             sheetDescriptionText.setVisibility(View.VISIBLE);
+        } else if (propertyKey == USE_GPAY_HEADER) {
+            GPayBottomSheetHeaderView gpayHeader = view.findViewById(R.id.gpay_header);
+            gpayHeader.setVisibility(useGPayHeader ? View.VISIBLE : View.GONE);
+            if (!useGPayHeader) {
+                gpayHeader.setTitle(null);
+                gpayHeader.setLogoContentDescription(null);
+            }
+            if (view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) {
+                params.bottomMargin =
+                        showTitleInGPayHeader
+                                ? 0
+                                : view.getResources()
+                                        .getDimensionPixelSize(
+                                                R.dimen.facilitated_payments_header_bottom_margin);
+                view.setLayoutParams(params);
+            }
         } else if (propertyKey == PRODUCT_ICON_DRAWABLE_ID) {
             ImageView sheetProductIconImage = view.findViewById(R.id.branding_icon);
             int productIconDrawableId = model.get(PRODUCT_ICON_DRAWABLE_ID);
-            if (productIconDrawableId != 0) {
+            if (useGPayHeader) {
+                GPayBottomSheetHeaderView gpayHeader = view.findViewById(R.id.gpay_header);
+                gpayHeader.setLogoDrawable(productIconDrawableId);
+                sheetProductIconImage.setVisibility(View.GONE);
+            } else if (productIconDrawableId != 0) {
                 sheetProductIconImage.setImageDrawable(
                         AppCompatResources.getDrawable(view.getContext(), productIconDrawableId));
+                sheetProductIconImage.setVisibility(View.VISIBLE);
             } else {
                 sheetProductIconImage.setVisibility(View.GONE);
             }
@@ -60,9 +93,15 @@ class HeaderViewBinder {
             ImageView sheetProductIconImage = view.findViewById(R.id.branding_icon);
             sheetProductIconImage.getLayoutParams().height = model.get(PRODUCT_ICON_HEIGHT);
         } else if (propertyKey == PRODUCT_ICON_CONTENT_DESCRIPTION_ID) {
-            ImageView sheetProductIconImage = view.findViewById(R.id.branding_icon);
-            sheetProductIconImage.setContentDescription(
-                    view.getContext().getString(model.get(PRODUCT_ICON_CONTENT_DESCRIPTION_ID)));
+            String contentDescription =
+                    view.getContext().getString(model.get(PRODUCT_ICON_CONTENT_DESCRIPTION_ID));
+            if (useGPayHeader) {
+                GPayBottomSheetHeaderView gpayHeader = view.findViewById(R.id.gpay_header);
+                gpayHeader.setLogoContentDescription(contentDescription);
+            } else {
+                ImageView sheetProductIconImage = view.findViewById(R.id.branding_icon);
+                sheetProductIconImage.setContentDescription(contentDescription);
+            }
         } else if (propertyKey == SECURITY_CHECK_DRAWABLE_ID) {
             ImageView sheetSecurityCheckImage = view.findViewById(R.id.security_check_illustration);
             sheetSecurityCheckImage.setImageDrawable(

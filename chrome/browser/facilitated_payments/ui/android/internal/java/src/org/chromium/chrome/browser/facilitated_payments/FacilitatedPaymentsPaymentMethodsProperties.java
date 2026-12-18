@@ -15,6 +15,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.modelutil.PropertyModel.ReadableBooleanPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableIntPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
@@ -193,6 +194,8 @@ class FacilitatedPaymentsPaymentMethodsProperties {
      * bottom sheet for payments.
      */
     static class HeaderProperties {
+        static final ReadableBooleanPropertyKey USE_GPAY_HEADER =
+                new ReadableBooleanPropertyKey("use_gpay_header");
         static final ReadableIntPropertyKey PRODUCT_ICON_DRAWABLE_ID =
                 new ReadableIntPropertyKey("product_icon_drawable_id");
         static final ReadableIntPropertyKey PRODUCT_ICON_HEIGHT =
@@ -209,6 +212,7 @@ class FacilitatedPaymentsPaymentMethodsProperties {
                 new ReadableIntPropertyKey("payment_link_title_top_margin");
 
         static final PropertyKey[] ALL_KEYS = {
+            USE_GPAY_HEADER,
             PRODUCT_ICON_DRAWABLE_ID,
             PRODUCT_ICON_HEIGHT,
             PRODUCT_ICON_CONTENT_DESCRIPTION_ID,

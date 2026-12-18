@@ -74,6 +74,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.EwalletAccountLinkingPromptProperties;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -189,7 +190,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
     @Rule
     public final RenderTestRule mRenderTestRule =
             RenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(1)
+                    .setRevision(2)
+                    .setDescription("Use shared GPayBottomSheetHeaderView for GPay logo header")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
@@ -679,9 +681,12 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         BottomSheetTestSupport.waitForOpen(mBottomSheetController);
 
         assertThat(getSheetItems().getChildCount(), is(1));
+        ImageView headerProductIcon = getHeaderProductIconAt(0);
         ImageView headerSecurityCheckImage = getHeaderSecurityCheckImageAt(0);
         TextView headerDescription = getHeaderDescriptionAt(0);
 
+        assertThat(headerProductIcon.getVisibility(), is(View.VISIBLE));
+        assertThat(headerProductIcon.getContentDescription(), is("Google Pay"));
         assertThat(headerSecurityCheckImage.getVisibility(), is(View.VISIBLE));
         assertThat(headerDescription.getVisibility(), is(View.VISIBLE));
     }
@@ -731,11 +736,12 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
         TextView headerTitle = getHeaderTitleAt(0);
-        ViewGroup.MarginLayoutParams params =
-                (ViewGroup.MarginLayoutParams) headerTitle.getLayoutParams();
+        ViewGroup.MarginLayoutParams logoParams =
+                (ViewGroup.MarginLayoutParams) headerProductIcon.getLayoutParams();
 
         assertThat(headerProductIcon.getVisibility(), is(View.VISIBLE));
-        assertThat(params.topMargin, is(not(0)));
+        assertThat(headerTitle.getVisibility(), is(View.VISIBLE));
+        assertThat(logoParams.bottomMargin, is(not(0)));
     }
 
     @Test
@@ -1405,7 +1411,12 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
     }
 
     private ImageView getHeaderProductIconAt(int index) {
-        return getSheetItems().getChildAt(index).findViewById(R.id.branding_icon);
+        View headerView = getSheetItems().getChildAt(index);
+        GPayBottomSheetHeaderView gpayHeader = headerView.findViewById(R.id.gpay_header);
+        if (gpayHeader != null && gpayHeader.getVisibility() == View.VISIBLE) {
+            return gpayHeader.findViewById(R.id.gpay_header_logo);
+        }
+        return headerView.findViewById(R.id.branding_icon);
     }
 
     private ImageView getHeaderSecurityCheckImageAt(int index) {
@@ -1417,7 +1428,15 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
     }
 
     private TextView getHeaderTitleAt(int index) {
-        return getSheetItems().getChildAt(index).findViewById(R.id.sheet_title);
+        View headerView = getSheetItems().getChildAt(index);
+        GPayBottomSheetHeaderView gpayHeader = headerView.findViewById(R.id.gpay_header);
+        if (gpayHeader != null && gpayHeader.getVisibility() == View.VISIBLE) {
+            TextView gpayTitle = gpayHeader.findViewById(R.id.gpay_header_title);
+            if (gpayTitle.getVisibility() == View.VISIBLE) {
+                return gpayTitle;
+            }
+        }
+        return headerView.findViewById(R.id.sheet_title);
     }
 
     private static boolean containsViewOfClass(ViewGroup parent, Class<?> clazz) {

@@ -10,18 +10,14 @@ found in the LICENSE file.
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="@dimen/facilitated_payments_progress_screen_height"
-    android:layout_marginTop="@dimen/facilitated_payments_progress_screen_margin_top">
+    android:layout_height="@dimen/facilitated_payments_progress_screen_height">
 
-    <ImageView
+    <org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView
         android:id="@+id/gpay_icon"
-        android:layout_width="@dimen/facilitated_payments_gpay_icon_width"
-        android:layout_height="@dimen/facilitated_payments_gpay_icon_height"
-        android:layout_centerHorizontal="true"
-        android:layout_alignParentTop="true"
-        android:importantForAccessibility="yes"
-        android:contentDescription="@string/facilitated_payments_google_pay"
-        android:focusable="true" />
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/facilitated_payments_horizontal_margin"
+        android:layout_alignParentTop="true" />
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progress_bar"
@@ -51,5 +47,5 @@ found in the LICENSE file.
         android:textAlignment="center"
         android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
         android:focusable="true"
-        android:accessibilityTraversalBefore="@id/gpay_icon" />
+        android:accessibilityTraversalBefore="@id/gpay_header_logo" />
 </RelativeLayout>

@@ -39,6 +39,7 @@ import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymen
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.PRODUCT_ICON_DRAWABLE_ID;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.SECURITY_CHECK_DRAWABLE_ID;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.TITLE;
+import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.USE_GPAY_HEADER;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.ADDITIONAL_INFO;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.BANK_ACCOUNT;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.CONTINUE_BUTTON;
@@ -78,6 +79,12 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -103,6 +110,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillImageFetcher;
 import org.chromium.chrome.browser.autofill.AutofillImageFetcherFactory;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.AccountLinkingSuccessScreenProperties;
 import org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.EwalletAccountLinkingPromptProperties;
 import org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.FooterProperties;
@@ -136,6 +144,7 @@ import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
 import java.util.Arrays;
 import java.util.List;
@@ -447,6 +456,7 @@ public class FacilitatedPaymentsPaymentMethodsControllerRobolectricTest {
                 mFacilitatedPaymentsPaymentMethodsModel.get(SCREEN_VIEW_MODEL).get(SCREEN_ITEMS);
         PropertyModel header = itemList.get(0).model;
 
+        assertTrue(header.get(USE_GPAY_HEADER));
         assertThat(header.get(SECURITY_CHECK_DRAWABLE_ID), is(not(0)));
         assertThat(header.get(DESCRIPTION_ID), is(not(0)));
     }
@@ -540,6 +550,7 @@ public class FacilitatedPaymentsPaymentMethodsControllerRobolectricTest {
                 mFacilitatedPaymentsPaymentMethodsModel.get(SCREEN_VIEW_MODEL).get(SCREEN_ITEMS);
         PropertyModel header = itemList.get(0).model;
 
+        assertTrue(header.get(USE_GPAY_HEADER));
         assertThat(header.get(PRODUCT_ICON_DRAWABLE_ID), is(R.drawable.google_pay));
     }
 
@@ -552,7 +563,151 @@ public class FacilitatedPaymentsPaymentMethodsControllerRobolectricTest {
                 mFacilitatedPaymentsPaymentMethodsModel.get(SCREEN_VIEW_MODEL).get(SCREEN_ITEMS);
         PropertyModel header = itemList.get(0).model;
 
+        assertTrue(header.get(USE_GPAY_HEADER));
         assertThat(header.get(PRODUCT_ICON_DRAWABLE_ID), is(R.drawable.googlepay_with_gradient));
+    }
+
+    @Test
+    public void testBottomSheetContentHasHandlebarBottomSpacing() {
+        FacilitatedPaymentsPaymentMethodsView view =
+                new FacilitatedPaymentsPaymentMethodsView(mContext, mBottomSheetController);
+
+        assertTrue(view.showHandlebar());
+        assertEquals(
+                mContext.getResources()
+                        .getDimensionPixelSize(
+                                org.chromium.chrome.browser.facilitated_payments.R.dimen
+                                        .ttf_drag_handlebar_margin),
+                view.getContentView().getPaddingTop());
+    }
+
+    @Test
+    @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_GRADIENT_GOOGLE_LOGOS})
+    public void testHeaderViewBinderBindsGPayHeaderForReturningEwallet() {
+        Context themedContext = new ContextThemeWrapper(mContext, R.style.Theme_BrowserUI_DayNight);
+        FrameLayout parent = new FrameLayout(themedContext);
+
+        mCoordinator.showSheetForPaymentLink(List.of(EWALLET_1), List.of());
+        PropertyModel returningHeaderModel =
+                mFacilitatedPaymentsPaymentMethodsModel
+                        .get(SCREEN_VIEW_MODEL)
+                        .get(SCREEN_ITEMS)
+                        .get(0)
+                        .model;
+        View headerView = HeaderViewBinder.createHeaderItemView(parent);
+        PropertyModelChangeProcessor.create(
+                returningHeaderModel, headerView, HeaderViewBinder::bindHeaderView);
+
+        GPayBottomSheetHeaderView gpayHeader =
+                headerView.findViewById(
+                        org.chromium.chrome.browser.facilitated_payments.R.id.gpay_header);
+        ImageView gpayLogo =
+                gpayHeader.findViewById(org.chromium.chrome.browser.autofill.R.id.gpay_header_logo);
+        TextView gpayTitle =
+                gpayHeader.findViewById(
+                        org.chromium.chrome.browser.autofill.R.id.gpay_header_title);
+        assertEquals(View.VISIBLE, gpayHeader.getVisibility());
+        assertEquals(
+                R.drawable.google_pay,
+                Shadows.shadowOf(gpayLogo.getDrawable()).getCreatedFromResId());
+        assertEquals(
+                mContext.getString(R.string.facilitated_payments_google_pay),
+                gpayLogo.getContentDescription().toString());
+        assertEquals(View.VISIBLE, gpayTitle.getVisibility());
+        assertEquals(
+                View.GONE,
+                headerView
+                        .findViewById(
+                                org.chromium.chrome.browser.facilitated_payments.R.id.sheet_title)
+                        .getVisibility());
+        assertEquals(
+                View.GONE,
+                headerView
+                        .findViewById(
+                                org.chromium.chrome.browser.facilitated_payments.R.id.branding_icon)
+                        .getVisibility());
+        assertEquals(0, ((ViewGroup.MarginLayoutParams) headerView.getLayoutParams()).bottomMargin);
+    }
+
+    @Test
+    @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_GRADIENT_GOOGLE_LOGOS})
+    public void testHeaderViewBinderBindsGPayHeaderForFirstTimeSingleEwallet() {
+        Context themedContext = new ContextThemeWrapper(mContext, R.style.Theme_BrowserUI_DayNight);
+        FrameLayout parent = new FrameLayout(themedContext);
+
+        mCoordinator.showSheetForPaymentLink(List.of(EWALLET_3), List.of());
+        PropertyModel firstTimeHeaderModel =
+                mFacilitatedPaymentsPaymentMethodsModel
+                        .get(SCREEN_VIEW_MODEL)
+                        .get(SCREEN_ITEMS)
+                        .get(0)
+                        .model;
+        View firstTimeView = HeaderViewBinder.createHeaderItemView(parent);
+        PropertyModelChangeProcessor.create(
+                firstTimeHeaderModel, firstTimeView, HeaderViewBinder::bindHeaderView);
+
+        GPayBottomSheetHeaderView firstTimeGPayHeader =
+                firstTimeView.findViewById(
+                        org.chromium.chrome.browser.facilitated_payments.R.id.gpay_header);
+        ImageView firstTimeGPayLogo =
+                firstTimeGPayHeader.findViewById(
+                        org.chromium.chrome.browser.autofill.R.id.gpay_header_logo);
+        assertEquals(View.VISIBLE, firstTimeGPayHeader.getVisibility());
+        assertEquals(
+                R.drawable.google_pay,
+                Shadows.shadowOf(firstTimeGPayLogo.getDrawable()).getCreatedFromResId());
+        assertEquals(
+                mContext.getString(R.string.facilitated_payments_google_pay),
+                firstTimeGPayLogo.getContentDescription().toString());
+        assertEquals(
+                View.GONE,
+                firstTimeGPayHeader
+                        .findViewById(org.chromium.chrome.browser.autofill.R.id.gpay_header_title)
+                        .getVisibility());
+        assertEquals(
+                View.VISIBLE,
+                firstTimeView
+                        .findViewById(
+                                org.chromium.chrome.browser.facilitated_payments.R.id.sheet_title)
+                        .getVisibility());
+        assertEquals(
+                themedContext
+                        .getResources()
+                        .getDimensionPixelSize(
+                                org.chromium.chrome.browser.facilitated_payments.R.dimen
+                                        .facilitated_payments_header_bottom_margin),
+                ((ViewGroup.MarginLayoutParams) firstTimeView.getLayoutParams()).bottomMargin);
+    }
+
+    @Test
+    @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_GRADIENT_GOOGLE_LOGOS})
+    public void testProgressScreenBindsGPayHeaderOnlyWhenShown() {
+        Context themedContext = new ContextThemeWrapper(mContext, R.style.Theme_BrowserUI_DayNight);
+        FrameLayout container = new FrameLayout(themedContext);
+        FacilitatedPaymentsProgressScreen progressScreen = new FacilitatedPaymentsProgressScreen();
+        progressScreen.setupView(container);
+        PropertyModel model = progressScreen.getModel();
+
+        GPayBottomSheetHeaderView gpayIcon =
+                progressScreen
+                        .getView()
+                        .findViewById(
+                                org.chromium.chrome.browser.facilitated_payments.R.id.gpay_icon);
+        ImageView gpayLogo =
+                gpayIcon.findViewById(org.chromium.chrome.browser.autofill.R.id.gpay_header_logo);
+
+        model.set(SHOW_GPAY_ICON, false);
+        assertEquals(View.GONE, gpayIcon.getVisibility());
+        assertNull(gpayLogo.getDrawable());
+
+        model.set(SHOW_GPAY_ICON, true);
+        assertEquals(View.VISIBLE, gpayIcon.getVisibility());
+        assertEquals(
+                R.drawable.google_pay,
+                Shadows.shadowOf(gpayLogo.getDrawable()).getCreatedFromResId());
+        assertEquals(
+                mContext.getString(R.string.facilitated_payments_google_pay),
+                gpayLogo.getContentDescription().toString());
     }
 
     @Test

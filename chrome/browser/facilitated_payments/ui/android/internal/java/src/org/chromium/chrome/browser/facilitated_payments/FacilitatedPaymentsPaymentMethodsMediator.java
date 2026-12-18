@@ -26,6 +26,7 @@ import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymen
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.PRODUCT_ICON_HEIGHT;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.SECURITY_CHECK_DRAWABLE_ID;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.TITLE;
+import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.HeaderProperties.USE_GPAY_HEADER;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.BANK_ACCOUNT;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.CONTINUE_BUTTON;
 import static org.chromium.chrome.browser.facilitated_payments.FacilitatedPaymentsPaymentMethodsProperties.ItemType.EWALLET;
@@ -481,6 +482,7 @@ class FacilitatedPaymentsPaymentMethodsMediator implements SnackbarController {
         return new ListItem(
                 FacilitatedPaymentsPaymentMethodsProperties.ItemType.HEADER,
                 new PropertyModel.Builder(HeaderProperties.ALL_KEYS)
+                        .with(USE_GPAY_HEADER, false)
                         .with(DESCRIPTION_ID, R.string.pix_payment_methods_bottom_sheet_description)
                         .with(PRODUCT_ICON_DRAWABLE_ID, R.drawable.gpay_pix_logo)
                         .with(PRODUCT_ICON_HEIGHT, productIconHeight)
@@ -494,37 +496,40 @@ class FacilitatedPaymentsPaymentMethodsMediator implements SnackbarController {
     @VisibleForTesting
     ListItem buildPaymentLinkHeader(
             Context context, List<Ewallet> ewallets, List<ResolveInfo> apps) {
+        String title = getPaymentLinkHeaderTitle(context, ewallets, apps);
+        boolean hasEwallets = ewallets != null && !ewallets.isEmpty();
+        boolean hasApps = apps != null && !apps.isEmpty();
+        boolean isFirstTimeSingleEwallet =
+                hasEwallets
+                        && ewallets.size() == 1
+                        && !ewallets.get(0).getIsFidoEnrolled()
+                        && !hasApps;
+
         PropertyModel.Builder headerBuilder =
                 new PropertyModel.Builder(HeaderProperties.ALL_KEYS)
-                        .with(PRODUCT_ICON_DRAWABLE_ID, 0);
-        if (ewallets != null && !ewallets.isEmpty()) {
-            int productIconHeight =
-                    (int)
-                            context.getResources()
-                                    .getDimension(
-                                            R.dimen.facilitated_payments_gpay_icon_header_height);
-            headerBuilder
-                    .with(PRODUCT_ICON_DRAWABLE_ID, AutofillUiUtils.getGPayLogoDrawableId())
-                    .with(PRODUCT_ICON_HEIGHT, productIconHeight)
-                    .with(
-                            PRODUCT_ICON_CONTENT_DESCRIPTION_ID,
-                            R.string.facilitated_payments_google_pay);
+                        .with(USE_GPAY_HEADER, hasEwallets)
+                        .with(
+                                PRODUCT_ICON_DRAWABLE_ID,
+                                hasEwallets ? AutofillUiUtils.getGPayLogoDrawableId() : 0)
+                        .with(TITLE, title);
+        if (hasEwallets) {
+            headerBuilder.with(
+                    PRODUCT_ICON_CONTENT_DESCRIPTION_ID, R.string.facilitated_payments_google_pay);
         }
-        if (apps != null && !apps.isEmpty()) {
+        if (isFirstTimeSingleEwallet) {
+            headerBuilder
+                    .with(SECURITY_CHECK_DRAWABLE_ID, R.drawable.security_check_illustration)
+                    .with(
+                            DESCRIPTION_ID,
+                            R.string
+                                    .ewallet_first_time_check_payment_methods_bottom_sheet_description);
+        } else if (!hasEwallets && hasApps) {
             headerBuilder.with(
                     PAYMENT_LINK_TITLE_TOP_MARGIN,
                     (int)
                             context.getResources()
                                     .getDimension(
                                             R.dimen.facilitated_payments_fop_title_top_margin));
-        }
-        headerBuilder.with(TITLE, getPaymentLinkHeaderTitle(context, ewallets, apps));
-
-        if (ewallets.size() == 1 && !ewallets.get(0).getIsFidoEnrolled() && apps.isEmpty()) {
-            headerBuilder.with(SECURITY_CHECK_DRAWABLE_ID, R.drawable.security_check_illustration);
-            headerBuilder.with(
-                    DESCRIPTION_ID,
-                    R.string.ewallet_first_time_check_payment_methods_bottom_sheet_description);
         }
 
         return new ListItem(

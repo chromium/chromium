@@ -20,15 +20,10 @@ found in the LICENSE file.
         android:layout_marginHorizontal="@dimen/facilitated_payments_horizontal_margin"
         android:orientation="vertical">
 
-        <ImageView
+        <org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView
             android:id="@+id/gpay_logo"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/ewallet_account_linking_prompt_product_icon_height"
-            android:layout_marginTop="@dimen/ewallet_account_linking_prompt_product_icon_margin_top"
-            android:paddingTop="@dimen/ewallet_account_linking_prompt_product_icon_vertical_padding"
-            android:paddingBottom="@dimen/ewallet_account_linking_prompt_product_icon_vertical_padding"
-            android:layout_gravity="center_horizontal"
-            android:importantForAccessibility="no" />
+            android:layout_height="wrap_content" />
 
         <ImageView
             android:id="@+id/illustration"
