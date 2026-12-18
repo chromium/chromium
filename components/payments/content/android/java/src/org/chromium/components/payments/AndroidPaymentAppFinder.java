@@ -369,12 +369,9 @@ public class AndroidPaymentAppFinder implements ManifestVerifyCallback {
                     WebPaymentIntentHelper.ACTION_IS_READY_TO_PAY, mIsReadyToPayServices);
         }
 
-        if (PaymentFeatureList.isEnabledOrExperimentalFeaturesEnabled(
-                PaymentFeatureList.UPDATE_PAYMENT_DETAILS_INTENT_FILTER_IN_PAYMENT_APP)) {
-            addIntentServiceToServiceMap(
-                    WebPaymentIntentHelper.ACTION_UPDATE_PAYMENT_DETAILS,
-                    mUpdatePaymentDetailsServices);
-        }
+        addIntentServiceToServiceMap(
+                WebPaymentIntentHelper.ACTION_UPDATE_PAYMENT_DETAILS,
+                mUpdatePaymentDetailsServices);
 
         if (!PaymentOptionsUtils.requestAnyInformation(
                         mFactoryDelegate.getParams().getPaymentOptions())

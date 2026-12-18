@@ -43,10 +43,6 @@ BASE_DECLARE_FEATURE(kShowReadyToPayDebugInfo);
 // in the payment error message.
 BASE_DECLARE_FEATURE(kSurfaceWalletErrorCodeFromIntent);
 
-// If enabled, PaymentRequest looks up the UPDATE_PAYMENT_DETAILS intent filter
-// in the payment app.
-BASE_DECLARE_FEATURE(kUpdatePaymentDetailsIntentFilterInPaymentApp);
-
 }  // namespace android
 }  // namespace payments
 

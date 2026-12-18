@@ -76,7 +76,6 @@ import java.util.Set;
 /** Tests for the native Android payment app finder. */
 @RunWith(BaseJUnit4ClassRunner.class)
 @Batch(AndroidPaymentAppFinderUnitTest.PAYMENTS_BROWSER_UNIT_TESTS)
-@Features.EnableFeatures({PaymentFeatureList.UPDATE_PAYMENT_DETAILS_INTENT_FILTER_IN_PAYMENT_APP})
 @Features.DisableFeatures({PaymentFeatureList.ANDROID_PAYMENT_INTENTS_OMIT_DEPRECATED_PARAMETERS})
 public class AndroidPaymentAppFinderUnitTest {
     // Collection of payments unit tests that require the browser process to be initialized.
@@ -530,6 +529,13 @@ public class AndroidPaymentAppFinderUnitTest {
                 .onPaymentAppCreated(
                         ArgumentMatchers.argThat(Matches.paymentAppIdentifier("com.bobpay.app")));
         Mockito.verify(delegate).onDoneCreatingPaymentApps(/* factory= */ null);
+        Mockito.verify(mPackageManagerDelegate, Mockito.atLeastOnce())
+                .getServicesThatCanRespondToIntent(
+                        ArgumentMatchers.argThat(
+                                new IntentArgumentMatcher(
+                                        new Intent(
+                                                WebPaymentIntentHelper
+                                                        .ACTION_UPDATE_PAYMENT_DETAILS))));
     }
 
     /**

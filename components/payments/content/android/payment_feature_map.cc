@@ -46,7 +46,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kSecurePaymentConfirmationBbksAllowTeeStoragePreS,
     &kShowReadyToPayDebugInfo,
     &kSurfaceWalletErrorCodeFromIntent,
-    &kUpdatePaymentDetailsIntentFilterInPaymentApp,
 };
 
 // static
@@ -73,8 +72,6 @@ BASE_FEATURE(kSecurePaymentConfirmationBbksAllowTeeStoragePreS,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kShowReadyToPayDebugInfo, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSurfaceWalletErrorCodeFromIntent,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kUpdatePaymentDetailsIntentFilterInPaymentApp,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace payments::android

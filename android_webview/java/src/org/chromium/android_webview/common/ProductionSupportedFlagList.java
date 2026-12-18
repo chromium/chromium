@@ -1308,10 +1308,6 @@ public final class ProductionSupportedFlagList {
                 "When enabled, touch move events to javascript handlers are unthrottled if "
                         + "they are sent as async to Renderer."),
         Flag.baseFeature(
-                PaymentFeatureList.UPDATE_PAYMENT_DETAILS_INTENT_FILTER_IN_PAYMENT_APP,
-                "PaymentRequest looks up the dynamic price updates service in the payment app,"
-                        + " via an intent filter."),
-        Flag.baseFeature(
                 "UpdateScrollPredictorInputMapping",
                 "Updates the scroll predictor's input mapping and behavior. When enabled: 1. It"
                     + " uses `sample_time` (VSync time - 5ms) as the boundary for a frame's events"
