@@ -49,6 +49,7 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/not_fatal_until.h"
 #include "base/numerics/checked_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "cc/animation/animation_timeline.h"
@@ -188,7 +189,11 @@ PaintLayerScrollableArea::~PaintLayerScrollableArea() {
 }
 
 void PaintLayerScrollableArea::WillSweep() {
-  Dispose();
+  if (RuntimeEnabledFeatures::ScrollableAreaNoPreFinalizerDisposeEnabled()) {
+    CHECK(has_been_disposed_, base::NotFatalUntil::M165);
+  } else {
+    Dispose();
+  }
 }
 
 PaintLayerScrollableArea* PaintLayerScrollableArea::FromNode(const Node& node) {

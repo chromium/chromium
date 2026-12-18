@@ -135,8 +135,6 @@ void ScrollAnimatorCompositorCoordinator::CancelAnimation() {
       run_state_ = RunState::kWaitingToCancelOnCompositor;
 
       // Get serviced the next time compositor updates are allowed.
-      // TODO(crbug.com/589800514): This is a minimal fix for merge - a more
-      // structural fix will follow.
       if (!element_detached_) {
         GetScrollableArea()->RegisterForAnimation();
       }

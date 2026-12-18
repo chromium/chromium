@@ -6614,6 +6614,13 @@
       base_feature: "none",
     },
     {
+      // Kill switch for removing Dispose() from PaintLayerScrollableArea's
+      // pre-finalizer and CHECKing has_been_disposed_ instead.
+      // https://crbug.com/592693268
+      name: "ScrollableAreaNoPreFinalizerDispose",
+      status: "stable",
+    },
+    {
       // Use parent element for text node to compute relative offset when
       // serializing scroll anchor to ensure consistency with
       // ComputeUniqueSelector()
