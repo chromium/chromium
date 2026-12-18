@@ -27,8 +27,6 @@ namespace {
 BASE_FEATURE(kAcceleratedVideoDecodeLinuxZeroCopyGL,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kRenderableMM21, base::FEATURE_DISABLED_BY_DEFAULT);
-
 VideoDecoderType GetPreferredLinuxDecoderImplementation() {
   // VaapiVideoDecoder flag is required for VaapiVideoDecoder.
   if (!base::FeatureList::IsEnabled(kAcceleratedVideoDecodeLinux)) {
@@ -59,9 +57,6 @@ std::vector<Fourcc> GetPreferredRenderableFourccs(
       // capability through gpu_feature_info so we can selectively allow hw
       // accelerated formats.
       if (gpu_feature_info.supports_nv12_gl_native_pixmap) {
-        if (base::FeatureList::IsEnabled(kRenderableMM21)) {
-          renderable_fourccs.emplace_back(Fourcc::MM21);
-        }
         renderable_fourccs.emplace_back(Fourcc::NV12);
       }
       if (gpu_feature_info.supports_p010_gl_native_pixmap) {
