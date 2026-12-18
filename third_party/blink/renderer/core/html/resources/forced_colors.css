@@ -180,10 +180,25 @@
     -internal-forced-border-color: Highlight;
   }
 
+  button:enabled:active,
+  input[type="button"]:enabled:active,
+  input[type="submit"]:enabled:active,
+  input[type="reset"]:enabled:active,
+  input[type="file"]:enabled::-webkit-file-upload-button:active,
+  input[type="file"]:enabled:active::-webkit-file-upload-button {
+    /* Override semi-transparent appearance: base :active background so the
+     * forced background stays opaque ButtonFace. */
+    background-color: ButtonFace;
+  }
+
   button:disabled,
   input[type="button"]:disabled,
   input[type="submit"]:disabled,
-  input[type="reset"]:disabled {
+  input[type="reset"]:disabled,
+  input[type="file"]:disabled::-webkit-file-upload-button {
+    /* Override semi-transparent appearance: base :disabled background so the
+     * forced background stays opaque ButtonFace. */
+    background-color: ButtonFace;
     -internal-forced-border-color: GrayText;
     -internal-forced-color: GrayText;
   }

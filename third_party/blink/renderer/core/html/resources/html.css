@@ -968,10 +968,10 @@ input[type="submit" i],
 input[type="reset" i],
 input[type="file" i]::-webkit-file-upload-button,
 button {
-    cursor: default;
     box-sizing: border-box;
 
     @supports not blink-feature(AppearanceBase) {
+        cursor: default;
         text-align: center;
         padding-block: 1px;
         padding-inline: 6px;
@@ -981,22 +981,35 @@ button {
     }
 
     @supports blink-feature(AppearanceBase) {
-        color: -internal-auto-base(ButtonText, inherit);
+        /* https://drafts.csswg.org/css-forms-1/#stylesheet-button */
+        border: -internal-auto-base(2px outset ButtonBorder, 1px solid color-mix(currentColor 50%, transparent));
         background-color: -internal-auto-base(ButtonFace, transparent);
-        border: -internal-auto-base(2px outset ButtonBorder, 1px solid currentColor);
-
+        color: -internal-auto-base(ButtonText, inherit);
+        /* Padding prevents the text from sticking to the borders.
+         * optically centered to account for half leading */
         padding-block: -internal-auto-base(1px, 0.25em);
         padding-inline: -internal-auto-base(6px, 0.5em);
-        border-radius: -internal-auto-base(unset, 0.5em);
-        min-block-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px, 1lh)));
-        max-inline-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px)));
 
+        border-radius: -internal-auto-base(unset, 4px);
+
+        /* These min-size rules ensure accessibility by following WCAG rules:
+         * https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+         * The 1lh is there to make sure that options without text don't change
+         * the block size of the button. */
+        min-block-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px, 1lh)));
+        min-inline-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px)));
+
+        /* Push picker icon to the right of the box and have some space
+         * in between it and the text. */
         display: -internal-auto-base(revert-rule, inline-flex);
         gap: -internal-auto-base(unset, 0.5em);
 
         user-select: -internal-auto-base(revert-rule, none);
+        cursor: -internal-auto-base(default, pointer);
 
+        text-transform: -internal-auto-base(revert-rule, initial);
         text-align: -internal-auto-base(center, initial);
+        text-indent: -internal-auto-base(revert-rule, initial);
     }
 }
 
@@ -1062,6 +1075,7 @@ input[type="button" i]:disabled,
 input[type="submit" i]:disabled,
 input[type="reset" i]:disabled,
 input[type="file" i]:disabled::-webkit-file-upload-button,
+input[type="color" i]:disabled,
 button:disabled {
     @supports not blink-feature(AppearanceBase) {
         background-color: light-dark(rgba(239, 239, 239, 0.3), rgba(19, 1, 1, 0.3));
@@ -1070,24 +1084,21 @@ button:disabled {
     }
 
     @supports blink-feature(AppearanceBase) {
-        background-color: -internal-auto-base(light-dark(rgba(239, 239, 239, 0.3), rgba(19, 1, 1, 0.3)), revert-rule);
-        border-color: -internal-auto-base(light-dark(rgba(118, 118, 118, 0.3), rgba(195, 195, 195, 0.3)), revert-rule);
-        color: -internal-auto-base(light-dark(rgba(16, 16, 16, 0.3), rgba(255, 255, 255, 0.3)), color-mix(currentColor 50%, transparent));
+        color: -internal-auto-base(light-dark(rgba(16, 16, 16, 0.3), rgba(255, 255, 255, 0.3)), color-mix(currentColor 55%, transparent));
+        border-color: -internal-auto-base(light-dark(rgba(118, 118, 118, 0.3), rgba(195, 195, 195, 0.3)), color-mix(currentColor 25%, transparent));
+        background-color: -internal-auto-base(light-dark(rgba(239, 239, 239, 0.3), rgba(19, 1, 1, 0.3)), color-mix(currentColor 6%, transparent));
         cursor: -internal-auto-base(default, not-allowed);
     }
 }
 
-input[type="color" i]:disabled {
-    @supports blink-feature(AppearanceBase) {
-        background-color: -internal-auto-base(light-dark(rgba(239, 239, 239, 0.3), rgba(19, 1, 1, 0.3)), transparent);
-        border-color: -internal-auto-base(light-dark(rgba(118, 118, 118, 0.3), rgba(195, 195, 195, 0.3)), currentColor);
-        color: -internal-auto-base(light-dark(rgba(16, 16, 16, 0.3), rgba(255, 255, 255, 0.3)), color-mix(currentColor 50%, transparent));
-        cursor: -internal-auto-base(default, not-allowed);
+@supports blink-feature(AppearanceBase) {
+    /* Avoid double-dimming ::file-selector-button when its host <input type=file>
+     * is also dimmed by :disabled. */
+    input[type="file" i]:disabled {
+        color: -internal-auto-base(revert-rule, color-mix(currentColor 55%, transparent));
     }
-    @supports not blink-feature(AppearanceBase) {
-        background-color: light-dark(rgba(239, 239, 239, 0.3), rgba(19, 1, 1, 0.3));
-        border-color: light-dark(rgba(118, 118, 118, 0.3), rgba(195, 195, 195, 0.3));
-        color: light-dark(rgba(16, 16, 16, 0.3), rgba(255, 255, 255, 0.3));
+    input[type="file" i]:disabled::-webkit-file-upload-button {
+        color: -internal-auto-base(revert-rule, inherit);
     }
 }
 
@@ -1171,9 +1182,9 @@ input[type="radio" i] {
 input[type="color" i] {
     appearance: auto;
     box-sizing: border-box;
-    cursor: default;
 
     @supports not blink-feature(AppearanceBase) {
+        cursor: default;
         inline-size: 50px;
         block-size: 27px;
         /* Same as native_theme_base. */
@@ -1187,38 +1198,45 @@ input[type="color" i] {
         inline-size: -internal-auto-base(50px, auto);
         block-size: -internal-auto-base(27px, auto);
         /* Same as native_theme_base when auto. */
-        border: 1px solid -internal-auto-base(ButtonBorder, currentColor);
-        padding: -internal-auto-base(1px 2px, 0);
+        border: 1px solid -internal-auto-base(ButtonBorder, color-mix(currentColor 50%, transparent));
         background-color: -internal-auto-base(ButtonFace, transparent);
         color: -internal-auto-base(ButtonText, inherit);
+        padding: -internal-auto-base(1px 2px, 0);
 
-        min-inline-size: -internal-auto-base(unset, 24px);
-        min-block-size: -internal-auto-base(unset, max(24px, 1lh));
-        user-select: -internal-auto-base(unset, none);
+        border-radius: -internal-auto-base(unset, 4px);
+
+        min-block-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px, 1lh)));
+        min-inline-size: -internal-auto-base(unset, calc-size(auto, max(size, 24px)));
+
         display: -internal-auto-base(inline-block, inline-flex);
         gap: -internal-auto-base(unset, 0.5em);
-        border-radius: -internal-auto-base(unset, 0.5em);
+
+        user-select: -internal-auto-base(unset, none);
+        cursor: -internal-auto-base(default, pointer);
+
         overflow: -internal-auto-base(revert-rule, clip);
     }
 }
 
 @supports blink-feature(AppearanceBase) {
-    input[type="button" i]:enabled:hover,
-    input[type="reset" i]:enabled:hover,
-    input[type="submit" i]:enabled:hover,
+    input[type="button" i]:enabled:is(:hover, :focus),
+    input[type="reset" i]:enabled:is(:hover, :focus),
+    input[type="submit" i]:enabled:is(:hover, :focus),
     input[type="file" i]:enabled::-webkit-file-upload-button:hover,
-    input[type="color" i]:enabled:hover,
-    button:enabled:hover {
-        background-color: -internal-auto-base(revert-rule, color-mix(currentColor 10%, transparent));
+    input[type="file" i]:enabled:focus::-webkit-file-upload-button,
+    input[type="color" i]:enabled:is(:hover, :focus),
+    button:enabled:is(:hover, :focus) {
+        border-color: -internal-auto-base(revert-rule, color-mix(currentColor 80%, transparent));
     }
 
     input[type="button" i]:enabled:active,
     input[type="reset" i]:enabled:active,
     input[type="submit" i]:enabled:active,
     input[type="file" i]:enabled::-webkit-file-upload-button:active,
+    input[type="file" i]:enabled:active::-webkit-file-upload-button,
     input[type="color" i]:enabled:active,
     button:enabled:active {
-        background-color: -internal-auto-base(revert-rule, color-mix(currentColor 20%, transparent));
+        background-color: -internal-auto-base(revert-rule, color-mix(currentColor 8%, transparent));
     }
 }
 
