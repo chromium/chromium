@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
 #import "ios/chrome/browser/history/ui_bundled/history_consumer.h"
 #import "ios/chrome/browser/net/model/crurl.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/common/ui/favicon/favicon_constants.h"
 
 namespace {
@@ -39,6 +40,9 @@ constexpr int kMaxFetchCount = 100;
   raw_ptr<PrefService> _prefService;
   // Service used to query browsing history.
   raw_ptr<history::BrowsingHistoryService> _browsingHistoryService;
+  // Non-owned keyed service used for pasteboard writes; cleared in
+  // `-disconnect`.
+  raw_ptr<PasteboardService> _pasteboardService;
   // Pref observer bridge and registrar for live policy updates.
   // `_prefChangeRegistrar` holds an unretained pointer to
   // `_prefObserverBridge`, so `_prefObserverBridge` must be declared first to
@@ -52,15 +56,18 @@ constexpr int kMaxFetchCount = 100;
 - (instancetype)initWithFaviconLoader:(FaviconLoader*)faviconLoader
                           prefService:(PrefService*)prefService
                browsingHistoryService:
-                   (history::BrowsingHistoryService*)browsingHistoryService {
+                   (history::BrowsingHistoryService*)browsingHistoryService
+                    pasteboardService:(PasteboardService*)pasteboardService {
   self = [super init];
   if (self) {
     CHECK(faviconLoader);
     CHECK(prefService);
     CHECK(browsingHistoryService);
+    CHECK(pasteboardService);
     _faviconLoader = faviconLoader;
     _prefService = prefService;
     _browsingHistoryService = browsingHistoryService;
+    _pasteboardService = pasteboardService;
     _prefChangeRegistrar.Init(_prefService);
     _prefObserverBridge = std::make_unique<PrefObserverBridge>(self);
     _prefObserverBridge->ObserveChangesForPreference(
@@ -93,6 +100,7 @@ constexpr int kMaxFetchCount = 100;
   _prefService = nullptr;
   _faviconLoader = nullptr;
   _browsingHistoryService = nullptr;
+  _pasteboardService = nullptr;
 }
 
 #pragma mark - HistoryMutator
@@ -113,6 +121,13 @@ constexpr int kMaxFetchCount = 100;
   options.matching_algorithm =
       query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
   _browsingHistoryService->QueryHistory(queryString, options);
+}
+
+- (void)copyURL:(const GURL&)URL {
+  if (!_pasteboardService) {
+    return;
+  }
+  _pasteboardService->StoreURL(URL);
 }
 
 #pragma mark - TableViewFaviconDataSource

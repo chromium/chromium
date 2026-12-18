@@ -34,7 +34,7 @@ using history::BrowsingHistoryService;
 // Abstraction to communicate with HistoryService and WebHistoryService.
 // Not owned by HistoryTableViewController.
 @property(nonatomic, assign) history::BrowsingHistoryService* historyService;
-// Mutator used to start history queries.
+// Mutator for model actions.
 @property(nonatomic, weak) id<HistoryMutator> mutator;
 // Opaque instructions on how to open urls.
 @property(nonatomic) UrlLoadStrategy loadStrategy;

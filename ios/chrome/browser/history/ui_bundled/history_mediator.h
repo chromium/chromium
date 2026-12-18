@@ -11,29 +11,32 @@
 #import "ios/chrome/browser/shared/ui/table_view/table_view_favicon_data_source.h"
 
 class FaviconLoader;
-class PrefService;
 @protocol HistoryConsumer;
+class PasteboardService;
+class PrefService;
 
 namespace history {
 class BrowsingHistoryService;
 }  // namespace history
 
 // Mediator between the history services and the history UI. Runs history
-// queries, provides favicons and observes the history deletion policy.
+// queries, provides favicons, copies URLs, and observes the history deletion
+// policy.
 @interface HistoryMediator
     : NSObject <HistoryMutator, TableViewFaviconDataSource>
 
 // Consumer for history UI updates.
 @property(nonatomic, weak) id<HistoryConsumer> consumer;
 
-- (instancetype)init NS_UNAVAILABLE;
-// Initializes the mediator. `faviconLoader`, `prefService` and
-// `browsingHistoryService` must be non-null.
+// Initializes the mediator. `faviconLoader`, `prefService`,
+// `browsingHistoryService`, and `pasteboardService` must be non-null.
 - (instancetype)initWithFaviconLoader:(FaviconLoader*)faviconLoader
                           prefService:(PrefService*)prefService
                browsingHistoryService:
                    (history::BrowsingHistoryService*)browsingHistoryService
+                    pasteboardService:(PasteboardService*)pasteboardService
     NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Disconnects from the model layer. Must be called before deallocation.
 - (void)disconnect;

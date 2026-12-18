@@ -16,8 +16,11 @@
 #import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/favicon/model/test_favicon_loader.h"
 #import "ios/chrome/browser/history/ui_bundled/history_consumer.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
 
 // Fake consumer recording history deletion policy state pushed by
 // `HistoryMediator`.
@@ -98,12 +101,15 @@ class HistoryMediatorTest : public PlatformTest {
     mediator_ =
         [[HistoryMediator alloc] initWithFaviconLoader:&favicon_loader_
                                            prefService:&pref_service_
-                                browsingHistoryService:&history_service_];
+                                browsingHistoryService:&history_service_
+                                     pasteboardService:&pasteboard_service_];
   }
 
   TestFaviconLoader favicon_loader_;
   TestingPrefServiceSimple pref_service_;
   RecordingBrowsingHistoryService history_service_;
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   HistoryMediator* mediator_ = nil;
   FakeHistoryConsumer* consumer_ = nil;
 };
@@ -210,6 +216,35 @@ TEST_F(HistoryMediatorTest, DisconnectStopsQueries) {
   [mediator_ queryHistoryWithSearchText:nil];
 
   EXPECT_EQ(0, history_service_.query_count());
+}
+
+// Tests that `copyURL:` writes the URL to the pasteboard service.
+TEST_F(HistoryMediatorTest, CopyURLWritesToPasteboard) {
+  CreateMediator();
+  const GURL expected_url("https://example.com/");
+
+  [mediator_ copyURL:expected_url];
+
+  EXPECT_EQ(expected_url, fake_pasteboard_.StoredURL());
+}
+
+// Tests that `copyURL:` is ignored after `-disconnect`.
+TEST_F(HistoryMediatorTest, CopyURLIgnoredAfterDisconnect) {
+  HistoryMediator* mediator = nil;
+  {
+    PasteboardService local_pasteboard_service =
+        fake_pasteboard_.CreateService();
+    mediator = [[HistoryMediator alloc]
+         initWithFaviconLoader:&favicon_loader_
+                   prefService:&pref_service_
+        browsingHistoryService:&history_service_
+             pasteboardService:&local_pasteboard_service];
+    [mediator disconnect];
+  }
+
+  [mediator copyURL:GURL("https://example.com/")];
+
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 }  // namespace

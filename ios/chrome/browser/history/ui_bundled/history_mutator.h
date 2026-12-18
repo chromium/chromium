@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+class GURL;
+
 // Mutator for history UI actions.
 @protocol HistoryMutator <NSObject>
 
@@ -15,6 +17,9 @@
 // delivered asynchronously to the `HistoryConsumer`, together with a closure
 // that fetches the next page.
 - (void)queryHistoryWithSearchText:(NSString*)searchText;
+
+// Copies `URL` to the pasteboard. Does nothing if `URL` is invalid.
+- (void)copyURL:(const GURL&)URL;
 
 @end
 

@@ -59,16 +59,23 @@ class FakeBrowsingHistoryService : public history::BrowsingHistoryService {
 
 @end
 
-// Fake mutator recording the history queries started by the view controller.
+// Fake mutator recording the history queries and copy requests started by the
+// view controller.
 @interface FakeHistoryMutator : NSObject <HistoryMutator>
 @property(nonatomic, assign) NSUInteger queryCount;
 @property(nonatomic, copy) NSString* lastSearchText;
+@property(nonatomic, assign) NSUInteger copyCount;
+@property(nonatomic) GURL lastCopiedURL;
 @end
 
 @implementation FakeHistoryMutator
 - (void)queryHistoryWithSearchText:(NSString*)searchText {
   self.queryCount++;
   self.lastSearchText = searchText;
+}
+- (void)copyURL:(const GURL&)URL {
+  self.copyCount++;
+  self.lastCopiedURL = URL;
 }
 @end
 
@@ -448,4 +455,19 @@ TEST_F(BaseHistoryViewControllerTest, NoQueryWithoutMutator) {
 
   EXPECT_EQ(0U, mutator_.queryCount);
   EXPECT_FALSE(history_controller_.loading);
+}
+
+// Tests that accessibility copy requests are routed through the mutator.
+TEST_F(BaseHistoryViewControllerTest, CopyRequestIsRoutedThroughMutator) {
+  CheckController();
+  const GURL expected_url("https://example.com/");
+  HistoryEntryItem* item =
+      [[HistoryEntryItem alloc] initWithType:kItemTypeEnumZero
+                       accessibilityDelegate:nil];
+  item.URL = expected_url;
+
+  [history_controller_ historyEntryItemDidRequestCopy:item];
+
+  EXPECT_EQ(1U, mutator_.copyCount);
+  EXPECT_EQ(expected_url, mutator_.lastCopiedURL);
 }
