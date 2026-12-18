@@ -217,8 +217,7 @@ base::DictValue BrowserExtensionWindowController::CreateWindowValueForExtension(
     } else if (window()->IsFullscreen()) {
 #if BUILDFLAG(IS_CHROMEOS)
       if (features::IsUseUnifiedLockedStateControllerEnabled()) {
-        if (chromeos::LockedStateController::From(GetBrowser())
-                ->IsLockedFullscreen()) {
+        if (chromeos::LockedStateController::From(GetBrowser())->IsLocked()) {
           return kShowStateValueLockedFullscreen;
         }
       } else if (platform_util::IsBrowserLockedFullscreen(GetBrowser())) {
