@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -23,7 +24,6 @@ import android.content.Context;
 import android.view.ContextThemeWrapper;
 
 import org.jni_zero.JniUniquePtr;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -83,7 +83,6 @@ public class HistoryItemBuilderUnitTest {
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Profile mProfile;
     @Mock private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
-    @Mock private ForeignSessionHelper mForeignSessionHelperMock;
     @Mock private ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
     @Mock private JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
     @Mock private RoundedIconGenerator mRoundedIconGenerator;
@@ -115,12 +114,8 @@ public class HistoryItemBuilderUnitTest {
                         mRoundedIconGenerator,
                         mDefaultFaviconHelper);
 
-        mHistoryItemBuilder.setForeignSessionHelperForTesting(mForeignSessionHelperMock);
-    }
-
-    @After
-    public void tearDown() {
-        mHistoryItemBuilder.destroy();
+        ForeignSessionHelperJni.setInstanceForTesting(mForeignSessionHelperJniMock);
+        when(mForeignSessionHelperJniMock.init(mProfile)).thenReturn(mNativeForeignSessionHelper);
     }
 
     @Test
@@ -503,7 +498,14 @@ public class HistoryItemBuilderUnitTest {
         List<ForeignSession> sessions = new ArrayList<>();
         sessions.add(new ForeignSession("tag1", "Laptop", 0, windows, FormFactor.DESKTOP));
 
-        when(mForeignSessionHelperMock.getForeignSessions()).thenReturn(sessions);
+        doAnswer(
+                        invocation -> {
+                            List<ForeignSession> resultSessions = invocation.getArgument(1);
+                            resultSessions.addAll(sessions);
+                            return true;
+                        })
+                .when(mForeignSessionHelperJniMock)
+                .getForeignSessions(eq(mNativeForeignSessionHelper), anyList());
 
         List<MenuItem> expectedSubmenu =
                 new ArrayList<>(
@@ -561,11 +563,6 @@ public class HistoryItemBuilderUnitTest {
 
     @Test
     public void testForeignSessionHelper_destroyedAfterSubmenuOpenAndSkippedOnShutdown() {
-        mHistoryItemBuilder.setForeignSessionHelperForTesting(null);
-
-        ForeignSessionHelperJni.setInstanceForTesting(mForeignSessionHelperJniMock);
-        when(mForeignSessionHelperJniMock.init(mProfile)).thenReturn(mNativeForeignSessionHelper);
-
         Supplier<List<ListItem>> submenuProvider =
                 mHistoryItemBuilder
                         .buildHistoryParentItem()

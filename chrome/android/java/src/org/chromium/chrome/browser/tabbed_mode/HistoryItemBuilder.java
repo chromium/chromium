@@ -11,7 +11,6 @@ import android.text.TextUtils;
 
 import androidx.annotation.DrawableRes;
 
-import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -47,7 +46,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 @NullMarked
-public class HistoryItemBuilder implements Destroyable {
+public class HistoryItemBuilder {
     public static final int MAX_RECENT_ENTRIES_TO_SHOW = 8;
 
     private final Context mContext;
@@ -60,7 +59,6 @@ public class HistoryItemBuilder implements Destroyable {
     private final boolean mShouldShowIconBeforeItem;
     private final RoundedIconGenerator mRoundedIconGenerator;
     private final FaviconHelper.DefaultFaviconHelper mDefaultFaviconHelper;
-    private @Nullable ForeignSessionHelper mForeignSessionHelperForTesting;
 
     /**
      * Constructs a {@link HistoryItemBuilder} which is responsible for building the History and
@@ -95,12 +93,6 @@ public class HistoryItemBuilder implements Destroyable {
         mShouldShowIconBeforeItem = shouldShowIconBeforeItem;
         mRoundedIconGenerator = roundedIconGenerator;
         mDefaultFaviconHelper = defaultFaviconHelper;
-    }
-
-    /** Cleans up native resources and helpers used by this builder. */
-    @Override
-    public void destroy() {
-        mForeignSessionHelperForTesting = null;
     }
 
     /**
@@ -163,18 +155,14 @@ public class HistoryItemBuilder implements Destroyable {
 
                     List<ListItem> foreignSessions = new ArrayList<>();
                     List<ForeignSession> sessions = Collections.emptyList();
-                    if (mForeignSessionHelperForTesting != null) {
-                        sessions = mForeignSessionHelperForTesting.getForeignSessions();
-                    } else {
-                        Profile profile = mTabModelSelector.getCurrentModel().getProfile();
-                        if (profile != null && !profile.shutdownStarted()) {
-                            ForeignSessionHelper foreignSessionHelper =
-                                    new ForeignSessionHelper(profile);
-                            try {
-                                sessions = foreignSessionHelper.getForeignSessions();
-                            } finally {
-                                foreignSessionHelper.destroy();
-                            }
+                    Profile profile = mTabModelSelector.getCurrentModel().getProfile();
+                    if (profile != null && !profile.shutdownStarted()) {
+                        ForeignSessionHelper foreignSessionHelper =
+                                new ForeignSessionHelper(profile);
+                        try {
+                            sessions = foreignSessionHelper.getForeignSessions();
+                        } finally {
+                            foreignSessionHelper.destroy();
                         }
                     }
                     for (ForeignSession session : sessions) {
@@ -332,10 +320,6 @@ public class HistoryItemBuilder implements Destroyable {
         Profile profile = mTabModelSelector.getCurrentModel().getProfile();
         assert profile != null;
         return profile;
-    }
-
-    /* package */ void setForeignSessionHelperForTesting(@Nullable ForeignSessionHelper helper) {
-        mForeignSessionHelperForTesting = helper;
     }
 
     private @DrawableRes int getIconForFormFactor(@FormFactor int formFactor) {

@@ -42,6 +42,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import org.hamcrest.Matchers;
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -121,6 +122,8 @@ import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.NativeForeignSessionHelper;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelperJni;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntriesManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -284,7 +287,8 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
     @Mock private IdentityManager mIdentityManager;
     @Mock private IdentityServicesProvider mIdentityService;
     @Mock private IncognitoUtils.Natives mIncognitoUtilsJniMock;
-    @Mock private ForeignSessionHelper mForeignSessionHelperMock;
+    @Mock private ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
+    @Mock private JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
     @Mock public WebsitePreferenceBridge.Natives mWebsitePreferenceBridgeJniMock;
     @Mock private IncognitoReauthController mIncognitoReauthControllerMock;
     @Mock private CommerceFeatureUtils.Natives mCommerceFeatureUtilsJniMock;
@@ -483,9 +487,8 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
                         mTabbedAppMenuPropertiesDelegate.getSaveAndShareItemBuilderForTesting());
         mTabbedAppMenuPropertiesDelegate.setSaveAndShareItemBuilderForTesting(
                 mSaveAndShareItemBuilder);
-        mTabbedAppMenuPropertiesDelegate.setForeignSessionHelperForTesting(
-                mForeignSessionHelperMock);
-        when(mForeignSessionHelperMock.getForeignSessions()).thenReturn(new ArrayList<>());
+        ForeignSessionHelperJni.setInstanceForTesting(mForeignSessionHelperJniMock);
+        when(mForeignSessionHelperJniMock.init(mProfile)).thenReturn(mNativeForeignSessionHelper);
 
         MultiWindowTestUtils.resetInstanceInfo();
 
