@@ -207,7 +207,6 @@ source_set("unit_tests") {
     "//ios/chrome/browser/url_loading/model",
     "//ios/chrome/test:test_support",
     "//ios/components/security_interstitials",
-    "//ios/web/find_in_page",
     "//ios/web/public/js_messaging",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",

@@ -558,8 +558,6 @@ source_set("unit_tests") {
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/providers/intelligence/proto_wrappers",
     "//ios/public/provider/chrome/browser/bwg:gemini_api",
-    "//ios/web/find_in_page",
-    "//ios/web/public/js_messaging",
     "//ios/web/public/test",
     "//net",
     "//testing/gtest",

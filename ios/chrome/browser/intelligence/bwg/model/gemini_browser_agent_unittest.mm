@@ -94,8 +94,6 @@
 #import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
-#import "ios/web/find_in_page/find_in_page_java_script_feature.h"
-#import "ios/web/public/js_messaging/java_script_feature_util.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -188,8 +186,7 @@ class GeminiBrowserAgentTest : public PlatformTest {
     feature_list_.InitAndEnableFeature(kPageActionMenu);
     static_cast<web::FakeWebClient*>(web_client_.Get())
         ->SetJavaScriptFeatures(
-            {web::FindInPageJavaScriptFeature::GetInstance(),
-             PageContextExtractorJavaScriptFeature::GetInstance()});
+            {PageContextExtractorJavaScriptFeature::GetInstance()});
     TestProfileIOS::Builder profile_builder;
     profile_builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
@@ -210,8 +207,7 @@ class GeminiBrowserAgentTest : public PlatformTest {
         feature_engagement::TrackerFactory::GetForProfile(personal_profile_));
     web::test::OverrideJavaScriptFeatures(
         personal_profile_,
-        {web::FindInPageJavaScriptFeature::GetInstance(),
-         PageContextExtractorJavaScriptFeature::GetInstance()});
+        {PageContextExtractorJavaScriptFeature::GetInstance()});
     scene_state_ = [[SceneState alloc] init];
     browser_ = std::make_unique<TestBrowser>(personal_profile_, scene_state_);
     InitFullscreenCoordinatorIfNeeded();

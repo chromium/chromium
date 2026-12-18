@@ -35,10 +35,3 @@ include_rules = [
   "+ios/chrome/browser/url_loading/model/url_loading_params.h",
   # keep-sorted end
 ]
-
-# TODO(crbug.com/532174813): Remove usage of //ios/web internals.
-specific_include_rules = {
-  "^gemini_browser_agent_unittest\\.mm$" : [
-    "+ios/web/find_in_page/find_in_page_java_script_feature.h",
-  ],
-}
