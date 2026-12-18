@@ -134,6 +134,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/safari_data_import/public",
     "//ios/chrome/browser/scene/ui",
     "//ios/chrome/browser/scoped_ui_blocker/ui_bundled",
+    "//ios/chrome/browser/settings/ui_bundled:settings_root",
     "//ios/chrome/browser/settings/ui_bundled/password/password_settings",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/coordinator/scene/state",

@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
@@ -55,20 +56,25 @@ constexpr CGFloat kSpacingBeforeImage = 24;
 }
 
 - (void)start {
-  if (!self.browser) {
+  Browser* browser = self.browser;
+  if (!browser) {
     return;
   }
   web::WebState* activeWebState =
-      self.browser->GetWebStateList()->GetActiveWebState();
+      browser->GetWebStateList()->GetActiveWebState();
   base::WeakPtr<web::WebState> webState =
       activeWebState ? activeWebState->GetWeakPtr() : nullptr;
-  id<AutofillCommands> autofillHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), AutofillCommands);
+  CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
+  id<AutofillCommands> autofillHandler =
+      HandlerForProtocol(dispatcher, AutofillCommands);
+  id<SettingsCommands> settingsHandler =
+      HandlerForProtocol(dispatcher, SettingsCommands);
 
   _mediator =
       [[AmbientAutofillNoticeMediator alloc] initWithWebState:webState
                                                        params:_params
-                                              autofillHandler:autofillHandler];
+                                              autofillHandler:autofillHandler
+                                              settingsHandler:settingsHandler];
 
   _viewController = [[ConfirmationAlertViewController alloc] init];
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)

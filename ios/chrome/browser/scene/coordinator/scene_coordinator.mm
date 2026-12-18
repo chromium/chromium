@@ -1333,18 +1333,15 @@ void DisplaySafariDataImportAfterClosingViews(
     // simultaneous taps. See crbug.com/368310663.
     return;
   }
-  if (_settingsNavigationController) {
+  if (_settingsNavigationController &&
+      !_settingsNavigationController.presentedViewController) {
     [_settingsNavigationController showSuggestionsFromGemini];
     return;
   }
-
-  _settingsNavigationController = [SettingsNavigationController
-      geminiSuggestionsControllerForBrowser:_regularBrowser.get()
-                                   delegate:self];
-
-  [self.activeViewController presentViewController:_settingsNavigationController
-                                          animated:YES
-                                        completion:nil];
+  __weak SceneCoordinator* weakSelf = self;
+  [self dismissModalDialogsWithCompletion:^{
+    [weakSelf showSuggestionsFromGeminiAfterModalDismiss];
+  }];
 }
 
 - (void)showSuggestionsFromGeminiHelpImprove {
@@ -2081,6 +2078,23 @@ void DisplaySafariDataImportAfterClosingViews(
   _settingsNavigationController = [SettingsNavigationController
       universalOptOutControllerForBrowser:_regularBrowser.get()
                                  delegate:self];
+  [self.activeViewController presentViewController:_settingsNavigationController
+                                          animated:YES
+                                        completion:nil];
+}
+
+// Shows the Suggestions from Gemini settings in the settings UI.
+- (void)showSuggestionsFromGeminiAfterModalDismiss {
+  if (!_regularBrowser || self.sceneState.uiBlocked) {
+    return;
+  }
+  if (_settingsNavigationController) {
+    [_settingsNavigationController showSuggestionsFromGemini];
+    return;
+  }
+  _settingsNavigationController = [SettingsNavigationController
+      geminiSuggestionsControllerForBrowser:_regularBrowser.get()
+                                   delegate:self];
   [self.activeViewController presentViewController:_settingsNavigationController
                                           animated:YES
                                         completion:nil];
