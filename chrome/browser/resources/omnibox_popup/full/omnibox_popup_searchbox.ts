@@ -2727,10 +2727,15 @@ export class OmniboxPopupSearchboxElement extends
     this.updateEditHistoryState_();
   }
 
-  protected onSearchboxInputTextUpdated_(
-      e: CustomEvent<{value: string, isComposing: boolean, event?: Event}>) {
+  protected onSearchboxInputTextUpdated_(e: CustomEvent<{
+    value: string,
+    previousText: string,
+    isComposing: boolean,
+    event?: Event,
+  }>) {
     let javascriptStripped = false;
-    if (!e.detail.isComposing && this.shouldStripJavascriptScheme_()) {
+    if (!e.detail.isComposing &&
+        this.shouldStripJavascriptScheme_(e.detail.previousText)) {
       const stripped = stripJavascriptSchemas(e.detail.value);
       // Check `stripJavascriptSchemas()` actually did something; it may not
       // have if e.g. the user clobbered the 'javascript:' prefix itself.
@@ -2939,18 +2944,21 @@ export class OmniboxPopupSearchboxElement extends
 
   /**
    * Returns whether to strip a "javascript:" scheme from the input text when
-   * it's edited. Sometimes, the omnibox auto-populates 'javascript:'. Executing
-   * javascript code unintentionally is unsafe, so catch these cases.
+   * it's edited. Sometimes, the omnibox auto-populates 'javascript:'; e.g. by
+   * accepting inline autocompletion or arrowing to a search suggestion.
+   * Executing javascript code unintentionally is unsafe, so catch these cases.
    */
-  private shouldStripJavascriptScheme_(): boolean {
-    // E.g., if the user typed 'jav'; then right arrowed to accept inline
-    // autocompletion "javascript:alert('hi')"; then typed ';'.
-    // - `typed` will hold 'jav'; that's what the user typed before accepting
-    //   inline autocompletion.
-    // - `prev` will hold "javascript:alert('hi')"; that's what the previous
-    //   input text was.
+  private shouldStripJavascriptScheme_(prev: string): boolean {
+    // If, e.g.:
+    // 1. The user typed 'jav',
+    // 2. Then right arrowed to accept inline autocompletion or down arrowed to
+    //    another suggestion like "javascript:alert('hi')",
+    // 3. Then typed ';'.
+    // Then:
+    // - `typed` will hold 'jav'; that's what the user actually typed.
+    // - `prev` will hold "javascript:alert('hi')"; that's what the user last
+    //   saw in the input before their current edit.
     const typed = this.lastQueriedInput;
-    const prev = this.lastInputText_;
 
     // Return false if there was no auto-populated 'javascript:'.
     const hasJavascriptScheme = (text: string) =>

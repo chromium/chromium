@@ -575,6 +575,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     // none.
     this.fire('searchbox-input-text-updated', {
       value: this.inputElement.value,
+      previousText: this.lastInput_.text,
       isComposing: false,
       event: e,
     });
@@ -602,9 +603,12 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
       e.clipboardData!.setData('text/plain', this.selectedMatch.destinationUrl);
       e.preventDefault();
       if (e.type === 'cut') {
+        // Read before `updateInput_()` overwrites `lastInput_`.
+        const previousText = this.lastInput_.text;
         this.updateInput_({text: '', inline: ''});
         this.fire('searchbox-input-text-updated', {
           value: '',
+          previousText,
           isComposing: false,
           event: e,
         });
@@ -624,6 +628,8 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
 
     // The user is editing, so narrate the input itself.
     this.setSelectionA11yLabel('');
+    // Read before `updateInput_()` overwrites `lastInput_`.
+    const previousText = this.lastInput_.text;
     this.updateInput_({text: inputValue, inline: ''});
     // Record a user timing mark if the input has content.
     if (inputValue.length > 0 &&
@@ -637,6 +643,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
 
     this.fire('searchbox-input-text-updated', {
       value: inputValue,
+      previousText,
       isComposing: e.isComposing,
       event: e,
     });
@@ -688,6 +695,8 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
         this.lastInput_.inline[0]!.toLocaleLowerCase() ===
             e.key.toLocaleLowerCase() &&
         !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // Read before `updateInput_()` overwrites `lastInput_`.
+      const previousText = this.lastInput_.text;
       const text = this.lastInput_.text + e.key;
       assert(text);
       this.updateInput_({
@@ -698,6 +707,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
       });
       this.fire('searchbox-input-text-updated', {
         value: this.lastInput_.text,
+        previousText,
         isComposing: false,
         event: e,
       });

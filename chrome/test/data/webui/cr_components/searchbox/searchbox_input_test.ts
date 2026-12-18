@@ -329,6 +329,54 @@ suite('SearchboxInputTest', () => {
     assertEquals(1, updates.length);
   });
 
+  // Text updates report the text from before the edit, without any inline
+  // autocompletion the edit replaced.
+  test('Reports previous text with text updates', async () => {
+    loadTimeData.overrideValues({reportMetrics: false});
+    input = await createInput();
+    let previousText: string|null = null;
+    input.addEventListener('searchbox-input-text-updated', (e: Event) => {
+      previousText =
+          (e as CustomEvent<{previousText: string}>).detail.previousText;
+    });
+
+    // Typing.
+    input.setInput({text: 'hel', inline: ''});
+    input.inputElement.value = 'help';
+    input.inputElement.dispatchEvent(new InputEvent('input'));
+    assertEquals('hel', previousText);
+
+    // Typing over inline autocompletion.
+    input.setInput({text: 'wor', inline: 'ld'});
+    previousText = null;
+    input.inputElement.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'l', cancelable: true}));
+    assertEquals('worl', input.lastInput().text);
+    assertEquals('wor', previousText);
+
+    // Committing a composition.
+    input.setInput({text: 'にほん', inline: ''});
+    previousText = null;
+    input.inputElement.dispatchEvent(
+        new CompositionEvent('compositionend', {data: 'にほん'}));
+    assertEquals('にほん', previousText);
+
+    // Cutting a URL match.
+    input.setInput({text: 'hello', inline: 'world.com'});
+    input.selectedMatch = createUrlMatch({
+      allowedToBeDefaultMatch: true,
+      inlineAutocompletion: 'world.com',
+    });
+    input.inputHasMatches = true;
+    input.setSelectionRange(0, input.inputElement.value.length);
+    previousText = null;
+    const cutEvent = createClipboardEvent('cut');
+    input.inputElement.dispatchEvent(cutEvent);
+    assertTrue(cutEvent.defaultPrevented);
+    assertEquals('', input.inputElement.value);
+    assertEquals('hello', previousText);
+  });
+
   test('allows empty string placeholder without fallback', async () => {
     // Set `placeholderText` to empty string.
     input = await createInput({placeholderText: ''});

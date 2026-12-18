@@ -268,9 +268,11 @@ suite('OmniboxPopupSearchboxTest', function() {
     handler.reset();
 
     // Simulate typing in Tab 1 to create undo history.
-    searchbox.$.input.fire(
-        'searchbox-input-text-updated',
-        {value: 'tab 1 draft edited', isComposing: false});
+    searchbox.$.input.fire('searchbox-input-text-updated', {
+      value: 'tab 1 draft edited',
+      previousText: 'tab 1 draft',
+      isComposing: false,
+    });
     await microtasksFinished();
 
     // Verify edit history has undoable edits on Tab 1.
@@ -1859,7 +1861,7 @@ suite('OmniboxPopupSearchboxTest', function() {
 
     searchbox.$.input.dispatchEvent(new CustomEvent(
         'searchbox-input-text-updated',
-        {detail: {value: '   ', isComposing: false}}));
+        {detail: {value: '   ', previousText: 'hello', isComposing: false}}));
     await microtasksFinished();
 
     assertEquals(1, handler.getCallCount('onInputCleared'));
@@ -3002,7 +3004,7 @@ suite('OmniboxPopupSearchboxTest', function() {
     inputEl.setSelectionRange(11, 11);
     searchbox.$.input.fire(
         'searchbox-input-text-updated',
-        {value: 'hello world', isComposing: false});
+        {value: 'hello world', previousText: '', isComposing: false});
     await microtasksFinished();
 
     // User performs word deletion (Alt/Ctrl + Backspace): text becomes "hello
@@ -3010,8 +3012,11 @@ suite('OmniboxPopupSearchboxTest', function() {
     inputEl.value = 'hello ';
     inputEl.selectionStart = 6;
     inputEl.selectionEnd = 6;
-    searchbox.$.input.fire(
-        'searchbox-input-text-updated', {value: 'hello ', isComposing: false});
+    searchbox.$.input.fire('searchbox-input-text-updated', {
+      value: 'hello ',
+      previousText: 'hello world',
+      isComposing: false,
+    });
     await microtasksFinished();
     assertEquals('hello ', inputEl.value);
 
@@ -5435,8 +5440,11 @@ suite('OmniboxPopupSearchboxTest', function() {
    // Type a single character '!' (length 1 -> mergeable).
    inputEl.value = 'hello!';
    inputEl.setSelectionRange(6, 6);
-   searchbox.$.input.fire(
-       'searchbox-input-text-updated', {value: 'hello!', isComposing: false});
+   searchbox.$.input.fire('searchbox-input-text-updated', {
+     value: 'hello!',
+     previousText: 'hello',
+     isComposing: false,
+   });
    await microtasksFinished();
    assertEquals('hello!', inputEl.value);
 
@@ -5470,7 +5478,8 @@ suite('OmniboxPopupSearchboxTest', function() {
    inputEl.value = 'world';
    inputEl.setSelectionRange(5, 5);
    searchbox.$.input.fire(
-       'searchbox-input-text-updated', {value: 'world', isComposing: false});
+       'searchbox-input-text-updated',
+       {value: 'world', previousText: '', isComposing: false});
    await microtasksFinished();
 
    // Step 2: User selects all text 'world' (0..5).
@@ -5481,8 +5490,11 @@ suite('OmniboxPopupSearchboxTest', function() {
    // Step 3: User replaces selected 'world' with 'universe'.
    inputEl.value = 'universe';
    inputEl.setSelectionRange(8, 8);
-   searchbox.$.input.fire(
-       'searchbox-input-text-updated', {value: 'universe', isComposing: false});
+   searchbox.$.input.fire('searchbox-input-text-updated', {
+     value: 'universe',
+     previousText: 'world',
+     isComposing: false,
+   });
    await microtasksFinished();
    assertEquals('universe', inputEl.value);
 
@@ -6091,11 +6103,13 @@ suite('OmniboxPopupSearchboxTest', function() {
  // Types `typed` and shows results whose default match inline autocompletes
  // `inlineAutocompletion`, e.g. the rest of a page title, and goes to
  // `destinationUrl`, and fills `fillIntoEdit`, or `destinationUrl` by default.
+ // Its second match is `otherMatch`.
  async function showJavascriptResults({
    typed = 'jav',
    inlineAutocompletion = '',
    destinationUrl = 'https://example.com/',
    fillIntoEdit = '',
+   otherMatch = createSearchMatch({fillIntoEdit: 'other'}),
  } = {}): Promise<HTMLInputElement|HTMLTextAreaElement> {
    // Edits only query autocomplete after the initial input state.
    callbackRouter.setInputState(
@@ -6106,13 +6120,16 @@ suite('OmniboxPopupSearchboxTest', function() {
    testProxy.page.autocompleteResultChanged(createAutocompleteResult({
      queryId: searchbox.activeQueryId,
      input: typed,
-     matches: [createSearchMatch({
-       allowedToBeDefaultMatch: true,
-       isSearchType: false,
-       destinationUrl,
-       fillIntoEdit: fillIntoEdit || destinationUrl,
-       inlineAutocompletion,
-     })],
+     matches: [
+       createSearchMatch({
+         allowedToBeDefaultMatch: true,
+         isSearchType: false,
+         destinationUrl,
+         fillIntoEdit: fillIntoEdit || destinationUrl,
+         inlineAutocompletion,
+       }),
+       otherMatch,
+     ],
    }));
    await microtasksFinished();
    assertTrue(searchbox.dropdownIsVisible);
@@ -6258,6 +6275,46 @@ suite('OmniboxPopupSearchboxTest', function() {
    await typeIntoInput(':', {append: true});
    assertEquals('javascript:', inputEl.value);
    assertEquals('javascript:', getLastQueriedText());
+ });
+
+ // Editing the text of a match selected with the arrow keys strips a
+ // "javascript:" scheme that isn't part of the match's URL, e.g. of a search
+ // suggestion.
+ test('EditingSelectedJavascriptSuggestionStripsScheme', async () => {
+   const inputEl = await showJavascriptResults({
+     otherMatch: createSearchMatch({
+       destinationUrl: 'https://example.com/search?q=javascript',
+       fillIntoEdit: 'javascript:alert(1)',
+     }),
+   });
+   await searchbox.handleKeyNavigation(new KeyboardEvent(
+       'keydown', {bubbles: true, cancelable: true, key: 'ArrowDown'}));
+   await microtasksFinished();
+   assertEquals('javascript:alert(1)', inputEl.value);
+
+   await typeIntoInput(';', {append: true});
+   assertEquals('alert(1);', inputEl.value);
+   assertEquals('alert(1);', getLastQueriedText());
+ });
+
+ // Editing the text of a match whose URL is that "javascript:" text, e.g. a
+ // bookmarklet, keeps the scheme.
+ test('EditingSelectedBookmarkletKeepsScheme', async () => {
+   const inputEl = await showJavascriptResults({
+     otherMatch: createSearchMatch({
+       isSearchType: false,
+       destinationUrl: 'javascript:alert(1)',
+       fillIntoEdit: 'javascript:alert(1)',
+     }),
+   });
+   await searchbox.handleKeyNavigation(new KeyboardEvent(
+       'keydown', {bubbles: true, cancelable: true, key: 'ArrowDown'}));
+   await microtasksFinished();
+   assertEquals('javascript:alert(1)', inputEl.value);
+
+   await typeIntoInput(';', {append: true});
+   assertEquals('javascript:alert(1);', inputEl.value);
+   assertEquals('javascript:alert(1);', getLastQueriedText());
  });
 
  suite('ContextEntrypoint', () => {
@@ -10447,9 +10504,11 @@ suite('OmniboxPopupSearchboxTest', function() {
    // Simulate input typing; urlEmphasis is null until autocomplete results
    // arrive.
    searchbox.$.input.setInputText('https://example.com/test');
-   searchbox.$.input.fire(
-       'searchbox-input-text-updated',
-       {value: 'https://example.com/test', isComposing: false});
+   searchbox.$.input.fire('searchbox-input-text-updated', {
+     value: 'https://example.com/test',
+     previousText: '',
+     isComposing: false,
+   });
    await microtasksFinished();
    assertEquals(null, searchbox.$.input.urlEmphasis);
 
@@ -10575,8 +10634,11 @@ suite('OmniboxPopupSearchboxTest', function() {
 
        // User types 'red'.
        searchbox.$.input.setInputText('red');
-       searchbox.$.input.fire(
-           'searchbox-input-text-updated', {value: 'red', isComposing: false});
+       searchbox.$.input.fire('searchbox-input-text-updated', {
+         value: 'red',
+         previousText: 'example.com/page',
+         isComposing: false,
+       });
        await microtasksFinished();
 
        // Provide autocomplete results with precomputed urlEmphasis.
