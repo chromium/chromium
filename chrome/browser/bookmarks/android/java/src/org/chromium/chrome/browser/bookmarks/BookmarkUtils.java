@@ -18,7 +18,6 @@ import android.view.ViewGroup;
 import androidx.annotation.IdRes;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ApkInfo;
 import org.chromium.base.Callback;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
@@ -404,13 +403,7 @@ public class BookmarkUtils {
             Tab tab,
             SnackbarManager snackbarManager,
             Activity activity,
-            boolean fromCustomTab,
-            @BookmarkType int bookmarkType,
             BookmarkManagerOpener bookmarkManagerOpener) {
-        BookmarkId parentId = null;
-        if (bookmarkType == BookmarkType.READING_LIST) {
-            parentId = bookmarkModel.getDefaultReadingListFolder();
-        }
         BookmarkId bookmarkId =
                 addBookmarkInternal(
                         activity,
@@ -418,7 +411,7 @@ public class BookmarkUtils {
                         bookmarkModel,
                         tab.getTitle(),
                         tab.getOriginalUrl(),
-                        /* parent= */ parentId,
+                        /* parent= */ null,
                         BookmarkType.NORMAL);
 
         Snackbar snackbar;
@@ -426,14 +419,7 @@ public class BookmarkUtils {
             snackbar =
                     Snackbar.make(
                                     activity.getString(R.string.bookmark_page_failed),
-                                    new SnackbarController() {
-                                        @Override
-                                        public void onDismissNoAction(
-                                                @Nullable Object actionData) {}
-
-                                        @Override
-                                        public void onAction(@Nullable Object actionData) {}
-                                    },
+                                    new SnackbarController() {},
                                     Snackbar.TYPE_NOTIFICATION,
                                     Snackbar.UMA_BOOKMARK_ADDED)
                             .setDefaultLines(false);
@@ -446,15 +432,7 @@ public class BookmarkUtils {
                     createSnackbarControllerForEditButton(
                             activity, tab.getProfile(), bookmarkId, bookmarkManagerOpener);
             if (getLastUsedParent(tab.getProfile()) == null) {
-                if (fromCustomTab) {
-                    String packageLabel = ApkInfo.getHostPackageLabel();
-                    snackbar =
-                            Snackbar.make(
-                                    activity.getString(R.string.bookmark_page_saved, packageLabel),
-                                    snackbarController,
-                                    Snackbar.TYPE_ACTION,
-                                    Snackbar.UMA_BOOKMARK_ADDED);
-                } else if (folderName != null && !folderName.isEmpty()) {
+                if (folderName != null && !folderName.isEmpty()) {
                     // We may have a folderName even without a last used profile, since saving to
                     // the default location doesn't update the last used parent automatically.
                     snackbar =
@@ -589,8 +567,6 @@ public class BookmarkUtils {
                             tabList.get(0),
                             snackbarManager,
                             activity,
-                            false,
-                            BookmarkType.NORMAL,
                             bookmarkManagerOpener);
             return id != null ? 1 : 0;
         }

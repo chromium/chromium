@@ -12,13 +12,12 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel.BookmarkDeleteObserver;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
-import org.chromium.components.bookmarks.BookmarkItem;
 
 import java.util.Locale;
 
 /** Shows an undo bar when the user modifies bookmarks, allowing them to undo their changes. */
 @NullMarked
-public class BookmarkUndoController extends BookmarkModelObserver
+public class BookmarkUndoController
         implements SnackbarManager.SnackbarController, BookmarkDeleteObserver {
     private static final int SNACKBAR_DURATION_MS = 3000;
 
@@ -26,7 +25,6 @@ public class BookmarkUndoController extends BookmarkModelObserver
     private final SnackbarManager mSnackbarManager;
     private final Context mContext;
     private final DestroyChecker mDestroyChecker;
-    private final boolean mDestroyAfterFirstAction;
 
     /**
      * Creates an instance of {@link BookmarkUndoController}.
@@ -37,33 +35,11 @@ public class BookmarkUndoController extends BookmarkModelObserver
      */
     public BookmarkUndoController(
             Context context, BookmarkModel model, SnackbarManager snackbarManager) {
-        this(context, model, snackbarManager, /* destroyAfterFirstAction= */ false);
-    }
-
-    /**
-     * Constructor which specifies an additional parameter.
-     *
-     * @param context The {@link Context} in which snackbar is shown.
-     * @param model The bookmark model.
-     * @param snackbarManager SnackManager passed from activity.
-     * @param destroyAfterFirstAction Destroy the controller after the first action.
-     */
-    public BookmarkUndoController(
-            Context context,
-            BookmarkModel model,
-            SnackbarManager snackbarManager,
-            boolean destroyAfterFirstAction) {
         mBookmarkModel = model;
         mBookmarkModel.addDeleteObserver(this);
         mSnackbarManager = snackbarManager;
         mContext = context;
         mDestroyChecker = new DestroyChecker();
-        mDestroyAfterFirstAction = destroyAfterFirstAction;
-    }
-
-    /** Destroy the object if it hasn't been destroyed already. */
-    private void destroyIfNecessary() {
-        if (!mDestroyChecker.isDestroyed()) destroy();
     }
 
     /** Cleans up this class, unregistering for application notifications from bookmark model. */
@@ -89,30 +65,11 @@ public class BookmarkUndoController extends BookmarkModelObserver
 
         mBookmarkModel.undo();
         mSnackbarManager.dismissSnackbars(this);
-        if (mDestroyAfterFirstAction) destroy();
     }
 
     @Override
     public void onDismissNoAction(@Nullable Object actionData) {
         mDestroyChecker.checkNotDestroyed();
-
-        if (mDestroyAfterFirstAction) destroyIfNecessary();
-    }
-
-    // Overriding BookmarkModelObserver
-    @Override
-    public void bookmarkModelChanged() {
-        mSnackbarManager.dismissSnackbars(this);
-    }
-
-    @Override
-    public void bookmarkNodeChanged(BookmarkItem node) {
-        // Title/url change of a bookmark should not affect undo.
-    }
-
-    @Override
-    public void bookmarkNodeAdded(BookmarkItem parent, int index, boolean addedByUser) {
-        // Adding a new bookmark should not affect undo.
     }
 
     // BookmarkDeleteObserver implementation.
