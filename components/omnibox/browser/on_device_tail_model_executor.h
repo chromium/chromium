@@ -115,13 +115,7 @@ class OnDeviceTailModelExecutor {
     RnnStepOutput(const RnnStepOutput& other);
     ~RnnStepOutput();
 
-    bool operator==(const RnnStepOutput& other) const {
-      return states == other.states && probs == other.probs;
-    }
-
-    bool operator!=(const RnnStepOutput& other) const {
-      return !(*this == other);
-    }
+    bool operator==(const RnnStepOutput& other) const = default;
 
     // The output RNN cell states.
     RnnCellStates states;

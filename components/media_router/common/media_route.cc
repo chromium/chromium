@@ -97,17 +97,7 @@ bool MediaRoute::IsLocalMirroringRoute() const {
                        controller_type_ == RouteControllerType::kMirroring);
 }
 
-bool MediaRoute::operator==(const MediaRoute& other) const {
-  return media_route_id_ == other.media_route_id_ &&
-         presentation_id_ == other.presentation_id_ &&
-         media_source_ == other.media_source_ &&
-         media_sink_id_ == other.media_sink_id_ &&
-         media_sink_name_ == other.media_sink_name_ &&
-         description_ == other.description_ && is_local_ == other.is_local_ &&
-         controller_type_ == other.controller_type_ &&
-         is_local_presentation_ == other.is_local_presentation_ &&
-         is_connecting_ == other.is_connecting_;
-}
+bool MediaRoute::operator==(const MediaRoute& other) const = default;
 
 std::ostream& operator<<(std::ostream& stream, const MediaRoute& route) {
   return stream << "MediaRoute{id=" << route.media_route_id_

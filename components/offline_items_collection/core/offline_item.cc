@@ -31,9 +31,7 @@ OfflineItem::Progress::Progress(const OfflineItem::Progress& other) = default;
 OfflineItem::Progress::~Progress() = default;
 
 bool OfflineItem::Progress::operator==(
-    const OfflineItem::Progress& other) const {
-  return value == other.value && max == other.max && unit == other.unit;
-}
+    const OfflineItem::Progress& other) const = default;
 
 OfflineItem::OfflineItem()
     : filter(OfflineItemFilter::FILTER_OTHER),
@@ -69,41 +67,7 @@ OfflineItem::OfflineItem(const ContentId& id) : OfflineItem() {
 
 OfflineItem::~OfflineItem() = default;
 
-bool OfflineItem::operator==(const OfflineItem& offline_item) const {
-  return id == offline_item.id && title == offline_item.title &&
-         description == offline_item.description &&
-         filter == offline_item.filter &&
-         is_transient == offline_item.is_transient &&
-         is_suggested == offline_item.is_suggested &&
-         is_accelerated == offline_item.is_accelerated &&
-         promote_origin == offline_item.promote_origin &&
-         can_rename == offline_item.can_rename &&
-         ignore_visuals == offline_item.ignore_visuals &&
-         content_quality_score == offline_item.content_quality_score &&
-         total_size_bytes == offline_item.total_size_bytes &&
-         externally_removed == offline_item.externally_removed &&
-         creation_time == offline_item.creation_time &&
-         completion_time == offline_item.completion_time &&
-         last_accessed_time == offline_item.last_accessed_time &&
-         is_openable == offline_item.is_openable &&
-         has_user_gesture == offline_item.has_user_gesture &&
-         file_path == offline_item.file_path &&
-         mime_type == offline_item.mime_type && url == offline_item.url &&
-         original_url == offline_item.original_url &&
-         is_off_the_record == offline_item.is_off_the_record &&
-         otr_profile_id == offline_item.otr_profile_id &&
-         attribution == offline_item.attribution &&
-         referrer_url == offline_item.referrer_url &&
-         state == offline_item.state && fail_state == offline_item.fail_state &&
-         pending_state == offline_item.pending_state &&
-         is_resumable == offline_item.is_resumable &&
-         allow_metered == offline_item.allow_metered &&
-         received_bytes == offline_item.received_bytes &&
-         progress == offline_item.progress &&
-         time_remaining_ms == offline_item.time_remaining_ms &&
-         danger_type == offline_item.danger_type &&
-         is_dangerous == offline_item.is_dangerous;
-}
+bool OfflineItem::operator==(const OfflineItem& offline_item) const = default;
 
 OfflineItemVisuals::OfflineItemVisuals() = default;
 OfflineItemVisuals::OfflineItemVisuals(const gfx::Image& icon,

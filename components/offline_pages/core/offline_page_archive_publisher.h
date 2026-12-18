@@ -29,10 +29,7 @@ struct PublishedArchiveId {
   PublishedArchiveId() = default;
   PublishedArchiveId(int64_t download_id, const base::FilePath& new_file_path)
       : download_id(download_id), new_file_path(new_file_path) {}
-  bool operator==(const PublishedArchiveId& other) const {
-    return download_id == other.download_id &&
-           new_file_path == other.new_file_path;
-  }
+  bool operator==(const PublishedArchiveId& other) const = default;
 
   // Identifier returned by Android DownloadManager when present, or
   // kArchivePublishedWithoutDownloadManager otherwise. Set to

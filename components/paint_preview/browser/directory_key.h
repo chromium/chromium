@@ -20,13 +20,13 @@ class DirectoryKey {
 
   const std::string& AsciiDirname() const { return ascii_dirname_; }
 
+  friend bool operator==(const DirectoryKey& a, const DirectoryKey& b);
+
  private:
   std::string ascii_dirname_;
 };
 
 bool operator<(const DirectoryKey& a, const DirectoryKey& b);
-
-bool operator==(const DirectoryKey& a, const DirectoryKey& b);
 
 }  // namespace paint_preview
 

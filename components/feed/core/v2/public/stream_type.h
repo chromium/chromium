@@ -22,7 +22,7 @@ class StreamType {
   bool operator<(const StreamType& rhs) const {
     return kind_ < rhs.kind_;
   }
-  bool operator==(const StreamType& rhs) const { return kind_ == rhs.kind_; }
+  bool operator==(const StreamType& rhs) const = default;
   bool IsForYou() const { return kind_ == StreamKind::kForYou; }
   bool IsValid() const { return kind_ != StreamKind::kUnknown; }
   StreamKind GetKind() const { return kind_; }

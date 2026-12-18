@@ -10,8 +10,6 @@ bool operator<(const DirectoryKey& a, const DirectoryKey& b) {
   return a.AsciiDirname() < b.AsciiDirname();
 }
 
-bool operator==(const DirectoryKey& a, const DirectoryKey& b) {
-  return a.AsciiDirname() == b.AsciiDirname();
-}
+bool operator==(const DirectoryKey& a, const DirectoryKey& b) = default;
 
 }  // namespace paint_preview

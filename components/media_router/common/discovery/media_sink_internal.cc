@@ -100,10 +100,8 @@ DialSinkExtraData& DialSinkExtraData::operator=(const DialSinkExtraData&) =
     default;
 DialSinkExtraData& DialSinkExtraData::operator=(DialSinkExtraData&&) = default;
 
-bool DialSinkExtraData::operator==(const DialSinkExtraData& other) const {
-  return ip_address == other.ip_address && model_name == other.model_name &&
-         app_url == other.app_url;
-}
+bool DialSinkExtraData::operator==(const DialSinkExtraData& other) const =
+    default;
 
 CastSinkExtraData::CastSinkExtraData() = default;
 CastSinkExtraData::CastSinkExtraData(const CastSinkExtraData&) = default;
@@ -113,11 +111,7 @@ CastSinkExtraData& CastSinkExtraData::operator=(const CastSinkExtraData&) =
     default;
 CastSinkExtraData& CastSinkExtraData::operator=(CastSinkExtraData&&) = default;
 
-bool CastSinkExtraData::operator==(const CastSinkExtraData& other) const {
-  return ip_endpoint == other.ip_endpoint && model_name == other.model_name &&
-         capabilities == other.capabilities &&
-         cast_channel_id == other.cast_channel_id &&
-         discovery_type == other.discovery_type;
-}
+bool CastSinkExtraData::operator==(const CastSinkExtraData& other) const =
+    default;
 
 }  // namespace media_router

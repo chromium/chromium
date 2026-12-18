@@ -125,10 +125,7 @@ BatchAnnotationResult BatchAnnotationResult::CreateEmptyAnnotationsResult(
 }
 
 bool BatchAnnotationResult::operator==(
-    const BatchAnnotationResult& other) const {
-  return this->input_ == other.input_ && this->type_ == other.type_ &&
-         this->visibility_score_ == other.visibility_score_;
-}
+    const BatchAnnotationResult& other) const = default;
 
 std::vector<BatchAnnotationResult> CreateEmptyBatchAnnotationResults(
     const std::vector<std::string>& inputs) {

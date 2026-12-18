@@ -13,9 +13,7 @@ ClientId::ClientId() = default;
 ClientId::ClientId(const std::string& name_space, const std::string& id)
     : name_space(name_space), id(id) {}
 
-bool ClientId::operator==(const ClientId& client_id) const {
-  return name_space == client_id.name_space && id == client_id.id;
-}
+bool ClientId::operator==(const ClientId& client_id) const = default;
 
 bool ClientId::operator<(const ClientId& client_id) const {
   if (name_space == client_id.name_space) {

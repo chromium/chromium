@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <map>
 #include <ostream>
-#include <tuple>
 #include <vector>
 
 #include "base/check_op.h"
@@ -109,9 +108,7 @@ DocViewDigest CreateDigest(std::vector<feedstore::DocView> all_views) {
 }
 }  // namespace internal
 
-bool DocViewCount::operator==(const DocViewCount& rhs) const {
-  return std::tie(docid, view_count) == std::tie(rhs.docid, rhs.view_count);
-}
+bool DocViewCount::operator==(const DocViewCount& rhs) const = default;
 
 void ReadDocViewDigestIfEnabled(
     FeedStream& feed_stream,

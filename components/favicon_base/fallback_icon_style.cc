@@ -34,11 +34,8 @@ FallbackIconStyle::FallbackIconStyle()
 FallbackIconStyle::~FallbackIconStyle() {
 }
 
-bool FallbackIconStyle::operator==(const FallbackIconStyle& other) const {
-  return background_color == other.background_color &&
-         is_default_background_color == other.is_default_background_color &&
-         text_color == other.text_color;
-}
+bool FallbackIconStyle::operator==(const FallbackIconStyle& other) const =
+    default;
 
 void SetDominantColorAsBackground(base::span<const uint8_t> bitmap_data,
                                   FallbackIconStyle* style) {

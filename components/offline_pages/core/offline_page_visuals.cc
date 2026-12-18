@@ -26,10 +26,8 @@ OfflinePageVisuals::OfflinePageVisuals(const OfflinePageVisuals& other) =
 OfflinePageVisuals::OfflinePageVisuals(OfflinePageVisuals&& other) = default;
 OfflinePageVisuals::~OfflinePageVisuals() = default;
 
-bool OfflinePageVisuals::operator==(const OfflinePageVisuals& other) const {
-  return offline_id == other.offline_id && expiration == other.expiration &&
-         thumbnail == other.thumbnail && favicon == other.favicon;
-}
+bool OfflinePageVisuals::operator==(const OfflinePageVisuals& other) const =
+    default;
 
 bool OfflinePageVisuals::operator<(const OfflinePageVisuals& other) const {
   return offline_id < other.offline_id;

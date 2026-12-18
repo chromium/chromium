@@ -13,9 +13,7 @@
 
 namespace feed {
 
-bool ExperimentGroup::operator==(const ExperimentGroup& rhs) const {
-  return name == rhs.name && experiment_id == rhs.experiment_id;
-}
+bool ExperimentGroup::operator==(const ExperimentGroup& rhs) const = default;
 
 std::optional<Experiments> TranslateExperiments(
     const google::protobuf::RepeatedPtrField<feedwire::Experiment>&

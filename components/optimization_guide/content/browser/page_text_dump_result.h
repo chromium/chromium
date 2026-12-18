@@ -94,12 +94,7 @@ class FrameTextDumpResult {
            std::tie(rhs.rfh_id_, rhs.contents_, rhs.unique_navigation_id_);
   }
 
-  inline bool operator==(const FrameTextDumpResult& other) const {
-    return std::tie(event_, contents_, rfh_id_, amp_frame_,
-                    unique_navigation_id_) ==
-           std::tie(other.event_, other.contents_, other.rfh_id_,
-                    other.amp_frame_, other.unique_navigation_id_);
-  }
+  bool operator==(const FrameTextDumpResult& other) const = default;
 
  private:
   FrameTextDumpResult();
@@ -139,9 +134,7 @@ class PageTextDumpResult {
     return frame_results_;
   }
 
-  inline bool operator==(const PageTextDumpResult& other) const {
-    return frame_results_ == other.frame_results_;
-  }
+  bool operator==(const PageTextDumpResult& other) const = default;
 
  private:
   std::set<FrameTextDumpResult> frame_results_;

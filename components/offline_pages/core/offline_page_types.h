@@ -86,9 +86,7 @@ enum class ShareResult {
 struct VisualsAvailability {
   bool has_thumbnail;
   bool has_favicon;
-  bool operator==(const VisualsAvailability& rhs) const {
-    return has_thumbnail == rhs.has_thumbnail && has_favicon == rhs.has_favicon;
-  }
+  bool operator==(const VisualsAvailability& rhs) const = default;
 };
 
 typedef std::vector<int64_t> MultipleOfflineIdResult;

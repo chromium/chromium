@@ -26,11 +26,7 @@ IssueInfo::IssueInfo(const std::string& title,
                      MediaSink::Id sink_id)
     : title(title), severity(severity), sink_id(sink_id) {}
 
-bool IssueInfo::operator==(const IssueInfo& other) const {
-  return title == other.title && severity == other.severity &&
-         message == other.message && route_id == other.route_id &&
-         sink_id == other.sink_id;
-}
+bool IssueInfo::operator==(const IssueInfo& other) const = default;
 
 Issue Issue::CreatePermissionRejectedIssue() {
   return Issue(/*is_permission_rejected_issue*/ true);

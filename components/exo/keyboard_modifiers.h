@@ -7,8 +7,6 @@
 
 #include <stdint.h>
 
-#include <tuple>
-
 namespace exo {
 
 // Represents keyboard modifiers.
@@ -17,13 +15,10 @@ struct KeyboardModifiers {
   uint32_t locked;
   uint32_t latched;
   uint32_t group;
-};
 
-inline bool operator==(const KeyboardModifiers& lhs,
-                       const KeyboardModifiers& rhs) {
-  return std::tie(lhs.depressed, lhs.locked, lhs.latched, lhs.group) ==
-         std::tie(rhs.depressed, rhs.locked, rhs.latched, rhs.group);
-}
+  friend bool operator==(const KeyboardModifiers&,
+                         const KeyboardModifiers&) = default;
+};
 
 }  // namespace exo
 

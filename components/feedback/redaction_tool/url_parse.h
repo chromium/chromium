@@ -41,9 +41,7 @@ struct Component {
     len = -1;
   }
 
-  bool operator==(const Component& other) const {
-    return begin == other.begin && len == other.len;
-  }
+  bool operator==(const Component& other) const = default;
 
   int begin;  // Byte offset in the string of this component.
   int len;    // Will be -1 if the component is unspecified.

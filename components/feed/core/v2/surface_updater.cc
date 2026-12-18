@@ -4,7 +4,6 @@
 
 #include "components/feed/core/v2/surface_updater.h"
 
-#include <tuple>
 #include <utility>
 
 #include "base/check.h"
@@ -217,10 +216,8 @@ feedui::ZeroStateSlice::Type GetZeroStateType(LoadStreamStatus status) {
 
 }  // namespace
 
-bool SurfaceUpdater::DrawState::operator==(const DrawState& rhs) const {
-  return std::tie(loading_more, loading_initial, zero_state_type) ==
-         std::tie(rhs.loading_more, rhs.loading_initial, rhs.zero_state_type);
-}
+bool SurfaceUpdater::DrawState::operator==(const DrawState& rhs) const =
+    default;
 
 SurfaceUpdater::SurfaceUpdater(
     XsurfaceDatastoreDataReader* global_datastore_slice,

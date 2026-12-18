@@ -27,9 +27,7 @@ DownloadSliceInfo::DownloadSliceInfo(const DownloadSliceInfo& other) = default;
 
 DownloadSliceInfo::~DownloadSliceInfo() = default;
 
-bool DownloadSliceInfo::operator==(const DownloadSliceInfo& rhs) const {
-  return download_id == rhs.download_id && offset == rhs.offset &&
-         received_bytes == rhs.received_bytes && finished == rhs.finished;
-}
+bool DownloadSliceInfo::operator==(const DownloadSliceInfo& rhs) const =
+    default;
 
 }  // namespace history

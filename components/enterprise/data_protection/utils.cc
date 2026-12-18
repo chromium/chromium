@@ -30,10 +30,7 @@ UrlSettings::UrlSettings(const UrlSettings&) = default;
 UrlSettings& UrlSettings::operator=(const UrlSettings&) = default;
 UrlSettings::~UrlSettings() = default;
 
-bool UrlSettings::operator==(const UrlSettings& other) const {
-  return watermark_text == other.watermark_text &&
-         allow_screenshots == other.allow_screenshots;
-}
+bool UrlSettings::operator==(const UrlSettings& other) const = default;
 
 // static
 const UrlSettings& UrlSettings::None() {

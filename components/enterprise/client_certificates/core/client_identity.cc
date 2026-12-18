@@ -24,9 +24,6 @@ ClientIdentity& ClientIdentity::operator=(const ClientIdentity&) = default;
 
 ClientIdentity::~ClientIdentity() = default;
 
-bool ClientIdentity::operator==(const ClientIdentity& other) const {
-  return name == other.name && private_key == other.private_key &&
-         certificate == other.certificate;
-}
+bool ClientIdentity::operator==(const ClientIdentity& other) const = default;
 
 }  // namespace client_certificates

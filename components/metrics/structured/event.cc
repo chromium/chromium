@@ -20,9 +20,8 @@ Event::MetricValue::MetricValue(Event::MetricValue&& other) = default;
 Event::MetricValue& Event::MetricValue::operator=(Event::MetricValue&& other) =
     default;
 
-bool Event::MetricValue::operator==(const Event::MetricValue& rhs) const {
-  return type == rhs.type && value == rhs.value;
-}
+bool Event::MetricValue::operator==(const Event::MetricValue& rhs) const =
+    default;
 
 Event::MetricValue::~MetricValue() = default;
 
