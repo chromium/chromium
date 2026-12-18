@@ -87,17 +87,26 @@ source_set("browser_tests") {
   if (!is_android) {
     sources += [
       "glic_actor_action_execution_browsertest.cc",
+      "glic_actor_attempt_form_filling_browsertest.cc",
+      "glic_actor_autofill_browsertest.cc",
       "glic_actor_chat_linkout_from_history_browsertest.cc",
       "glic_actor_context_fetch_browsertest.cc",
+      "glic_actor_media_control_tool_browsertest.cc",
       "glic_actor_metrics_functional_browsertest.cc",
+      "glic_actor_navigation_tool_browsertest.cc",
+      "glic_actor_script_tool_browsertest.cc",
       "glic_actor_tab_functional_browsertest.cc",
     ]
     deps += [
+      ":interactive_ui_test_support",
+      "//chrome/browser/actor:tools_test_support",
       "//chrome/browser/actor/ui",
       "//chrome/browser/history",
       "//chrome/browser/profiles:profile",
       "//chrome/test/base:ui_test_utils",
       "//components/actor/core",
+      "//components/autofill/core/browser/actor:test_support",
+      "//components/autofill/core/common:features",
       "//components/history/core/browser",
       "//components/history/core/test",
       "//components/optimization_guide/content/browser:test_support",
@@ -106,6 +115,7 @@ source_set("browser_tests") {
       "//services/service_manager/public/cpp",
       "//third_party/blink/public/common:headers",
     ]
+    data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
   }
 }
 
@@ -162,16 +172,11 @@ if (!is_android) {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
     sources = [
-      "glic_actor_attempt_form_filling_interactive_ui_test.cc",
-      "glic_actor_autofill_interactive_uitest.cc",
       "glic_actor_click_tool_interactive_uitest.cc",
       "glic_actor_drag_and_release_tool_interactive_uitest.cc",
       "glic_actor_general_interactive_uitest.cc",
-      "glic_actor_media_control_tool_interactive_uitest.cc",
       "glic_actor_mouse_move_tool_interactive_uitest.cc",
-      "glic_actor_navigation_tool_interactive_uitest.cc",
       "glic_actor_popup_interactive_uitest.cc",
-      "glic_actor_script_tool_interactive_uitest.cc",
       "glic_actor_scroll_to_tool_interactive_uitest.cc",
       "glic_actor_scroll_tool_interactive_uitest.cc",
       "glic_actor_select_tool_interactive_uitest.cc",
@@ -188,7 +193,6 @@ if (!is_android) {
       "//base/test:test_support",
       "//chrome/browser/actor",
       "//chrome/browser/actor:test_support",
-      "//chrome/browser/actor:tools_test_support",
       "//chrome/browser/actor/ui",
       "//chrome/browser/devtools:test_support",
       "//chrome/browser/download:test_support",
@@ -207,8 +211,6 @@ if (!is_android) {
       "//components/actor/core",
       "//components/actor/core:features",
       "//components/actor/public/mojom:mojo_bindings",
-      "//components/autofill/core/browser/actor:test_support",
-      "//components/autofill/core/common:features",
       "//components/optimization_guide/content/browser",
       "//components/optimization_guide/proto:optimization_guide_proto",
       "//components/sessions:session_id",
