@@ -179,6 +179,8 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/infobars/model",
     "//ios/chrome/browser/infobars/ui_bundled:public",
     "//ios/chrome/browser/intelligence/actor/coordinator",
+    "//ios/chrome/browser/intelligence/actor/model:tab_helper",
+    "//ios/chrome/browser/intelligence/actor/ui:close_tab_confirmation_alert",
     "//ios/chrome/browser/intelligence/bwg/coordinator",
     "//ios/chrome/browser/intelligence/bwg/model:browser_agent",
     "//ios/chrome/browser/intelligence/bwg/model:gemini_service",

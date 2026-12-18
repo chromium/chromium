@@ -39,6 +39,8 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intents/model/intent_type.h"
 #import "ios/chrome/browser/intents/model/intents_donation_helper.h"
 #import "ios/chrome/browser/lens/model/lens_browser_agent.h"
@@ -373,6 +375,40 @@ TEST_F(BrowserCoordinatorTest,
 
   [browser_coordinator overscrollActionRefresh:overscroll_actions_controller];
 
+  [browser_coordinator stop];
+}
+
+// Tests that `closeCurrentTab` asks the user to confirm before closing a tab
+// that an actor task is actuating, and closes other tabs right away.
+TEST_F(BrowserCoordinatorTest, CloseCurrentTabConfirmsClosingActuatedTab) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+  InsertWebState();
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  ActorTabHelper::CreateForWebState(GetActiveWebState());
+  ActorTabHelper* tab_helper =
+      ActorTabHelper::FromWebState(GetActiveWebState());
+  tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), BrowserCoordinatorCommands);
+
+  // The presentation is stubbed, as the view controller is not in a window.
+  id view_controller_mock = OCMPartialMock(browser_coordinator.viewController);
+  OCMExpect([view_controller_mock
+      presentViewController:[OCMArg isKindOfClass:[UIAlertController class]]
+                   animated:YES
+                 completion:nil]);
+  [handler closeCurrentTab];
+
+  EXPECT_OCMOCK_VERIFY(view_controller_mock);
+  EXPECT_EQ(1, web_state_list->count());
+
+  tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  [handler closeCurrentTab];
+
+  EXPECT_EQ(0, web_state_list->count());
+
+  [view_controller_mock stopMocking];
   [browser_coordinator stop];
 }
 

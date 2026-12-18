@@ -106,6 +106,8 @@
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actor_close_tab_confirmation_alert.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intents/model/intents_donation_helper.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_coordinator.h"
@@ -1590,6 +1592,38 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 // observe the active web state closing and push updates into the BVC for UI
 // work.
 - (void)closeCurrentTab {
+  WebStateList* webStateList = self.browser->GetWebStateList();
+  web::WebState* activeWebState = webStateList->GetActiveWebState();
+  if (!activeWebState) {
+    return;
+  }
+  if (!ActorTabHelper::IsActorControlled(activeWebState)) {
+    [self closeActiveTab];
+    return;
+  }
+  // Closing the tab ends the actor task actuating it, so the user confirms
+  // first.
+  __weak __typeof(self) weakSelf = self;
+  const web::WebStateID tabID = activeWebState->GetUniqueIdentifier();
+  UIAlertController* alert = CreateActorCloseTabConfirmationAlert(^{
+    [weakSelf closeActiveTabIfIdentifier:tabID];
+  });
+  [self.viewController presentViewController:alert animated:YES completion:nil];
+}
+
+// Closes the active tab if it is still the one identified by `tabID`: the
+// active tab may have changed while the user was asked to confirm.
+- (void)closeActiveTabIfIdentifier:(web::WebStateID)tabID {
+  web::WebState* activeWebState =
+      self.browser->GetWebStateList()->GetActiveWebState();
+  if (!activeWebState || activeWebState->GetUniqueIdentifier() != tabID) {
+    return;
+  }
+  [self closeActiveTab];
+}
+
+// Closes the active tab, if any, animating it out.
+- (void)closeActiveTab {
   WebStateList* webStateList = self.browser->GetWebStateList();
 
   int active_index = webStateList->active_index();

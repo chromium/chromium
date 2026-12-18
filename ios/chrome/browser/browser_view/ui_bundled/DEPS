@@ -61,6 +61,8 @@ include_rules = [
   "+ios/chrome/browser/incognito_reauth/ui_bundled",
   "+ios/chrome/browser/infobars/model",
   "+ios/chrome/browser/intelligence/actor/coordinator",
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
+  "+ios/chrome/browser/intelligence/actor/ui/actor_close_tab_confirmation_alert.h",
   "+ios/chrome/browser/intelligence/bwg/coordinator",
   "+ios/chrome/browser/intelligence/bwg/model",
   "+ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h",
