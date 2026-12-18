@@ -96,6 +96,95 @@ class JsCheckerEsLintTest(unittest.TestCase):
     )
     self.assertEqual(0, len(results))
 
+  def testMultilineArrowBodyBraces(self):
+    results = self._runChecks(
+      '''\
+export const f = (a: number, b: number) =>
+    a +
+    b;
+''',
+      'ts',
+    )
+    self._assertError(results, 'local/multiline-arrow-body-braces', 2)
+
+    results = self._runChecks(
+      '''\
+export const f = (a, b) =>
+    a +
+    b;
+''',
+      'js',
+    )
+    self._assertError(results, 'local/multiline-arrow-body-braces', 2)
+
+    results = self._runChecks(
+      '''\
+export const f = () => ({
+  a: 1,
+  b: 2,
+});
+''',
+      'ts',
+    )
+    self._assertError(results, 'local/multiline-arrow-body-braces', 1)
+
+    results = self._runChecks(
+      '''\
+export const f = (a: number, b: number) => (
+    a +
+    b
+);
+''',
+      'ts',
+    )
+    self._assertError(results, 'local/multiline-arrow-body-braces', 2)
+
+    # Single-line object literal return is allowed.
+    results = self._runChecks('export const f = () => ({a: 1});\n', 'ts')
+    self.assertEqual(0, len(results))
+
+    results = self._runChecks(
+      '''\
+export const f = (a: number, b: number) => {
+  return a +
+      b;
+};
+''',
+      'ts',
+    )
+    self.assertEqual(0, len(results))
+
+    results = self._runChecks(
+      '''\
+export const f = (a: number) =>
+    a + 1;
+''',
+      'ts',
+    )
+    self.assertEqual(0, len(results))
+
+    results = self._runChecks(
+      '''\
+declare function html(s: TemplateStringsArray, ...v: unknown[]):
+    unknown;
+export const f = (a: string) => html`
+  <div>${a}</div>
+`;
+''',
+      'ts',
+    )
+    self.assertEqual(0, len(results))
+
+    results = self._runChecks(
+      '''\
+export const f = (a: string) => `
+  ${a}
+`;
+''',
+      'ts',
+    )
+    self._assertError(results, 'local/multiline-arrow-body-braces', 1)
+
 
 if __name__ == '__main__':
   unittest.main()
