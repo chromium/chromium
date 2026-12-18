@@ -193,6 +193,8 @@ source_set("url_test_support") {
 
 test("url_unittests") {
   sources = [
+    "fuzz_test_utils.cc",
+    "fuzz_test_utils.h",
     "gurl_unittest.cc",
     "origin_unittest.cc",
     "run_all_unittests.cc",
@@ -235,6 +237,8 @@ test("url_unittests") {
     # Unit tests that are not supported by the current ICU alternatives on iOS.
     if (is_ios) {
       sources -= [
+        "fuzz_test_utils.cc",
+        "fuzz_test_utils.h",
         "origin_unittest.cc",
         "scheme_host_port_unittest.cc",
         "url_canon_icu_unittest.cc",
@@ -257,6 +261,28 @@ test("url_unittests") {
       "//url/mojom:mojom_traits",
       "//url/mojom:test_url_mojom_gurl",
     ]
+  }
+
+  # Must match the `FUZZ_TEST`s compiled in this configuration.
+  if (!use_platform_icu_alternatives || !is_ios) {
+    fuzztests = [
+      "OriginFuzzTest.DeserializePickleInvariants",
+      "OriginFuzzTest.DeserializeStringInvariants",
+      "SchemeHostPortFuzzTest.GurlRoundTripsThroughSchemeHostPort",
+      "SchemeHostPortFuzzTest.ValidTupleRoundTripsThroughGurl",
+    ]
+    if (!is_win) {
+      fuzztests += [
+        "AndroidWebViewSchemeHostPortFuzzTest.GurlRoundTripsThroughSchemeHostPort",
+        "AndroidWebViewSchemeHostPortFuzzTest.ValidTupleRoundTripsThroughGurl",
+      ]
+    }
+    if (!is_ios && !is_cronet_build) {
+      fuzztests += [
+        "OriginMojomTraitsFuzzTest.DeserializedOriginInvariants",
+        "OriginMojomTraitsFuzzTest.GurlToOriginInvariants",
+      ]
+    }
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

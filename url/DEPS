@@ -20,4 +20,7 @@ specific_include_rules = {
   ".*_shim\\.(cc|h)": [
     "+third_party/rust/cxx/v1/cxx.h",
   ],
+  "(.*_unittest\\.cc|fuzz_test_utils\\.(cc|h))": [
+    "+third_party/fuzztest",
+  ],
 }

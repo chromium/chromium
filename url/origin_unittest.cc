@@ -7,18 +7,28 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
+#include <string>
+#include <tuple>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/pickle.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/unguessable_token.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "third_party/fuzztest/src/fuzztest/fuzztest.h"
+#include "url/fuzz_test_utils.h"
 #include "url/gurl.h"
 #include "url/origin_abstract_tests.h"
 #include "url/origin_debug.h"
+#include "url/scheme_host_port.h"
 #include "url/url_util.h"
 
 namespace url {
@@ -65,7 +75,7 @@ class OriginTest : public ::testing::Test {
     return ::testing::AssertionSuccess();
   }
 
-  bool HasNonceTokenBeenInitialized(const url::Origin& origin) {
+  static bool HasNonceTokenBeenInitialized(const url::Origin& origin) {
     EXPECT_TRUE(origin.opaque());
     // Avoid calling nonce_.token() here, to not trigger lazy initialization.
     return !origin.nonce_->token_.is_empty();
@@ -73,7 +83,7 @@ class OriginTest : public ::testing::Test {
 
   Origin::Nonce CreateNonce() { return Origin::Nonce(); }
 
-  Origin::Nonce CreateNonce(base::UnguessableToken nonce) {
+  static Origin::Nonce CreateNonce(base::UnguessableToken nonce) {
     return Origin::Nonce(nonce);
   }
 
@@ -87,7 +97,7 @@ class OriginTest : public ::testing::Test {
 
   // Wrappers around url::Origin methods to expose it to tests.
 
-  std::optional<Origin> UnsafelyCreateOpaqueOriginWithoutNormalization(
+  static std::optional<Origin> UnsafelyCreateOpaqueOriginWithoutNormalization(
       std::string_view precursor_scheme,
       std::string_view precursor_host,
       uint16_t precursor_port,
@@ -96,7 +106,7 @@ class OriginTest : public ::testing::Test {
         precursor_scheme, precursor_host, precursor_port, nonce);
   }
 
-  std::optional<std::string> SerializeWithNonce(const Origin& origin) {
+  static std::optional<std::string> SerializeWithNonce(const Origin& origin) {
     return origin.SerializeWithNonce();
   }
 
@@ -104,7 +114,7 @@ class OriginTest : public ::testing::Test {
     return origin.SerializeWithNonceAndInitIfNeeded();
   }
 
-  std::optional<Origin> Deserialize(const std::string& value) {
+  static std::optional<Origin> Deserialize(const std::string& value) {
     return Origin::Deserialize(value);
   }
 
@@ -899,5 +909,115 @@ TEST_F(OriginTest, OriginWithAndroidWebViewHackEnabled) {
 INSTANTIATE_TYPED_TEST_SUITE_P(UrlOrigin,
                                AbstractOriginTest,
                                UrlOriginTestTraits);
+
+namespace {
+
+void CheckDeserializedOrigin(const std::string& serialized_origin) {
+  std::optional<Origin> origin = OriginTest::Deserialize(serialized_origin);
+  if (!origin.has_value()) {
+    return;
+  }
+
+  std::optional<std::string> serialized =
+      OriginTest::SerializeWithNonce(*origin);
+  ASSERT_TRUE(serialized.has_value());
+
+  if (origin->opaque()) {
+    ExpectOpaqueOriginInvariants(*origin);
+    if (OriginTest::HasNonceTokenBeenInitialized(*origin)) {
+      EXPECT_EQ(*origin, OriginTest::Deserialize(*serialized));
+    } else {
+      // `SerializeWithNonce()` does not initialize an uninitialized nonce, so
+      // `Deserialize()` produces a separate uninitialized nonce. Comparing two
+      // distinct uninitialized nonces triggers independent lazy initializations
+      // and compares unequal, so verify the opaque/uninitialized state and
+      // precursor tuple directly.
+      std::optional<Origin> roundtrip = OriginTest::Deserialize(*serialized);
+      ASSERT_TRUE(roundtrip.has_value());
+      EXPECT_TRUE(roundtrip->opaque());
+      EXPECT_FALSE(OriginTest::HasNonceTokenBeenInitialized(*roundtrip));
+      EXPECT_EQ(origin->GetTupleOrPrecursorTupleIfOpaque(),
+                roundtrip->GetTupleOrPrecursorTupleIfOpaque());
+    }
+  } else {
+    ExpectNonOpaqueOriginInvariants(*origin);
+    EXPECT_EQ(*origin, OriginTest::Deserialize(*serialized));
+  }
+}
+
+class OriginFuzzTest {
+ public:
+  void DeserializePickleInvariants(
+      const std::string& pickled_url,
+      std::optional<std::pair<uint64_t, uint64_t>> nonce_parts,
+      const std::string& trailing_bytes) {
+    base::Pickle pickle;
+    pickle.WriteString(pickled_url);
+    if (nonce_parts.has_value()) {
+      pickle.WriteUInt64(nonce_parts->first);
+      pickle.WriteUInt64(nonce_parts->second);
+    }
+    if (!trailing_bytes.empty()) {
+      pickle.WriteBytes(base::as_byte_span(trailing_bytes));
+    }
+
+    CheckDeserializedOrigin(base::Base64Encode(pickle.AsBytes()));
+  }
+
+  void DeserializeStringInvariants(const std::string& serialized_origin) {
+    CheckDeserializedOrigin(serialized_origin);
+  }
+
+  // Non-const as required by FuzzTest's member-function seed provider API.
+  std::vector<std::tuple<std::string>> ValidSerializedOriginSeeds() {
+    std::vector<std::tuple<std::string>> seeds = {
+        {""},
+        {"not-valid-base64!"},
+        {base::Base64Encode("abcd")},
+    };
+    const Origin seed_origins[] = {
+        Origin::Create(GURL("https://example.com")),
+        Origin::Create(GURL("file:///etc/hosts")),
+        Origin::Create(GURL("local-nonstandard://host:123/")),
+        Origin(),
+        Origin::Create(GURL("https://example.com")).DeriveNewOpaqueOrigin(),
+        OriginTest::UnsafelyCreateOpaqueOriginWithoutNormalization(
+            "https", "example.com", 443,
+            OriginTest::CreateNonce(
+                base::UnguessableToken::CreateForTesting(1, 2)))
+            .value(),
+    };
+    for (const Origin& origin : seed_origins) {
+      std::optional<std::string> serialized =
+          OriginTest::SerializeWithNonce(origin);
+      if (serialized.has_value()) {
+        seeds.emplace_back(std::move(*serialized));
+      }
+    }
+    return seeds;
+  }
+
+ private:
+  ScopedFuzzTestSchemes scoped_schemes_;
+};
+
+FUZZ_TEST_F(OriginFuzzTest, DeserializePickleInvariants)
+    .WithDomains(
+        FuzzUrlDomain(),
+        fuzztest::OptionalOf(fuzztest::PairOf(fuzztest::Arbitrary<uint64_t>(),
+                                              fuzztest::Arbitrary<uint64_t>())),
+        fuzztest::OneOf(fuzztest::Just<std::string>(""),
+                        fuzztest::Arbitrary<std::string>()))
+    .WithSeeds({{"https://example.com", std::nullopt, ""},
+                {"data:,foo", std::nullopt, ""},
+                {"", std::pair(1, 2), ""},
+                {"https://example.com", std::pair(0, 0), ""},
+                {"https://example.com", std::pair(1, 2), ""}});
+
+FUZZ_TEST_F(OriginFuzzTest, DeserializeStringInvariants)
+    .WithDomains(fuzztest::Arbitrary<std::string>())
+    .WithSeeds(&OriginFuzzTest::ValidSerializedOriginSeeds);
+
+}  // namespace
 
 }  // namespace url

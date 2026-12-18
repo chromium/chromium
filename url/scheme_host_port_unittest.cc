@@ -8,9 +8,13 @@
 #include <stdint.h>
 
 #include <array>
+#include <string>
 #include <string_view>
 
+#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/fuzztest/src/fuzztest/fuzztest.h"
+#include "url/fuzz_test_utils.h"
 #include "url/gurl.h"
 #include "url/url_util.h"
 
@@ -386,5 +390,72 @@ TEST_F(SchemeHostPortTest, SerializePortWithoutDefaultPort) {
                         port_zero.GetURL());
   EXPECT_EQ(port_zero, url::SchemeHostPort(port_zero.GetURL()));
 }
+
+class SchemeHostPortFuzzTest {
+ public:
+  void ValidTupleRoundTripsThroughGurl(const std::string& scheme,
+                                       const std::string& host,
+                                       uint16_t port) {
+    url::SchemeHostPort tuple(scheme, host, port);
+    if (!tuple.IsValid()) {
+      return;
+    }
+    url::ExpectValidSchemeHostPortInvariants(tuple);
+  }
+
+  void GurlRoundTripsThroughSchemeHostPort(const std::string& url_str) {
+    GURL url(url_str);
+    url::SchemeHostPort tuple(url);
+    if (!tuple.IsValid()) {
+      return;
+    }
+    EXPECT_TRUE(url.is_valid());
+    url::ExpectValidSchemeHostPortInvariants(tuple);
+  }
+
+ private:
+  url::ScopedFuzzTestSchemes scoped_schemes_;
+};
+
+FUZZ_TEST_F(SchemeHostPortFuzzTest, ValidTupleRoundTripsThroughGurl)
+    .WithDomains(url::FuzzSchemeDomain(),
+                 url::FuzzHostDomain(),
+                 url::FuzzPortDomain())
+    .WithSeeds({{"std-with-host", "", 0},
+                {"file", "", 0},
+                {"https", "example.com", 443}});
+
+FUZZ_TEST_F(SchemeHostPortFuzzTest, GurlRoundTripsThroughSchemeHostPort)
+    .WithDomains(url::FuzzUrlDomain())
+    .WithSeeds({"https://example.com/", "file:///etc/hosts",
+                "local-nonstandard://host/"});
+
+// The Android WebView non-standard scheme hack is Android-only, and on Windows
+// 1-character schemes like "c://" are reinterpreted as Windows drive-letter
+// file: URLs in DoCanonicalize().
+#if !BUILDFLAG(IS_WIN)
+class AndroidWebViewSchemeHostPortFuzzTest : public SchemeHostPortFuzzTest {
+ public:
+  AndroidWebViewSchemeHostPortFuzzTest() {
+    url::EnableNonStandardSchemesForAndroidWebView();
+  }
+};
+
+FUZZ_TEST_F(AndroidWebViewSchemeHostPortFuzzTest,
+            ValidTupleRoundTripsThroughGurl)
+    .WithDomains(url::FuzzSchemeDomain(),
+                 url::FuzzHostDomain(),
+                 url::FuzzPortDomain())
+    .WithSeeds({{"unknown-scheme", "", 0},
+                {"unknown-scheme", "host", 80},
+                {"android", "", 0},
+                {"https", "example.com", 443}});
+
+FUZZ_TEST_F(AndroidWebViewSchemeHostPortFuzzTest,
+            GurlRoundTripsThroughSchemeHostPort)
+    .WithDomains(url::FuzzUrlDomain())
+    .WithSeeds({"unknown-scheme://host/", "android:path",
+                "https://example.com/"});
+#endif  // !BUILDFLAG(IS_WIN)
 
 }  // namespace url

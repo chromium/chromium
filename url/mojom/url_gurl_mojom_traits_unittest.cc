@@ -15,8 +15,13 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/fuzztest/src/fuzztest/fuzztest.h"
+#include "url/fuzz_test_utils.h"
+#include "url/gurl.h"
 #include "url/mojom/origin.mojom.h"
 #include "url/mojom/url_test.mojom.h"
+#include "url/origin.h"
+#include "url/scheme_host_port.h"
 #include "url/url_util.h"
 
 namespace url {
@@ -318,5 +323,98 @@ TEST_F(MojoGURLStructTraitsTest, OriginDeserializationWithLocalNonStandard) {
 TEST_F(MojoGURLStructTraitsTest, TestMaxURLChars) {
   EXPECT_EQ(kMaxURLChars, mojom::kMaxURLChars);
 }
+
+namespace {
+
+void ExpectOriginMojoRoundTrip(const Origin& origin) {
+  Origin roundtrip;
+  EXPECT_TRUE(
+      mojo::test::SerializeAndDeserialize<mojom::Origin>(origin, roundtrip));
+  EXPECT_EQ(origin, roundtrip);
+}
+
+class OriginMojomTraitsFuzzTest {
+ public:
+  void DeserializedOriginInvariants(const std::string& scheme,
+                                    const std::string& host,
+                                    uint16_t port,
+                                    bool is_opaque) {
+    // Use a hard-coded `kNonce` because the nonce value doesn't affect
+    // deserialization (keeping the fuzzing effort focused on scheme, host, and
+    // port).
+    static const base::UnguessableToken kNonce =
+        base::UnguessableToken::CreateForTesting(1, 2);
+    std::optional<base::UnguessableToken> nonce =
+        is_opaque ? std::optional(kNonce) : std::nullopt;
+
+    mojom::OriginPtr input = mojom::Origin::New(scheme, host, port, nonce);
+    Origin origin;
+    if (!mojo::test::SerializeAndDeserialize<mojom::Origin>(input, origin)) {
+      return;
+    }
+
+    EXPECT_EQ(is_opaque, origin.opaque());
+    const SchemeHostPort& tuple = origin.GetTupleOrPrecursorTupleIfOpaque();
+    EXPECT_EQ(scheme, tuple.scheme());
+    EXPECT_EQ(host, tuple.host());
+    EXPECT_EQ(port, tuple.port());
+    ExpectOriginMojoRoundTrip(origin);
+
+    if (origin.opaque()) {
+      ExpectOpaqueOriginInvariants(origin);
+    } else {
+      ExpectNonOpaqueOriginInvariants(origin);
+    }
+  }
+
+  void GurlToOriginInvariants(const std::string& url_str) {
+    GURL url(url_str);
+    Origin origin = Origin::Create(url);
+
+    ExpectOriginMojoRoundTrip(origin);
+
+    if (url.is_valid()) {
+      EXPECT_TRUE(origin.CanBeDerivedFrom(url))
+          << "url=" << url << " origin=" << origin;
+
+      Origin derived = origin.DeriveNewOpaqueOrigin();
+      ExpectOpaqueOriginInvariants(derived);
+      ExpectOriginMojoRoundTrip(derived);
+      EXPECT_TRUE(derived.CanBeDerivedFrom(url))
+          << "url=" << url << " derived=" << derived;
+    }
+
+    if (origin.opaque()) {
+      ExpectOpaqueOriginInvariants(origin);
+      EXPECT_FALSE(origin.GetTupleOrPrecursorTupleIfOpaque().IsValid());
+    } else {
+      EXPECT_TRUE(url.is_valid());
+      ExpectNonOpaqueOriginInvariants(origin);
+    }
+  }
+
+ private:
+  ScopedFuzzTestSchemes scoped_schemes_;
+};
+
+FUZZ_TEST_F(OriginMojomTraitsFuzzTest, DeserializedOriginInvariants)
+    .WithDomains(FuzzSchemeDomain(),
+                 FuzzHostDomain(),
+                 FuzzPortDomain(),
+                 fuzztest::Arbitrary<bool>())
+    .WithSeeds({{"std-with-host", "", 0, false},
+                {"std-with-host", "", 0, true},
+                {"file", "", 0, false},
+                {"https", "example.com", 443, false},
+                {"https", "example.com", 443, true},
+                {"", "", 0, true}});
+
+FUZZ_TEST_F(OriginMojomTraitsFuzzTest, GurlToOriginInvariants)
+    .WithDomains(FuzzUrlDomain())
+    .WithSeeds({"https://example.com/", "blob:https://example.com/uuid",
+                "blob:null/uuid", "filesystem:http://example.com/temporary/",
+                "local-nonstandard://host:123/", "file:///etc/hosts"});
+
+}  // namespace
 
 }  // namespace url
