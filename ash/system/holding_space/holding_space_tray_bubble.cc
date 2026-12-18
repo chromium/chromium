@@ -5,6 +5,8 @@
 #include "ash/system/holding_space/holding_space_tray_bubble.h"
 
 #include <map>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "ash/bubble/bubble_utils.h"
@@ -295,11 +297,16 @@ class HoldingSpaceTrayBubble::ChildBubbleContainer
 
   void AnimationEnded(const gfx::Animation* animation) override {
     current_layout_ = target_layout_;
-    PreferredSizeChanged();
 
-    // Record layout animation smoothness.
-    layout_animation_throughput_tracker_->Stop();
-    layout_animation_throughput_tracker_.reset();
+    // Record layout animation smoothness before propagating layout changes,
+    // which may re-enter `PreferredSizeChanged()` and replace or reset the
+    // tracker.
+    if (auto layout_animation_throughput_tracker =
+            std::exchange(layout_animation_throughput_tracker_, std::nullopt)) {
+      layout_animation_throughput_tracker->Stop();
+    }
+
+    PreferredSizeChanged();
   }
 
  private:

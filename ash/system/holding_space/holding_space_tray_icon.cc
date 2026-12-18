@@ -4,6 +4,7 @@
 
 #include "ash/system/holding_space/holding_space_tray_icon.h"
 
+#include <utility>
 #include <vector>
 
 #include "ash/public/cpp/holding_space/holding_space_constants.h"
@@ -93,16 +94,25 @@ class HoldingSpaceTrayIcon::ResizeAnimation
 
   // views::AnimationDelegateViews:
   void AnimationEnded(const gfx::Animation* animation) override {
-    icon_->SetPreferredSize(target_size_);
     previews_container_->SetTransform(gfx::Transform());
 
     // Record animation smoothness.
     animation_throughput_tracker_.Stop();
+
+    // Must remain last because setting preferred size synchronously runs shelf
+    // layout, which may re-enter `HoldingSpaceTrayIcon` and destroy `this`.
+    icon_->SetPreferredSize(target_size_);
   }
 
   void AnimationProgressed(const gfx::Animation* animation) override {
+    // NOTE: Defer to `AnimationEnded()` when the animation completes.
+    const double current_value = animation->GetCurrentValue();
+    if (current_value == 1.0) {
+      return;
+    }
+
     const gfx::Size current_size = gfx::Tween::SizeValueBetween(
-        animation->GetCurrentValue(), initial_size_, target_size_);
+        current_value, initial_size_, target_size_);
 
     // Bounds grow from start to the end by default - for holding space tray
     // icon, the bounds are expected to grow from end to start. To achieve
@@ -126,8 +136,17 @@ class HoldingSpaceTrayIcon::ResizeAnimation
         metrics_util::ForSmoothnessV3(base::BindRepeating(
             holding_space_metrics::RecordPodResizeAnimationSmoothness)));
 
+    const base::TimeDelta duration = animation_.GetSlideDuration();
+
     animation_.Show();
-    AnimationProgressed(&animation_);
+
+    // NOTE: When duration is zero, `AnimationProgressed()` will be called
+    // synchronously at animation start so it doesn't need to be called here.
+    // `AnimationEnded()` will also be called synchronously which may result in
+    // `animation_` deletion so accessing it after `Show()` may be unsafe.
+    if (!duration.is_zero()) {
+      AnimationProgressed(&animation_);
+    }
   }
 
   void AdvanceToEnd() { animation_.End(); }
@@ -339,9 +358,8 @@ void HoldingSpaceTrayIcon::OnShelfAlignmentChanged(
   for (const auto& preview : previews_by_id_)
     preview.second->OnShelfAlignmentChanged(old_alignment, shelf_->alignment());
 
-  if (resize_animation_) {
-    resize_animation_->AdvanceToEnd();
-    resize_animation_.reset();
+  if (auto resize_animation = std::exchange(resize_animation_, nullptr)) {
+    resize_animation->AdvanceToEnd();
   }
 
   SetPreferredSize(CalculatePreferredSize({}));
@@ -357,9 +375,8 @@ void HoldingSpaceTrayIcon::OnShelfConfigUpdated() {
   for (const auto& preview : previews_by_id_)
     preview.second->OnShelfConfigChanged();
 
-  if (resize_animation_) {
-    resize_animation_->AdvanceToEnd();
-    resize_animation_.reset();
+  if (auto resize_animation = std::exchange(resize_animation_, nullptr)) {
+    resize_animation->AdvanceToEnd();
   }
 
   SetPreferredSize(CalculatePreferredSize({}));
@@ -374,9 +391,8 @@ void HoldingSpaceTrayIcon::OnOldItemAnimatedOut(
 }
 
 void HoldingSpaceTrayIcon::OnOldItemsRemoved() {
-  if (resize_animation_) {
-    resize_animation_->AdvanceToEnd();
-    resize_animation_.reset();
+  if (auto resize_animation = std::exchange(resize_animation_, nullptr)) {
+    resize_animation->AdvanceToEnd();
   }
 
   // Now that the old items have been removed, resize the icon, and update

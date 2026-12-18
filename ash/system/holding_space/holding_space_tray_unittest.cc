@@ -6,6 +6,7 @@
 
 #include <array>
 #include <deque>
+#include <utility>
 #include <vector>
 
 #include "ash/display/window_tree_host_manager.h"
@@ -39,6 +40,7 @@
 #include "ash/system/progress_indicator/progress_icon_animation.h"
 #include "ash/system/progress_indicator/progress_indicator.h"
 #include "ash/system/progress_indicator/progress_indicator_animation_registry.h"
+#include "ash/system/status_area_widget.h"
 #include "ash/system/tray/tray_constants.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_helper.h"
@@ -50,8 +52,11 @@
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "ash/wm/window_preview_view.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -84,6 +89,7 @@
 #include "ui/views/drag_utils.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
@@ -350,6 +356,32 @@ class ScopedTransformRecordingLayerDelegate : public ui::LayerDelegate {
   gfx::Vector2dF max_scale_;
   gfx::Vector2dF min_translation_;
   gfx::Vector2dF max_translation_;
+};
+
+// OneShotPreferredSizeObserver ------------------------------------------------
+
+// Runs a callback once on the next `OnViewPreferredSizeChanged()` notification
+// for an observed view, then immediately stops observing it.
+class OneShotPreferredSizeObserver : public views::ViewObserver {
+ public:
+  OneShotPreferredSizeObserver(views::View* view, base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(view);
+  }
+
+  OneShotPreferredSizeObserver(const OneShotPreferredSizeObserver&) = delete;
+  OneShotPreferredSizeObserver& operator=(const OneShotPreferredSizeObserver&) =
+      delete;
+
+ private:
+  // views::ViewObserver:
+  void OnViewPreferredSizeChanged(views::View* observed_view) override {
+    observation_.Reset();
+    std::move(callback_).Run();
+  }
+
+  base::OnceClosure callback_;
+  base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
 };
 
 }  // namespace
@@ -3704,6 +3736,85 @@ TEST_P(HoldingSpaceTrayVisibilityTest, TrayShowsForCorrectItemTypes) {
     // A suggestion alone should not show the tray.
     EXPECT_NE(test_api()->IsShowingInShelf(),
               HoldingSpaceItem::IsSuggestionType(GetType()));
+}
+
+class HoldingSpaceTrayIconResizeAnimationTest : public HoldingSpaceAshTestBase {
+ public:
+  void SetUp() override {
+    HoldingSpaceAshTestBase::SetUp();
+    test_api_ = std::make_unique<HoldingSpaceTestApi>();
+
+    auto* prefs = GetSessionControllerClient()->GetUserPrefService(
+        AccountId::FromUserEmail(kTestUser));
+    ASSERT_TRUE(prefs);
+    holding_space_prefs::MarkTimeOfFirstPin(prefs);
+    holding_space_prefs::SetPreviewsEnabled(prefs, true);
+  }
+
+  void TearDown() override {
+    test_api_.reset();
+    HoldingSpaceAshTestBase::TearDown();
+  }
+
+  HoldingSpaceTray* GetPrimaryTray() {
+    return GetPrimaryShelf()->status_area_widget()->holding_space_tray();
+  }
+
+  HoldingSpaceTestApi* test_api() { return test_api_.get(); }
+
+ private:
+  std::unique_ptr<HoldingSpaceTestApi> test_api_;
+};
+
+// Regression test for b/597845304: re-entering `HoldingSpaceTrayIcon` (for
+// example via `OnShelfAlignmentChanged()` or `OnShelfConfigUpdated()`) while
+// `ResizeAnimation::AnimationEnded()` is calling `SetPreferredSize()` must not
+// use `ResizeAnimation` after freeing it. Without the fix, the freed read is
+// caught under ASan (the size and alignment assertions may still pass in
+// non-ASan builds); this covers the `AdvanceToEnd()` path rather than natural
+// completion.
+TEST_F(HoldingSpaceTrayIconResizeAnimationTest,
+       DoesNotUseAfterFreeOnReentrantResetDuringAnimationEnded) {
+  // Show a single preview initially and wait for the session-start animation
+  // disabler task to finish so subsequent preview updates animate.
+  AddItem(HoldingSpaceItem::Type::kDownload, base::FilePath("/tmp/fake_1"));
+  GetPrimaryTray()->FirePreviewsUpdateTimerIfRunningForTesting();
+  ASSERT_TRUE(
+      RunUntil([&]() { return GetPrimaryTray()->IsShowAnimationEnabled(); }));
+
+  views::View* previews_icon = test_api()->GetPreviewsTrayIcon();
+  ASSERT_TRUE(IsViewVisible(previews_icon));
+  ASSERT_EQ(gfx::Size(kHoldingSpaceTrayIconDefaultPreviewSize, kTrayItemSize),
+            previews_icon->size());
+
+  // Start a non-zero-duration resize animation from one preview to two.
+  gfx::ScopedAnimationDurationScaleMode duration_scale_mode(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+  AddItem(HoldingSpaceItem::Type::kDownload, base::FilePath("/tmp/fake_2"));
+  GetPrimaryTray()->FirePreviewsUpdateTimerIfRunningForTesting();
+  ASSERT_EQ(gfx::Size(kHoldingSpaceTrayIconDefaultPreviewSize, kTrayItemSize),
+            previews_icon->size());
+
+  // Re-enter `HoldingSpaceTrayIcon::OnShelfAlignmentChanged()` synchronously
+  // while `ResizeAnimation::AnimationEnded()` invokes `SetPreferredSize()` from
+  // `OnOldItemsRemoved()`. Driving `AdvanceToEnd()` from a second preview
+  // update avoids hitting `ShelfConfig::observers_`'s `kDisallowReentrancy`
+  // `DUMP_WILL_BE_CHECK` in DCHECK-enabled builds.
+  OneShotPreferredSizeObserver observer(
+      previews_icon,
+      base::BindOnce(
+          [](Shelf* shelf) { shelf->SetAlignment(ShelfAlignment::kLeft); },
+          GetPrimaryShelf()));
+
+  // Adding a third item calls `OnOldItemsRemoved()` -> `AdvanceToEnd()` ->
+  // `AnimationEnded()` for the in-flight 1-to-2 resize animation.
+  AddItem(HoldingSpaceItem::Type::kDownload, base::FilePath("/tmp/fake_3"));
+  GetPrimaryTray()->FirePreviewsUpdateTimerIfRunningForTesting();
+
+  EXPECT_EQ(ShelfAlignment::kLeft, GetPrimaryShelf()->alignment());
+  EXPECT_EQ(
+      gfx::Size(kTrayItemSize, 2 * kHoldingSpaceTrayIconDefaultPreviewSize),
+      previews_icon->size());
 }
 
 }  // namespace ash
