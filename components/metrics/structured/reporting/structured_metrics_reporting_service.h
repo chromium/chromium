@@ -47,11 +47,9 @@ class StructuredMetricsReportingService : public metrics::ReportingService {
   MetricsLogUploader::MetricServiceType service_type() const override;
 
   // Methods for submitting UMA histograms.
-  void LogActualUploadInterval(base::TimeDelta interval) override;
   void LogResponseOrErrorCode(int response_code,
                               int error_code,
                               bool was_https) override;
-  void LogSuccessLogSize(size_t log_size) override;
   void LogLargeRejection(size_t log_size) override;
   void LogBackgroundUploadTaskPendingTime(base::TimeDelta time) override;
 

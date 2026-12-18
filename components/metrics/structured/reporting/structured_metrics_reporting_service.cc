@@ -66,13 +66,6 @@ StructuredMetricsReportingService::service_type() const {
 }
 
 // Methods for recording data to histograms.
-void StructuredMetricsReportingService::LogActualUploadInterval(
-    base::TimeDelta interval) {
-  base::UmaHistogramCustomCounts(
-      "StructuredMetrics.Reporting.ActualUploadInterval", interval.InMinutes(),
-      1, base::Hours(12).InMinutes(), 50);
-}
-
 void StructuredMetricsReportingService::LogResponseOrErrorCode(
     int response_code,
     int error_code,
@@ -86,11 +79,6 @@ void StructuredMetricsReportingService::LogResponseOrErrorCode(
     base::UmaHistogramSparse("StructuredMetrics.Reporting.HTTPErrorCode",
                              error_code);
   }
-}
-
-void StructuredMetricsReportingService::LogSuccessLogSize(size_t log_size) {
-  base::UmaHistogramMemoryKB("StructuredMetrics.Reporting.LogSize.OnSuccess",
-                             log_size);
 }
 
 void StructuredMetricsReportingService::LogLargeRejection(size_t log_size) {
