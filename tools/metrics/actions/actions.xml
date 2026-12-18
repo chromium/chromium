@@ -15569,6 +15569,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="HistoryPage_OpenTimePeriodFilterSheet">
+  <owner>aisulu@google.com</owner>
+  <owner>chrome-browser-privacy-team@google.com</owner>
+  <description>
+    User opened the history time period filter dropdown/sheet by clicking or
+    tapping the time period filter chip.
+  </description>
+</action>
+
 <action name="HistoryPage_RemoveSelected">
   <owner>chrome-analysis-team@google.com</owner>
   <description>

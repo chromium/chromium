@@ -631,6 +631,22 @@ suite('HistoryFilterChipsTest', function() {
       assertFalse(!!element.shadowRoot.querySelector('#clearAllButton'));
     });
 
+    test('OpeningDropdownRecordsAction', async () => {
+      element.showTimePeriodFilter = true;
+      element.timePeriodOptions = options;
+      await microtasksFinished();
+
+      const select = element.shadowRoot.querySelector<HTMLSelectElement>(
+          '#timePeriodSelect');
+      assertTrue(!!select);
+      assertEquals(0, browserService.getCallCount('recordAction'));
+
+      select.dispatchEvent(new MouseEvent('mousedown'));
+      assertDeepEquals(
+          ['HistoryPage_OpenTimePeriodFilterSheet'],
+          browserService.getArgs('recordAction'));
+    });
+
     test('SelectionRecordsHistogram', async () => {
       const histogram = 'HistoryPage.TimePeriodFilterSelected';
       element.showTimePeriodFilter = true;
