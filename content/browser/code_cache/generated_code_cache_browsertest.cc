@@ -68,25 +68,9 @@ std::string CodeCacheTestCaseToString(CodeCacheTestCase param) {
   }
 }
 
-enum class BackgroundResourceFetchTestCase {
-  kBackgroundResourceFetchEnabled,
-  kBackgroundResourceFetchDisabled,
-};
-
-std::string BackgroundResourceFetchTestCaseToString(
-    BackgroundResourceFetchTestCase param) {
-  switch (param) {
-    case BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled:
-      return "BackgroundResourceFetchEnabled";
-    case BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled:
-      return "BackgroundResourceFetchDisabled";
-  }
-}
-
 class CodeCacheBrowserTest
     : public ContentBrowserTest,
-      public testing::WithParamInterface<
-          std::pair<CodeCacheTestCase, BackgroundResourceFetchTestCase>> {
+      public testing::WithParamInterface<CodeCacheTestCase> {
  public:
   CodeCacheBrowserTest() {
     // This test directly inspects and manipulates `GeneratedCodeCache` objects
@@ -108,23 +92,10 @@ class CodeCacheBrowserTest
     feature_split_code_cache_by_network_isolation_key_.InitWithFeatureState(
         net::features::kSplitCodeCacheByNetworkIsolationKey,
         IsCachePartitioningEnabled());
-
-    if (IsBackgroundResourceFetchEnabled()) {
-      feature_background_resource_fetch_.InitAndEnableFeature(
-          blink::features::kBackgroundResourceFetch);
-    } else {
-      feature_background_resource_fetch_.InitAndDisableFeature(
-          blink::features::kBackgroundResourceFetch);
-    }
   }
 
   bool IsCachePartitioningEnabled() const {
-    return GetParam().first == CodeCacheTestCase::kCachePartitioningEnabled;
-  }
-
-  bool IsBackgroundResourceFetchEnabled() const {
-    return GetParam().second ==
-           BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled;
+    return GetParam() == CodeCacheTestCase::kCachePartitioningEnabled;
   }
 
   void SetUpOnMainThread() override {
@@ -338,29 +309,15 @@ class CodeCacheBrowserTest
   base::test::ScopedFeatureList feature_third_party_storage_partitioning_;
   base::test::ScopedFeatureList
       feature_split_code_cache_by_network_isolation_key_;
-  base::test::ScopedFeatureList feature_background_resource_fetch_;
 };
 
 INSTANTIATE_TEST_SUITE_P(
     All,
     CodeCacheBrowserTest,
-    testing::Values(
-        std::make_pair(
-            CodeCacheTestCase::kCachePartitioningEnabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            CodeCacheTestCase::kCachePartitioningEnabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled),
-        std::make_pair(
-            CodeCacheTestCase::kCachePartitioningDisabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            CodeCacheTestCase::kCachePartitioningDisabled,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    [](const testing::TestParamInfo<
-        std::pair<CodeCacheTestCase, BackgroundResourceFetchTestCase>>& info) {
-      return CodeCacheTestCaseToString(info.param.first) +
-             BackgroundResourceFetchTestCaseToString(info.param.second);
+    testing::Values(CodeCacheTestCase::kCachePartitioningEnabled,
+                    CodeCacheTestCase::kCachePartitioningDisabled),
+    [](const testing::TestParamInfo<CodeCacheTestCase>& info) {
+      return CodeCacheTestCaseToString(info.param);
     });
 
 IN_PROC_BROWSER_TEST_P(CodeCacheBrowserTest, CachingFromThirdPartyFrames) {

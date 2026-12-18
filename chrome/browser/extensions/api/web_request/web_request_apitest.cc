@@ -157,7 +157,6 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -742,20 +741,12 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
 
 using ContextType = extensions::browser_test_util::ContextType;
 
-enum class BackgroundResourceFetchTestCase {
-  kBackgroundResourceFetchEnabled,
-  kBackgroundResourceFetchDisabled,
-};
-
 class ExtensionWebRequestApiTestWithContextType
     : public ExtensionWebRequestApiTest,
-      public testing::WithParamInterface<
-          std::pair<ContextType, BackgroundResourceFetchTestCase>> {
+      public testing::WithParamInterface<ContextType> {
  public:
   ExtensionWebRequestApiTestWithContextType()
-      : ExtensionWebRequestApiTest(GetParam().first) {
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
+      : ExtensionWebRequestApiTest(GetParam()) {
     // TODO(crbug.com/395895368): the right fix is to set
     // network::switches::kIpAddressSpaceOverrides command line override, but
     // this is complicated by the fact that the different tests start the
@@ -763,14 +754,8 @@ class ExtensionWebRequestApiTestWithContextType
     // this command line switch needs to be set after the embedded test server
     // starts to obtain the correct port. Refactor tests to ensure the ones that
     // need the command line switch override are within a specific test class.
-    disabled_features.push_back(network::features::kLocalNetworkAccessChecks);
-    if (IsBackgroundResourceFetchEnabled()) {
-      enabled_features.push_back(blink::features::kBackgroundResourceFetch);
-    } else {
-      disabled_features.push_back(blink::features::kBackgroundResourceFetch);
-    }
-    feature_background_resource_fetch_.InitWithFeatures(enabled_features,
-                                                        disabled_features);
+    scoped_feature_list_.InitAndDisableFeature(
+        network::features::kLocalNetworkAccessChecks);
   }
   ExtensionWebRequestApiTestWithContextType(
       const ExtensionWebRequestApiTestWithContextType&) = delete;
@@ -778,29 +763,11 @@ class ExtensionWebRequestApiTestWithContextType
       const ExtensionWebRequestApiTestWithContextType&) = delete;
   ~ExtensionWebRequestApiTestWithContextType() override = default;
 
-  struct PrintToStringParamName {
-    std::string operator()(
-        const testing::TestParamInfo<
-            std::pair<ContextType, BackgroundResourceFetchTestCase>>& info)
-        const {
-      switch (info.param.second) {
-        case BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled:
-          return "BackgroundResourceFetchEnabled";
-        case BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled:
-          return "BackgroundResourceFetchDisabled";
-      }
-    }
-  };
-
  protected:
-  ContextType GetContextType() const { return GetParam().first; }
+  ContextType GetContextType() const { return GetParam(); }
 
  private:
-  bool IsBackgroundResourceFetchEnabled() const {
-    return GetParam().second ==
-           BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled;
-  }
-  base::test::ScopedFeatureList feature_background_resource_fetch_;
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Tests that use this class are checking for a sub-resource HSTS upgrade.
@@ -846,17 +813,9 @@ class ExtensionWebRequestApiTestWithContextTypeMV3
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    ExtensionWebRequestApiTestWithContextTypeMV3,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorker,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorker,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         ExtensionWebRequestApiTestWithContextTypeMV3,
+                         ::testing::Values(ContextType::kServiceWorker));
 
 IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextTypeMV3,
                        WebRequestApi) {
@@ -864,57 +823,27 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextTypeMV3,
   ASSERT_TRUE(RunExtensionTest("webrequest/test_api")) << message_;
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    ExtensionWebRequestApiTestWithContextType,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(PersistentBackground,
+                         ExtensionWebRequestApiTestWithContextType,
+                         ::testing::Values(ContextType::kPersistentBackground));
 
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    ExtensionWebRequestApiTestWithContextType,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         ExtensionWebRequestApiTestWithContextType,
+                         ::testing::Values(ContextType::kServiceWorkerMV2));
 
 INSTANTIATE_TEST_SUITE_P(
     PersistentBackground,
     ExtensionWebRequestApiTestWithContextTypeForHstsTopLevelNavigationOnly,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+    ::testing::Values(ContextType::kPersistentBackground));
 
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
 INSTANTIATE_TEST_SUITE_P(
     ServiceWorker,
     ExtensionWebRequestApiTestWithContextTypeForHstsTopLevelNavigationOnly,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+    ::testing::Values(ContextType::kServiceWorkerMV2));
 
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
@@ -1050,31 +979,15 @@ class ExtensionDevToolsProtocolTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    ExtensionDevToolsProtocolTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(PersistentBackground,
+                         ExtensionDevToolsProtocolTest,
+                         ::testing::Values(ContextType::kPersistentBackground));
 
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    ExtensionDevToolsProtocolTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         ExtensionDevToolsProtocolTest,
+                         ::testing::Values(ContextType::kServiceWorkerMV2));
 
 IN_PROC_BROWSER_TEST_P(ExtensionDevToolsProtocolTest,
                        HeaderOverriddenByExtension) {
@@ -3983,31 +3896,15 @@ class ExtensionWebRequestMockedClockTest
   base::subtle::ScopedTimeClockOverrides scoped_time_clock_override_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    ExtensionWebRequestMockedClockTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(PersistentBackground,
+                         ExtensionWebRequestMockedClockTest,
+                         ::testing::Values(ContextType::kPersistentBackground));
 
 // These tests use webRequestBlocking and/or declarativeWebRequest.
 // See crbug.com/332512510.
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    ExtensionWebRequestMockedClockTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorkerMV2,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         ExtensionWebRequestMockedClockTest,
+                         ::testing::Values(ContextType::kServiceWorkerMV2));
 
 // Tests that we correctly dispatch the OnActionIgnored event on an extension
 // if the extension's proposed redirect is ignored.
@@ -7030,30 +6927,14 @@ IN_PROC_BROWSER_TEST_P(WebRequestPersistentListenersTest,
 
 #if !BUILDFLAG(IS_ANDROID)
 // Android only supports manifest V3 / service worker.
-INSTANTIATE_TEST_SUITE_P(
-    PersistentBackground,
-    WebRequestPersistentListenersTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kPersistentBackground,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(PersistentBackground,
+                         WebRequestPersistentListenersTest,
+                         ::testing::Values(ContextType::kPersistentBackground));
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-INSTANTIATE_TEST_SUITE_P(
-    ServiceWorker,
-    WebRequestPersistentListenersTest,
-    ::testing::Values(
-        std::make_pair(
-            ContextType::kServiceWorker,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled),
-        std::make_pair(
-            ContextType::kServiceWorker,
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
-    ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(ServiceWorker,
+                         WebRequestPersistentListenersTest,
+                         ::testing::Values(ContextType::kServiceWorker));
 
 class ManifestV3WebRequestApiTest : public ExtensionWebRequestApiTest {
  public:

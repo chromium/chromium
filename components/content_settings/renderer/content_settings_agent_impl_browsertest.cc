@@ -28,7 +28,6 @@
 #include "net/cookies/site_for_cookies.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/navigation/navigation_params.h"
 #include "third_party/blink/public/mojom/loader/code_cache.mojom.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
@@ -196,25 +195,9 @@ class CommitTimeConditionChecker : public content::RenderFrameObserver {
 
 }  // namespace
 
-enum class BackgroundResourceFetchTestCase {
-  kBackgroundResourceFetchEnabled,
-  kBackgroundResourceFetchDisabled,
-};
-
-class ContentSettingsAgentImplBrowserTest
-    : public content::RenderViewTest,
-      public testing::WithParamInterface<BackgroundResourceFetchTestCase> {
+class ContentSettingsAgentImplBrowserTest : public content::RenderViewTest {
  protected:
   void SetUp() override {
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (IsBackgroundResourceFetchEnabled()) {
-      enabled_features.push_back(blink::features::kBackgroundResourceFetch);
-    } else {
-      disabled_features.push_back(blink::features::kBackgroundResourceFetch);
-    }
-    feature_background_resource_fetch_.InitWithFeatures(enabled_features,
-                                                        disabled_features);
     RenderViewTest::SetUp();
 
     // Set up a fake url loader factory to ensure that script loader can create
@@ -267,37 +250,15 @@ class ContentSettingsAgentImplBrowserTest
     mojo::Receiver<blink::mojom::CodeCacheHost> receiver_{this};
   };
 
-  bool IsBackgroundResourceFetchEnabled() const {
-    return GetParam() ==
-           BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled;
-  }
-
   void OnCodeCacheHostRequest(mojo::ScopedMessagePipeHandle handle) {
     fake_code_cache_hosts_.emplace_back(std::make_unique<FakeCodeCacheHost>(
         mojo::PendingReceiver<blink::mojom::CodeCacheHost>(std::move(handle))));
   }
 
   std::vector<std::unique_ptr<FakeCodeCacheHost>> fake_code_cache_hosts_;
-  base::test::ScopedFeatureList feature_background_resource_fetch_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ContentSettingsAgentImplBrowserTest,
-    testing::ValuesIn(
-        {BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled,
-         BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled}),
-    [](const testing::TestParamInfo<BackgroundResourceFetchTestCase>& info) {
-      switch (info.param) {
-        case (BackgroundResourceFetchTestCase::kBackgroundResourceFetchEnabled):
-          return "BackgroundResourceFetchEnabled";
-        case (
-            BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled):
-          return "BackgroundResourceFetchDisabled";
-      }
-    });
-
-TEST_P(ContentSettingsAgentImplBrowserTest, DidBlockContentType) {
+TEST_F(ContentSettingsAgentImplBrowserTest, DidBlockContentType) {
   MockContentSettingsAgentImpl mock_agent(GetMainRenderFrame());
   mock_agent.DidBlockContentType(ContentSettingsType::COOKIES);
   mock_agent.FlushForTesting();
@@ -312,7 +273,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest, DidBlockContentType) {
 
 // Tests that multiple invocations of AllowStorageAccessSync result in a single
 // IPC.
-TEST_P(ContentSettingsAgentImplBrowserTest, AllowStorageAccessSync) {
+TEST_F(ContentSettingsAgentImplBrowserTest, AllowStorageAccessSync) {
   base::HistogramTester histogram_tester;
   // Load some HTML, so we have a valid security origin.
   LoadHTMLWithUrlOverride("<html></html>", "https://example.com/");
@@ -339,7 +300,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest, AllowStorageAccessSync) {
 }
 
 // Tests that multiple invocations of AllowStorageAccess result in a single IPC.
-TEST_P(ContentSettingsAgentImplBrowserTest, AllowStorageAccess) {
+TEST_F(ContentSettingsAgentImplBrowserTest, AllowStorageAccess) {
   // Load some HTML, so we have a valid security origin.
   LoadHTMLWithUrlOverride("<html></html>", "https://example.com/");
   MockContentSettingsAgentImpl mock_agent(GetMainRenderFrame());
@@ -358,7 +319,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest, AllowStorageAccess) {
   EXPECT_EQ(1, mock_agent.allow_storage_access_count());
 }
 
-TEST_P(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesDisabledByRules) {
+TEST_F(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesDisabledByRules) {
   MockContentSettingsAgentImpl mock_agent(GetMainRenderFrame());
 
   LoadHTMLWithUrlOverride("<html></html>", "https://example.com/");
@@ -390,7 +351,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesDisabledByRules) {
   EXPECT_FALSE(agent->ShouldAutoupgradeMixedContent());
 }
 
-TEST_P(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesNoSettingsSet) {
+TEST_F(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesNoSettingsSet) {
   MockContentSettingsAgentImpl mock_agent(GetMainRenderFrame());
 
   ContentSettingsAgentImpl* agent =
@@ -398,7 +359,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest, MixedAutoupgradesNoSettingsSet) {
   EXPECT_TRUE(agent->ShouldAutoupgradeMixedContent());
 }
 
-TEST_P(ContentSettingsAgentImplBrowserTest,
+TEST_F(ContentSettingsAgentImplBrowserTest,
        EagerStorageAccessPermissionCheckEnabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
@@ -427,7 +388,7 @@ TEST_P(ContentSettingsAgentImplBrowserTest,
   EXPECT_EQ(1, mock_agent.allow_storage_access_count());
 }
 
-TEST_P(ContentSettingsAgentImplBrowserTest,
+TEST_F(ContentSettingsAgentImplBrowserTest,
        EagerStorageAccessPermissionCheckDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(

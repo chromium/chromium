@@ -19,4 +19,4 @@
 -OpenCodec/WebRtcMediaRecorderTest.StartAndDataAvailable/2
 
 # crbug.com/364371348
--All/BackForwardCacheNetworkLimitBrowserTest.ImageStillLoading*
+-BackForwardCacheNetworkLimitBrowserTest.ImageStillLoading*

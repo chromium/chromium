@@ -99,7 +99,7 @@
 -WebRtcGetUserMediaBrowserTest.TestGetUserMediaAspectRatio4To3
 
 # TODO(crbug.com/41482069): these flakily timeout.
--All/BackForwardCacheNetworkLimitBrowserTest.ImageStillLoading*
+-BackForwardCacheNetworkLimitBrowserTest.ImageStillLoading*
 
 # TODO(crbug.com/40276556): unexpected `fallback_after_restore` ID.
 # Resize-while-hidden should give the `DelegatedFrameHost` a new primary ID
