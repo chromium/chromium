@@ -33,6 +33,10 @@ export class DefaultBrowserModalAppElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
+      isWin10: {
+        type: Boolean,
+        reflect: true,
+      },
       hasAccepted_: {type: Boolean},
     };
   }
@@ -82,11 +86,17 @@ export class DefaultBrowserModalAppElement extends CrLitElement {
 
   accessor useSettingsIllustration: boolean =
       loadTimeData.getBoolean('useSettingsIllustration');
+  accessor isWin10: boolean = loadTimeData.getBoolean('isWin10');
 
   private accessor hasAccepted_: boolean = false;
   private isStickyModal_: boolean = loadTimeData.getBoolean('isStickyModal');
 
   private isModal_: boolean = loadTimeData.getBoolean('isModal');
+
+  protected getSettingsIllustrationSrc_(): string {
+    return this.isWin10 ? 'settings_illustration_win10.svg' :
+                          'settings_illustration.svg';
+  }
 
   protected showRetryAndClose_(): boolean {
     return this.isStickyModal_ && this.hasAccepted_;

@@ -13,6 +13,7 @@ build_webui("build") {
     "header_background.svg",
     "header_background_dark.svg",
     "settings_illustration.svg",
+    "settings_illustration_win10.svg",
   ]
 
   ts_files = [

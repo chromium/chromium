@@ -26,7 +26,7 @@ export function getHtml(this: DefaultBrowserModalAppElement) {
 
     ${this.useSettingsIllustration ? html`
       <div id="illustration">
-        <img src="settings_illustration.svg" alt="">
+        <img src="${this.getSettingsIllustrationSrc_()}" alt="">
       </div>
     ` : ''}
   </div>

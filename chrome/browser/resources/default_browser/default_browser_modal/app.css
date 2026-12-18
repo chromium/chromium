@@ -105,6 +105,11 @@
     0 2px 3px 0 rgba(0, 0, 0, 0.30);
 }
 
+:host([is-win10]) #illustration img {
+  padding: 0;
+  box-shadow: none;
+}
+
 #bottom-section {
   --space-gap: 24px;
   display: flex;

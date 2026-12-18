@@ -27,6 +27,7 @@ suite('DefaultBrowserModalAppWithIllustrationTest', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       useSettingsIllustration: true,
+      isWin10: false,
       confirmButton: 'Open settings',
       tryAgainButton: 'Try again',
       cancelButton: 'Set later',
@@ -61,6 +62,34 @@ suite('DefaultBrowserModalAppWithIllustrationTest', function() {
     assertTrue(isVisible(illustrationImg));
     assertEquals(
         'settings_illustration.svg', illustrationImg.getAttribute('src'));
+  });
+
+  test('CheckLayoutWin10', async function() {
+    loadTimeData.overrideValues({isWin10: true});
+
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    app = document.createElement('default-browser-modal-app');
+    document.body.appendChild(app);
+    await app.updateComplete;
+
+    assertTrue(app.useSettingsIllustration);
+    assertTrue(app.isWin10);
+    assertTrue(app.hasAttribute('is-win10'));
+
+    const illustration =
+        app.shadowRoot.querySelector<HTMLElement>('#illustration');
+    assertTrue(!!illustration);
+
+    const illustrationImg = illustration.querySelector('img');
+    assertTrue(!!illustrationImg);
+
+    const illustrationImgLoadPromise = eventToPromise('load', illustrationImg);
+    await illustrationImgLoadPromise;
+
+    assertTrue(isVisible(illustration));
+    assertTrue(isVisible(illustrationImg));
+    assertEquals(
+        'settings_illustration_win10.svg', illustrationImg.getAttribute('src'));
   });
 
   test('ClickSetDefault', function() {

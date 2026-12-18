@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "build/build_config.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal_handler.h"
@@ -27,6 +28,10 @@
 #include "net/base/url_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "base/win/windows_version.h"
+#endif
 
 DefaultBrowserModalUIConfig::DefaultBrowserModalUIConfig()
     : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
@@ -93,6 +98,11 @@ DefaultBrowserModalUI::DefaultBrowserModalUI(content::WebUI* web_ui)
   source->AddResourcePath("chrome_logo.svg", IDR_PRODUCT_LOGO_SVG);
 
   source->AddBoolean("useSettingsIllustration", use_settings_illustration);
+  bool is_win10 = false;
+#if BUILDFLAG(IS_WIN)
+  is_win10 = base::win::GetVersion() < base::win::Version::WIN11;
+#endif
+  source->AddBoolean("isWin10", is_win10);
   source->AddBoolean("isModal", is_modal);
   // Only query the sticky modal experiment for the real modal dialog. Pages
   // opened directly (e.g. by navigating to the URL) must not bind the Mojo
