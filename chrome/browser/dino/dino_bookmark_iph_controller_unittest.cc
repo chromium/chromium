@@ -17,6 +17,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/prefs/pref_service.h"
@@ -92,6 +93,26 @@ TEST_F(DinoBookmarkIphControllerTest, SavesBookmarkToBookmarkBarWhenEnabled) {
 
   EXPECT_TRUE(SaveDinoBookmarkFromPromo(profile()));
   EXPECT_TRUE(bookmark_model()->IsBookmarked(GURL(kDinoUrl)));
+  const bookmarks::BookmarkNode* node =
+      bookmark_model()->GetMostRecentlyAddedUserNodeForURL(GURL(kDinoUrl));
+  ASSERT_TRUE(node);
+  EXPECT_EQ(bookmark_model()->bookmark_bar_node(), node->parent());
+}
+
+TEST_F(DinoBookmarkIphControllerTest,
+       SavesBookmarkToAccountBookmarkBarWhenAvailable) {
+  base::test::ScopedFeatureList scoped_feature_list(kDinoDelight);
+  bookmark_model()->CreateAccountPermanentFolders();
+  ASSERT_TRUE(bookmark_model()->account_bookmark_bar_node());
+  ASSERT_FALSE(bookmark_model()->IsBookmarked(GURL(kDinoUrl)));
+
+  EXPECT_TRUE(SaveDinoBookmarkFromPromo(profile()));
+  EXPECT_TRUE(bookmark_model()->IsBookmarked(GURL(kDinoUrl)));
+  const bookmarks::BookmarkNode* node =
+      bookmark_model()->GetMostRecentlyAddedUserNodeForURL(GURL(kDinoUrl));
+  ASSERT_TRUE(node);
+  EXPECT_EQ(bookmark_model()->account_bookmark_bar_node(), node->parent());
+  EXPECT_TRUE(bookmark_model()->bookmark_bar_node()->children().empty());
 }
 
 TEST_F(DinoBookmarkIphControllerTest, DoesNotSaveWhenDinoDelightDisabled) {
