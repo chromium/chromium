@@ -367,7 +367,7 @@ export function assertFontsEqual(actual: string, expected: string): void {
 }
 
 export function getLineFocusPadding(app: AppElement): number {
-  const val = app.style.getPropertyValue('--line-focus-padding');
+  const val = app.$.container.style.paddingTop;
   return val ? parseInt(val) : 0;
 }
 

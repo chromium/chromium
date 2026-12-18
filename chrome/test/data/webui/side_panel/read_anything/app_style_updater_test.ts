@@ -60,11 +60,13 @@ suite('AppStyleUpdater', () => {
   test('line focus height depends on font scale', () => {
     visualBrowserProxy.fontSize = 1;
     updater.setLineFocusHeight();
-    assertEquals('2px', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        '2px', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
 
     visualBrowserProxy.fontSize = 2;
     updater.setLineFocusHeight();
-    assertEquals('4px', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        '4px', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('setLineFocusStyle with no line focus hides view', () => {
@@ -73,7 +75,8 @@ suite('AppStyleUpdater', () => {
     assertEquals('none', app.style.getPropertyValue('--line-focus-display'));
     assertEquals('', app.style.getPropertyValue('--line-focus-shadow'));
     assertEquals('', app.style.getPropertyValue('--line-focus-bg'));
-    assertEquals('', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        '', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('setLineFocusStyle with line focus off hides view', () => {
@@ -84,7 +87,8 @@ suite('AppStyleUpdater', () => {
     assertEquals('none', app.style.getPropertyValue('--line-focus-display'));
     assertEquals('', app.style.getPropertyValue('--line-focus-shadow'));
     assertEquals('', app.style.getPropertyValue('--line-focus-bg'));
-    assertEquals('', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        '', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('setLineFocusStyle with line focus line shows view', () => {
@@ -97,7 +101,8 @@ suite('AppStyleUpdater', () => {
     assertEquals(
         'var(--color-read-anything-line-focus-low-contrast-dark)',
         app.style.getPropertyValue('--line-focus-bg'));
-    assertNotEquals('', app.style.getPropertyValue('--line-focus-height'));
+    assertNotEquals(
+        '', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('setLineFocusStyle with line focus window shows view', () => {
@@ -110,7 +115,8 @@ suite('AppStyleUpdater', () => {
 
   test('setLineFocusStyle with line focus window does not set height', () => {
     updater.setLineFocusStyle(LineFocusType.WINDOW);
-    assertEquals('', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        '', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test(
@@ -154,8 +160,10 @@ suite('AppStyleUpdater', () => {
 
     updater.setLineFocusPos(pos, 0);
 
-    assertEquals(`${pos}px`, app.style.getPropertyValue('--line-focus-y'));
-    assertEquals('', app.style.getPropertyValue('--line-focus-height'));
+    assertEquals(
+        `${pos}px`, app.$.lineFocus.style.getPropertyValue('--line-focus-y'));
+    assertEquals(
+        '', app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('setLineFocusPos sets height', () => {
@@ -164,7 +172,8 @@ suite('AppStyleUpdater', () => {
     updater.setLineFocusPos(0, height);
 
     assertEquals(
-        `${height}px`, app.style.getPropertyValue('--line-focus-height'));
+        `${height}px`,
+        app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
   });
 
   test('line spacing depends on font size', () => {

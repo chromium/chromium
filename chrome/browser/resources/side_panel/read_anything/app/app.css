@@ -226,8 +226,6 @@
   max-width: var(--max-width);
   overflow-wrap: break-word;
   padding-inline-start: var(--container-inline-start-padding);
-  padding-top: var(--line-focus-padding);
-  padding-bottom: var(--line-focus-padding);
   width: 100%; /* Wrap text to width even with horizontal scroll bar */
 }
 
@@ -477,11 +475,11 @@ img.possibly-transparent-img {
     height: auto;
     overflow: visible;
     max-width: 100%;
-    /* Override the line focus padding set by the #appFlexParent #container
-     * rule above. It only exists so the first and last lines can scroll to
-     * the middle of the screen, and would print as blank space. */
-    padding-top: 0;
-    padding-bottom: 0;
+    /* Override the inline line focus padding. It only exists so the first and
+     * last lines can scroll to the middle of the screen, and would print as
+     * blank space. */
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
 
   .current-read-highlight,

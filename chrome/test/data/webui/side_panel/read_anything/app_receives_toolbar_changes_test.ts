@@ -254,7 +254,7 @@ suite('AppReceivesToolbarChanges', () => {
     assertEquals(0, getLineFocusPadding(app));
     // Ensure there's content so that padding can be added.
     app.updateContent();
-    await whenCheck(app, () => getLineFocusPadding(app) !== 0);
+    await whenCheck(app.$.container, () => getLineFocusPadding(app) !== 0);
     assertLT(0, getLineFocusPadding(app));
 
     // Toggling off should remove padding.
@@ -434,13 +434,15 @@ suite('AppReceivesToolbarChanges', () => {
         app, ToolbarEvent.LINE_FOCUS_STYLE,
         {detail: {data: LineFocusStyle.UNDERLINE}});
     await microtasksFinished();
-    const startingHeight = app.style.getPropertyValue('--line-focus-height');
+    const startingHeight =
+        app.$.lineFocus.style.getPropertyValue('--line-focus-height');
 
     visualBrowserProxy.fontSize = 3;
     emitFontSize(true);
     await microtasksFinished();
 
-    const newHeight = app.style.getPropertyValue('--line-focus-height');
+    const newHeight =
+        app.$.lineFocus.style.getPropertyValue('--line-focus-height');
     assertEquals('8px', newHeight);
     assertNotEquals(startingHeight, newHeight);
   });
@@ -453,13 +455,14 @@ suite('AppReceivesToolbarChanges', () => {
             {detail: {data: LineFocusStyle.SMALL_WINDOW}});
         await microtasksFinished();
         const startingHeight =
-            app.style.getPropertyValue('--line-focus-height');
+            app.$.lineFocus.style.getPropertyValue('--line-focus-height');
 
         visualBrowserProxy.fontSize = 3;
         emitFontSize(true);
         await microtasksFinished();
 
-        const newHeight = app.style.getPropertyValue('--line-focus-height');
+        const newHeight =
+            app.$.lineFocus.style.getPropertyValue('--line-focus-height');
         assertEquals(startingHeight, newHeight);
       });
 

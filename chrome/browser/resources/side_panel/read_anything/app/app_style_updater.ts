@@ -3,13 +3,13 @@
 // found in the LICENSE file.
 
 import {assertNotReachedCase} from '//resources/js/assert.js';
-import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {LineFocusType} from '../content/read_anything_types.js';
 import type {AudioBrowserProxy} from '../read_aloud/audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from '../read_aloud/audio_browser_proxy.js';
 import {Colors, LineSpacing} from '../read_anything_webui_enums.mojom-webui.js';
 
+import type {AppElement} from './app.js';
 import type {VisualBrowserProxy} from './visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from './visual_browser_proxy.js';
 
@@ -76,14 +76,18 @@ enum ColorSuffix {
 }
 
 // Handles updating the visual styles for the Reading mode content panel.
+// Settings are set as custom properties on the app so all content inherits
+// them. Values that change often, like the line focus position, are set on the
+// element that uses them, since changing an inherited property on the app
+// restyles all of the content.
 export class AppStyleUpdater {
-  private app_: CrLitElement;
+  private app_: AppElement;
   private visualBrowserProxy_: VisualBrowserProxy =
       VisualBrowserProxyImpl.getInstance();
   private audioBrowserProxy_: AudioBrowserProxy =
       AudioBrowserProxyImpl.getInstance();
 
-  constructor(app: CrLitElement) {
+  constructor(app: AppElement) {
     this.app_ = app;
   }
 
@@ -93,18 +97,20 @@ export class AppStyleUpdater {
   }
 
   setPaddingForLineFocus(padding: number) {
-    this.setStyle_('--line-focus-padding', `${padding}px`);
+    this.app_.$.container.style.paddingTop = `${padding}px`;
+    this.app_.$.container.style.paddingBottom = `${padding}px`;
   }
 
   getPaddingForLineFocus(): number {
-    const padding = this.app_.style.getPropertyValue('--line-focus-padding');
+    const padding = this.app_.$.container.style.paddingTop;
     return padding ? parseInt(padding) : 0;
   }
 
   setLineFocusPos(y: number, height: number) {
-    this.setStyle_('--line-focus-y', `${y}px`);
+    this.app_.$.lineFocus.style.setProperty('--line-focus-y', `${y}px`);
     if (height > 0) {
-      this.setStyle_('--line-focus-height', `${height}px`);
+      this.app_.$.lineFocus.style.setProperty(
+          '--line-focus-height', `${height}px`);
     }
   }
 
@@ -143,7 +149,7 @@ export class AppStyleUpdater {
     // The height of the line focus underline should be dependent on the font
     // size. This height should be overridden dynamically if the line focus is a
     // window.
-    this.setStyle_(
+    this.app_.$.lineFocus.style.setProperty(
         '--line-focus-height',
         `${
             this.visualBrowserProxy_.getFontSize() *

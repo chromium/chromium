@@ -102,7 +102,7 @@ suite('AppLineFocus', () => {
     assertEquals(0, getLineFocusPadding(app));
 
     app.updateContent();
-    await whenCheck(app, () => getLineFocusPadding(app) !== 0);
+    await whenCheck(app.$.container, () => getLineFocusPadding(app) !== 0);
 
     assertLT(0, getLineFocusPadding(app));
   });
@@ -323,8 +323,8 @@ suite('AppLineFocus', () => {
         }
 
         assertLT(0, getLineFocusPadding(app));
-        const staticY =
-            Number.parseFloat(app.style.getPropertyValue('--line-focus-y'));
+        const staticY = Number.parseFloat(
+            app.$.lineFocus.style.getPropertyValue('--line-focus-y'));
 
         const cursorScrollEnd =
             eventToPromise('scrollend', app.$.containerScroller);
@@ -338,8 +338,8 @@ suite('AppLineFocus', () => {
         await microtasksFinished();
 
         assertEquals(0, getLineFocusPadding(app));
-        const cursorY =
-            Number.parseFloat(app.style.getPropertyValue('--line-focus-y'));
+        const cursorY = Number.parseFloat(
+            app.$.lineFocus.style.getPropertyValue('--line-focus-y'));
         const firstLineTop =
             calculateTextBounds(
                 app.$.container, app.$.appFlexParent.clientHeight)
@@ -394,9 +394,11 @@ suite('AppLineFocus', () => {
 
           app.onLineFocusContentPositionChange(10, 20, 50);
 
-          assertEquals('10px', app.style.getPropertyValue('--line-focus-y'));
           assertEquals(
-              '20px', app.style.getPropertyValue('--line-focus-height'));
+              '10px', app.$.lineFocus.style.getPropertyValue('--line-focus-y'));
+          assertEquals(
+              '20px',
+              app.$.lineFocus.style.getPropertyValue('--line-focus-height'));
           assertEquals(0, caretCalls);
           assertEquals(0, onLineFocusChangeCalls);
 
@@ -635,8 +637,8 @@ suite('AppLineFocus', () => {
         await microtasksFinished();
 
         assertEquals(0, getLineFocusPadding(app));
-        const cursorY =
-            Number.parseFloat(app.style.getPropertyValue('--line-focus-y'));
+        const cursorY = Number.parseFloat(
+            app.$.lineFocus.style.getPropertyValue('--line-focus-y'));
         const titleBottom =
             calculateTextBounds(
                 app.$.container, app.$.appFlexParent.clientHeight)
