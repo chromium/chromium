@@ -1020,6 +1020,7 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         mOriginalProfileToken = ProfileTokenProvider.fromProfile(mProfile);
         mTabPersistencePolicy =
                 new TabbedModeTabPersistencePolicy(
+                        mOriginalProfileToken,
                         TabMetadataFileManager.getMetadataFileName(ARCHIVED_WINDOW_TAG),
                         /* otherWindowTag= */ null,
                         /* mergeTabsOnStartup= */ false,

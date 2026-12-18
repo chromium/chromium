@@ -71,6 +71,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -3731,7 +3732,11 @@ public class TabPersistentStoreUnitTest {
             TabModelSelector selector, int selectorIndex) {
         TabbedModeTabPersistencePolicy policy =
                 new TabbedModeTabPersistencePolicy(
-                        selectorIndex, false, true, ObservableSuppliers.createNonNull(false));
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        selectorIndex,
+                        false,
+                        true,
+                        ObservableSuppliers.createNonNull(false));
         return new TabPersistentStoreImpl(
                 TabOrchestratorType.TABBED,
                 policy,

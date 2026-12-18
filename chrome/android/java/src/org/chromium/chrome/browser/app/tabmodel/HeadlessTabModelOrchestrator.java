@@ -63,6 +63,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
         ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
         TabPersistencePolicy policy =
                 new TabbedModeTabPersistencePolicy(
+                        profileToken,
                         windowId,
                         /* mergeTabsOnStartup= */ false,
                         /* tabMergingEnabled= */ false,

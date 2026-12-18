@@ -51,8 +51,10 @@ import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.TestProfileProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -135,7 +137,9 @@ public class CustomTabTabPersistencePolicyTest {
         File baseStateDirectory = TabStateDirectory.getOrCreateBaseStateDirectory();
         assertNotNull(baseStateDirectory);
 
-        CustomTabTabPersistencePolicy policy = new CustomTabTabPersistencePolicy(7, false);
+        CustomTabTabPersistencePolicy policy =
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, 7, false);
         File stateDirectory = policy.getOrCreateStateDirectory();
         assertNotNull(stateDirectory);
 
@@ -222,7 +226,11 @@ public class CustomTabTabPersistencePolicyTest {
                         cct2.getCustomTabTabPersistencePolicy().getActivityId()));
 
         // Recreating cct1 from savedState clears it from sSavedActivityIds.
-        new CustomTabTabPersistencePolicy(cct1, savedState, /* intentDataProvider= */ null);
+        new CustomTabTabPersistencePolicy(
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                cct1,
+                savedState,
+                /* intentDataProvider= */ null);
         tabIds.clear();
         activityIds.clear();
         CustomTabTabPersistencePolicy.getAllLiveTabAndActivityIds(tabIds, activityIds);
@@ -240,7 +248,9 @@ public class CustomTabTabPersistencePolicyTest {
         File baseStateDirectory = TabStateDirectory.getOrCreateBaseStateDirectory();
         assertNotNull(baseStateDirectory);
 
-        CustomTabTabPersistencePolicy policy = new CustomTabTabPersistencePolicy(2, false);
+        CustomTabTabPersistencePolicy policy =
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, 2, false);
         File stateDirectory = policy.getOrCreateStateDirectory();
         assertNotNull(stateDirectory);
 
@@ -374,7 +384,9 @@ public class CustomTabTabPersistencePolicyTest {
         File baseStateDirectory = TabStateDirectory.getOrCreateBaseStateDirectory();
         assertNotNull(baseStateDirectory);
 
-        CustomTabTabPersistencePolicy policy = new CustomTabTabPersistencePolicy(2, true);
+        CustomTabTabPersistencePolicy policy =
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, 2, true);
         File stateDirectory = policy.getOrCreateStateDirectory();
         assertNotNull(stateDirectory);
 
@@ -399,11 +411,19 @@ public class CustomTabTabPersistencePolicyTest {
     public void testActivityUuidSavedAndRestoredFromBundle() {
         CustomTabActivity cct1 = buildTestCustomTabActivity(7, new int[] {10}, null);
         CustomTabTabPersistencePolicy policy1 =
-                new CustomTabTabPersistencePolicy(cct1, null, /* intentDataProvider= */ null);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        cct1,
+                        null,
+                        /* intentDataProvider= */ null);
 
         CustomTabActivity cct2 = buildTestCustomTabActivity(7, new int[] {20}, null);
         CustomTabTabPersistencePolicy policy2 =
-                new CustomTabTabPersistencePolicy(cct2, null, /* intentDataProvider= */ null);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        cct2,
+                        null,
+                        /* intentDataProvider= */ null);
 
         // Two CustomTabActivities sharing the same taskId (7) must get distinct metadata files.
         assertTrue(
@@ -416,7 +436,10 @@ public class CustomTabTabPersistencePolicyTest {
 
         CustomTabTabPersistencePolicy restoredPolicy1 =
                 new CustomTabTabPersistencePolicy(
-                        cct1, savedInstanceState, /* intentDataProvider= */ null);
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        cct1,
+                        savedInstanceState,
+                        /* intentDataProvider= */ null);
         assertEquals(policy1.getMetadataFileName(), restoredPolicy1.getMetadataFileName());
     }
 
@@ -439,7 +462,8 @@ public class CustomTabTabPersistencePolicyTest {
         Mockito.when(intentDataProvider.getTabbedCctAccountId()).thenReturn("user_account_123");
 
         CustomTabTabPersistencePolicy policy =
-                new CustomTabTabPersistencePolicy(cct, null, intentDataProvider);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, cct, null, intentDataProvider);
         policy.setTaskRunner(mSequencedTaskRunner);
 
         File stateDir = policy.getOrCreateStateDirectory();
@@ -484,7 +508,8 @@ public class CustomTabTabPersistencePolicyTest {
         // When account ID is omitted (null), the directory falls back to "acct_default".
         Mockito.when(intentDataProvider.getTabbedCctAccountId()).thenReturn(null);
         CustomTabTabPersistencePolicy defaultAcctPolicy =
-                new CustomTabTabPersistencePolicy(cct, null, intentDataProvider);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, cct, null, intentDataProvider);
         File defaultStateDir = defaultAcctPolicy.getOrCreateStateDirectory();
         assertEquals("acct_default", defaultStateDir.getName());
         assertEquals(
@@ -507,7 +532,10 @@ public class CustomTabTabPersistencePolicyTest {
         Bundle legacySavedInstanceState = new Bundle();
         CustomTabTabPersistencePolicy policy =
                 new CustomTabTabPersistencePolicy(
-                        cct, legacySavedInstanceState, /* intentDataProvider= */ null);
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        cct,
+                        legacySavedInstanceState,
+                        /* intentDataProvider= */ null);
 
         File stateDirectory = policy.getOrCreateStateDirectory();
         File legacyMetadataFile =
@@ -538,6 +566,11 @@ public class CustomTabTabPersistencePolicyTest {
             @Override
             public TabModelSelectorImpl getTabModelSelector() {
                 return selectorImpl;
+            }
+
+            @Override
+            public ProfileToken getProfileToken() {
+                return ProfileTokenProvider.DEFAULT_PROFILE_TOKEN;
             }
         };
     }

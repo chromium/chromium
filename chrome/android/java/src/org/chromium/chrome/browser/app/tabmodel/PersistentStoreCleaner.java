@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.app.tabmodel.TabStateStore.TabStateStoreClean
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabId;
@@ -138,6 +139,7 @@ public class PersistentStoreCleaner implements Destroyable {
         // Do not need to provide a valid window ID, since it is not used for any operation.
         TabbedModeTabPersistencePolicy persistencePolicy =
                 new TabbedModeTabPersistencePolicy(
+                        ProfileTokenProvider.fromProfile(profile),
                         /* selectorIndex= */ TabWindowManager.INVALID_WINDOW_ID,
                         /* mergeTabsOnStartup= */ false,
                         /* tabMergingEnabled= */ false,

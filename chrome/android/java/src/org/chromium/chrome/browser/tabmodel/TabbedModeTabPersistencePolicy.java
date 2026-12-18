@@ -23,6 +23,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
@@ -81,6 +82,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
     /**
      * Constructs a persistence policy that handles the Tabbed mode specific logic.
      *
+     * @param profileToken The token of the regular profile.
      * @param metadataFileName The state file name to pull and save state to.
      * @param otherWindowTag The window tag to use for merging. Must be non-null if either {@code
      *     mergeTabsOnStartup} or {@code tabMergingEnabled} are true and is ignored if both are
@@ -92,6 +94,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
      * @param isRecreatingSupplier A supplier of whether the activity is recreating.
      */
     public TabbedModeTabPersistencePolicy(
+            ProfileToken profileToken,
             String metadataFileName,
             @Nullable String otherWindowTag,
             boolean mergeTabsOnStartup,
@@ -113,6 +116,7 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
     /**
      * Constructs a persistence policy that handles the Tabbed mode specific logic.
      *
+     * @param profileToken The token of the regular profile.
      * @param selectorIndex The index that represents which state file to pull and save state to.
      *     This is used when there can be more than one TabModelSelector.
      * @param mergeTabsOnStartup Whether this policy should handle merging tabs from all available
@@ -122,11 +126,13 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
      * @param isRecreatingSupplier A supplier of whether the activity is recreating.
      */
     public TabbedModeTabPersistencePolicy(
+            ProfileToken profileToken,
             int selectorIndex,
             boolean mergeTabsOnStartup,
             boolean tabMergingEnabled,
             Supplier<Boolean> isRecreatingSupplier) {
         this(
+                profileToken,
                 getMetadataFileNameForIndex(selectorIndex),
                 Integer.toString(selectorIndex == 0 ? 1 : 0),
                 mergeTabsOnStartup,

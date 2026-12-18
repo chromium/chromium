@@ -71,6 +71,7 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -557,7 +558,10 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         Bundle legacySavedInstanceState = new Bundle();
         CustomTabTabPersistencePolicy realPolicy =
                 new CustomTabTabPersistencePolicy(
-                        mActivity1, legacySavedInstanceState, mIntentDataProvider);
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        mActivity1,
+                        legacySavedInstanceState,
+                        mIntentDataProvider);
         TestCustomTabActivity activityWithRealPolicy =
                 new TestCustomTabActivity(TASK_ID, realPolicy, mNavigationController1);
 
@@ -698,13 +702,20 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         // Simulate a recreating activity whose savedInstanceState preserves its active metadata
         // filename, with persisted tab 301 on disk, before loadState()/markTabStateInitialized().
         CustomTabTabPersistencePolicy initialPolicy =
-                new CustomTabTabPersistencePolicy(mActivity1, null, mIntentDataProvider);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        mActivity1,
+                        null,
+                        mIntentDataProvider);
         Bundle savedInstanceState = new Bundle();
         initialPolicy.saveToBundle(savedInstanceState);
 
         CustomTabTabPersistencePolicy recreatingPolicy =
                 new CustomTabTabPersistencePolicy(
-                        mActivity1, savedInstanceState, mIntentDataProvider);
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        mActivity1,
+                        savedInstanceState,
+                        mIntentDataProvider);
         TestCustomTabActivity recreatingActivity =
                 new TestCustomTabActivity(TASK_ID, recreatingPolicy, mNavigationController1);
 
@@ -819,7 +830,11 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         when(mIntentDataProvider.getTabbedCctAccountId()).thenReturn(ACCOUNT_A);
 
         CustomTabTabPersistencePolicy realPolicy =
-                new CustomTabTabPersistencePolicy(mActivity1, null, mIntentDataProvider);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        mActivity1,
+                        null,
+                        mIntentDataProvider);
         File stateDir = realPolicy.getOrCreateStateDirectory();
 
         // Create an expired tab_state_app referencing tab 601.
@@ -1247,7 +1262,11 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         when(incognitoProfile.isOffTheRecord()).thenReturn(true);
 
         CustomTabTabPersistencePolicy realPolicy2 =
-                new CustomTabTabPersistencePolicy(mActivity2, null, mIntentDataProvider);
+                new CustomTabTabPersistencePolicy(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        mActivity2,
+                        null,
+                        mIntentDataProvider);
         TestCustomTabActivity activity2 =
                 new TestCustomTabActivity(
                         TASK_ID, realPolicy2, mock(CustomTabActivityNavigationController.class));

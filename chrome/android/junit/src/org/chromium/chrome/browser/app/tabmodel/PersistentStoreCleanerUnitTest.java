@@ -757,6 +757,7 @@ public class PersistentStoreCleanerUnitTest {
     public void testPersistentStoreCleanerFactory_getIfInstantiatedForProfile() {
         PersistentStoreCleanerFactory.setForTesting(null);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertNull(PersistentStoreCleanerFactory.getIfInstantiatedForProfile(mProfile));
 
         PersistentStoreCleaner cleaner = PersistentStoreCleanerFactory.getForProfile(mProfile);
@@ -806,6 +807,7 @@ public class PersistentStoreCleanerUnitTest {
                 .thenReturn(Collections.singletonList(mTabModelSelector));
         when(mTabWindowManager.getWindowIdForSelector(mTabModelSelector)).thenReturn(1);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mTabWindowManager.isAllTabStateInitialized()).thenReturn(true);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(false);
 

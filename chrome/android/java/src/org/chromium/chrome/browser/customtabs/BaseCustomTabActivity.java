@@ -1916,7 +1916,10 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
         if (mCustomTabTabPersistencePolicy == null) {
             mCustomTabTabPersistencePolicy =
                     new CustomTabTabPersistencePolicy(
-                            this, getSavedInstanceState(), mIntentDataProvider);
+                            assertNonNull(getProfileToken()),
+                            this,
+                            getSavedInstanceState(),
+                            mIntentDataProvider);
         }
         return mCustomTabTabPersistencePolicy;
     }

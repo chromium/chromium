@@ -38,6 +38,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabPersistenceFileInfo.TabStateFileInfo;
 import org.chromium.chrome.browser.tabpersistence.TabMetadataFileManager;
@@ -83,6 +84,7 @@ public class TabbedModeTabPersistencePolicyUnitTest {
 
     private static TabbedModeTabPersistencePolicy createPolicy() {
         return new TabbedModeTabPersistencePolicy(
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                 TabMetadataFileManager.SAVED_METADATA_FILE_PREFIX + "0",
                 /* otherWindowTag= */ null,
                 /* mergeTabsOnStartup= */ false,

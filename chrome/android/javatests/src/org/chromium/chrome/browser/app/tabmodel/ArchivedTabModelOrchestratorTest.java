@@ -56,6 +56,7 @@ import org.chromium.chrome.browser.DeferredStartupHandler;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabArchiverImpl;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
@@ -142,7 +143,12 @@ public class ArchivedTabModelOrchestratorTest {
             Collections.synchronizedMap(new HashMap<>());
     private final List<TabGroupSyncService.Observer> mSyncObservers = new CopyOnWriteArrayList<>();
     private final TabPersistencePolicy mTabPersistencePolicy =
-            new TabbedModeTabPersistencePolicy(0, false, false, SupplierUtils.alwaysFalse());
+            new TabbedModeTabPersistencePolicy(
+                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                    0,
+                    false,
+                    false,
+                    SupplierUtils.alwaysFalse());
 
     @Before
     public void setUp() throws Exception {

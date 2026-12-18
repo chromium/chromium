@@ -28,6 +28,7 @@ import org.chromium.base.task.TaskRunner;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -122,7 +123,16 @@ public class CustomTabTabPersistencePolicy implements TabPersistencePolicy {
     private volatile @Nullable File mStateDirectory;
     private boolean mDestroyed;
 
+    /**
+     * Constructs a persistence policy that handles Custom Tab specific persistence behaviors.
+     *
+     * @param profileToken The token of the regular profile.
+     * @param activity The hosting Custom Tab {@link Activity}.
+     * @param savedInstanceState The saved instance state bundle, or null.
+     * @param intentDataProvider The {@link BrowserServicesIntentDataProvider} for the Custom Tab.
+     */
     public CustomTabTabPersistencePolicy(
+            ProfileToken profileToken,
             Activity activity,
             @Nullable Bundle savedInstanceState,
             @Nullable BrowserServicesIntentDataProvider intentDataProvider) {
@@ -156,12 +166,13 @@ public class CustomTabTabPersistencePolicy implements TabPersistencePolicy {
     /**
      * Constructor for slightly simplifying testing.
      *
+     * @param profileToken The token of the regular profile.
      * @param taskId The task ID that the owning Custom Tab is in.
      * @param shouldRestore Whether an attempt to restore tab state information should be done on
      *     startup.
      */
     @VisibleForTesting
-    CustomTabTabPersistencePolicy(int taskId, boolean shouldRestore) {
+    CustomTabTabPersistencePolicy(ProfileToken profileToken, int taskId, boolean shouldRestore) {
         mTaskId = taskId;
         mActivityId = Integer.toString(taskId);
         mShouldRestore = shouldRestore;

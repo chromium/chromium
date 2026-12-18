@@ -264,6 +264,7 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         // Instantiate TabPersistentStore
         mTabPersistencePolicy =
                 new TabbedModeTabPersistencePolicy(
+                        mOriginalProfileToken,
                         assignedIndex,
                         mergeTabsOnStartup,
                         mTabMergingEnabled,
