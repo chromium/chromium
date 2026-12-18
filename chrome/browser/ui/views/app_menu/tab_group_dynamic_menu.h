@@ -14,8 +14,6 @@
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "ui/actions/actions.h"
 
-class Profile;
-
 namespace favicon {
 class FaviconService;
 }
@@ -41,8 +39,7 @@ class TabGroupDynamicMenu {
 
   void BuildTabGroupCommands(std::optional<tab_groups::SavedTabGroup> group,
                              actions::BaseAction* parent_item,
-                             const base::Uuid& uuid,
-                             Profile* profile);
+                             const base::Uuid& uuid);
   void BuildTabGroupData(std::optional<tab_groups::SavedTabGroup> group,
                          favicon::FaviconService* favicon_service,
                          actions::ActionItem* parent_item);

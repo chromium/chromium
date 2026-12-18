@@ -1110,16 +1110,6 @@ TEST_F(ActionAppMenuTest, PopulatesTabGroupsSubmenu) {
       /*position=*/std::nullopt, group_guid);
   sync_service->AddGroup(std::move(group));
 
-  base::Uuid shared_group_guid = base::Uuid::GenerateRandomV4();
-  tab_groups::SavedTabGroupTab shared_tab(GURL("https://example.com/3"),
-                                          u"Shared Tab", shared_group_guid,
-                                          /*position=*/0);
-  tab_groups::SavedTabGroup shared_group(
-      u"My Shared Tab Group", tab_groups::TabGroupColorId::kRed, {shared_tab},
-      /*position=*/std::nullopt, shared_group_guid);
-  shared_group.SetCollaborationId(syncer::CollaborationId("collab"));
-  sync_service->AddGroup(std::move(shared_group));
-
   base::test::ScopedFeatureList feature_list(features::kTabCopyLinks);
 
   base::MockCallback<base::RepeatingClosure> on_menu_closed;
@@ -1149,22 +1139,14 @@ TEST_F(ActionAppMenuTest, PopulatesTabGroupsSubmenu) {
   ASSERT_TRUE(tab_groups_submenu);
 
   views::MenuItemView* group_item = nullptr;
-  views::MenuItemView* shared_group_item = nullptr;
   for (views::MenuItemView* item : tab_groups_submenu->GetMenuItems()) {
     if (item->title() == u"My Test Tab Group") {
       group_item = item;
-    } else if (item->title() == u"My Shared Tab Group") {
-      shared_group_item = item;
     }
   }
   ASSERT_NE(group_item, nullptr);
   EXPECT_TRUE(group_item->HasSubmenu());
-  ASSERT_NE(shared_group_item, nullptr);
-  EXPECT_TRUE(shared_group_item->HasSubmenu());
-
-  // Verify minor icon on shared tab group vs regular tab group.
   EXPECT_TRUE(group_item->GetMinorIcon().IsEmpty());
-  EXPECT_FALSE(shared_group_item->GetMinorIcon().IsEmpty());
 
   // Verify group commands inside the group submenu.
   views::SubmenuView* group_submenu = group_item->GetSubmenu();

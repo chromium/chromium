@@ -227,19 +227,6 @@ std::unique_ptr<ui::SimpleMenuModel> STGEverythingMenu::CreateMenuModel(
 
     menu_model->SetMayHaveMnemonicsAt(index.value(), false);
 
-    if (tab_group->is_shared_tab_group()) {
-      menu_model->SetMinorIcon(
-          index.value(),
-          ui::ImageModel::FromVectorIcon(
-              features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                                : kPeopleGroupOldIcon,
-              ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
-    }
-
-    std::u16string shared_state =
-        tab_group->is_shared_tab_group()
-            ? l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED)
-            : u"";
     std::u16string open_state =
         tab_group->local_group_id().has_value()
             ? l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_OPENED)
@@ -247,7 +234,7 @@ std::unique_ptr<ui::SimpleMenuModel> STGEverythingMenu::CreateMenuModel(
     menu_model->SetAccessibleNameAt(
         index.value(),
         l10n_util::GetStringFUTF16(IDS_GROUP_AX_LABEL_GROUP_MENU_ITEM_FORMAT,
-                                   shared_state, title, open_state));
+                                   u"", title, open_state));
 
     // Set the first tab group item with element id `kTabGroup`.
     if (i == 0) {

@@ -12,7 +12,6 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "cc/paint/paint_flags.h"
-#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -35,11 +34,8 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/gfx/canvas.h"
-#include "ui/gfx/favicon_size.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
@@ -72,8 +68,6 @@ constexpr float kEmptyChipSize = 12.0f;
 constexpr float kEmptyChipInsets = 4.0f;
 // The radius of the squircle (rounded rect).
 constexpr float kEmptyChipCornerRadius = 2.0f;
-// The amount of insets before and after the share icon when the title is empty.
-constexpr float kSharedEmptyChipInsets = 2.0f;
 }  // namespace
 
 SavedTabGroupButton::SavedTabGroupButton(const SavedTabGroup& group,
@@ -81,7 +75,6 @@ SavedTabGroupButton::SavedTabGroupButton(const SavedTabGroup& group,
                                          BrowserWindowInterface* browser)
     : MenuButton(std::move(callback), group.title()),
       browser_(browser),
-      is_shared_(group.is_shared_tab_group()),
       tab_group_color_id_(group.color()),
       guid_(group.saved_guid()),
       local_group_id_(group.local_group_id()) {
@@ -117,7 +110,6 @@ void SavedTabGroupButton::UpdateButtonData(const SavedTabGroup& group) {
   tab_group_color_id_ = group.color();
   local_group_id_ = group.local_group_id();
   guid_ = group.saved_guid();
-  is_shared_ = group.is_shared_tab_group();
 
   UpdateButtonLayout();
   UpdateAccessibleName();
@@ -156,10 +148,6 @@ bool SavedTabGroupButton::IsTriggerableEvent(const ui::Event& e) {
 void SavedTabGroupButton::PaintButtonContents(gfx::Canvas* canvas) {
   if (!GetText().empty()) {
     return;
-  } else if (is_shared_) {
-    // Not title shared groups display a share icon in place of the squircle we
-    // draw for un-shared groups. See SavedTabGroupButton::UpdateButtonLayout.
-    return;
   }
 
   // When the title is empty, we draw a circle similar to the tab group
@@ -185,18 +173,13 @@ std::u16string SavedTabGroupButton::GetAccessibleNameForButton() const {
           ? l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_OPENED)
           : l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_CLOSED);
 
-  const std::u16string& shared_state =
-      is_shared_ ? l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED)
-                 : u"";
-
   const std::u16string saved_group_acessible_name =
-      GetText().empty()
-          ? l10n_util::GetStringFUTF16(
-                IDS_GROUP_AX_LABEL_UNNAMED_SAVED_GROUP_FORMAT, shared_state,
-                opened_state)
-          : l10n_util::GetStringFUTF16(
-                IDS_GROUP_AX_LABEL_NAMED_SAVED_GROUP_FORMAT, shared_state,
-                std::u16string(GetText()), opened_state);
+      GetText().empty() ? l10n_util::GetStringFUTF16(
+                              IDS_GROUP_AX_LABEL_UNNAMED_SAVED_GROUP_FORMAT,
+                              u"", opened_state)
+                        : l10n_util::GetStringFUTF16(
+                              IDS_GROUP_AX_LABEL_NAMED_SAVED_GROUP_FORMAT, u"",
+                              std::u16string(GetText()), opened_state);
   return saved_group_acessible_name;
 }
 
@@ -225,13 +208,8 @@ void SavedTabGroupButton::UpdateButtonLayout() {
   SetBackground(views::CreateRoundedRectBackground(
       GetTabGroupBookmarkColorId(tab_group_color_id_), kButtonRadius));
 
-  // Adjust the insets so the share icon can fit within the bounds of this
-  // button if the group has no title.
-  bool use_shared_empty_chip_insets = is_shared_ && GetText().empty();
-  int horizontal_insets =
-      use_shared_empty_chip_insets ? kSharedEmptyChipInsets : kHorizontalInsets;
   const gfx::Insets& insets =
-      gfx::Insets::VH(kVerticalInsets, horizontal_insets);
+      gfx::Insets::VH(kVerticalInsets, kHorizontalInsets);
 
   // Only draw a border if the group is open in the tab strip.
   if (!local_group_id_.has_value()) {
@@ -241,15 +219,6 @@ void SavedTabGroupButton::UpdateButtonLayout() {
         kBorderThickness, kButtonRadius,
         GetSavedTabGroupOutlineColorId(tab_group_color_id_));
     SetBorder(views::CreatePaddedBorder(std::move(border), insets));
-  }
-
-  if (is_shared_) {
-    SetImageModel(ButtonState::STATE_NORMAL,
-                  ui::ImageModel::FromVectorIcon(
-                      features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                                        : kPeopleGroupOldIcon,
-                      GetSavedTabGroupForegroundColorId(tab_group_color_id_),
-                      gfx::kFaviconSize));
   }
 
   if (GetText().empty()) {

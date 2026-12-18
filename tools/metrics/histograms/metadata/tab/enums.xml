@@ -617,7 +617,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Focus or unfocus group"/>
   <int value="4" label="Pin or unpin group"/>
   <int value="5" label="Delete group"/>
-  <int value="6" label="Leave group"/>
+  <int value="6" label="Leave group (obsolete)"/>
   <int value="7" label="Open URL"/>
   <int value="8" label="Copy links"/>
 </enum>

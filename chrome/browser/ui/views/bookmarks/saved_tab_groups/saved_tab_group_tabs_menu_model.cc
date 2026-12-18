@@ -127,7 +127,6 @@ ResolvedGroupData ResolveGroupData(
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kCloseGroup);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kCopyLinksMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kDeleteGroupMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kLeaveGroupMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel,
                                       kMoveGroupToNewWindowMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(STGTabsMenuModel, kOpenGroup);
@@ -193,37 +192,20 @@ void STGTabsMenuModel::AddSavedGroupItems(
                            sync_id_.value()});
   }
 
+  // Add item: delete group.
   latest_command_id = get_next_command_id.Run();
-  if (SavedTabGroupUtils::IsOwnerOfSharedTabGroup(browser_->GetProfile(),
-                                                  sync_id_.value())) {
-    // Add item: delete group.
-    AddItemWithStringIdAndIcon(
-        latest_command_id, IDS_TAB_GROUP_HEADER_CXMENU_DELETE_GROUP,
-        ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
-                                           ? kDeleteIcon
-                                           : kTrashCanRefreshOldIcon,
-                                       ui::kColorMenuIcon, kUIUpdateIconSize));
-    SetElementIdentifierAt(GetIndexOfCommandId(latest_command_id).value(),
-                           kDeleteGroupMenuItem);
-    command_id_to_action_.emplace(
-        latest_command_id,
-        TabGroupMenuAction{TabGroupMenuAction::Type::DELETE_GROUP,
-                           sync_id_.value()});
-  } else {
-    // Add item: leave group.
-    AddItemWithStringIdAndIcon(
-        latest_command_id, IDS_DATA_SHARING_LEAVE_GROUP,
-        ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
-                                           ? kTabCloseIcon
-                                           : kCloseGroupRefreshOldIcon,
-                                       ui::kColorMenuIcon, kUIUpdateIconSize));
-    SetElementIdentifierAt(GetIndexOfCommandId(latest_command_id).value(),
-                           kLeaveGroupMenuItem);
-    command_id_to_action_.emplace(
-        latest_command_id,
-        TabGroupMenuAction{TabGroupMenuAction::Type::LEAVE_GROUP,
-                           sync_id_.value()});
-  }
+  AddItemWithStringIdAndIcon(
+      latest_command_id, IDS_TAB_GROUP_HEADER_CXMENU_DELETE_GROUP,
+      ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
+                                         ? kDeleteIcon
+                                         : kTrashCanRefreshOldIcon,
+                                     ui::kColorMenuIcon, kUIUpdateIconSize));
+  SetElementIdentifierAt(GetIndexOfCommandId(latest_command_id).value(),
+                         kDeleteGroupMenuItem);
+  command_id_to_action_.emplace(
+      latest_command_id,
+      TabGroupMenuAction{TabGroupMenuAction::Type::DELETE_GROUP,
+                         sync_id_.value()});
 }
 
 void STGTabsMenuModel::Build(

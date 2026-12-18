@@ -161,47 +161,6 @@ class SharedTabGroupInteractiveUiTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// Take a screenshot of the shared tab group in app menu > tab groups.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       SharedTabGroupInAppMenu) {
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      ShowBookmarksBar(), PressButton(kToolbarAppMenuButtonElementId),
-      WaitForShow(AppMenuModel::kTabGroupsMenuItem),
-      SelectMenuItem(AppMenuModel::kTabGroupsMenuItem),
-      EnsurePresent(tab_groups::STGEverythingMenu::kTabGroup),
-      SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
-                              kSkipPixelTestsReason),
-      Screenshot(STGEverythingMenu::kTabGroup, "shared_icon_in_app_menu",
-                 "5924633"),
-      // Close the app menu to prevent flakes on mac.
-      HoverTabAt(0), ClickMouse(),
-      WaitForHide(AppMenuModel::kTabGroupsMenuItem));
-}
-
-// Take a screenshot of the shared tab group in the everything menu.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       SharedTabGroupInEverythingMenu) {
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      ShowBookmarksBar(), PressButton(kSavedTabGroupOverflowButtonElementId),
-      EnsurePresent(STGEverythingMenu::kTabGroup),
-      SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
-                              kSkipPixelTestsReason),
-      Screenshot(STGEverythingMenu::kTabGroup, "shared_icon_in_everything_menu",
-                 "5924633"),
-      // Close the everything menu to prevent flakes on mac.
-      HoverTabAt(0), ClickMouse(), WaitForHide(STGEverythingMenu::kTabGroup));
-}
-
 // Take a screenshot of the shared tab group in the TabStrip.
 IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
                        SharedTabGroupInTabStrip) {
@@ -314,24 +273,6 @@ IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
       saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop::
           kOpenedFromSubmenuFromAppMenu,
       1);
-}
-
-// Verify members see the leave group button instead of the delete button in the
-// context menu of a tab group. Pressing the button displays a dialog.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       LeaveGroupPressedFromContextMenu) {
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kMember, /*should_sign_in=*/true);
-
-  RunTestSequence(WaitForShow(kTabGroupHeaderElementId),
-                  FinishTabstripAnimations(),
-                  PressButton(kToolbarAppMenuButtonElementId),
-                  WaitForShow(AppMenuModel::kTabGroupsMenuItem),
-                  SelectMenuItem(AppMenuModel::kTabGroupsMenuItem),
-                  SelectMenuItem(STGEverythingMenu::kTabGroup),
-                  EnsurePresent(STGTabsMenuModel::kLeaveGroupMenuItem),
-                  FinishTabstripAnimations());
 }
 
 // Verify remove last tab will display the close last tab dialog.

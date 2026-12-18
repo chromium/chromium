@@ -471,8 +471,7 @@ void TabGroupsOrganizerPageHandler::OnOrganizerPanelStateChanged(
 
 void TabGroupsOrganizerPageHandler::OnContextMenuCommandExecuted(
     const tab_groups::TabGroupMenuAction& action) {
-  if (action.type == tab_groups::TabGroupMenuAction::Type::DELETE_GROUP ||
-      action.type == tab_groups::TabGroupMenuAction::Type::LEAVE_GROUP) {
+  if (action.type == tab_groups::TabGroupMenuAction::Type::DELETE_GROUP) {
     return;
   }
   if (BrowserWindowInterface* browser =

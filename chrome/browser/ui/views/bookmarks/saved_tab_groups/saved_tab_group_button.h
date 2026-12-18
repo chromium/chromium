@@ -106,9 +106,6 @@ class SavedTabGroupButton : public views::MenuButton,
 
   raw_ptr<BrowserWindowInterface> browser_;
 
-  // The shared state of the TabGroup.
-  bool is_shared_;
-
   // The color of the TabGroup this button is associated with.
   tab_groups::TabGroupColorId tab_group_color_id_;
 

@@ -459,9 +459,6 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerContextMenuUiTest,
   EXPECT_FALSE(GetIndexOfElementId(
                    model, tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem)
                    .has_value());
-  EXPECT_FALSE(GetIndexOfElementId(
-                   model, tab_groups::STGTabsMenuModel::kLeaveGroupMenuItem)
-                   .has_value());
 
   std::optional<size_t> close_index =
       GetIndexOfElementId(model, tab_groups::STGTabsMenuModel::kCloseGroup);
@@ -505,9 +502,6 @@ IN_PROC_BROWSER_TEST_F(TabGroupsOrganizerPageHandlerContextMenuUiTest,
           .has_value());
   EXPECT_FALSE(GetIndexOfElementId(
                    model, tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem)
-                   .has_value());
-  EXPECT_FALSE(GetIndexOfElementId(
-                   model, tab_groups::STGTabsMenuModel::kLeaveGroupMenuItem)
                    .has_value());
 }
 

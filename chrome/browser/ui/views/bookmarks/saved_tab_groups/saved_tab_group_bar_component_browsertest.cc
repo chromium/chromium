@@ -389,18 +389,6 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupBarComponentBrowserTest, AccessibleName) {
           IDS_GROUP_AX_LABEL_NAMED_SAVED_GROUP_FORMAT, u"", u"Accessible Name",
           l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_OPENED)),
       data.GetString16Attribute(ax::mojom::StringAttribute::kName));
-
-  SavedTabGroup saved_tab_group = *service()->GetGroup(tab_group_id);
-  saved_tab_group.SetCollaborationId(
-      syncer::CollaborationId("collaboration_id"));
-  saved_tab_group_button->UpdateButtonData(saved_tab_group);
-  data = ui::AXNodeData();
-  saved_tab_group_button->GetViewAccessibility().GetAccessibleNodeData(&data);
-  EXPECT_EQ(l10n_util::GetStringFUTF16(
-                IDS_GROUP_AX_LABEL_UNNAMED_SAVED_GROUP_FORMAT,
-                l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED),
-                l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_OPENED)),
-            data.GetString16Attribute(ax::mojom::StringAttribute::kName));
 }
 
 IN_PROC_BROWSER_TEST_F(SavedTabGroupBarComponentBrowserTest, TooltipText) {

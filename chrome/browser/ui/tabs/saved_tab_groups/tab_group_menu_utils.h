@@ -37,7 +37,7 @@ struct TabGroupMenuAction {
     FOCUS_OR_UNFOCUS_GROUP = 3,
     PIN_OR_UNPIN_GROUP = 4,
     DELETE_GROUP = 5,
-    LEAVE_GROUP = 6,
+    // LEAVE_GROUP = 6,  // Obsolete: Shared Tab Groups was unlaunched.
     OPEN_URL = 7,
     COPY_LINKS = 8,
     kMaxValue = COPY_LINKS,

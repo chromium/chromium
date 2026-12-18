@@ -457,9 +457,6 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupTabsMenuModelFocusingBrowserTest,
   EXPECT_FALSE(
       GetIndexOfElementId(model.get(), STGTabsMenuModel::kDeleteGroupMenuItem)
           .has_value());
-  EXPECT_FALSE(
-      GetIndexOfElementId(model.get(), STGTabsMenuModel::kLeaveGroupMenuItem)
-          .has_value());
 
   activate(model.get(), STGTabsMenuModel::kTab);
   EXPECT_EQ(3, tsm->count());

@@ -1034,10 +1034,6 @@ void SavedTabGroupUtils::PerformTabGroupMenuAction(
       SavedTabGroupUtils::DeleteSavedGroup(browser,
                                            std::get<base::Uuid>(group_id));
       break;
-    case TabGroupMenuAction::Type::LEAVE_GROUP:
-      SavedTabGroupUtils::LeaveSharedGroup(browser,
-                                           std::get<base::Uuid>(group_id));
-      break;
     case TabGroupMenuAction::Type::COPY_LINKS: {
       CHECK(tab_group_service);
       std::optional<tab_groups::SavedTabGroup> saved_group =

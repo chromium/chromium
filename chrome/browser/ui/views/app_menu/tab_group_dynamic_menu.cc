@@ -106,16 +106,7 @@ void TabGroupDynamicMenu::BuildTabGroupsAction(
                                 tab_groups::STGEverythingMenu::kTabGroup);
     }
 
-    if (group->is_shared_tab_group()) {
-      group_action->SetProperty(
-          AppMenuActionItem::kMinorIconKey,
-          std::make_unique<ui::ImageModel>(ui::ImageModel::FromVectorIcon(
-              features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                                : kPeopleGroupOldIcon,
-              ui::kColorMenuIcon)));
-    }
-
-    BuildTabGroupCommands(group, group_action.get(), uuid, profile);
+    BuildTabGroupCommands(group, group_action.get(), uuid);
     BuildTabGroupData(group, favicon_service, group_action.get());
 
     parent_item->AddChild(std::move(group_action));
@@ -133,8 +124,7 @@ void TabGroupDynamicMenu::OnFaviconDataAvailable(
 void TabGroupDynamicMenu::BuildTabGroupCommands(
     std::optional<tab_groups::SavedTabGroup> group,
     actions::BaseAction* parent_item,
-    const base::Uuid& uuid,
-    Profile* profile) {
+    const base::Uuid& uuid) {
   const bool is_local = group->local_group_id().has_value();
   auto open_or_close_item =
       actions::ActionItem::Builder(
@@ -334,14 +324,7 @@ void TabGroupDynamicMenu::BuildTabGroupCommands(
 
   parent_item->AddChild(std::move(pin_item));
 
-  bool is_owner =
-      tab_groups::SavedTabGroupUtils::IsOwnerOfSharedTabGroup(profile, uuid);
-  std::optional<std::u16string> delete_text_override =
-      !is_owner ? std::make_optional(
-                      l10n_util::GetStringUTF16(IDS_DATA_SHARING_LEAVE_GROUP))
-                : std::nullopt;
-
-  auto delete_or_leave_item =
+  auto delete_item =
       actions::ActionItem::Builder(
           base::BindRepeating(
               &TabGroupDynamicMenu::PerformTabGroupAction,
@@ -357,20 +340,13 @@ void TabGroupDynamicMenu::BuildTabGroupCommands(
           .SetProperty(AppMenuActionItem::kDisplayTypeKey,
                        AppMenuActionItem::DisplayType::kRow)
           .SetProperty(views::kElementIdentifierKey,
-                       is_owner
-                           ? tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem
-                           : tab_groups::STGTabsMenuModel::kLeaveGroupMenuItem)
+                       tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem)
           .Build();
 
-  delete_or_leave_item->SetProperty(tab_groups::kSavedTabGroupGuidKey,
-                                    std::make_unique<base::Uuid>(uuid));
-  if (delete_text_override.has_value()) {
-    delete_or_leave_item->SetProperty(
-        AppMenuActionItem::kTextOverrideKey,
-        std::make_unique<std::u16string>(delete_text_override.value()));
-  }
+  delete_item->SetProperty(tab_groups::kSavedTabGroupGuidKey,
+                           std::make_unique<base::Uuid>(uuid));
 
-  parent_item->AddChild(std::move(delete_or_leave_item));
+  parent_item->AddChild(std::move(delete_item));
   parent_item->AddChild(AppMenuActionItem::CreateDivider());
 }
 
@@ -440,19 +416,7 @@ void TabGroupDynamicMenu::PerformTabGroupAction(
     return;
   }
 
-  tab_groups::TabGroupMenuAction::Type final_type = type;
-
-  // Find it we are the owner of the group we want to delete, if not we change
-  // type to leave
-  if (type == tab_groups::TabGroupMenuAction::Type::DELETE_GROUP) {
-    bool is_owner = tab_groups::SavedTabGroupUtils::IsOwnerOfSharedTabGroup(
-        bwi->GetProfile(), *guid);
-    if (!is_owner) {
-      final_type = tab_groups::TabGroupMenuAction::Type::LEAVE_GROUP;
-    }
-  }
-
-  tab_groups::TabGroupMenuAction action(final_type, *guid);
+  tab_groups::TabGroupMenuAction action(type, *guid);
   tab_groups::TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(bwi->GetProfile());
   tab_groups::SavedTabGroupUtils::PerformTabGroupMenuAction(
