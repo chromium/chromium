@@ -615,10 +615,7 @@ void AgentSidePanelCoordinator::TriggerCloseForTesting() {
 void AgentSidePanelCoordinator::DetachPaneWebContents(
     content::WebContents* web_contents) {
   if (view_ && view_->GetWebContents() == web_contents) {
-    view_->ClearWebContents();
-    if (shared_tabs_controller_) {
-      shared_tabs_controller_->SetPane({}, std::nullopt);
-    }
+    ClearDisplayedPaneView();
   }
   if (displayed_web_contents_ == web_contents) {
     if (displayed_pane_.has_value() &&
@@ -631,6 +628,16 @@ void AgentSidePanelCoordinator::DetachPaneWebContents(
   }
 }
 
+void AgentSidePanelCoordinator::ClearDisplayedPaneView() {
+  if (shared_tabs_controller_) {
+    shared_tabs_controller_->SetPane({}, std::nullopt);
+    shared_tabs_controller_->CloseBubble();
+  }
+  if (view_) {
+    view_->ClearWebContents();
+  }
+}
+
 void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
   if (browser_->IsDeleteScheduled() ||
       browser_->GetTabStripModel()->closing_all()) {
@@ -638,9 +645,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
     pending_user_close_pane_id_.reset();
     displayed_web_contents_ = nullptr;
     displayed_pane_.reset();
-    if (view_) {
-      view_->ClearWebContents();
-    }
+    ClearDisplayedPaneView();
     return;
   }
 
@@ -697,9 +702,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
 
   displayed_pane_.reset();
   displayed_web_contents_ = nullptr;
-  if (view_) {
-    view_->ClearWebContents();
-  }
+  ClearDisplayedPaneView();
   ClearToolbarActiveAgent();
 
   if (side_panel_ui->IsSidePanelEntryShowing(key)) {
@@ -733,6 +736,9 @@ void AgentSidePanelCoordinator::OnEntryWillHide(
     SidePanelEntry* entry,
     SidePanelEntryHideReason reason) {
   is_hiding_ = true;
+  if (shared_tabs_controller_) {
+    shared_tabs_controller_->CloseBubble();
+  }
   // Clear the toolbar highlight before `SidePanelCoordinator` activates an
   // incoming entry (e.g., the same agent's `kExtension` side panel), and as
   // soon as a close animation starts.
@@ -755,12 +761,7 @@ void AgentSidePanelCoordinator::OnEntryHideCancelled(SidePanelEntry* entry) {
 void AgentSidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry,
                                               SidePanelEntryHideReason reason) {
   is_hiding_ = false;
-  if (shared_tabs_controller_) {
-    shared_tabs_controller_->SetPane({}, std::nullopt);
-  }
-  if (view_) {
-    view_->ClearWebContents();
-  }
+  ClearDisplayedPaneView();
 
   std::optional<std::string> closing_pane_id =
       std::move(pending_user_close_pane_id_);

@@ -284,6 +284,11 @@ class AgentService : public KeyedService,
   bool IsTabCreatedByAgent(const extensions::ExtensionId& extension_id,
                            tabs::TabHandle tab) const;
 
+  // Revokes implicit agent-created authorization for `tab` on `extension_id`
+  // (e.g. when the user explicitly stops sharing the tab with that agent).
+  void ClearAgentCreatedTabForAgent(const extensions::ExtensionId& extension_id,
+                                    tabs::TabHandle tab);
+
   // Returns whether `tab` is in `allowed_write_tabs` of any active task.
   bool IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const;
 

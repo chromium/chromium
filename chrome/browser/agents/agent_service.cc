@@ -918,6 +918,22 @@ bool AgentService::IsTabCreatedByAgent(
   return tabs && tabs->contains(tab);
 }
 
+void AgentService::ClearAgentCreatedTabForAgent(
+    const extensions::ExtensionId& extension_id,
+    tabs::TabHandle tab) {
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
+  auto it = agent_created_tabs_.find(extension_id);
+  if (it == agent_created_tabs_.end() || it->second.erase(tab) == 0) {
+    return;
+  }
+  if (it->second.empty()) {
+    agent_created_tabs_.erase(it);
+  }
+  PruneAgentCreatedTabObservers();
+}
+
 void AgentService::ClearAgentCreatedTab(tabs::TabHandle handle) {
   for (auto& [extension_id, tabs] : agent_created_tabs_) {
     tabs.erase(handle);

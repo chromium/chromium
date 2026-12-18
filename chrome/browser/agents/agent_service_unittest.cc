@@ -2847,10 +2847,20 @@ TEST_F(AgentServiceTest, RecordAgentCreatedTab) {
           kTab2));
   EXPECT_EQ(observer.change_count(), 1);
 
+  // Clearing a single agent's created tab removes only that agent's record.
+  service->RecordAgentCreatedTab(agent_b->id(), kTab1);
+  ASSERT_TRUE(service->IsTabCreatedByAgent(agent_a->id(), kTab1));
+  ASSERT_TRUE(service->IsTabCreatedByAgent(agent_b->id(), kTab1));
+  service->ClearAgentCreatedTabForAgent(agent_a->id(), kTab1);
+  EXPECT_FALSE(service->IsTabCreatedByAgent(agent_a->id(), kTab1));
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent_a->id(), kTab2));
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent_b->id(), kTab1));
+
   // Unloading the extension clears its recorded created tabs.
   UnloadExtension(agent_a);
   EXPECT_FALSE(service->IsTabCreatedByAgent(agent_a->id(), kTab1));
   EXPECT_FALSE(service->IsTabCreatedByAgent(agent_a->id(), kTab2));
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent_b->id(), kTab1));
 }
 
 #if !BUILDFLAG(IS_ANDROID)

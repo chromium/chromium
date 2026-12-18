@@ -6,11 +6,13 @@
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_SHARED_TABS_CHIP_H_
 
 #include <cstddef>
+#include <memory>
 #include <string_view>
 
 #include "base/functional/callback.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/button/menu_button_controller.h"
 
 namespace agents {
 
@@ -34,6 +36,15 @@ class AgentSharedTabsChip : public views::MdTextButton {
 
   // Updates the chip's label, tooltip, and accessible name.
   void Update(size_t shared_tab_count, std::u16string_view agent_title);
+
+  // Reflects whether the anchored shared-tabs bubble is currently open in the
+  // chip's accessibility state.
+  void SetBubbleOpen(bool open);
+
+  // Acquires a pressed lock on the underlying `MenuButtonController` so the
+  // chip stays visually pressed while its bubble is open and suppresses
+  // immediate re-open on deactivation clicks.
+  std::unique_ptr<views::MenuButtonController::PressedLock> TakePressedLock();
 
  private:
   void OnPressed();

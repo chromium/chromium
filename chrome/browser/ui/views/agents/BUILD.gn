@@ -138,6 +138,8 @@ source_set("agents") {
 
 source_set("shared_tabs") {
   sources = [
+    "agent_shared_tabs_bubble_view.cc",
+    "agent_shared_tabs_bubble_view.h",
     "agent_shared_tabs_chip.cc",
     "agent_shared_tabs_chip.h",
     "agent_shared_tabs_controller.cc",
@@ -159,10 +161,16 @@ source_set("shared_tabs") {
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser/ui:tab_ui_helper",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/tabs:tab_strip",
     "//components/strings:components_strings",
     "//components/url_formatter",
     "//content/public/browser",
+    "//ui/base/mojom",
+    "//ui/color",
     "//ui/color:color_headers",
+    "//ui/gfx",
     "//ui/gfx/geometry",
     "//url",
   ]
@@ -239,6 +247,7 @@ source_set("unit_tests") {
     "//chrome/browser/agents:prefs",
     "//chrome/browser/themes",
     "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui:tab_ui_helper",
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/side_panel:test_support",
@@ -265,6 +274,7 @@ source_set("unit_tests") {
     "//third_party/blink/public/common:headers",
     "//ui/base",
     "//ui/base/mojom",
+    "//ui/base/unowned_user_data",
     "//ui/color",
     "//ui/compositor",
     "//ui/events",

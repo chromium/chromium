@@ -9345,6 +9345,36 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_SHARED_TABS_CHIP_TOOLTIP_DEFAULT_AGENT" desc="Placeholder fallback tooltip and accessible name for the side panel header chip when the agent name is unavailable. [ICU Syntax]" translateable="false">
           {COUNT, plural, =1 {1 tab shared with this agent} other {# tabs shared with this agent}}
         </message>
+        <message name="IDS_AGENTS_SHARED_TABS_BUBBLE_TITLE" desc="Placeholder title of the bubble showing tabs currently shared with an agent." translateable="false">
+          Tabs shared with <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph>
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_BUBBLE_TITLE_DEFAULT_AGENT" desc="Placeholder fallback title of the shared tabs bubble when the agent name is unavailable." translateable="false">
+          Tabs shared with this agent
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_EMPTY" desc="Placeholder empty-state message in the shared tabs bubble when no tabs are shared with the agent." translateable="false">
+          No tabs shared right now
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_ACCESS_CONTROLLING" desc="Placeholder status label indicating an agent can control a shared tab." translateable="false">
+          Controlling
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_ACCESS_READING" desc="Placeholder status label indicating an agent can only read a shared tab." translateable="false">
+          Reading
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_SECONDARY_SEPARATOR" desc="Placeholder separator between a tab origin and the agent's access level in a shared tab row." translateable="false">
+          ·
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_SECONDARY_TEXT" desc="Placeholder accessible details combining the tab origin and the agent's access level." is_accessibility_with_no_ui="true" translateable="false">
+          <ph name="ORIGIN">$1<ex>example.com</ex></ph> · <ph name="ACCESS_LEVEL">$2<ex>Controlling</ex></ph>
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_ROW_ACCESSIBLE_NAME" desc="Placeholder accessible name for a shared tab row button combining the tab title with its origin and access level." is_accessibility_with_no_ui="true" translateable="false">
+          <ph name="TAB_TITLE">$1<ex>Docs</ex></ph>, <ph name="DETAILS">$2<ex>docs.example · Controlling</ex></ph>
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_STOP_BUTTON" desc="Placeholder label for the button that revokes an agent's access to a shared tab." translateable="false">
+          Stop
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_STOP_BUTTON_ACCESSIBLE_NAME" desc="Placeholder accessible name for the button that stops sharing a specific tab with an agent." is_accessibility_with_no_ui="true" translateable="false">
+          Stop sharing <ph name="TAB_TITLE">$1<ex>Docs</ex></ph>
+        </message>
       </if>
 
       <!-- Bookmarks strings -->

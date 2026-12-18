@@ -108,6 +108,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   class PaneHost;
 
   void DetachPaneWebContents(content::WebContents* web_contents);
+  void ClearDisplayedPaneView();
   void SyncSidePanelToActiveTab();
   std::unique_ptr<views::View> CreateSidePanelView(SidePanelEntryScope& scope);
   void UpdateHeaderForPane(const AgentPaneInfo& pane);

@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
@@ -33,6 +34,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_shared_tabs_bubble_view.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -53,10 +55,12 @@
 #include "ui/actions/actions.h"
 #include "ui/events/test/test_event.h"
 #include "ui/views/controls/button/image_button.h"
+#include "ui/views/controls/button/menu_button_controller.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 namespace agents {
@@ -729,15 +733,31 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
 
   AgentSharedTabsChip* chip = coordinator()->GetSharedTabsChipForTesting();
+  AgentSharedTabsController* controller =
+      coordinator()->GetSharedTabsControllerForTesting();
   ASSERT_NE(nullptr, chip);
+  ASSERT_NE(nullptr, controller);
   EXPECT_TRUE(chip->GetVisible());
   EXPECT_EQ(u"1 tab", chip->GetText());
 
-  // Switching the pane's conversation updates the chip synchronously.
+  // Opening the bubble shows conv-1's single shared tab. Disable
+  // close-on-deactivate in this parallel browser_test so unrelated window focus
+  // changes cannot flake bubble assertions.
+  static_cast<views::MenuButtonController*>(chip->button_controller())
+      ->Activate(nullptr);
+  AgentSharedTabsBubbleView* bubble = controller->bubble_for_testing();
+  ASSERT_NE(nullptr, bubble);
+  bubble->set_close_on_deactivate(false);
+  EXPECT_EQ(1u, bubble->tab_list_container_for_testing()->children().size());
+
+  // Switching the pane's conversation updates both the chip and open bubble in
+  // place.
   auto switched =
       pane_manager()->SetPaneConversation(kAgentIdA, pane_a->pane_id, "conv-2");
   ASSERT_TRUE(switched.has_value()) << switched.error();
   EXPECT_EQ(u"2 tabs", chip->GetText());
+  EXPECT_EQ(bubble, controller->bubble_for_testing());
+  EXPECT_EQ(2u, bubble->tab_list_container_for_testing()->children().size());
 
   // Dropping conv-2 prunes the pane's conversation back to std::nullopt,
   // falling back to the union of remaining tasks (conv-1's preserved 1 tab).
@@ -745,14 +765,35 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   remaining.id = "conv-1";
   ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {remaining}));
   EXPECT_EQ(u"1 tab", chip->GetText());
+  EXPECT_EQ(bubble, controller->bubble_for_testing());
+  EXPECT_EQ(1u, bubble->tab_list_container_for_testing()->children().size());
 
-  // Switching to an unbound tab hides the side panel.
+  // Switching to an unbound tab hides the side panel and closes the bubble.
+  ASSERT_NE(nullptr, controller->bubble_widget_for_testing());
+  base::WeakPtr<views::Widget> bubble_widget =
+      controller->bubble_widget_for_testing()->GetWeakPtr();
   tab_strip->ActivateTabAt(2);
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(nullptr, coordinator()->GetSharedTabsChipForTesting());
   EXPECT_EQ(nullptr, coordinator()->GetSharedTabsControllerForTesting());
+  EXPECT_TRUE(!bubble_widget || bubble_widget->IsClosed());
 
-  // Switching to a tab bound to a different agent updates the chip.
+  // Returning to tab1, reopening the bubble, and switching to a tab bound to a
+  // different agent closes the bubble and updates the chip for the new agent.
+  tab_strip->ActivateTabAt(0);
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  chip = coordinator()->GetSharedTabsChipForTesting();
+  controller = coordinator()->GetSharedTabsControllerForTesting();
+  ASSERT_NE(nullptr, chip);
+  ASSERT_NE(nullptr, controller);
+  static_cast<views::MenuButtonController*>(chip->button_controller())
+      ->Activate(nullptr);
+  ASSERT_NE(nullptr, controller->bubble_for_testing());
+  controller->bubble_for_testing()->set_close_on_deactivate(false);
+  ASSERT_NE(nullptr, controller->bubble_widget_for_testing());
+  base::WeakPtr<views::Widget> reopened_bubble_widget =
+      controller->bubble_widget_for_testing()->GetWeakPtr();
+
   CreatePaneOptions opts_b;
   opts_b.url = GURL("https://agent-b.example/chat");
   opts_b.mode = AgentPaneMode::kCobrowse;
@@ -763,7 +804,11 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   tab_strip->ActivateTabAt(1);
   ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
   chip = coordinator()->GetSharedTabsChipForTesting();
+  controller = coordinator()->GetSharedTabsControllerForTesting();
   ASSERT_NE(nullptr, chip);
+  ASSERT_NE(nullptr, controller);
+  EXPECT_EQ(nullptr, controller->bubble_widget_for_testing());
+  EXPECT_TRUE(!reopened_bubble_widget || reopened_bubble_widget->IsClosed());
   EXPECT_EQ(u"0 tabs", chip->GetText());
 
   // Switching directly between two bound tabs swaps panes in place and updates

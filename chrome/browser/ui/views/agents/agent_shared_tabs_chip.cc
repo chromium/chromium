@@ -15,6 +15,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/grit/generated_resources.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
@@ -62,11 +63,16 @@ AgentSharedTabsChip::AgentSharedTabsChip()
       ui::ImageModel::FromVectorIcon(kTabIcon, ui::kColorButtonForegroundTonal,
                                      kChipIconSizeDip));
 
+  // Use a MenuButtonController so the chip activates on press, stays pressed
+  // while the bubble is open, and suppresses immediate re-open when clicking
+  // the chip dismisses the bubble via deactivation.
   SetButtonController(std::make_unique<views::MenuButtonController>(
       this,
       base::BindRepeating(&AgentSharedTabsChip::OnPressed,
                           base::Unretained(this)),
       std::make_unique<views::Button::DefaultButtonControllerDelegate>(this)));
+  GetViewAccessibility().SetHasPopup(ax::mojom::HasPopup::kDialog);
+  GetViewAccessibility().SetIsCollapsed();
 
   Update(/*shared_tab_count=*/0, /*agent_title=*/{});
 }
@@ -91,6 +97,20 @@ void AgentSharedTabsChip::Update(size_t shared_tab_count,
       FormatChipTooltip(shared_tab_count, agent_title);
   SetTooltipText(description);
   GetViewAccessibility().SetName(description);
+}
+
+void AgentSharedTabsChip::SetBubbleOpen(bool open) {
+  if (open) {
+    GetViewAccessibility().SetIsExpanded();
+  } else {
+    GetViewAccessibility().SetIsCollapsed();
+  }
+}
+
+std::unique_ptr<views::MenuButtonController::PressedLock>
+AgentSharedTabsChip::TakePressedLock() {
+  return static_cast<views::MenuButtonController*>(button_controller())
+      ->TakeLock();
 }
 
 void AgentSharedTabsChip::OnPressed() {

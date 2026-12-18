@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_SHARED_TABS_CONTROLLER_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_SHARED_TABS_CONTROLLER_H_
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -15,16 +16,21 @@
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/models/image_model.h"
+#include "ui/views/controls/button/menu_button_controller.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/widget/scoped_widget.h"
+#include "ui/views/widget/widget.h"
 
 namespace agents {
 
 struct Agent;
+class AgentSharedTabsBubbleView;
 class AgentSharedTabsChip;
 
 // Represents a single live tab shared with an agent's active task(s).
@@ -78,8 +84,16 @@ AgentSharedTabsSnapshot CollectSharedTabs(
     std::optional<std::string_view> active_conversation_id,
     const base::flat_set<tabs::TabHandle>& excluded_tabs = {});
 
-// Owns shared-tabs observation and snapshot computation for an
-// `AgentSharedTabsChip`.
+// Revokes read and write access to `entry.tab` from every conversation listed
+// in `entry.conversation_ids`, and clears any implicit agent-created tab
+// authorization for `extension_id`.
+void RevokeSharedTab(AgentService& agent_service,
+                     extensions::ExtensionId extension_id,
+                     const AgentSharedTabEntry& entry);
+
+// Owns shared-tabs observation, snapshot computation, tab actions, and bubble
+// widget lifecycle for an `AgentSharedTabsChip` and its
+// `AgentSharedTabsBubbleView`.
 class AgentSharedTabsController : public AgentService::Observer,
                                   public views::ViewObserver {
  public:
@@ -95,9 +109,18 @@ class AgentSharedTabsController : public AgentService::Observer,
 
   // Updates the agent and active conversation scope tracked by this controller
   // (e.g. when the side panel switches panes or `AgentPaneManager` updates the
-  // pane's conversation).
+  // pane's conversation). Closes any open bubble if the agent changed, or
+  // updates the bubble in place if only the conversation changed.
   void SetPane(extensions::ExtensionId extension_id,
                std::optional<std::string> active_conversation_id);
+
+  // Toggles the shared tabs bubble anchored to the chip.
+  void ToggleBubble();
+
+  // Closes any open shared tabs bubble, deferring widget destruction so callers
+  // running inside event dispatch or deactivation callbacks remain safe.
+  void CloseBubble(views::Widget::ClosedReason reason =
+                       views::Widget::ClosedReason::kUnspecified);
 
   // AgentService::Observer:
   void OnAgentsChanged() override;
@@ -105,11 +128,24 @@ class AgentSharedTabsController : public AgentService::Observer,
   // views::ViewObserver:
   void OnViewIsDeleting(views::View* observed_view) override;
 
+  AgentSharedTabsBubbleView* bubble_for_testing() { return bubble_.get(); }
+  views::Widget* bubble_widget_for_testing() { return bubble_widget_.get(); }
+
  private:
+  struct TabSubscriptions {
+    base::CallbackListSubscription will_detach;
+    base::CallbackListSubscription ui_changed;
+  };
+
+  void ClearBubbleState();
+  void OnBubbleClosed(views::Widget::ClosedReason reason);
   void Refresh();
   void SyncTabSubscriptions(const std::vector<AgentSharedTabEntry>& tabs);
   void OnSharedTabWillDetach(tabs::TabInterface* tab,
                              tabs::TabInterface::DetachReason reason);
+  void OnSharedTabUIChanged();
+  void ActivateTab(tabs::TabHandle handle);
+  void StopSharingTab(AgentSharedTabEntry entry);
 
   const raw_ref<AgentService> agent_service_;
   raw_ptr<AgentSharedTabsChip> chip_;
@@ -121,13 +157,20 @@ class AgentSharedTabsController : public AgentService::Observer,
   // Tabs currently detaching with `DetachReason::kDelete` whose handles may
   // still resolve until teardown completes.
   base::flat_set<tabs::TabHandle> closing_tabs_;
-  base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
-      tab_detach_subscriptions_;
+  base::flat_map<tabs::TabHandle, TabSubscriptions> tab_subscriptions_;
+
+  // `bubble_widget_` owns both the `Widget` and `AgentSharedTabsBubbleView`.
+  // Clear `bubble_` before closing or resetting `bubble_widget_`.
+  views::ScopedWidget bubble_widget_;
+  raw_ptr<AgentSharedTabsBubbleView> bubble_ = nullptr;
+  std::unique_ptr<views::MenuButtonController::PressedLock> pressed_lock_;
 
   base::ScopedObservation<views::View, views::ViewObserver> chip_observation_{
       this};
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};
+
+  base::WeakPtrFactory<AgentSharedTabsController> weak_ptr_factory_{this};
 };
 
 }  // namespace agents
