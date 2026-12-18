@@ -24,6 +24,12 @@ export function getHtml(this: OpenWindowsWidgetElement) {
     </button>
   `)}
 </div>
+<div id="footer">
+  <button id="openWindowButton" type="button"
+      @click="${this.onOpenWindowClick_}">
+    ${this.i18n('widgetsOpenWindowsOpenNewWindow')}
+  </button>
+</div>
 <!--_html_template_end_-->`;
   // clang-format on
 }

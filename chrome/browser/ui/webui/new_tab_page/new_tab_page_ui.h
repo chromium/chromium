@@ -19,6 +19,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
@@ -155,6 +156,9 @@ class NewTabPageUI : public ui::MojoWebUIController,
           pending_receiver);
   void BindInterface(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
+          pending_receiver);
+  void BindInterface(
+      mojo::PendingReceiver<ntp::open_windows::mojom::PageHandlerFactory>
           pending_receiver);
   void BindInterface(
       mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandlerFactory>

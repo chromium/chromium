@@ -318,6 +318,12 @@ void NewTabPageUI::BindInterface(
 }
 
 void NewTabPageUI::BindInterface(
+    mojo::PendingReceiver<ntp::open_windows::mojom::PageHandlerFactory>
+        pending_receiver) {
+  handlers_->Bind(std::move(pending_receiver));
+}
+
+void NewTabPageUI::BindInterface(
     mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandlerFactory>
         pending_receiver) {
   handlers_->Bind(std::move(pending_receiver));

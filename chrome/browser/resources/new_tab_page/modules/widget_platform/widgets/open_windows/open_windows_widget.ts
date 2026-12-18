@@ -7,6 +7,7 @@ import '../../../module_header.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
+import {browserProxyFactory} from '../../../../open_windows.mojom-webui.js';
 import {ModuleDescriptor} from '../../../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
 
@@ -22,6 +23,7 @@ export interface OpenWindow {
 export interface OpenWindowsWidgetElement {
   $: {
     moduleHeader: ModuleHeaderElement,
+    openWindowButton: HTMLButtonElement,
     windowsGrid: HTMLElement,
   };
 }
@@ -71,6 +73,11 @@ export class OpenWindowsWidgetElement extends OpenWindowsWidgetElementBase {
       message: this.i18n(
           'disableModuleToastMessage', this.i18n('widgetsOpenWindowsTitle')),
     });
+  }
+
+  protected onOpenWindowClick_() {
+    this.fire('usage');
+    browserProxyFactory.getInstance().handler.openNewWindow();
   }
 }
 

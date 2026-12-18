@@ -20,6 +20,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/calendar/google_calendar_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed_page_handler.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/page_image_service/image_service_factory.h"
@@ -194,6 +195,15 @@ void NewTabPageMojoHandlers::Bind(
     widget_platform_page_factory_receiver_.reset();
   }
   widget_platform_page_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void NewTabPageMojoHandlers::Bind(
+    mojo::PendingReceiver<ntp::open_windows::mojom::PageHandlerFactory>
+        pending_receiver) {
+  if (open_windows_page_factory_receiver_.is_bound()) {
+    open_windows_page_factory_receiver_.reset();
+  }
+  open_windows_page_factory_receiver_.Bind(std::move(pending_receiver));
 }
 
 void NewTabPageMojoHandlers::Bind(
@@ -484,6 +494,13 @@ void NewTabPageMojoHandlers::CreatePageHandler(
                                             profile);
           },
           base::Unretained(profile_)));
+}
+
+void NewTabPageMojoHandlers::CreatePageHandler(
+    mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
+        pending_page_handler) {
+  open_windows_handler_ = std::make_unique<OpenWindowPageHandler>(
+      std::move(pending_page_handler), profile_);
 }
 
 void NewTabPageMojoHandlers::CreatePageHandler(

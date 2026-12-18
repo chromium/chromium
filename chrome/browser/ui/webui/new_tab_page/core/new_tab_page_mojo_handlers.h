@@ -21,6 +21,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
@@ -54,6 +55,7 @@ class GoogleCalendarPageHandler;
 class MostRelevantTabResumptionPageHandler;
 class MostVisitedHandler;
 class NewTabPageHandler;
+class OpenWindowPageHandler;
 class Profile;
 class RealboxHandler;
 class RecentlyClosedPageHandler;
@@ -102,6 +104,7 @@ class NewTabPageMojoHandlers
       public customize_buttons::mojom::CustomizeButtonsHandlerFactory,
       public help_bubble::mojom::HelpBubbleHandlerFactory,
       public ntp::widget_platform::mojom::PageHandlerFactory,
+      public ntp::open_windows::mojom::PageHandlerFactory,
       public ntp::recently_closed::mojom::PageHandlerFactory,
 #if !BUILDFLAG(IS_ANDROID)
       public launchpad::mojom::PageHandlerFactory,
@@ -152,6 +155,8 @@ class NewTabPageMojoHandlers
   void Bind(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
           pending_receiver);
+  void Bind(mojo::PendingReceiver<ntp::open_windows::mojom::PageHandlerFactory>
+                pending_receiver);
   void Bind(
       mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandlerFactory>
           pending_receiver);
@@ -272,6 +277,11 @@ class NewTabPageMojoHandlers
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler) override;
 
+  // ntp::open_windows::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
+          pending_page_handler) override;
+
   // ntp::recently_closed::mojom::PageHandlerFactory:
   void CreatePageHandler(
       mojo::PendingRemote<ntp::recently_closed::mojom::Page> pending_page,
@@ -344,6 +354,9 @@ class NewTabPageMojoHandlers
   // Mojo implementations for modules:
   std::unique_ptr<DriveSuggestionHandler> drive_handler_;
   std::unique_ptr<GoogleCalendarPageHandler> google_calendar_handler_;
+  std::unique_ptr<OpenWindowPageHandler> open_windows_handler_;
+  mojo::Receiver<ntp::open_windows::mojom::PageHandlerFactory>
+      open_windows_page_factory_receiver_{this};
   std::unique_ptr<RecentlyClosedPageHandler> recently_closed_handler_;
   mojo::Receiver<ntp::recently_closed::mojom::PageHandlerFactory>
       recently_closed_page_factory_receiver_{this};

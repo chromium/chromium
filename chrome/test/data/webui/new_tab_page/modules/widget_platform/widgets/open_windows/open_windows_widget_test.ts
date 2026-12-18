@@ -4,13 +4,20 @@
 
 import type {DisableModuleEvent, OpenWindow, OpenWindowsWidgetElement} from 'chrome://new-tab-page/lazy_load.js';
 import {ModuleRegistry, openWindowsDescriptor} from 'chrome://new-tab-page/lazy_load.js';
+import {OpenWindowsPageHandlerRemote, openWindowsProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
+  let handler: TestMock<OpenWindowsPageHandlerRemote>&
+      OpenWindowsPageHandlerRemote;
+
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = TestMock.fromClass(OpenWindowsPageHandlerRemote);
+    openWindowsProxyFactory.setInstance({handler});
   });
 
   async function createOpenWindowsWidget(): Promise<OpenWindowsWidgetElement> {
@@ -88,5 +95,19 @@ suite('NewTabPageModulesOpenWindowsWidgetTest', () => {
     assertEquals(
         '65 tabs · 6 groups',
         cards[1]!.querySelector('.window-subtitle')!.textContent.trim());
+  });
+
+  test('clicking open window button calls OpenNewWindow', async () => {
+    const widget = await createOpenWindowsWidget();
+
+    assertTrue(isVisible(widget.$.openWindowButton));
+    assertEquals(
+        loadTimeData.getString('widgetsOpenWindowsOpenNewWindow'),
+        widget.$.openWindowButton.textContent.trim());
+
+    const usageEvent = eventToPromise('usage', widget);
+    widget.$.openWindowButton.click();
+    await usageEvent;
+    assertEquals(1, handler.getCallCount('openNewWindow'));
   });
 });

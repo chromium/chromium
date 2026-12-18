@@ -89,6 +89,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/calendar/google_calendar.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
@@ -354,6 +355,11 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
     content::RegisterWebUIControllerInterfaceBinder<
         ntp::widget_platform::mojom::PageHandlerFactory, NewTabPageUI,
         CustomizeChromeUI>(map);
+  }
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+      ntp_features::kNtpWidgetPlatformOpenWindowsParam.Get()) {
+    content::RegisterWebUIControllerInterfaceBinder<
+        ntp::open_windows::mojom::PageHandlerFactory, NewTabPageUI>(map);
   }
   if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
       ntp_features::kNtpRecentlyClosedWidgetParam.Get()) {

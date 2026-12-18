@@ -1467,6 +1467,7 @@ source_set("core") {
     deps += [
       "//chrome/browser/new_tab_page",
       "//chrome/browser/new_tab_page/modules/widget_platform:mojo_bindings",
+      "//chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
       "//chrome/browser/ui/webui/new_tab_page/action_chips:mojo_bindings",
       "//chrome/browser/ui/webui/new_tab_page_third_party",

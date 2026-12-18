@@ -8863,6 +8863,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE" desc="Title for the Open Windows widget on the New Tab Page.">
         Open windows
       </message>
+      <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_OPEN_NEW_WINDOW" desc="Button text in the footer of the Open Windows widget on the New Tab Page to open a new browser window.">
+        Open new window
+      </message>
 
       <!-- NTP Widget Platform Preset Chip -->
       <message name="IDS_NTP_PRESET_CHIP_ARIA_LABEL" translateable="false" desc="Accessibility label for a button on the New Tab Page that shows the active layout preset and opens a menu to switch presets. PRESET_NAME is the name of the active preset (for example, Classic).">

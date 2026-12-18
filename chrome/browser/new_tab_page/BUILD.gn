@@ -24,6 +24,7 @@ source_set("new_tab_page") {
     "modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler.h",
     "modules/v2/most_relevant_tab_resumption/url_visit_types_mojom_traits.h",
     "modules/widget_platform/widget_platform_page_handler.h",
+    "modules/widget_platform/widgets/open_windows/open_windows_page_handler.h",
     "modules/widget_platform/widgets/recently_closed/recently_closed_page_handler.h",
     "new_tab_page_util.h",
     "one_google_bar/one_google_bar_data.h",
@@ -42,6 +43,7 @@ source_set("new_tab_page") {
     "//chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/v2/tab_groups:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/widget_platform:mojo_bindings",
+    "//chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/profiles:profile",
@@ -100,6 +102,7 @@ source_set("impl") {
     "modules/v2/calendar/google_calendar_page_handler.cc",
     "modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler.cc",
     "modules/widget_platform/widget_platform_page_handler.cc",
+    "modules/widget_platform/widgets/open_windows/open_windows_page_handler.cc",
     "modules/widget_platform/widgets/recently_closed/recently_closed_page_handler.cc",
     "new_tab_page_util.cc",
     "one_google_bar/one_google_bar_data.cc",
@@ -156,7 +159,9 @@ source_set("impl") {
     "//url",
   ]
 
-  if (!is_android) {
+  if (is_android) {
+    deps += [ "//chrome/browser/ui/browser_window:create_browser_window" ]
+  } else {
     sources += [
       "chrome_colors/chrome_colors_factory.cc",
       "chrome_colors/chrome_colors_service.cc",
@@ -173,6 +178,7 @@ source_set("impl") {
       "//chrome/browser/reading_list",
       "//chrome/browser/sessions",
       "//chrome/browser/ui:browser_command_controller",
+      "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui/signin",
@@ -333,17 +339,21 @@ source_set("browser_tests") {
   testonly = true
   visibility = [ "//chrome/test:*" ]
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  sources = []
+  sources = [ "modules/widget_platform/widgets/open_windows/open_windows_page_handler_browsertest.cc" ]
   deps = [
     ":impl",
     ":new_tab_page",
+    "//base/test:test_support",
     "//chrome/browser",
     "//chrome/browser/launchpad",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/sync",
+    "//chrome/browser/ui/browser_window",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_scoped_utils",
+    "//chrome/test/base:platform_browser_test",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//testing/gtest",
   ]
 

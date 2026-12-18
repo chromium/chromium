@@ -72,6 +72,23 @@
   line-height: 18px;
 }
 
+#footer {
+  flex-shrink: 0;
+  padding-block: 16px 6px;
+}
+
+#openWindowButton {
+  background: none;
+  border: none;
+  color: var(--color-new-tab-page-link);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  padding: 0;
+}
+
 @media (forced-colors: active) {
   .window-card {
     border-color: ButtonBorder;
