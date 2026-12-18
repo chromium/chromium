@@ -153,6 +153,7 @@ source_set("test_support") {
     "//chrome/test/base:in_process_browser_test",
   ]
   deps = [
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser/accessibility",
     "//components/live_caption:constants",

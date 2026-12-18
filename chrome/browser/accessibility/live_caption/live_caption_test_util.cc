@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "components/live_caption/pref_names.h"
@@ -62,10 +63,11 @@ void LiveCaptionBrowserTest::SetLiveCaptionEnabledOnProfile(bool enabled,
 void LiveCaptionBrowserTest::SetLiveTranslateEnabled(bool enabled) {
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kLiveTranslateEnabled,
                                                enabled);
-  browser()->GetProfile()->GetPrefs()->SetString(prefs::kLiveCaptionLanguageCode,
-                                              "en-US");
   browser()->GetProfile()->GetPrefs()->SetString(
-      prefs::kLiveTranslateTargetLanguageCode, "fr-FR");
+      prefs::kLiveCaptionLanguageCode, "en-US");
+  browser()->GetProfile()->GetPrefs()->SetLanguageTag(
+      prefs::kLiveTranslateTargetLanguageCode,
+      base::i18n::GetKnownLanguageTag("fr-FR"));
 }
 
 }  // namespace captions
