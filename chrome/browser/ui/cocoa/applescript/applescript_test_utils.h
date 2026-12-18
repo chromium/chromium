@@ -6,8 +6,32 @@
 #define CHROME_BROWSER_UI_COCOA_APPLESCRIPT_APPLESCRIPT_TEST_UTILS_H_
 
 #import <Foundation/Foundation.h>
+#include <MacTypes.h>
+
+#include <vector>
+
+class BrowserWindowInterface;
+@class TabAppleScript;
+@class WindowAppleScript;
+
+namespace content {
+class WebContents;
+}
 
 namespace AppleScript {
+
+// Unpacked reply from dispatching a raw Apple event via
+// `DispatchAppleEventWithResult()`.
+struct AppleEventResult {
+  // The reply's direct object (`keyDirectObject`), or nil if absent or on
+  // error.
+  NSAppleEventDescriptor* descriptor = nil;
+  // The reply's error number (`keyErrorNumber`), 0 (`noErr`) on success, or -1
+  // if dispatching the event failed to produce a reply.
+  int error_number = -1;
+  // The reply's error message (`keyErrorString`), or nil if none was set.
+  NSString* error_string = nil;
+};
 
 // Loads the Chromium script suite as defined by the .sdef so that test code can
 // do end-to-end testing. Returns true iff the suite was successfully loaded.
@@ -16,6 +40,40 @@ bool EnsureAppleScriptSuiteLoaded();
 // Dispatches a raw Apple event to the current process and returns its reply
 // descriptor, or nil if dispatch fails.
 NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event);
+
+// Dispatches a raw Apple event to the current process and unpacks the reply's
+// direct object descriptor and error details.
+AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event);
+
+// Builds a `typeInsertionLoc` descriptor (e.g. `before`, `after`, `beginning`,
+// `end` of `object_descriptor`).
+NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
+    NSAppleEventDescriptor* object_descriptor,
+    OSType position);
+
+// Evaluates a single-tab object specifier descriptor, returning nil if it is
+// not a `TabAppleScript` specifier.
+TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc);
+
+// Evaluates a `typeAEList` descriptor of tab object specifiers, returning nil
+// if any element is not a `TabAppleScript`.
+NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
+    NSAppleEventDescriptor* desc);
+
+// Creates an `NSIndexSpecifier` for `tab <index + 1> of <window>`.
+NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,
+                                        NSInteger index);
+
+// Creates an `NSPropertySpecifier` for `tabs of <window>`.
+NSPropertySpecifier* MakeTabsPropertySpecifier(WindowAppleScript* window);
+
+// Creates an `NSPropertySpecifier` for `active tab of <window>`.
+NSPropertySpecifier* MakeActiveTabSpecifier(WindowAppleScript* window);
+
+// Returns the ordered list of `WebContents` currently in `browser`'s tab strip.
+// `browser` must be non-null.
+std::vector<content::WebContents*> GetTabWebContentsOrder(
+    BrowserWindowInterface* browser);
 
 }  // namespace AppleScript
 

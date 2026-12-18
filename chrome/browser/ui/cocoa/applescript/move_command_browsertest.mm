@@ -50,24 +50,7 @@ namespace AppleScript {
 namespace {
 
 using MoveCommandAppleScriptTest = InProcessBrowserTest;
-
-// Helper for building a `typeInsertionLoc` descriptor (e.g. `before`, `after`,
-// `beginning`, `end` of `object_descriptor`).
-NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
-    NSAppleEventDescriptor* object_descriptor,
-    OSType position) {
-  NSAppleEventDescriptor* record = [NSAppleEventDescriptor recordDescriptor];
-  [record setDescriptor:object_descriptor forKeyword:keyAEObject];
-  [record setDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:position]
-             forKeyword:keyAEPosition];
-  return [record coerceToDescriptorType:typeInsertionLoc];
-}
-
-struct MoveEventResult {
-  NSAppleEventDescriptor* descriptor = nil;
-  int error_number = -1;
-  NSString* error_string = nil;
-};
+using MoveEventResult = AppleEventResult;
 
 // Dispatches a raw AppleScript `move` Apple event and returns the reply's
 // direct object descriptor and error details.
@@ -85,87 +68,7 @@ MoveEventResult ExecuteMoveEvent(NSAppleEventDescriptor* direct_object,
   if (to_location) {
     [event setParamDescriptor:to_location forKeyword:keyAEInsertHere];
   }
-
-  MoveEventResult result;
-  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
-  if (!reply) {
-    return result;
-  }
-  NSAppleEventDescriptor* err_desc =
-      [reply paramDescriptorForKeyword:keyErrorNumber];
-  result.error_number = err_desc ? err_desc.int32Value : 0;
-  NSAppleEventDescriptor* err_str_desc =
-      [reply paramDescriptorForKeyword:keyErrorString];
-  result.error_string = err_str_desc ? err_str_desc.stringValue : nil;
-  result.descriptor = [reply paramDescriptorForKeyword:keyDirectObject];
-  return result;
-}
-
-TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc) {
-  if (!desc || desc.descriptorType != typeObjectSpecifier) {
-    return nil;
-  }
-  NSScriptObjectSpecifier* spec =
-      [NSScriptObjectSpecifier objectSpecifierWithDescriptor:desc];
-  if (!spec) {
-    return nil;
-  }
-  return base::apple::ObjCCast<TabAppleScript>(
-      spec.objectsByEvaluatingSpecifier);
-}
-
-NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
-    NSAppleEventDescriptor* desc) {
-  if (!desc || desc.descriptorType != typeAEList) {
-    return nil;
-  }
-  NSMutableArray<TabAppleScript*>* tabs =
-      [NSMutableArray arrayWithCapacity:desc.numberOfItems];
-  for (NSInteger i = 1; i <= desc.numberOfItems; ++i) {
-    TabAppleScript* tab = ResolveTabFromDescriptor([desc descriptorAtIndex:i]);
-    if (!tab) {
-      return nil;
-    }
-    [tabs addObject:tab];
-  }
-  return tabs;
-}
-
-NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,
-                                        NSInteger index) {
-  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
-  return [[NSIndexSpecifier alloc]
-      initWithContainerClassDescription:window_spec.keyClassDescription
-                     containerSpecifier:window_spec
-                                    key:AppleScript::kTabsProperty
-                                  index:index];
-}
-
-NSPropertySpecifier* MakeTabsPropertySpecifier(WindowAppleScript* window) {
-  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
-  return [[NSPropertySpecifier alloc]
-      initWithContainerClassDescription:window_spec.keyClassDescription
-                     containerSpecifier:window_spec
-                                    key:AppleScript::kTabsProperty];
-}
-
-NSPropertySpecifier* MakeActiveTabSpecifier(WindowAppleScript* window) {
-  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
-  return [[NSPropertySpecifier alloc]
-      initWithContainerClassDescription:window_spec.keyClassDescription
-                     containerSpecifier:window_spec
-                                    key:@"activeTab"];
-}
-
-std::vector<content::WebContents*> GetTabWebContentsOrder(
-    BrowserWindowInterface* browser) {
-  TabStripModel* tab_strip = browser->GetTabStripModel();
-  std::vector<content::WebContents*> contents;
-  contents.reserve(tab_strip->count());
-  for (int i = 0; i < tab_strip->count(); ++i) {
-    contents.push_back(tab_strip->GetWebContentsAt(i));
-  }
-  return contents;
+  return DispatchAppleEventWithResult(event);
 }
 
 IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {

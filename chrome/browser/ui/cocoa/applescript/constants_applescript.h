@@ -21,6 +21,9 @@ extern NSString* const kProfilesProperty;
 // Property to access tabs.
 extern NSString* const kTabsProperty;
 
+// Property to access a window's active tab.
+extern NSString* const kActiveTabProperty;
+
 // Property to access bookmarks folders.
 extern NSString* const kBookmarkFoldersProperty;
 

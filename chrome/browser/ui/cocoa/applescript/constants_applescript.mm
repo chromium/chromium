@@ -14,6 +14,8 @@ NSString* const kProfilesProperty = @"appleScriptProfiles";
 
 NSString* const kTabsProperty = @"tabs";
 
+NSString* const kActiveTabProperty = @"activeTab";
+
 NSString* const kBookmarkFoldersProperty = @"bookmarkFolders";
 
 NSString* const kBookmarkItemsProperty = @"bookmarkItems";
