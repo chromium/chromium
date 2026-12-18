@@ -8,14 +8,22 @@ import static org.chromium.chrome.browser.tab.TabStateStorageFlagHelper.isStorag
 import static org.chromium.chrome.browser.tab.TabStateStorageFlagHelper.isTabStorageEnabled;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager;
 
 /** A migration manager which always assumes no migration is required. */
 @NullMarked
 public class DefaultPersistentStoreMigrationManager implements PersistentStoreMigrationManager {
+
+    private final ProfileToken mProfileToken;
     private final String mWindowTag;
 
-    public DefaultPersistentStoreMigrationManager(String windowTag) {
+    /**
+     * @param profileToken The token of the regular profile.
+     * @param windowTag The tag of the window to manage state for.
+     */
+    public DefaultPersistentStoreMigrationManager(ProfileToken profileToken, String windowTag) {
+        mProfileToken = profileToken;
         mWindowTag = windowTag;
     }
 
@@ -77,6 +85,6 @@ public class DefaultPersistentStoreMigrationManager implements PersistentStoreMi
      * benefit to holding a long-lived object in memory instead of instantiation on demand.
      */
     private PersistentStoreMigrationManagerImpl getManager() {
-        return new PersistentStoreMigrationManagerImpl(mWindowTag);
+        return new PersistentStoreMigrationManagerImpl(mProfileToken, mWindowTag);
     }
 }

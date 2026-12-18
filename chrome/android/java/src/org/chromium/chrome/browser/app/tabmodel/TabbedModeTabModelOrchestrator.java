@@ -258,7 +258,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
         mWindowId = assignedIndex;
         String windowTag = Integer.toString(assignedIndex);
 
-        mMigrationManager = new PersistentStoreMigrationManagerImpl(windowTag);
+        mMigrationManager =
+                new PersistentStoreMigrationManagerImpl(mOriginalProfileToken, windowTag);
 
         // Instantiate TabPersistentStore
         mTabPersistencePolicy =
@@ -324,7 +325,8 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
     @Override
     public void cleanupInstance(int instanceId) {
         assertCreated();
-        new PersistentStoreMigrationManagerImpl(String.valueOf(instanceId)).onWindowCleared();
+        new PersistentStoreMigrationManagerImpl(mOriginalProfileToken, String.valueOf(instanceId))
+                .onWindowCleared();
 
         mTabPersistentStore.cleanupStateFile(instanceId);
         if (mShadowTabPersistentStore != null) {

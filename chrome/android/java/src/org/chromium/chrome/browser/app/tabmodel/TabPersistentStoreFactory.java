@@ -71,7 +71,8 @@ public class TabPersistentStoreFactory {
             boolean recordLegacyTabCountMetrics,
             boolean isFromRecreating) {
         if (migrationManager == null) {
-            migrationManager = new DefaultPersistentStoreMigrationManager(windowTag);
+            migrationManager =
+                    new DefaultPersistentStoreMigrationManager(originalProfileToken, windowTag);
         }
 
         @StoreType int storeType = migrationManager.getAuthoritativeStoreType();
@@ -163,7 +164,8 @@ public class TabPersistentStoreFactory {
         }
 
         if (migrationManager == null) {
-            migrationManager = new DefaultPersistentStoreMigrationManager(windowTag);
+            migrationManager =
+                    new DefaultPersistentStoreMigrationManager(originalProfileToken, windowTag);
         }
 
         @StoreType int shadowStoreType = migrationManager.getShadowStoreType();

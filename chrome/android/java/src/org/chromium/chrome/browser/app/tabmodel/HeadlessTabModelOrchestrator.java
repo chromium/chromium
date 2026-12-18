@@ -79,7 +79,7 @@ public class HeadlessTabModelOrchestrator implements Destroyable {
 
         String windowTag = String.valueOf(windowId);
         PersistentStoreMigrationManager migrationManager =
-                new PersistentStoreMigrationManagerImpl(windowTag);
+                new PersistentStoreMigrationManagerImpl(profileToken, windowTag);
         mTabPersistentStore =
                 buildAuthoritativeStore(
                         TabOrchestratorType.HEADLESS,

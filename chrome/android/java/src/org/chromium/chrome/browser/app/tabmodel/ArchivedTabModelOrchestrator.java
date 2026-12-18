@@ -1032,7 +1032,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
                     }
                 };
 
-        mMigrationManager = new PersistentStoreMigrationManagerImpl(ARCHIVED_WINDOW_TAG);
+        mMigrationManager =
+                new PersistentStoreMigrationManagerImpl(mOriginalProfileToken, ARCHIVED_WINDOW_TAG);
         mTabPersistentStore =
                 buildAuthoritativeStore(
                         TabOrchestratorType.ARCHIVED,

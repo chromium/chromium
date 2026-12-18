@@ -16,6 +16,7 @@ import org.chromium.base.shared_preferences.KeyPrefix;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager;
 
 import java.util.Map;
@@ -38,9 +39,10 @@ public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigra
     private @StoreType int mShadowStoreType = StoreType.INVALID;
 
     /**
+     * @param profileToken The token of the regular profile.
      * @param windowTag The tag of the window to manage state for.
      */
-    public PersistentStoreMigrationManagerImpl(String windowTag) {
+    public PersistentStoreMigrationManagerImpl(ProfileToken profileToken, String windowTag) {
         mCurrentAuthoritativeStoreKey =
                 TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey(windowTag);
         mShadowWrittenStoreKey = TAB_PERSISTENCE_SHADOW_WRITTEN_STORE.createKey(windowTag);

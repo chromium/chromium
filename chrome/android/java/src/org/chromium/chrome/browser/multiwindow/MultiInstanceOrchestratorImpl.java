@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.multiwindow;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.chrome.browser.multiwindow.MultiInstanceManager.INVALID_WINDOW_ID;
 
 import android.app.Activity;
@@ -36,6 +37,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedIns
 import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.MoveToWindowResult;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -110,13 +112,17 @@ import java.util.function.Supplier;
                 int windowId =
                         TabWindowManagerSingleton.getInstance().getWindowIdForSelector(selector);
                 if (windowId == INVALID_WINDOW_ID
-                        || !(selector instanceof HeadlessTabModelSelectorImpl)) {
+                        || !(selector instanceof HeadlessTabModelSelectorImpl headlessSelector)) {
                     return;
                 }
 
+                Profile profile =
+                        assertNonNull(headlessSelector.getProfile(/* offTheRecord= */ false));
                 MultiInstanceHeadlessTabModelObserver observer =
                         new MultiInstanceHeadlessTabModelObserver(
-                                (HeadlessTabModelSelectorImpl) selector, windowId);
+                                headlessSelector,
+                                windowId,
+                                ProfileTokenProvider.fromProfile(profile));
 
                 // Clean up the observer if the selector is destroyed.
                 selector.addObserver(

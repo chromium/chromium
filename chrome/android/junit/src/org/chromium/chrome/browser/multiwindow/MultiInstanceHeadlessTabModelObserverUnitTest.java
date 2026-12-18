@@ -23,6 +23,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tabmodel.HeadlessTabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
@@ -51,7 +52,9 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
         when(mTabModelSelector.getCurrentTabModelSupplier())
                 .thenReturn(ObservableSuppliers.createMonotonic(mNormalTabModel));
 
-        mObserver = new MultiInstanceHeadlessTabModelObserver(mTabModelSelector, WINDOW_ID);
+        mObserver =
+                new MultiInstanceHeadlessTabModelObserver(
+                        mTabModelSelector, WINDOW_ID, ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
     }
 
     private void setupTabCounts(int normalCount, int incognitoCount) {

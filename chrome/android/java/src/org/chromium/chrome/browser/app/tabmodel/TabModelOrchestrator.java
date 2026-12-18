@@ -309,9 +309,10 @@ public class TabModelOrchestrator {
      * @param instanceId Instance ID.
      */
     public void cleanupInstance(int instanceId) {
+        assert mOriginalProfileToken != null;
         String windowTag = String.valueOf(instanceId);
         PersistentStoreMigrationManager migrationManager =
-                new PersistentStoreMigrationManagerImpl(windowTag);
+                new PersistentStoreMigrationManagerImpl(mOriginalProfileToken, windowTag);
         migrationManager.onWindowCleared();
     }
 

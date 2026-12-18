@@ -28,6 +28,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.TabStateStorageFlagHelper;
 import org.chromium.chrome.browser.tabmodel.PersistentStoreMigrationManager.StoreType;
 
@@ -53,7 +54,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Before
     public void setUp() {
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
     }
@@ -123,7 +126,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager.onShadowStoreCaughtUp();
 
         // Create a new manager instance to simulate restart.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
     }
@@ -135,7 +140,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
     }
@@ -147,7 +154,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
 
@@ -158,7 +167,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertTrue(mManager.isShadowStoreCaughtUp());
 
         // Won't rollback until TabStateStore authoritative reads are disabled.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
     }
@@ -173,14 +184,18 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         mManager.onShadowStoreCreated(StoreType.LEGACY);
         mManager.onShadowStoreCaughtUp();
 
         // Restart with authoritative read source DISABLED (revert to Legacy)
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
@@ -198,7 +213,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Rollback to Legacy.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
@@ -206,7 +223,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Rollback to TabStateStore.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
@@ -225,7 +244,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Rollback to Legacy with no shadow.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
@@ -328,7 +349,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
         assertFalse(mManager.isShadowStoreCaughtUp());
@@ -355,7 +378,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
     }
@@ -369,7 +394,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
     }
@@ -384,7 +411,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Start Rollback. Start shadowing as legacy.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
 
@@ -392,7 +421,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager.onShadowStoreCaughtUp();
 
         // Start Rollback in next session. Legacy should now be authoritative.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
     }
@@ -408,7 +439,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // authoritative.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_ROLLBACK);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
 
@@ -416,7 +449,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager.onShadowStoreCaughtUp();
 
         // Start Rollback in next session. Legacy should now be authoritative.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
     }
@@ -432,7 +467,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Should fully rollback to Legacy without catchup phase.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
     }
@@ -453,7 +490,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     public void testShouldRazeShadowStoreForWindow_FullMigration() {
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         mManager.onAuthoritativeStoreInitialized(StoreType.TAB_STATE_STORE);
 
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
@@ -462,7 +501,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // Start a rollback. Begin Shadowing.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
@@ -474,7 +515,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager.onShadowStoreCaughtUp();
 
         // Complete Rollback.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
     }
@@ -531,7 +574,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
     public void testDefaultAfterClear_TabStateStorageDisabled() {
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
 
@@ -541,7 +586,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 ChromeSharedPreferences.getInstance()
                         .readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
         assertFalse(mManager.isShadowStoreCaughtUp());
@@ -549,7 +596,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testDefaultAfterClear_TabStateStorageEnabled() {
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
@@ -559,7 +608,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 ChromeSharedPreferences.getInstance()
                         .readInt(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.INVALID));
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
         assertFalse(mManager.isShadowStoreCaughtUp());
@@ -570,12 +621,16 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
         mManager.onWindowCleared();
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
@@ -587,12 +642,16 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
         mManager.onWindowCleared();
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
@@ -613,7 +672,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         // With flag true, fallback should be TAB_STATE_STORE.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
     }
 
@@ -669,7 +730,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertFalse(
                 ChromeSharedPreferences.getInstance().contains(CURRENT_AUTHORITATIVE_STORE_KEY_1));
@@ -689,7 +752,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         assertTrue(
                 ChromeSharedPreferences.getInstance().contains(CURRENT_AUTHORITATIVE_STORE_KEY_1));
@@ -709,7 +774,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         // up as the shadow store without resetting SHADOW_WRITTEN_STORE_KEY_1 to UNKNOWN.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
@@ -730,14 +797,18 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                         .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
 
         // Subsequent launch in PHASE_ONLY_SHADOW stays on LEGACY authoritative.
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
         // Re-enable PHASE_AUTHORITATIVE_READ_SOURCE; catching up swaps TAB_STATE_STORE back in.
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
@@ -753,7 +824,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 ChromeSharedPreferences.getInstance()
                         .readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
 
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.LEGACY, mManager.getShadowStoreType());
     }
@@ -766,7 +839,9 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
-        mManager = new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+        mManager =
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
 
         try (HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -822,7 +897,8 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
         // Next launch in authoritative phase boots from intact Legacy and re-migrates cleanly.
         PersistentStoreMigrationManagerImpl nextLaunchManager =
-                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.LEGACY, nextLaunchManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getShadowStoreType());
         assertFalse(nextLaunchManager.isShadowStoreCaughtUp());
@@ -852,7 +928,8 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertEquals(
                 StoreType.LEGACY, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_1, StoreType.INVALID));
         PersistentStoreMigrationManagerImpl nextLaunchManager =
-                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_1);
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
         assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getAuthoritativeStoreType());
     }
 
@@ -894,7 +971,8 @@ public class PersistentStoreMigrationManagerImplUnitTest {
             for (String windowTag : new String[] {WINDOW_TAG_2, windowTag3, windowTag4}) {
                 assertEquals(
                         StoreType.TAB_STATE_STORE,
-                        new PersistentStoreMigrationManagerImpl(windowTag)
+                        new PersistentStoreMigrationManagerImpl(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, windowTag)
                                 .getAuthoritativeStoreType());
             }
         }
@@ -935,7 +1013,8 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
             for (String windowTag : new String[] {WINDOW_TAG_2, windowTag3, windowTag4}) {
                 PersistentStoreMigrationManagerImpl closedManager =
-                        new PersistentStoreMigrationManagerImpl(windowTag);
+                        new PersistentStoreMigrationManagerImpl(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, windowTag);
                 assertFalse(closedManager.isShadowStoreCaughtUp());
                 assertTrue(closedManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
                 assertEquals(StoreType.LEGACY, closedManager.getAuthoritativeStoreType());
@@ -961,14 +1040,16 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 StoreType.UNKNOWN, prefs.readInt(SHADOW_WRITTEN_STORE_KEY_2, StoreType.INVALID));
 
         PersistentStoreMigrationManagerImpl closedManager =
-                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_2);
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_2);
         assertFalse(closedManager.isShadowStoreCaughtUp());
         assertTrue(closedManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
 
         ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         PersistentStoreMigrationManagerImpl nextLaunchManager =
-                new PersistentStoreMigrationManagerImpl(WINDOW_TAG_2);
+                new PersistentStoreMigrationManagerImpl(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_2);
         assertEquals(StoreType.LEGACY, nextLaunchManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, nextLaunchManager.getShadowStoreType());
         assertFalse(nextLaunchManager.isShadowStoreCaughtUp());
@@ -989,7 +1070,8 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         prefs.writeIntSync(SHADOW_WRITTEN_STORE_KEY_2, StoreType.LEGACY);
 
         DefaultPersistentStoreMigrationManager defaultManager =
-                new DefaultPersistentStoreMigrationManager("custom_1");
+                new DefaultPersistentStoreMigrationManager(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, "custom_1");
         defaultManager.onTabStateStorageRazed(/* isAuthoritative= */ true);
 
         assertEquals(StoreType.TAB_STATE_STORE, prefs.readInt(customAuthKey, StoreType.INVALID));
