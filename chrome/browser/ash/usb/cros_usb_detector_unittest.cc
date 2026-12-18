@@ -26,6 +26,7 @@
 #include "chrome/browser/ash/crostini/crostini_test_helper.h"
 #include "chrome/browser/ash/crostini/fake_crostini_features.h"
 #include "chrome/browser/ash/guest_os/guest_id.h"
+#include "chrome/browser/ash/guest_os/guest_os_pref_names.h"
 #include "chrome/test/base/browser_with_test_window_test.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chromeos/ash/components/dbus/chunneld/chunneld_client.h"
@@ -1400,6 +1401,53 @@ TEST_F(CrosUsbDetectorTest, DetachDeviceOnContainerDeleted) {
   EXPECT_FALSE(GetSingleGuestPort().has_value());
   device_info = GetSingleDeviceInfo();
   EXPECT_FALSE(device_info.shared_guest_id.has_value());
+}
+
+TEST_F(CrosUsbDetectorTest,
+       PersistedDeviceNotAutoAttachedWhenPersistentPassthroughDisabled) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  profile()->GetPrefs()->SetBoolean(
+      guest_os::prefs::kGuestOsUSBPersistentPassthroughEnabled, false);
+  base::DictValue persisted;
+  persisted.Set("1:2:002", "UNKNOWN:VM1:");
+  profile()->GetPrefs()->SetDict(
+      guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices,
+      std::move(persisted));
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(0, fake_concierge_client_->attach_usb_device_call_count());
+  EXPECT_FALSE(GetSingleDeviceInfo().shared_guest_id.has_value());
+  EXPECT_TRUE(
+      GetNotification(CrosUsbDetector::MakeNotificationId(device->guid())));
+
+  // Positive control: enabling persistent passthrough auto-attaches the same
+  // persisted entry and suppresses the notification.
+  device_manager_.RemoveDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> attach_response;
+  attach_response.emplace();
+  attach_response->set_success(true);
+  attach_response->set_guest_port(0);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(attach_response));
+
+  profile()->GetPrefs()->SetBoolean(
+      guest_os::prefs::kGuestOsUSBPersistentPassthroughEnabled, true);
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(1, fake_concierge_client_->attach_usb_device_call_count());
+  ASSERT_TRUE(GetSingleDeviceInfo().shared_guest_id.has_value());
+  EXPECT_EQ("VM1", GetSingleDeviceInfo().shared_guest_id->vm_name);
+  EXPECT_FALSE(
+      GetNotification(CrosUsbDetector::MakeNotificationId(device->guid())));
 }
 
 }  // namespace ash

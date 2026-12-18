@@ -693,10 +693,17 @@ void CrosUsbDetector::OnDeviceChecked(
   // If device exists in persistent passthrough dict, skip notifications and
   // connect it to the appropriate guest. This copies the string because the
   // observers notified below could modify the pref.
-  std::optional<std::string> device(
-      profile->GetPrefs()
-          ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
-          .FindStr(UsbDeviceIdentifier(device_info)));
+  std::optional<std::string> device;
+  if (profile->GetPrefs()->GetBoolean(
+          guest_os::prefs::kGuestOsUSBPersistentPassthroughEnabled)) {
+    if (std::optional<std::string_view> persisted_guest =
+            profile->GetPrefs()
+                ->GetDict(
+                    guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
+                .FindStr(UsbDeviceIdentifier(device_info))) {
+      device.emplace(*persisted_guest);
+    }
+  }
 
   LOG(WARNING) << "Checking for persistence of USB device ["
                << UsbDeviceIdentifier(device_info) << "], "
