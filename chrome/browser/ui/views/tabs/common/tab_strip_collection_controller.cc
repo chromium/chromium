@@ -27,7 +27,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_util.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -776,25 +775,6 @@ void TabStripCollectionController::RecordMetricsOnTabSelectionChange(
   }
 
   base::RecordAction(base::UserMetricsAction("TabGroups_SwitchGroupedTab"));
-
-  if (!tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
-    return;
-  }
-
-  tab_groups::TabGroupSyncService* tab_group_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-          browser_view_->browser()->GetProfile());
-
-  if (!tab_group_service) {
-    return;
-  }
-
-  std::optional<tab_groups::SavedTabGroup> saved_group =
-      tab_group_service->GetGroup(group.value());
-  if (saved_group && saved_group->collaboration_id()) {
-    base::RecordAction(
-        base::UserMetricsAction("TabGroups.Shared.SwitchGroupedTab"));
-  }
 }
 
 void TabStripCollectionController::ExpandCollapsedGroupsInSelectionRange(

@@ -45,7 +45,6 @@
 #include "ui/base/page_transition_types.h"
 
 namespace tab_groups {
-constexpr char kSkipPixelTestsReason[] = "Should only run in pixel_tests.";
 constexpr char kRecallHistogram[] = "TabGroups.Shared.Recall.Desktop";
 
 class SharedTabGroupInteractiveUiTest
@@ -160,36 +159,6 @@ class SharedTabGroupInteractiveUiTest
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
-
-// Take a screenshot of the shared tab group in the TabStrip.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       SharedTabGroupInTabStrip) {
-  if (base::FeatureList::IsEnabled(tabs::kTabStripUnification)) {
-    // TODO(crbug.com/585315854): Re-enable for TabStripUnification.
-    GTEST_SKIP() << "Skipping for kTabStripUnification";
-  }
-
-  const char kTabGroupHeaderToScreenshot[] = "Tab group header to hover";
-
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  // TODO(crbug.com/380088920): Manually trigger a layout until we have a way to
-  // know when the entity tracker is initialized.
-  TabGroup* tab_group =
-      browser()->GetTabStripModel()->group_model()->GetTabGroup(group_id);
-  browser()->GetTabStripModel()->ChangeTabGroupVisuals(
-      group_id, *tab_group->visual_data());
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      NameTabGroupHeaderView(group_id, kTabGroupHeaderToScreenshot),
-      SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
-                              kSkipPixelTestsReason),
-      Screenshot(kTabGroupHeaderToScreenshot, "shared_icon_in_tab_group_header",
-                 "5924633"));
-}
 
 // Verify the OpenedFromBookmarksBar metric is recorded when a shared group is
 // opened from the bookmarks bar.

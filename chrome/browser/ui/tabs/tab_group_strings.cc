@@ -88,22 +88,16 @@ std::u16string GetGroupDisplayedTitle(const TabGroup* tab_group) {
 std::u16string GetHoverCardAccessibilityText(const tabs::TabGroupData& data) {
   const std::u16string list_string = GetTabListString(data);
   const std::u16string collapsed_state = GetCollapsedStateString(data);
-
-  std::u16string shared_state =
-      data.is_sharing_group
-          ? l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED)
-          : u"";
-
-  std::u16string group_title = data.visual_data.title();
+  const std::u16string group_title = data.visual_data.title();
 
   if (group_title.empty()) {
-    return l10n_util::GetStringFUTF16(
-        IDS_GROUP_AX_LABEL_UNNAMED_GROUP_FORMAT,
-        {shared_state, list_string, collapsed_state}, nullptr);
+    return l10n_util::GetStringFUTF16(IDS_GROUP_AX_LABEL_UNNAMED_GROUP_FORMAT,
+                                      {u"", list_string, collapsed_state},
+                                      nullptr);
   } else {
     return l10n_util::GetStringFUTF16(
         IDS_GROUP_AX_LABEL_NAMED_GROUP_FORMAT,
-        {shared_state, group_title, list_string, collapsed_state}, nullptr);
+        {u"", group_title, list_string, collapsed_state}, nullptr);
   }
 }
 

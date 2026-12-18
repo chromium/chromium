@@ -18,7 +18,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
-#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/themes/custom_theme_supplier.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -31,7 +30,6 @@
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
@@ -68,8 +66,6 @@
 #include "chrome/grit/theme_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/data_sharing/public/features.h"
-#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_network_state.h"
 #include "content/public/browser/web_contents.h"
@@ -1475,40 +1471,13 @@ IN_PROC_BROWSER_TEST_P(TabViewTest, ContextMenuFromControlReturnMac) {
 }
 #endif
 
-class TabViewDataSharingEnabledTest : public TabViewTest {
- public:
-  const std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures()
-      override {
-    auto enabled = TabViewTest::GetEnabledFeatures();
-    enabled.push_back({data_sharing::features::kDataSharingFeature, {}});
-    return enabled;
-  }
-
-  void SetUpOnMainThread() override {
-    TabViewTest::SetUpOnMainThread();
-    if (tab_groups::TabGroupSyncService* service =
-            tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-                browser()->GetProfile())) {
-      tab_groups::TabGroupSyncServiceInitializedObserver observer(service);
-      ASSERT_TRUE(observer.Wait());
-    }
-  }
-
- private:
+IN_PROC_BROWSER_TEST_P(TabViewTest, LogsTabSwitchMetrics) {
   // Disable animations so that tabs can be immediately clicked after being
   // added to a group.
-  const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations_ =
+  const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
       gfx::AnimationTestApi::SetRichAnimationRenderMode(
           gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
-};
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         TabViewDataSharingEnabledTest,
-                         testing::Values(TabStripOrientation::kVertical,
-                                         TabStripOrientation::kHorizontal),
-                         &TabStripOrientationToString);
-
-IN_PROC_BROWSER_TEST_P(TabViewDataSharingEnabledTest, LogsTabSwitchMetrics) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
 
@@ -1522,19 +1491,11 @@ IN_PROC_BROWSER_TEST_P(TabViewDataSharingEnabledTest, LogsTabSwitchMetrics) {
   views::View* tab_view = tab_node->view();
   ASSERT_TRUE(views::IsViewClass<TabView>(tab_view));
 
-  // Ensure that the group is a saved tab group.
-  tab_groups::TabGroupSyncService* tab_group_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(GetProfile());
-  tab_group_service->MakeTabGroupSharedForTesting(
-      tab->GetGroup().value(), syncer::CollaborationId("collaboration_id"));
-
   ASSERT_EQ(1, tab_strip_model()->active_index());
   ASSERT_EQ(
       0, histogram_tester.GetBucketCount("TabStrip.Tab.Views.ActivationAction",
                                          TabActivationTypes::kTab));
   ASSERT_EQ(0, user_action_tester.GetActionCount("TabGroups_SwitchGroupedTab"));
-  ASSERT_EQ(0, user_action_tester.GetActionCount(
-                   "TabGroups.Shared.SwitchGroupedTab"));
   ASSERT_EQ(0, user_action_tester.GetActionCount("SwitchTab_Click"));
 
   ui::MouseEvent press_event(ui::EventType::kMousePressed, gfx::Point(0, 0),
@@ -1552,8 +1513,6 @@ IN_PROC_BROWSER_TEST_P(TabViewDataSharingEnabledTest, LogsTabSwitchMetrics) {
   histogram_tester.ExpectBucketCount("TabStrip.Tab.Views.ActivationAction",
                                      TabActivationTypes::kTab, 1);
   EXPECT_EQ(1, user_action_tester.GetActionCount("TabGroups_SwitchGroupedTab"));
-  EXPECT_EQ(1, user_action_tester.GetActionCount(
-                   "TabGroups.Shared.SwitchGroupedTab"));
   EXPECT_EQ(1, user_action_tester.GetActionCount("SwitchTab_Click"));
 }
 

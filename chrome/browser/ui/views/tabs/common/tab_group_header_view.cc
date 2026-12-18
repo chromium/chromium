@@ -608,7 +608,6 @@ bool TabGroupHeaderView::HasAgentIcon() const {
 void TabGroupHeaderView::OnDataChanged(
     const tabs::TabGroupData& tab_group_data) {
   tab_group_visual_data_ = tab_group_data.visual_data;
-  is_shared_ = tab_group_data.is_sharing_group;
   agent_icon_ = tab_group_data.agent_icon;
 
   if (IsEphemeralGroup()) {
@@ -665,17 +664,15 @@ void TabGroupHeaderView::UpdateIsCollapsed() {
 
 void TabGroupHeaderView::UpdateLeadingIconLayout() {
   const bool show_agent_icon = HasAgentIcon();
-  const bool show_leading_icon = show_agent_icon || is_shared_;
-  sync_icon_->SetVisible(show_leading_icon);
-  if (!show_leading_icon) {
+  sync_icon_->SetVisible(show_agent_icon);
+  if (!show_agent_icon) {
     return;
   }
   const int trailing_margin =
       !tab_group_visual_data_.title().empty() ? kSyncIconLabelPadding : 0;
   sync_icon_->SetProperty(views::kMarginsKey,
                           gfx::Insets::TLBR(0, 0, 0, trailing_margin));
-  if (!GetColorProvider() && show_agent_icon &&
-      sync_icon_->GetImageModel() != agent_icon_) {
+  if (!GetColorProvider() && sync_icon_->GetImageModel() != agent_icon_) {
     sync_icon_->SetImage(agent_icon_);
   }
 }
@@ -778,22 +775,14 @@ void TabGroupHeaderView::UpdateColors() {
   // Update label.
   group_header_label_->SetEnabledColor(content_color);
 
-  // Update leading icon (agent icon replaces the share icon when present).
+  // Update leading icon.
   const bool show_agent_icon = HasAgentIcon();
-  sync_icon_->SetVisible(show_agent_icon || is_shared_);
+  sync_icon_->SetVisible(show_agent_icon);
   if (show_agent_icon) {
     const ui::ImageModel resolved_icon = TabGroupStyle::ResolveAgentHeaderIcon(
         agent_icon_, content_color, kIconSize, GetColorProvider());
     if (sync_icon_->GetImageModel() != resolved_icon) {
       sync_icon_->SetImage(resolved_icon);
-    }
-  } else if (is_shared_) {
-    const ui::ImageModel share_icon = ui::ImageModel::FromVectorIcon(
-        features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                          : kPeopleGroupOldIcon,
-        content_color, kIconSize);
-    if (sync_icon_->GetImageModel() != share_icon) {
-      sync_icon_->SetImage(share_icon);
     }
   }
 

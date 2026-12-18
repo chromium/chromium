@@ -12,13 +12,10 @@
 #include "base/check_op.h"
 #include "base/functional/callback_forward.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "components/saved_tab_groups/public/saved_tab_group.h"
-#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
@@ -159,7 +156,6 @@ TabGroupDataObserver::TabGroupDataObserver(TabGroup* group)
                               base::Unretained(this)))) {
   tab_group_data_.visual_data = *tab_group_->visual_data();
   tab_group_data_.num_tabs_in_group = tab_group_->tab_count();
-  tab_group_data_.is_sharing_group = IsTabGroupShared();
   RefreshTabData();
   RefreshAgentIcon();
 
@@ -181,7 +177,6 @@ TabGroupDataObserver::RegisterTabGroupDataChangedCallback(
 
 void TabGroupDataObserver::OnVisualDataChanged() {
   tab_group_data_.visual_data = *tab_group_->visual_data();
-  tab_group_data_.is_sharing_group = IsTabGroupShared();
   tab_group_data_changed_callback_list_.Notify();
 }
 
@@ -192,17 +187,9 @@ void TabGroupDataObserver::OnGroupChanged() {
     tab_group_data_.num_tabs_in_group = tab_group_->tab_count();
   }
 
-  const bool is_sharing_group = IsTabGroupShared();
-  const bool sharing_change =
-      tab_group_data_.is_sharing_group != is_sharing_group;
-  if (sharing_change) {
-    tab_group_data_.is_sharing_group = is_sharing_group;
-  }
-
   const bool tab_data_change = RefreshTabData();
   const bool agent_icon_change = RefreshAgentIcon();
-  if (num_tab_change || tab_data_change || sharing_change ||
-      agent_icon_change) {
+  if (num_tab_change || tab_data_change || agent_icon_change) {
     tab_group_data_changed_callback_list_.Notify();
   }
 }
@@ -266,26 +253,6 @@ bool TabGroupDataObserver::RefreshTabData() {
     tab_group_data_.tab_data = std::move(tab_data);
   }
   return changed;
-}
-
-bool TabGroupDataObserver::IsTabGroupShared() {
-  tabs::TabInterface* const first_tab_in_group = tab_group_->GetFirstTab();
-  if (!first_tab_in_group) {
-    return false;
-  }
-
-  Profile* const profile =
-      first_tab_in_group->GetBrowserWindowInterface()->GetProfile();
-  tab_groups::TabGroupSyncService* const tab_group_sync_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
-
-  if (!tab_group_sync_service) {
-    return false;
-  }
-
-  std::optional<tab_groups::SavedTabGroup> saved_group =
-      tab_group_sync_service->GetGroup(tab_group_->id());
-  return saved_group.has_value() && saved_group.value().is_shared_tab_group();
 }
 
 }  // namespace tabs

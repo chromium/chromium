@@ -331,7 +331,6 @@ TEST_F(TabGroupHeaderViewTest, FocusModeVisibility) {
 
   tabs::TabGroupData data;
   data.visual_data = visual_data;
-  data.is_sharing_group = true;
   EXPECT_CALL(delegate, GetTabGroupData())
       .WillRepeatedly(testing::ReturnRef(data));
   header->OnDataChanged(data);
@@ -858,45 +857,6 @@ TEST_F(TabGroupHeaderViewTest, HoverCardAccessibilityText_LongTabTitleElided) {
   std::u16string expected_acc_text =
       u" group Group Title - 1 tab, \u2022  Very Long Tab Title "
       u"01234567890123456789012345\u2026 - Expanded";
-#endif
-
-  EXPECT_EQ(header->GetViewAccessibility().GetCachedName(), expected_acc_text);
-}
-
-TEST_F(TabGroupHeaderViewTest, HoverCardAccessibilityText_SharedGroup) {
-  MockDelegate delegate;
-  tab_groups::TabGroupVisualData visual_data(
-      u"Group Title", tab_groups::TabGroupColorId::kBlue, false);
-
-  auto header = std::make_unique<TabGroupHeaderView>(
-      delegate, TabStripOrientation::kVertical, nullptr, &visual_data);
-
-  tab_groups::TabGroupId group_id = tab_groups::TabGroupId::GenerateNew();
-  tabs::MockTabGroup mock_tab_group(nullptr, group_id, visual_data);
-
-  EXPECT_CALL(delegate, GetTabGroup())
-      .WillRepeatedly(testing::ReturnRef(mock_tab_group));
-
-  tabs::TabGroupData data;
-  data.visual_data = visual_data;
-  data.num_tabs_in_group = 1;
-  data.is_sharing_group = true;
-
-  tabs::TabGroupTabData tab;
-  tab.title = u"Tab 1";
-  tab.last_committed_url = GURL("https://google.com");
-  data.tab_data.push_back(tab);
-
-  EXPECT_CALL(delegate, GetTabGroupData())
-      .WillRepeatedly(testing::ReturnRef(data));
-  header->OnDataChanged(data);
-
-#if BUILDFLAG(IS_MAC)
-  std::u16string expected_acc_text =
-      u"Shared group Group Title - 1 Tab, \u2022  Tab 1 - Expanded";
-#else
-  std::u16string expected_acc_text =
-      u"Shared group Group Title - 1 tab, \u2022  Tab 1 - Expanded";
 #endif
 
   EXPECT_EQ(header->GetViewAccessibility().GetCachedName(), expected_acc_text);
@@ -1820,11 +1780,10 @@ TEST_F(TabGroupHeaderViewTest, AgentIconRenderedInHorizontalAndVerticalModes) {
     const int width_without_icon = header->CalculatePreferredSize({}).width();
 
     // Setting a raster agent icon makes it visible at 16x16 and expands the
-    // preferred width (and replaces any share icon in the leading slot).
+    // preferred width.
     SkBitmap raster_bitmap;
     raster_bitmap.allocN32Pixels(24, 24);
     raster_bitmap.eraseColor(SK_ColorBLUE);
-    data.is_sharing_group = true;
     data.agent_icon = ui::ImageModel::FromImageSkia(
         gfx::ImageSkia::CreateFrom1xBitmap(raster_bitmap));
     delegate.default_tab_group_data_ = data;
@@ -1859,7 +1818,6 @@ TEST_F(TabGroupHeaderViewTest, AgentIconRenderedInHorizontalAndVerticalModes) {
 
     // Vector icons (e.g. placeholder extension icon) are resolved at 16x16 and
     // recolored to the chip's foreground color.
-    data.is_sharing_group = false;
     data.agent_icon =
         ui::ImageModel::FromVectorIcon(views::kCloseIcon, ui::kColorIcon);
     delegate.default_tab_group_data_ = data;

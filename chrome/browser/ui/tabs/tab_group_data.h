@@ -50,7 +50,6 @@ struct TabGroupData {
   TabGroupData(TabGroupData&&);
   TabGroupData& operator=(TabGroupData&&);
 
-  bool is_sharing_group = false;
   ui::ImageModel agent_icon;
   std::vector<TabGroupTabData> tab_data;
   tab_groups::TabGroupVisualData visual_data;
@@ -82,7 +81,6 @@ class TabGroupDataObserver {
   void OnAgentIconChanged();
   bool RefreshTabData();
   bool RefreshAgentIcon();
-  bool IsTabGroupShared();
 
   void OnGroupChanged();
   void OnVisualDataChanged();

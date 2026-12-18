@@ -175,12 +175,10 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   const raw_ref<Delegate> delegate_;
   const TabStripOrientation orientation_;
   tab_groups::TabGroupVisualData tab_group_visual_data_;
-  bool is_shared_ = false;
   ui::ImageModel agent_icon_;
   TabGroupFocusAnimationState focus_animation_state_;
 
-  // The leading icon displayed in the tab group header (agent icon for
-  // agent-owned groups, otherwise the share/sync icon for shared groups).
+  // The leading icon displayed in the tab group header for agent-owned groups.
   const raw_ptr<views::ImageView> sync_icon_ = nullptr;
   const raw_ptr<views::Label> group_header_label_ = nullptr;
   const raw_ptr<views::LabelButton> editor_bubble_button_ = nullptr;

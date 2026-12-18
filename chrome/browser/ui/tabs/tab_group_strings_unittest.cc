@@ -172,21 +172,16 @@ TEST(TabGroupHoverCardAccessibilityTextTest, UnnamedGroupListsItsTabs) {
       Contains(text, l10n_util::GetStringUTF16(IDS_GROUP_AX_LABEL_EXPANDED)));
   EXPECT_FALSE(
       Contains(text, l10n_util::GetStringUTF16(IDS_GROUP_AX_LABEL_COLLAPSED)));
-  EXPECT_FALSE(Contains(
-      text, l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED)));
 }
 
 TEST(TabGroupHoverCardAccessibilityTextTest,
-     NamedSharedCollapsedGroupStatesTitleAndState) {
+     NamedCollapsedGroupStatesTitleAndState) {
   tabs::TabGroupData data =
       MakeHoverCardData({u"First"}, 1, u"Work", /*is_collapsed=*/true);
-  data.is_sharing_group = true;
   const std::u16string text = GetHoverCardAccessibilityText(data);
 
   EXPECT_TRUE(Contains(text, u"Work"));
   EXPECT_TRUE(Contains(text, Bulleted(u"First")));
-  EXPECT_TRUE(Contains(
-      text, l10n_util::GetStringUTF16(IDS_SAVED_GROUP_AX_LABEL_SHARED)));
   EXPECT_TRUE(
       Contains(text, l10n_util::GetStringUTF16(IDS_GROUP_AX_LABEL_COLLAPSED)));
   EXPECT_FALSE(

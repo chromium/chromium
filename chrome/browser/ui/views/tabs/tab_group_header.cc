@@ -21,8 +21,6 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -47,12 +45,9 @@
 #include "chrome/browser/ui/views/tabs/tab_strip_controller.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/data_sharing/public/features.h"
-#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
-#include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -91,10 +86,6 @@ namespace {
 
 // The amount of padding between the label and the sync icon.
 constexpr int kSyncIconPaddingFromLabel = 2;
-
-bool SupportsDataSharing() {
-  return data_sharing::features::IsDataSharingFunctionalityEnabled();
-}
 
 #if BUILDFLAG(IS_MAC)
 // Returns true if `text` renders with Apple Color Emoji on macOS.
@@ -724,37 +715,7 @@ bool TabGroupHeader::HasAgentIcon() const {
 }
 
 bool TabGroupHeader::ShouldShowHeaderIcon() const {
-  if (HasAgentIcon()) {
-    return true;
-  }
-
-  const bool supports_shared_groups = SupportsDataSharing();
-  if (!supports_shared_groups) {
-    return false;
-  }
-
-  tab_groups::TabGroupSyncService* tab_group_service =
-      tab_slot_controller_->GetBrowserWindowInterface()
-          ? tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-                tab_slot_controller_->GetBrowserWindowInterface()->GetProfile())
-          : nullptr;
-  if (!tab_group_service) {
-    return false;
-  }
-
-  std::optional<tab_groups::SavedTabGroup> saved_group =
-      tab_group_service->GetGroup(group().value());
-  if (!saved_group) {
-    return false;
-  }
-
-  if (supports_shared_groups) {
-    // DataSharing shows a share icon if the group is shared.
-    return saved_group->is_shared_tab_group();
-  }
-
-  // Show the V1 sync icon.
-  return true;
+  return HasAgentIcon();
 }
 
 void TabGroupHeader::SetCollapsedState() {
@@ -809,18 +770,8 @@ void TabGroupHeader::UpdateSyncIconView() {
   const int icon_size = base::ClampRound(group_style_->GetSyncIconWidth());
   sync_icon_->SetImageSize(gfx::Size(icon_size, icon_size));
   const SkColor fg_color = GetForegroundColor();
-  if (HasAgentIcon()) {
-    sync_icon_->SetImage(TabGroupStyle::ResolveAgentHeaderIcon(
-        agent_icon_, fg_color, icon_size, GetColorProvider()));
-    return;
-  }
-  bool use_share_icon = SupportsDataSharing();
-  sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
-      use_share_icon ? features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                                         : kPeopleGroupOldIcon
-      : features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
-                                          : kTabGroupsSyncOldIcon,
-      fg_color, icon_size));
+  sync_icon_->SetImage(TabGroupStyle::ResolveAgentHeaderIcon(
+      agent_icon_, fg_color, icon_size, GetColorProvider()));
 }
 
 void TabGroupHeader::UpdateIsCollapsed() {
