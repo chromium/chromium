@@ -835,12 +835,10 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
     FrameIntervalDecider::ScopedAggregate scoped_interval_decider(
         frame_interval_decider_->WrapAggregate(
             *surface_manager_, params.begin_frame_args.frame_time));
-    gfx::Rect target_damage_bounding_rect;
-
     // Ensure that the surfaces that were damaged by any delegated ink trail are
     // aggregated again so that the trail exists for a single frame.
-    target_damage_bounding_rect.Union(
-        renderer_->GetDelegatedInkTrailDamageRect());
+    const gfx::Rect target_damage_bounding_rect =
+        renderer_->GetDelegatedInkTrailDamageRect();
     frame = aggregator_->Aggregate(
         current_surface_id_, params.expected_display_time,
         current_display_transform, target_damage_bounding_rect,
