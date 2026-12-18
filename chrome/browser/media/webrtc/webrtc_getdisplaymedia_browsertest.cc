@@ -2174,10 +2174,19 @@ class GetUserMediaDoesNotConferTransientActivationTest
 INSTANTIATE_TEST_SUITE_P(
     ,
     GetUserMediaDoesNotConferTransientActivationTest,
-    Combine(
-        /*video=*/Bool(),
-        /*audio=*/Bool(),
-        /*user_accepts=*/Bool()),
+    Values(
+        std::make_tuple(/*video=*/false, /*audio=*/true, /*user_accepts=*/true),
+        std::make_tuple(/*video=*/false,
+                        /*audio=*/true,
+                        /*user_accepts=*/false),
+        std::make_tuple(/*video=*/true, /*audio=*/false, /*user_accepts=*/true),
+        std::make_tuple(/*video=*/true,
+                        /*audio=*/false,
+                        /*user_accepts=*/false),
+        std::make_tuple(/*video=*/true, /*audio=*/true, /*user_accepts=*/true),
+        std::make_tuple(/*video=*/true,
+                        /*audio=*/true,
+                        /*user_accepts=*/false)),
     &GetUserMediaDoesNotConferTransientActivationTest::GetDescription);
 
 // TODO(crbug.com/420406085): Re-enable the tests.
