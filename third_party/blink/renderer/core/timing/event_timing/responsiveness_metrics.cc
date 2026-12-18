@@ -9,6 +9,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
@@ -146,8 +147,7 @@ void ResponsivenessMetrics::ReportToMetrics(
 
   // Skip reporting EventTiming entries that are not interactions or are
   // explicitly ignored for reporting purposes.
-  if (entry.GetInteractionIdInfo() == PerformanceTimelineEntryIdInfo::kNone ||
-      entry.GetEventTimingReportingInfo()->prevent_counting_as_interaction) {
+  if (!entry.IsInteraction()) {
     return;
   }
 
@@ -279,6 +279,8 @@ void ResponsivenessMetrics::ReportEventTimingTracing(
     base::TimeTicks time_origin,
     PerformanceEventTiming& entry,
     const PerformanceEventTiming* primary_entry) const {
+  CHECK(window);
+  CHECK(primary_entry);
   bool latency_tracing_enabled = TRACE_EVENT_CATEGORY_ENABLED("latency");
   bool devtools_tracing_enabled =
       TRACE_EVENT_CATEGORY_ENABLED("devtools.timeline");

@@ -116,7 +116,7 @@ class CORE_EXPORT WindowPerformance final : public Performance,
   // event timing buffer if needed.
   void AddEventTiming(PerformanceEventTiming*);
 
-  bool HasFirstInputTiming() const { return !!first_input_timing_; }
+  bool HasFirstInputTiming() const { return first_input_timing_; }
   void AddFirstInputTiming(PerformanceEventTiming*);
 
   void AddElementTiming(PerformanceElementTiming*);

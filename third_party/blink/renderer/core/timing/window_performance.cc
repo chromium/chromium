@@ -564,7 +564,7 @@ void WindowPerformance::AddEventTiming(PerformanceEventTiming* entry) {
 }
 
 void WindowPerformance::AddFirstInputTiming(PerformanceEventTiming* entry) {
-  DCHECK(!first_input_timing_);
+  CHECK(!first_input_timing_);
   NotifyObserversOfEntry(*entry);
   first_input_timing_ = entry;
 }
@@ -742,7 +742,7 @@ void WindowPerformance::PageVisibilityChangedWithTimestamp(
 }
 
 EventCounts* WindowPerformance::eventCounts() {
-  return event_timing_->eventCounts();
+  return event_timing_->GetEventCounts();
 }
 
 namespace {
@@ -864,7 +864,7 @@ SpeculationData* WindowPerformance::getSpeculations() {
 }
 
 uint64_t WindowPerformance::interactionCount() const {
-  return event_timing_->interactionCount();
+  return event_timing_->InteractionCount();
 }
 
 void WindowPerformance::OnLargestContentfulPaintUpdated(

@@ -8,8 +8,10 @@
 #include <cmath>
 #include <optional>
 
+#include "base/check_deref.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/functional/function_ref.h"
 #include "base/not_fatal_until.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/time/tick_clock.h"
@@ -37,6 +39,8 @@
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_counts.h"
+#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_heuristics.h"
 #include "third_party/blink/renderer/core/timing/timing_utils.h"
@@ -114,6 +118,33 @@ bool IsNavigationEventType(const Event& event) {
   }
 
   return false;
+}
+
+bool ShouldLogEvent(const Event& event) {
+  return event.type() == event_type_names::kPointerdown ||
+         event.type() == event_type_names::kPointerup ||
+         event.type() == event_type_names::kClick ||
+         event.type() == event_type_names::kKeydown ||
+         event.type() == event_type_names::kMousedown ||
+         event.type() == event_type_names::kMouseup;
+}
+
+void HandleInputDelay(LocalDOMWindow* window,
+                      const Event& event,
+                      base::TimeTicks processing_start) {
+  const auto* pointer_event = DynamicTo<PointerEvent>(&event);
+  base::TimeTicks event_timestamp =
+      pointer_event ? pointer_event->OldestPlatformTimeStamp()
+                    : event.PlatformTimeStamp();
+
+  if (ShouldLogEvent(event) && event.isTrusted()) {
+    InteractiveDetector* interactive_detector =
+        InteractiveDetector::From(CHECK_DEREF(window->document()));
+    if (interactive_detector) {
+      interactive_detector->HandleForInputDelay(event, event_timestamp,
+                                                processing_start);
+    }
+  }
 }
 
 }  // namespace
@@ -214,37 +245,6 @@ base::TimeTicks EventQueuedTimestampScope::CurrentQueuedTimestamp() {
   return g_current_queued_time_;
 }
 
-namespace {
-
-bool ShouldLogEvent(const Event& event) {
-  return event.type() == event_type_names::kPointerdown ||
-         event.type() == event_type_names::kPointerup ||
-         event.type() == event_type_names::kClick ||
-         event.type() == event_type_names::kKeydown ||
-         event.type() == event_type_names::kMousedown ||
-         event.type() == event_type_names::kMouseup;
-}
-
-void HandleInputDelay(LocalDOMWindow* window,
-                      const Event& event,
-                      base::TimeTicks processing_start) {
-  auto* pointer_event = DynamicTo<PointerEvent>(&event);
-  base::TimeTicks event_timestamp =
-      pointer_event ? pointer_event->OldestPlatformTimeStamp()
-                    : event.PlatformTimeStamp();
-
-  if (ShouldLogEvent(event) && event.isTrusted()) {
-    InteractiveDetector* interactive_detector =
-        InteractiveDetector::From(*window->document());
-    if (interactive_detector) {
-      interactive_detector->HandleForInputDelay(event, event_timestamp,
-                                                processing_start);
-    }
-  }
-}
-
-}  // namespace
-
 // static
 EventTiming& EventTiming::From(LocalDOMWindow& window) {
   return DOMWindowPerformance::performance(window)->GetEventTiming();
@@ -252,29 +252,29 @@ EventTiming& EventTiming::From(LocalDOMWindow& window) {
 
 EventTiming::EventTiming(WindowPerformance* window_performance)
     : window_performance_(window_performance),
-      interaction_id_tracker_(MakeGarbageCollected<InteractionIdTracker>()),
-      responsiveness_metrics_(MakeGarbageCollected<ResponsivenessMetrics>()) {}
+      interaction_id_tracker_(MakeGarbageCollected<InteractionIdTracker>()) {
+  CHECK(window_performance_);
+}
 
 EventTiming::~EventTiming() = default;
 
 void EventTiming::Trace(Visitor* visitor) const {
   visitor->Trace(window_performance_);
   visitor->Trace(interaction_id_tracker_);
-  visitor->Trace(responsiveness_metrics_);
-  visitor->Trace(event_timing_entries_);
-  visitor->Trace(active_event_timing_entries_);
+  visitor->Trace(entries_);
+  visitor->Trace(active_entries_);
   visitor->Trace(event_counts_);
   visitor->Trace(current_event_);
 }
 
-EventCounts* EventTiming::eventCounts() {
+EventCounts* EventTiming::GetEventCounts() {
   if (!event_counts_) {
     event_counts_ = MakeGarbageCollected<EventCounts>();
   }
-  return event_counts_.Get();
+  return event_counts_;
 }
 
-uint64_t EventTiming::interactionCount() const {
+uint64_t EventTiming::InteractionCount() const {
   return interaction_id_tracker_->GetInteractionCount();
 }
 
@@ -286,8 +286,8 @@ void EventTiming::WillShowModalDialog() {
   // opening this dialog). Already-painted frames (frame_index <
   // current_frame_index_) are already on their way to presentation and do not
   // need a modal fallback.
-  IterateEventTimingsByAnimationFrame(
-      current_frame_index_, [now](auto& pending_entry) {
+  IterateByAnimationFrame(
+      current_frame_index_, [now](PerformanceEventTiming* pending_entry) {
         if (pending_entry->GetEventTimingReportingInfo()->creation_time <=
             now) {
           pending_entry->UpdateFallbackTime(now, FallbackReason::kModalDialog);
@@ -306,7 +306,7 @@ PerformanceEventTiming* EventTiming::OnProcessingStart(const Event& event) {
   const AtomicString& event_type = event.type();
 
   // Event Counts API.
-  eventCounts()->Add(event_type);
+  GetEventCounts()->Add(event_type);
 
   // Some events are neither pointer nor keyboard (i.e. mouse events)
   // But we only use pointer and keyboard event data for interactions.
@@ -318,8 +318,7 @@ PerformanceEventTiming* EventTiming::OnProcessingStart(const Event& event) {
       .enqueued_to_main_thread_time =
           EventQueuedTimestampScope::CurrentQueuedTimestamp(),
       .processing_start_time = processing_start,
-      .is_processing_fully_nested_in_another_event =
-          !active_event_timing_entries_.empty(),
+      .is_processing_fully_nested_in_another_event = !active_entries_.empty(),
       .is_main_frame = window->GetFrame()->IsMainFrame(),
   };
 
@@ -393,8 +392,8 @@ PerformanceEventTiming* EventTiming::OnProcessingStart(const Event& event) {
     entry->UpdateFallbackTime(last_modal_dialog_timestamp_,
                               FallbackReason::kModalDialog);
   }
-  active_event_timing_entries_.push_back(entry);
-  event_timing_entries_.push_back(entry);
+  active_entries_.push_back(entry);
+  entries_.push_back(entry);
   current_event_ = &event;
 
   interaction_id_tracker_->TryAssignInteractionId(entry, GetTopMostEntry());
@@ -409,8 +408,8 @@ void EventTiming::OnProcessingEnd(PerformanceEventTiming* entry,
   base::TimeTicks processing_end = base::TimeTicks::Now();
 
   CHECK(entry);
-  CHECK(!active_event_timing_entries_.empty());
-  active_event_timing_entries_.pop_back();
+  CHECK(!active_entries_.empty());
+  active_entries_.pop_back();
 
   const AtomicString& event_type = entry->name();
 
@@ -421,7 +420,7 @@ void EventTiming::OnProcessingEnd(PerformanceEventTiming* entry,
 
   // Windows (like iframes or open tabs) can become detached in the middle of
   // the event, when the event itself does the detaching.
-  // TryFlushEventTimingQueue() requires a window, so we likely won't ever
+  // TryFlushQueue() requires a window, so we likely won't ever
   // report this event anywhere, but let's still return the bookkeeping to a
   // clean state.
   LocalDOMWindow* window = window_performance_->DomWindow();
@@ -430,7 +429,7 @@ void EventTiming::OnProcessingEnd(PerformanceEventTiming* entry,
     return;
   }
 
-  // "Artificial" pointerup events will re-use the same timestamp as the
+  // "Artificial" pointerup events will reuse the same timestamp as the
   // pointerdown, leading to large delays. crbug.com/1321819.
   if ((event_type == event_type_names::kPointerup ||
        event_type == event_type_names::kClick) &&
@@ -494,8 +493,8 @@ void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
                                   base::TimeTicks paint_time) {
   // TODO(crbug.com/567919259): Remove the early return once this CHECK passes
   // in M162.
-  CHECK(active_event_timing_entries_.empty(), base::NotFatalUntil::M162);
-  if (!active_event_timing_entries_.empty()) {
+  CHECK(active_entries_.empty(), base::NotFatalUntil::M162);
+  if (!active_entries_.empty()) {
     return;
   }
 
@@ -506,8 +505,8 @@ void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
   // TODO(crbug.com/591045131): Consider reporting per-animation-frame
   // responsiveness subpart histograms using LoAF's frame timings directly
   // instead of stamping frame-level timestamps on every event timing entry.
-  IterateEventTimingsByAnimationFrame(
-      current_frame_index_, [&](auto& pending_entry) {
+  IterateByAnimationFrame(
+      current_frame_index_, [&](PerformanceEventTiming* pending_entry) {
         if (!pending_entry->NeedsNextPaintMeasurement()) {
           return;
         }
@@ -525,9 +524,9 @@ void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
 }
 
 void EventTiming::OnPageScroll() {
-  autoscroll_active_ = window_performance_->GetPage()
-                           ->GetAutoscrollController()
-                           .SelectionAutoscrollInProgress();
+  is_autoscroll_active_ = window_performance_->GetPage()
+                              ->GetAutoscrollController()
+                              .SelectionAutoscrollInProgress();
 }
 
 void EventTiming::OnPageHidden(base::TimeTicks visibility_change_timestamp) {
@@ -535,10 +534,10 @@ void EventTiming::OnPageHidden(base::TimeTicks visibility_change_timestamp) {
 
   // 1. Assign Interaction IDs to all pending interactions (e.g. pointerdown).
   interaction_id_tracker_->FlushAllEvents();
-  responsiveness_metrics_->Reset();
+  responsiveness_metrics_.Reset();
 
   // 2. Resolve any events waiting for a paint with a fallback time and report.
-  ReportAllPendingEventTimingsOnPageHidden();
+  ReportAllPendingOnPageHidden();
 }
 
 // Important details:
@@ -561,7 +560,7 @@ void EventTiming::OnPresentationPromiseResolved(
   // TODO(crbug.com/378647854): Move this to happen before we request
   // presentation time, when we dont need next paint, rather than after.
   if (frame_index == current_frame_index_) {
-    if (!active_event_timing_entries_.empty()) {
+    if (!active_entries_.empty()) {
       // An event is currently being dispatched in this frame group (e.g. inside
       // a nested event loop such as alert() or window.print()). Ignore this
       // feedback and undo the presentation-requested marker so
@@ -579,7 +578,7 @@ void EventTiming::OnPresentationPromiseResolved(
       last_presentation_requested_for_frame_index_--;
       return;
     }
-    ReportEventTimingsWithoutNextPaint(
+    ReportEntriesWithoutNextPaint(
         presentation_details.presentation_feedback.timestamp);
     return;
   }
@@ -599,7 +598,7 @@ void EventTiming::OnPresentationPromiseResolved(
     }
   }
 
-  IterateEventTimingsByAnimationFrame(frame_index, [&](auto& entry) {
+  IterateByAnimationFrame(frame_index, [&](PerformanceEventTiming* entry) {
     if (!entry->NeedsNextPaintMeasurement()) {
       return;
     }
@@ -624,7 +623,7 @@ void EventTiming::OnPresentationPromiseResolved(
 
     // If page visibility was changed, add a fallback_time to the entry's
     // processingEnd. Because we already flush events in
-    // `ReportAllPendingEventTimingsOnPageHidden`, this should only happen if
+    // `ReportAllPendingOnPageHidden`, this should only happen if
     // a new event is processed after visibility is changed.  Users cannot
     // interact with a hidden page, but, there might have been events in
     // queue when the page was hidden (and they couldn't be flushed because
@@ -646,13 +645,12 @@ void EventTiming::OnPresentationPromiseResolved(
     }
   });
 
-  TryFlushEventTimingQueue();
+  TryFlushQueue();
 }
 
-void EventTiming::ReportEventTimingsWithoutNextPaint(
-    base::TimeTicks fallback_time) {
-  IterateEventTimingsByAnimationFrame(
-      current_frame_index_, [&](auto& event_timing_entry) {
+void EventTiming::ReportEntriesWithoutNextPaint(base::TimeTicks fallback_time) {
+  IterateByAnimationFrame(
+      current_frame_index_, [&](PerformanceEventTiming* event_timing_entry) {
         event_timing_entry->UpdateFallbackTime(
             fallback_time, FallbackReason::kDoesNotNeedNextPaint);
       });
@@ -662,12 +660,12 @@ void EventTiming::ReportEventTimingsWithoutNextPaint(
   current_frame_index_++;
 
   // These events are done and potentially ready for reporting, so check.
-  TryFlushEventTimingQueue();
+  TryFlushQueue();
 }
 
 // At visibility change, we report event timings of current pending events. The
 // registered presentation callback, when invoked, would be ignored.
-void EventTiming::ReportAllPendingEventTimingsOnPageHidden() {
+void EventTiming::ReportAllPendingOnPageHidden() {
   // For events which don't have an end_time yet, set a fallback time to the
   // processingEnd timestamp.
   // Note: some events won't have a processingEnd time yet.  This can happen
@@ -676,31 +674,30 @@ void EventTiming::ReportAllPendingEventTimingsOnPageHidden() {
   // Ideally the fallback time could be the last_hidden_timestamp_, but we don't
   // actually have an accurate value for that (it would need to come from
   // browser IPC).
-  for (const auto& event_timing_entry : event_timing_entries_) {
-    auto* entryInfo = event_timing_entry->GetEventTimingReportingInfo();
+  for (PerformanceEventTiming* event_timing_entry : entries_) {
+    auto* entry_info = event_timing_entry->GetEventTimingReportingInfo();
     bool has_no_known_end_time = !event_timing_entry->HasKnownEndTime();
-    bool has_processing_end_time = !entryInfo->processing_end_time.is_null();
+    bool has_processing_end_time = !entry_info->processing_end_time.is_null();
 
     if (has_no_known_end_time && has_processing_end_time) {
-      event_timing_entry->UpdateFallbackTime(entryInfo->processing_end_time,
+      event_timing_entry->UpdateFallbackTime(entry_info->processing_end_time,
                                              FallbackReason::kVisibilityChange);
     }
   }
-  TryFlushEventTimingQueue();
+  TryFlushQueue();
 }
 
-void EventTiming::TryFlushEventTimingQueue() {
+void EventTiming::TryFlushQueue() {
   LocalDOMWindow* window = window_performance_->DomWindow();
   if (!window || !window->GetFrame()) {
-    event_timing_entries_.clear();
+    entries_.clear();
     return;
   }
-  CHECK(window->document());
   InteractiveDetector* interactive_detector =
-      InteractiveDetector::From(*(window->document()));
+      InteractiveDetector::From(CHECK_DEREF(window->document()));
 
-  while (!event_timing_entries_.empty()) {
-    auto all_entries = base::span(event_timing_entries_);
+  while (!entries_.empty()) {
+    auto all_entries = base::span(entries_);
     uint64_t frame_index =
         all_entries[0]->GetEventTimingReportingInfo()->frame_index;
 
@@ -719,46 +716,45 @@ void EventTiming::TryFlushEventTimingQueue() {
       break;
     }
 
-    responsiveness_metrics_->BeginAnimationFrameTracing(frame_index,
-                                                        *frame_entries.front());
+    responsiveness_metrics_.BeginAnimationFrameTracing(frame_index,
+                                                       *frame_entries.front());
 
     // Report all the events in this frame
     // Map to keep track of the primary event for each unique creation time.
     HeapHashMap<int64_t, Member<PerformanceEventTiming>,
                 IntWithZeroKeyHashTraits<int64_t>>
         primary_entries;
-    for (const auto& entry : frame_entries) {
+    for (const Member<PerformanceEventTiming>& entry : frame_entries) {
       int64_t creation_time_us = entry->GetEventTimingReportingInfo()
                                      ->creation_time.since_origin()
                                      .InMicroseconds();
       // insert() keeps the existing entry when the key is present, so the
       // first entry for a given creation time stays the primary one.
       auto add_result = primary_entries.insert(creation_time_us, entry);
-      PerformanceEventTiming* primary_entry =
-          add_result.stored_value->value.Get();
+      const PerformanceEventTiming* primary_entry =
+          add_result.stored_value->value;
 
-      FlushEventTiming(interactive_detector, entry, primary_entry);
+      FlushEntry(interactive_detector, entry, primary_entry);
     }
 
-    responsiveness_metrics_->EndAnimationFrameTracing(frame_index,
-                                                      frame_entries);
-    responsiveness_metrics_->ReportAnimationFrameHistograms(frame_entries);
+    responsiveness_metrics_.EndAnimationFrameTracing(frame_index,
+                                                     frame_entries);
+    responsiveness_metrics_.ReportAnimationFrameHistograms(frame_entries);
 
     // Remove reported EventData objects.
-    event_timing_entries_.EraseAt(
-        0, base::checked_cast<wtf_size_t>(frame_entries.size()));
+    entries_.EraseAt(0, base::checked_cast<wtf_size_t>(frame_entries.size()));
   }
 }
 
-void EventTiming::FlushEventTiming(InteractiveDetector* interactive_detector,
-                                   Member<PerformanceEventTiming> entry,
-                                   PerformanceEventTiming* primary_entry) {
+void EventTiming::FlushEntry(InteractiveDetector* interactive_detector,
+                             Member<PerformanceEventTiming> entry,
+                             const PerformanceEventTiming* primary_entry) {
   CHECK(entry);
 
   // Some events (like `navigate` or `popstate`) are gated on a feature flag.
   // We always measure them, but don't always report them to metrics/tracing/
-  // perf timeline. `eventCounts()` has a map of supported event types.
-  if (!eventCounts()->IsSupportedEventType(entry->name())) {
+  // perf timeline. `GetEventCounts()` has a map of supported event types.
+  if (!GetEventCounts()->IsSupportedEventType(entry->name())) {
     return;
   }
 
@@ -809,14 +805,14 @@ void EventTiming::FlushEventTiming(InteractiveDetector* interactive_detector,
   TryReportAsFirstInputTiming(entry);
 
   LocalDOMWindow* window = window_performance_->DomWindow();
-  responsiveness_metrics_->ReportToMetrics(
+  responsiveness_metrics_.ReportToMetrics(
       window, window_performance_->NavigationId(), *entry);
 
   // TODO(crbug.com/328902994): Delay creating the PerformanceEventTiming entry
   // until this point, rather than creating it at processingstart, by using some
   // sort of EventTimingRecord similar to Paint Timing Detectors.
   window_performance_->AddEventTiming(entry);
-  responsiveness_metrics_->ReportEventTimingTracing(
+  responsiveness_metrics_.ReportEventTimingTracing(
       window, window_performance_->GetTimeOriginInternal(), *entry,
       primary_entry);
 }
@@ -853,8 +849,8 @@ void EventTiming::ApplyContextMenuFallbackToPendingEvents(
   // handled separately in InteractionIdTracker. This logic is strictly about
   // resolving the performance end time for preceding events.
 
-  IterateEventTimingsByAnimationFrame(
-      current_frame_index_, [&](auto& pending_entry) {
+  IterateByAnimationFrame(
+      current_frame_index_, [&](PerformanceEventTiming* pending_entry) {
         if (!pending_entry->HasKnownEndTime()) {
           pending_entry->UpdateFallbackTime(
               fallback_time,
@@ -863,10 +859,10 @@ void EventTiming::ApplyContextMenuFallbackToPendingEvents(
       });
 }
 
-template <typename Callback>
-void EventTiming::IterateEventTimingsByAnimationFrame(uint64_t frame_index,
-                                                      Callback callback) {
-  for (auto& entry : event_timing_entries_) {
+void EventTiming::IterateByAnimationFrame(
+    uint64_t frame_index,
+    base::FunctionRef<void(PerformanceEventTiming*)> callback) {
+  for (PerformanceEventTiming* entry : entries_) {
     if (entry->GetEventTimingReportingInfo()->frame_index == frame_index) {
       callback(entry);
     }

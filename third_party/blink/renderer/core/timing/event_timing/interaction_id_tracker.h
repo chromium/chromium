@@ -5,11 +5,11 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_EVENT_TIMING_INTERACTION_ID_TRACKER_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_EVENT_TIMING_INTERACTION_ID_TRACKER_H_
 
+#include <cstdint>
 #include <optional>
 
 #include "third_party/blink/public/common/input/pointer_id.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -17,6 +17,8 @@
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 
 namespace blink {
+
+class PerformanceEventTiming;
 
 // InteractionIdTracker manages the lifecycle of logical user interactions by
 // grouping related discrete DOM events (e.g. pointerdown, pointerup, click)
@@ -65,9 +67,6 @@ class CORE_EXPORT InteractionIdTracker
   void HandleCompositionInteraction(PerformanceEventTiming* entry);
 
   // ID Management
-  // Assigns a specific interaction ID to the entry.
-  void SetInteractionId(PerformanceEventTiming* entry,
-                        PerformanceTimelineEntryIdInfo id);
   // Assigns a new interaction ID for a keyboard interaction and updates the
   // associated maps. Returns the new ID.
   PerformanceTimelineEntryIdInfo AssignNewKeyboardInteractionId(int key_code);
@@ -82,12 +81,15 @@ class CORE_EXPORT InteractionIdTracker
   void CommitAllPendingPointerdowns();
 
   // Keyboard and Composition State
-  enum CompositionState {
+  enum class CompositionState : uint8_t {
+    // Not in an active IME composition.
     kNonComposition,
+    // Inside an active IME composition (after compositionstart).
     kCompositionActive,
-    kCompositionEndOnKeyup
+    // compositionend received; the trailing input and keyup still belong to
+    // the composition before returning to kNonComposition.
+    kCompositionEndOnKeyup,
   };
-  CompositionState composition_state_ = kNonComposition;
 
   // Matches the `keyCode()` return type, widened to 64 bits so that arbitrary
   // `int` values (including `INT_MAX` and `INT_MAX - 1`) cannot collide with
@@ -145,6 +147,7 @@ class CORE_EXPORT InteractionIdTracker
   PerformanceTimelineEntryIdGenerator interaction_id_generator_;
 
   uint32_t navigation_interaction_count_ = 0;
+  CompositionState composition_state_ = CompositionState::kNonComposition;
 };
 
 }  // namespace blink

@@ -49,6 +49,7 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_observer.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
@@ -274,7 +275,7 @@ class EventTimingTest : public testing::Test,
 
   HeapVector<Member<PerformanceEventTiming>>*
   GetEventTimingEntriesStillWaitingForReporting() {
-    return &GetEventTiming().event_timing_entries_;
+    return &GetEventTiming().entries_;
   }
 
   LocalFrame* GetFrame() const { return &page_holder_->GetFrame(); }
@@ -1559,7 +1560,7 @@ TEST_P(EventTimingTest, ModalDialogFallbackPreservedWithoutNextPaint) {
   FastForwardBy(base::Milliseconds(500));
   SimulateJustPresentationTime(frame_index);
 
-  // ReportEventTimingsWithoutNextPaint must preserve kModalDialog at
+  // ReportEntriesWithoutNextPaint must preserve kModalDialog at
   // dialog_time instead of overwriting with the delayed post-dialog timestamp.
   EXPECT_TRUE(GetEventTimingEntriesStillWaitingForReporting()->empty());
   for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
@@ -1708,7 +1709,7 @@ class EventTimingSimTest : public SimTest {
   const HeapVector<Member<PerformanceEventTiming>>&
   GetPendingEventTimingEntries(LocalDOMWindow* window = nullptr) {
     return EventTiming::From(*(window ? window : GetDocument().domWindow()))
-        .event_timing_entries_;
+        .entries_;
   }
 
   PerformanceEventTiming* SendKeyDown(ui::DomCode dom_code,

@@ -6,13 +6,17 @@
 
 #include <optional>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/notreached.h"
+// Required by pointer_event_factory.h for inline PointerTarget::Trace.
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/events/pointer_event_factory.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -36,6 +40,12 @@ bool IsEventTypeForInteractionId(const AtomicString& type) {
          type == event_type_names::kHashchange;
 }
 
+void SetInteractionId(PerformanceEventTiming* entry,
+                      PerformanceTimelineEntryIdInfo id) {
+  CHECK(entry);
+  entry->SetInteractionIdInfo(id);
+}
+
 }  // namespace
 
 InteractionIdTracker::InteractionIdTracker() = default;
@@ -43,35 +53,35 @@ InteractionIdTracker::InteractionIdTracker() = default;
 InteractionIdTracker::~InteractionIdTracker() = default;
 
 void InteractionIdTracker::TryAssignInteractionId(
-    PerformanceEventTiming* new_entry,
+    PerformanceEventTiming* entry,
     const PerformanceEventTiming* top_most_entry) {
-  CHECK(new_entry);
-  CHECK(!new_entry->HasInteractionId());
+  CHECK(entry);
+  CHECK(!entry->HasInteractionId());
 
-  const AtomicString& event_type = new_entry->name();
+  const AtomicString& event_type = entry->name();
   if (!IsEventTypeForInteractionId(event_type)) {
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
-  const auto& reporting_info = *new_entry->GetEventTimingReportingInfo();
+  const auto& reporting_info = *entry->GetEventTimingReportingInfo();
 
   // 1. Composition events and Input events always use the composition handler.
   if (event_type == event_type_names::kCompositionstart ||
       event_type == event_type_names::kCompositionupdate ||
       event_type == event_type_names::kCompositionend ||
       event_type == event_type_names::kInput) {
-    HandleCompositionInteraction(new_entry);
+    HandleCompositionInteraction(entry);
     return;
   }
 
   // 2. Keyboard events use composition handler if active, else standard
   // keyboard handler.
   if (reporting_info.key_code.has_value()) {
-    if (composition_state_ != kNonComposition) {
-      HandleCompositionInteraction(new_entry);
+    if (composition_state_ != CompositionState::kNonComposition) {
+      HandleCompositionInteraction(entry);
     } else {
-      HandleKeyboardInteraction(new_entry);
+      HandleKeyboardInteraction(entry);
     }
     return;
   }
@@ -80,7 +90,7 @@ void InteractionIdTracker::TryAssignInteractionId(
   // click results from a keyboard interaction, for example.
   if (reporting_info.pointer_id.has_value() ||
       event_type == event_type_names::kClick) {
-    HandlePointerInteraction(new_entry, top_most_entry);
+    HandlePointerInteraction(entry, top_most_entry);
     return;
   }
 
@@ -88,7 +98,7 @@ void InteractionIdTracker::TryAssignInteractionId(
   if (event_type == event_type_names::kNavigate ||
       event_type == event_type_names::kPopstate ||
       event_type == event_type_names::kHashchange) {
-    HandleNavigationInteraction(new_entry, top_most_entry);
+    HandleNavigationInteraction(entry, top_most_entry);
     return;
   }
 
@@ -98,18 +108,17 @@ void InteractionIdTracker::TryAssignInteractionId(
 }
 
 void InteractionIdTracker::HandleKeyboardInteraction(
-    PerformanceEventTiming* new_entry) {
-  CHECK(new_entry);
-  const AtomicString& event_type = new_entry->name();
-  const int key_code =
-      new_entry->GetEventTimingReportingInfo()->key_code.value();
+    PerformanceEventTiming* entry) {
+  CHECK(entry);
+  const AtomicString& event_type = entry->name();
+  const int key_code = entry->GetEventTimingReportingInfo()->key_code.value();
 
   PerformanceTimelineEntryIdInfo interaction_id_for_keycode =
       PerformanceTimelineEntryIdInfo::kNone;
 
   if (event_type == event_type_names::kKeydown) {
     interaction_id_for_keycode = AssignNewKeyboardInteractionId(key_code);
-    SetInteractionId(new_entry, interaction_id_for_keycode);
+    SetInteractionId(entry, interaction_id_for_keycode);
     return;
   }
 
@@ -123,7 +132,7 @@ void InteractionIdTracker::HandleKeyboardInteraction(
   // next key events to match this interactionId (none or not-none).
 
   if (event_type == event_type_names::kKeyup) {
-    SetInteractionId(new_entry, interaction_id_for_keycode);
+    SetInteractionId(entry, interaction_id_for_keycode);
     // Clear the keycode map, but not |last_keydown_interaction_id_|, because
     // a click event may follow with |kReservedNonPointerId| and the only way
     // to match is using the most recent keydown event.
@@ -140,7 +149,7 @@ void InteractionIdTracker::HandleKeyboardInteraction(
     if (last_keydown_interaction_id_) {
       interaction_id_for_keycode = *last_keydown_interaction_id_;
     }
-    SetInteractionId(new_entry, interaction_id_for_keycode);
+    SetInteractionId(entry, interaction_id_for_keycode);
     return;
   }
 
@@ -150,10 +159,10 @@ void InteractionIdTracker::HandleKeyboardInteraction(
 }
 
 void InteractionIdTracker::HandleNavigationInteraction(
-    PerformanceEventTiming* new_entry,
+    PerformanceEventTiming* entry,
     const PerformanceEventTiming* top_most_entry) {
-  CHECK(new_entry);
-  const AtomicString& event_type = new_entry->name();
+  CHECK(entry);
+  const AtomicString& event_type = entry->name();
 
   // We expect to observe a `navigate` event for every new user initiated same
   // document navigation (see some exceptions, below, with popstate event).
@@ -170,11 +179,11 @@ void InteractionIdTracker::HandleNavigationInteraction(
     // If this navigation related event is perfectly nested inside another
     // interaction we simply reuse its interactionId (e.g. clicks).
     if (top_most_entry && top_most_entry->IsInteraction()) {
-      SetInteractionId(new_entry, *top_most_entry->GetInteractionIdInfo());
+      SetInteractionId(entry, *top_most_entry->GetInteractionIdInfo());
     } else {
-      SetInteractionId(new_entry, AssignNewNavigationInteractionId());
+      SetInteractionId(entry, AssignNewNavigationInteractionId());
     }
-    last_navigate_interaction_id_ = *new_entry->GetInteractionIdInfo();
+    last_navigate_interaction_id_ = *entry->GetInteractionIdInfo();
     return;
   }
 
@@ -203,7 +212,7 @@ void InteractionIdTracker::HandleNavigationInteraction(
       // Rare: Otherwise, we leave the last navigate interaction id |kNone|.
       // We don't need to report these events in this trailing cases.
     }
-    SetInteractionId(new_entry, last_navigate_interaction_id_);
+    SetInteractionId(entry, last_navigate_interaction_id_);
     return;
   }
 
@@ -217,14 +226,14 @@ InteractionIdTracker::AssignNewNavigationInteractionId() {
 }
 
 void InteractionIdTracker::HandleCompositionInteraction(
-    PerformanceEventTiming* new_entry) {
-  CHECK(new_entry);
-  const AtomicString& event_type = new_entry->name();
+    PerformanceEventTiming* entry) {
+  CHECK(entry);
+  const AtomicString& event_type = entry->name();
 
   // If we aren't already in composition mode, event must be compositionstart.
-  if (composition_state_ == kNonComposition &&
+  if (composition_state_ == CompositionState::kNonComposition &&
       event_type != event_type_names::kCompositionstart) {
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
@@ -235,8 +244,8 @@ void InteractionIdTracker::HandleCompositionInteraction(
     // "restart" notification.
     // The state machine supports this, just don't expect to CHECK() the current
     // composition state.
-    composition_state_ = kCompositionActive;
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    composition_state_ = CompositionState::kCompositionActive;
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
@@ -246,47 +255,47 @@ void InteractionIdTracker::HandleCompositionInteraction(
   // Ideally, we replace the need to handle these and just use the |isComposing|
   // property of events directly.
   if (event_type == event_type_names::kCompositionupdate) {
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
   if (event_type == event_type_names::kCompositionend) {
-    composition_state_ = kCompositionEndOnKeyup;
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    composition_state_ = CompositionState::kCompositionEndOnKeyup;
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
   // Immediately after compositionend we treat the next input & keyup as the
   // last composition related events-- otherwise we reset to non-composition
   // mode, and move to the keyboard handler.
-  if (composition_state_ == kCompositionEndOnKeyup &&
+  if (composition_state_ == CompositionState::kCompositionEndOnKeyup &&
       event_type != event_type_names::kInput &&
       event_type != event_type_names::kKeyup) {
-    composition_state_ = kNonComposition;
-    CHECK(new_entry->GetEventTimingReportingInfo()->key_code.has_value());
-    HandleKeyboardInteraction(new_entry);
+    composition_state_ = CompositionState::kNonComposition;
+    CHECK(entry->GetEventTimingReportingInfo()->key_code.has_value());
+    HandleKeyboardInteraction(entry);
     return;
   }
 
   if (event_type == event_type_names::kKeydown) {
-    CHECK_EQ(composition_state_, kCompositionActive);
+    CHECK_EQ(composition_state_, CompositionState::kCompositionActive);
     last_keydown_interaction_id_ = AssignNewKeyboardInteractionId(
-        new_entry->GetEventTimingReportingInfo()->key_code.value());
-    SetInteractionId(new_entry, *last_keydown_interaction_id_);
+        entry->GetEventTimingReportingInfo()->key_code.value());
+    SetInteractionId(entry, *last_keydown_interaction_id_);
     return;
   }
 
   if (event_type == event_type_names::kKeypress) {
-    CHECK_EQ(composition_state_, kCompositionActive);
-    SetInteractionId(new_entry, interaction_id_generator_.GetValue());
+    CHECK_EQ(composition_state_, CompositionState::kCompositionActive);
+    SetInteractionId(entry, interaction_id_generator_.GetValue());
     return;
   }
 
   if (event_type == event_type_names::kKeyup) {
     // This should be equivalent to `last_keydown_interaction_id_` but input
     // events currently clear this value.
-    SetInteractionId(new_entry, interaction_id_generator_.GetValue());
-    if (composition_state_ == kCompositionEndOnKeyup) {
-      composition_state_ = kNonComposition;
+    SetInteractionId(entry, interaction_id_generator_.GetValue());
+    if (composition_state_ == CompositionState::kCompositionEndOnKeyup) {
+      composition_state_ = CompositionState::kNonComposition;
     }
     last_keydown_interaction_id_ = std::nullopt;
     return;
@@ -294,9 +303,9 @@ void InteractionIdTracker::HandleCompositionInteraction(
 
   if (event_type == event_type_names::kInput) {
     if (last_keydown_interaction_id_) {
-      SetInteractionId(new_entry, *last_keydown_interaction_id_);
+      SetInteractionId(entry, *last_keydown_interaction_id_);
     } else {
-      SetInteractionId(new_entry, interaction_id_generator_.IncrementId());
+      SetInteractionId(entry, interaction_id_generator_.IncrementId());
     }
     last_keydown_interaction_id_ = std::nullopt;
     return;
@@ -308,14 +317,15 @@ void InteractionIdTracker::HandleCompositionInteraction(
 }
 
 void InteractionIdTracker::HandlePointerInteraction(
-    PerformanceEventTiming* new_entry,
+    PerformanceEventTiming* entry,
     const PerformanceEventTiming* top_most_entry) {
-  CHECK(new_entry);
-  const AtomicString& event_type = new_entry->name();
+  CHECK(entry);
+  const AtomicString& event_type = entry->name();
 
-  CHECK(new_entry->GetEventTimingReportingInfo()->pointer_id.has_value());
-  PointerId pointer_id =
-      new_entry->GetEventTimingReportingInfo()->pointer_id.value();
+  const std::optional<PointerId> opt_pointer_id =
+      entry->GetEventTimingReportingInfo()->pointer_id;
+  CHECK(opt_pointer_id.has_value());
+  PointerId pointer_id = *opt_pointer_id;
 
   PerformanceEventTiming* pending_pointerdown_entry = nullptr;
   std::optional<PerformanceTimelineEntryIdInfo> interaction_id_for_pointerid;
@@ -345,7 +355,7 @@ void InteractionIdTracker::HandlePointerInteraction(
                        PerformanceTimelineEntryIdInfo::kNone);
     }
     CHECK(pointer_id != PointerEventFactory::kReservedNonPointerId);
-    pending_pointerdown_entries_.Set(pointer_id, new_entry);
+    pending_pointerdown_entries_.Set(pointer_id, entry);
     pointerid_to_interactionid_.erase(pointer_id);
     return;
   }
@@ -358,8 +368,8 @@ void InteractionIdTracker::HandlePointerInteraction(
       pending_pointerdown_entries_.erase(pointer_id);
     }
     // Pointerup without Pointerdown gets 0 id.
-    SetInteractionId(new_entry, interaction_id_for_pointerid.value_or(
-                                    PerformanceTimelineEntryIdInfo::kNone));
+    SetInteractionId(entry, interaction_id_for_pointerid.value_or(
+                                PerformanceTimelineEntryIdInfo::kNone));
     return;
   }
 
@@ -370,7 +380,7 @@ void InteractionIdTracker::HandlePointerInteraction(
                        *interaction_id_for_pointerid);
       pending_pointerdown_entries_.erase(pointer_id);
     }
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
@@ -378,13 +388,13 @@ void InteractionIdTracker::HandlePointerInteraction(
     // Uncommon: Non-pointer click events (keyboard or accessibility devices).
     if (pointer_id == PointerEventFactory::kReservedNonPointerId &&
         last_keydown_interaction_id_) {
-      SetInteractionId(new_entry, *last_keydown_interaction_id_);
+      SetInteractionId(entry, *last_keydown_interaction_id_);
       last_keydown_interaction_id_ = std::nullopt;
       return;
     }
     // Common: Pointer click following pointer events.
     if (interaction_id_for_pointerid) {
-      SetInteractionId(new_entry, *interaction_id_for_pointerid);
+      SetInteractionId(entry, *interaction_id_for_pointerid);
       pointerid_to_interactionid_.erase(pointer_id);
       return;
     }
@@ -393,7 +403,7 @@ void InteractionIdTracker::HandlePointerInteraction(
       interaction_id_for_pointerid = AssignNewPointerInteractionId(pointer_id);
       SetInteractionId(pending_pointerdown_entry,
                        *interaction_id_for_pointerid);
-      SetInteractionId(new_entry, *interaction_id_for_pointerid);
+      SetInteractionId(entry, *interaction_id_for_pointerid);
       pending_pointerdown_entries_.erase(pointer_id);
       return;
     }
@@ -403,11 +413,11 @@ void InteractionIdTracker::HandlePointerInteraction(
     // attributed to the outermost event.
     if (top_most_entry && top_most_entry->IsInteraction() &&
         top_most_entry->name() == event_type_names::kClick) {
-      SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+      SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
       return;
     }
     // Uncommon: Click event all on its own. Still gets a new id.
-    SetInteractionId(new_entry, interaction_id_generator_.IncrementId());
+    SetInteractionId(entry, interaction_id_generator_.IncrementId());
     return;
   }
 
@@ -420,19 +430,13 @@ void InteractionIdTracker::HandlePointerInteraction(
     // We erase this here, but a pointerup will follow.  It will get id of 0,
     // so its fine, but we could also just leave this in the map.
     pointerid_to_interactionid_.erase(pointer_id);
-    SetInteractionId(new_entry, PerformanceTimelineEntryIdInfo::kNone);
+    SetInteractionId(entry, PerformanceTimelineEntryIdInfo::kNone);
     return;
   }
 
   // All known events and dispatch flows should be handled by one of the
   // pathways above.
   NOTREACHED();
-}
-
-void InteractionIdTracker::SetInteractionId(PerformanceEventTiming* entry,
-                                            PerformanceTimelineEntryIdInfo id) {
-  CHECK(entry);
-  entry->SetInteractionIdInfo(id);
 }
 
 PerformanceTimelineEntryIdInfo
@@ -464,7 +468,7 @@ void InteractionIdTracker::CommitAllPendingPointerdowns() {
 
 void InteractionIdTracker::FlushAllEvents() {
   CommitAllPendingPointerdowns();
-  composition_state_ = kNonComposition;
+  composition_state_ = CompositionState::kNonComposition;
   keycode_to_interactionid_.clear();
   pointerid_to_interactionid_.clear();
   last_keydown_interaction_id_ = std::nullopt;

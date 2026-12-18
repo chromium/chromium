@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/editing/selection_controller.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
@@ -404,7 +405,7 @@ TEST_F(AutoscrollControllerTest, TextSelectionAutoScroll) {
 
   controller.Animate();
   LocalDOMWindow* current_window = GetDocument().GetFrame()->DomWindow();
-  DCHECK(current_window);
+  ASSERT_TRUE(current_window);
   EventTiming& event_timing = EventTiming::From(*current_window);
   EXPECT_TRUE(controller.AutoscrollInProgress());
   EXPECT_GT(scrollable_area->GetScrollOffset().y(), 0);

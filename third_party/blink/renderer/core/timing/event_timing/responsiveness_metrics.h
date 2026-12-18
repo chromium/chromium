@@ -5,39 +5,46 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_EVENT_TIMING_RESPONSIVENESS_METRICS_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_EVENT_TIMING_RESPONSIVENESS_METRICS_H_
 
+#include <cstdint>
 #include <optional>
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/responsiveness_metrics/user_interaction_latency.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
-#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
 class LocalDOMWindow;
+class PerformanceEventTiming;
 
 // ResponsivenessMetrics is responsible for reporting User Interaction Latencies
 // (part of INP) to UKM, UMA, PageLoadMetrics, and tracing.
-class CORE_EXPORT ResponsivenessMetrics
-    : public GarbageCollected<ResponsivenessMetrics> {
+class CORE_EXPORT ResponsivenessMetrics {
+  DISALLOW_NEW();
+
  public:
   ResponsivenessMetrics();
   ~ResponsivenessMetrics();
 
+  ResponsivenessMetrics(const ResponsivenessMetrics&) = delete;
+  ResponsivenessMetrics& operator=(const ResponsivenessMetrics&) = delete;
+
   // Reports the entry to UKM, UMA, PageLoadMetrics, and tracing if it
   // represents a valid interaction. Called as soon as the entry has a known
-  // end time.
+  // end time. `window` may be null (in which case reporting is skipped) and is
+  // not retained.
   void ReportToMetrics(LocalDOMWindow* window,
                        PerformanceTimelineEntryIdInfo navigation_id,
                        const PerformanceEventTiming& entry);
 
   // Records Perfetto and DevTools trace events for an individual Event Timing
-  // entry as it is reported to the Performance Timeline.
+  // entry as it is reported to the Performance Timeline. `window` and
+  // `primary_entry` must be non-null and are not retained.
   void ReportEventTimingTracing(
       LocalDOMWindow* window,
       base::TimeTicks time_origin,
@@ -60,8 +67,6 @@ class CORE_EXPORT ResponsivenessMetrics
   // Lifecycle and Testing
   void Reset();
   void StopUkmSamplingForTesting() { sampling_ = false; }
-
-  void Trace(Visitor*) const {}
 
  private:
   // Metrics Reporting

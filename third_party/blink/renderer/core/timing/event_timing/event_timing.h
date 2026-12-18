@@ -8,11 +8,10 @@
 #include <optional>
 
 #include "base/feature_list.h"
+#include "base/functional/function_ref.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/core/timing/event_counts.h"
-#include "third_party/blink/renderer/core/timing/event_timing/interaction_id_tracker.h"
 #include "third_party/blink/renderer/core/timing/event_timing/responsiveness_metrics.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
@@ -30,14 +29,15 @@ namespace blink {
 CORE_EXPORT BASE_DECLARE_FEATURE(kEventTimingUseTargetFrame);
 
 class Event;
+class EventCounts;
 class EventTiming;
+class InteractionIdTracker;
 class InteractiveDetector;
 class LocalDOMWindow;
 class LocalFrame;
-class WindowPerformance;
-
-class UIEventTiming;
 class NavigationEventTiming;
+class UIEventTiming;
+class WindowPerformance;
 
 // Event timing collects and records the event start time, processing start time
 // and processing end time of long-latency events, providing a tool to evaluate
@@ -143,14 +143,14 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
  public:
   static EventTiming& From(LocalDOMWindow& window);
 
-  explicit EventTiming(WindowPerformance*);
+  explicit EventTiming(WindowPerformance* window_performance);
   ~EventTiming();
 
   EventTiming(const EventTiming&) = delete;
   EventTiming& operator=(const EventTiming&) = delete;
 
-  EventCounts* eventCounts();
-  uint64_t interactionCount() const;
+  EventCounts* GetEventCounts();
+  uint64_t InteractionCount() const;
 
   void WillShowModalDialog();
 
@@ -176,16 +176,16 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   void OnPageHidden(base::TimeTicks visibility_change_timestamp);
 
   void OnPageScroll();
-  bool IsAutoscrollActive() const { return autoscroll_active_; }
-  void ResetAutoscroll() { autoscroll_active_ = false; }
+  bool IsAutoscrollActive() const { return is_autoscroll_active_; }
+  void ResetAutoscroll() { is_autoscroll_active_ = false; }
 
-  const Event* GetCurrentEvent() const { return current_event_.Get(); }
+  const Event* GetCurrentEvent() const { return current_event_; }
 
-  PerformanceEventTiming* GetTopMostEntry() const {
-    if (active_event_timing_entries_.empty()) {
+  const PerformanceEventTiming* GetTopMostEntry() const {
+    if (active_entries_.empty()) {
       return nullptr;
     }
-    return active_event_timing_entries_.front();
+    return active_entries_.front();
   }
 
   InteractionIdTracker& GetInteractionIdTracker() {
@@ -193,32 +193,32 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   }
 
   ResponsivenessMetrics& GetResponsivenessMetrics() {
-    return *responsiveness_metrics_;
+    return responsiveness_metrics_;
   }
 
-  void Trace(Visitor*) const;
+  void Trace(Visitor* visitor) const;
 
  private:
   void OnPresentationPromiseResolved(
-      uint64_t presentation_index,
+      uint64_t frame_index,
       uint64_t expected_frame_source_id,
       const viz::FrameTimingDetails& presentation_details);
 
-  void ReportEventTimingsWithoutNextPaint(base::TimeTicks fallback_time);
-  void ReportAllPendingEventTimingsOnPageHidden();
+  void ReportEntriesWithoutNextPaint(base::TimeTicks fallback_time);
+  void ReportAllPendingOnPageHidden();
 
   // Report buffered events with presentation time following their registered
   // order; stop as soon as seeing an event with pending presentation promise.
-  void TryFlushEventTimingQueue();
-  void FlushEventTiming(InteractiveDetector* interactive_detector,
-                        Member<PerformanceEventTiming> event_timing_entry,
-                        PerformanceEventTiming* primary_entry);
+  void TryFlushQueue();
+  void FlushEntry(InteractiveDetector* interactive_detector,
+                  Member<PerformanceEventTiming> entry,
+                  const PerformanceEventTiming* primary_entry);
 
   void TryReportAsFirstInputTiming(PerformanceEventTiming* event_timing_entry);
 
-  template <typename Callback>
-  void IterateEventTimingsByAnimationFrame(uint64_t frame_index,
-                                           Callback callback);
+  void IterateByAnimationFrame(
+      uint64_t frame_index,
+      base::FunctionRef<void(PerformanceEventTiming*)> callback);
 
   void ApplyContextMenuFallbackToPendingEvents(base::TimeTicks fallback_time);
 
@@ -228,7 +228,7 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   Member<InteractionIdTracker> interaction_id_tracker_;
 
   // Calculate responsiveness metrics and record UKM/UMA/tracing for them.
-  Member<ResponsivenessMetrics> responsiveness_metrics_;
+  ResponsivenessMetrics responsiveness_metrics_;
 
   // The last time the page visibility was changed to hidden.
   base::TimeTicks last_hidden_timestamp_;
@@ -254,9 +254,9 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   // Store all event timing and latency related data, including
   // PerformanceEventTiming, frame_index, keycode and pointerId.
   // We use the data to calculate events latencies.
-  HeapVector<Member<PerformanceEventTiming>> event_timing_entries_;
+  HeapVector<Member<PerformanceEventTiming>> entries_;
 
-  HeapVector<Member<PerformanceEventTiming>> active_event_timing_entries_;
+  HeapVector<Member<PerformanceEventTiming>> active_entries_;
 
   Member<EventCounts> event_counts_;
 
@@ -278,7 +278,7 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   // not typically "designed by the site UI". It's more of user agent or
   // accessibility use case. We don't want any pages to fail INP because of
   // these interactions.
-  bool autoscroll_active_ = false;
+  bool is_autoscroll_active_ = false;
 
   // The event we are currently processing.
   WeakMember<const Event> current_event_;
