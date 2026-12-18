@@ -11,9 +11,9 @@ class Profile;
 
 namespace settings_search {
 
-// Searchable settings on the Autofill and passwords page and its Payments,
-// Contact info, and Passkeys subpages. Each item is registered under the same
-// conditions that show its control on the page.
+// Searchable settings on the Autofill and passwords page and its subpages. Each
+// item is registered under the same conditions that show its control on the
+// page.
 class AutofillSection : public SettingsSection {
  public:
   // `registry` must be non-null and outlive this; `profile` must be non-null

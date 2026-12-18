@@ -15,6 +15,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/common/content_features.h"
 
@@ -29,6 +30,14 @@ constexpr int kPaymentsBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
                                         IDS_AUTOFILL_PAYMENTS_TITLE};
 constexpr int kContactInfoBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
                                            IDS_AUTOFILL_CONTACT_INFO_TITLE};
+constexpr int kIdentityDocsBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
+                                            IDS_AUTOFILL_IDENTITY_DOCS_TITLE};
+constexpr int kTravelBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
+                                      IDS_AUTOFILL_TRAVEL_TITLE};
+constexpr int kDealsAndRewardsBreadcrumbs[] = {
+    IDS_SETTINGS_AUTOFILL_AND_PASSWORDS, IDS_AUTOFILL_DEALS_AND_REWARDS_TITLE};
+constexpr int kShoppingBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
+                                        IDS_AUTOFILL_SHOPPING_TITLE};
 
 }  // namespace
 
@@ -62,6 +71,11 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
   autofill.AddLink(SettingId::kContactInfo, chrome::kContactInfoSubPage,
                    IDS_AUTOFILL_CONTACT_INFO_TITLE,
                    IDS_SETTINGS_TAG_CONTACT_INFO);
+  autofill.AddLink(SettingId::kIdentityDocs, chrome::kIdentityDocsSubPage,
+                   IDS_AUTOFILL_IDENTITY_DOCS_TITLE,
+                   IDS_SETTINGS_TAG_IDENTITY_DOCS);
+  autofill.AddLink(SettingId::kTravel, chrome::kTravelSubPage,
+                   IDS_AUTOFILL_TRAVEL_TITLE, IDS_SETTINGS_TAG_TRAVEL);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
   // Mirrors routes.PASSKEYS in route.ts: /passkeys is a Win/Mac child route
   // with no entry row on /autofill, so this item is its search entry point.
@@ -111,6 +125,36 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
   if (base::FeatureList::IsEnabled(features::kEmailVerificationProtocol)) {
     contact_info.Add(SettingId::kEmailVerification,
                      IDS_AUTOFILL_SETTINGS_EMAIL_VERIFICATION_LABEL);
+  }
+
+  Page identity_docs(registry(), chrome::kIdentityDocsSubPage,
+                     kIdentityDocsBreadcrumbs);
+  identity_docs.Add(SettingId::kSaveAndFillIdentityDocs,
+                    IDS_AUTOFILL_IDENTITY_DOCS_OPT_IN_TOGGLE_LABEL);
+
+  Page travel(registry(), chrome::kTravelSubPage, kTravelBreadcrumbs);
+  travel.Add(SettingId::kSaveAndFillTravelInfo,
+             IDS_AUTOFILL_TRAVEL_OPT_IN_TOGGLE_LABEL);
+
+  // Mirrors loadTimeData "offersAndLoyaltyCardsSettingsEnabled".
+  if (base::FeatureList::IsEnabled(
+          autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings)) {
+    autofill.AddLink(SettingId::kDealsAndRewards,
+                     chrome::kOffersAndLoyaltyCardsSubPage,
+                     IDS_AUTOFILL_DEALS_AND_REWARDS_TITLE);
+    Page deals_and_rewards(registry(), chrome::kOffersAndLoyaltyCardsSubPage,
+                           kDealsAndRewardsBreadcrumbs);
+    deals_and_rewards.Add(SettingId::kFillDealsAndRewards,
+                          IDS_AUTOFILL_DEALS_AND_REWARDS_OPT_IN_TOGGLE_LABEL);
+  }
+
+  // Mirrors loadTimeData "shoppingIntegrationEnabled".
+  if (settings_utils::IsShoppingIntegrationEnabled()) {
+    autofill.AddLink(SettingId::kShopping, chrome::kShoppingSubPage,
+                     IDS_AUTOFILL_SHOPPING_TITLE, IDS_SETTINGS_TAG_SHOPPING);
+    Page shopping(registry(), chrome::kShoppingSubPage, kShoppingBreadcrumbs);
+    shopping.Add(SettingId::kFillShoppingInfo,
+                 IDS_AUTOFILL_SHOPPING_OPT_IN_TOGGLE_LABEL);
   }
 }
 
