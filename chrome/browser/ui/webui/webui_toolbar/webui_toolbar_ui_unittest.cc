@@ -11,7 +11,10 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -19,6 +22,8 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/waap/waap_utils.h"
+#include "chrome/browser/ui/webui/theme_colors_source_manager.h"
+#include "chrome/browser/ui/webui/theme_colors_source_manager_factory.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
@@ -39,6 +44,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/native_theme/native_theme.h"
@@ -468,6 +474,73 @@ TEST_F(WebUIToolbarUIUnboundTest,
         harness->test_web_ui.call_data()[0]->arg1()->GetDict();
     EXPECT_EQ(true, diff.FindBool("isProfileEligibleForGlic"));
     EXPECT_EQ(true, diff.FindBool("homeButtonShouldBeShown"));
+  }
+}
+
+// Verifies `PopulateLocalResourceLoaderConfig()` versions `colors.css` only
+// for user-profile `InitialWebUI` toolbars when `kWebUIVersionedColorsCss` is
+// enabled.
+TEST_F(WebUIToolbarUIUnboundTest,
+       PopulateLocalResourceLoaderConfig_VersionedUrl) {
+  ui::ColorProvider color_provider;
+  ThemeColorsSourceManager* manager =
+      ThemeColorsSourceManagerFactory::GetForProfile(profile());
+  ASSERT_TRUE(manager);
+  manager->SetColorProviderForTesting(&color_provider);
+  base::ScopedClosureRunner reset_color_provider(
+      base::BindOnce(&ThemeColorsSourceManager::SetColorProviderForTesting,
+                     base::Unretained(manager), nullptr));
+
+  const url::Origin toolbar_origin =
+      url::Origin::Create(GURL(chrome::kChromeUIWebUIToolbarURL));
+  const url::Origin theme_origin = url::Origin::Create(GURL("chrome://theme/"));
+  const std::string version_param = base::StrCat(
+      {"&version=", base::NumberToString(color_provider.unique_id())});
+  const std::string versioned_path =
+      base::StrCat({"colors.css?sets=ui,chrome", version_param});
+
+  auto expect_versioned = [&](WebUIToolbarUI& toolbar_ui, bool versioned) {
+    blink::mojom::LocalResourceLoaderConfig config;
+    config.sources[toolbar_origin] = blink::mojom::LocalResourceSource::New();
+    toolbar_ui.PopulateLocalResourceLoaderConfig(&config, toolbar_origin);
+
+    ASSERT_TRUE(config.sources.contains(theme_origin));
+    const auto& resources = config.sources[theme_origin]->path_to_resource_map;
+    const auto& replacements =
+        config.sources[toolbar_origin]->replacement_strings;
+    EXPECT_EQ(resources.contains(versioned_path), versioned);
+    EXPECT_EQ(resources.contains("colors.css?sets=ui,chrome"), !versioned);
+    auto param_it =
+        replacements.find(ThemeColorsSourceManager::kColorsCssVersionParamKey);
+    EXPECT_EQ(param_it != replacements.end() ? std::optional(param_it->second)
+                                             : std::nullopt,
+              versioned ? std::optional(version_param) : std::nullopt);
+  };
+
+  {
+    base::test::ScopedFeatureList feature(features::kWebUIVersionedColorsCss);
+    auto harness = CreateUnboundToolbar(*profile());
+    ASSERT_TRUE(harness->contents->IsForInitialWebUI());
+    expect_versioned(*harness->toolbar_ui, false);
+
+    BindAndApply(*harness, *profile());
+    expect_versioned(*harness->toolbar_ui, true);
+
+    ASSERT_FALSE(web_contents()->IsForInitialWebUI());
+    content::TestWebUI regular_web_ui;
+    regular_web_ui.set_web_contents(web_contents());
+    regular_web_ui.set_render_frame_host(main_rfh());
+    WebUIToolbarUI regular_toolbar_ui(&regular_web_ui);
+    expect_versioned(regular_toolbar_ui, false);
+  }
+
+  {
+    base::test::ScopedFeatureList feature;
+    feature.InitAndDisableFeature(features::kWebUIVersionedColorsCss);
+    auto harness = CreateUnboundToolbar(*profile());
+    ASSERT_TRUE(harness->contents->IsForInitialWebUI());
+    BindAndApply(*harness, *profile());
+    expect_versioned(*harness->toolbar_ui, false);
   }
 }
 
