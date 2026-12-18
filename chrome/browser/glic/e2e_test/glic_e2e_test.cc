@@ -151,11 +151,11 @@ void GlicE2ETest::SetUp() {
   // Always disable animation for stability.
   gfx::ScopedAnimationDurationScaleMode disable_animation(
       gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
-  LiveTest::SetUp();
+  InteractiveBrowserTestMixin::SetUp();
 }
 
 void GlicE2ETest::SetUpCommandLine(base::CommandLine* command_line) {
-  LiveTest::SetUpCommandLine(command_line);
+  InteractiveBrowserTestMixin::SetUpCommandLine(command_line);
 
   if (test_mode_ == kRecord || test_mode_ == kReplay) {
     // The following arguments make browser work with WPR proxy.
@@ -172,7 +172,7 @@ void GlicE2ETest::SetUpCommandLine(base::CommandLine* command_line) {
 }
 
 void GlicE2ETest::PreRunTestOnMainThread() {
-  LiveTest::PreRunTestOnMainThread();
+  InteractiveBrowserTestMixin::PreRunTestOnMainThread();
 
   active_instance_subscription_ =
       instance_coordinator()
@@ -244,7 +244,7 @@ void GlicE2ETest::SetUpInProcessBrowserTestFixture() {
   // Allowlists hosts.
   host_resolver()->AllowDirectLookup("*.google.com");
 
-  LiveTest::SetUpInProcessBrowserTestFixture();
+  InteractiveBrowserTestMixin::SetUpInProcessBrowserTestFixture();
 }
 
 void GlicE2ETest::TearDownOnMainThread() {
@@ -290,7 +290,7 @@ void GlicE2ETest::TearDownOnMainThread() {
     EXPECT_TRUE(web_page_replay_server_wrapper_->Stop())
         << "Cannot stop the local Web Page Replay server.";
   }
-  LiveTest::TearDownOnMainThread();
+  InteractiveBrowserTestMixin::TearDownOnMainThread();
 }
 
 bool GlicE2ETest::IsGlicReadyAndShowing() {
