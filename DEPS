@@ -2713,7 +2713,7 @@ deps = {
     Var('chromium_git') + '/webm/libvpx.git' + '@' +  '8f42ead30962c6ecb5bedc4a5ab6ed6cf054441b',
 
   'src/third_party/libwebm/source':
-    Var('chromium_git') + '/webm/libwebm.git' + '@' + '1f795141409295f5bc16769d0230e269efd169f9',
+    Var('chromium_git') + '/webm/libwebm.git' + '@' + '3def93969e733172978969357049a56e9100667c',
 
   'src/third_party/libwebp/src':
     Var('chromium_git') + '/webm/libwebp.git' + '@' +  'ad9b751336569443faf5ce8a8307d4b17a176af8',

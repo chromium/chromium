@@ -2,7 +2,7 @@ Name: WebM container parser and writer.
 Short Name: libwebm
 URL: https://chromium.googlesource.com/webm/libwebm
 Version: N/A
-Revision: 1f795141409295f5bc16769d0230e269efd169f9
+Revision: 3def93969e733172978969357049a56e9100667c
 Update Mechanism: Autoroll
 CPEPrefix: cpe:/a:webmproject:libwebm:1.0.0.32
 License: WebM-Project-Patent, BSD-3-Clause
