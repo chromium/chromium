@@ -2790,6 +2790,111 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   }
 }
 
+// Testing that writes to */.hg (Mercurial) and */.jj (Jujutsu) and their
+// descendants are blocked, while reads and non-matching workspace paths stay
+// allowed.
+TEST_F(ChromeFileSystemAccessPermissionContextTest,
+       ConfirmSensitiveEntryAccess_HgAndJjWriteBlock) {
+#if defined(FILE_PATH_USES_DRIVE_LETTERS)
+  base::FilePath root(FILE_PATH_LITERAL("c:\\"));
+#else
+  base::FilePath root(FILE_PATH_LITERAL("/"));
+#endif
+  const base::FilePath workspace_dir = root.Append(FILE_PATH_LITERAL("a"));
+
+  // Mercurial (.hg) paths.
+  const base::FilePath hg_dir = workspace_dir.Append(FILE_PATH_LITERAL(".hg"));
+  const base::FilePath hgrc = hg_dir.Append(FILE_PATH_LITERAL("hgrc"));
+  const base::FilePath hg_store_data =
+      hg_dir.Append(FILE_PATH_LITERAL("store")).Append(FILE_PATH_LITERAL("d"));
+
+  // Jujutsu (.jj) paths.
+  const base::FilePath jj_dir = workspace_dir.Append(FILE_PATH_LITERAL(".jj"));
+  const base::FilePath jj_repo_config =
+      jj_dir.Append(FILE_PATH_LITERAL("repo"))
+          .Append(FILE_PATH_LITERAL("config.toml"));
+  const base::FilePath jj_workspace_config =
+      jj_dir.Append(FILE_PATH_LITERAL("workspace-config.toml"));
+  const base::FilePath jj_git_config = jj_dir.Append(FILE_PATH_LITERAL("repo"))
+                                           .Append(FILE_PATH_LITERAL("store"))
+                                           .Append(FILE_PATH_LITERAL("git"))
+                                           .Append(FILE_PATH_LITERAL("config"));
+
+  // Both .hg and .jj directories are blocked for save and programmatic write,
+  // but allowed for read.
+  for (const base::FilePath& vcs_dir : {hg_dir, jj_dir}) {
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_dir),
+                  HandleType::kDirectory, AccessTrigger::kSave),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_dir),
+                  HandleType::kDirectory, AccessTrigger::kProgrammaticWrite),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_dir),
+                  HandleType::kDirectory, AccessTrigger::kOpen),
+              SensitiveDirectoryResult::kAllowed);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_dir),
+                  HandleType::kDirectory, AccessTrigger::kProgrammaticRead),
+              SensitiveDirectoryResult::kAllowed);
+  }
+
+  // All descendants inside .hg and .jj (including data files, configs, and
+  // non-colocated .jj/repo/store/git/config) are blocked for write, but
+  // allowed for read.
+  for (const base::FilePath& vcs_file : {hgrc, hg_store_data, jj_repo_config,
+                                         jj_workspace_config, jj_git_config}) {
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_file), HandleType::kFile,
+                  AccessTrigger::kSave),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_file), HandleType::kFile,
+                  AccessTrigger::kProgrammaticWrite),
+              SensitiveDirectoryResult::kAbort);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_file), HandleType::kFile,
+                  AccessTrigger::kOpen),
+              SensitiveDirectoryResult::kAllowed);
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(vcs_file), HandleType::kFile,
+                  AccessTrigger::kProgrammaticRead),
+              SensitiveDirectoryResult::kAllowed);
+  }
+
+  // Case variations are also blocked for write.
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(workspace_dir.Append(FILE_PATH_LITERAL(".HG"))
+                             .Append(FILE_PATH_LITERAL("HGRC"))),
+                HandleType::kFile, AccessTrigger::kProgrammaticWrite),
+            SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(),
+                PathInfo(workspace_dir.Append(FILE_PATH_LITERAL(".Jj"))
+                             .Append(FILE_PATH_LITERAL("Repo"))
+                             .Append(FILE_PATH_LITERAL("Config.toml"))),
+                HandleType::kFile, AccessTrigger::kSave),
+            SensitiveDirectoryResult::kAbort);
+
+  // Parent workspace directory, .hgignore, and non-matching prefixes remain
+  // allowed for write.
+  for (const base::FilePath& allowed_file :
+       {workspace_dir.Append(FILE_PATH_LITERAL(".hgignore")),
+        workspace_dir.Append(FILE_PATH_LITERAL("hgrc")),
+        workspace_dir.Append(FILE_PATH_LITERAL(".hg2"))
+            .Append(FILE_PATH_LITERAL("hgrc")),
+        workspace_dir.Append(FILE_PATH_LITERAL(".jj2"))
+            .Append(FILE_PATH_LITERAL("config.toml"))}) {
+    EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                  permission_context(), PathInfo(allowed_file),
+                  HandleType::kFile, AccessTrigger::kProgrammaticWrite),
+              SensitiveDirectoryResult::kAllowed);
+  }
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_ContentUri) {

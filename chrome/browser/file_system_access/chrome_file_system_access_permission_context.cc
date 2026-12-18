@@ -698,6 +698,12 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       // crbug.com/571913154, crbug.com/572269631, and crbug.com/577352729.
       BlockPath::CreateSuffix(FILE_PATH_LITERAL(".git"),
                               BlockType::kBlockWrite),
+      // Block write access to */.hg (Mercurial) and */.jj (Jujutsu), whose
+      // repository metadata (such as .hg/hgrc, legacy .jj/repo/config.toml,
+      // and non-colocated .jj/repo/store/git) can execute commands during
+      // routine VCS inspection. See crbug.com/589978078.
+      BlockPath::CreateSuffix(FILE_PATH_LITERAL(".hg"), BlockType::kBlockWrite),
+      BlockPath::CreateSuffix(FILE_PATH_LITERAL(".jj"), BlockType::kBlockWrite),
 #if BUILDFLAG(IS_WIN)
       // Some Windows specific directories to block, basically all apps, the
       // operating system itself, as well as configuration data for apps.
