@@ -252,7 +252,6 @@ crbug.com/511159692 PasswordCheckupTestCase/testResolveLastIssueByEditingPasswor
 crbug.com/493968696 PasswordCheckupTestCase/testChangeCompromisedPasswordToSafePassword [ Pass Failure ]
 crbug.com/452549992 [ Simulator ] PasswordCheckupTestCase/testChangeMutedPasswordToWeakPassword [ Pass Failure ]
 crbug.com/460743577 [ iPad iOS18 ] PasswordManagerAddTestCase/testAutoScroll [ Pass Failure ]
-crbug.com/512447836 PasswordManagerAccountStorageTestCase/testMovePasswordToAccountStoreIfSignedIn [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerWidgetPromoTestCase/testOpenSearchPasswordsWidget [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerWidgetPromoTestCase/testGoingBackAfterOpeningInSearchMode [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerSearchTestCase/testSearchPasswords [ Pass Failure ]
