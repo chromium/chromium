@@ -9,9 +9,6 @@
 
 namespace features {
 
-BASE_FEATURE(kHandleMemoryPressureInRenderer,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables the use of video codecs that cannot be hardware-accelerated.
 // When disabled, software video decoders are still available in case they are
 // needed as a fallback due to a hardware decoder failure. Does not affect

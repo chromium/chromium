@@ -13,9 +13,7 @@
 #include "base/synchronization/lock.h"
 #include "build/chromecast_buildflags.h"
 #include "components/media_control/renderer/media_playback_options.h"
-#include "components/memory_pressure/multi_source_memory_pressure_monitor.h"
 #include "components/on_load_script_injector/renderer/on_load_script_injector.h"
-#include "content/public/common/content_switches.h"
 #include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
 #include "fuchsia_web/webengine/features.h"
@@ -159,18 +157,6 @@ void WebEngineContentRendererClient::OnRenderFrameDeleted(
   base::AutoLock lock(observer_map_lock_);
   size_t count = frame_token_to_observer_map_.erase(frame_token);
   DCHECK_EQ(count, 1u);
-}
-
-void WebEngineContentRendererClient::RenderThreadStarted() {
-  if (base::FeatureList::IsEnabled(features::kHandleMemoryPressureInRenderer) &&
-      // Behavior of browser tests should not depend on things outside of their
-      // control (like the amount of memory on the system running the tests).
-      !base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kBrowserTest)) {
-    memory_pressure_monitor_ =
-        std::make_unique<memory_pressure::MultiSourceMemoryPressureMonitor>();
-    memory_pressure_monitor_->MaybeStartPlatformVoter();
-  }
 }
 
 void WebEngineContentRendererClient::RenderFrameCreated(

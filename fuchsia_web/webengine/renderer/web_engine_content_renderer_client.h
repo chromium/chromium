@@ -24,10 +24,6 @@ class ResourceProvider;
 }
 #endif
 
-namespace memory_pressure {
-class MultiSourceMemoryPressureMonitor;
-}  // namespace memory_pressure
-
 class WebEngineContentRendererClient : public content::ContentRendererClient {
  public:
   WebEngineContentRendererClient();
@@ -49,7 +45,6 @@ class WebEngineContentRendererClient : public content::ContentRendererClient {
   void OnRenderFrameDeleted(const blink::LocalFrameToken& frame_token);
 
   // content::ContentRendererClient overrides.
-  void RenderThreadStarted() override;
   void RenderFrameCreated(content::RenderFrame* render_frame) override;
   std::unique_ptr<content::KeySystemSupportClient> GetSupportedKeySystems(
       content::RenderFrame* render_frame,
@@ -87,11 +82,6 @@ class WebEngineContentRendererClient : public content::ContentRendererClient {
   std::map<blink::LocalFrameToken,
            std::unique_ptr<WebEngineRenderFrameObserver>>
       frame_token_to_observer_map_ GUARDED_BY(observer_map_lock_);
-
-  // Initiates cache purges and Blink/V8 garbage collection when free memory
-  // is limited.
-  std::unique_ptr<memory_pressure::MultiSourceMemoryPressureMonitor>
-      memory_pressure_monitor_;
 };
 
 #endif  // FUCHSIA_WEB_WEBENGINE_RENDERER_WEB_ENGINE_CONTENT_RENDERER_CLIENT_H_
