@@ -5250,6 +5250,37 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetails) {
   }
 }
 
+TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetailsBackedUp) {
+  constexpr char kNewUsername[] = "marisa";
+  constexpr char kNewDisplayName[] = "Marisa Kirisame";
+
+  // Create a second resident credential for the same (RP ID, user ID) so that
+  // `credential_id_` is backed up and `second_credential_id` is primary.
+  const std::vector<uint8_t> second_credential_id = CreateResidentCredential();
+  ASSERT_NE(credential_id_, second_credential_id);
+
+  // Signaling current user details updates both the primary and backed-up
+  // credentials for that (RP ID, user ID).
+  PublicKeyCredentialReportOptionsPtr options =
+      GetTestPublicKeyCredentialReportOptions();
+  options->relying_party_id = kTestRelyingPartyId;
+  options->current_user_details = blink::mojom::CurrentUserDetailsOptions::New(
+      kUserId, kNewUsername, kNewDisplayName);
+  AuthenticatorReport(std::move(options));
+
+  const device::VirtualFidoDevice::RegistrationData* backed_up_cred =
+      authenticator_->FindRegistration(credential_id_);
+  ASSERT_TRUE(backed_up_cred);
+  EXPECT_EQ(backed_up_cred->user->name, kNewUsername);
+  EXPECT_EQ(backed_up_cred->user->display_name, kNewDisplayName);
+
+  const device::VirtualFidoDevice::RegistrationData* primary_cred =
+      authenticator_->FindRegistration(second_credential_id);
+  ASSERT_TRUE(primary_cred);
+  EXPECT_EQ(primary_cred->user->name, kNewUsername);
+  EXPECT_EQ(primary_cred->user->display_name, kNewDisplayName);
+}
+
 class BlockingAuthenticatorRequestDelegate
     : public DefaultAuthenticatorRequestClientDelegate {
  public:
