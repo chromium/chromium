@@ -1113,7 +1113,7 @@ public class IntentHandler {
         return false;
     }
 
-    private static boolean isScreenOn(@Nullable Context context) {
+    static boolean isScreenOn(@Nullable Context context) {
         if (context == null) {
             context = ContextUtils.getApplicationContext();
         }
@@ -1755,6 +1755,7 @@ public class IntentHandler {
             Intent nonNullSource = assumeNonNull(sourceIntent);
             intent.setAction(Intent.ACTION_VIEW);
             intent.setData(Uri.parse(url));
+            intent.putExtra(Browser.EXTRA_APPLICATION_ID, context.getPackageName());
             intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
             if (!wasIntentSenderChrome(nonNullSource)
                     || isRedirectedFromUntrustedIntent(nonNullSource)) {

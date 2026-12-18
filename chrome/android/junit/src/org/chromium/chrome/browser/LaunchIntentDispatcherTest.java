@@ -1771,6 +1771,9 @@ public class LaunchIntentDispatcherTest {
         assertTrue(
                 launchedIntent.getBooleanExtra(
                         BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertEquals(
+                mActivity.getPackageName(),
+                launchedIntent.getStringExtra(Browser.EXTRA_APPLICATION_ID));
         assertTrue(
                 launchedIntent.getBooleanExtra(
                         IntentHandler.EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, false));

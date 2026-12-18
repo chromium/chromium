@@ -26,14 +26,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.os.PersistableBundle;
+import android.os.PowerManager;
+import android.provider.Browser;
 import android.view.Window;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
@@ -54,9 +59,12 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.ActivityState;
 import org.chromium.base.ApkInfo;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.BaseSwitches;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.Token;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -73,6 +81,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler.BringToFrontSource;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.TabbedModeTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
 import org.chromium.chrome.browser.cookies.CookiesFetcher;
@@ -88,6 +97,7 @@ import org.chromium.chrome.browser.incognito.IncognitoNotificationManager;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
@@ -96,6 +106,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinator;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinatorFactory;
+import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -103,6 +114,7 @@ import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
@@ -125,6 +137,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
+import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabSearchOverlayCoordinator.TabSearchEntryPoint;
@@ -166,6 +179,7 @@ public class ChromeTabbedActivityUnitTest {
         private boolean mDidFinishNativeInitialization;
         private boolean mTerminateIncognitoSessionCalled;
         private boolean mFinishCalled;
+        private boolean mFinishAndRemoveTaskCalled;
         private OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
         private ActivityLifecycleDispatcher mLifecycleDispatcher;
         private final List<Integer> mRequestedWindowFeatures = new ArrayList<>();
@@ -363,6 +377,10 @@ public class ChromeTabbedActivityUnitTest {
             return mFinishCalled;
         }
 
+        public boolean wasFinishAndRemoveTaskCalled() {
+            return mFinishAndRemoveTaskCalled;
+        }
+
         @Override
         public boolean areTabModelsInitialized() {
             return mAreTabModelsInitialized != null
@@ -420,6 +438,13 @@ public class ChromeTabbedActivityUnitTest {
         @Override
         public void finish() {
             mFinishCalled = true;
+        }
+
+        @Override
+        public void finishAndRemoveTask() {
+            mFinishAndRemoveTaskCalled = true;
+            mIsFinishing = true;
+            mIsActivityFinishingOrDestroyed = true;
         }
     }
 
@@ -2399,5 +2424,331 @@ public class ChromeTabbedActivityUnitTest {
         modalDialogManagerSupplier.set(mock(ModalDialogManager.class));
         activity.setModalDialogManagerSupplierForTesting(modalDialogManagerSupplier);
         return activity;
+    }
+
+    private static final String TEST_GOOGLE_URL = "https://www.google.com";
+
+    private static final class ForcedIncognitoFixture {
+        public final TestChromeTabbedActivity activity;
+        public final Profile regularProfile;
+        public final TabModelSelectorBase tabModelSelector;
+        public final TabModel regularModel;
+        public final TabRemover regularTabRemover;
+        public final TabbedModeTabModelOrchestrator orchestrator;
+        public final ChromeTabCreator tabCreator;
+        private final ProfileProvider mProfileProvider;
+
+        static ForcedIncognitoFixture createForced(Intent startupIntent) {
+            return new ForcedIncognitoFixture(startupIntent)
+                    .withForcedPolicy(true)
+                    .withRegularTabClose();
+        }
+
+        ForcedIncognitoFixture(Intent startupIntent) {
+            IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+            ExternalIntentUrlCheckerJni.setInstanceForTesting(
+                    url -> url.getSpec().startsWith(TEST_GOOGLE_URL));
+            regularProfile = mock(Profile.class);
+            activity =
+                    startupIntent != null
+                            ? Robolectric.buildActivity(
+                                            TestChromeTabbedActivity.class, startupIntent)
+                                    .get()
+                            : Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+            OneshotSupplierImpl<ProfileProvider> supplier = new OneshotSupplierImpl<>();
+            mProfileProvider = mock(ProfileProvider.class);
+            supplier.set(mProfileProvider);
+            activity.setProfileProviderSupplierForTesting(supplier);
+
+            tabModelSelector = mock(TabModelSelectorBase.class);
+            regularModel = mock(TabModel.class);
+            regularTabRemover = mock(TabRemover.class);
+            activity.setTabModelSelectorForTesting(tabModelSelector);
+            orchestrator = mock(TabbedModeTabModelOrchestrator.class);
+            activity.setTabModelOrchestratorForTesting(orchestrator);
+            tabCreator = mock(ChromeTabCreator.class);
+            activity.setTabCreatorForTesting(tabCreator);
+            withScreenOn(true);
+        }
+
+        ForcedIncognitoFixture withScreenOn(boolean screenOn) {
+            PowerManager pm = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+            Shadows.shadowOf(pm).turnScreenOn(screenOn);
+            return this;
+        }
+
+        ForcedIncognitoFixture withForcedPolicy(boolean forced) {
+            IncognitoUtils.Natives incognitoUtilsJni = mock(IncognitoUtils.Natives.class);
+            when(mProfileProvider.getOriginalProfile()).thenReturn(regularProfile);
+            when(incognitoUtilsJni.getIncognitoModeForced(regularProfile)).thenReturn(forced);
+            IncognitoUtilsJni.setInstanceForTesting(incognitoUtilsJni);
+            return this;
+        }
+
+        ForcedIncognitoFixture withRegularTabClose() {
+            when(regularModel.getTabRemover()).thenReturn(regularTabRemover);
+            when(tabModelSelector.getModel(/* incognito= */ false)).thenReturn(regularModel);
+            return this;
+        }
+
+        ForcedIncognitoFixture withLifecycleState(@ActivityState int activityState) {
+            if (activityState != ActivityState.CREATED
+                    && ApplicationStatus.getStateForActivity(activity) == ActivityState.DESTROYED) {
+                ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
+            }
+            ApplicationStatus.onStateChangeForTesting(activity, activityState);
+            return this;
+        }
+
+        String attachProfileToken(Intent intent) {
+            ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
+            when(resolverNatives.tokenizeProfileToBytes(regularProfile))
+                    .thenReturn(new byte[] {7, 8});
+            ProfileResolverJni.setInstanceForTesting(resolverNatives);
+            intent.setPackage(activity.getPackageName());
+            ProfileTokenUtils.addProfileToIntent(regularProfile, intent);
+            return ProfileTokenUtils.getProfileToken(intent);
+        }
+
+        void markTrusted(Intent intent) {
+            intent.setPackage(activity.getPackageName());
+            IntentUtils.addTrustedIntentExtras(intent);
+        }
+
+        boolean enforceFreshStartup(Intent startupIntent) {
+            return activity.enforceIncognitoForcedPolicy(
+                    /* isStartup= */ true,
+                    startupIntent,
+                    /* hasSavedOrPersistentInstanceState= */ false);
+        }
+
+        Intent assertBlankRedirect() {
+            Intent started = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertNotNull(started);
+            assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+            assertNull(started.getAction());
+            assertNull(started.getData());
+            assertTrue(activity.wasFinishAndRemoveTaskCalled());
+            return started;
+        }
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void
+            testInitializeState_incognitoForcedSyncRedirect_loadsEmptyStateAndSkipsIntentHandling() {
+        Intent startupIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL));
+        startupIntent.putExtra("org.example.EXTRA", "drop");
+        ForcedIncognitoFixture fixture = ForcedIncognitoFixture.createForced(startupIntent);
+
+        fixture.activity.initializeState();
+        Intent started = Shadows.shadowOf(fixture.activity).getNextStartedActivity();
+        assertNotNull(started);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertNull(Shadows.shadowOf(fixture.activity).getNextStartedActivity());
+        assertEquals(Intent.ACTION_VIEW, started.getAction());
+        assertEquals(Uri.parse(TEST_GOOGLE_URL), started.getData());
+        assertEquals(
+                fixture.activity.getPackageName(),
+                started.getStringExtra(Browser.EXTRA_APPLICATION_ID));
+        assertTrue(
+                started.getBooleanExtra(
+                        IntentHandler.EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, false));
+        assertFalse(started.hasExtra("org.example.EXTRA"));
+        assertTrue(fixture.activity.wasFinishAndRemoveTaskCalled());
+        verify(fixture.regularTabRemover).closeTabs(any(), eq(false));
+        verify(fixture.orchestrator).loadState(true, true, null);
+        verify(fixture.orchestrator).restoreTabs(false);
+        verify(fixture.orchestrator, never()).clearState();
+        verifyNoInteractions(fixture.tabCreator);
+    }
+
+    @Test
+    @CommandLineFlags.Add(ChromeSwitches.NO_RESTORE_STATE)
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testInitializeState_incognitoForcedSyncRedirect_noRestoreState_clearsStore() {
+        ForcedIncognitoFixture fixture =
+                ForcedIncognitoFixture.createForced(
+                        new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL)));
+
+        fixture.activity.initializeState();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(fixture.activity.wasFinishAndRemoveTaskCalled());
+        verify(fixture.orchestrator).clearState();
+        verify(fixture.orchestrator, never()).restoreTabs(anyBoolean());
+        verify(fixture.orchestrator, never()).loadState(anyBoolean(), anyBoolean(), any());
+        verifyNoInteractions(fixture.tabCreator);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testInitializeState_restoredSavedOrPersistentState_redirectsBlankWithToken() {
+        for (boolean usePersistent : new boolean[] {false, true}) {
+            ForcedIncognitoFixture fixture =
+                    ForcedIncognitoFixture.createForced(
+                                    new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL)))
+                            .withLifecycleState(ActivityState.CREATED);
+            if (usePersistent) {
+                fixture.activity.setPersistentInstanceStateForTesting(new PersistableBundle());
+            } else {
+                fixture.activity.setSavedInstanceStateForTesting(new Bundle());
+            }
+            String expectedToken = fixture.attachProfileToken(fixture.activity.getIntent());
+
+            fixture.activity.initializeState();
+
+            assertEquals(
+                    expectedToken,
+                    ProfileTokenUtils.getProfileToken(fixture.assertBlankRedirect()));
+            verify(fixture.orchestrator).loadState(true, true, null);
+            verify(fixture.orchestrator).restoreTabs(false);
+        }
+        ForcedIncognitoFixture background =
+                ForcedIncognitoFixture.createForced(
+                                new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL)))
+                        .withLifecycleState(ActivityState.STOPPED);
+        background.activity.setPersistentInstanceStateForTesting(new PersistableBundle());
+        background.activity.initializeState();
+        assertNull(Shadows.shadowOf(background.activity).getNextStartedActivity());
+        assertTrue(background.activity.wasFinishAndRemoveTaskCalled());
+    }
+
+    @Test
+    @CommandLineFlags.Add(ChromeSwitches.NO_RESTORE_STATE)
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testInitializeState_policyFlipsBeforeOnAvailable_redirectsBlankWithCapturedToken() {
+        Intent startupIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL));
+        ForcedIncognitoFixture fixture =
+                new ForcedIncognitoFixture(startupIntent)
+                        .withForcedPolicy(false)
+                        .withRegularTabClose()
+                        .withLifecycleState(ActivityState.RESUMED);
+        fixture.activity.setInactivityTrackerForTesting(mock(ChromeInactivityTracker.class));
+        fixture.activity.setAreTabModelsInitialized(true);
+        when(fixture.orchestrator.getTabModelSelector()).thenReturn(fixture.tabModelSelector);
+        when(fixture.orchestrator.getRestoredTabCount()).thenReturn(1);
+        when(fixture.tabModelSelector.getCurrentModel()).thenReturn(fixture.regularModel);
+        RootUiCoordinator rootUiCoordinator = mock(RootUiCoordinator.class);
+        OneshotSupplierImpl<ToolbarManager> toolbarManagerSupplier = new OneshotSupplierImpl<>();
+        toolbarManagerSupplier.set(mock(ToolbarManager.class));
+        when(rootUiCoordinator.getToolbarManagerSupplier()).thenReturn(toolbarManagerSupplier);
+        fixture.activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
+        PartnerBrowserCustomizations.setInstanceForTesting(
+                mock(PartnerBrowserCustomizations.class));
+        String expectedToken = fixture.attachProfileToken(fixture.activity.getIntent());
+
+        fixture.activity.initializeState();
+        assertNull(Shadows.shadowOf(fixture.activity).getNextStartedActivity());
+
+        fixture.activity.setIntent(new Intent(Intent.ACTION_MAIN));
+        fixture.withForcedPolicy(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(
+                expectedToken, ProfileTokenUtils.getProfileToken(fixture.assertBlankRedirect()));
+        verify(fixture.regularTabRemover).closeTabs(any(), eq(false));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testOnIncognitoModeAvailabilityChanged_gatesOnForegroundAndScreenOn() {
+        // Calling twice while foregrounded/screen-on launches only one blank redirect.
+        ForcedIncognitoFixture foreground =
+                ForcedIncognitoFixture.createForced(null).withLifecycleState(ActivityState.RESUMED);
+        foreground.activity.onIncognitoModeAvailabilityChanged();
+        foreground.activity.onIncognitoModeAvailabilityChanged();
+        foreground.assertBlankRedirect();
+
+        for (@ActivityState int state : new int[] {ActivityState.PAUSED, ActivityState.STOPPED}) {
+            ForcedIncognitoFixture background =
+                    ForcedIncognitoFixture.createForced(null).withLifecycleState(state);
+            background.activity.onIncognitoModeAvailabilityChanged();
+            assertNull(Shadows.shadowOf(background.activity).getNextStartedActivity());
+            assertTrue(background.activity.wasFinishAndRemoveTaskCalled());
+        }
+
+        ForcedIncognitoFixture screenOff =
+                ForcedIncognitoFixture.createForced(null)
+                        .withScreenOn(false)
+                        .withLifecycleState(ActivityState.RESUMED);
+        screenOff.activity.onIncognitoModeAvailabilityChanged();
+        assertNull(Shadows.shadowOf(screenOff.activity).getNextStartedActivity());
+        assertTrue(screenOff.activity.wasFinishAndRemoveTaskCalled());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testEnforceIncognitoForcedPolicy_skipsRedirectWhenIncognitoOrNonWindowed() {
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL));
+
+        for (boolean isIncognitoWindow : new boolean[] {true, false}) {
+            ForcedIncognitoFixture fixture = ForcedIncognitoFixture.createForced(viewIntent);
+            if (isIncognitoWindow) {
+                Intent incognitoIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL));
+                incognitoIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true);
+                fixture.markTrusted(incognitoIntent);
+                fixture.activity.onPreAttachIntentAvailable(incognitoIntent);
+            } else {
+                IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
+            }
+            when(fixture.tabModelSelector.getCurrentModel()).thenReturn(fixture.regularModel);
+            assertFalse(fixture.enforceFreshStartup(viewIntent));
+            verify(fixture.tabModelSelector).selectModel(true);
+            verify(fixture.tabCreator).launchNtp(TabLaunchType.FROM_CHROME_UI);
+            assertNull(Shadows.shadowOf(fixture.activity).getNextStartedActivity());
+            assertFalse(fixture.activity.wasFinishAndRemoveTaskCalled());
+        }
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testEnforceIncognitoForcedPolicy_ignoredStartupIntent_doesNotStartActivity() {
+        Intent unsafeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("chrome://settings"));
+        ForcedIncognitoFixture fixture = ForcedIncognitoFixture.createForced(unsafeIntent);
+
+        assertTrue(fixture.enforceFreshStartup(unsafeIntent));
+        verify(fixture.regularTabRemover).closeTabs(any(), eq(false));
+        assertNull(Shadows.shadowOf(fixture.activity).getNextStartedActivity());
+        assertTrue(fixture.activity.wasFinishAndRemoveTaskCalled());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
+        ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW
+    })
+    public void testEnforceIncognitoForcedPolicy_alreadyFinishing_isNoOp() {
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(TEST_GOOGLE_URL));
+        ForcedIncognitoFixture fixture = new ForcedIncognitoFixture(viewIntent);
+        fixture.activity.setIsActivityFinishingOrDestroyed(true);
+
+        assertTrue(fixture.enforceFreshStartup(viewIntent));
+        fixture.activity.initializeState();
+
+        verifyNoInteractions(fixture.tabModelSelector, fixture.orchestrator, fixture.tabCreator);
+        assertNull(Shadows.shadowOf(fixture.activity).getNextStartedActivity());
+        assertFalse(fixture.activity.wasFinishAndRemoveTaskCalled());
     }
 }

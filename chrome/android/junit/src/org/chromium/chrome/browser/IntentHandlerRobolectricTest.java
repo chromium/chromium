@@ -1431,6 +1431,7 @@ public class IntentHandlerRobolectricTest {
         assertEquals(Intent.ACTION_VIEW, result.getAction());
         assertEquals(Uri.parse(GOOGLE_URL), result.getData());
         assertTrue(result.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertEquals(context.getPackageName(), result.getStringExtra(Browser.EXTRA_APPLICATION_ID));
         assertTrue(
                 result.getBooleanExtra(
                         IntentHandler.EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, false));
@@ -1535,6 +1536,8 @@ public class IntentHandlerRobolectricTest {
 
         assertNotNull(result);
         assertEquals(Uri.parse("chrome://settings"), result.getData());
+        assertTrue(result.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertEquals(context.getPackageName(), result.getStringExtra(Browser.EXTRA_APPLICATION_ID));
         assertEquals(expectedToken, ProfileTokenUtils.getProfileToken(result));
         assertFalse(result.hasExtra("org.example.EXTRA"));
         assertFalse(

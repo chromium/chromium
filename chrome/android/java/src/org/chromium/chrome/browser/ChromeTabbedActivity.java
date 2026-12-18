@@ -2639,6 +2639,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         return mInactivityTrackerSupplier.get();
     }
 
+    void setInactivityTrackerForTesting(ChromeInactivityTracker tracker) {
+        mInactivityTrackerSupplier.set(tracker);
+    }
+
     @SuppressWarnings("UnsafeIntentLaunch")
     @Override
     public void initializeState() {
@@ -2657,6 +2661,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             TraceEvent.begin("ChromeTabbedActivity.initializeState");
 
             super.initializeState();
+            if (isActivityFinishingOrDestroyed()) return;
             Log.i(TAG, "#initializeState");
             Intent intent = getIntent();
 
@@ -2685,6 +2690,22 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             boolean noRestoreState =
                     CommandLine.getInstance().hasSwitch(ChromeSwitches.NO_RESTORE_STATE);
+            if (shouldRedirectToIncognitoWindow()
+                    && enforceIncognitoForcedPolicy(
+                            /* isStartup= */ true, intent, hasSavedOrPersistentInstanceState)) {
+                if (noRestoreState) {
+                    mTabModelOrchestrator.clearState();
+                } else {
+                    mTabModelOrchestrator.loadState(
+                            /* ignoreIncognitoFiles= */ true,
+                            /* ignoreRegularFiles= */ true,
+                            /* onStandardActiveIndexRead= */ null);
+                    if (!mTabModelSelector.isTabStateInitialized()) {
+                        mTabModelOrchestrator.restoreTabs(/* setActiveTab= */ false);
+                    }
+                }
+                return;
+            }
             boolean shouldShowNtpAsHomeSurfaceAtStartup = false;
             final AtomicBoolean isActiveUrlNtp = new AtomicBoolean(false);
             if (noRestoreState) {
@@ -2723,7 +2744,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             (profileProvider) -> {
                                 if (isActivityFinishingOrDestroyed()) return;
 
-                                if (enforceIncognitoForcedPolicy(/* isStartup= */ true)) {
+                                // Startup redirect ran above; onAvailable() posts asynchronously.
+                                if (enforceIncognitoForcedPolicy(
+                                        /* isStartup= */ false,
+                                        intent,
+                                        /* hasSavedOrPersistentInstanceState= */ false)) {
                                     return;
                                 }
 
@@ -6564,14 +6589,28 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         return IncognitoUtils.isIncognitoModeForced(profileProvider.getOriginalProfile());
     }
 
+    private boolean shouldRedirectToIncognitoWindow() {
+        return IncognitoUtils.shouldOpenIncognitoAsWindow() && !mHasIncognitoExtra;
+    }
+
     /**
      * Enforces the forced incognito policy by closing all normal tabs and redirecting the user to a
      * new incognito window if necessary.
      *
      * @param isStartup Whether this is called during activity startup.
-     * @return True if the activity was finished (redirected), false otherwise.
+     * @param startupIntent The startup {@link Intent} captured in {@link #initializeState()}, or
+     *     {@code null} when unavailable (e.g., mid-session policy changes).
+     * @param hasSavedOrPersistentInstanceState Whether saved or persistent instance state was
+     *     present when {@link #initializeState()} ran.
+     * @return True if the activity is finishing or destroyed (including when finished/redirected by
+     *     this call), false otherwise.
      */
-    private boolean enforceIncognitoForcedPolicy(boolean isStartup) {
+    @VisibleForTesting
+    boolean enforceIncognitoForcedPolicy(
+            boolean isStartup,
+            @Nullable Intent startupIntent,
+            boolean hasSavedOrPersistentInstanceState) {
+        if (isActivityFinishingOrDestroyed()) return true;
         if (!isIncognitoModeForced()) return false;
 
         mTabModelSelector
@@ -6581,32 +6620,35 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         TabClosureParams.closeAllTabs().allowUndo(false).build(),
                         /* allowDialog= */ false);
 
-        if (IncognitoUtils.shouldOpenIncognitoAsWindow() && !mHasIncognitoExtra) {
-            boolean shouldRedirect = true;
-            // If policy updates while a non-incognito activity is backgrounded (PAUSED/STOPPED),
-            // avoid popping a new window over the user's active app. finishAndRemoveTask()
-            // cleans up this activity so Chrome opens fresh in Incognito when re-launched.
-            if (!isStartup) {
-                int state = getLifecycleDispatcher().getCurrentActivityState();
-                shouldRedirect =
-                        (state == ActivityState.RESUMED
+        if (shouldRedirectToIncognitoWindow()) {
+            boolean hasFreshStartupIntent =
+                    isStartup && !hasSavedOrPersistentInstanceState && startupIntent != null;
+            Intent newIntent = null;
+            if (hasFreshStartupIntent) {
+                newIntent =
+                        IntentHandler.createTrustedRedirectToIncognitoWindowIntent(
+                                ChromeTabbedActivity.this, startupIntent);
+            } else {
+                // Avoid popping a new window over the user's active app or a turned-off screen when
+                // redirecting without a fresh startup intent (mid-session policy change, activity
+                // recreation/restoration, or null startup intent). finishAndRemoveTask() cleans up
+                // this activity so Chrome opens fresh in Incognito when re-launched.
+                @ActivityState int state = ApplicationStatus.getStateForActivity(this);
+                boolean isForeground =
+                        state == ActivityState.RESUMED
                                 || state == ActivityState.STARTED
-                                || state == ActivityState.CREATED);
-            }
-            if (shouldRedirect) {
-                Intent newIntent;
-                if (isStartup) {
-                    newIntent =
-                            IntentHandler.createTrustedRedirectToIncognitoWindowIntent(
-                                    ChromeTabbedActivity.this, getIntent());
-                } else {
+                                || state == ActivityState.CREATED;
+                if (isForeground && IntentHandler.isScreenOn(ChromeTabbedActivity.this)) {
                     newIntent =
                             IntentHandler.createTrustedOpenNewWindowIntent(
                                     ChromeTabbedActivity.this, /* incognito= */ true);
+                    if (startupIntent != null) {
+                        ProfileTokenUtils.copyProfileToken(startupIntent, newIntent);
+                    }
                 }
-                if (newIntent != null) {
-                    startActivity(newIntent);
-                }
+            }
+            if (newIntent != null) {
+                startActivity(newIntent);
             }
             finishAndRemoveTask();
             return true;
@@ -6621,7 +6663,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     @VisibleForTesting
     void onIncognitoModeAvailabilityChanged() {
-        enforceIncognitoForcedPolicy(/* isStartup= */ false);
+        enforceIncognitoForcedPolicy(
+                /* isStartup= */ false,
+                /* startupIntent= */ null,
+                /* hasSavedOrPersistentInstanceState= */ false);
     }
 
     static void setSessionStateCryptorForTesting(SessionStateCryptor cryptor) {
