@@ -64,7 +64,15 @@ GattService::GattService(
                                  ->GetIdentifier();
 }
 
-GattService::~GattService() = default;
+GattService::~GattService() {
+  if (adapter_ && !gatt_service_identifier_.empty()) {
+    device::BluetoothLocalGattService* service =
+        adapter_->GetGattService(gatt_service_identifier_);
+    if (service) {
+      service->Delete();
+    }
+  }
+}
 
 void GattService::CreateCharacteristic(
     const device::BluetoothUUID& characteristic_uuid,
@@ -212,6 +220,7 @@ void GattService::OnMojoDisconnect() {
     LOG(WARNING) << __func__ << ": local GATT service does not exist.";
   } else {
     service->Delete();
+    gatt_service_identifier_.clear();
   }
 
   receiver_.reset();
