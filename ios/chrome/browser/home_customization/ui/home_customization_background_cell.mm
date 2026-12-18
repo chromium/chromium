@@ -24,7 +24,7 @@ namespace {
 const CGFloat kContentViewCornerRadius = 10.88;
 
 // Top margin between contentView and borderWrapperView.
-const CGFloat kContentViewTopMargin = 12.0;
+const CGFloat kContentViewTopMargin = 2.0;
 
 // Border width for the highlight state.
 const CGFloat kHighlightBorderWidth = 7.0;

@@ -16,7 +16,7 @@ namespace {
 const CGFloat kVerticalListCellHeight = 74;
 
 // Height for a background cell when the app is in portrait orientation.
-const CGFloat kPortraitBackgroundCellHeight = 201;
+const CGFloat kPortraitBackgroundCellHeight = 191;
 
 // Minimum width for a background cell when the app is in portrait rotation.
 // Depending on the aspect ratio of the window, the actual width may be larger.
@@ -27,7 +27,7 @@ const CGFloat kLandscapeBackgroundCellWidth = 190;
 
 // Minimum height for a background cell when the app is in landscape rotation.
 // Depending on the aspect ratio of the window, the actual height may be larger.
-const CGFloat kLandscapeBackgroundCellMinimumHeight = 108;
+const CGFloat kLandscapeBackgroundCellMinimumHeight = 98;
 
 // The horizontal spacing between the cell and each side of the vertical
 // collection view.
@@ -156,9 +156,12 @@ const CGFloat kMinimumBottomPadding = 20;
 
   section.interGroupSpacing = kHorizontalSpacingBetweenCells;
 
+  // Keep the top inset non-negative so the orthogonal scroll view does not
+  // become vertically scrollable and intercept vertical pans from the outer
+  // collection view.
   section.contentInsets = NSDirectionalEdgeInsetsMake(
-      -kSpacingBelowHeader, kHorizontalListHorizontalPadding,
-      kHorizontalListVerticalPadding, kHorizontalListHorizontalPadding);
+      0, kHorizontalListHorizontalPadding, kHorizontalListVerticalPadding,
+      kHorizontalListHorizontalPadding);
 
   return section;
 }
