@@ -113,6 +113,7 @@ source_set("core") {
     "src/tink/internal/key_type_info_store.cc",
     "src/tink/internal/legacy_proto_key.cc",
     "src/tink/internal/legacy_proto_parameters.cc",
+    "src/tink/internal/monitoring_key_set_info.cc",
     "src/tink/internal/mutable_serialization_registry.cc",
     "src/tink/internal/proto_key_serialization.cc",
     "src/tink/internal/proto_parameters_serialization.cc",
@@ -205,6 +206,7 @@ source_set("aead_internal") {
     ":aead",
     ":aead_unit_tests",
     ":aes_siv_boringssl",
+    ":hybrid_config_2026",
     ":hybrid_internal",
   ]
 
@@ -252,9 +254,14 @@ source_set("aead_internal") {
     "src/tink/aead/internal/zero_copy_aes_gcm_siv_boringssl.cc",
     "src/tink/aead/internal/zero_copy_x_aes_gcm_boringssl.cc",
     "src/tink/aead/internal/zero_copy_xchacha20_poly1305_boringssl.cc",
+    "src/tink/aead/subtle/create_aes_ctr_hmac_aead.cc",
     "src/tink/aead/subtle/create_aes_eax_aead.cc",
     "src/tink/aead/subtle/create_aes_gcm_aead.cc",
+    "src/tink/aead/subtle/create_aes_gcm_cord_aead.cc",
     "src/tink/aead/subtle/create_aes_gcm_siv_aead.cc",
+    "src/tink/aead/subtle/create_aes_gcm_siv_cord_aead.cc",
+    "src/tink/aead/subtle/create_x_aes_gcm_aead.cc",
+    "src/tink/aead/subtle/create_x_aes_gcm_cord_aead.cc",
     "src/tink/aead/subtle/create_xchacha20_poly1305_aead.cc",
     "src/tink/aead/x_aes_gcm_key.cc",
     "src/tink/aead/x_aes_gcm_key_manager.cc",
@@ -373,6 +380,7 @@ source_set("aes_siv_boringssl") {
 source_set("hybrid_internal") {
   visibility = [
     ":hybrid",
+    ":hybrid_config_2026",
     ":hybrid_unit_tests",
   ]
 
@@ -394,7 +402,6 @@ source_set("hybrid_internal") {
     "src/tink/hybrid/hybrid_decrypt_wrapper.cc",
     "src/tink/hybrid/hybrid_encrypt_wrapper.cc",
     "src/tink/hybrid/hybrid_key_templates.cc",
-    "src/tink/hybrid/internal/config_2026.cc",
     "src/tink/hybrid/internal/ecies_aead_hkdf_dem_helper.cc",
     "src/tink/hybrid/internal/ecies_key_creator.cc",
     "src/tink/hybrid/internal/ecies_proto_serialization_impl.cc",
@@ -464,6 +471,37 @@ source_set("hybrid_internal") {
   ]
 }
 
+# Separated from :hybrid_internal to avoid object filename collisions between
+# tink/hybrid/ecies_aead_hkdf_hybrid_{decrypt,encrypt}.cc and
+# tink/hybrid/internal/ecies_aead_hkdf_hybrid_{decrypt,encrypt}.cc.
+source_set("hybrid_config_2026") {
+  visibility = [
+    ":hybrid",
+    ":hybrid_unit_tests",
+  ]
+
+  sources = [
+    "src/tink/hybrid/internal/config_2026.cc",
+    "src/tink/hybrid/internal/ecies_aead_hkdf_hybrid_decrypt.cc",
+    "src/tink/hybrid/internal/ecies_aead_hkdf_hybrid_encrypt.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  deps = [
+    ":aead_internal",
+    ":core",
+    ":hybrid_internal",
+    ":tink_proto",
+    "//third_party/abseil-cpp:absl",
+    "//third_party/boringssl",
+  ]
+}
+
 source_set("hybrid") {
   visibility = _public_visibility
 
@@ -491,7 +529,10 @@ source_set("hybrid") {
     ":core",
     ":hybrid_internal",
   ]
-  deps = [ "//third_party/abseil-cpp:absl" ]
+  deps = [
+    ":hybrid_config_2026",
+    "//third_party/abseil-cpp:absl",
+  ]
 }
 
 source_set("test_support") {
@@ -557,6 +598,7 @@ source_set("aead_unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",
+    "//third_party/abseil-cpp:test_support",
   ]
 }
 
@@ -586,11 +628,13 @@ source_set("hybrid_unit_tests") {
     ":aead_proto",
     ":core",
     ":hybrid",
+    ":hybrid_config_2026",
     ":hybrid_internal",
     ":test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",
+    "//third_party/abseil-cpp:test_support",
     "//third_party/boringssl",
   ]
 }
@@ -626,5 +670,6 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",
+    "//third_party/abseil-cpp:test_support",
   ]
 }
