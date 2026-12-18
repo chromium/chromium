@@ -1,4 +1,4 @@
-This test makes sure that calling childrenCount on an accessible element doesn't crash under ASAN immediately after switching that document's display from block to inline-block, due to a bug in AXLayoutObject::addInlineTextBoxChildren.
+This test makes sure that calling childrenCount on an accessible element doesn't crash under ASAN immediately after switching that document's display from block to inline-block, due to a bug in AXNodeObject::AddInlineTextBoxChildren.
 
 PASS successfullyParsed is true
 

@@ -97,14 +97,14 @@ LayoutBox* LayoutTableSection::CreateAnonymousBoxWithSameTypeAs(
   return CreateAnonymousWithParent(*parent);
 }
 
-// TODO(crbug.com/1079133): Used by AXLayoutObject, verify behaviour is
+// TODO(crbug.com/598258281): Used by AXNodeObject, verify behaviour is
 // correct, and if caching is required.
 unsigned LayoutTableSection::NumRows() const {
   NOT_DESTROYED();
   unsigned num_rows = 0;
   for (LayoutObject* layout_row = FirstChild(); layout_row;
        layout_row = layout_row->NextSibling()) {
-    // TODO(crbug.com/1079133) skip for abspos?
+    // TODO(crbug.com/598258281) skip for abspos?
     ++num_rows;
   }
   return num_rows;

@@ -152,14 +152,14 @@ bool LayoutTableCell::BackgroundIsKnownToBeOpaqueInRect(
   return LayoutBlockFlow::BackgroundIsKnownToBeOpaqueInRect(local_rect);
 }
 
-// TODO(crbug.com/1079133): Used by AXLayoutObject::RowIndex,
+// TODO(crbug.com/598258281): Used by AXNodeObject::RowIndex,
 // verify behaviour is correct.
 unsigned LayoutTableCell::RowIndex() const {
   NOT_DESTROYED();
   return To<LayoutTableRow>(Parent())->RowIndex();
 }
 
-// TODO(crbug.com/1079133): Used by AXLayoutObject::CellForColumnAndRow,
+// TODO(crbug.com/598258281): Used by AXNodeObject::CellForColumnAndRow,
 // verify behaviour is correct.
 unsigned LayoutTableCell::ResolvedRowSpan() const {
   NOT_DESTROYED();

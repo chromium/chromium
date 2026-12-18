@@ -10,7 +10,7 @@
 
 namespace blink {
 
-class AXLayoutObjectTest : public AccessibilityTest {
+class AXNodeObjectLayoutTest : public AccessibilityTest {
  protected:
   static LayoutObject* GetListMarker(const LayoutObject& list_item) {
     if (list_item.IsLayoutListItem()) {
@@ -20,7 +20,7 @@ class AXLayoutObjectTest : public AccessibilityTest {
   }
 };
 
-TEST_F(AXLayoutObjectTest, IsNotEditableInsideListmarker) {
+TEST_F(AXNodeObjectLayoutTest, IsNotEditableInsideListmarker) {
   SetBodyInnerHTML("<div contenteditable><li id=t>ab");
   // The layout tree is:
   //    LayoutBlockFlow {DIV} at (0,0) size 784x20
@@ -46,7 +46,7 @@ TEST_F(AXLayoutObjectTest, IsNotEditableInsideListmarker) {
   EXPECT_FALSE(ax_list_marker->IsRichlyEditable());
 }
 
-TEST_F(AXLayoutObjectTest, IsNotEditableOutsideListmarker) {
+TEST_F(AXNodeObjectLayoutTest, IsNotEditableOutsideListmarker) {
   SetBodyInnerHTML("<ol contenteditable><li id=t>ab");
   // THe layout tree is:
   //    LayoutBlockFlow {OL} at (0,0) size 784x20
@@ -72,7 +72,7 @@ TEST_F(AXLayoutObjectTest, IsNotEditableOutsideListmarker) {
   EXPECT_FALSE(ax_list_marker->IsRichlyEditable());
 }
 
-TEST_F(AXLayoutObjectTest, GetValueForControlWithTextTransform) {
+TEST_F(AXNodeObjectLayoutTest, GetValueForControlWithTextTransform) {
   SetBodyInnerHTML(
       "<select id='t' style='text-transform:uppercase'>"
       "<option>abc</select>");
@@ -82,7 +82,7 @@ TEST_F(AXLayoutObjectTest, GetValueForControlWithTextTransform) {
   EXPECT_EQ("ABC", ax_select->GetValueForControl());
 }
 
-TEST_F(AXLayoutObjectTest, GetValueForControlWithTextSecurity) {
+TEST_F(AXNodeObjectLayoutTest, GetValueForControlWithTextSecurity) {
   SetBodyInnerHTML(
       "<select id='t' style='-webkit-text-security:disc'>"
       "<option>abc</select>");
@@ -96,7 +96,7 @@ TEST_F(AXLayoutObjectTest, GetValueForControlWithTextSecurity) {
 
 // Test AX hit test for user-agent shadow DOM, which should ignore the shadow
 // Node at the given point, and select the host Element instead.
-TEST_F(AXLayoutObjectTest, AccessibilityHitTest) {
+TEST_F(AXNodeObjectLayoutTest, AccessibilityHitTest) {
   SetBodyInnerHTML(
       "<style>"
       "  .A{display:flex;flex:100%;margin-top:-37px;height:34px}"
@@ -120,7 +120,7 @@ TEST_F(AXLayoutObjectTest, AccessibilityHitTest) {
 // Tests AX hit test for open / closed shadow DOM, which should select the
 // shadow Node under the given point (as opposed to taking the host Element,
 // which is the case for user-agent shadow DOM).
-TEST_F(AXLayoutObjectTest, AccessibilityHitTestShadowDOM) {
+TEST_F(AXNodeObjectLayoutTest, AccessibilityHitTestShadowDOM) {
   auto run_test = [&](ShadowRootMode root_type) {
     SetBodyInnerHTML(
         "<style>"
@@ -165,7 +165,8 @@ TEST_F(AXLayoutObjectTest, AccessibilityHitTestShadowDOM) {
 }
 
 // https://crbug.com/1167596
-TEST_F(AXLayoutObjectTest, GetListStyleDecimalLeadingZeroAsCustomCounterStyle) {
+TEST_F(AXNodeObjectLayoutTest,
+       GetListStyleDecimalLeadingZeroAsCustomCounterStyle) {
   using ListStyle = ax::mojom::blink::ListStyle;
 
   SetBodyInnerHTML(R"HTML(
@@ -178,7 +179,7 @@ TEST_F(AXLayoutObjectTest, GetListStyleDecimalLeadingZeroAsCustomCounterStyle) {
             GetAXObjectByElementId("target")->GetListStyle());
 }
 // https://crbug.com/1167596
-TEST_F(AXLayoutObjectTest, GetListStyleOverriddenDecimalLeadingZero) {
+TEST_F(AXNodeObjectLayoutTest, GetListStyleOverriddenDecimalLeadingZero) {
   using ListStyle = ax::mojom::blink::ListStyle;
 
   SetBodyInnerHTML(R"HTML(
@@ -197,7 +198,7 @@ TEST_F(AXLayoutObjectTest, GetListStyleOverriddenDecimalLeadingZero) {
   EXPECT_EQ(expected, GetAXObjectByElementId("target")->GetListStyle());
 }
 
-TEST_F(AXLayoutObjectTest, GetListStyleSymbolsFunction) {
+TEST_F(AXNodeObjectLayoutTest, GetListStyleSymbolsFunction) {
   ScopedCSSCounterStyleSymbolsFunctionForTest scoped_feature(true);
   ScopedCSSAtRuleCounterStyleSpeakAsDescriptorForTest speak_as(false);
 
@@ -213,7 +214,7 @@ TEST_F(AXLayoutObjectTest, GetListStyleSymbolsFunction) {
             GetAXObjectByElementId("target")->GetListStyle());
 }
 
-TEST_F(AXLayoutObjectTest, GetListStyleSymbolsFunctionWithSpeakAs) {
+TEST_F(AXNodeObjectLayoutTest, GetListStyleSymbolsFunctionWithSpeakAs) {
   ScopedCSSCounterStyleSymbolsFunctionForTest scoped_feature(true);
   ScopedCSSAtRuleCounterStyleSpeakAsDescriptorForTest speak_as(true);
 
@@ -234,7 +235,7 @@ TEST_F(AXLayoutObjectTest, GetListStyleSymbolsFunctionWithSpeakAs) {
             GetAXObjectByElementId("numeric")->GetListStyle());
 }
 
-TEST_F(AXLayoutObjectTest, GetPredefinedListStyleWithSpeakAs) {
+TEST_F(AXNodeObjectLayoutTest, GetPredefinedListStyleWithSpeakAs) {
   ScopedCSSAtRuleCounterStyleSpeakAsDescriptorForTest enabled(true);
 
   using ListStyle = ax::mojom::blink::ListStyle;
@@ -290,7 +291,7 @@ TEST_F(AXLayoutObjectTest, GetPredefinedListStyleWithSpeakAs) {
   EXPECT_EQ(ListStyle::kOther, GetAXObjectByElementId("alpha")->GetListStyle());
 }
 
-TEST_F(AXLayoutObjectTest, GetCustomListStyleWithSpeakAs) {
+TEST_F(AXNodeObjectLayoutTest, GetCustomListStyleWithSpeakAs) {
   ScopedCSSAtRuleCounterStyleSpeakAsDescriptorForTest enabled(true);
 
   using ListStyle = ax::mojom::blink::ListStyle;

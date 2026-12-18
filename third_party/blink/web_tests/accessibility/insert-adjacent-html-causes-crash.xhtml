@@ -11,7 +11,7 @@
       accessibilityController.accessibleElementById('dummy');
 
     // Calling insertAdjacentHTML causes the cached parent of an
-    // AXLayoutObject to be invalid after the next layout.
+    // AXNodeObject to be invalid after the next layout.
     x=document.getElementById("x");
     x.insertAdjacentHTML("beforebegin", "text");
 

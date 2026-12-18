@@ -51,18 +51,20 @@ if (window.testRunner && window.accessibilityController) {
     canvas.focus();
     var axCanvas = accessibilityController.focusedElement;
 
-    var axLayoutObjects = [];
-    var axNodeObjects = [];
+    var axContainerObjects = [];
+    var axCanvasObjects = [];
 
-    appendFocusableDescendants(axContainer, axLayoutObjects);
-    appendFocusableDescendants(axCanvas, axNodeObjects);
+    appendFocusableDescendants(axContainer, axContainerObjects);
+    appendFocusableDescendants(axCanvas, axCanvasObjects);
 
-    shouldBe("axLayoutObjects.length", "axNodeObjects.length");
+    shouldBe("axContainerObjects.length", "axCanvasObjects.length");
 
-    for (var i = 0; i < axLayoutObjects.length; i++) {
-        var axLayoutObject = axLayoutObjects[i];
-        var axNodeObject = axNodeObjects[i];
-        shouldBe("i == " + i + "; axLayoutObject.role == axNodeObject.role", "true");
+    for (var i = 0; i < axContainerObjects.length; i++) {
+        var axContainerObject = axContainerObjects[i];
+        var axCanvasObject = axCanvasObjects[i];
+        shouldBe(
+            "i == " + i + "; axContainerObject.role == axCanvasObject.role",
+            "true");
     }
 }
 

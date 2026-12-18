@@ -2578,7 +2578,7 @@ bool AXNode::IsInListMarker() const {
 
   // There is no need to iterate over all the ancestors of the current node
   // since a list marker has descendants that are only 2 levels deep, i.e.:
-  // AXLayoutObject role=kListMarker
+  // ListMarker
   // ++StaticText
   // ++++InlineTextBox
   AXNode* parent_node = GetUnignoredParent();

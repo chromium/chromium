@@ -777,7 +777,7 @@ TEST_F(InlineCursorTest, NextInlineLeafOnLineFromLayoutInline) {
 }
 
 TEST_F(InlineCursorTest, NextInlineLeafOnLineFromNestedLayoutInline) {
-  // Never return a descendant for AXLayoutObject::NextOnLine().
+  // Never return a descendant for AXNodeObject::NextOnLine().
   // Instead, if NextOnLine() is called on a container, return the first
   // content from a sibling subtree.
   InlineCursor cursor = SetupCursor(
@@ -1251,7 +1251,7 @@ TEST_F(InlineCursorTest, PreviousInlineLeafOnLineFromLayoutInline) {
 }
 
 TEST_F(InlineCursorTest, PreviousInlineLeafOnLineFromNestedLayoutInline) {
-  // Never return a descendant for AXLayoutObject::PreviousOnLine().
+  // Never return a descendant for AXNodeObject::PreviousOnLine().
   // Instead, if PreviousOnLine() is called on a container, return a previpus
   // item from the previous siblings subtree.
   InlineCursor cursor = SetupCursor(

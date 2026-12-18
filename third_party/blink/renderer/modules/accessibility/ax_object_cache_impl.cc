@@ -1721,8 +1721,8 @@ AXObject* AXObjectCacheImpl::CreateAndInit(Node* node,
   // Create the new AXObject.
   AXObject* new_obj = nullptr;
   if (ax_type == kCreateFromLayout) {
-    // Prefer to create from renderer if there is a layout object because
-    // AXLayoutObjects can provide information about bounding boxes.
+    // Prefer to create from a layout object when available, so the AXObject
+    // can provide information about bounding boxes.
     if (!node) {
       DCHECK(!layout_object_mapping_.Contains(layout_object))
           << "Already have an AXObject for " << layout_object;
@@ -3211,8 +3211,8 @@ void AXObjectCacheImpl::NodeIsAttached(Node* node) {
   if (node->GetLayoutObject()) {
     // Handle subtree that was previously display:none gaining layout.
     if (AXObject* obj = Get(node); obj && !obj->GetLayoutObject()) {
-      // Had a previous AXObject, but wasn't an AXLayoutObject, even though
-      // there is a layout object available.
+      // The existing AXObject has no layout object, even though its node now
+      // does.
       RemoveSubtree(node);
       return;
     }

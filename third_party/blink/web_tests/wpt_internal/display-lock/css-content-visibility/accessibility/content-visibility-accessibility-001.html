@@ -43,9 +43,8 @@ async_test((t) => {
   t.step(() => { assert_false(axTarget.isIgnored); });
 
   // Expect 9 children: 5 text nodes ("target" text and whitespace between the divs) and 4 div children.
-  // This is because #target is locked, and thus is saved as an AXNodeObject instead of an AXLayoutObject,
-  // so we have the separate <newline> text children because AXNodeObject does not do whitespace
-  // collapsing (though this might change in the future).
+  // While #target is locked, whitespace-only text nodes are included in the
+  // accessibility tree.
   // TODO(rakina): Make display:none, visiblity:hidden be ignored/not included in tree even when
   // display target, and make sure whitespace collapsing happen.
   t.step(() => { assert_equals(axTarget.childrenCount, 9, "Children count when locked"); });

@@ -33,10 +33,9 @@ function axElementById(id) {
 async_test((t) => {
   let axHidden = axElementById("hidden");
   t.step(() => {
-    // #hidden is locked, and thus is saved as an AXNodeObject instead of an AXLayoutObject,
-    // and has 3 child nodes: "foo" text, "<newline>" text, and #child node.
-    // Note that we have the separate <newline> text because it's an AXNodeObject and does
-    // not do whitespace collapsing (though this might change in the future)..
+    // While #hidden is locked, whitespace-only text nodes are included in the
+    // accessibility tree. Expect 3 children: "foo" text, "<newline>" text, and
+    // #child.
     assert_equals(axHidden.childrenCount, 3, "Child count when hidden" );
     // Referring to the name should have no effect on the number of children.
     axHidden.childAtIndex(1).name;

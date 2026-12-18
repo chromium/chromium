@@ -24,10 +24,8 @@ function axElementById(id) {
   return accessibilityController.accessibleElementById(id);
 }
 
-// #hidden is locked, and thus is saved as an AXNodeObject instead of an AXLayoutObject,
-// and has 3 child nodes: "foo" text, "<newline>" text, and #child node.
-// Note that we have the separate <newline> text because it's an AXNodeObject and does
-// not do whitespace collapsing (though this might change in the future).
+// While #hidden is locked, whitespace-only text nodes are included in the
+// accessibility tree. Expect 3 children: "foo" text, "<newline>" text, and #child.
 async_test((t) => {
   let axHidden = axElementById("hidden");
   t.step(() => { assert_equals(axHidden.childrenCount, 3, "Children count when locked"); });
@@ -35,9 +33,8 @@ async_test((t) => {
   // Press on the #child. This will cause the element to be brought into the view,
   // since it is interactable even though it is locked by content-visibility (see
   // https://github.com/WICG/display-locking for details). When that is done,
-  // the element will become unlocked and AXNodeObjects will be replaced with
-  // AXLayoutObjects. Still, the <newline> that already existed will be around, but
-  // marked as ignored.
+  // the element will become unlocked and whitespace-only text nodes will no
+  // longer be included in the exposed accessibility tree.
   axElementById("child").press();
   // Wait for the next frame for the ax object to be recreated.
   requestAnimationFrame(() => {

@@ -410,7 +410,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
-    "accessibility/ax_layout_object_test.cc",
+    "accessibility/ax_node_object_layout_test.cc",
     "accessibility/ax_node_object_test.cc",
     "accessibility/ax_object_cache_test.cc",
     "accessibility/ax_object_test.cc",

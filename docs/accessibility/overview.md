@@ -461,14 +461,14 @@ Blink constructs an accessibility tree (a hierarchy of [WebAXObject]s) from the
 page it is rendering. WebAXObject is the public API wrapper around [AXObject],
 which is the core class of Blink's accessibility tree. AXObject is an abstract
 class; the most commonly used concrete subclass of it is [AXNodeObject], which
-wraps a [Node]. In turn, most AXNodeObjects are actually [AXLayoutObject]s,
-which wrap both a [Node] and a [LayoutObject]. Access to the LayoutObject is
+wraps a [Node], a [LayoutObject], or both. Access to the LayoutObject is
 important because some elements are only in the AXObject tree depending on their
 visibility, geometry, linewrapping, and so on. There are some subclasses of
-AXLayoutObject that implement special-case logic for specific types of Node.
-There are also other subclasses of AXObject, which are mostly used for testing.
+AXNodeObject that implement special-case logic for specific types of Node.
+There are also other subclasses of AXObject, such as [AXInlineTextBox], which
+represents an inline text box fragment.
 
-Note that not all AXLayoutObjects correspond to actual Nodes; some are synthetic
+Note that not all AXNodeObjects correspond to actual Nodes; some wrap anonymous
 layout objects which group related inline elements or similar.
 
 The central class responsible for dealing with accessibility events in Blink is
@@ -547,7 +547,7 @@ For more detail on Chrome OS accessibility, read [How Chrome OS Accessibility Wo
 [ax.mojom.RenderAccessibilityHost::HandleAXEvents()]: https://source.chromium.org/chromium/chromium/src/+/main:content/common/render_accessibility.mojom;l=47
 [ax.mojom.RenderAccessibility.PerformAction()]: https://source.chromium.org/chromium/chromium/src/+/main:content/common/render_accessibility.mojom;l=86
 [AutomationInternalCustomBindings]: https://cs.chromium.org/chromium/src/extensions/renderer/api/automation/automation_internal_custom_bindings.h
-[AXLayoutObject]: https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/accessibility/ax_layout_object.h
+[AXInlineTextBox]: https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/accessibility/ax_inline_text_box.h
 [AXNodeObject]: https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/accessibility/ax_node_object.h
 [AXObject]: https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/accessibility/ax_object.h
 [AXObjectImpl]: https://cs.chromium.org/chromium/src/third_party/blink/renderer/modules/accessibility/ax_object_impl.h
