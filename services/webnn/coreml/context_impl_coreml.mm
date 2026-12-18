@@ -6,6 +6,7 @@
 
 #import <CoreML/CoreML.h>
 
+#include "base/check_op.h"
 #include "base/logging.h"
 #include "base/sequence_checker.h"
 #include "base/task/bind_post_task.h"
@@ -82,6 +83,7 @@ ContextImplCoreml::ContextImplCoreml(
                        std::move(owning_task_runner),
                        shared_image_manager,
                        std::move(main_task_runner)) {
+  CHECK_NE(this->options().device, mojom::Device::kCpu);
   if (model_loader_receiver.is_valid()) {
     model_loader_receiver_.Bind(std::move(model_loader_receiver));
   }
@@ -113,8 +115,7 @@ void ContextImplCoreml::CreateGraphImpl(
 
   GraphImplCoreml::CreateAndBuild(
       *this, std::move(graph_info), std::move(compute_resource_info),
-      std::move(constant_operands), options().Clone(), properties(),
-      std::move(callback));
+      std::move(constant_operands), properties(), std::move(callback));
 }
 
 base::expected<scoped_refptr<WebNNTensorImpl>, mojom::ErrorPtr>

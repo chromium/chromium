@@ -7,6 +7,7 @@
 #import <CoreML/CoreML.h>
 
 #include "base/apple/foundation_util.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
@@ -45,6 +46,7 @@ CompilerContextImplCoreml::CompilerContextImplCoreml(
       properties_(std::move(properties)),
       options_(std::move(options)),
       model_loader_(std::move(model_loader)) {
+  CHECK_NE(options_->device, mojom::Device::kCpu);
   model_loader_.set_disconnect_handler(
       base::BindOnce(&CompilerContextImplCoreml::OnModelLoaderDisconnected,
                      base::Unretained(this)));
@@ -94,7 +96,7 @@ void CompilerContextImplCoreml::BuildGraph(
       {base::TaskPriority::USER_BLOCKING,
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN, base::MayBlock()},
       base::BindOnce(&CompilerContextImplCoreml::CompileOnBackgroundThread,
-                     std::move(graph_info), properties_, options_->device,
+                     std::move(graph_info), properties_,
                      std::move(constant_operands),
                      std::move(did_compile_callback)));
 }
@@ -113,7 +115,6 @@ CompilerContextImplCoreml::CompilationResult::~CompilationResult() = default;
 void CompilerContextImplCoreml::CompileOnBackgroundThread(
     mojom::GraphInfoPtr graph_info,
     ContextProperties context_properties,
-    mojom::Device device,
     base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>
         constant_operands,
     CompileCallback callback) {
@@ -148,7 +149,7 @@ void CompilerContextImplCoreml::CompileOnBackgroundThread(
   base::ElapsedTimer ml_model_write_timer;
   // Translate graph to .mlpackage
   auto build_graph_result = GraphBuilderCoreml::CreateAndBuild(
-      *graph_info.get(), std::move(context_properties), device,
+      *graph_info.get(), std::move(context_properties),
       std::move(constant_operands), model_file_dir.GetPath());
 
   if (!build_graph_result.has_value()) {

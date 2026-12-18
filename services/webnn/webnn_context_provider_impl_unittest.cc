@@ -136,24 +136,58 @@ class WebNNContextProviderImplMacTest : public testing::Test {
     webnn_test_environment_->TearDown();
   }
 
+  test::WebNNTestEnvironment& test_environment() {
+    return *webnn_test_environment_;
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   std::optional<test::WebNNTestEnvironment> webnn_test_environment_;
 };
 
-TEST_F(WebNNContextProviderImplMacTest, CoreMLUsedByDefault) {
+TEST_F(WebNNContextProviderImplMacTest, CoreMLUsedByDefaultForGpuAndNpu) {
   CreateContextAndExpectGpuProcessBackends(
       /*is_incognito=*/false, /*are_third_party_cookies_blocked=*/false,
       mojom::Device::kGpu, {"CoreML"});
-  CreateContextAndExpectGpuProcessBackends(
-      /*is_incognito=*/false, /*are_third_party_cookies_blocked=*/false,
-      mojom::Device::kCpu, {"CoreML"});
   CreateContextAndExpectGpuProcessBackends(
       /*is_incognito=*/false, /*are_third_party_cookies_blocked=*/false,
       mojom::Device::kNpu, {"CoreML"});
 }
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
+TEST_F(WebNNContextProviderImplMacTest, CpuFallsBackToInProcessLiteRt) {
+  // Verify the GPU-process provider explicitly returns `kFallbackToInProcess`
+  // for `kCpu` so CPU inference runs in the sandboxed renderer via LiteRT
+  // instead of Core ML.
+  {
+    mojo::Remote<mojom::WebNNContextProvider> gpu_provider_remote;
+    test_environment().BindGpuProcessWebNNContextProvider(
+        gpu_provider_remote.BindNewPipeAndPassReceiver(),
+        /*is_incognito=*/false, /*are_third_party_cookies_blocked=*/false);
+
+    base::test::TestFuture<mojom::CreateContextResultPtr> future;
+    gpu_provider_remote->CreateWebNNContext(
+        mojom::CreateContextOptions::New(
+            mojom::Device::kCpu,
+            mojom::CreateContextOptions::PowerPreference::kDefault),
+        future.GetCallback());
+    mojom::CreateContextResultPtr result = future.Take();
+    ASSERT_TRUE(result->is_error());
+    EXPECT_EQ(result->get_error()->code,
+              mojom::Error::Code::kFallbackToInProcess);
+    EXPECT_TRUE(test_environment().GetContextBackendNames().empty());
+
+    gpu_provider_remote.reset();
+    test_environment().TearDown();
+  }
+
+  // Verify the full fallback path succeeds in-renderer without creating any
+  // GPU-process Core ML context.
+  CreateContextAndExpectGpuProcessBackends(
+      /*is_incognito=*/false, /*are_third_party_cookies_blocked=*/false,
+      mojom::Device::kCpu, /*expected_gpu_process_backends=*/{});
+}
+
 TEST_F(WebNNContextProviderImplMacTest,
        FallsBackToLiteRtWhenThirdPartyCookiesBlocked) {
   // With `kWebNNLiteRTGpuInRenderer` enabled by default, skipping Core ML

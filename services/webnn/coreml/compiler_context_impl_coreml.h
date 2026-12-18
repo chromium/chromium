@@ -86,7 +86,6 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) API_AVAILABLE(macos(14.4))
   static void CompileOnBackgroundThread(
       mojom::GraphInfoPtr graph_info,
       ContextProperties context_properties,
-      mojom::Device device,
       base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>
           constant_operands,
       CompileCallback callback);

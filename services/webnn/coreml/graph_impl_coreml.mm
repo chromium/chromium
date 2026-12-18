@@ -249,7 +249,6 @@ void GraphImplCoreml::CreateAndBuild(
     ComputeResourceInfo compute_resource_info,
     base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>
         constant_operands,
-    mojom::CreateContextOptionsPtr context_options,
     ContextProperties context_properties,
     WebNNContextImpl::CreateGraphImplCallback callback) {
   auto wrapped_callback = base::BindPostTaskToCurrentDefault(
@@ -262,7 +261,7 @@ void GraphImplCoreml::CreateAndBuild(
        base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN, base::MayBlock()},
       base::BindOnce(&GraphImplCoreml::CreateAndBuildOnBackgroundThread,
                      std::move(graph_info), std::move(compute_resource_info),
-                     std::move(constant_operands), std::move(context_options),
+                     std::move(constant_operands),
                      std::move(context_properties),
                      std::move(wrapped_callback)));
 }
@@ -311,7 +310,6 @@ void GraphImplCoreml::CreateAndBuildOnBackgroundThread(
     ComputeResourceInfo compute_resource_info,
     base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>
         constant_operands,
-    mojom::CreateContextOptionsPtr context_options,
     ContextProperties context_properties,
     base::OnceCallback<void(
         base::expected<std::unique_ptr<Params>, mojom::ErrorPtr>)> callback) {
@@ -328,8 +326,7 @@ void GraphImplCoreml::CreateAndBuildOnBackgroundThread(
       std::unique_ptr<GraphBuilderCoreml::Result> build_graph_result,
       GraphBuilderCoreml::CreateAndBuild(
           *graph_info.get(), std::move(context_properties),
-          context_options->device, std::move(constant_operands),
-          model_file_dir.GetPath()),
+          std::move(constant_operands), model_file_dir.GetPath()),
       [&](mojom::ErrorPtr error) {
         std::move(callback).Run(base::unexpected(std::move(error)));
         return;
@@ -423,8 +420,8 @@ void GraphImplCoreml::DidCreateAndBuild(
   MLModelConfiguration* configuration = [[MLModelConfiguration alloc] init];
   switch (context->options().device) {
     case mojom::Device::kCpu:
-      configuration.computeUnits = MLComputeUnitsCPUOnly;
-      break;
+      // CPU contexts are routed to in-renderer LiteRT rather than Core ML.
+      NOTREACHED();
     case mojom::Device::kGpu:
       configuration.computeUnits =
           base::FeatureList::IsEnabled(

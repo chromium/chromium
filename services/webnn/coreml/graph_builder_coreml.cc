@@ -1147,7 +1147,6 @@ base::expected<std::unique_ptr<GraphBuilderCoreml::Result>, mojom::ErrorPtr>
 GraphBuilderCoreml::CreateAndBuild(
     const mojom::GraphInfo& graph_info,
     ContextProperties context_properties,
-    mojom::Device device,
     const base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>&
         constant_operands,
     const base::FilePath& working_directory) {
@@ -1170,7 +1169,7 @@ GraphBuilderCoreml::CreateAndBuild(
   }
 
   GraphBuilderCoreml graph_builder(
-      graph_info, std::move(context_properties), device, constant_operands,
+      graph_info, std::move(context_properties), constant_operands,
       std::move(ml_package_dir), std::move(*weights_handle));
 
   RETURN_IF_ERROR(graph_builder.BuildCoreMLModel());
@@ -1464,7 +1463,6 @@ ContextProperties GraphBuilderCoreml::GetContextProperties() {
 GraphBuilderCoreml::GraphBuilderCoreml(
     const mojom::GraphInfo& graph_info,
     ContextProperties context_properties,
-    mojom::Device device,
     const base::flat_map<OperandId, std::unique_ptr<WebNNConstantOperand>>&
         constant_operands,
     base::FilePath ml_package_dir,
@@ -1472,7 +1470,6 @@ GraphBuilderCoreml::GraphBuilderCoreml(
     : graph_info_(graph_info),
       constant_operands_(constant_operands),
       context_properties_(std::move(context_properties)),
-      device_(device),
       internal_operand_id_(graph_info.operands.size() - 1),
       weights_file_handle_(std::move(weights_file_handle)),
       result_(std::make_unique<Result>(std::move(ml_package_dir))) {}
@@ -2107,11 +2104,9 @@ GraphBuilderCoreml::AddOperationForBatchNormalization(
 
   OperandId input_operand_id = operation.input_operand_id;
   const OperandInfo& input_operand_info = GetOperandInfo(input_operand_id);
-  // Rank of 5 causes crashes when not targeting `MLComputeUnitsCPUOnly`, see
-  // crbug.com/391566721, so reshape to 4 to perform batch norm, then reshape
-  // back.
-  if (device_ != mojom::Device::kCpu &&
-      input_operand_info.dimensions.size() == 5) {
+  // Rank of 5 causes crashes on Core ML GPU/NPU, see crbug.com/391566721, so
+  // reshape to 4 to perform batch norm, then reshape back.
+  if (input_operand_info.dimensions.size() == 5) {
     std::array<uint32_t, 4> flattened_dims{
         input_operand_info.dimensions[0], input_operand_info.dimensions[1],
         input_operand_info.dimensions[2],
@@ -4340,20 +4335,6 @@ GraphBuilderCoreml::AddOperationForLayerNormalization(
   // TODO: crbug.com/356905058: Figure out if unordered axes should be allowed.
   if (!std::ranges::is_sorted(operation.axes)) {
     return NewNotSupportedError("Axes must be ordered for layerNormalization.");
-  }
-
-  // TODO: crbug.com/391423301: When axes are not consecutive, CoreML crashes
-  // for all device targets with macOS 15 on Intel devices and kCpu for other
-  // macOS versions, needs emulation.
-  bool is_consecutive =
-      std::ranges::adjacent_find(operation.axes, [](auto a, auto b) {
-        return (a + 1) != b;
-      }) == operation.axes.end();
-  if (!is_consecutive) {
-    if (device_ == mojom::Device::kCpu) {
-      return NewNotSupportedError(
-          "Axes must be consecutive for layerNormalization on cpu.");
-    }
   }
 
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();

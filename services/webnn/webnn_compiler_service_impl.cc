@@ -53,6 +53,10 @@ void WebNNCompilerServiceImpl::CreateCompilerContext(
                               base::PassKey<WebNNCompilerServiceImpl>());
   std::move(callback).Run(true);
 #elif BUILDFLAG(IS_APPLE)
+  if (context_options->device == mojom::Device::kCpu) {
+    std::move(callback).Run(false);
+    return;
+  }
   if (__builtin_available(macOS 14.4, *)) {
     auto compiler_context = std::make_unique<coreml::CompilerContextImplCoreml>(
         *this, std::move(context_options), context_properties,

@@ -417,13 +417,14 @@ void WebNNBrowserHostImpl::RequestCompilerContext(
       std::move(model_loader_remote), std::move(compiler_host_receiver),
       std::move(wrapped_callback)));
 #elif BUILDFLAG(IS_APPLE)
-  if (g_webnn_compiler_crash_count >= kMaxCompilerCrashCount ||
+  if (context_options->device == webnn::mojom::Device::kCpu ||
+      g_webnn_compiler_crash_count >= kMaxCompilerCrashCount ||
       !base::FeatureList::IsEnabled(
           webnn::mojom::features::kWebNNCompilerProcess) ||
       !base::FeatureList::IsEnabled(webnn::mojom::features::kWebNNCoreML)) {
     LOG(ERROR) << "[WebNN] RequestCompilerContext() failed: "
-                  "WebNN Compiler process is disabled or has crashed too many "
-                  "times.";
+                  "WebNN Compiler process is unsupported for this device, "
+                  "disabled, or has crashed too many times.";
     return;
   }
 

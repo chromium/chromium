@@ -121,6 +121,14 @@ class WebNNTestEnvironment {
       bool is_incognito = false,
       bool are_third_party_cookies_blocked = false);
 
+  // Binds directly to the GPU-process `WebNNContextProviderImpl` without the
+  // in-renderer fallback wrapper so tests can observe `kFallbackToInProcess`
+  // directly.
+  void BindGpuProcessWebNNContextProvider(
+      mojo::PendingReceiver<mojom::WebNNContextProvider> pending_receiver,
+      bool is_incognito = false,
+      bool are_third_party_cookies_blocked = false);
+
   // Flushes thread pool tasks and waits for all receivers bound via
   // BindWebNNContextProvider to disconnect. Call in test TearDown after
   // resetting remotes to ensure deterministic cleanup.
