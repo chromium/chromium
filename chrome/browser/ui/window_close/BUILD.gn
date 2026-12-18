@@ -51,17 +51,34 @@ source_set("tab_close_policy") {
   }
 }
 
+source_set("unload_dispatcher") {
+  public = [ "unload_dispatcher.h" ]
+  sources = [ "unload_dispatcher.cc" ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    "//chrome/browser/ui:ui_features",
+    "//content/public/browser",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
-  sources = [ "tab_close_policy_unittest.cc" ]
+  sources = [
+    "tab_close_policy_unittest.cc",
+    "unload_dispatcher_unittest.cc",
+  ]
 
   deps = [
     ":tab_close_policy",
+    ":unload_dispatcher",
     "//base",
     "//base/test:test_support",
     "//build:buildflag_header_h",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui:test_support",
+    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_model",
     "//chrome/browser/ui/tabs:tab_strip",

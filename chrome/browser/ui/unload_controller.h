@@ -5,23 +5,21 @@
 #ifndef CHROME_BROWSER_UI_UNLOAD_CONTROLLER_H_
 #define CHROME_BROWSER_UI_UNLOAD_CONTROLLER_H_
 
-#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
-#include <set>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
 #include "chrome/browser/tab_contents/web_contents_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/download_close_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/window_close/download_close_helper.h"
+#include "chrome/browser/ui/window_close/unload_dispatcher.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class TabStripModel;
@@ -233,7 +231,7 @@ class UnloadController : public WebContentsCollection::Observer,
   // Invoked after each parallel dispatch batch with the number of tabs
   // ClosePage() was dispatched to and the number still in flight afterwards.
   using UnloadBatchCallbackForTesting =
-      base::RepeatingCallback<void(size_t dispatched, size_t in_flight)>;
+      UnloadDispatcher::UnloadBatchCallbackForTesting;
   void SetUnloadBatchCallbackForTesting(UnloadBatchCallbackForTesting callback);
 
   bool CanCloseContentsForTesting(content::WebContents* contents) const {
@@ -259,7 +257,22 @@ class UnloadController : public WebContentsCollection::Observer,
   void CancelWindowCloseForTesting() { CancelWindowClose(); }
 
  private:
-  using UnloadListenerSet = std::set<raw_ptr<content::WebContents>>;
+  using UnloadListenerSet = UnloadDispatcher::TabSet;
+
+  // Bridges `UnloadDispatcher` callbacks back into `UnloadController`'s state
+  // machine (`ClearUnloadState` / `ProcessPendingTabs`).
+  class DispatcherDelegate final : public UnloadDispatcher::Delegate {
+   public:
+    explicit DispatcherDelegate(UnloadController* controller);
+    ~DispatcherDelegate() override;
+
+    void OnMissingRenderViewHost(UnloadDispatcher& dispatcher,
+                                 content::WebContents* web_contents) override;
+    void OnReentrantDispatch(UnloadDispatcher& dispatcher) override;
+
+   private:
+    const raw_ptr<UnloadController> controller_;
+  };
 
   // Returns true if |contents| can be cleanly closed. When |browser_| is being
   // closed, this function will return false to indicate |contents| should not
@@ -339,10 +352,6 @@ class UnloadController : public WebContentsCollection::Observer,
       base::WeakPtr<content::WebContents> web_contents,
       uint64_t generation);
 
-  // Fires the unload handlers of `web_contents`, or clears its unload state
-  // if it has no RenderViewHost.
-  void DispatchUnload(content::WebContents* web_contents);
-
   // Whether we've completed firing all the tabs' beforeunload/unload events.
   bool HasCompletedUnloadProcessing() const;
 
@@ -374,7 +383,7 @@ class UnloadController : public WebContentsCollection::Observer,
   // and BeforeUnloadFired() returns proceed = true so WebContents runs its own
   // unload handler (ClosePage) and closes itself via CloseContents().
   // UnloadController does not queue single-tab closes in
-  // tabs_needing_before_unload_fired_ or tabs_needing_unload_fired_, and state_
+  // tabs_needing_before_unload_fired_ or unload_dispatcher_, and state_
   // remains kIdle.
   //
   // When closing an entire browser window, state_ advances through one of two
@@ -449,23 +458,10 @@ class UnloadController : public WebContentsCollection::Observer,
   // close the browser. Only gets populated when we try to close the browser.
   UnloadListenerSet tabs_needing_before_unload_fired_;
 
-  // Tracks tabs that need their unload event fired before we can
-  // close the browser. Only gets populated when we try to close the browser.
-  UnloadListenerSet tabs_needing_unload_fired_;
-
-  // Tracks tabs whose ClosePage() IPC has already been dispatched during
-  // parallel unload processing, preventing redundant re-dispatch when
-  // ProcessPendingTabs() re-enters as individual tabs complete.
-  UnloadListenerSet tabs_unload_in_flight_;
-
-  // True while ProcessPendingTabs() is iterating over tabs to dispatch
-  // ClosePage() in parallel, suppressing synchronous re-entrant
-  // ProcessPendingTabs() calls until the batch loop finishes.
-  bool is_dispatching_unload_ = false;
-
-  // Latches whether a synchronous re-entrant ProcessPendingTabs() call was
-  // suppressed while `is_dispatching_unload_` was true.
-  bool pending_reentrant_process_tabs_ = false;
+  // Dispatches post-commit `ClosePage()` unload handlers and tracks unload
+  // phase duration UMA.
+  DispatcherDelegate unload_dispatcher_delegate_{this};
+  UnloadDispatcher unload_dispatcher_{unload_dispatcher_delegate_};
 
   // True when an asynchronous ProcessPendingTabsFromTask() task has been
   // posted via ClearUnloadState(..., /*process_now=*/false) and not yet
@@ -478,12 +474,6 @@ class UnloadController : public WebContentsCollection::Observer,
   uint64_t synthetic_beforeunload_generation_ = 0;
 
   State state_ = State::kIdle;
-
-  // Timestamp when `state_` entered the current `State::kRunningUnload` phase;
-  // reset when unload completes, is canceled, or returns to beforeunload.
-  base::TimeTicks unload_phase_start_time_;
-
-  UnloadBatchCallbackForTesting unload_batch_callback_for_testing_;
 
   // A callback to call to report whether the user chose to close all tabs of
   // |browser_| that have beforeunload event handlers. This is set only if we
