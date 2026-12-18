@@ -509,7 +509,6 @@ TEST_P(BoxPaintInvalidatorTest, GapDecorationMulticolColumnRuleInvalidation) {
 
 TEST_P(BoxPaintInvalidatorTest, BorderShapeBoxShadowChange) {
   ScopedPaintUnderInvalidationCheckingForTest under_invalidation_checking(true);
-  ScopedCSSBorderShapeForTest scoped_border_shape(true);
   // Test that changing box-shadow on an element with border-shape does not
   // cause under-invalidation (crbug.com/483350719).
   // For border-shape, the shadow is painted via OuterPathWithOffset(style,

@@ -1864,12 +1864,6 @@
       name: "CSSBorderRadiusSideShorthands",
       status: "experimental",
     },
-    // https://chromestatus.com/feature/5459864205393920
-    {
-      // https://chromestatus.com/feature/5125388091260928
-      name: "CSSBorderShape",
-      status: "stable",
-    },
     {
       // Support CSS Values Level 4 calc simplification and serialization
       // as specified in the specs below.

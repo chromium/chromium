@@ -2948,7 +2948,6 @@
     {
       name: "border-shape",
       property_methods: ["ParseSingleValue", "CSSValueFromComputedStyleInternal"],
-      runtime_flag: "CSSBorderShape",
       interpolable: true,
       compositable: false,
       field_group: "*",

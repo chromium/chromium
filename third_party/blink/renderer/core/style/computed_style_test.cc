@@ -2978,7 +2978,6 @@ TEST_F(ComputedStyleTest, BorderVisuallyEqualIndependentOfVisitedState) {
 }
 
 TEST_F(ComputedStyleTest, BorderShapeRelevantSideFailoverRecomputesVisualOverflow) {
-  ScopedCSSBorderShapeForTest scoped_border_shape(true);
   Document& document = GetDocument();
   document.body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
     <div id="occluder" style="
