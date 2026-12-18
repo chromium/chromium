@@ -1781,7 +1781,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/enterprise_companion/chromium_win_x86_64',
-          'version': '-Bi-C2JvoFrDxDcpdxfk6vaBoL8VOWz7DmTRSrWRFJMC',
+          'version': 'WQKHwjCDoUB0GUJuVFq_Leh7ELEmW71osOyksV_NApwC',
         },
       ],
   },
