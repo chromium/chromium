@@ -1382,10 +1382,4 @@ ManifestAssetManager::GetCapabilities() const {
   return result;
 }
 
-OnDeviceModelControl::ModelInstallState
-ManifestAssetManager::GetModelInstallState(const PrefService& local_state,
-                                           OnDeviceBaseModel base_model) {
-  return AssetLedger::GetModelInstallState(local_state, base_model);
-}
-
 }  // namespace optimization_guide

@@ -185,11 +185,6 @@ class ManifestAssetManager : public UsageTracker::Observer,
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
   GetCapabilities() const;
 
-  // Returns the ledger-tracked installation status for `base_model`.
-  static OnDeviceModelControl::ModelInstallState GetModelInstallState(
-      const PrefService& local_state,
-      OnDeviceBaseModel base_model);
-
   // ManifestAssetManagerDelegate::AssetManager:
   void OnAssetReady(const std::string& public_key,
                     const base::Version& version,

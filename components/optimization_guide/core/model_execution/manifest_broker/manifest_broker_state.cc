@@ -534,7 +534,7 @@ ManifestBrokerState::GetModelStatus(OnDeviceBaseModel base_model) const {
 
 OnDeviceModelControl::ModelInstallState
 ManifestBrokerState::GetModelInstallState(OnDeviceBaseModel base_model) const {
-  return ManifestAssetManager::GetModelInstallState(*local_state_, base_model);
+  return AssetLedger::GetModelInstallState(*local_state_, base_model);
 }
 
 void ManifestBrokerState::AddObserver(

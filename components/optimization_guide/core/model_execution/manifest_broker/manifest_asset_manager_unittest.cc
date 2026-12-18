@@ -1276,8 +1276,8 @@ TEST_F(ManifestAssetManagerTest,
   MakeAssetsInstallable(DummyManifest().Add(asset_v1));
   Startup();
   EXPECT_TRUE(component_state_.WaitForRegistration(asset_v1.ToInstallTarget()));
-  EXPECT_EQ(ManifestAssetManager::GetModelInstallState(
-                local_state_.local_state(), OnDeviceBaseModel::kGemma4),
+  EXPECT_EQ(AssetLedger::GetModelInstallState(local_state_.local_state(),
+                                              OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelInstallState::kInstalled);
 
   // Start an upgrade to v2 while offline so it stalls in kOnDemandDownloading.
@@ -1293,8 +1293,8 @@ TEST_F(ManifestAssetManagerTest,
   task_environment_.FastForwardBy(base::Days(16));
   UpdateManifest(DummyManifest().Add(asset_v2));
   EXPECT_TRUE(component_state_.WaitForUninstall(asset_v2.public_key));
-  EXPECT_EQ(ManifestAssetManager::GetModelInstallState(
-                local_state_.local_state(), OnDeviceBaseModel::kGemma4),
+  EXPECT_EQ(AssetLedger::GetModelInstallState(local_state_.local_state(),
+                                              OnDeviceBaseModel::kGemma4),
             OnDeviceModelControl::ModelInstallState::kUninstalledObsolete);
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Gemma4",
@@ -2727,25 +2727,25 @@ TEST_F(ManifestAssetManagerTest, ModelInstallStateFromExistingPrefs) {
                                 .Set("asset_id", "compose_adaptation_component")
                                 .Set("requested_version", "1.0")));
 
-  EXPECT_EQ(ModelInstallState::kInstalled,
-            ManifestAssetManager::GetModelInstallState(
-                prefs, OnDeviceBaseModel::kV3NanoGpu));
-  EXPECT_EQ(ModelInstallState::kUninstalledObsolete,
-            ManifestAssetManager::GetModelInstallState(
-                prefs, OnDeviceBaseModel::kV3NanoCpu));
-  EXPECT_EQ(ModelInstallState::kUninstalled,
-            ManifestAssetManager::GetModelInstallState(
-                prefs, OnDeviceBaseModel::kClassifier));
-  EXPECT_EQ(ModelInstallState::kNeverInstalled,
-            ManifestAssetManager::GetModelInstallState(
-                prefs, OnDeviceBaseModel::kGemma4));
+  EXPECT_EQ(
+      ModelInstallState::kInstalled,
+      AssetLedger::GetModelInstallState(prefs, OnDeviceBaseModel::kV3NanoGpu));
+  EXPECT_EQ(
+      ModelInstallState::kUninstalledObsolete,
+      AssetLedger::GetModelInstallState(prefs, OnDeviceBaseModel::kV3NanoCpu));
+  EXPECT_EQ(
+      ModelInstallState::kUninstalled,
+      AssetLedger::GetModelInstallState(prefs, OnDeviceBaseModel::kClassifier));
+  EXPECT_EQ(
+      ModelInstallState::kNeverInstalled,
+      AssetLedger::GetModelInstallState(prefs, OnDeviceBaseModel::kGemma4));
   // Reserved proto enum values (1..4) are ignored and fall back to `asset_id`.
   EXPECT_EQ(ModelInstallState::kInstalled,
-            ManifestAssetManager::GetModelInstallState(
+            AssetLedger::GetModelInstallState(
                 prefs, OnDeviceBaseModel::kProofreaderSmallExpert));
-  EXPECT_EQ(ModelInstallState::kNeverInstalled,
-            ManifestAssetManager::GetModelInstallState(
-                prefs, OnDeviceBaseModel::kUnknown));
+  EXPECT_EQ(
+      ModelInstallState::kNeverInstalled,
+      AssetLedger::GetModelInstallState(prefs, OnDeviceBaseModel::kUnknown));
 }
 
 TEST_F(ManifestAssetManagerTest, UpdateAttemptOutcomeNonErrorStates) {
