@@ -273,6 +273,22 @@ void CheckParagraph(const ui::AXNode* node, std::string_view expected_text) {
             static_text->GetStringAttribute(ax::mojom::StringAttribute::kName));
 }
 
+void CheckImageParagraph(const ui::AXNode* node,
+                         std::string_view expected_name) {
+  ASSERT_NE(nullptr, node);
+  EXPECT_EQ(ax::mojom::Role::kParagraph, node->GetRole());
+  EXPECT_TRUE(
+      node->GetBoolAttribute(ax::mojom::BoolAttribute::kIsLineBreakingObject));
+  ASSERT_EQ(1u, node->GetChildCount());
+  const ui::AXNode* image = node->GetChildAtIndex(0u);
+  ASSERT_NE(nullptr, image);
+  EXPECT_EQ(ax::mojom::Role::kImage, image->GetRole());
+  EXPECT_EQ(expected_name,
+            image->GetStringAttribute(ax::mojom::StringAttribute::kName));
+  CompareRect(node->data().relative_bounds.bounds,
+              image->data().relative_bounds.bounds);
+}
+
 void CheckListMarker(const ui::AXNode* marker,
                      std::string_view expected_marker_name) {
   ASSERT_NE(nullptr, marker);
@@ -6159,6 +6175,7 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicFiltersSub5pxUnlabeledImages) {
   // Images anchored at text run 0: a 100x1 horizontal scanline slice and a
   // 1x100 vertical spacer should be filtered out, while a 5x5 unlabeled image
   // at the minimum dimension threshold should be kept.
+  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
   page_objects_.images.emplace_back(
       /*alt_text=*/"", /*text_run_index=*/0,
       gfx::RectF(10.0f, 10.0f, 100.0f, 1.0f), /*page_object_index=*/0);
@@ -6190,12 +6207,14 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicFiltersSub5pxUnlabeledImages) {
   ASSERT_GT(pdf_root->GetChildCount(), 1u);
   const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
   ASSERT_NE(nullptr, page);
-  ASSERT_EQ(1u, page->GetChildCount());
+  ASSERT_EQ(3u, page->GetChildCount());
 
+  // The pre-anchored 5x5 image stays in the text paragraph; the two kept
+  // unanchored images are placed in their own paragraphs below it.
   const ui::AXNode* para = page->GetChildAtIndex(0u);
   ASSERT_NE(nullptr, para);
   EXPECT_EQ(ax::mojom::Role::kParagraph, para->GetRole());
-  ASSERT_EQ(4u, para->GetChildCount());
+  ASSERT_EQ(2u, para->GetChildCount());
 
   const ui::AXNode* anchored_image = para->GetChildAtIndex(0u);
   ASSERT_NE(nullptr, anchored_image);
@@ -6209,19 +6228,14 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicFiltersSub5pxUnlabeledImages) {
   EXPECT_EQ("Body text",
             static_text->GetStringAttribute(ax::mojom::StringAttribute::kName));
 
-  const ui::AXNode* alt_text_image = para->GetChildAtIndex(2u);
-  ASSERT_NE(nullptr, alt_text_image);
-  EXPECT_EQ(ax::mojom::Role::kImage, alt_text_image->GetRole());
-  EXPECT_EQ("Tiny icon", alt_text_image->GetStringAttribute(
-                             ax::mojom::StringAttribute::kName));
+  CheckImageParagraph(page->GetChildAtIndex(1u), "Tiny icon");
   CompareRect(gfx::RectF(10.0f, 160.0f, 1.0f, 1.0f),
-              alt_text_image->data().relative_bounds.bounds);
-
-  const ui::AXNode* trailing_image = para->GetChildAtIndex(3u);
-  ASSERT_NE(nullptr, trailing_image);
-  EXPECT_EQ(ax::mojom::Role::kImage, trailing_image->GetRole());
+              page->GetChildAtIndex(1u)->data().relative_bounds.bounds);
+  CheckImageParagraph(
+      page->GetChildAtIndex(2u),
+      l10n_util::GetStringUTF8(IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION));
   CompareRect(gfx::RectF(10.0f, 170.0f, 50.0f, 50.0f),
-              trailing_image->data().relative_bounds.bounds);
+              page->GetChildAtIndex(2u)->data().relative_bounds.bounds);
 }
 
 TEST_F(PdfAccessibilityTreeTest,
@@ -6285,6 +6299,322 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicPageWithOnlySub5pxImages) {
   const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
   ASSERT_NE(nullptr, page);
   EXPECT_EQ(0u, page->GetChildCount());
+}
+
+class PdfAccessibilityTreeHeuristicImageOrderTest
+    : public PdfAccessibilityTreeTest {
+ protected:
+  void SetUp() override {
+    PdfAccessibilityTreeTest::SetUp();
+    feature_list_.InitWithFeatures(
+        {::features::kPdfAccessibilityHeuristicEnhancements},
+        {chrome_pdf::features::kPdfTags});
+    page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
+  }
+
+  const ui::AXNode* BuildPage(
+      const std::vector<std::string>& words,
+      const std::vector<gfx::RectF>& text_bounds,
+      const std::vector<std::pair<std::string_view, gfx::RectF>>& images) {
+    CHECK(page_objects_.images.empty());
+    for (size_t i = 0; i < images.size(); ++i) {
+      page_objects_.images.emplace_back(std::string(images[i].first),
+                                        words.size(), images[i].second, i);
+    }
+    return SetUpUniformHeuristicPage(words, text_bounds);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest, SortsImagesByYThenX) {
+  ASSERT_NE(nullptr, BuildPage({}, {},
+                               {{"Bottom", {10.0f, 200.0f, 50.0f, 50.0f}},
+                                {"TopRight", {100.0f, 50.0f, 50.0f, 50.0f}},
+                                {"TopLeft", {10.0f, 50.0f, 50.0f, 50.0f}}}));
+  const ui::AXNode* root = pdf_accessibility_tree_->GetRoot();
+  constexpr std::array<std::string_view, 3> kExpected = {"TopLeft", "TopRight",
+                                                         "Bottom"};
+  for (size_t i = 0; i < kExpected.size(); ++i) {
+    const ui::AXNode* image = GetImageNode(root, 0u, i);
+    ASSERT_NE(nullptr, image);
+    EXPECT_EQ(kExpected[i],
+              image->GetStringAttribute(ax::mojom::StringAttribute::kName));
+  }
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       PlacesImagesBeforeBetweenAndAfterText) {
+  const ui::AXNode* page = BuildPage(
+      {"First", "Second"},
+      {{50.0f, 200.0f, 100.0f, 12.0f}, {50.0f, 500.0f, 100.0f, 12.0f}},
+      {{"After", {50.0f, 600.0f, 50.0f, 40.0f}},
+       {"Mid2", {50.0f, 360.0f, 50.0f, 40.0f}},
+       {"Top", {50.0f, 100.0f, 50.0f, 40.0f}},
+       {"Mid1", {50.0f, 300.0f, 50.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(6u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "Top");
+  CheckParagraph(page->GetChildAtIndex(1u), "First");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "Mid1");
+  CheckImageParagraph(page->GetChildAtIndex(3u), "Mid2");
+  CheckParagraph(page->GetChildAtIndex(4u), "Second");
+  CheckImageParagraph(page->GetChildAtIndex(5u), "After");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       KeepsImageInMatchingColumn) {
+  // Place `Right1` above `Left` so they stay in separate blocks.
+  const ui::AXNode* page =
+      BuildPage({"Left", "Right1", "Right2"},
+                {{50.0f, 180.0f, 200.0f, 12.0f},
+                 {350.0f, 150.0f, 200.0f, 12.0f},
+                 {350.0f, 450.0f, 200.0f, 12.0f}},
+                {{"RightImg", {350.0f, 300.0f, 200.0f, 40.0f}},
+                 {"LeftImg", {50.0f, 300.0f, 200.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Left");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "LeftImg");
+  CheckParagraph(page->GetChildAtIndex(2u), "Right1");
+  CheckImageParagraph(page->GetChildAtIndex(3u), "RightImg");
+  CheckParagraph(page->GetChildAtIndex(4u), "Right2");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       SkipsFooterForBodyImageOnly) {
+  // Non-zero origin verifies margin detection uses page-relative coordinates.
+  // Place `Right` above `Left` so they stay in separate blocks.
+  page_info_.bounds = gfx::Rect(0, 1000, 800, 1000);
+  const ui::AXNode* page =
+      BuildPage({"Left", "Right", "Page 1"},
+                {{50.0f, 180.0f, 200.0f, 12.0f},
+                 {350.0f, 150.0f, 200.0f, 12.0f},
+                 {50.0f, 960.0f, 60.0f, 12.0f}},
+                {{"FooterLogo", {50.0f, 1980.0f, 60.0f, 15.0f}},
+                 {"LeftImg", {50.0f, 1300.0f, 200.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Left");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "LeftImg");
+  CheckParagraph(page->GetChildAtIndex(2u), "Right");
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(3u)->GetRole());
+  CheckImageParagraph(page->GetChildAtIndex(4u), "FooterLogo");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       FullWidthImageSplitsTwoColumnBand) {
+  const ui::AXNode* page =
+      BuildPage({"LeftTop", "LeftBottom", "RightTop", "RightBottom"},
+                {{50.0f, 150.0f, 200.0f, 12.0f},
+                 {50.0f, 450.0f, 200.0f, 12.0f},
+                 {350.0f, 150.0f, 200.0f, 12.0f},
+                 {350.0f, 450.0f, 200.0f, 12.0f}},
+                {{"Wide", {50.0f, 260.0f, 500.0f, 100.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "LeftTop");
+  CheckParagraph(page->GetChildAtIndex(1u), "RightTop");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "Wide");
+  CheckParagraph(page->GetChildAtIndex(3u), "LeftBottom");
+  CheckParagraph(page->GetChildAtIndex(4u), "RightBottom");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       PlacesWideImageBeforeOffsetColumns) {
+  const ui::AXNode* page =
+      BuildPage({"Left", "Right1", "Right2"},
+                {{50.0f, 450.0f, 200.0f, 12.0f},
+                 {350.0f, 300.0f, 200.0f, 12.0f},
+                 {350.0f, 400.0f, 200.0f, 100.0f}},
+                {{"Wide", {50.0f, 150.0f, 500.0f, 50.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "Wide");
+  CheckParagraph(page->GetChildAtIndex(1u), "Left");
+  CheckParagraph(page->GetChildAtIndex(2u), "Right1");
+  CheckParagraph(page->GetChildAtIndex(3u), "Right2");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       FallsBackWhenNoHorizontalOverlap) {
+  const ui::AXNode* page = BuildPage(
+      {"Top", "Bottom"},
+      {{50.0f, 150.0f, 200.0f, 12.0f}, {50.0f, 400.0f, 200.0f, 12.0f}},
+      {{"Side", {300.0f, 150.0f, 20.0f, 20.0f}},
+       {"LeftSide", {10.0f, 150.0f, 20.0f, 20.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "LeftSide");
+  CheckParagraph(page->GetChildAtIndex(1u), "Top");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "Side");
+  CheckParagraph(page->GetChildAtIndex(3u), "Bottom");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       FallsBackWhenOnlyOverlappingBlockIsEmpty) {
+  const ui::AXNode* page =
+      BuildPage({"Top", "Bottom", "Empty"},
+                {{50.0f, 150.0f, 200.0f, 12.0f},
+                 {50.0f, 400.0f, 200.0f, 12.0f},
+                 {300.0f, 550.0f, 20.0f, 0.0f}},
+                {{"Side", {300.0f, 150.0f, 20.0f, 20.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Top");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "Side");
+  CheckParagraph(page->GetChildAtIndex(2u), "Bottom");
+  CheckParagraph(page->GetChildAtIndex(3u), "Empty");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       PlacesImageAfterAboveWhenBelowPrecedesInStream) {
+  const ui::AXNode* page = BuildPage(
+      {"Footer", "Body"},
+      {{50.0f, 960.0f, 200.0f, 12.0f}, {50.0f, 150.0f, 200.0f, 12.0f}},
+      {{"Side", {300.0f, 150.0f, 20.0f, 20.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Body");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "Side");
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(2u)->GetRole());
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       IgnoresHigherBlockEmittedLaterInColumn) {
+  const ui::AXNode* page =
+      BuildPage({"Left1", "Left2", "Right", "Title"},
+                {{50.0f, 200.0f, 200.0f, 12.0f},
+                 {50.0f, 400.0f, 200.0f, 12.0f},
+                 {350.0f, 200.0f, 200.0f, 12.0f},
+                 {50.0f, 120.0f, 500.0f, 12.0f}},
+                {{"LeftImg", {50.0f, 300.0f, 200.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Title");
+  CheckParagraph(page->GetChildAtIndex(1u), "Left1");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "LeftImg");
+  CheckParagraph(page->GetChildAtIndex(3u), "Left2");
+  CheckParagraph(page->GetChildAtIndex(4u), "Right");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       UpdatesBelowToHigherBlockInSameColumn) {
+  const ui::AXNode* page = BuildPage({"LeftBottom", "Right", "LeftTop"},
+                                     {{50.0f, 600.0f, 200.0f, 12.0f},
+                                      {350.0f, 400.0f, 200.0f, 12.0f},
+                                      {50.0f, 400.0f, 200.0f, 12.0f}},
+                                     {{"Img", {50.0f, 200.0f, 200.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Right");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "Img");
+  CheckParagraph(page->GetChildAtIndex(2u), "LeftTop");
+  CheckParagraph(page->GetChildAtIndex(3u), "LeftBottom");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       KeepsOppositeSideMarginLogosOutOfColumns) {
+  // Place `Right` above `Left` so they stay in separate blocks.
+  const ui::AXNode* page =
+      BuildPage({"Left", "Right", "Page 1"},
+                {{50.0f, 180.0f, 200.0f, 12.0f},
+                 {350.0f, 150.0f, 200.0f, 12.0f},
+                 {490.0f, 960.0f, 60.0f, 12.0f}},
+                {{"FooterLogo", {50.0f, 960.0f, 60.0f, 15.0f}},
+                 {"HeaderLogo", {350.0f, 20.0f, 60.0f, 15.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "HeaderLogo");
+  CheckParagraph(page->GetChildAtIndex(1u), "Left");
+  CheckParagraph(page->GetChildAtIndex(2u), "Right");
+  CheckImageParagraph(page->GetChildAtIndex(3u), "FooterLogo");
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(4u)->GetRole());
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       FooterLogoIgnoresSideMarginFooter) {
+  // Keep `SideNote` inside the default left side margin (<= 8.5% of 800 = 68)
+  // so it is classified as `kSectionFooter` above the bottom margin.
+  const ui::AXNode* page =
+      BuildPage({"Left", "SideNote", "Right"},
+                {{100.0f, 180.0f, 200.0f, 12.0f},
+                 {10.0f, 300.0f, 40.0f, 12.0f},
+                 {350.0f, 150.0f, 200.0f, 12.0f}},
+                {{"FooterLogo", {10.0f, 960.0f, 40.0f, 15.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Left");
+  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
+            page->GetChildAtIndex(1u)->GetRole());
+  CheckParagraph(page->GetChildAtIndex(2u), "Right");
+  CheckImageParagraph(page->GetChildAtIndex(3u), "FooterLogo");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       DefersFullPageImageToPreserveBandSorting) {
+  const ui::AXNode* page = BuildPage(
+      {"Body", "Title"},
+      {{50.0f, 400.0f, 200.0f, 12.0f}, {50.0f, 150.0f, 200.0f, 12.0f}},
+      {{"Background", {0.0f, 0.0f, 800.0f, 1000.0f}},
+       {"Figure", {50.0f, 250.0f, 50.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(3u, page->GetChildCount());
+  CheckParagraph(page->GetChildAtIndex(0u), "Title");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "Figure");
+  const ui::AXNode* body = page->GetChildAtIndex(2u);
+  ASSERT_EQ(2u, body->GetChildCount());
+  EXPECT_EQ("Body", body->GetChildAtIndex(0u)->GetStringAttribute(
+                        ax::mojom::StringAttribute::kName));
+  EXPECT_EQ("Background", body->GetChildAtIndex(1u)->GetStringAttribute(
+                              ax::mojom::StringAttribute::kName));
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       PlacesImagesAroundListAndTable) {
+  constexpr std::array<float, 3> kTableRowBoundaries = {300.0f, 330.0f, 360.0f};
+  page_objects_.line_segments =
+      CreateGridLineSegments(kGridTableColumnBoundaries, kTableRowBoundaries);
+  const ui::AXNode* page =
+      BuildPage({"• ", "Item1", "• ", "Item2", "A1", "B1", "A2", "B2"},
+                {{50.0f, 150.0f, 8.0f, 12.0f},
+                 {65.0f, 150.0f, 80.0f, 12.0f},
+                 {50.0f, 170.0f, 8.0f, 12.0f},
+                 {65.0f, 170.0f, 80.0f, 12.0f},
+                 {55.0f, 305.0f, 40.0f, 12.0f},
+                 {105.0f, 305.0f, 40.0f, 12.0f},
+                 {55.0f, 335.0f, 40.0f, 12.0f},
+                 {105.0f, 335.0f, 40.0f, 12.0f}},
+                {{"AfterTable", {50.0f, 420.0f, 60.0f, 30.0f}},
+                 {"Between", {50.0f, 230.0f, 60.0f, 30.0f}},
+                 {"BeforeList", {50.0f, 110.0f, 60.0f, 30.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "BeforeList");
+  EXPECT_EQ(ax::mojom::Role::kList, page->GetChildAtIndex(1u)->GetRole());
+  CheckImageParagraph(page->GetChildAtIndex(2u), "Between");
+  EXPECT_EQ(ax::mojom::Role::kTable, page->GetChildAtIndex(3u)->GetRole());
+  CheckImageParagraph(page->GetChildAtIndex(4u), "AfterTable");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       DoesNotReorderWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      ::features::kPdfAccessibilityHeuristicEnhancements);
+  const ui::AXNode* page = BuildPage({"Body"}, {{50.0f, 200.0f, 100.0f, 12.0f}},
+                                     {{"Top", {50.0f, 50.0f, 50.0f, 40.0f}}});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+  ASSERT_EQ(2u, page->GetChildAtIndex(0u)->GetChildCount());
+  EXPECT_EQ(ax::mojom::Role::kStaticText,
+            page->GetChildAtIndex(0u)->GetChildAtIndex(0u)->GetRole());
+  EXPECT_EQ(ax::mojom::Role::kImage,
+            page->GetChildAtIndex(0u)->GetChildAtIndex(1u)->GetRole());
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicLineHelperRejectsBackwardXJump) {

@@ -2,9 +2,13 @@
 ++[landmark] name='Page 1'
 ++++[heading] name='Link Annotations - Page 1'
 ++++++[static] name='Link Annotations - Page 1 '
+++++[paragraph]
+++++++[image] name='Image 1'
 ++++[heading] name='Link with destination to second page'
 ++++++[link] name='Link with destination to second page '
 ++++++++[static] name='Link with destination to second page '
+++++[paragraph]
+++++++[image] name='Unlabeled image'
 ++++[paragraph]
 ++++++[link] name='PDF Reference, Version 1.7,'
 ++++++++[static] name='PDF Reference, Version 1.7,'
@@ -16,8 +20,6 @@
 ++++++++[static] name='WebLinks in PDFium'
 ++++++[static] name='.'
 ++++++[link]
-++++++[image] name='Image 1'
-++++++[image] name='Unlabeled image'
 ++[landmark] name='Page 2'
 ++++[paragraph]
 ++++++[static] name='Second Page'

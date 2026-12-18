@@ -392,6 +392,17 @@ class PdfAccessibilityTreeBuilderHeuristic {
       LineHelper* line_helper,
       size_t* text_run_index);
 
+  // Wraps remaining unanchored images in standalone paragraphs and inserts them
+  // into `block_nodes` and `page_node()->child_ids` in reading order before
+  // band sorting so wide images can split multi-column bands. Reorders `images`
+  // in place so full-page images come last, and advances `current_image_index_`
+  // past the inserted ones so `AddRemainingAnnotations()` handles the rest (as
+  // well as image-only pages).
+  void InsertUnanchoredImageParagraphs(
+      base::span<chrome_pdf::AccessibilityImageInfo> images,
+      const HeuristicPageProperties& page_properties,
+      std::vector<ui::AXNodeData*>& block_nodes);
+
   void AddRemainingAnnotations(
       base::span<const chrome_pdf::AccessibilityImageInfo> images,
       ui::AXNodeData* para_node

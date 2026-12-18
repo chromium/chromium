@@ -16,6 +16,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -936,6 +937,24 @@ void RecordHeadingMetrics(base::span<const HeadingMetricsData> headings) {
   }
 }
 
+// Returns whether `bounds` is fully inside the top or bottom margin of the
+// page. Like headers and footers, a page too short to have margins has none.
+bool IsInHeaderOrFooterMargin(const gfx::RectF& bounds,
+                              const HeuristicPageProperties& page_properties) {
+  return page_properties.page_height >= kMinHeaderFooterPageHeight &&
+         (bounds.bottom() <= page_properties.top_margin ||
+          bounds.y() >= page_properties.bottom_page_number_margin);
+}
+
+// Returns whether `block` is a side-margin footer sitting above the bottom
+// margin. `block` bounds are in document coordinates.
+bool IsSideMarginFooter(const ui::AXNodeData& block,
+                        const HeuristicPageProperties& page_properties) {
+  return block.role == ax::mojom::Role::kSectionFooter &&
+         block.relative_bounds.bounds.y() - page_properties.page_offset_y <
+             page_properties.bottom_page_number_margin;
+}
+
 // Records the body-facing edge of each header (bottom) and footer (top) block
 // as a percentage of the page height, matching the edges the margin checks
 // use. Called once block roles are final, since later runs can promote or
@@ -958,12 +977,10 @@ void RecordHeaderFooterLocationHistograms(
         edge_y = bounds.bottom();
         break;
       case ax::mojom::Role::kSectionFooter:
-        edge_y = bounds.y();
-        // Skip side-margin footers that sit above the bottom margin.
-        if (edge_y - page_properties.page_offset_y <
-            page_properties.bottom_page_number_margin) {
+        if (IsSideMarginFooter(*block_node, page_properties)) {
           continue;
         }
+        edge_y = bounds.y();
         histogram_name = "Accessibility.PdfHeuristics.FooterNormalizedLocation";
         break;
       default:
@@ -989,15 +1006,6 @@ bool ImageOverlapsText(
         return !run.bounds.IsEmpty() &&
                image_bounds.Contains(run.bounds.CenterPoint());
       });
-}
-
-// Returns whether `bounds` is fully inside the top or bottom margin of the
-// page. Like headers and footers, a page too short to have margins has none.
-bool IsInHeaderOrFooterMargin(const gfx::RectF& bounds,
-                              const HeuristicPageProperties& page_properties) {
-  return page_properties.page_height >= kMinHeaderFooterPageHeight &&
-         (bounds.bottom() <= page_properties.top_margin ||
-          bounds.y() >= page_properties.bottom_page_number_margin);
 }
 
 // Returns the first trait of `image` that suggests it's not a normal figure,
@@ -1035,6 +1043,123 @@ ImageClassification ClassifyImage(
   return ImageClassification::kNormalImage;
 }
 
+bool IsHeaderOrFooterRole(ax::mojom::Role role) {
+  return role == ax::mojom::Role::kSectionHeader ||
+         role == ax::mojom::Role::kSectionFooter;
+}
+
+bool IsHigherInSameColumn(const gfx::RectF& candidate,
+                          const gfx::RectF& current) {
+  return candidate.y() < current.y() &&
+         OverlapsHorizontally(candidate, current);
+}
+
+// Returns whether `block` is a non-empty non-header/footer block that overlaps
+// `image` horizontally. Checking `!IsEmpty()` matches the loop in
+// `FindImageBlockInsertionIndex()` so empty blocks do not prevent falling back
+// to all blocks.
+bool IsOverlappingBodyBlock(const ui::AXNodeData& block,
+                            const gfx::RectF& image) {
+  const gfx::RectF& bounds = block.relative_bounds.bounds;
+  return !bounds.IsEmpty() && !IsHeaderOrFooterRole(block.role) &&
+         OverlapsHorizontally(bounds, image);
+}
+
+// Returns the index in `blocks` before which `image` belongs (document coords).
+// Margin images match only headers or footers on the same edge (falling back to
+// the page start or end). Body images prefer horizontally overlapping
+// non-header/footer blocks so column images stay in column; if none match, this
+// falls back to all blocks and treats a same-row block to the left as above.
+//
+// Because `blocks` is still in stream order (indices shown in brackets below),
+// `below` only advances to a higher block in the same column, while `above`
+// ignores a higher block emitted later in the same column:
+//   [     Wide image     ]    `below` stays on 0 (not 1, another column),
+//               [1: Right]    so the image precedes both offset columns.
+//   [0: Left]
+//
+//   [2: Title]                `above` stays on 0 (2 is higher and later in the
+//   [0: Left1]                same column), `below` is 1, so the image lands
+//   [   Img  ]                between 0 and 1.
+//   [1: Left2]
+size_t FindImageBlockInsertionIndex(
+    const gfx::RectF& image,
+    base::span<const ui::AXNodeData* const> blocks,
+    const gfx::RectF& page_bounds,
+    const HeuristicPageProperties& page_properties) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  // Image bounds are in document coordinates; margin checks are page-relative.
+  const gfx::RectF image_in_page = image - page_bounds.OffsetFromOrigin();
+  std::optional<ax::mojom::Role> margin_role;
+  if (IsInHeaderOrFooterMargin(image_in_page, page_properties)) {
+    margin_role = image_in_page.bottom() <= page_properties.top_margin
+                      ? ax::mojom::Role::kSectionHeader
+                      : ax::mojom::Role::kSectionFooter;
+  }
+
+  // Restrict body images to their own column when at least one non-empty body
+  // block overlaps horizontally; otherwise compare against all blocks.
+  const bool column_only =
+      !margin_role.has_value() &&
+      std::ranges::any_of(blocks, [&image](const ui::AXNodeData* block) {
+        return IsOverlappingBodyBlock(*block, image);
+      });
+
+  std::optional<size_t> below;
+  std::optional<size_t> above;
+  for (size_t i = 0; i < blocks.size(); ++i) {
+    const ui::AXNodeData& block_node = *blocks[i];
+    const gfx::RectF& block = block_node.relative_bounds.bounds;
+    if (block.IsEmpty()) {
+      continue;
+    }
+    if (margin_role.has_value()) {
+      if (block_node.role != margin_role.value() ||
+          IsSideMarginFooter(block_node, page_properties)) {
+        continue;
+      }
+    } else if (column_only && !IsOverlappingBodyBlock(block_node, image)) {
+      continue;
+    }
+    // On the same row with no horizontal overlap (margin images or the
+    // all-blocks fallback), a block to the left precedes the image.
+    // TODO(crbug.com/594426817): Support RTL horizontal ordering.
+    const bool left_of_image =
+        !OverlapsHorizontally(block, image) &&
+        DoBoundsOverlapOnLine(block.y(), block.height(), image.y(),
+                              image.height()) &&
+        block.x() < image.x();
+    if (block.CenterPoint().y() >= image.y() && !left_of_image) {
+      // Track the highest block below the image without jumping to another
+      // column (e.g., an offset second column).
+      if (!below.has_value() ||
+          IsHigherInSameColumn(block,
+                               blocks[below.value()]->relative_bounds.bounds)) {
+        below = i;
+      }
+    } else if (!above.has_value() ||
+               !IsHigherInSameColumn(
+                   block, blocks[above.value()]->relative_bounds.bounds)) {
+      // Track the latest block above the image, skipping a higher block emitted
+      // later in the same column (e.g., a late title).
+      above = i;
+    }
+  }
+
+  if (!below.has_value() && !above.has_value()) {
+    return margin_role == ax::mojom::Role::kSectionHeader ? 0u : blocks.size();
+  }
+  if (!above.has_value()) {
+    return below.value();
+  }
+  if (!below.has_value()) {
+    return above.value() + 1;
+  }
+  // `blocks` is still in stream order, so an out-of-order block (e.g., an
+  // early footer) can leave `below` ahead of `above`.
+  return std::max(below.value(), above.value() + 1);
+}
+
 // Records image count, classification, and reading order histograms for the
 // images added to a non-OCR page's tree.
 void RecordHeuristicImageMetrics(
@@ -1049,6 +1174,8 @@ void RecordHeuristicImageMetrics(
     return;
   }
 
+  // TODO(crbug.com/594426817): Reword this comment and the histograms.xml
+  // summary now that images are placed in reading order.
   // Images are read after all text on their page, so the share of body text
   // below an image shows how far from its position it's read. Header and footer
   // runs are left out since they sit above or below nearly every image, and so
@@ -3437,6 +3564,10 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
       builder_->images();
   if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
     filtered_images = FilterImages(builder_->images());
+    // TODO(crbug.com/594426817): Support RTL horizontal ordering.
+    std::ranges::stable_sort(filtered_images, {}, [](const auto& img) {
+      return std::tuple(img.text_run_index, img.bounds.y(), img.bounds.x());
+    });
     images = filtered_images;
   }
 
@@ -3786,6 +3917,16 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
 #endif
 
   if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+    // Pages OCR'd by Chrome don't add their images to the tree.
+    const bool include_images = !has_ocr_text;
+#else
+    constexpr bool include_images = true;
+#endif
+    if (include_images) {
+      InsertUnanchoredImageParagraphs(filtered_images, page_properties,
+                                      block_nodes);
+    }
     // Reorder blocks by vertical bands to restore top-to-bottom reading order
     // for pages emitted in authoring/layer order. Band sorting assumes
     // left-to-right columns, so skip pages with any right-to-left text.
@@ -3801,13 +3942,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
                        : nullptr;
     }
     RecordHeaderFooterLocationHistograms(block_nodes, page_properties);
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-    // Pages OCR'd by Chrome don't add their images to the tree.
-    const bool should_record_image_metrics = !has_ocr_text;
-#else
-    constexpr bool should_record_image_metrics = true;
-#endif
-    if (should_record_image_metrics) {
+    if (include_images) {
       RecordHeuristicImageMetrics(images, builder_->text_runs(), page_bounds,
                                   page_properties);
     }
@@ -4404,6 +4539,59 @@ bool PdfAccessibilityTreeBuilderHeuristic::
     highlight_node->child_ids.push_back(popup_note_node->id);
   }
   return added_runs;
+}
+
+void PdfAccessibilityTreeBuilderHeuristic::InsertUnanchoredImageParagraphs(
+    base::span<chrome_pdf::AccessibilityImageInfo> images,
+    const HeuristicPageProperties& page_properties,
+    std::vector<ui::AXNodeData*>& block_nodes) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  if (block_nodes.empty() || current_image_index_ >= images.size()) {
+    return;
+  }
+  const gfx::RectF& page_bounds = builder_->page_node()->relative_bounds.bounds;
+  const base::span<chrome_pdf::AccessibilityImageInfo> remaining =
+      images.subspan(current_image_index_);
+  // Leave full-page images to `AddRemainingAnnotations()` so their bounds do
+  // not merge the whole page into one band.
+  const auto deferred = std::ranges::stable_partition(
+      remaining, [&page_bounds](const auto& image) {
+        return !CoversMostOfPage(image.bounds, page_bounds);
+      });
+  const base::span<const chrome_pdf::AccessibilityImageInfo> to_insert =
+      remaining.first(remaining.size() - deferred.size());
+  if (to_insert.empty()) {
+    return;
+  }
+  // Match against the original blocks so earlier inserts do not shift indices,
+  // and look up `child_ids` separately since it can also hold non-block nodes.
+  const std::vector<ui::AXNodeData*> existing_blocks = block_nodes;
+  std::vector<ui::AXNodeID>& child_ids = builder_->page_node()->child_ids;
+  block_nodes.reserve(block_nodes.size() + to_insert.size());
+  child_ids.reserve(child_ids.size() + to_insert.size());
+  for (const auto& image : to_insert) {
+    const size_t idx = FindImageBlockInsertionIndex(
+        image.bounds, existing_blocks, page_bounds, page_properties);
+    // TODO(crbug.com/594426817): Consider wrapping header/footer margin images
+    // in `kSectionHeader`/`kSectionFooter` (and updating the header/footer
+    // location histograms) instead of `kParagraph`.
+    ui::AXNodeData* para =
+        CreateLineBreakingNode(ax::mojom::Role::kParagraph, /*language=*/"");
+    para->child_ids.push_back(builder_->CreateImageNode(image)->id);
+    para->relative_bounds.bounds = image.bounds;
+    if (idx < existing_blocks.size()) {
+      auto block_it = std::ranges::find(block_nodes, existing_blocks[idx]);
+      auto id_it = std::ranges::find(child_ids, existing_blocks[idx]->id);
+      CHECK(block_it != block_nodes.end());
+      CHECK(id_it != child_ids.end());
+      block_nodes.insert(block_it, para);
+      child_ids.insert(id_it, para->id);
+    } else {
+      block_nodes.push_back(para);
+      child_ids.push_back(para->id);
+    }
+  }
+  current_image_index_ += to_insert.size();
 }
 
 void PdfAccessibilityTreeBuilderHeuristic::AddRemainingAnnotations(
