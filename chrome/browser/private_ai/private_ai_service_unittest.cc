@@ -4,19 +4,19 @@
 
 #include "components/private_ai/private_ai_service.h"
 
+#include <memory>
+#include <utility>
+#include <vector>
+
 #include "base/base64.h"
-#include "base/run_loop.h"
-#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/private_ai/private_ai_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/channel_info.h"
-#include "chrome/test/base/chrome_test_utils.h"
-#include "chrome/test/base/platform_browser_test.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/private_ai/content/private_ai_network_driver_content.h"
 #include "components/private_ai/content/private_ai_oak_session_driver_content.h"
 #include "components/private_ai/features.h"
@@ -24,74 +24,73 @@
 #include "components/private_ai/testing/test_private_ai_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "content/public/browser/storage_partition.h"
-#include "content/public/test/browser_test.h"
-#include "content/public/test/test_utils.h"
+#include "content/public/test/browser_task_environment.h"
 #include "net/third_party/quiche/src/quiche/blind_sign_auth/proto/spend_token_data.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/time/time.h"
 
 namespace private_ai {
 
-class PrivateAiServiceBrowserTest : public PlatformBrowserTest {
+namespace {
+
+std::unique_ptr<KeyedService> BuildTestPrivateAiService(
+    content::BrowserContext* context) {
+  Profile* profile = Profile::FromBrowserContext(context);
+  auto test_bsa_factory = std::make_unique<TestBlindSignAuthFactory>();
+  return std::make_unique<TestPrivateAiService>(
+      IdentityManagerFactory::GetForProfile(profile),
+      profile->GetDefaultStoragePartition()
+          ->GetURLLoaderFactoryForBrowserProcess(),
+      PrivateAiServiceFactory::CreateNetworkContextGetter(profile),
+      kPrivateAiUrl.Get(), PrivateAiService::GetApiKey(chrome::GetChannel()),
+      kPrivateAiProxyServerUrl.Get(),
+      base::FeatureList::IsEnabled(kPrivateAiUseTokenAttestation),
+      std::make_unique<PrivateAiNetworkDriverContent>(),
+      std::make_unique<PrivateAiOakSessionDriverContent>(),
+      std::move(test_bsa_factory), chrome::GetChannel());
+}
+
+}  // namespace
+
+class PrivateAiServiceTest : public testing::Test {
  public:
-  PrivateAiServiceBrowserTest() {
+  PrivateAiServiceTest() {
     feature_list_.InitAndEnableFeatureWithParameters(
         kPrivateAi, {{kPrivateAiApiKey.name, "test-api-key"}});
-  }
 
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    IdentityTestEnvironmentProfileAdaptor::
-        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-    PrivateAiServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating([](content::BrowserContext* context)
-                                         -> std::unique_ptr<KeyedService> {
-          Profile* profile = Profile::FromBrowserContext(context);
-          auto test_bsa_factory = std::make_unique<TestBlindSignAuthFactory>();
-          return std::make_unique<TestPrivateAiService>(
-              IdentityManagerFactory::GetForProfile(profile),
-              profile->GetDefaultStoragePartition()
-                  ->GetURLLoaderFactoryForBrowserProcess(),
-              PrivateAiServiceFactory::CreateNetworkContextGetter(profile),
-              kPrivateAiUrl.Get(),
-              PrivateAiService::GetApiKey(chrome::GetChannel()),
-              kPrivateAiProxyServerUrl.Get(),
-              base::FeatureList::IsEnabled(kPrivateAiUseTokenAttestation),
-              std::make_unique<PrivateAiNetworkDriverContent>(),
-              std::make_unique<PrivateAiOakSessionDriverContent>(),
-              std::move(test_bsa_factory), chrome::GetChannel());
-        }));
-  }
-
-  void SetUpOnMainThread() override {
-    PlatformBrowserTest::SetUpOnMainThread();
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                    GetIdentityTestEnvironmentFactories());
+    builder.AddTestingFactory(PrivateAiServiceFactory::GetInstance(),
+                              base::BindRepeating(&BuildTestPrivateAiService));
+    profile_ = builder.Build();
 
     identity_test_env_adaptor_ =
-        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile());
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
     identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
   }
 
-  void TearDownOnMainThread() override {
-    PrivateAiServiceFactory::GetInstance()->SetTestingFactory(profile(), {});
-
+  ~PrivateAiServiceTest() override {
     identity_test_env_adaptor_.reset();
-    PlatformBrowserTest::TearDownOnMainThread();
+    profile_.reset();
   }
 
-  Profile* profile() { return chrome_test_utils::GetProfile(this); }
+  Profile* profile() { return profile_.get(); }
 
   signin::IdentityTestEnvironment* identity_test_env() {
     return identity_test_env_adaptor_->identity_test_env();
   }
 
  private:
+  content::BrowserTaskEnvironment task_environment_;
   base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
 };
 
-IN_PROC_BROWSER_TEST_F(PrivateAiServiceBrowserTest,
-                       IsTokenFetchEnabledAfterAccountChanges) {
+TEST_F(PrivateAiServiceTest, IsTokenFetchEnabledAfterAccountChanges) {
   PrivateAiService* host = PrivateAiServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(host);
 
@@ -116,7 +115,7 @@ IN_PROC_BROWSER_TEST_F(PrivateAiServiceBrowserTest,
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
-IN_PROC_BROWSER_TEST_F(PrivateAiServiceBrowserTest, GetAuthToken) {
+TEST_F(PrivateAiServiceTest, GetAuthToken) {
   TestPrivateAiService* test_private_ai_service =
       static_cast<TestPrivateAiService*>(
           PrivateAiServiceFactory::GetForProfile(profile()));
@@ -156,8 +155,7 @@ IN_PROC_BROWSER_TEST_F(PrivateAiServiceBrowserTest, GetAuthToken) {
   EXPECT_EQ(token->token, base::Base64Encode("test_token"));
 }
 
-IN_PROC_BROWSER_TEST_F(PrivateAiServiceBrowserTest,
-                       GetAuthToken_SyncAfterAsync) {
+TEST_F(PrivateAiServiceTest, GetAuthToken_SyncAfterAsync) {
   TestPrivateAiService* test_private_ai_service =
       static_cast<TestPrivateAiService*>(
           PrivateAiServiceFactory::GetForProfile(profile()));
