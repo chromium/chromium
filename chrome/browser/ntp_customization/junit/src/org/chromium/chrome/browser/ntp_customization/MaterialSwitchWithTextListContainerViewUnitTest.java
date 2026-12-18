@@ -32,6 +32,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.widget.MaterialSwitchWithText;
@@ -41,7 +42,8 @@ import java.util.List;
 /** Unit tests for {@link MaterialSwitchWithTextListContainerView}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class MaterialSwitchWithTextListContainerViewUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock ListContainerViewDelegate mDelegate;
 

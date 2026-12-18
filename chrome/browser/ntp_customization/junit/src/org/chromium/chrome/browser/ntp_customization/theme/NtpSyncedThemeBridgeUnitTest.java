@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpSyncedThemeBridge.SyncedBackgroundInfo;
@@ -45,7 +46,10 @@ public class NtpSyncedThemeBridgeUnitTest {
     public static final GURL ATTRIBUTION_ACTION_URL = JUnitTestGURLs.URL_2;
     public static final @NtpThemeColorId int THEME_COLOR_ID = NtpThemeColorId.NTP_COLORS_GREEN;
     public static final int PRIMARY_COLOR = 0xFF123456;
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private NtpSyncedThemeBridge.Natives mNatives;
     @Mock private Profile mProfile;
     @Mock private NtpSyncedThemeBridge.Observer mObserver;

@@ -8,9 +8,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.content.Context;
 
@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -44,7 +45,8 @@ import org.chromium.ui.base.WindowAndroid;
 @RunWith(BaseRobolectricTestRunner.class)
 public class NtpCustomizationCoordinatorFactoryUnitTest {
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BottomSheetController mMockBottomSheetController;
     @Mock private Profile mMockProfile;
@@ -67,11 +69,11 @@ public class NtpCustomizationCoordinatorFactoryUnitTest {
         NtpCustomizationMediator.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
         mContext = ApplicationProvider.getApplicationContext();
         mProfileSupplier.set(mMockProfile);
-        when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
+        lenient().when(mMockProfile.getOriginalProfile()).thenReturn(mMockProfile);
         TemplateUrlServiceFactory.setInstanceForTesting(mMockTemplateUrlService);
         UserPrefs.setPrefServiceForTesting(mMockProfile, mMockPrefService);
         FeedServiceBridgeJni.setInstanceForTesting(mMockFeedServiceBridgeJni);
-        when(mMockFeedServiceBridgeJni.isEnabled(mMockProfile)).thenReturn(true);
+        lenient().when(mMockFeedServiceBridgeJni.isEnabled(mMockProfile)).thenReturn(true);
         mFactory = new NtpCustomizationCoordinatorFactory();
         NtpCustomizationCoordinatorFactory.setInstanceForTesting(mFactory);
     }

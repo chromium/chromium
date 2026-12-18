@@ -32,6 +32,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -52,7 +53,8 @@ import java.util.List;
 /** Unit tests for {@link NtpCardsCoordinator} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class NtpCardsCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BottomSheetDelegate mBottomSheetDelegate;
     @Mock private Profile mProfile;
@@ -176,11 +178,6 @@ public class NtpCardsCoordinatorUnitTest {
     private void testCardsManagedByPolicyImpl(boolean areCardsEnabledByPolicy) {
         when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(areCardsEnabledByPolicy);
-        // The user's own prefs are the opposite of the policy value.
-        when(mHomeModulesConfigManager.getPrefAllCardsEnabled())
-                .thenReturn(!areCardsEnabledByPolicy);
-        when(mHomeModulesConfigManager.getPrefModuleTypeEnabled(SINGLE_TAB))
-                .thenReturn(!areCardsEnabledByPolicy);
         when(mModuleRegistry.getModuleListShownInSettings(any())).thenReturn(List.of(SINGLE_TAB));
         NtpCardsCoordinator coordinator =
                 new NtpCardsCoordinator(
