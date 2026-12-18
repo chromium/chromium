@@ -55,16 +55,10 @@ void FixExecutionPriorities() {
   }
   ::SetPriorityClass(process, NORMAL_PRIORITY_CLASS);
 
-  static const auto set_process_information_fn =
-      reinterpret_cast<decltype(&::SetProcessInformation)>(::GetProcAddress(
-          ::GetModuleHandle(L"Kernel32.dll"), "SetProcessInformation"));
-  if (!set_process_information_fn) {
-    return;
-  }
   MEMORY_PRIORITY_INFORMATION memory_priority = {};
   memory_priority.MemoryPriority = MEMORY_PRIORITY_NORMAL;
-  set_process_information_fn(process, ProcessMemoryPriority, &memory_priority,
-                             sizeof(memory_priority));
+  ::SetProcessInformation(process, ProcessMemoryPriority, &memory_priority,
+                          sizeof(memory_priority));
 
   ::SetThreadPriority(::GetCurrentThread(), THREAD_PRIORITY_NORMAL);
 }
