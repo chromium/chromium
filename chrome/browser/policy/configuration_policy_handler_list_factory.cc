@@ -601,10 +601,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kGeminiSettings,
     optimization_guide::prefs::kGeminiSettings,
     base::Value::Type::INTEGER },
-#if !BUILDFLAG(IS_ANDROID)
   { key::kGeminiChromeFileUploadSettings,
     glic::prefs::kGlicFileUploadAllowed,
     base::Value::Type::INTEGER },
+#if !BUILDFLAG(IS_ANDROID)
   { key::kVoiceTypingSettings,
     prefs::kVoiceTypingSettings,
     base::Value::Type::INTEGER },
