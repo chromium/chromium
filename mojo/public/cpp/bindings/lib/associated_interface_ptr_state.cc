@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
@@ -18,9 +19,16 @@
 namespace mojo {
 namespace internal {
 
-AssociatedInterfacePtrStateBase::AssociatedInterfacePtrStateBase() = default;
+NOINLINE AssociatedInterfacePtrStateBase::AssociatedInterfacePtrStateBase() =
+    default;
 
-AssociatedInterfacePtrStateBase::~AssociatedInterfacePtrStateBase() = default;
+NOINLINE AssociatedInterfacePtrStateBase::AssociatedInterfacePtrStateBase(
+    AssociatedInterfacePtrStateBase&& other) noexcept
+    : endpoint_client_(std::move(other.endpoint_client_)),
+      version_(std::exchange(other.version_, 0u)) {}
+
+NOINLINE AssociatedInterfacePtrStateBase::~AssociatedInterfacePtrStateBase() =
+    default;
 
 void AssociatedInterfacePtrStateBase::QueryVersion(
     base::OnceCallback<void(uint32_t)> callback) {
@@ -51,10 +59,19 @@ void AssociatedInterfacePtrStateBase::FlushForTesting() {
   endpoint_client_->FlushForTesting();
 }
 
-void AssociatedInterfacePtrStateBase::CloseWithReason(
+NOINLINE void AssociatedInterfacePtrStateBase::Reset() {
+  version_ = 0u;
+  endpoint_client_.reset();
+}
+
+void AssociatedInterfacePtrStateBase::ResetWithReason(
     uint32_t custom_reason,
     std::string_view description) {
-  endpoint_client_->CloseWithReason(custom_reason, description);
+  version_ = 0u;
+  auto endpoint_client = std::exchange(endpoint_client_, nullptr);
+  if (endpoint_client) {
+    endpoint_client->CloseWithReason(custom_reason, description);
+  }
 }
 
 bool AssociatedInterfacePtrStateBase::encountered_error() const {
@@ -93,14 +110,14 @@ AssociatedInterfacePtrStateBase::CreateThreadSafeProxy(
   return endpoint_client_->CreateThreadSafeProxy(std::move(target), location);
 }
 
-void AssociatedInterfacePtrStateBase::Swap(
+NOINLINE void AssociatedInterfacePtrStateBase::Swap(
     AssociatedInterfacePtrStateBase* other) {
   using std::swap;
   swap(other->endpoint_client_, endpoint_client_);
   swap(other->version_, version_);
 }
 
-MessageReceiverWithResponder* AssociatedInterfacePtrStateBase::Bind(
+NOINLINE MessageReceiverWithResponder* AssociatedInterfacePtrStateBase::Bind(
     ScopedInterfaceEndpointHandle handle,
     uint32_t version,
     MessageValidatorFunc validator,
@@ -129,7 +146,24 @@ MessageReceiverWithResponder* AssociatedInterfacePtrStateBase::Bind(
   return endpoint_client_.get();
 }
 
+NOINLINE MessageReceiverWithResponder*
+AssociatedInterfacePtrStateBase::BindNewEndpoint(
+    ScopedInterfaceEndpointHandle* out_receiver_handle,
+    MessageValidatorFunc validator,
+    scoped_refptr<base::SequencedTaskRunner> runner,
+    const char* interface_name,
+    MessageToMethodInfoCallback method_info_callback,
+    MessageToMethodNameCallback method_name_callback) {
+  ScopedInterfaceEndpointHandle remote_handle;
+  ScopedInterfaceEndpointHandle::CreatePairPendingAssociation(
+      &remote_handle, out_receiver_handle);
+  return Bind(std::move(remote_handle), 0u, validator, std::move(runner),
+              interface_name, method_info_callback, method_name_callback);
+}
+
 ScopedInterfaceEndpointHandle AssociatedInterfacePtrStateBase::PassHandle() {
+  CHECK(!has_pending_callbacks());
+  version_ = 0u;
   return std::exchange(endpoint_client_, nullptr)->PassHandle();
 }
 

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
@@ -23,14 +24,14 @@ namespace mojo {
 
 namespace internal {
 
-AssociatedReceiverBase::AssociatedReceiverBase() = default;
+NOINLINE AssociatedReceiverBase::AssociatedReceiverBase() = default;
 
 void AssociatedReceiverBase::SetFilter(std::unique_ptr<MessageFilter> filter) {
   DCHECK(endpoint_client_);
   endpoint_client_->SetFilter(std::move(filter));
 }
 
-void AssociatedReceiverBase::reset() {
+NOINLINE void AssociatedReceiverBase::reset() {
   endpoint_client_.reset();
 }
 
@@ -67,15 +68,34 @@ void AssociatedReceiverBase::FlushForTesting() {
   endpoint_client_->FlushForTesting();  // IN-TEST
 }
 
+NOINLINE NOT_TAIL_CALLED void AssociatedReceiverBase::ReportBadMessage(
+    std::string_view error) {
+  GetBadMessageCallback().Run(error);
+}
+
+NOINLINE ReportBadMessageCallback
+AssociatedReceiverBase::GetBadMessageCallback() {
+  return base::BindOnce(
+      [](ReportBadMessageCallback inner_callback,
+         base::WeakPtr<AssociatedReceiverBase> receiver,
+         std::string_view error) {
+        std::move(inner_callback).Run(error);
+        if (receiver) {
+          receiver->reset();
+        }
+      },
+      mojo::GetBadMessageCallback(), weak_ptr_factory_.GetWeakPtr());
+}
+
 void AssociatedReceiverBase::ResetFromAnotherSequenceUnsafe() {
   if (endpoint_client_) {
     endpoint_client_->ResetFromAnotherSequenceUnsafe();
   }
 }
 
-AssociatedReceiverBase::~AssociatedReceiverBase() = default;
+NOINLINE AssociatedReceiverBase::~AssociatedReceiverBase() = default;
 
-void AssociatedReceiverBase::Bind(
+NOINLINE void AssociatedReceiverBase::Bind(
     ScopedInterfaceEndpointHandle handle,
     MessageReceiverWithResponderStatus* receiver,
     MessageValidatorFunc payload_validator,
@@ -97,6 +117,25 @@ void AssociatedReceiverBase::Bind(
       internal::GetTaskRunnerToUseFromUserProvidedTaskRunner(std::move(runner)),
       interface_version, interface_name, method_info_callback,
       method_name_callback);
+}
+
+NOINLINE ScopedInterfaceEndpointHandle AssociatedReceiverBase::BindNewEndpoint(
+    MessageReceiverWithResponderStatus* receiver,
+    MessageValidatorFunc payload_validator,
+    base::span<const uint32_t> sync_method_ordinals,
+    scoped_refptr<base::SequencedTaskRunner> runner,
+    uint32_t interface_version,
+    const char* interface_name,
+    MessageToMethodInfoCallback method_info_callback,
+    MessageToMethodNameCallback method_name_callback) {
+  ScopedInterfaceEndpointHandle remote_handle;
+  ScopedInterfaceEndpointHandle receiver_handle;
+  ScopedInterfaceEndpointHandle::CreatePairPendingAssociation(&remote_handle,
+                                                              &receiver_handle);
+  Bind(std::move(receiver_handle), receiver, payload_validator,
+       sync_method_ordinals, std::move(runner), interface_version,
+       interface_name, method_info_callback, method_name_callback);
+  return remote_handle;
 }
 
 ScopedInterfaceEndpointHandle AssociatedReceiverBase::Unbind() {

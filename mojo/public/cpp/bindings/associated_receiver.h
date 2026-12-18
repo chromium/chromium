@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "base/check.h"
@@ -57,6 +58,9 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) AssociatedReceiverBase {
 
   void FlushForTesting();
 
+  NOT_TAIL_CALLED void ReportBadMessage(std::string_view error);
+  ReportBadMessageCallback GetBadMessageCallback();
+
   // Please see comments on the same method of InterfaceEndpointClient.
   void ResetFromAnotherSequenceUnsafe();
 
@@ -73,9 +77,19 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) AssociatedReceiverBase {
             const char* interface_name,
             MessageToMethodInfoCallback method_info_callback,
             MessageToMethodNameCallback method_name_callback);
+  ScopedInterfaceEndpointHandle BindNewEndpoint(
+      MessageReceiverWithResponderStatus* receiver,
+      MessageValidatorFunc payload_validator,
+      base::span<const uint32_t> sync_method_ordinals,
+      scoped_refptr<base::SequencedTaskRunner> runner,
+      uint32_t interface_version,
+      const char* interface_name,
+      MessageToMethodInfoCallback method_info_callback,
+      MessageToMethodNameCallback method_name_callback);
   ScopedInterfaceEndpointHandle Unbind();
 
   std::unique_ptr<InterfaceEndpointClient> endpoint_client_;
+  base::WeakPtrFactory<AssociatedReceiverBase> weak_ptr_factory_{this};
 };
 
 }  // namespace internal
@@ -137,7 +151,12 @@ class AssociatedReceiver : public internal::AssociatedReceiverBase {
   AssociatedReceiver(const AssociatedReceiver&) = delete;
   AssociatedReceiver& operator=(const AssociatedReceiver&) = delete;
 
-  ~AssociatedReceiver() = default;
+  ~AssociatedReceiver() {
+    if constexpr (!std::is_trivially_destructible_v<ImplPointerType>) {
+      // Invalidate weak pointers before `stub_` destroys the implementation.
+      weak_ptr_factory_.InvalidateWeakPtrs();
+    }
+  }
 
   // Indicates whether this AssociatedReceiver is bound, meaning it may continue
   // to receive Interface method calls from a remote caller.
@@ -192,12 +211,18 @@ class AssociatedReceiver : public internal::AssociatedReceiverBase {
       scoped_refptr<base::SequencedTaskRunner> task_runner = nullptr) {
     DCHECK(!is_bound()) << "AssociatedReceiver for " << Interface::Name_
                         << " is already bound";
-    PendingAssociatedRemote<Interface> remote;
-    if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
-      return remote;
+    if constexpr (internal::kIsRuntimeFeatureGuarded<Interface>) {
+      if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
+        return PendingAssociatedRemote<Interface>();
+      }
     }
-    Bind(remote.InitWithNewEndpointAndPassReceiver(), std::move(task_runner));
-    return remote;
+    return PendingAssociatedRemote<Interface>(
+        AssociatedReceiverBase::BindNewEndpoint(
+            &stub_, &Interface::RequestValidator_::Accept,
+            internal::SyncMethodTraits<Interface>::GetOrdinals(),
+            std::move(task_runner), Interface::Version_, Interface::Name_,
+            Interface::MessageToMethodInfo_, Interface::MessageToMethodName_),
+        0u);
   }
 
   // Binds this AssociatedReceiver by consuming |pending_receiver|.
@@ -304,9 +329,7 @@ class AssociatedReceiver : public internal::AssociatedReceiverBase {
   // message dispatch. If you need to do asynchronous work before determining
   // the legitimacy of a message, use GetBadMessageCallback() and retain its
   // result until ready to invoke or discard it.
-  NOT_TAIL_CALLED void ReportBadMessage(std::string_view error) {
-    GetBadMessageCallback().Run(error);
-  }
+  using AssociatedReceiverBase::ReportBadMessage;
 
   // Acquires a callback which may be run to report the currently dispatching
   // message as bad and reset this receiver. Note that this is only legal to
@@ -315,21 +338,9 @@ class AssociatedReceiver : public internal::AssociatedReceiverBase {
   // the message as bad. |GetBadMessageCallback()| may only be called once per
   // message, and the returned callback must be run on the same sequence to
   // which this Receiver is bound.
-  ReportBadMessageCallback GetBadMessageCallback() {
-    return base::BindOnce(
-        [](ReportBadMessageCallback inner_callback,
-           base::WeakPtr<AssociatedReceiver> receiver, std::string_view error) {
-          std::move(inner_callback).Run(error);
-          if (receiver) {
-            receiver->reset();
-          }
-        },
-        mojo::GetBadMessageCallback(), weak_ptr_factory_.GetWeakPtr());
-  }
+  using AssociatedReceiverBase::GetBadMessageCallback;
 
   typename Interface::template Stub_<ImplRefTraits> stub_;
-
-  base::WeakPtrFactory<AssociatedReceiver> weak_ptr_factory_{this};
 };
 
 // Associates |handle| with a dedicated and disconnected message pipe.

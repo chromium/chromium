@@ -45,9 +45,7 @@ class AssociatedRemote {
   // Constructs an unbound AssociatedRemote. This object cannot issue Interface
   // method calls and does not schedule any tasks.
   AssociatedRemote() = default;
-  AssociatedRemote(AssociatedRemote&& other) noexcept {
-    *this = std::move(other);
-  }
+  AssociatedRemote(AssociatedRemote&& other) noexcept = default;
 
   // Constructs a new AssociatedRemote which is bound from |pending_remote| and
   // which schedules response callbacks and disconnection notifications on the
@@ -172,17 +170,11 @@ class AssociatedRemote {
   // Resets this AssociatedRemote to an unbound state. To reset the
   // AssociatedRemote and recover an PendingAssociatedRemote that can be bound
   // again later, use |Unbind()| instead.
-  void reset() {
-    State doomed_state;
-    internal_state_.Swap(&doomed_state);
-  }
+  void reset() { internal_state_.Reset(); }
 
   // Similar to the method above, but also specifies a disconnect reason.
   void ResetWithReason(uint32_t custom_reason, std::string_view description) {
-    if (internal_state_.is_bound()) {
-      internal_state_.CloseWithReason(custom_reason, description);
-    }
-    reset();
+    internal_state_.ResetWithReason(custom_reason, description);
   }
 
   // Helpers for binding and unbinding the AssociatedRemote. Only an unbound
@@ -201,16 +193,13 @@ class AssociatedRemote {
       scoped_refptr<base::SequencedTaskRunner> task_runner = nullptr) {
     DCHECK(!is_bound()) << "AssociatedRemote for " << Interface::Name_
                         << " is already bound";
-    if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
-      return PendingAssociatedReceiver<Interface>();
+    if constexpr (internal::kIsRuntimeFeatureGuarded<Interface>) {
+      if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
+        return PendingAssociatedReceiver<Interface>();
+      }
     }
-    ScopedInterfaceEndpointHandle remote_handle;
-    ScopedInterfaceEndpointHandle receiver_handle;
-    ScopedInterfaceEndpointHandle::CreatePairPendingAssociation(
-        &remote_handle, &receiver_handle);
-    Bind(PendingAssociatedRemote<Interface>(std::move(remote_handle), 0),
-         std::move(task_runner));
-    return PendingAssociatedReceiver<Interface>(std::move(receiver_handle));
+    return PendingAssociatedReceiver<Interface>(
+        internal_state_.BindNewEndpoint(std::move(task_runner)));
   }
 
   // Binds this AssociatedRemote by consuming |pending_remote|.
@@ -274,10 +263,8 @@ class AssociatedRemote {
   // Must only be called on a bound AssociatedRemote.
   [[nodiscard]] PendingAssociatedRemote<Interface> Unbind() {
     DCHECK(is_bound());
-    CHECK(!internal_state_.has_pending_callbacks());
-    State state;
-    internal_state_.Swap(&state);
-    AssociatedInterfacePtrInfo<Interface> info = state.PassInterface();
+    AssociatedInterfacePtrInfo<Interface> info =
+        internal_state_.PassInterface();
     return PendingAssociatedRemote<Interface>(info.PassHandle(),
                                               info.version());
   }
