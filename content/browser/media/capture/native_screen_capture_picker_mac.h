@@ -85,6 +85,27 @@ enum class SCContentSharingPickerRequestOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:SCContentSharingPickerRequestOutcome)
 
+// Reason a retained screenshot session in `NativeScreenCapturePickerMac` ended.
+// Every retained session records a single mutually exclusive terminal sample
+// when its lifetime ends.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(ScreenCaptureKitSessionCacheEndReason)
+enum class ScreenCaptureKitSessionCacheEndReason {
+  kIdleTimeout = 0,
+  kFailedCapture = 1,
+  kScreenLock = 2,
+  kSupersededByPickerSelection = 3,
+  kDisplayChanged = 4,
+  kSystemSleep = 5,
+  kReleased = 6,
+  kClosed = 7,
+  kPickerDestroyed = 8,
+  kMaxValue = kPickerDestroyed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:ScreenCaptureKitSessionCacheEndReason)
+
 CONTENT_EXPORT std::unique_ptr<NativeScreenCapturePicker>
 CreateNativeScreenCapturePickerMac();
 
@@ -261,12 +282,13 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   void OnDisplayMetricsChanged(const display::Display& display,
                                uint32_t changed_metrics) override;
 
-  // Evicts every retained session matching `predicate`, deactivates the picker
-  // if no sessions remain active, and resolves pending screenshot callbacks
-  // with an empty bitmap.
+  // Evicts every retained session matching `predicate`, recording `reason` for
+  // each evicted session, deactivates the picker if no sessions remain active,
+  // and resolves pending screenshot callbacks with an empty bitmap.
   void EvictRetainedSessionsIf(
       base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
-          predicate);
+          predicate,
+      ScreenCaptureKitSessionCacheEndReason reason);
 
   // Callbacks called by PickerObserver when it receives an event from the OS.
   void OnPickerObserverUpdated(SCContentFilter* filter, SCStream* stream);
@@ -286,9 +308,11 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   [[nodiscard]] std::vector<ScreenshotCallback>
   TakePendingCallbacksAndEraseRetainedSessionsIf(
       base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
-          predicate);
+          predicate,
+      ScreenCaptureKitSessionCacheEndReason reason);
   [[nodiscard]] std::vector<ScreenshotCallback>
-  TakeAllPendingCallbacksAndEraseSessions();
+  TakeAllPendingCallbacksAndEraseSessions(
+      ScreenCaptureKitSessionCacheEndReason reason);
   void CleanupContentFilter(DesktopMediaID::Id id);
   void OnRetainedSessionIdleTimeout(DesktopMediaID::Id id);
   void StartRetainedSessionIdleTimer(DesktopMediaID::Id session_id,

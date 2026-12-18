@@ -8161,6 +8161,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.ScreenCaptureKit.SessionCache.SessionEndReason"
+    enum="ScreenCaptureKitSessionCacheEndReason" expires_after="2027-12-01">
+  <owner>behery@chromium.org</owner>
+  <owner>tovep@chromium.org</owner>
+  <owner>kron@chromium.org</owner>
+  <owner>webrtc-video@google.com</owner>
+  <summary>
+    Records how each retained macOS SCContentSharingPicker screenshot session in
+    NativeScreenCapturePickerMac ended. Emitted once per retained session at
+    eviction or teardown time (regardless of whether the caller later attempts
+    another capture), covering both involuntary evictions and normal teardown
+    (ReleaseRetainedSession(), Close(), and picker destruction). Non-retained
+    sessions are not recorded.
+  </summary>
+</histogram>
+
 <histogram name="Media.Session.ActiveTime" units="ms"
     expires_after="2023-01-22">
   <owner>steimel@chromium.org</owner>
