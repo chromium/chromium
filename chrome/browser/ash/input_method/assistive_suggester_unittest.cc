@@ -141,7 +141,7 @@ class AssistiveSuggesterTest : public testing::Test {
     suggestion_handler_ = std::make_unique<FakeSuggestionHandler>();
     // TODO(b/242472734): Allow enabled suggestions passed without replace.
     assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-        suggestion_handler_.get(), profile_.get(),
+        suggestion_handler_.get(), profile_->GetPrefs(),
         std::make_unique<AssistiveSuggesterClientFilter>(
             base::BindRepeating(&GetFocusedTabUrl),
             base::BindRepeating(&GetFocusedWindowProperties)));
@@ -222,7 +222,7 @@ TEST_F(AssistiveSuggesterTest, RecordPKDiacriticsPrefDisabledOnActivate) {
 TEST_F(AssistiveSuggesterTest, RecordPredictiveWritingPrefOnActivate) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{}));
 
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/true,
@@ -236,7 +236,7 @@ TEST_F(AssistiveSuggesterTest, RecordPredictiveWritingPrefOnActivate) {
 TEST_F(AssistiveSuggesterTest, RecordsMultiWordTextInputAsNotAllowed) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{}));
 
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/true,
@@ -255,7 +255,7 @@ TEST_F(AssistiveSuggesterTest, RecordsMultiWordTextInputAsNotAllowed) {
 TEST_F(AssistiveSuggesterTest, RecordsMultiWordTextInputAsDisabledByUser) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.multi_word_suggestions = true}));
 
@@ -276,7 +276,7 @@ TEST_F(AssistiveSuggesterTest,
        RecordMultiWordTextInputAsDisabledByUnsupportedLang) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.multi_word_suggestions = true}));
 
@@ -296,7 +296,7 @@ TEST_F(AssistiveSuggesterTest,
 TEST_F(AssistiveSuggesterTest, RecordsMultiWordTextInputAsEnabled) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.multi_word_suggestions = true}));
 
@@ -317,7 +317,7 @@ TEST_F(AssistiveSuggesterTest,
        DiacriticsSuggestionNotTriggeredIfShiftDownAndShiftUp) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -339,7 +339,7 @@ TEST_F(AssistiveSuggesterTest,
        DiacriticsSuggestionOnKeyDownLongpressForUSEnglish) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -361,7 +361,7 @@ TEST_F(
     DiacriticsSuggestionDisabledOnKeyDownLongpressForLastSurroundingTextEmpty) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -382,7 +382,7 @@ TEST_F(
     DiacriticsSuggestionDisabledOnKeyDownLongpressForLastSurroundingTextBeforeCursorNotMatch) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -403,7 +403,7 @@ TEST_F(
     DiacriticsSuggestionDisabledOnKeyDownLongpressForLastSurroundingTextCursorPosTooLarge) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -424,7 +424,7 @@ TEST_F(
     DiacriticsSuggestionDisabledOnKeyDownLongpressForLastSurroundingTextCursorPosZero) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -443,7 +443,7 @@ TEST_F(
 TEST_F(AssistiveSuggesterTest, DiacriticsSuggestionOnKeyDownRecordsSuccess) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -467,7 +467,7 @@ TEST_F(AssistiveSuggesterTest,
        NoDiacriticsSuggestionOnKeyDownLongpressForUSEnglishOnPrefDisabled) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -486,7 +486,7 @@ TEST_F(AssistiveSuggesterTest,
        NoDiacriticsSuggestionOnKeyDownLongpressForNonUSEnglish) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -505,7 +505,7 @@ TEST_F(AssistiveSuggesterTest,
        DiacriticsSuggestionOnKeyDownLongpressNotInterruptedByOtherKeys) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -530,7 +530,7 @@ TEST_F(AssistiveSuggesterTest,
        DiacriticsSuggestionWithoutContextIgnoresOnKeyDownLongpress) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -545,7 +545,7 @@ TEST_F(AssistiveSuggesterTest,
 TEST_F(AssistiveSuggesterTest, DiacriticsSuggestionInterruptedDoesNotSuggest) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -567,7 +567,7 @@ TEST_F(AssistiveSuggesterTest,
                         /*diacritics_on_longpress_enabled=*/true);
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = true}));
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -590,7 +590,7 @@ TEST_F(AssistiveSuggesterTest,
                         /*diacritics_on_longpress_enabled=*/false);
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = false}));
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -607,7 +607,7 @@ TEST_F(AssistiveSuggesterTest,
                         /*diacritics_on_longpress_enabled=*/false);
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(
           EnabledSuggestions{.diacritic_suggestions = false}));
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -633,7 +633,7 @@ TEST_F(AssistiveSuggesterTest, StoreLastEnabledSuggestionOnFocus) {
       .emoji_suggestions = true, .diacritic_suggestions = true};
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(enabled_suggestions));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
                         /*diacritics_on_longpress_enabled=*/true);
@@ -651,7 +651,7 @@ TEST_F(AssistiveSuggesterTest, StoreLastEnabledSuggestionOnFocus) {
 TEST_F(AssistiveSuggesterTest, ClearLastEnabledSuggestionOnBlur) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{
           .emoji_suggestions = true, .diacritic_suggestions = true}));
   SetInputMethodOptions(*profile_, /*predictive_writing_enabled=*/false,
@@ -675,7 +675,7 @@ class AssistiveSuggesterMultiWordTest : public testing::Test {
     suggestion_handler_ = std::make_unique<FakeSuggestionHandler>();
     // TODO(b/242472734): Allow enabled suggestions passed without replace.
     assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-        suggestion_handler_.get(), profile_.get(),
+        suggestion_handler_.get(), profile_->GetPrefs(),
         std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{
             .multi_word_suggestions = true,
         }));
@@ -717,7 +717,7 @@ TEST_F(AssistiveSuggesterMultiWordTest, OnSuggestionExistShowSuggestion) {
 TEST_F(AssistiveSuggesterMultiWordTest, ShouldNotSuggestWhenSwitchDisabled) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{
           .multi_word_suggestions = false,
       }));
@@ -757,7 +757,7 @@ TEST_F(AssistiveSuggesterMultiWordTest,
        DisableMetricNotRecordedWhenNoSuggestionAndMultiWordBlocked) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{}));
 
   assistive_suggester_->OnActivate(kUsEnglishEngineId);
@@ -773,7 +773,7 @@ TEST_F(AssistiveSuggesterMultiWordTest,
        DisableMetricRecordedWhenGivenSuggestionAndMultiWordBlocked) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{}));
   std::vector<AssistiveSuggestion> suggestions = {
       AssistiveSuggestion{.mode = AssistiveSuggestionMode::kPrediction,
@@ -955,7 +955,7 @@ class AssistiveSuggesterEmojiTest : public testing::Test {
     suggestion_handler_ = std::make_unique<FakeSuggestionHandler>();
     // TODO(b/242472734): Allow enabled suggestions passed without replace.
     assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-        suggestion_handler_.get(), profile_.get(),
+        suggestion_handler_.get(), profile_->GetPrefs(),
         std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{
             .emoji_suggestions = true,
         }));
@@ -997,7 +997,7 @@ TEST_F(AssistiveSuggesterEmojiTest, ShouldNotSuggestWhenEmojiDisabled) {
 TEST_F(AssistiveSuggesterEmojiTest, ShouldNotSuggestWhenSwitchDisabled) {
   // TODO(b/242472734): Allow enabled suggestions passed without replace.
   assistive_suggester_ = std::make_unique<AssistiveSuggester>(
-      suggestion_handler_.get(), profile_.get(),
+      suggestion_handler_.get(), profile_->GetPrefs(),
       std::make_unique<FakeSuggesterSwitch>(EnabledSuggestions{
           .emoji_suggestions = false,
       }));

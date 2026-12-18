@@ -58,7 +58,7 @@ void NativeInputMethodEngine::Initialize(
   // TODO(crbug.com/40154142): refactor the mix of unique and raw ptr here.
   std::unique_ptr<AssistiveSuggester> assistive_suggester =
       std::make_unique<AssistiveSuggester>(
-          this, profile,
+          this, profile->GetPrefs(),
           suggester_switch_
               ? std::move(suggester_switch_)
               : std::make_unique<AssistiveSuggesterClientFilter>(

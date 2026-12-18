@@ -162,10 +162,10 @@ void RecordMultiWordTextInputState(
 
 AssistiveSuggester::AssistiveSuggester(
     SuggestionHandlerInterface* suggestion_handler,
-    Profile* profile,
+    PrefService* prefs,
     std::unique_ptr<AssistiveSuggesterSwitch> suggester_switch)
-    : prefs_(CHECK_DEREF(profile->GetPrefs())),
-      multi_word_suggester_(suggestion_handler, profile),
+    : prefs_(CHECK_DEREF(prefs)),
+      multi_word_suggester_(suggestion_handler, prefs),
       longpress_diacritics_suggester_(suggestion_handler),
       longpress_control_v_suggester_(suggestion_handler),
       suggester_switch_(std::move(suggester_switch)),

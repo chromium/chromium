@@ -17,6 +17,7 @@
 #include "chrome/browser/ash/input_method/suggestion_enums.h"
 #include "chrome/browser/ui/ash/input_method/suggestion_details.h"
 #include "chromeos/ash/services/ime/public/cpp/assistive_suggestions.h"
+#include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 
@@ -122,9 +123,8 @@ void RecordMultiWordSuggestionState(const MultiWordSuggestionState& state,
   base::UmaHistogramEnumeration(histogram, state);
 }
 
-std::optional<int> GetTimeFirstAcceptedSuggestion(Profile* profile) {
-  ScopedDictPrefUpdate update(profile->GetPrefs(),
-                              prefs::kAssistiveInputFeatureSettings);
+std::optional<int> GetTimeFirstAcceptedSuggestion(PrefService* prefs) {
+  ScopedDictPrefUpdate update(prefs, prefs::kAssistiveInputFeatureSettings);
   auto value = update->FindInt(kMultiWordFirstAcceptTimeDays);
   if (value.has_value()) {
     return value.value();
@@ -132,15 +132,14 @@ std::optional<int> GetTimeFirstAcceptedSuggestion(Profile* profile) {
   return std::nullopt;
 }
 
-void SetTimeFirstAcceptedSuggestion(Profile* profile) {
-  ScopedDictPrefUpdate update(profile->GetPrefs(),
-                              prefs::kAssistiveInputFeatureSettings);
+void SetTimeFirstAcceptedSuggestion(PrefService* prefs) {
+  ScopedDictPrefUpdate update(prefs, prefs::kAssistiveInputFeatureSettings);
   auto time_since_epoch = base::Time::Now() - base::Time::UnixEpoch();
   update->Set(kMultiWordFirstAcceptTimeDays, time_since_epoch.InDaysFloored());
 }
 
-bool ShouldShowTabGuide(Profile* profile) {
-  auto time_first_accepted = GetTimeFirstAcceptedSuggestion(profile);
+bool ShouldShowTabGuide(PrefService* prefs) {
+  auto time_first_accepted = GetTimeFirstAcceptedSuggestion(prefs);
   if (!time_first_accepted) {
     return true;
   }
@@ -157,8 +156,8 @@ bool ShouldShowTabGuide(Profile* profile) {
 
 MultiWordSuggester::MultiWordSuggester(
     SuggestionHandlerInterface* suggestion_handler,
-    Profile* profile)
-    : suggestion_handler_(suggestion_handler), state_(this), profile_(profile) {
+    PrefService* prefs)
+    : suggestion_handler_(suggestion_handler), state_(this), prefs_(prefs) {
   suggestion_button_.id = ui::ime::ButtonId::kSuggestion;
   suggestion_button_.window_type =
       ash::ime::AssistiveWindowType::kMultiWordSuggestion;
@@ -295,8 +294,8 @@ bool MultiWordSuggester::AcceptSuggestion(size_t index) {
     RecordTimeToAccept(base::TimeTicks::Now() - suggestion->time_first_shown);
   }
 
-  if (!GetTimeFirstAcceptedSuggestion(profile_)) {
-    SetTimeFirstAcceptedSuggestion(profile_);
+  if (!GetTimeFirstAcceptedSuggestion(prefs_)) {
+    SetTimeFirstAcceptedSuggestion(prefs_);
   }
 
   state_.UpdateState(SuggestionState::State::kSuggestionAccepted);
@@ -361,7 +360,7 @@ void MultiWordSuggester::DisplaySuggestion(
   ui::ime::SuggestionDetails details;
   details.text = suggestion.text;
   details.show_accept_annotation = false;
-  details.show_quick_accept_annotation = ShouldShowTabGuide(profile_);
+  details.show_quick_accept_annotation = ShouldShowTabGuide(prefs_);
   details.confirmed_length = suggestion.confirmed_length;
   details.show_setting_link = false;
 

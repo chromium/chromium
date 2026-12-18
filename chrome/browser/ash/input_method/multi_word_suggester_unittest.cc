@@ -68,7 +68,7 @@ class MultiWordSuggesterTest : public testing::Test {
   void SetUp() override {
     profile_ = std::make_unique<TestingProfile>();
     suggester_ = std::make_unique<MultiWordSuggester>(&suggestion_handler_,
-                                                      profile_.get());
+                                                      profile_->GetPrefs());
   }
 
  protected:

@@ -46,11 +46,11 @@ enum class AssistiveSuggesterKeyResult {
 // dismiss the suggestion according to the user action.
 class AssistiveSuggester : public SuggestionsSource {
  public:
-  // `profile` is the user whose assistive-input settings this suggester
-  // obeys. It must be non-null and must outlive `this`.
+  // `prefs` holds the assistive-input settings this suggester obeys. It
+  // must be non-null and must outlive `this`.
   AssistiveSuggester(
       SuggestionHandlerInterface* suggestion_handler,
-      Profile* profile,
+      PrefService* prefs,
       std::unique_ptr<AssistiveSuggesterSwitch> suggester_switch);
 
   ~AssistiveSuggester() override;
