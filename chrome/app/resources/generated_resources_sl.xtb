@@ -1159,7 +1159,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2241634353105152135">Samo enkrat</translation>
 <translation id="2242687258748107519">Podatki o datoteki</translation>
 <translation id="2243452222143104807">Neaktiven zavihek</translation>
-<translation id="2243830411213202683">Vsebina strani in URL-ji, ki jih Gemini Enterprise uporablja med opravilom, se delijo z Googlom in se lahko pregledajo zaradi varnosti.</translation>
+<translation id="2243830411213202683">Vsebina strani in URL-ji, ki jih Gemini Enterprise uporablja med opravilom, se delijo z Googlom in se lahko pregledajo iz varnostnih razlogov.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Samodejna sprememba gesel</translation>
 <translation id="2246549592927364792">Želite pridobivati opise slik iz Googla?</translation>
@@ -5860,7 +5860,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7312040805247765153">Aplikacije ni mogoče namestiti</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 dogodku ni bilo mogoče določiti datuma in ni prikazan}one{# dogodku ni bilo mogoče določiti datuma in ni prikazan}two{# dogodkoma ni bilo mogoče določiti datuma in nista prikazana}few{# dogodkom ni bilo mogoče določiti datuma in niso prikazani}other{# dogodkom ni bilo mogoče določiti datuma in niso prikazani}}</translation>
-<translation id="7314814439604294185">Gemini Enterprise prikaže svoje korake in preden izvede občutljive korake, poskusi potrditi. Kadar koli lahko ustavite ali prevzamete nadzor.</translation>
+<translation id="7314814439604294185">Gemini Enterprise prikazuje svoje korake in vas pred izvedbo občutljivih dejanj prosi za potrditev. Kadar koli lahko ustavite postopek ali prevzamete nadzor.</translation>
 <translation id="7314989823816739632">Romantično</translation>
 <translation id="7317342082064136423">Preverite račun</translation>
 <translation id="731827437403763009">Inovacije umetne inteligence</translation>

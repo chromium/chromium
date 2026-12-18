@@ -3959,6 +3959,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5240247138804326767">Organitza la vista dividida</translation>
 <translation id="5241361816687301119">Obre en una finestra aïllada</translation>
 <translation id="5244474230056479698">S'està sincronitzant amb <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">La sincronització de l'historial està desactivada a <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ha deixat de funcionar. Feu clic en aquest globus per reiniciar l'aplicació.</translation>
 <translation id="5247243947166567755">Selecciona <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Fes una pregunta, des d'on siguis, amb Gemini a Chrome</translation>
@@ -5284,6 +5285,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="6738180164164974883">Permet configurar les galetes de tercers</translation>
 <translation id="6739153164244375709">Renderitzador d'amfitrió de Gemini</translation>
 <translation id="6739923123728562974">Mostra la drecera de l'escriptori</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Canvia per la visualització esquerra</translation>
 <translation id="6745569635660688171">Captura de pantalla de la selecció de regió</translation>
 <translation id="6746124502594467657">Mou avall</translation>
@@ -5661,6 +5663,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7130680050151101667">No mostris aquesta targeta</translation>
 <translation id="7131040479572660648">Llegir les dades dels llocs <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> i <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Afegeix la pà&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Finestra · 1 pestanya}other{Finestra · # pestanyes}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise et pot ajudar a navegar per llocs web, emplenar formularis o fer altres tasques que li encomanis.</translation>
 <translation id="7134227297966612037">Pregunta sobre aquesta pàgina</translation>
 <translation id="7134951043985383439">S'ha baixat el fitxer perillós</translation>

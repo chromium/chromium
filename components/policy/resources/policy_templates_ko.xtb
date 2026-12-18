@@ -364,7 +364,7 @@ DLP 관련 엔터프라이즈 정책 및 강제 설치된 확장 프로그램을
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" /></translation>
-<translation id="1233881218673732153">정책을 True로 설정하거나 설정하지 않으면 적절한 권한이 있는 경우 앱 및 확장 프로그램에서 또는 사용자가 전체 화면 모드를 시작할 수 있습니다(웹 콘텐츠만 표시됨).
+<translation id="1233881218673732153">정책을 True로 설정하거나 아예 설정하지 않으면 적절한 권한이 있는 경우 앱 및 확장 프로그램에서 또는 사용자가 전체 화면 모드를 시작할 수 있습니다(이러한 경우 웹 콘텐츠만 표시됨).
 
       정책을 False로 설정하면 앱 및 확장 프로그램에서 또는 사용자가 전체 화면 모드를 시작할 수 없습니다.
 
@@ -3651,13 +3651,13 @@ URL 목록에 <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" />를 사용 �
 이 정책을 1로 설정하면 사용자가 연결되지 않았더라도 사용자 범위에서 <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> 및 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 정책이 적용됩니다.</translation>
 <translation id="3152135410085709340">로컬 파일이 PDF 뷰어에서 사이트의 file:// URL에 액세스하도록 허용</translation>
 <translation id="3152425128389603870">통합 바탕화면을 기본적으로 허용하고 사용 설정합니다.</translation>
-<translation id="3153127294947769660">정책을 설정하면 기기 관리 서비스에서 사용자 정책 정보를 검색하는 시간(밀리초)을 지정할 수 있습니다. 유효한 값은 30분(1,800,000밀리초)에서 1일(86,400,000밀리초) 사이이며 이 범위에 포함되지 않는 모든 값은 각 경곗값으로 고정됩니다. 단, Android 및 iOS에서는 이 범위를 초과하는 값이 604,800,000(1주)으로 고정됩니다.
+<translation id="3153127294947769660">정책을 설정하면 기기 관리 서비스에서 사용자 정책 정보를 검색하는 시간(밀리초)을 지정할 수 있습니다. 유효한 값은 1,800,000(30분)에서 86,400,000(1일) 사이이며 이 범위에 포함되지 않는 모든 값은 각 경곗값으로 고정됩니다. 단, Android 및 iOS에서는 이 범위를 초과하는 값이 604,800,000(1주)으로 고정됩니다.
 
       정책을 설정하지 않으면 기본값인 3시간이 사용되며, Android 및 iOS에서는 1일이 사용됩니다.
 
       참고: 정책 변경 시 정책 알림이 강제로 새로고침을 실행하므로 불필요하게 새로고침할 필요가 없습니다. 따라서 플랫폼에서 이러한 알림을 지원하는 경우 새로고침 지연이 24시간으로 설정됩니다. 기본값과 정책 값은 무시됩니다.
 
-      이 정책은 머신 및 사용자에 대해 설정할 수 있습니다. 사용자에게 설정된 경우 해당 사용자 프로필의 정책 새로고침 빈도를 제어하며, 머신 수준 값(또는 ChromeOS 기기 정책의 경우 <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" />)으로 제어되는 브라우저 전체 머신 정책 새로고침에는 영향을 미치지 않습니다. 이 정책이 머신 수준과 사용자 수준에서 모두 설정된 경우 <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> 정책에 의해 정책 우선순위가 변경되지 않는 한 머신 수준 값이 적용됩니다.</translation>
+      이 정책은 머신 및 사용자에 대해 설정할 수 있습니다. 사용자에 대해 설정된 경우 이 정책은 해당 사용자 프로필의 정책 새로고침 빈도를 제어하며, 머신 수준 값(또는 ChromeOS 기기 정책의 경우 <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" />)으로 제어되는 브라우저 전체 머신 정책 새로고침에는 영향을 미치지 않습니다. 이 정책이 머신 수준과 사용자 수준에서 모두 설정된 경우 <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> 정책에 의해 정책 우선순위가 변경되지 않는 한 머신 수준 값이 적용됩니다.</translation>
 <translation id="3159066598097162633">이 정책은 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" />가 사용 설정되었을 때 프로비저닝되는 관리형 클라이언트 인증서를 구성합니다.
 
 <ph name="COMMON_NAME_SOURCE_FIELD" /> 필드는 다음과 같이 인증서의 주체 일반 이름(CN)의 소스를 지정합니다.
@@ -12553,7 +12553,7 @@ URL이 허용 목록 및 차단 목록과 모두 일치하는 경우 가장 구�
 
 <ph name="MAC_OS_NAME" />의 경우 이 정책은 MDM을 통해 관리되거나, MCX를 통해 도메인에 연결되거나, <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />에 등록된 인스턴스에서 사용할 수 없습니다.
 
-이러한 신뢰도가 높은 인스턴스에서는 기본 검색엔진 또는 새 탭 페이지 설정을 재정의하는 정책 설치 확장 프로그램이 사용 설정된 상태로 유지됩니다.
+신뢰도가 높은 이러한 인스턴스에서는 기본 검색엔진 또는 새 탭 페이지 설정을 재정의하는 정책 설치 확장 프로그램이 사용 설정된 상태로 유지됩니다.
 
 사용 설정하면 <ph name="PRODUCT_NAME" />에서 기본 검색엔진 또는 새 탭 페이지 설정을 재정의하는 정책 설치 확장 프로그램을 설치하고 신뢰도가 낮은 환경에서 사용 설정된 상태로 유지할 수 있습니다.
 

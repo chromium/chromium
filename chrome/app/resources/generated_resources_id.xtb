@@ -3974,6 +3974,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5240247138804326767">Atur Tampilan Terpisah</translation>
 <translation id="5241361816687301119">Buka di &amp;Jendela Terisolasi</translation>
 <translation id="5244474230056479698">Menyinkronkan dengan <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Sinkronisasi histori nonaktif di <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ngadat. Klik balon ini untuk menyalakan kembali apl.</translation>
 <translation id="5247243947166567755">Pilih <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Tanya apa saja, langsung dari tempat Anda berada, dengan Gemini di Chrome</translation>
@@ -5302,6 +5303,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="6738180164164974883">Izinkan untuk menyetel cookie pihak ketiga</translation>
 <translation id="6739153164244375709">Perender Host Gemini</translation>
 <translation id="6739923123728562974">Tampilkan pintasan desktop</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 mnt}other{# mnt}}</translation>
 <translation id="6744397361782514824">Tukar dengan Tampilan Kiri</translation>
 <translation id="6745569635660688171">Screenshot area</translation>
 <translation id="6746124502594467657">Berpindah ke bawah</translation>
@@ -5679,6 +5681,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7130680050151101667">Jangan tampilkan kartu ini</translation>
 <translation id="7131040479572660648">Membaca data Anda di <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, dan <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Tambahkan la&amp;man...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Jendela · 1 tab}other{Jendela · # tab}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise dapat membantu Anda menjelajahi situs, mengisi formulir, atau melakukan tugas lain yang Anda berikan.</translation>
 <translation id="7134227297966612037">Tanyakan Info Tentang Halaman Ini</translation>
 <translation id="7134951043985383439">File berbahaya didownload</translation>

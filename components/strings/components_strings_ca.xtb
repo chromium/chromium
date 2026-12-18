@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Tipus de paper</translation>
 <translation id="1142965388643537393">Informació de viatges</translation>
 <translation id="1143142264369994168">Signant del certificat</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> està en pantalla completa. Per sortir-ne i veure la baixada, mantén premut |<ph name="ACCELERATOR" />|.</translation>
 <translation id="1149617035358809955">verificar la teva identitat per poder emplenar la informació de pagament</translation>
 <translation id="1150979032973867961">Aquest servidor no ha pogut comprovar que sigui <ph name="DOMAIN" /> perquè el sistema operatiu del vostre ordinador considera que el seu certificat de seguretat no és de confiança. Això pot ser a causa d'una configuració incorrecta o d'un atacant que intercepta la vostra connexió.</translation>
 <translation id="1151858212483238980">Pots emplenar automàticament les targetes que estiguin desades a Google Wallet</translation>
@@ -2160,6 +2161,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="459089498662672729">La política de l'administrador no recomana enganxar contingut de <ph name="ORIGIN_NAME" /> en aquesta ubicació</translation>
 <translation id="4592951414987517459">La connexió a <ph name="DOMAIN" /> s'ha encriptat amb un sistema de xifratge modern.</translation>
 <translation id="4594403342090139922">&amp;Desfés la supressió</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> està en pantalla completa. Per sortir-ne i veure la baixada, prem |<ph name="ACCELERATOR" />|.</translation>
 <translation id="4598556348158889687">Gestió de l'emmagatzematge</translation>
 <translation id="4599572944836204718">Paga més ràpid amb Google Pay un cop desis la targeta. Les dades de la targeta s'encripten a Google Wallet.</translation>
 <translation id="4603727370377253901">Reserves de vols</translation>
@@ -2595,6 +2597,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="5286195392366054103">Aquesta política té més d’<ph name="MAX_URL_PATTERNS_LIMIT" /> patró d’URL. Només s'utilitzaran els primers <ph name="MAX_URL_PATTERNS_LIMIT" /> patrons d'URL.</translation>
 <translation id="5288108484102287882">La validació dels valors de la política ha generat advertiments</translation>
 <translation id="5289384342738547352">Gestió de diversos documents</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> està en pantalla completa. S'ha iniciat la baixada. Per veure-la, prem |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Cerca restaurants aptes per a famílies i que acceptin reserves. Han de tenir menú infantil i un ambient informal.</translation>
 <translation id="5298618990685278995">Un primer esborrany</translation>
 <translation id="5299298092464848405">Hi ha hagut un error en analitzar la política</translation>
@@ -3014,6 +3017,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="6008122969617370890">Ordre de N a 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">L'encriptació de Google protegeix la teva informació</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> està en pantalla completa. S'ha iniciat la baixada. Per veure-la, arrossega des de la part superior i toca el botó Enrere.</translation>
 <translation id="6014801569448771146">Comprova les contrasenyes</translation>
 <translation id="6014851866995737824">S'ha ignorat perquè falta la llista "enable" o "disable".</translation>
 <translation id="6015796118275082299">Any</translation>
@@ -3186,6 +3190,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="6287497864845330943">Finestra <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> pestanyes</translation>
 <translation id="628877850550444614">S'ha trobat un descompte</translation>
 <translation id="6289939620939689042">Color de la pàgina</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> està en pantalla completa. S'ha iniciat la baixada. Per veure-la, mantén premut |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">El teu motor de cerca a Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Detalls addicionals:
 <translation id="8075588646978457437">Paper autoadhesiu</translation>
 <translation id="8075736640322370409">Crea un full de càlcul de Google ràpidament</translation>
 <translation id="8075898834294118863">Gestiona la configuració del lloc web</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> està en pantalla completa. Per sortir-ne i veure la baixada, arrossega des de la part superior i toca el botó Enrere.</translation>
 <translation id="8076492880354921740">Pestanyes</translation>
 <translation id="8077465698530018904">Suprimeix la regió seleccionada</translation>
 <translation id="8077669823243888800">Sobre xinès número 8</translation>
@@ -4539,6 +4545,7 @@ Detalls addicionals:
 <translation id="854892890027593466">Sobre C6/C5</translation>
 <translation id="8554010658308662631">Carrega'n més</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Restableix el permís}other{Restableix els permisos}}</translation>
+<translation id="8556453936280060080">No pots visitar <ph name="SITE" /> en aquests moments perquè el seu certificat utilitza una clau feble. Els atacs i els errors de xarxa solen ser temporals, de manera que és probable que la pàgina funcioni més tard.</translation>
 <translation id="8557066899867184262">El CVC es troba a la part posterior de la targeta.</translation>
 <translation id="8558347880669160417">S'ha permès l'ús de la càmera i del micròfon aquesta vegada</translation>
 <translation id="8559762987265718583">No es pot establir una connexió privada amb <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> perquè la data i l'hora (<ph name="DATE_AND_TIME" />) del dispositiu són incorrectes.</translation>

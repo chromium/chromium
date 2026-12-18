@@ -3973,6 +3973,7 @@
 <translation id="5240247138804326767">Хуваасан харагдах байдлыг цэгцлэх</translation>
 <translation id="5241361816687301119">&amp;Тусгаарласан цонхонд нээх</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" />-д синк хийж байна</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> дээр түүхийн синк унтраалттай байна</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> эвдэрсэн байна. Энэ аппликйешнийг дахин эхлүүлэхийн тулд энэ заагч суман дээр дарна уу.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" />-г сонгох</translation>
 <translation id="524751727772074981">Chrome дахь Gemini-р байгаа газраасаа хүссэн зүйлээ асуугаарай</translation>
@@ -5301,6 +5302,7 @@
 <translation id="6738180164164974883">Гуравдагч талын күүки тохируулахыг зөвшөөрөх</translation>
 <translation id="6739153164244375709">Gemini хост рэндэрлэгч</translation>
 <translation id="6739923123728562974">Дэлгэцийн товчлолыг харуулах</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мин}other{# мин}}</translation>
 <translation id="6744397361782514824">Зүүн талын харагдах байдлаар солих</translation>
 <translation id="6745569635660688171">Бүс сонгох дэлгэцийн агшин</translation>
 <translation id="6746124502594467657">Доош зөөх</translation>
@@ -5677,6 +5679,7 @@
 <translation id="7130680050151101667">Энэ картыг бүү харуул</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" /> , <ph name="WEBSITE_2" /> болон <ph name="WEBSITE_3" /> дээрх өөрийнхөө мэдээллийг уншина уу</translation>
 <translation id="713122686776214250">Хуудас нэмэх...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Цонх · 1 таб}other{Цонх · # таб}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise нь танд сайтаар шилжих, маягт бөглөх болон өгсөн бусад даалгаврыг тань гүйцэтгэхэд туслах боломжтой.</translation>
 <translation id="7134227297966612037">Энэ хуудасны тухай асуух</translation>
 <translation id="7134951043985383439">Аюултай файл татсан</translation>

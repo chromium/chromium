@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Reinicia Chrome OS</translation>
 <translation id="2147218225094845757">Amaga el tauler lateral</translation>
 <translation id="2151406531797534936">Reinicia Chrome ara</translation>
+<translation id="2156074900444679177">Cerca amb Chrome (Canary)</translation>
 <translation id="2163089732491971196">Per utilitzar i desar les dades de Chrome al teu Compte de Google, introdueix la frase de contrasenya</translation>
 <translation id="2170098639895543546">Selecciona alguna cosa a la pàgina</translation>
 <translation id="2174917724755363426">La instal·lació no s'ha completat. Confirmes que vols cancel·lar-la?</translation>
@@ -660,6 +661,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="7419819959108735624">Selecciona el que vulguis per cercar-ho amb Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Una o més extensions de Chrome estaven accedint a 1 dispositiu USB}=1{Una o més extensions de Chrome estan accedint a 1 dispositiu USB}other{Una o més extensions de Chrome estan accedint a # dispositius USB}}</translation>
 <translation id="7426611252293106642">Pot ser que Google Chrome no funcioni correctament perquè ja no és compatible amb aquesta distribució de Linux</translation>
+<translation id="7428739545490884944">Cerca amb Chrome (Beta)</translation>
 <translation id="7437998757836447326">Tanca la sessió de Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{La teva organització tanca Chrome automàticament quan no s'utilitza durant 1 minut.}other{La teva organització tanca Chrome automàticament quan no s'utilitza durant # minuts.}}</translation>
 <translation id="7450541714075000668">El text s'ha copiat</translation>
@@ -786,6 +788,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="8496177819998570653">G&amp;estor de contrasenyes de Google</translation>
 <translation id="8498858610309223613">S'acaba d'aplicar una actualització de seguretat especial per a Google Chrome. Reinicia el navegador i restaurarem les pestanyes.</translation>
 <translation id="8502181052659370">Cerca en aquesta pestanya amb Google Lens</translation>
+<translation id="8510716236965023037">Cerca amb Chrome (Dev)</translation>
 <translation id="8520489851087523435">Torna a obrir el tauler lateral de la Cerca de Google</translation>
 <translation id="8521348052903287641">Regla d'entrada de Google Chrome Dev per permetre el trànsit d'mDNS.</translation>
 <translation id="852529348814672339">Mostra Chrome en aquest idioma</translation>

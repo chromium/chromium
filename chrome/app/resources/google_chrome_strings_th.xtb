@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">รีสตาร์ท Chrome OS</translation>
 <translation id="2147218225094845757">ซ่อนแผงด้านข้าง</translation>
 <translation id="2151406531797534936">โปรดรีสตาร์ท Chrome ตอนนี้เลย</translation>
+<translation id="2156074900444679177">ค้นหาด้วย Chrome (Canary)</translation>
 <translation id="2163089732491971196">โปรดป้อนพาสเฟรสเพื่อใช้และบันทึกข้อมูล Chrome ในบัญชี Google</translation>
 <translation id="2170098639895543546">เลือกสิ่งที่ต้องการในหน้า</translation>
 <translation id="2174917724755363426">การติดตั้งไม่สมบูรณ์ คุณแน่ใจไหมว่าต้องการยกเลิก</translation>
@@ -659,6 +660,7 @@
 <translation id="7419819959108735624">เลือกอะไรก็ได้เพื่อค้นหาด้วย Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{มีส่วนขยาย Chrome อย่างน้อย 1 รายการกำลังเข้าถึงอุปกรณ์ USB 1 เครื่อง}=1{มีส่วนขยาย Chrome อย่างน้อย 1 รายการกำลังเข้าถึงอุปกรณ์ USB 1 เครื่อง}other{มีส่วนขยาย Chrome อย่างน้อย 1 รายการกำลังเข้าถึงอุปกรณ์ USB # เครื่อง}}</translation>
 <translation id="7426611252293106642">Google Chrome อาจทำงานไม่ถูกต้องเพราะไม่รองรับใน Linux Distribution นี้แล้ว</translation>
+<translation id="7428739545490884944">ค้นหาด้วย Chrome (เบต้า)</translation>
 <translation id="7437998757836447326">ออกจากระบบ Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{องค์กรจะปิด Chrome โดยอัตโนมัติเมื่อไม่มีการใช้งานเป็นเวลา 1 นาที}other{องค์กรจะปิด Chrome โดยอัตโนมัติเมื่อไม่มีการใช้งานเป็นเวลา # นาที}}</translation>
 <translation id="7450541714075000668">คัดลอกข้อความแล้ว</translation>
@@ -785,6 +787,7 @@
 <translation id="8496177819998570653">เครื่องมือจัดการรหัสผ่านบน Google</translation>
 <translation id="8498858610309223613">ระบบเพิ่งนำการอัปเดตความปลอดภัยพิเศษไปใช้กับ Google Chrome รีสตาร์ทเลย แล้วเราจะคืนค่าแท็บให้คุณ</translation>
 <translation id="8502181052659370">ค้นหาแท็บนี้ด้วย Google Lens</translation>
+<translation id="8510716236965023037">ค้นหาด้วย Chrome (Dev)</translation>
 <translation id="8520489851087523435">เปิดแผงด้านข้างของ Google Search อีกครั้ง</translation>
 <translation id="8521348052903287641">กฎขาเข้าสำหรับ Google Chrome Dev เพื่ออนุญาตการเข้าชมแบบ mDNS</translation>
 <translation id="852529348814672339">แสดง Chrome ในภาษานี้</translation>

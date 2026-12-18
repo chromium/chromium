@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">ประเภทกระดาษ</translation>
 <translation id="1142965388643537393">ข้อมูลท่องเที่ยว</translation>
 <translation id="1143142264369994168">ผู้เซ็นชื่อในใบรับรอง</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ – หากต้องการออกจากโหมดนี้และดูการดาวน์โหลด ให้กด |<ph name="ACCELERATOR" />| ค้างไว้</translation>
 <translation id="1149617035358809955">ยืนยันว่าเป็นคุณจริงๆ เพื่อให้ระบบกรอกข้อมูลการชำระเงินได้</translation>
 <translation id="1150979032973867961">เซิร์ฟเวอร์นี้ไม่สามารถพิสูจน์ได้ว่าเป็น <ph name="DOMAIN" /> เพราะระบบปฏิบัติการของคอมพิวเตอร์ของคุณไม่เชื่อถือใบรับรองความปลอดภัย โดยอาจเกิดจากการกำหนดค่าผิดหรือผู้บุกรุกที่ขัดขวางการเชื่อมต่อของคุณ</translation>
 <translation id="1151858212483238980">คุณสามารถป้อนข้อมูลบัตรที่บันทึกไว้ใน Google Wallet โดยอัตโนมัติได้</translation>
@@ -2159,6 +2160,7 @@
 <translation id="459089498662672729">นโยบายของผู้ดูแลระบบไม่แนะนำการวางจาก <ph name="ORIGIN_NAME" /> ลงในตำแหน่งนี้</translation>
 <translation id="4592951414987517459">มีการเข้ารหัสการเชื่อมต่อของคุณกับ <ph name="DOMAIN" /> ด้วยชุดการเข้ารหัสที่ทันสมัย</translation>
 <translation id="4594403342090139922">&amp;เลิกทำการนำออก</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ – หากต้องการออกจากโหมดนี้และดูการดาวน์โหลด ให้กด |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">การจัดการพื้นที่เก็บข้อมูล</translation>
 <translation id="4599572944836204718">ชำระเงินได้เร็วขึ้นด้วย Google Pay เมื่อบันทึกบัตรไว้ รายละเอียดบัตรจะได้รับการเข้ารหัสใน Google Wallet</translation>
 <translation id="4603727370377253901">การจองเที่ยวบิน</translation>
@@ -2594,6 +2596,7 @@
 <translation id="5286195392366054103">นโยบายนี้มีรูปแบบ URL มากกว่า <ph name="MAX_URL_PATTERNS_LIMIT" /> รูปแบบ ระบบจะใช้รูปแบบ URL <ph name="MAX_URL_PATTERNS_LIMIT" /> รายการแรกเท่านั้น</translation>
 <translation id="5288108484102287882">มีคำเตือนจากการตรวจสอบความถูกต้องของค่านโยบาย</translation>
 <translation id="5289384342738547352">การจัดการเอกสารหลายรายการ</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ - เริ่มดาวน์โหลดแล้ว หากต้องการดู ให้กด |<ph name="ACCELERATOR" />|</translation>
 <translation id="5293160437421672778">หาร้านอาหารที่เหมาะสำหรับครอบครัวและรับจองโต๊ะ ต้องมีเมนูสำหรับเด็กและบรรยากาศสบายๆ</translation>
 <translation id="5298618990685278995">ร่างข้อความแรก</translation>
 <translation id="5299298092464848405">ข้อผิดพลาดในการแยกวิเคราะห์นโยบาย</translation>
@@ -3013,6 +3016,7 @@
 <translation id="6008122969617370890">ลำดับ N ถึง 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">การเข้ารหัสของ Google ช่วยปกป้องข้อมูลของคุณ</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ - เริ่มดาวน์โหลดแล้ว หากต้องการดู ให้ลากจากด้านบนแล้วแตะปุ่มย้อนกลับ</translation>
 <translation id="6014801569448771146">ตรวจสอบรหัสผ่านของคุณ</translation>
 <translation id="6014851866995737824">ไม่สนใจเนื่องจากไม่มีรายการ "เปิดใช้" หรือ "ปิดใช้"</translation>
 <translation id="6015796118275082299">ปี</translation>
@@ -3185,6 +3189,7 @@
 <translation id="6287497864845330943">หน้าต่างที่ <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> แท็บ</translation>
 <translation id="628877850550444614">พบส่วนลด</translation>
 <translation id="6289939620939689042">สีของหน้าเว็บ</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ - เริ่มดาวน์โหลดแล้ว หากต้องการดู ให้กด |<ph name="ACCELERATOR" />| ค้างไว้</translation>
 <translation id="6292819926564202163">เครื่องมือค้นหาใน Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4249,6 +4254,7 @@
 <translation id="8075588646978457437">กระดาษสติกเกอร์</translation>
 <translation id="8075736640322370409">สร้างชีตใหม่ใน Google ชีตอย่างรวดเร็ว</translation>
 <translation id="8075898834294118863">จัดการการตั้งค่าเว็บไซต์</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> อยู่ในโหมดเต็มหน้าจอ – หากต้องการออกจากโหมดนี้และดูการดาวน์โหลด ให้ลากจากด้านบนแล้วแตะปุ่มย้อนกลับ</translation>
 <translation id="8076492880354921740">แท็บ</translation>
 <translation id="8077465698530018904">นำขอบเขตที่เลือกออก</translation>
 <translation id="8077669823243888800">Envelope Chinese #8</translation>
@@ -4538,6 +4544,7 @@
 <translation id="854892890027593466">Envelope C6/C5</translation>
 <translation id="8554010658308662631">โหลดเพิ่มเติม</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{รีเซ็ตสิทธิ์}other{รีเซ็ตสิทธิ์}}</translation>
+<translation id="8556453936280060080">คุณไม่สามารถไปที่ <ph name="SITE" /> ได้ในขณะนี้เนื่องจากใบรับรองใช้คีย์ที่ไม่รัดกุม โดยปกติข้อผิดพลาดเกี่ยวกับเครือข่ายและการโจมตีจะเกิดขึ้นเพียงชั่วคราว หน้านี้จึงอาจใช้งานได้ในภายหลัง</translation>
 <translation id="8557066899867184262">CVC จะอยู่ที่ด้านหลังบัตร</translation>
 <translation id="8558347880669160417">อนุญาตให้ใช้กล้องและไมโครโฟนในครั้งนี้</translation>
 <translation id="8559762987265718583">ไม่สามารถเริ่มการเชื่อมต่อส่วนตัวกับ <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> ได้เนื่องจากวันที่และเวลาของอุปกรณ์ (<ph name="DATE_AND_TIME" />) ไม่ถูกต้อง</translation>

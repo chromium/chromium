@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">છૂપી</translation>
 <translation id="1053651653201045802">સાઇન આઉટ થયા. તમારા એકાઉન્ટમાં બુકમાર્ક, પાસવર્ડ વગેરેનો ઉપયોગ કરવા માટે ફરી સાઇન ઇન કરો.</translation>
 <translation id="1054745118061919935">આગળ વધીને, તમે <ph name="BEGIN_LINK" />સેવાની શરતો<ph name="END_LINK" /> સાથે સંમત થાઓ છો.</translation>
+<translation id="1058710515475358002">આ ડિવાઇસમાંથી <ph name="USER_EMAIL" /> કાઢી નાખો</translation>
 <translation id="10614374240317010">ક્યારેય ન સચવાયેલું</translation>
 <translation id="1062138828266376352">તમારો પિન બદલાયો નથી. તમારું ઇન્ટરનેટ કનેક્શન ચેક કરો અને ફરી પ્રયાસ કરો</translation>
 <translation id="1063070031224282617">"<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)ને સાચવવાની જગ્યા પસંદ કરો</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">તમારી ચૅટ તમારા Gemini ઇતિહાસમાં સાચવવામાં આવશે. ઇતિહાસમાં તમારા ઑડિયો, Gemini Live વીડિયો અને સ્ક્રીનશેર, તમે Gemini સાથે શેર કરો છો તે (જેમ કે પ્રૉમ્પ્ટ, <ph name="BEGIN_LINK" />જોડાણો<ph name="END_LINK" /> અને <ph name="BEGIN_LINK" />સ્ક્રીન<ph name="END_LINK" />), Geminiના જવાબો, ટાસ્ક અને ટૂલ કૉલ, પ્રતિસાદ, Gemini વડે તમે મુલાકાત લીધી હોય એવી વેબસાઇટની માહિતી, પ્રોડક્ટના વપરાશનો ડેટા, તમારા ડિવાઇસનું સામાન્ય લોકેશન, IP ઍડ્રેસ અને તમારા Google એકાઉન્ટમાંના ઘર અથવા ઑફિસના સરનામાનો સમાવેશ થાય છે. તેમાં, તમે Gemini સાથે કનેક્ટ કરો છો તે ઍપનો ડેટા પણ શામેલ હોઈ શકે છે.</translation>
 <translation id="2962516096219646456">ઑટોમૅટિક રીતે ભરવાની સુવિધાનો બધો ડેટા જુઓ</translation>
 <translation id="2965594942405840553">આ ક્રિયા રદ કરી શકાતી નથી</translation>
+<translation id="2966390291095181124">{count,plural, =1{ટૅબનું ગ્રૂપ, {title}, 1 ટૅબ. Gemini આ ગ્રૂપમાં કામ કરી રહ્યું છે.}one{ટૅબનું ગ્રૂપ, {title}, {count} ટૅબ. Gemini આ ગ્રૂપમાં કામ કરી રહ્યું છે.}other{ટૅબનું ગ્રૂપ, {title}, {count} ટૅબ. Gemini આ ગ્રૂપમાં કામ કરી રહ્યું છે.}}</translation>
 <translation id="2969979262385602596">સાઇન ઇન કરવામાં નિષ્ફળ. કૃપા કરીને પછીથી ફરી પ્રયાસ કરો.</translation>
 <translation id="2975761176769946178">URL જરૂરી છે</translation>
 <translation id="2976021065742004496">તમારા પેજ પરથી ખરીદી કરો, પ્લાન બનાવો અને કોઈપણ બાબત વિશે પૂછો</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">છબીઓ બનાવવા અને રિમિક્સ કરવા માટે ફોટા લો અને Gemini સાથે શેર કરો.</translation>
 <translation id="3622175633937495219">શોધ ઇતિહાસ (<ph name="COUNT" /> મળ્યાં)</translation>
 <translation id="3622367523017909177">આ પગલાંમાં Geminiને તમારી મદદની જરૂર છે</translation>
+<translation id="3623571857570510177">ઉમેરો</translation>
 <translation id="3625008969091706597">તમે પાછળ જવા માટે, કિનારીને સ્વાઇપ કરી શકો છો.</translation>
 <translation id="362709345066740529">અહીં તમારા કાર્ડ, ફીડ અને બીજું ઘણું કસ્ટમાઇઝ કરો</translation>
 <translation id="3630104167004786843">અપડેટ મેળવશો નહીં</translation>
