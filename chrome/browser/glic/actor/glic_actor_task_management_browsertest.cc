@@ -20,10 +20,6 @@
 #include "content/public/test/test_utils.h"
 #include "ui/views/window/dialog_delegate.h"
 
-#if BUILDFLAG(IS_LINUX)
-#include "ui/ozone/public/ozone_platform.h"
-#endif
-
 namespace glic::test {
 
 namespace {
@@ -346,10 +342,10 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskManagementUiTest,
       InitializeWithOpenGlicWindow(),
       StartActorTaskInNewTab(task_url, kNewActorTabId),
       GetPageContextForActorTab(),
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              kActivateSurfaceIncompatibilityNotice),
       AddInstrumentedTab(kOtherTabId, GURL(chrome::kChromeUISettingsURL)),
-      FocusWebContents(kOtherTabId),
+      WithElement(kOtherTabId, [](ui::TrackedElement* el) {
+        AsInstrumentedWebContents(el)->web_contents()->Focus();
+      }),
       CheckIsWebContentsCaptured(kNewActorTabId, true),
       PauseActorTask(),
       CheckIsWebContentsCaptured(kNewActorTabId, false),
@@ -412,14 +408,6 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskManagementUiTest,
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewActorTabId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOtherTabId);
 
-#if BUILDFLAG(IS_LINUX)
-  // TODO(crbug.com/466748978): The test flakily times out when trying to focus
-  // the other tab on linux-wayland-mutter.
-  if (ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP() << "Flaky on wayland crbug.com/466748978";
-  }
-#endif
-
   const GURL task_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/page_with_clickable_element.html");
   const GURL other_url =
@@ -430,11 +418,11 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskManagementUiTest,
       // clang-format off
       InitializeWithOpenGlicWindow(),
       StartActorTaskInNewTab(task_url, kNewActorTabId),
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              kActivateSurfaceIncompatibilityNotice),
       WaitForTaskTabForeground(/*expected_foreground=*/true),
       AddInstrumentedTab(kOtherTabId, other_url),
-      FocusWebContents(kOtherTabId),
+      WithElement(kOtherTabId, [](ui::TrackedElement* el) {
+        AsInstrumentedWebContents(el)->web_contents()->Focus();
+      }),
       WaitForTaskTabForeground(/*expected_foreground=*/false),
       ActivateTaskTab(),
       WaitForTaskTabForeground(/*expected_foreground=*/true),
