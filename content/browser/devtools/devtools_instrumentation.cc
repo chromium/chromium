@@ -28,6 +28,7 @@
 #include "content/browser/devtools/protocol/browser_handler.h"
 #include "content/browser/devtools/protocol/device_access_handler.h"
 #include "content/browser/devtools/protocol/devtools_file_chooser_helper.h"
+#include "content/browser/devtools/protocol/devtools_javascript_dialog_manager.h"
 #include "content/browser/devtools/protocol/emulation_handler.h"
 #include "content/browser/devtools/protocol/fedcm_handler.h"
 #include "content/browser/devtools/protocol/fetch_handler.h"
@@ -3159,6 +3160,55 @@ std::optional<base::OnceClosure> MaybeInterceptFileChooser(
       protocol::ToSelectFileDialogType(params.mode),
       base::BindOnce(&protocol::OnDevToolsFileChooserResultForListener,
                      std::move(listener), params.mode));
+}
+
+bool HasJavaScriptDialogHandlers(WebContents* web_contents) {
+  return protocol::DevToolsJavaScriptDialogManager::HasEnabledPageHandlers(
+      web_contents);
+}
+
+void DidRunJavaScriptDialog(
+    WebContents* web_contents,
+    const GURL& url,
+    const base::UnguessableToken& frame_id,
+    const std::u16string& message,
+    const std::u16string& default_prompt,
+    JavaScriptDialogType dialog_type,
+    bool has_non_devtools_handlers,
+    JavaScriptDialogManager::DialogClosedCallback callback) {
+  protocol::DevToolsJavaScriptDialogManager::GetOrCreateForWebContents(
+      web_contents)
+      ->DidRunJavaScriptDialog(url, frame_id, message, default_prompt,
+                               dialog_type, has_non_devtools_handlers,
+                               std::move(callback));
+}
+
+void DidRunBeforeUnloadConfirm(
+    WebContents* web_contents,
+    const GURL& url,
+    const base::UnguessableToken& frame_id,
+    bool has_non_devtools_handlers,
+    JavaScriptDialogManager::DialogClosedCallback callback) {
+  protocol::DevToolsJavaScriptDialogManager::GetOrCreateForWebContents(
+      web_contents)
+      ->DidRunBeforeUnloadConfirm(url, frame_id, has_non_devtools_handlers,
+                                  std::move(callback));
+}
+
+void CancelPendingJavaScriptDialog(WebContents* web_contents) {
+  if (auto* manager =
+          protocol::DevToolsJavaScriptDialogManager::FromWebContents(
+              web_contents)) {
+    manager->CancelPendingDialog();
+  }
+}
+
+void DidCloseJavaScriptDialog(WebContents* web_contents,
+                              const base::UnguessableToken& frame_id,
+                              bool success,
+                              const std::u16string& user_input) {
+  protocol::DevToolsJavaScriptDialogManager::DidCloseJavaScriptDialog(
+      web_contents, frame_id, success, user_input);
 }
 
 void WillSendFedCmRequest(RenderFrameHost& render_frame_host,

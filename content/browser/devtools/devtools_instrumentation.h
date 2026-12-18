@@ -27,6 +27,7 @@
 #include "content/public/browser/certificate_request_result_type.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/javascript_dialog_manager.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/isolation_info.h"
 #include "net/cookies/cookie_setting_override.h"
@@ -602,6 +603,28 @@ std::optional<base::OnceClosure> MaybeInterceptFileChooser(
     RenderFrameHost& render_frame_host,
     const blink::mojom::FileChooserParams& params,
     scoped_refptr<FileSelectListener> listener);
+
+bool HasJavaScriptDialogHandlers(WebContents* web_contents);
+void DidRunJavaScriptDialog(
+    WebContents* web_contents,
+    const GURL& url,
+    const base::UnguessableToken& frame_id,
+    const std::u16string& message,
+    const std::u16string& default_prompt,
+    JavaScriptDialogType dialog_type,
+    bool has_non_devtools_handlers,
+    JavaScriptDialogManager::DialogClosedCallback callback);
+void DidRunBeforeUnloadConfirm(
+    WebContents* web_contents,
+    const GURL& url,
+    const base::UnguessableToken& frame_id,
+    bool has_non_devtools_handlers,
+    JavaScriptDialogManager::DialogClosedCallback callback);
+void CancelPendingJavaScriptDialog(WebContents* web_contents);
+void DidCloseJavaScriptDialog(WebContents* web_contents,
+                              const base::UnguessableToken& frame_id,
+                              bool success,
+                              const std::u16string& user_input);
 
 // Notifies the active FedCmHandlers that a FedCM request is starting.
 // `intercept` should be set to true if the handler is active.

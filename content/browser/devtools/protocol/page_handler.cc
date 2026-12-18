@@ -45,6 +45,7 @@
 #include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/protocol/browser_handler.h"
 #include "content/browser/devtools/protocol/devtools_file_chooser_helper.h"
+#include "content/browser/devtools/protocol/devtools_javascript_dialog_manager.h"
 #include "content/browser/devtools/protocol/devtools_mhtml_helper.h"
 #include "content/browser/devtools/protocol/emulation_handler.h"
 #include "content/browser/devtools/protocol/handler_helpers.h"
@@ -606,23 +607,6 @@ PageHandler::PageHandler(
 PageHandler::~PageHandler() = default;
 
 // static
-std::vector<PageHandler*> PageHandler::EnabledForWebContents(
-    WebContentsImpl* contents) {
-  if (!DevToolsAgentHost::HasFor(contents)) {
-    return std::vector<PageHandler*>();
-  }
-  std::vector<PageHandler*> result;
-  for (auto* handler :
-       PageHandler::ForAgentHost(static_cast<DevToolsAgentHostImpl*>(
-           DevToolsAgentHost::GetOrCreateFor(contents).get()))) {
-    if (handler->enabled_) {
-      result.push_back(handler);
-    }
-  }
-  return result;
-}
-
-// static
 std::vector<PageHandler*> PageHandler::ForAgentHost(
     DevToolsAgentHostImpl* host) {
   return host->HandlersByName<PageHandler>(Page::Metainfo::domainName);
@@ -640,6 +624,15 @@ void PageHandler::SetRenderer(int process_host_id,
       host_ ? host_->GetRenderWidgetHost() : nullptr;
   if (widget_host && observation_.IsObservingSource(widget_host)) {
     observation_.Reset();
+  }
+
+  WebContents* old_web_contents = WebContents::FromRenderFrameHost(host_);
+  WebContents* new_web_contents = WebContents::FromRenderFrameHost(frame_host);
+  if (enabled_ && old_web_contents && old_web_contents != new_web_contents) {
+    if (auto* manager = DevToolsJavaScriptDialogManager::FromWebContents(
+            old_web_contents)) {
+      manager->OnPageHandlerDisconnected();
+    }
   }
 
   host_ = frame_host;
@@ -688,83 +681,6 @@ void PageHandler::DidDetachInterstitialPage() {
   frontend_->InterstitialHidden();
 }
 
-void PageHandler::DidRunJavaScriptDialog(const GURL& url,
-                                         const base::UnguessableToken& frame_id,
-                                         const std::u16string& message,
-                                         const std::u16string& default_prompt,
-                                         JavaScriptDialogType dialog_type,
-                                         bool has_non_devtools_handlers,
-                                         JavaScriptDialogCallback callback) {
-  if (!enabled_) {
-    return;
-  }
-  // TODO(crbug.com/571032889): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(pending_dialog_.is_null());
-  pending_dialog_ = std::move(callback);
-  pending_dialog_is_before_unload_ = false;
-  pending_dialog_has_non_devtools_handler_ = has_non_devtools_handlers;
-  std::string type = Page::DialogTypeEnum::Alert;
-  if (dialog_type == JAVASCRIPT_DIALOG_TYPE_CONFIRM) {
-    type = Page::DialogTypeEnum::Confirm;
-  }
-  if (dialog_type == JAVASCRIPT_DIALOG_TYPE_PROMPT) {
-    type = Page::DialogTypeEnum::Prompt;
-  }
-  frontend_->JavascriptDialogOpening(
-      url.spec(), frame_id.ToString(), base::UTF16ToUTF8(message), type,
-      has_non_devtools_handlers, base::UTF16ToUTF8(default_prompt));
-}
-
-void PageHandler::DidRunBeforeUnloadConfirm(
-    const GURL& url,
-    const base::UnguessableToken& frame_id,
-    bool has_non_devtools_handlers,
-    JavaScriptDialogCallback callback) {
-  if (!enabled_) {
-    return;
-  }
-  // TODO(crbug.com/573951894): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(pending_dialog_.is_null());
-  pending_dialog_ = std::move(callback);
-  pending_dialog_is_before_unload_ = true;
-  pending_dialog_has_non_devtools_handler_ = has_non_devtools_handlers;
-  frontend_->JavascriptDialogOpening(url.spec(), frame_id.ToString(),
-                                     std::string(),
-                                     Page::DialogTypeEnum::Beforeunload,
-                                     has_non_devtools_handlers, std::string());
-}
-
-void PageHandler::DidCloseJavaScriptDialog(
-    const base::UnguessableToken& frame_id,
-    bool success,
-    const std::u16string& user_input) {
-  if (!enabled_) {
-    return;
-  }
-  pending_dialog_.Reset();
-  pending_dialog_is_before_unload_ = false;
-  pending_dialog_has_non_devtools_handler_ = false;
-  frontend_->JavascriptDialogClosed(frame_id.ToString(), success,
-                                    base::UTF16ToUTF8(user_input));
-}
-
-void PageHandler::CancelPendingDialog() {
-  if (pending_dialog_.is_null() || pending_dialog_has_non_devtools_handler_) {
-    return;
-  }
-  pending_dialog_is_before_unload_ = false;
-  pending_dialog_has_non_devtools_handler_ = false;
-  std::move(pending_dialog_).Run(false, std::u16string());
-}
-
-void PageHandler::DidStartPrimaryMainFrameNavigation() {
-  if (!pending_dialog_is_before_unload_) {
-    CancelPendingDialog();
-  }
-}
-
 Response PageHandler::Enable(
     std::optional<bool> enable_file_chooser_opened_event) {
   if (!enabled_ && host_ && !host_->GetParentOrOuterDocument() &&
@@ -801,13 +717,11 @@ Response PageHandler::Disable() {
 
   StopScreencast();
 
-  if (!pending_dialog_.is_null()) {
-    // Leave dialog hanging if there is a manager that can take care of it,
-    // cancel and send ack otherwise.
-    CancelPendingDialog();
-    pending_dialog_.Reset();
-    pending_dialog_is_before_unload_ = false;
-    pending_dialog_has_non_devtools_handler_ = false;
+  if (WebContents* web_contents = WebContents::FromRenderFrameHost(host_)) {
+    if (auto* manager =
+            DevToolsJavaScriptDialogManager::FromWebContents(web_contents)) {
+      manager->OnPageHandlerDisabled();
+    }
   }
 
   for (download::DownloadItem* item : pending_downloads_) {
@@ -2147,32 +2061,12 @@ Response PageHandler::HandleJavaScriptDialog(
   if (std::holds_alternative<Response>(result)) {
     return std::get<Response>(result);
   }
-
-  if (pending_dialog_.is_null()) {
+  auto* manager = DevToolsJavaScriptDialogManager::FromWebContents(
+      std::get<WebContentsImpl*>(result));
+  if (!manager) {
     return Response::InvalidParams("No dialog is showing");
   }
-
-  std::u16string prompt_override;
-  if (prompt_text.has_value()) {
-    prompt_override = base::UTF8ToUTF16(prompt_text.value());
-  }
-  pending_dialog_is_before_unload_ = false;
-  pending_dialog_has_non_devtools_handler_ = false;
-  std::move(pending_dialog_).Run(accept, prompt_override);
-
-  // Clean up the dialog UI if any.
-  WebContentsImpl* web_contents = std::get<WebContentsImpl*>(result);
-  if (web_contents->GetDelegate()) {
-    JavaScriptDialogManager* manager =
-        web_contents->GetDelegate()->GetJavaScriptDialogManager(web_contents);
-    if (manager) {
-      manager->HandleJavaScriptDialog(
-          web_contents, accept,
-          prompt_text.has_value() ? &prompt_override : nullptr);
-    }
-  }
-
-  return Response::Success();
+  return manager->HandleJavaScriptDialog(accept, std::move(prompt_text));
 }
 
 Response PageHandler::SetInterceptFileChooserDialog(

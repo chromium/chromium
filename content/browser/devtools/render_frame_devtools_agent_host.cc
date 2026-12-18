@@ -711,15 +711,6 @@ void RenderFrameDevToolsAgentHost::DidStartNavigation(
   NavigationRequest* request = NavigationRequest::From(navigation_handle);
   if (request->frame_tree_node() != frame_tree_node_)
     return;
-  if (navigation_handle->IsInPrimaryMainFrame()) {
-    base::WeakPtr<NavigationRequest> weak_request = request->GetWeakPtr();
-    for (auto* handler : protocol::PageHandler::ForAgentHost(this)) {
-      handler->DidStartPrimaryMainFrameNavigation();
-      if (!weak_request) {
-        return;
-      }
-    }
-  }
   if (request->IsSameDocument()) {
     return;
   }

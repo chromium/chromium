@@ -31,10 +31,8 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/download_manager.h"
-#include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
-#include "content/public/common/javascript_dialog_type.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-forward.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
@@ -87,9 +85,11 @@ class PageHandler : public DevToolsDomainHandler,
 
   ~PageHandler() override;
 
-  static std::vector<PageHandler*> EnabledForWebContents(
-      WebContentsImpl* contents);
   static std::vector<PageHandler*> ForAgentHost(DevToolsAgentHostImpl* host);
+
+  bool enabled() const { return enabled_; }
+  Page::Frontend* frontend() { return frontend_.get(); }
+  base::WeakPtr<PageHandler> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
   void Wire(UberDispatcher* dispatcher) override;
   void SetRenderer(int process_host_id,
@@ -97,24 +97,6 @@ class PageHandler : public DevToolsDomainHandler,
   // Instrumentation signals.
   void DidAttachInterstitialPage();
   void DidDetachInterstitialPage();
-  using JavaScriptDialogCallback =
-      content::JavaScriptDialogManager::DialogClosedCallback;
-  void DidRunJavaScriptDialog(const GURL& url,
-                              const base::UnguessableToken& frame_id,
-                              const std::u16string& message,
-                              const std::u16string& default_prompt,
-                              JavaScriptDialogType dialog_type,
-                              bool has_non_devtools_handlers,
-                              JavaScriptDialogCallback callback);
-  void DidRunBeforeUnloadConfirm(const GURL& url,
-                                 const base::UnguessableToken& frame_id,
-                                 bool has_non_devtools_handlers,
-                                 JavaScriptDialogCallback callback);
-  void DidCloseJavaScriptDialog(const base::UnguessableToken& frame_id,
-                                bool success,
-                                const std::u16string& user_input);
-  void CancelPendingDialog();
-  void DidStartPrimaryMainFrameNavigation();
   void NavigationReset(NavigationRequest* navigation_request);
   void DownloadWillBegin(FrameTreeNode* ftn, download::DownloadItem* item);
   void DidStartNavigating(FrameTreeNode& ftn,
@@ -392,9 +374,6 @@ class PageHandler : public DevToolsDomainHandler,
 
   base::ScopedObservation<RenderWidgetHost, RenderWidgetHostObserver>
       observation_{this};
-  JavaScriptDialogCallback pending_dialog_;
-  bool pending_dialog_is_before_unload_ = false;
-  bool pending_dialog_has_non_devtools_handler_ = false;
   FileChooserInterceptionMode file_chooser_interception_mode_ =
       FileChooserInterceptionMode::kDisabled;
   scoped_refptr<PendingFileChooser> pending_file_chooser_;

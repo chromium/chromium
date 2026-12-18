@@ -874,6 +874,8 @@ source_set("browser") {
     "devtools/protocol/devtools_download_manager_delegate.h",
     "devtools/protocol/devtools_file_chooser_helper.cc",
     "devtools/protocol/devtools_file_chooser_helper.h",
+    "devtools/protocol/devtools_javascript_dialog_manager.cc",
+    "devtools/protocol/devtools_javascript_dialog_manager.h",
     "devtools/protocol/devtools_mhtml_helper.cc",
     "devtools/protocol/devtools_mhtml_helper.h",
     "devtools/protocol/devtools_network_resource_loader.cc",

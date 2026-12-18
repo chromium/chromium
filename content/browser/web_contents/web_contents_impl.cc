@@ -82,7 +82,6 @@
 #include "content/browser/declarative_performance_observer/declarative_performance_observer_coordinator.h"
 #include "content/browser/device_posture/device_posture_provider_impl.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
-#include "content/browser/devtools/protocol/page_handler.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/display_cutout/display_cutout_host_impl.h"
 #include "content/browser/dom_storage/dom_storage_context_wrapper.h"
@@ -10296,8 +10295,8 @@ void WebContentsImpl::RunJavaScriptDialog(
       render_frame_host->devtools_frame_token(), std::move(response_callback),
       std::move(*blocker));
 
-  std::vector<protocol::PageHandler*> page_handlers =
-      protocol::PageHandler::EnabledForWebContents(this);
+  bool has_devtools_handlers =
+      devtools_instrumentation::HasJavaScriptDialogHandlers(this);
 
   bool should_suppress = false;
   JavaScriptDialogManager* dialog_manager = nullptr;
@@ -10318,7 +10317,7 @@ void WebContentsImpl::RunJavaScriptDialog(
 
   // Suppress JavaScript dialogs when requested.
   bool has_non_devtools_handlers = delegate_ && dialog_manager;
-  bool has_handlers = page_handlers.size() || has_non_devtools_handlers;
+  bool has_handlers = has_devtools_handlers || has_non_devtools_handlers;
   bool suppress_this_message = should_suppress || !has_handlers;
 
   if (!disable_third_party_subframe_suppresion &&
@@ -10360,9 +10359,9 @@ void WebContentsImpl::RunJavaScriptDialog(
 
   std::u16string normalized_message = NormalizeLineBreaks(message);
 
-  for (auto* handler : page_handlers) {
-    handler->DidRunJavaScriptDialog(
-        render_frame_host->GetLastCommittedURL(),
+  if (has_devtools_handlers) {
+    devtools_instrumentation::DidRunJavaScriptDialog(
+        this, render_frame_host->GetLastCommittedURL(),
         render_frame_host->devtools_frame_token(), normalized_message,
         default_prompt, dialog_type, has_non_devtools_handlers,
         base::BindOnce(&CloseDialogCallbackWrapper::Run, wrapper, false));
@@ -10434,8 +10433,8 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
       render_frame_host->devtools_frame_token(), std::move(response_callback),
       std::move(*blocker));
 
-  std::vector<protocol::PageHandler*> page_handlers =
-      protocol::PageHandler::EnabledForWebContents(this);
+  bool has_devtools_handlers =
+      devtools_instrumentation::HasJavaScriptDialogHandlers(this);
 
   JavaScriptDialogManager* dialog_manager = nullptr;
   bool should_suppress = false;
@@ -10456,7 +10455,7 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
       std::make_unique<JavaScriptDialogDismissNotifier>();
 
   bool has_non_devtools_handlers = delegate_ && dialog_manager;
-  bool has_handlers = page_handlers.size() || has_non_devtools_handlers;
+  bool has_handlers = has_devtools_handlers || has_non_devtools_handlers;
   if (should_suppress || !has_handlers) {
     std::move(callback).Run(false, true, std::u16string());
     return;
@@ -10468,11 +10467,10 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
   scoped_refptr<CloseDialogCallbackWrapper> wrapper =
       new CloseDialogCallbackWrapper(std::move(callback));
 
-  GURL frame_url = render_frame_host->GetLastCommittedURL();
-  for (auto* handler : page_handlers) {
-    handler->DidRunBeforeUnloadConfirm(
-        frame_url, render_frame_host->devtools_frame_token(),
-        has_non_devtools_handlers,
+  if (has_devtools_handlers) {
+    devtools_instrumentation::DidRunBeforeUnloadConfirm(
+        this, render_frame_host->GetLastCommittedURL(),
+        render_frame_host->devtools_frame_token(), has_non_devtools_handlers,
         base::BindOnce(&CloseDialogCallbackWrapper::Run, wrapper, false));
   }
 
@@ -12147,9 +12145,7 @@ void WebContentsImpl::CancelDialogManagerDialogs(bool reset_state) {
     dialog_manager->CancelDialogs(this, reset_state);
   }
   if (is_showing_javascript_dialog_ || is_showing_before_unload_dialog_) {
-    for (auto* handler : protocol::PageHandler::EnabledForWebContents(this)) {
-      handler->CancelPendingDialog();
-    }
+    devtools_instrumentation::CancelPendingJavaScriptDialog(this);
   }
 }
 
@@ -12495,12 +12491,8 @@ void WebContentsImpl::OnDialogClosed(
 
   std::move(response_callback).Run(success, user_input);
 
-  std::vector<protocol::PageHandler*> page_handlers =
-      protocol::PageHandler::EnabledForWebContents(this);
-  for (auto* handler : page_handlers) {
-    handler->DidCloseJavaScriptDialog(devtools_frame_token, success,
-                                      user_input);
-  }
+  devtools_instrumentation::DidCloseJavaScriptDialog(this, devtools_frame_token,
+                                                     success, user_input);
 
   is_showing_javascript_dialog_ = false;
   is_showing_before_unload_dialog_ = false;

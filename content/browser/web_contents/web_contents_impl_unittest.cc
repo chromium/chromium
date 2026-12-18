@@ -47,6 +47,8 @@
 #include "content/common/features.h"
 #include "content/common/frame.mojom.h"
 #include "content/public/browser/browser_plugin_guest_manager.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/context_menu_params.h"
@@ -3771,6 +3773,206 @@ TEST_F(WebContentsImplTest, DevToolsOnlyBeforeUnloadDialogLifecycle) {
   DeleteContents();
   ASSERT_TRUE(beforeunload3.IsReady());
   EXPECT_FALSE(beforeunload3.Get<0>());
+}
+
+TEST_F(WebContentsImplTest, DevToolsOnlyDialogMultipleSessions) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.test/"));
+  contents()->SetDelegate(nullptr);
+
+  class MinimalDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                                 base::span<const uint8_t> message) override {}
+    void AgentHostClosed(DevToolsAgentHost* agent_host) override {}
+  };
+
+  MinimalDevToolsClient client1;
+  MinimalDevToolsClient client2;
+  scoped_refptr<DevToolsAgentHost> agent_host =
+      DevToolsAgentHost::GetOrCreateFor(contents());
+  agent_host->AttachClient(&client1);
+  agent_host->AttachClient(&client2);
+  agent_host->DispatchProtocolMessage(
+      &client1, base::as_byte_span(
+                    std::string_view(R"({"id":1,"method":"Page.enable"})")));
+  agent_host->DispatchProtocolMessage(
+      &client2, base::as_byte_span(
+                    std::string_view(R"({"id":1,"method":"Page.enable"})")));
+
+  // Disabling Page on one session leaves the dialog open for the remaining
+  // enabled session to handle.
+  base::test::TestFuture<bool, const std::u16string&> dialog1;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg1", u"", JAVASCRIPT_DIALOG_TYPE_CONFIRM,
+      /*disable_third_party_subframe_suppresion=*/false, dialog1.GetCallback());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog1.IsReady());
+
+  agent_host->DispatchProtocolMessage(
+      &client1, base::as_byte_span(
+                    std::string_view(R"({"id":2,"method":"Page.disable"})")));
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog1.IsReady());
+
+  agent_host->DispatchProtocolMessage(
+      &client2, base::as_byte_span(std::string_view(
+                    R"({"id":2,"method":"Page.handleJavaScriptDialog",)"
+                    R"("params":{"accept":true}})")));
+  ASSERT_TRUE(dialog1.IsReady());
+  EXPECT_TRUE(dialog1.Get<0>());
+  EXPECT_FALSE(contents()->IsJavaScriptDialogShowing());
+
+  // Re-enable client1 and verify the dialog is only canceled once the last
+  // enabled session detaches.
+  agent_host->DispatchProtocolMessage(
+      &client1, base::as_byte_span(
+                    std::string_view(R"({"id":3,"method":"Page.enable"})")));
+  base::test::TestFuture<bool, const std::u16string&> dialog2;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg2", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, dialog2.GetCallback());
+  EXPECT_FALSE(dialog2.IsReady());
+
+  agent_host->DetachClient(&client1);
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog2.IsReady());
+
+  agent_host->DetachClient(&client2);
+  ASSERT_TRUE(dialog2.IsReady());
+  EXPECT_FALSE(dialog2.Get<0>());
+}
+
+TEST_F(WebContentsImplTest, DevToolsDialogOnDisconnectWebContents) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.test/"));
+  contents()->SetDelegate(nullptr);
+
+  class MinimalDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                                 base::span<const uint8_t> message) override {}
+    void AgentHostClosed(DevToolsAgentHost* agent_host) override {}
+  };
+
+  MinimalDevToolsClient client;
+  scoped_refptr<DevToolsAgentHost> agent_host =
+      DevToolsAgentHost::GetOrCreateFor(contents());
+  agent_host->AttachClient(&client);
+  agent_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(
+                   std::string_view(R"({"id":1,"method":"Page.enable"})")));
+
+  // Disconnecting from WebContents posts an asynchronous cancellation for a
+  // DevTools-only dialog (avoiding synchronous observer notifications during
+  // PrerenderHost::Activate()) so the disconnected WebContents is not left
+  // blocked.
+  base::test::TestFuture<bool, const std::u16string&> dialog1;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg1", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, dialog1.GetCallback());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog1.IsReady());
+
+  agent_host->DisconnectWebContents();
+  EXPECT_FALSE(dialog1.IsReady());
+  ASSERT_TRUE(dialog1.Wait());
+  EXPECT_FALSE(dialog1.Get<0>());
+  EXPECT_FALSE(contents()->IsJavaScriptDialogShowing());
+
+  // Reconnecting to a WebContents still works and handles subsequent dialogs.
+  agent_host->ConnectWebContents(contents());
+
+  // If the dialog is canceled via CancelActiveAndPendingDialogs() before the
+  // deferred disconnect task runs (as happens on prerender activation commit),
+  // a new dialog opened afterward is not canceled by the stale task.
+  base::test::TestFuture<bool, const std::u16string&> dialog1b;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg1b", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false,
+      dialog1b.GetCallback());
+  agent_host->DisconnectWebContents();
+  contents()->CancelActiveAndPendingDialogs();
+  ASSERT_TRUE(dialog1b.IsReady());
+  EXPECT_FALSE(dialog1b.Get<0>());
+
+  auto flush_ui_tasks = [] {
+    base::RunLoop run_loop;
+    GetUIThreadTaskRunner({})->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  };
+
+  agent_host->ConnectWebContents(contents());
+  base::test::TestFuture<bool, const std::u16string&> dialog1c;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg1c", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false,
+      dialog1c.GetCallback());
+  flush_ui_tasks();
+  EXPECT_FALSE(dialog1c.IsReady());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  agent_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(std::string_view(
+                   R"({"id":2,"method":"Page.handleJavaScriptDialog",)"
+                   R"("params":{"accept":true}})")));
+  ASSERT_TRUE(dialog1c.IsReady());
+  EXPECT_TRUE(dialog1c.Get<0>());
+
+  // With a non-DevTools dialog manager, DisconnectWebContents leaves the
+  // browser-handled dialog open and drops DevTools' pending callback once the
+  // deferred task runs without affecting a reconnected WebContents.
+  class HoldingDialogManager : public TestJavaScriptDialogManager {
+   public:
+    void RunJavaScriptDialog(WebContents* web_contents,
+                             RenderFrameHost* render_frame_host,
+                             JavaScriptDialogType dialog_type,
+                             const std::u16string& message_text,
+                             const std::u16string& default_prompt_text,
+                             DialogClosedCallback callback,
+                             bool* did_suppress_message) override {
+      *did_suppress_message = false;
+      held_callback_ = std::move(callback);
+    }
+
+    DialogClosedCallback held_callback_;
+  };
+
+  HoldingDialogManager dialog_manager;
+  contents()->SetDelegate(&dialog_manager);
+
+  base::test::TestFuture<bool, const std::u16string&> dialog2;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg2", u"", JAVASCRIPT_DIALOG_TYPE_CONFIRM,
+      /*disable_third_party_subframe_suppresion=*/false, dialog2.GetCallback());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog2.IsReady());
+
+  std::unique_ptr<WebContents> second_contents = CreateTestWebContents();
+  NavigationSimulator::NavigateAndCommitFromBrowser(second_contents.get(),
+                                                    GURL("http://b.test/"));
+
+  agent_host->DisconnectWebContents();
+  agent_host->ConnectWebContents(second_contents.get());
+  flush_ui_tasks();
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog2.IsReady());
+
+  // Page.handleJavaScriptDialog on the reconnected WebContents must not close
+  // the pre-disconnect dialog on the original WebContents.
+  agent_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(std::string_view(
+                   R"({"id":3,"method":"Page.handleJavaScriptDialog",)"
+                   R"("params":{"accept":true}})")));
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog2.IsReady());
+
+  std::move(dialog_manager.held_callback_).Run(true, std::u16string());
+  ASSERT_TRUE(dialog2.IsReady());
+  EXPECT_TRUE(dialog2.Get<0>());
+  EXPECT_FALSE(contents()->IsJavaScriptDialogShowing());
+
+  contents()->SetDelegate(nullptr);
+  agent_host->DetachClient(&client);
 }
 
 TEST_F(WebContentsImplTest, StartingSandboxFlags) {
