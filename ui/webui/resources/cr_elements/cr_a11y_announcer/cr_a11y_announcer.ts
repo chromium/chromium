@@ -95,6 +95,12 @@ export class CrA11yAnnouncerElement extends CrLitElement {
     this.messages_.push(message);
 
     this.currentTimeout_ = setTimeout(() => {
+      // <if expr="is_android">
+      // TODO(crbug.com/326277796): Remove once
+      // BrowserAccessibilityManagerAndroid handles ARIA_NOTIFICATIONS_POSTED.
+      this.updateLiveRegion_();
+      // </if>
+      // <if expr="not is_android">
       const messagesDiv = this.$.messages;
 
       // Prefer ariaNotify(), which reliably announces every message, including
@@ -111,6 +117,7 @@ export class CrA11yAnnouncerElement extends CrLitElement {
       } else {
         this.updateLiveRegion_();
       }
+      // </if>
 
       // Dispatch a custom event to allow consumers to know when certain alerts
       // have been sent to the screen reader.
