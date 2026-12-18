@@ -27,13 +27,14 @@ bug, review Security for Agents to double-check your findings.
 
 ## Security & Memory-Safety Problem Patterns
 
-- **Bind-Time Frame & Ancestor Origin Eligibility**: A compromised renderer can
+- **Bind-Time Frame & Top-Level Origin Eligibility**: A compromised renderer can
   bypass Blink exposure checks and request Mojo interfaces directly. Browser
   brokers must enforce immutable context restrictions (secure/isolated context,
-  Permissions Policy, fenced-frame and guest-view restrictions, and non-opaque
-  committed origins across the full ancestor chain up to the outermost main
-  frame) when binding the interface rather than scattering partial checks across
-  individual IPC methods.
+  Permissions Policy, fenced-frame and guest-view restrictions, and a non-opaque
+  outermost main frame committed origin for Permissions Policy-delegated APIs,
+  or a non-opaque caller origin for service workers and non-delegated APIs) when
+  binding the interface rather than scattering partial checks across individual
+  IPC methods.
 - **Stale Data & Dangling Callbacks on Permission Revocation or Downgrade**:
   Closing active connections without clearing cached readings, stopping active
   notification/advertisement streams, and draining queued asynchronous requests
@@ -74,3 +75,10 @@ bug, review Security for Agents to double-check your findings.
 - **Disabled-by-default experimental features**: Issues reachable only when an
   off-by-default `base::Feature` or experimental `RuntimeEnabledFeature` is
   manually enabled.
+- **Explicit Permissions Policy delegation to sandboxed iframes**: When a
+  non-opaque top-level document explicitly delegates a Device API feature to a
+  sandboxed opaque-origin `<iframe>` via an `allow` attribute, Permissions
+  Policy intentionally permits that frame to use the top-level origin's
+  delegated capability. Only opaque outermost main frames and frames blocked by
+  Permissions Policy are rejected; explicitly delegated opaque child iframes are
+  not a security boundary bypass.

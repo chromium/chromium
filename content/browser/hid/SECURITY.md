@@ -15,9 +15,11 @@ bug, review Security for Agents to double-check your findings.
   (such as system keyboards, mice, and FIDO security keys) must be stripped via
   the HID blocklist before returning device info or opening connections.
 - **Bind-Time Context Eligibility**: Enforce Permissions Policy, fenced-frame
-  and guest-view restrictions, and non-opaque committed origins across the
-  ancestor chain when binding the service rather than in individual IPC
-  handlers.
+  and guest-view restrictions, and a non-opaque outermost main frame committed
+  origin (or a non-opaque origin for service workers) when binding the service
+  rather than in individual IPC handlers. A non-opaque top-level document may
+  intentionally delegate WebHID to a sandboxed opaque-origin iframe via
+  Permissions Policy (`allow="hid"`).
 - **Revocation & Synchronous Re-Entrancy**: Close active connections and fail
   pending requests when permission is revoked, complete state updates before
   invoking Mojo or observer callbacks, and guard modal chooser creation with a
