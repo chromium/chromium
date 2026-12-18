@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "cc/resources/ui_resource_client.h"
+#include "chrome/android/chrome_jni_headers/LayerTitleCache_shared_jni.h"
 #include "components/tab_groups/tab_group_id.h"
 
 namespace cc::slim {
@@ -127,11 +128,11 @@ class LayerTitleCache {
 
 namespace jni_zero {
 template <>
-inline android::LayerTitleCache* FromJniType<android::LayerTitleCache*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return android::LayerTitleCache::FromJavaObject(j_obj);
-}
+struct FromJniTrait<android::LayerTitleCache*, JLayerTitleCache> {
+  static android::LayerTitleCache* Convert(JavaRef<JLayerTitleCache> j_obj) {
+    return android::LayerTitleCache::FromJavaObject(j_obj);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_ANDROID_COMPOSITOR_LAYER_TITLE_CACHE_H_

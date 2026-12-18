@@ -11,6 +11,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
+#include "chrome/browser/ui/android/layouts/layouts_jni_headers/SceneLayer_shared_jni.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 namespace android {
@@ -65,11 +66,11 @@ class SceneLayer {
 
 namespace jni_zero {
 template <>
-inline android::SceneLayer* FromJniType<android::SceneLayer*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return android::SceneLayer::FromJavaObject(env, j_obj);
-}
+struct FromJniTrait<android::SceneLayer*, JSceneLayer> {
+  static android::SceneLayer* Convert(JNIEnv* env, JavaRef<JSceneLayer> j_obj) {
+    return android::SceneLayer::FromJavaObject(env, j_obj);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_UI_ANDROID_LAYOUTS_SCENE_LAYER_H_

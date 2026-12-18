@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/tab_ui/android/jni_headers/TabContentManager_shared_jni.h"
 #include "chrome/browser/thumbnail/cc/thumbnail_cache.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -173,11 +174,12 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
 
 namespace jni_zero {
 template <>
-inline android::TabContentManager* FromJniType<android::TabContentManager*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_obj) {
-  return android::TabContentManager::FromJavaObject(j_obj);
-}
+struct FromJniTrait<android::TabContentManager*, JTabContentManager> {
+  static android::TabContentManager* Convert(
+      JavaRef<JTabContentManager> j_obj) {
+    return android::TabContentManager::FromJavaObject(j_obj);
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_ANDROID_COMPOSITOR_TAB_CONTENT_MANAGER_H_

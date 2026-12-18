@@ -705,9 +705,12 @@ if (is_android) {
 
     public_deps = [
       ":persisted_tab_data",
+      "//chrome/android:chrome_jni_headers",
       "//chrome/browser/accessibility/accessibility_prefs",
       "//chrome/browser/android/webapk:webapk_sources",
       "//chrome/browser/glic/browser_ui",
+      "//chrome/browser/tab:jni_headers",
+      "//chrome/browser/tab_ui/android:jni_headers",
       "//chrome/browser/ui/tabs/alert:tab_alert",
     ]
 
@@ -837,7 +840,6 @@ if (is_android) {
       "//chrome/browser/sync/synced_set_up/android:jni_headers",
       "//chrome/browser/tab",
       "//chrome/browser/tab:impl",
-      "//chrome/browser/tab:jni_headers",
       "//chrome/browser/tab/protocol",
       "//chrome/browser/tab_group_suggestion",
       "//chrome/browser/tab_group_sync:android",

@@ -10,6 +10,8 @@
 #include <memory>
 
 #include "base/android/scoped_java_ref.h"
+#include "chrome/browser/tab/jni_headers/StorageLoadedData_shared_jni.h"
+#include "chrome/browser/tab/jni_headers/TabGroupCollectionData_shared_jni.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
 #include "chrome/browser/tab/storage_loading_context.h"
 #include "chrome/browser/tab/tab_group_collection_data.h"
@@ -67,49 +69,48 @@ base::android::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject>
-ToJniType<tabs::StorageLoadingContext::Warning>(
-    JNIEnv* env,
-    const tabs::StorageLoadingContext::Warning& input) {
-  return tabs::CreateStorageLoadWarning(env, input);
-}
+struct ToJniTrait<JStorageLoadedData_StorageLoadWarning,
+                  tabs::StorageLoadingContext::Warning> {
+  static ScopedJavaLocalRef<JStorageLoadedData_StorageLoadWarning> Convert(
+      JNIEnv* env,
+      const tabs::StorageLoadingContext::Warning& input) {
+    return tabs::CreateStorageLoadWarning(env, input);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<tabs::TabGroupCollectionData>(
-    JNIEnv* env,
-    const tabs::TabGroupCollectionData& input) {
-  return tabs::CreateTabGroupCollectionData(env, input);
-}
-
-template <>
-inline ScopedJavaLocalRef<jobject>
-ToJniType<std::unique_ptr<tabs::TabGroupCollectionData>>(
-    JNIEnv* env,
-    const std::unique_ptr<tabs::TabGroupCollectionData>& input) {
-  return input ? ToJniType(env, *input) : nullptr;
-}
+struct ToJniTrait<JTabGroupCollectionData,
+                  std::unique_ptr<tabs::TabGroupCollectionData>> {
+  static ScopedJavaLocalRef<JTabGroupCollectionData> Convert(
+      JNIEnv* env,
+      const std::unique_ptr<tabs::TabGroupCollectionData>& input) {
+    return input ? tabs::CreateTabGroupCollectionData(env, *input) : nullptr;
+  }
+};
 
 // TODO(469809169): Rather than using a const_cast, declare the function as
 // tabs_pb::TabState&& and having our codegen use std::move().
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<tabs_pb::TabState>(
-    JNIEnv* env,
-    const tabs_pb::TabState& input) {
-  return tabs::CreateLoadedTabState(env, const_cast<tabs_pb::TabState&>(input));
-}
+struct ToJniTrait<JStorageLoadedData_LoadedTabState, tabs_pb::TabState> {
+  static ScopedJavaLocalRef<JStorageLoadedData_LoadedTabState> Convert(
+      JNIEnv* env,
+      const tabs_pb::TabState& input) {
+    return tabs::CreateLoadedTabState(env,
+                                      const_cast<tabs_pb::TabState&>(input));
+  }
+};
 
 template <>
-inline tabs::StorageLoadedData* FromJniType<tabs::StorageLoadedData*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_storage_loaded_data) {
-  if (!j_storage_loaded_data) {
-    return nullptr;
+struct FromJniTrait<tabs::StorageLoadedData*, JStorageLoadedData> {
+  static tabs::StorageLoadedData* Convert(
+      JNIEnv* env,
+      JavaRef<JStorageLoadedData> j_storage_loaded_data) {
+    tabs::StorageLoadedDataAndroid* android_data =
+        tabs::StorageLoadedDataAndroid::FromJavaObject(env,
+                                                       j_storage_loaded_data);
+    return android_data ? android_data->GetData() : nullptr;
   }
-  tabs::StorageLoadedDataAndroid* android_data =
-      tabs::StorageLoadedDataAndroid::FromJavaObject(env,
-                                                     j_storage_loaded_data);
-  return android_data ? android_data->GetData() : nullptr;
-}
+};
 
 }  // namespace jni_zero
 

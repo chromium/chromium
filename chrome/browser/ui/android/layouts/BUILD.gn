@@ -40,8 +40,9 @@ source_set("android") {
     "scene_layer.h",
   ]
 
+  public_deps = [ ":layouts_jni_headers" ]
+
   deps = [
-    ":layouts_jni_headers",
     "//cc/slim",
     "//skia",
   ]
