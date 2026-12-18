@@ -30,6 +30,7 @@
 #if BUILDFLAG(IS_MAC)
 #include "crypto/apple/scoped_fake_keychain_v2.h"
 #endif
+#include "google_apis/gaia/gaia_id.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -103,10 +104,13 @@ TEST_F(StandaloneTrustedVaultFrontendTest,
       observation(&observer);
   observation.Observe(&client);
 
-  // Issue `StoreKeys()`, `FetchKeys()`, `CanEnroll()`, and `Enroll()` before
-  // the backend is initialized. (`ClearLocalDataForAccount()` is omitted here
-  // because clearing keys before a subsequent `FetchKeys()` can trigger macOS
-  // iCloud Keychain recovery, which hangs on unmocked auth/network fakes.)
+  // Issue `StoreKeys()`, `FetchKeys()`, `IsEnrolled()`, `CanEnroll()`, and
+  // `Enroll()` before the backend is initialized. (`ClearLocalDataForAccount()`
+  // is omitted here because clearing keys before a subsequent `FetchKeys()` can
+  // trigger macOS iCloud Keychain recovery, which hangs on unmocked
+  // auth/network fakes. `IsEnrolled()` uses a non-primary account so it will
+  // not issue a server request that hangs on unmocked auth/network fakes once
+  // implemented.)
   EXPECT_CALL(observer, OnTrustedVaultKeysChanged).Times(0);
   frontend->StoreKeys(account_info.gaia, SecurityDomainId::kChromeSync, {kKey},
                       /*last_key_version=*/1,
@@ -115,6 +119,12 @@ TEST_F(StandaloneTrustedVaultFrontendTest,
       fetch_keys_future;
   frontend->FetchKeys(account_info, SecurityDomainId::kChromeSync,
                       fetch_keys_future.GetCallback());
+  CoreAccountInfo other_account;
+  other_account.gaia = GaiaId("other_user");
+  base::test::TestFuture<bool, TrustedVaultClient::Staleness>
+      is_enrolled_future;
+  frontend->IsEnrolled(other_account, SecurityDomainId::kChromeSync,
+                       is_enrolled_future.GetCallback());
   base::test::TestFuture<bool> can_enroll_future;
   frontend->CanEnroll(account_info, SecurityDomainId::kChromeSync,
                       can_enroll_future.GetCallback());
@@ -123,16 +133,18 @@ TEST_F(StandaloneTrustedVaultFrontendTest,
                    enroll_future.GetCallback());
 
   task_environment_.RunUntilIdle();
-  // `FetchKeys()`, `CanEnroll()`, and `Enroll()` must not complete before
-  // `InitializeBackendForTesting()` is called.
+  // `FetchKeys()`, `IsEnrolled()`, `CanEnroll()`, and `Enroll()` must not
+  // complete before `InitializeBackendForTesting()` is called.
   EXPECT_FALSE(fetch_keys_future.IsReady());
+  EXPECT_FALSE(is_enrolled_future.IsReady());
   EXPECT_FALSE(can_enroll_future.IsReady());
   EXPECT_FALSE(enroll_future.IsReady());
   testing::Mock::VerifyAndClearExpectations(&observer);
 
   // Initialize the backend; `ReadDataFromDisk()` and the queued `StoreKeys()`,
-  // `FetchKeys()`, `CanEnroll()`, and `Enroll()` tasks should now run in FIFO
-  // order, and the queued trigger should be propagated to observers.
+  // `FetchKeys()`, `IsEnrolled()`, `CanEnroll()`, and `Enroll()` tasks should
+  // now run in FIFO order, and the queued trigger should be propagated to
+  // observers.
   EXPECT_CALL(observer,
               OnTrustedVaultKeysChanged(
                   Eq(TrustedVaultUserActionTriggerForUMA::kProfileMenu)));
@@ -140,6 +152,9 @@ TEST_F(StandaloneTrustedVaultFrontendTest,
       std::make_unique<FakeLocalDomainsStorageFileAccess>()));
   EXPECT_THAT(fetch_keys_future.Get(),
               ElementsAre(TrustedVaultKeyAndVersion(kKey, 1)));
+  EXPECT_FALSE(is_enrolled_future.Get<0>());
+  EXPECT_EQ(is_enrolled_future.Get<1>(),
+            TrustedVaultClient::Staleness::kUnknown);
   EXPECT_FALSE(can_enroll_future.Get());
   EXPECT_TRUE(enroll_future.Get<0>().empty());
   EXPECT_EQ(enroll_future.Get<1>(), -1);

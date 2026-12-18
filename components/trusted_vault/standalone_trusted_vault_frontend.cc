@@ -510,6 +510,25 @@ void StandaloneTrustedVaultFrontend::AddTrustedRecoveryMethod(
                      base::BindPostTaskToCurrentDefault(std::move(cb))));
 }
 
+void StandaloneTrustedVaultFrontend::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    SecurityDomainId security_domain,
+    base::OnceCallback<void(bool, TrustedVaultClient::Staleness)> cb) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!backend_) {
+    pending_tasks_after_backend_initialization_.push_back(base::BindOnce(
+        &StandaloneTrustedVaultFrontend::IsEnrolled, base::Unretained(this),
+        account_info, security_domain, std::move(cb)));
+    return;
+  }
+  backend_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&StandaloneTrustedVaultBackend::IsEnrolled,
+                     base::Unretained(backend_.get()), account_info,
+                     security_domain,
+                     base::BindPostTaskToCurrentDefault(std::move(cb))));
+}
+
 void StandaloneTrustedVaultFrontend::CanEnroll(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,

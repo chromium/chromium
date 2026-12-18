@@ -678,6 +678,15 @@ void StandaloneTrustedVaultBackend::AddTrustedRecoveryMethod(
               std::move(cb)));
 }
 
+void StandaloneTrustedVaultBackend::IsEnrolled(
+    const CoreAccountInfo& account_info,
+    SecurityDomainId security_domain,
+    IsEnrolledCallback cb) {
+  CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
+  // TODO(crbug.com/597707930): Implement enrollment status checking.
+  std::move(cb).Run(false, TrustedVaultClient::Staleness::kUnknown);
+}
+
 void StandaloneTrustedVaultBackend::CanEnroll(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,

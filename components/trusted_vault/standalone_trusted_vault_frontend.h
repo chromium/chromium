@@ -103,6 +103,10 @@ class StandaloneTrustedVaultFrontend
                                 const std::vector<uint8_t>& public_key,
                                 int method_type_hint,
                                 base::OnceCallback<void(bool)> cb);
+  void IsEnrolled(
+      const CoreAccountInfo& account_info,
+      SecurityDomainId security_domain,
+      base::OnceCallback<void(bool, TrustedVaultClient::Staleness)> cb);
   void CanEnroll(const CoreAccountInfo& account_info,
                  SecurityDomainId security_domain,
                  base::OnceCallback<void(bool)> cb);
