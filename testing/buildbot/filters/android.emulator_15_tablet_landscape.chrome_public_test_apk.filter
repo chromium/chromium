@@ -25,9 +25,6 @@
 # crbug.com/401287512
 -org.chromium.chrome.browser.contextualsearch.ContextualSearchInstrumentationTest.testNonResolveGesture
 
-# crbug.com/393388366
--org.chromium.chrome.browser.desktop_windowing.AppHeaderCoordinatorBrowserTest.testKeyboardInDesktopWindow_RootViewPadded
-
 # crbug.com/401289440
 -org.chromium.chrome.browser.contextualsearch.ContextualSearchTriggerTest.*
 
