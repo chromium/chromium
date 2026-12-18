@@ -1655,7 +1655,7 @@ ReadAnythingAppController::GetLanguagesEnabledInPref() const {
 }
 
 int ReadAnythingAppController::HighlightGranularity() const {
-  return read_aloud_model_.highlight_granularity();
+  return std::to_underlying(read_aloud_model_.highlight_granularity());
 }
 
 int ReadAnythingAppController::LastNonDisabledLineFocus() const {
@@ -2392,7 +2392,7 @@ void ReadAnythingAppController::OnHighlightGranularityChanged(
           ToMojomEnum<read_anything::mojom::HighlightGranularity>(
               granularity)) {
     page_handler_->OnHighlightGranularityChanged(maybe_enum.value());
-    read_aloud_model_.set_highlight_granularity(granularity);
+    read_aloud_model_.set_highlight_granularity(maybe_enum.value());
   }
 }
 

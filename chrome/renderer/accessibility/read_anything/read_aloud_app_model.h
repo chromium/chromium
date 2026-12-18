@@ -88,8 +88,11 @@ class ReadAloudAppModel {
   void SetVoice(const std::string& voice, const std::string& lang) {
     voices_[lang] = voice;
   }
-  int highlight_granularity() const { return highlight_granularity_; }
-  void set_highlight_granularity(int granularity) {
+  read_anything::mojom::HighlightGranularity highlight_granularity() const {
+    return highlight_granularity_;
+  }
+  void set_highlight_granularity(
+      read_anything::mojom::HighlightGranularity granularity) {
     highlight_granularity_ = granularity;
   }
   const std::string& default_language_code() const {
@@ -137,8 +140,8 @@ class ReadAloudAppModel {
   base::flat_map<std::string, std::string> voices_;
 
   // The current granularity being used for the reading highlight.
-  int highlight_granularity_ =
-      (int)read_anything::mojom::HighlightGranularity::kDefaultValue;
+  read_anything::mojom::HighlightGranularity highlight_granularity_ =
+      read_anything::mojom::HighlightGranularity::kDefaultValue;
 
   // The default language code, used as a fallback in case the page language
   // is invalid. It's not guaranteed that default_language_code_ will always

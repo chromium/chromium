@@ -6,7 +6,6 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -63,14 +62,6 @@ class ReadAnythingReadAloudAppModelTest : public testing::Test {
   void SetVoice(const std::string& voice, const std::string& lang) {
     model_->SetVoice(voice, lang);
   }
-
-  int HighlightGranularity() { return model_->highlight_granularity(); }
-
-  void SetHighlightGranularity(int granularity) {
-    model_->set_highlight_granularity(granularity);
-  }
-
-  bool IsHighlightOn() { return model_->IsHighlightOn(); }
 
   std::string DefaultLanguage() { return model_->default_language_code(); }
 
@@ -176,9 +167,8 @@ TEST_F(ReadAnythingReadAloudAppModelTest, OnSettingsRestoredFromPrefs) {
   EXPECT_THAT(Voices(),
               testing::UnorderedElementsAre(testing::Pair("en", "Mulan"),
                                             testing::Pair("fr", "Shang")));
-  EXPECT_EQ(
-      HighlightGranularity(),
-      std::to_underlying(read_anything::mojom::HighlightGranularity::kWord));
+  EXPECT_EQ(model().highlight_granularity(),
+            read_anything::mojom::HighlightGranularity::kWord);
 }
 
 TEST_F(ReadAnythingReadAloudAppModelTest, SpeechPlaying) {
@@ -236,17 +226,16 @@ TEST_F(ReadAnythingReadAloudAppModelTest, Voices) {
 }
 
 TEST_F(ReadAnythingReadAloudAppModelTest, Highlight) {
-  EXPECT_EQ(HighlightGranularity(), 0);
+  using read_anything::mojom::HighlightGranularity;
+  EXPECT_EQ(model().highlight_granularity(), HighlightGranularity::kOn);
 
-  const int off = 1;
-  SetHighlightGranularity(off);
-  EXPECT_EQ(HighlightGranularity(), off);
-  EXPECT_FALSE(IsHighlightOn());
+  model().set_highlight_granularity(HighlightGranularity::kOff);
+  EXPECT_EQ(model().highlight_granularity(), HighlightGranularity::kOff);
+  EXPECT_FALSE(model().IsHighlightOn());
 
-  const int on = 0;
-  SetHighlightGranularity(on);
-  EXPECT_EQ(HighlightGranularity(), on);
-  EXPECT_TRUE(IsHighlightOn());
+  model().set_highlight_granularity(HighlightGranularity::kOn);
+  EXPECT_EQ(model().highlight_granularity(), HighlightGranularity::kOn);
+  EXPECT_TRUE(model().IsHighlightOn());
 }
 
 TEST_F(ReadAnythingReadAloudAppModelTest, DefaultLanguageCode) {

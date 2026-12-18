@@ -29,7 +29,7 @@ void ReadAloudAppModel::OnSettingsRestoredFromPrefs(
   speech_rate_ = speech_rate;
   languages_enabled_in_pref_ = std::move(languages_enabled_in_pref);
   voices_ = std::move(voices);
-  highlight_granularity_ = static_cast<size_t>(granularity);
+  highlight_granularity_ = granularity;
 }
 
 void ReadAloudAppModel::SetLanguageEnabled(const std::string& lang,
@@ -43,7 +43,7 @@ void ReadAloudAppModel::SetLanguageEnabled(const std::string& lang,
 
 bool ReadAloudAppModel::IsHighlightOn() {
   return highlight_granularity_ !=
-         static_cast<int>(read_anything::mojom::HighlightGranularity::kOff);
+         read_anything::mojom::HighlightGranularity::kOff;
 }
 
 void ReadAloudAppModel::ResetAndLogSingleSampleMetrics() {
