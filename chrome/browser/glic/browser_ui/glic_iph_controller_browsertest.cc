@@ -14,7 +14,7 @@
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
-#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/profiles/profile.h"
@@ -41,10 +41,9 @@ namespace {
 
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kFirstTab);
 
-
 }  // namespace
 
-using TestBase = GlicBrowserFeaturePromoTest;
+using TestBase = GlicBrowserTestMixin<InteractiveFeaturePromoTest>;
 
 class GlicIphControllerTestBase : public TestBase {
  public:
@@ -141,8 +140,7 @@ IN_PROC_BROWSER_TEST_F(GlicIphControllerTestClassic,
 class GlicIphControllerTestTryIt : public GlicIphControllerTestBase {
  public:
   GlicIphControllerTestTryIt()
-      : GlicIphControllerTestBase({feature_engagement::kIPHGlicTryItFeature}) {
-  }
+      : GlicIphControllerTestBase({feature_engagement::kIPHGlicTryItFeature}) {}
 
   ~GlicIphControllerTestTryIt() override = default;
 };
@@ -196,17 +194,16 @@ IN_PROC_BROWSER_TEST_F(GlicIphControllerTestMultiInstance,
   VerifyGlicOpensAndConnects();
 }
 
-class GlicIphControllerWarmingInteractiveUiTest
-    : public GlicIphControllerTestBase {
+class GlicIphControllerWarmingBrowserTest : public GlicIphControllerTestBase {
  public:
-  GlicIphControllerWarmingInteractiveUiTest()
+  GlicIphControllerWarmingBrowserTest()
       : GlicIphControllerTestBase({feature_engagement::kIPHGlicTryItFeature}) {
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{features::kGlicWarmOnIph,
                               features::kGlicAnchorEntryPointForOnboardedUsers},
         /*disabled_features=*/{features::kGlicWarming});
   }
-  ~GlicIphControllerWarmingInteractiveUiTest() override = default;
+  ~GlicIphControllerWarmingBrowserTest() override = default;
 
   void SetUp() override {
     ForceConnectionTypeForTesting(
@@ -229,7 +226,7 @@ class GlicIphControllerWarmingInteractiveUiTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicIphControllerWarmingInteractiveUiTest,
+IN_PROC_BROWSER_TEST_F(GlicIphControllerWarmingBrowserTest,
                        WarmsOnIphShownWhenFeatureEnabled) {
   base::HistogramTester histogram_tester;
   EXPECT_FALSE(IsWarmed());
@@ -245,17 +242,17 @@ IN_PROC_BROWSER_TEST_F(GlicIphControllerWarmingInteractiveUiTest,
       GlicWebContentsWarmingPool::ContainerCreationReason::kIph, 1);
 }
 
-class GlicIphControllerWarmingDisabledInteractiveUiTest
+class GlicIphControllerWarmingDisabledBrowserTest
     : public GlicIphControllerTestBase {
  public:
-  GlicIphControllerWarmingDisabledInteractiveUiTest()
+  GlicIphControllerWarmingDisabledBrowserTest()
       : GlicIphControllerTestBase({feature_engagement::kIPHGlicTryItFeature}) {
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{features::kGlicAnchorEntryPointForOnboardedUsers},
         /*disabled_features=*/{features::kGlicWarmOnIph,
                                features::kGlicWarming});
   }
-  ~GlicIphControllerWarmingDisabledInteractiveUiTest() override = default;
+  ~GlicIphControllerWarmingDisabledBrowserTest() override = default;
 
   void SetUp() override {
     ForceConnectionTypeForTesting(
@@ -278,7 +275,7 @@ class GlicIphControllerWarmingDisabledInteractiveUiTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicIphControllerWarmingDisabledInteractiveUiTest,
+IN_PROC_BROWSER_TEST_F(GlicIphControllerWarmingDisabledBrowserTest,
                        DoesNotWarmOnIphShownWhenFeatureDisabled) {
   base::HistogramTester histogram_tester;
   EXPECT_FALSE(IsWarmed());
