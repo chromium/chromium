@@ -61,6 +61,18 @@ for Gemini Enterprise features.
   - `GlicEnabling::HasConsentedForProfile()` reads the GEiC FRE status for
     GEiC profiles, so consent-gated Glic features wait for the GEiC FRE.
   - Developer switches: `--geic-always-skip-fre` and `--geic-reset-fre`.
+- **Provider-Gated Features (`GlicProviderSpec`)**: Glic features whose
+  availability depends on the provider are `GlicFeature` values
+  (`glic_provider_feature.mojom`). Production code checks them only through
+  `glic::GetGlicProviderSpec(profile).SupportsFeature()` (or a
+  `GlicEnabling::Is<Feature>Enabled()` helper that calls it) and reads their
+  parameters through `GlicProviderSpec::Get<Feature>FeatureParams()`. Their
+  flags live in `//chrome/browser/glic/public/provider_features.h`, which only
+  the spec implementation, `about_flags.cc` and tests include; a flag that
+  also keys a New Badge may stay in `features.h`.
+  `GeminiEnterpriseGlicProviderSpec` returns `false` for features GEiC doesn't
+  support. See
+  `//chrome/browser/glic/knowledge_base/gate-provider-features-via-spec.md`.
 
 ## Owners
 

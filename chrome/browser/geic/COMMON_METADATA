@@ -12,6 +12,7 @@ agentic_review: {
     rules: "chrome/browser/glic/gemini_enterprise/knowledge_base/enforce-https-and-origin-allowlist-for-urls.md"
     rules: "chrome/browser/glic/gemini_enterprise/knowledge_base/verify-tab-ownership-and-focus-before-reuse-or-close.md"
     rules: "chrome/browser/glic/gemini_enterprise/knowledge_base/keep-mojom-enums-and-geic-histograms-synced.md"
+    rules: "chrome/browser/glic/knowledge_base/gate-provider-features-via-spec.md"
   }
   capability_groups: {
     path_expression: "(?:.*/)?[^/]*policy[^/]*\\.(?:h|cc)|components/policy/resources/templates/.*"
