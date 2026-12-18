@@ -51,14 +51,15 @@ using autofill::EntityInstance;
 namespace {
 
 // Creates a date formatter for the given locale.
-NSDateFormatter* CreateDateFormatterForLocale(const std::string& locale) {
+NSDateFormatter* CreateDateFormatterForLocale(
+    const base::i18n::LanguageTag& locale) {
   NSDateFormatter* dateFormatter = [[NSDateFormatter alloc] init];
   // The desired format is the following: "Jun 10, 2024".
   // This maps to NSDateFormatterMediumStyle.
   dateFormatter.dateStyle = NSDateFormatterMediumStyle;
   dateFormatter.timeStyle = NSDateFormatterNoStyle;
-  dateFormatter.locale =
-      [NSLocale localeWithLocaleIdentifier:base::SysUTF8ToNSString(locale)];
+  dateFormatter.locale = [NSLocale
+      localeWithLocaleIdentifier:base::SysUTF8ToNSString(locale.tag_string())];
   return dateFormatter;
 }
 
@@ -164,8 +165,7 @@ void LogEntitySaveOrUpdate(AutofillAIEntityEditMode mode,
     _identityManager = identityManager;
     _appLocale = appLocale;
     _geoIpCountryCode = std::move(geoIpCountryCode);
-    _dateFormatter =
-        CreateDateFormatterForLocale(std::string(_appLocale->tag_string()));
+    _dateFormatter = CreateDateFormatterForLocale(*_appLocale);
     _itemFactory =
         [[AutofillAIEntityEditItemFactory alloc] initWithLocale:*_appLocale
                                                   dateFormatter:_dateFormatter
