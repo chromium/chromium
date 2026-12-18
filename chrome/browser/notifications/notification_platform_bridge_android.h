@@ -15,6 +15,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/notifications/displayed_notifications_dispatch_callback.h"
+#include "chrome/browser/notifications/jni_headers/ActionInfo_shared_jni.h"
 #include "chrome/browser/notifications/notification_common.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
 #include "ui/message_center/public/cpp/notification.h"
@@ -197,18 +198,14 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
   base::WeakPtrFactory<NotificationPlatformBridgeAndroid> weak_factory_{this};
 };
 
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaActionInfo(
-    JNIEnv* env,
-    const message_center::ButtonInfo& button);
-
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<message_center::ButtonInfo>(
-    JNIEnv* env,
-    const message_center::ButtonInfo& input) {
-  return ConvertToJavaActionInfo(env, input);
-}
+struct ToJniTrait<JActionInfo, message_center::ButtonInfo> {
+  static ScopedJavaLocalRef<JActionInfo> Convert(
+      JNIEnv* env,
+      const message_center::ButtonInfo& button);
+};
 
 }  // namespace jni_zero
 

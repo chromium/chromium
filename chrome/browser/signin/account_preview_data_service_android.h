@@ -5,7 +5,8 @@
 #ifndef CHROME_BROWSER_SIGNIN_ACCOUNT_PREVIEW_DATA_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_SIGNIN_ACCOUNT_PREVIEW_DATA_SERVICE_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "chrome/browser/signin/services/android/jni_headers/AccountPreviewDataService_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace signin {
 class AccountPreviewDataService;
@@ -14,9 +15,12 @@ class AccountPreviewDataService;
 namespace jni_zero {
 
 template <>
-base::android::ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    signin::AccountPreviewDataService* service);
+struct ToJniTrait<JAccountPreviewDataService,
+                  signin::AccountPreviewDataService*> {
+  static ScopedJavaLocalRef<JAccountPreviewDataService> Convert(
+      JNIEnv* env,
+      signin::AccountPreviewDataService* service);
+};
 
 }  // namespace jni_zero
 

@@ -54,8 +54,8 @@
 #include "ui/native_theme/native_theme.h"
 
 // Must come after headers that provide symbols used by @JniType.
-#include "chrome/android/chrome_jni_headers/ActionInfo_jni.h"
 #include "chrome/android/chrome_jni_headers/NotificationPlatformBridge_jni.h"
+#include "chrome/browser/notifications/jni_headers/ActionInfo_jni.h"
 
 using base::android::AttachCurrentThread;
 using base::android::JavaRef;
@@ -552,7 +552,11 @@ NotificationPlatformBridgeAndroid::RegeneratedNotificationInfo::
 NotificationPlatformBridgeAndroid::RegeneratedNotificationInfo::
     ~RegeneratedNotificationInfo() = default;
 
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaActionInfo(
+namespace jni_zero {
+
+// static
+ScopedJavaLocalRef<JActionInfo>
+ToJniTrait<JActionInfo, message_center::ButtonInfo>::Convert(
     JNIEnv* env,
     const message_center::ButtonInfo& button) {
   std::u16string title = button.title;
@@ -565,6 +569,8 @@ base::android::ScopedJavaLocalRef<jobject> ConvertToJavaActionInfo(
       JNI_NotificationPlatformBridge_ConvertToJavaBitmap(env, button.icon);
   return Java_ActionInfo_createActionInfo(env, title, icon, type, placeholder);
 }
+
+}  // namespace jni_zero
 
 DEFINE_JNI(ActionInfo)
 DEFINE_JNI(NotificationPlatformBridge)

@@ -274,10 +274,12 @@ source_set("android") {
     "unused_site_permissions_bridge.h",
   ]
 
-  public_deps = [ "//chrome/browser/ui/safety_hub" ]
+  public_deps = [
+    ":jni_headers",
+    "//chrome/browser/ui/safety_hub",
+  ]
 
   deps = [
-    ":jni_headers",
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
     "//components/content_settings/core/common",

@@ -6,6 +6,9 @@
 
 #include <jni.h>
 
+#include <optional>
+#include <string>
+
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/notreached.h"
@@ -14,10 +17,9 @@
 #include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
 
-// Must come after all headers that specialize FromJniType() / ToJniType().
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/safety_hub/android/jni_headers/MagicStackBridge_jni.h"
 #include "chrome/browser/safety_hub/android/jni_headers/MagicStackEntry_jni.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
 
 namespace {
 
@@ -40,12 +42,18 @@ std::string ModuleTypeToString(safety_hub::SafetyHubModuleType module) {
 
 }  // namespace
 
-base::android::ScopedJavaLocalRef<jobject> ToJavaMagicStackEntry(
+namespace jni_zero {
+
+// static
+ScopedJavaLocalRef<JMagicStackEntry>
+ToJniTrait<JMagicStackEntry, MenuNotificationEntry>::Convert(
     JNIEnv* env,
     const MenuNotificationEntry& obj) {
-  return Java_MagicStackEntry_create(env, obj.label,
-                                     ModuleTypeToString(obj.module));
+  return MagicStackEntryJni::create(env, obj.label,
+                                    ModuleTypeToString(obj.module));
 }
+
+}  // namespace jni_zero
 
 static std::optional<MenuNotificationEntry>
 JNI_MagicStackBridge_GetModuleToShow(JNIEnv* env, Profile* profile) {

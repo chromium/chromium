@@ -75,8 +75,9 @@ source_set("notifications") {
       "scheduler/tips_agent_android.h",
     ]
 
+    public_deps += [ ":jni_headers" ]
+
     deps += [
-      ":jni_headers",
       "//components/content_settings/core/common",
       "//components/pref_registry",
       "//components/search_engines",
@@ -664,6 +665,7 @@ if (!is_android) {
 if (is_android) {
   android_library("java") {
     sources = [
+      "android/java/src/org/chromium/chrome/browser/notifications/ActionInfo.java",
       "android/java/src/org/chromium/chrome/browser/notifications/ChromeNotificationWrapperBuilder.java",
       "android/java/src/org/chromium/chrome/browser/notifications/NotificationBuilderBase.java",
       "android/java/src/org/chromium/chrome/browser/notifications/NotificationConstants.java",
@@ -723,6 +725,7 @@ if (is_android) {
 
   generate_jni("jni_headers") {
     sources = [
+      "android/java/src/org/chromium/chrome/browser/notifications/ActionInfo.java",
       "android/java/src/org/chromium/chrome/browser/notifications/NotificationSettingsBridge.java",
       "android/java/src/org/chromium/chrome/browser/notifications/NotificationSystemStatusUtil.java",
     ]
