@@ -15,7 +15,7 @@
 #include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
-#include "ui/accessibility/ax_action_handler.h"
+#include "ui/accessibility/ax_action_handler_base.h"
 #include "ui/accessibility/ax_tree_serializer.h"
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/views/accessibility/ax_aura_obj_cache.h"
@@ -53,7 +53,7 @@ using AuraAXTreeSerializer =
 // updates, handling accessibility events, performing hit tests, etc.
 // TODO(https://crbug.com/40672441): This is currently aura-only, but it will be
 // modified to work with Views on macOS as well.
-class VIEWS_EXPORT ViewsAXManager : public ui::AXActionHandler,
+class VIEWS_EXPORT ViewsAXManager : public ui::AXActionHandlerBase,
                                     public views::AXAuraObjCache::Delegate,
                                     public views::AXUpdateObserver {
  public:
@@ -71,7 +71,7 @@ class VIEWS_EXPORT ViewsAXManager : public ui::AXActionHandler,
 
   void SetA11yOverrideWindow(aura::Window* a11y_override_window);
 
-  // ui::AXActionHandler:
+  // ui::AXActionHandlerBase:
   void PerformAction(const ui::AXActionData& data) override;
 
   // views::AXAuraObjCache::Delegate:

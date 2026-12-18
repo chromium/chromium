@@ -14,9 +14,7 @@ struct AXActionData;
 
 // Classes that host an accessibility tree in the browser process that also wish
 // to become visible to accessibility clients (e.g. for relaying targets to
-// source accessibility trees), can subclass this class. However, unless you
-// need to have more control over how |tree_id_| is set, most classes will want
-// to inherit from AXActionHandler instead, which manages it automatically.
+// source accessibility trees) can subclass this class.
 //
 // Subclasses can use |tree_id| when annotating their |AXNodeData| for clients
 // to respond with the appropriate target node id.
@@ -47,11 +45,6 @@ class AX_BASE_EXPORT AXActionHandlerBase {
   void RemoveAXTreeID();
 
  private:
-  // Register or unregister this class with |AXActionHandlerRegistry|.
-  void UpdateActiveState(bool active);
-
-  // Manually set in this base class, but automatically set by instances of the
-  // subclass AXActionHandler, which most classes inherit from.
   AXTreeID tree_id_;
 };
 

@@ -21,6 +21,7 @@
 #include "services/accessibility/android/pane_title_handler.h"
 #include "services/accessibility/android/public/mojom/accessibility_helper.mojom-shared.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_source_checker.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -49,6 +50,7 @@ AXTreeSourceAndroid::AXTreeSourceAndroid(
       window_(window),
       delegate_(delegate),
       serialization_delegate_(std::move(serialization_delegate)) {
+  SetAXTreeID(ui::AXTreeID::CreateNewAXTreeID());
   CHECK(serialization_delegate_);
   serialization_delegate_->BindTree(this);
 }

@@ -17,6 +17,7 @@
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/accessibility/ax_event.h"
+#include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_source_checker.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/aura/client/focus_client.h"
@@ -470,6 +471,7 @@ void ViewsAXManager::DispatchAccessibilityEvents(
 
 ViewsAXManager::ViewsAXManager()
     : cache_(std::make_unique<views::AXAuraObjCache>()) {
+  SetAXTreeID(ui::AXTreeID::CreateNewAXTreeID());
   views::AXUpdateNotifier::Get()->AddObserver(this);
 }
 

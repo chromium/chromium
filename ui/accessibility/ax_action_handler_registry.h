@@ -11,7 +11,6 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
-#include "ui/accessibility/ax_action_handler.h"
 #include "ui/accessibility/ax_base_export.h"
 #include "ui/accessibility/ax_tree_id.h"
 
@@ -22,6 +21,7 @@ class NoDestructor;
 
 namespace ui {
 
+struct AXActionData;
 class AXActionHandlerBase;
 
 // An observer is informed of all automation actions.
@@ -37,14 +37,10 @@ class AXActionHandlerObserver : public base::CheckedObserver {
   virtual void TreeRemoved(AXTreeID tree_id) {}
 };
 
-// This class generates and saves a runtime id for an accessibility tree.
-// It provides a few distinct forms of generating an id:
-//     - from a frame id (which consists of a process and routing id)
-//     - from a backing |AXActionHandlerBase| object
-//
-// The first form allows underlying instances to change but refer to the same
-// frame.
-// The second form allows this registry to track the object for later retrieval.
+// Tracks mappings between existing accessibility tree IDs and their
+// corresponding frame IDs (process and routing ID pairs) or backing
+// `AXActionHandlerBase` objects for later lookup, and notifies observers of
+// automation actions and tree removals.
 class AX_BASE_EXPORT AXActionHandlerRegistry final {
  public:
   using FrameID = std::pair<int, int>;
@@ -86,15 +82,7 @@ class AX_BASE_EXPORT AXActionHandlerRegistry final {
  private:
   friend base::NoDestructor<AXActionHandlerRegistry>;
 
-  // Allows registration of tree ids meant to be internally by AXActionHandler*.
-  // These typically involve the creation of a new tree id.
-  friend AXActionHandler;
-  friend AXActionHandlerBase;
-
   AXActionHandlerRegistry();
-
-  // Get or create a ax tree id keyed on |handler|.
-  AXTreeID GetOrCreateAXTreeID(AXActionHandlerBase* handler);
 
   // Maps an accessibility tree to its frame via ids.
   std::map<AXTreeID, FrameID> ax_tree_to_frame_id_map_;

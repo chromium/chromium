@@ -61,17 +61,6 @@ AXTreeID AXActionHandlerRegistry::GetAXTreeID(
   return AXTreeIDUnknown();
 }
 
-AXTreeID AXActionHandlerRegistry::GetOrCreateAXTreeID(
-    AXActionHandlerBase* handler) {
-  for (auto it : id_to_action_handler_) {
-    if (it.second == handler)
-      return it.first;
-  }
-  AXTreeID new_id = AXTreeID::CreateNewAXTreeID();
-  SetAXTreeID(new_id, handler);
-  return new_id;
-}
-
 AXActionHandlerBase* AXActionHandlerRegistry::GetActionHandler(
     AXTreeID ax_tree_id) {
   auto it = id_to_action_handler_.find(ax_tree_id);

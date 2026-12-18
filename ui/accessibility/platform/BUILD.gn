@@ -285,8 +285,6 @@ component("platform") {
         "browser_accessibility_cocoa.h",
       ]
       sources += [
-        "ax_event_intent_mac.h",
-        "ax_event_intent_mac.mm",
         "ax_platform_node_cocoa.h",
         "ax_platform_node_cocoa.mm",
         "ax_platform_node_mac.mm",
