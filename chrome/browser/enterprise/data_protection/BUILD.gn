@@ -47,10 +47,12 @@ source_set("unit_tests") {
     "//ui/base/clipboard:clipboard_test_support",
   ]
 
-  if ((enterprise_data_controls || enterprise_screenshot_protection) &&
-      !is_android) {
+  if (enterprise_data_controls || enterprise_screenshot_protection) {
     sources += [ "paste_allowed_request_unittest.cc" ]
-    deps += [ "//components/enterprise/connectors/core:cloud_content_scanning" ]
+    deps += [
+      "//components/enterprise/connectors/core",
+      "//components/enterprise/connectors/core:cloud_content_scanning",
+    ]
     if (is_chromeos) {
       deps += [
         "//chromeos/ash/components/network",

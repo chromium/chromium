@@ -259,15 +259,13 @@ source_set("enterprise") {
       "data_protection/data_protection_navigation_observer.h",
       "data_protection/data_protection_page_user_data.h",
       "data_protection/data_protection_url_lookup_service_factory.h",
+      "data_protection/paste_allowed_request.h",
     ]
 
     # TODO(b/352728209): Update the logic for which file compiles on Android
     # when the proper methods have been migrated to components/.
     if (!is_android) {
-      public += [
-        "data_protection/clipboard_toast_tracker.h",
-        "data_protection/paste_allowed_request.h",
-      ]
+      public += [ "data_protection/clipboard_toast_tracker.h" ]
     }
   }
 
@@ -756,13 +754,11 @@ source_set("impl") {
       "data_controls/chrome_clipboard_context.cc",
       "data_protection/data_protection_clipboard_utils.cc",
       "data_protection/data_protection_clipboard_utils_types.cc",
+      "data_protection/paste_allowed_request.cc",
     ]
     deps += [ "//chrome/browser/enterprise/data_controls" ]
     if (!is_android) {
-      sources += [
-        "data_protection/clipboard_toast_tracker.cc",
-        "data_protection/paste_allowed_request.cc",
-      ]
+      sources += [ "data_protection/clipboard_toast_tracker.cc" ]
       deps += [
         "//chrome/browser/ui/toasts",
         "//chrome/browser/ui/toasts/api:toasts",

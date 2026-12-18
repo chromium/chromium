@@ -69,6 +69,11 @@ class ContentAnalysisDialogDelegateAndroid
   void SetJustificationForTesting(const std::u16string& text) override;
   std::optional<std::u16string> GetJustification() override;
 
+  // Returns the Java dialog, which is null while the dialog is hidden.
+  const base::android::JavaRef<jobject>& java_bridge_for_testing() const {
+    return java_bridge_;
+  }
+
  protected:
   // Buttons of the dialog. An empty text means the button isn't shown.
   struct DialogButtons {

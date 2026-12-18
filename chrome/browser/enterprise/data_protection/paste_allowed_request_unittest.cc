@@ -4,9 +4,12 @@
 
 #include "chrome/browser/enterprise/data_protection/paste_allowed_request.h"
 
+#include <vector>
+
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
@@ -31,6 +34,10 @@
 #include "ui/base/clipboard/clipboard_monitor.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "components/enterprise/connectors/core/features.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/ash/components/network/network_handler.h"
@@ -117,10 +124,7 @@ class TestClipboardRequestHandler
 class PasteAllowedRequestTest : public testing::Test {
  public:
   PasteAllowedRequestTest()
-      : profile_manager_(TestingBrowserProcess::GetGlobal()) {
-    EXPECT_TRUE(profile_manager_.SetUp());
-    profile_ = profile_manager_.CreateTestingProfile("test-user-1");
-  }
+      : PasteAllowedRequestTest(std::vector<base::test::FeatureRef>()) {}
 
   void SetUp() override {
     PasteAllowedRequest::CleanupRequestsForTesting();
@@ -134,6 +138,8 @@ class PasteAllowedRequestTest : public testing::Test {
   }
 
   void TearDown() override {
+    PasteAllowedRequest::CleanupRequestsForTesting();
+    ui::Clipboard::DestroyClipboardForCurrentThread();
 #if BUILDFLAG(IS_CHROMEOS)
     ash::NetworkHandler::Shutdown();
 #endif
@@ -201,6 +207,15 @@ class PasteAllowedRequestTest : public testing::Test {
   }
 
  protected:
+  explicit PasteAllowedRequestTest(
+      const std::vector<base::test::FeatureRef>& enabled_features)
+      : scoped_feature_list_(enabled_features),
+        profile_manager_(TestingBrowserProcess::GetGlobal()) {
+    EXPECT_TRUE(profile_manager_.SetUp());
+    profile_ = profile_manager_.CreateTestingProfile("test-user-1");
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   content::RenderViewHostTestEnabler rvh_test_enabler_;
@@ -217,7 +232,12 @@ class PasteAllowedRequestTest : public testing::Test {
 
 class PasteAllowedRequestScanningTest : public PasteAllowedRequestTest {
  public:
-  PasteAllowedRequestScanningTest() {
+  PasteAllowedRequestScanningTest()
+#if BUILDFLAG(IS_ANDROID)
+      : PasteAllowedRequestTest(
+            {enterprise_connectors::kEnableBulkDataEntryAndroid})
+#endif
+  {
     enterprise_connectors::ContentAnalysisDelegate::DisableUIForTesting();
   }
 
@@ -240,6 +260,12 @@ class PasteAllowedRequestScanningTest : public PasteAllowedRequestTest {
             }
           ]
         })");
+  }
+
+  void TearDown() override {
+    enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+    enterprise_connectors::ContentAnalysisDelegate::EnableUIAfterTesting();
+    PasteAllowedRequestTest::TearDown();
   }
 
  protected:

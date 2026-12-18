@@ -193,3 +193,29 @@ if (!is_android && enterprise_cloud_content_analysis) {
     ]
   }
 }
+
+if (is_android) {
+  source_set("android_browsertests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+    sources = [ "content_analysis_dialog_android_browsertest.cc" ]
+
+    deps = [
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/enterprise",
+      "//chrome/browser/tab_list",
+      "//chrome/test/base:android_browser_test",
+      "//components/enterprise/connectors/core",
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//net:test_support",
+      "//testing/gtest",
+      "//ui/base",
+      "//ui/gfx/range",
+      "//url",
+    ]
+  }
+}

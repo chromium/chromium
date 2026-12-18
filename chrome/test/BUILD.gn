@@ -714,6 +714,7 @@ if (is_android) {
       "//chrome/browser/context_sharing/tab_bottom_sheet/android:test_support_java",
       "//chrome/browser/engagement",
       "//chrome/browser/engagement:android_browsertests",
+      "//chrome/browser/enterprise/connectors/analysis:android_browsertests",
       "//chrome/browser/enterprise/data_controls",
       "//chrome/browser/enterprise/data_controls:android_browsertests",
       "//chrome/browser/enterprise/data_protection:android_browsertests",

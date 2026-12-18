@@ -84,6 +84,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/enterprise/browser/reporting/prefs.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/net/core/enterprise_proxy_error_data.h"
 #include "components/enterprise/net/core/enterprise_proxy_error_service.h"
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
@@ -231,6 +232,14 @@
 #if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
 #include "components/captive_portal/content/captive_portal_tab_helper.h"
 #endif
+
+#if BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+#include "chrome/browser/enterprise/data_protection/paste_allowed_request.h"
+#include "content/public/browser/clipboard_types.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_metadata.h"
+#include "ui/base/clipboard/test/test_clipboard.h"
+#endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/location.h"
@@ -5192,3 +5201,46 @@ TEST_F(ChromeContentBrowserClientTestWithWebContents,
   }
 }
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
+
+#if BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+namespace {
+
+class ChromeContentBrowserClientPasteTest
+    : public ChromeRenderViewHostTestHarness {
+ protected:
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+    enterprise_data_protection::PasteAllowedRequest::
+        CleanupRequestsForTesting();
+    ui::TestClipboard::CreateForCurrentThread();
+  }
+
+  void TearDown() override {
+    enterprise_data_protection::PasteAllowedRequest::
+        CleanupRequestsForTesting();
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+    ChromeRenderViewHostTestHarness::TearDown();
+  }
+};
+
+TEST_F(ChromeContentBrowserClientPasteTest, UsesPasteAllowedRequest) {
+  NavigateAndCommit(GURL("https://example.com"));
+  content::ClipboardPasteData paste_data;
+  paste_data.text = u"hello";
+
+  ChromeContentBrowserClient client;
+  base::test::TestFuture<std::optional<content::ClipboardPasteData>> future;
+  client.IsClipboardPasteAllowedByPolicy(
+      content::ClipboardEndpoint::ForOutsideChrome(std::nullopt),
+      content::CreateClipboardEndpoint(*main_rfh()), ui::ClipboardMetadata(),
+      std::move(paste_data), future.GetCallback());
+
+  ASSERT_TRUE(future.Get().has_value());
+  EXPECT_EQ(future.Get()->text, u"hello");
+  EXPECT_EQ(enterprise_data_protection::PasteAllowedRequest::
+                requests_count_for_testing(),
+            1u);
+}
+
+}  // namespace
+#endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)

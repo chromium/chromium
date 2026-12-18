@@ -5156,6 +5156,13 @@ source_set("core_unit_tests") {
     ]
   }
 
+  if (enterprise_data_controls) {
+    deps += [
+      "//chrome/browser/enterprise",
+      "//ui/base/clipboard:clipboard_test_support",
+    ]
+  }
+
   if (enable_extensions && !is_android) {
     deps += [
       "//extensions/browser/mime_handler:stream_container",
