@@ -754,8 +754,8 @@ std::vector<blink::mojom::WebAuthnClientCapabilityPtr> InsertIsPPAACapability(
 void DeleteUnacceptedVirtualAuthenticatorCreds(
     RenderFrameHost* render_frame_host,
     std::string_view relying_party_id,
-    base::span<uint8_t> user_id,
-    base::span<std::vector<uint8_t>> all_accepted_credentials_ids) {
+    base::span<const uint8_t> user_id,
+    base::span<const std::vector<uint8_t>> all_accepted_credentials_ids) {
   FrameTreeNode* frame_tree_node =
       static_cast<RenderFrameHostImpl*>(render_frame_host)->frame_tree_node();
   VirtualAuthenticatorManagerImpl* virtual_authenticator_manager =
@@ -766,23 +766,8 @@ void DeleteUnacceptedVirtualAuthenticatorCreds(
   }
   for (VirtualAuthenticator* authenticator :
        virtual_authenticator_manager->GetAuthenticators()) {
-    std::vector<std::vector<uint8_t>> credential_ids_to_remove;
-    for (const auto& [cred_id, registration] :
-         authenticator->GetRegistrations()) {
-      if (registration->user && registration->rp &&
-          registration->rp->id == relying_party_id &&
-          registration->user->id == user_id &&
-          !std::ranges::any_of(
-              all_accepted_credentials_ids,
-              [&cred_id](const std::vector<uint8_t>& accepted_id) {
-                return std::ranges::equal(accepted_id, cred_id);
-              })) {
-        credential_ids_to_remove.push_back(base::ToVector(cred_id));
-      }
-    }
-    for (const std::vector<uint8_t>& credential_id : credential_ids_to_remove) {
-      authenticator->RemoveRegistration(credential_id);
-    }
+    authenticator->SignalAllAcceptedCredentials(relying_party_id, user_id,
+                                                all_accepted_credentials_ids);
   }
 }
 

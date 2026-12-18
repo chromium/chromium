@@ -131,6 +131,16 @@ class CONTENT_EXPORT VirtualAuthenticator
   void SignalUnknownCredential(std::string_view relying_party_id,
                                base::span<const uint8_t> credential_id);
 
+  // Handles a WebAuthn signalAllAcceptedCredentials signal. For resident
+  // credentials matching `relying_party_id` and `user_id`, keeps only the most
+  // recently created credential present in `all_accepted_credential_ids` and
+  // removes all other credentials for that pair (or removes all of them if none
+  // match).
+  void SignalAllAcceptedCredentials(
+      std::string_view relying_party_id,
+      base::span<const uint8_t> user_id,
+      base::span<const std::vector<uint8_t>> all_accepted_credential_ids);
+
   // Updates the name and display name of registrations matching
   // |relying_party_id| and |user_id|.
   void UpdateUserDetails(std::string_view relying_party_id,

@@ -27,6 +27,7 @@
 #include "device/fido/public/public_key_credential_rp_entity.h"
 #include "device/fido/public/public_key_credential_user_entity.h"
 #include "device/fido/virtual_ctap2_device.h"
+#include "device/fido/virtual_fido_device.h"
 #include "device/fido/virtual_u2f_device.h"
 
 namespace content {
@@ -172,6 +173,67 @@ void VirtualAuthenticator::SignalUnknownCredential(
       }
       return;
     }
+  }
+}
+
+void VirtualAuthenticator::SignalAllAcceptedCredentials(
+    std::string_view relying_party_id,
+    base::span<const uint8_t> user_id,
+    base::span<const std::vector<uint8_t>> all_accepted_credential_ids) {
+  auto is_accepted = [&](base::span<const uint8_t> cred_id) {
+    return std::ranges::any_of(
+        all_accepted_credential_ids,
+        [cred_id](const std::vector<uint8_t>& accepted_id) {
+          return std::ranges::equal(accepted_id, cred_id);
+        });
+  };
+
+  std::vector<std::vector<uint8_t>> erased_ids;
+  for (auto it = state_->non_resident_registrations.begin();
+       it != state_->non_resident_registrations.end();) {
+    const auto& [cred_id, registration] = *it;
+    if (registration.user && registration.rp &&
+        registration.rp->id == relying_party_id &&
+        std::ranges::equal(registration.user->id, user_id) &&
+        !is_accepted(cred_id)) {
+      erased_ids.push_back(cred_id);
+      it = state_->non_resident_registrations.erase(it);
+    } else {
+      ++it;
+    }
+  }
+
+  if (auto it = state_->resident_registrations.find(
+          {crypto::hash::Sha256(relying_party_id), base::ToVector(user_id)});
+      it != state_->resident_registrations.end()) {
+    auto& entries = it->second;
+    std::optional<size_t> matched_index;
+    for (size_t i = entries.size(); i > 0; --i) {
+      if (is_accepted(entries[i - 1].first)) {
+        matched_index = i - 1;
+        break;
+      }
+    }
+    if (matched_index.has_value()) {
+      for (size_t i = 0; i < entries.size(); ++i) {
+        if (i != *matched_index) {
+          erased_ids.push_back(std::move(entries[i].first));
+        }
+      }
+      device::VirtualFidoDevice::State::ResidentCredentialEntry matched =
+          std::move(entries[*matched_index]);
+      entries.clear();
+      entries.push_back(std::move(matched));
+    } else {
+      for (auto& [cred_id, registration] : entries) {
+        erased_ids.push_back(std::move(cred_id));
+      }
+      state_->resident_registrations.erase(it);
+    }
+  }
+
+  for (const auto& id : erased_ids) {
+    state_->NotifyCredentialDeleted(id);
   }
 }
 

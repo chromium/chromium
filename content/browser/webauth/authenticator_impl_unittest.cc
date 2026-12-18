@@ -5150,6 +5150,62 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalAllAcceptableCredentials) {
   }
 }
 
+TEST_F(VirtualAuthenticatorSignalTest,
+       SignalAllAcceptedCredentialsKeepsNewestMatch) {
+  // Create a second resident credential for the same (RP ID, user ID) so that
+  // `credential_id_` is backed up and `second_credential_id` is primary.
+  const std::vector<uint8_t> second_credential_id = CreateResidentCredential();
+  ASSERT_NE(credential_id_, second_credential_id);
+
+  // When both the backed-up and primary credentials are in the accepted list,
+  // only the most recent match is kept and the older backed-up credential is
+  // removed.
+  PublicKeyCredentialReportOptionsPtr options =
+      GetTestPublicKeyCredentialReportOptions();
+  options->relying_party_id = kTestRelyingPartyId;
+  options->all_accepted_credentials =
+      blink::mojom::AllAcceptedCredentialsOptions::New(
+          kUserId, std::vector<std::vector<uint8_t>>{credential_id_,
+                                                     second_credential_id});
+  AuthenticatorReport(std::move(options));
+  EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
+  EXPECT_TRUE(authenticator_->FindRegistration(second_credential_id));
+}
+
+TEST_F(VirtualAuthenticatorSignalTest,
+       SignalAllAcceptedCredentialsRestoresBackedUp) {
+  const std::vector<uint8_t> second_credential_id = CreateResidentCredential();
+  ASSERT_NE(credential_id_, second_credential_id);
+
+  // When only the backed-up credential is accepted, the newer credential is
+  // removed and the backed-up credential is kept.
+  PublicKeyCredentialReportOptionsPtr options =
+      GetTestPublicKeyCredentialReportOptions();
+  options->relying_party_id = kTestRelyingPartyId;
+  options->all_accepted_credentials =
+      blink::mojom::AllAcceptedCredentialsOptions::New(
+          kUserId, std::vector<std::vector<uint8_t>>{credential_id_});
+  AuthenticatorReport(std::move(options));
+  EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
+  EXPECT_FALSE(authenticator_->FindRegistration(second_credential_id));
+}
+
+TEST_F(VirtualAuthenticatorSignalTest,
+       SignalAllAcceptedCredentialsRemovesAllWhenNoneMatch) {
+  const std::vector<uint8_t> second_credential_id = CreateResidentCredential();
+  ASSERT_NE(credential_id_, second_credential_id);
+
+  PublicKeyCredentialReportOptionsPtr options =
+      GetTestPublicKeyCredentialReportOptions();
+  options->relying_party_id = kTestRelyingPartyId;
+  options->all_accepted_credentials =
+      blink::mojom::AllAcceptedCredentialsOptions::New(
+          kUserId, std::vector<std::vector<uint8_t>>{});
+  AuthenticatorReport(std::move(options));
+  EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
+  EXPECT_FALSE(authenticator_->FindRegistration(second_credential_id));
+}
+
 TEST_F(VirtualAuthenticatorSignalTest, SignalCurrentUserDetails) {
   constexpr char kNewUsername[] = "marisa";
   constexpr char kNewDisplayName[] = "Marisa Kirisame";
