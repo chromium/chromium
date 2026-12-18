@@ -368,6 +368,8 @@ source_set("common") {
     "hrd_buffer.cc",
     "hrd_buffer.h",
     "macros.h",
+    "video_encode_accelerator_factory.cc",
+    "video_encode_accelerator_factory.h",
     "vp9_decoder.cc",
     "vp9_decoder.h",
     "vp9_picture.cc",
@@ -637,6 +639,7 @@ source_set("unit_tests") {
     "h264_rate_controller_unittest.cc",
     "h264_ratectrl_rtc_unittest.cc",
     "hrd_buffer_unittest.cc",
+    "video_encode_accelerator_factory_unittest.cc",
   ]
   if (use_libgav1_parser) {
     # h264_builder_unittest.cc includes TemporalScalabilityIdExtractor, whose

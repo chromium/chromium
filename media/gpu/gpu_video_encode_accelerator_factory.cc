@@ -9,16 +9,19 @@
 // Windows SDK headers should be included after DirectX headers.
 #endif
 
+#include <algorithm>
+#include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
-#include "base/command_line.h"
-#include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_preferences.h"
@@ -29,7 +32,7 @@
 #include "media/base/media_util.h"
 #include "media/gpu/buildflags.h"
 #include "media/gpu/gpu_video_accelerator_util.h"
-#include "media/gpu/macros.h"
+#include "media/gpu/video_encode_accelerator_factory.h"
 #include "media/video/video_encode_accelerator.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -43,7 +46,7 @@
 #include "media/gpu/windows/d3d12_video_encode_accelerator.h"
 #include "media/gpu/windows/media_foundation_video_encode_accelerator_win.h"
 #endif
-#if BUILDFLAG(USE_V4L2_CODEC)
+#if BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
 #include "base/synchronization/lock.h"
 #include "media/gpu/v4l2/v4l2_video_encode_accelerator.h"
 #endif
@@ -57,20 +60,16 @@
 namespace media {
 
 namespace {
-#if BUILDFLAG(USE_V4L2_CODEC)
+#if BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
 std::unique_ptr<VideoEncodeAccelerator> CreateV4L2VEA(
     const gpu::GpuPreferences&,
     const gpu::GpuDriverBugWorkarounds&,
     const gpu::GPUInfo::GPUDevice&,
     gpu::Scheduler*) {
-#if BUILDFLAG(IS_CHROMEOS)
   // TODO(crbug.com/901264): Encoders use hack for passing offset within
   // a DMA-buf, which is not supported upstream.
   return base::WrapUnique<VideoEncodeAccelerator>(
       new V4L2VideoEncodeAccelerator(base::MakeRefCounted<V4L2Device>()));
-#else
-  return nullptr;
-#endif
 }
 #endif
 
@@ -187,77 +186,140 @@ std::unique_ptr<VideoEncodeAccelerator> CreateFuchsiaVEA(
 }
 #endif
 
-using VEAFactoryFunction = std::unique_ptr<VideoEncodeAccelerator> (*)(
-    const gpu::GpuPreferences&,
-    const gpu::GpuDriverBugWorkarounds&,
-    const gpu::GPUInfo::GPUDevice&,
-    gpu::Scheduler*);
+// Transitional adapter wrapping legacy Create*VEA functions until each
+// platform backend is migrated to its own VideoEncodeAcceleratorFactory
+// implementation.
+class LegacyVideoEncodeAcceleratorFactory
+    : public VideoEncodeAcceleratorFactory {
+ public:
+  using CreateVEAFn = std::unique_ptr<VideoEncodeAccelerator> (*)(
+      const gpu::GpuPreferences&,
+      const gpu::GpuDriverBugWorkarounds&,
+      const gpu::GPUInfo::GPUDevice&,
+      gpu::Scheduler*);
 
-// Returns an array of VEAFactoryFunctions potentially usable on the current
-// platform, ordered by priority from most to least preferred, if applicable.
-base::span<const VEAFactoryFunction> GetVEAFactoryFunctions(
-    const gpu::GpuPreferences& gpu_preferences) {
-  if (gpu_preferences.disable_accelerated_video_encode) {
-    return {};
+  LegacyVideoEncodeAcceleratorFactory(
+      CreateVEAFn create_vea,
+      const gpu::GpuPreferences& gpu_preferences,
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+      const gpu::GPUInfo::GPUDevice& gpu_device)
+      : create_vea_(create_vea),
+        gpu_preferences_(gpu_preferences),
+        gpu_workarounds_(gpu_workarounds),
+        gpu_device_(gpu_device) {}
+  ~LegacyVideoEncodeAcceleratorFactory() override = default;
+
+ protected:
+  std::optional<VideoEncodeAccelerator::SupportedProfiles>
+  ComputeSupportedProfiles() const override {
+    std::unique_ptr<VideoEncodeAccelerator> vea =
+        CreateVEAInternal(/*gpu_scheduler=*/nullptr);
+    if (!vea) {
+      return std::nullopt;
+    }
+    VideoEncodeAccelerator::SupportedProfiles profiles =
+        vea->GetSupportedProfiles();
+#if BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
+    // V4L2 encoder devices may not be visible yet when the GPU process starts;
+    // keep retrying while empty.
+    if (profiles.empty()) {
+      return std::nullopt;
+    }
+#endif
+    return profiles;
   }
 
-#if BUILDFLAG(USE_VAAPI) || BUILDFLAG(USE_V4L2_CODEC)
+  std::unique_ptr<VideoEncodeAccelerator> CreateVEAInternal(
+      gpu::Scheduler* gpu_scheduler) const override {
+    return create_vea_(gpu_preferences_, gpu_workarounds_, gpu_device_,
+                       gpu_scheduler);
+  }
+
+ private:
+  const CreateVEAFn create_vea_;
+  const gpu::GpuPreferences gpu_preferences_;
+  const gpu::GpuDriverBugWorkarounds gpu_workarounds_;
+  const gpu::GPUInfo::GPUDevice gpu_device_;
+};
+
+std::vector<std::unique_ptr<VideoEncodeAcceleratorFactory>> CreateVEAFactories(
+    const gpu::GpuPreferences& gpu_preferences,
+    const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+    const gpu::GPUInfo::GPUDevice& gpu_device) {
+  std::vector<std::unique_ptr<VideoEncodeAcceleratorFactory>> factories;
+#if BUILDFLAG(USE_VAAPI) || \
+    (BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS))
   // Mirror the decoder's runtime selection so encode and decode share a
   // consistent hardware backend.
   switch (ActiveLinuxVideoDecoderType()) {
 #if BUILDFLAG(USE_VAAPI)
-    case VideoDecoderType::kVaapi: {
-      static constexpr VEAFactoryFunction kFactories[] = {&CreateVaapiVEA};
-      return kFactories;
-    }
+    case VideoDecoderType::kVaapi:
+      factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+          &CreateVaapiVEA, gpu_preferences, gpu_workarounds, gpu_device));
+      break;
 #endif  // BUILDFLAG(USE_VAAPI)
-#if BUILDFLAG(USE_V4L2_CODEC)
-    case VideoDecoderType::kV4L2: {
-      static constexpr VEAFactoryFunction kFactories[] = {&CreateV4L2VEA};
-      return kFactories;
-    }
-#endif  // BUILDFLAG(USE_V4L2_CODEC)
+#if BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
+    case VideoDecoderType::kV4L2:
+      factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+          &CreateV4L2VEA, gpu_preferences, gpu_workarounds, gpu_device));
+      break;
+#endif  // BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
     default:
-      return {};
+      break;
   }
 #elif BUILDFLAG(IS_ANDROID)
-  static constexpr VEAFactoryFunction kFactories[] = {&CreateAndroidVEA};
-  return kFactories;
+  factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+      &CreateAndroidVEA, gpu_preferences, gpu_workarounds, gpu_device));
 #elif BUILDFLAG(IS_MAC)
-  static constexpr VEAFactoryFunction kFactories[] = {&CreateVTVEA};
-  return kFactories;
+  factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+      &CreateVTVEA, gpu_preferences, gpu_workarounds, gpu_device));
 #elif BUILDFLAG(IS_WIN)
-  static constexpr VEAFactoryFunction kFactories[] = {
-      &CreateD3D12VEA,
-      &CreateMediaFoundationVEA,
-  };
-  return kFactories;
+  factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+      &CreateD3D12VEA, gpu_preferences, gpu_workarounds, gpu_device));
+  factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+      &CreateMediaFoundationVEA, gpu_preferences, gpu_workarounds, gpu_device));
 #elif BUILDFLAG(IS_FUCHSIA)
-  static constexpr VEAFactoryFunction kFactories[] = {&CreateFuchsiaVEA};
-  return kFactories;
-#else
-  return {};
+  factories.push_back(std::make_unique<LegacyVideoEncodeAcceleratorFactory>(
+      &CreateFuchsiaVEA, gpu_preferences, gpu_workarounds, gpu_device));
 #endif
+  return factories;
+}
+
+const std::vector<std::unique_ptr<VideoEncodeAcceleratorFactory>>&
+GetVEAFactories(const gpu::GpuPreferences& gpu_preferences,
+                const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+                const gpu::GPUInfo::GPUDevice& gpu_device) {
+  if (gpu_preferences.disable_accelerated_video_encode) {
+    static const base::NoDestructor<
+        std::vector<std::unique_ptr<VideoEncodeAcceleratorFactory>>>
+        empty_vector;
+    return *empty_vector;
+  }
+
+  // Array of VideoEncodeAcceleratorFactory instances potentially usable on the
+  // current platform. This list is ordered by priority, from most to least
+  // preferred, if applicable. This list is composed once and then reused.
+  static const base::NoDestructor<
+      std::vector<std::unique_ptr<VideoEncodeAcceleratorFactory>>>
+      vea_factories(
+          CreateVEAFactories(gpu_preferences, gpu_workarounds, gpu_device));
+
+  return *vea_factories;
 }
 
 VideoEncodeAccelerator::SupportedProfiles GetSupportedProfilesInternal(
     const gpu::GpuPreferences& gpu_preferences,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     const gpu::GPUInfo::GPUDevice& gpu_device) {
-  if (gpu_preferences.disable_accelerated_video_encode)
+  if (gpu_preferences.disable_accelerated_video_encode) {
     return VideoEncodeAccelerator::SupportedProfiles();
+  }
 
   VideoEncodeAccelerator::SupportedProfiles profiles;
-  for (VEAFactoryFunction create_vea :
-       GetVEAFactoryFunctions(gpu_preferences)) {
-    auto vea = create_vea(gpu_preferences, gpu_workarounds, gpu_device,
-                          /*gpu_scheduler=*/nullptr);
-    if (!vea) {
-      continue;
-    }
-    auto vea_profiles = vea->GetSupportedProfiles();
-    GpuVideoAcceleratorUtil::InsertUniqueEncodeProfiles(vea_profiles,
-                                                        &profiles);
+  for (const auto& vea_factory :
+       GetVEAFactories(gpu_preferences, gpu_workarounds, gpu_device)) {
+    GpuVideoAcceleratorUtil::InsertUniqueEncodeProfiles(
+        vea_factory->GetSupportedProfiles(), &profiles);
   }
 
   if (gpu_workarounds.disable_accelerated_vp8_encode) {
@@ -299,31 +361,31 @@ GpuVideoEncodeAcceleratorFactory::CreateVEA(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
     gpu::Scheduler* gpu_scheduler) {
   // NullMediaLog silently and safely does nothing.
-  if (!media_log)
+  if (!media_log) {
     media_log = std::make_unique<media::NullMediaLog>();
+  }
 
   EncoderStatus initialization_err{
       EncoderStatus::Codes::kEncoderInitializationError};
-  base::span<const VEAFactoryFunction> create_vea_functions =
-      GetVEAFactoryFunctions(gpu_preferences);
-  for (VEAFactoryFunction create_vea : create_vea_functions) {
-    std::unique_ptr<VideoEncodeAccelerator> vea =
-        create_vea(gpu_preferences, gpu_workarounds, gpu_device, gpu_scheduler);
-    if (!vea) {
-      continue;
-    }
-
+  const auto& vea_factories =
+      GetVEAFactories(gpu_preferences, gpu_workarounds, gpu_device);
+  for (const auto& vea_factory : vea_factories) {
     // If there are multiple VEA implementations, we need to ensure that the
-    // profile is supported before initializing VEA, otherwise it will lead to
-    // an unexpected initialization failure.
-    if (create_vea_functions.size() > 1) {
-      const auto profiles = vea->GetSupportedProfiles();
-      if (std::ranges::find(
+    // profile is supported before creating and initializing VEA, otherwise it
+    // will lead to an unexpected initialization failure.
+    if (vea_factories.size() > 1) {
+      const auto profiles = vea_factory->GetSupportedProfiles();
+      if (!std::ranges::contains(
               profiles, config.output_profile,
-              &VideoEncodeAccelerator::SupportedProfile::profile) ==
-          profiles.end()) {
+              &VideoEncodeAccelerator::SupportedProfile::profile)) {
         continue;
       }
+    }
+
+    std::unique_ptr<VideoEncodeAccelerator> vea =
+        vea_factory->CreateVEA(gpu_scheduler);
+    if (!vea) {
+      continue;
     }
 
     if (!get_command_buffer_helper_cb.is_null()) {
@@ -355,7 +417,7 @@ GpuVideoEncodeAcceleratorFactory::GetSupportedProfiles(
   // Cache the supported profiles so that they will not be computed more than
   // once per GPU process. It is assumed that |gpu_preferences| do not change
   // between calls.
-#if BUILDFLAG(USE_V4L2_CODEC)
+#if BUILDFLAG(USE_V4L2_CODEC) && BUILDFLAG(IS_CHROMEOS)
   // V4L2-only: the encoder devices may not be visible at the time the GPU
   // process is starting. If the capabilities vector is empty, try to query the
   // devices again in the hope that they will have appeared in the meantime.

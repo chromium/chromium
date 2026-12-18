@@ -29,9 +29,14 @@ class MEDIA_GPU_EXPORT GpuVideoEncodeAcceleratorFactory {
   GpuVideoEncodeAcceleratorFactory& operator=(
       const GpuVideoEncodeAcceleratorFactory&) = delete;
 
-  // Creates and Initializes a VideoEncodeAccelerator. Returns nullptr
-  // if there is no implementation available on the platform or calling
-  // VideoEncodeAccelerator::Initialize() returns false.
+  // Creates and Initializes a VideoEncodeAccelerator. Returns an error
+  // EncoderStatus if there is no implementation available on the platform or
+  // calling VideoEncodeAccelerator::Initialize() fails.
+  //
+  // Per-backend factories are created and cached once per GPU process on the
+  // first call where `gpu_preferences.disable_accelerated_video_encode` is
+  // false; it is assumed that `gpu_preferences`, `gpu_workarounds`, and
+  // `gpu_device` remain constant across calls in the same process.
   using GetCommandBufferHelperCB =
       base::RepeatingCallback<scoped_refptr<CommandBufferHelper>()>;
   static base::expected<std::unique_ptr<VideoEncodeAccelerator>, EncoderStatus>
@@ -48,6 +53,8 @@ class MEDIA_GPU_EXPORT GpuVideoEncodeAcceleratorFactory {
       gpu::Scheduler* gpu_scheduler = nullptr);
 
   // Gets the supported codec profiles for video encoding on the platform.
+  // Shares the process-wide per-backend factory cache described on CreateVEA()
+  // and assumes the GPU configuration arguments remain constant across calls.
   static VideoEncodeAccelerator::SupportedProfiles GetSupportedProfiles(
       const gpu::GpuPreferences& gpu_preferences,
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
