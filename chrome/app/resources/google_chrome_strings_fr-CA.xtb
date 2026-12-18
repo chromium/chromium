@@ -133,6 +133,7 @@ Les signets, l'historique et les mots de passe enregistrés ne seront pas touch�
 <translation id="2139300032719313227">Redémarrer Chrome OS</translation>
 <translation id="2147218225094845757">Masquer le panneau latéral</translation>
 <translation id="2151406531797534936">Veuillez redémarrer Chrome maintenant</translation>
+<translation id="2156074900444679177">Rechercher avec Chrome (Canary)</translation>
 <translation id="2163089732491971196">Pour utiliser et enregistrer des données Chrome dans votre compte Google, saisissez votre phrase de passe</translation>
 <translation id="2170098639895543546">Sélectionnez n'importe quel élément sur la page</translation>
 <translation id="2174917724755363426">L'installation n'est pas terminée. Voulez-vous vraiment annuler?</translation>
@@ -667,6 +668,7 @@ Google Chrome ne peut pas récupérer vos paramètres.</translation>
 <translation id="7419819959108735624">Sélectionner n'importe quel élément pour effectuer une recherche avec Lentille Google</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Une ou plusieurs extensions Chrome ont accédé à 1 appareil USB}=1{Une ou plusieurs extensions Chrome ont accédé à 1 appareil USB}one{Une ou plusieurs extensions Chrome ont accédé à # appareil USB}other{Une ou plusieurs extensions Chrome ont accédé à # appareils USB}}</translation>
 <translation id="7426611252293106642">Google Chrome peut ne pas fonctionner correctement parce qu'il n'est plus pris en charge sur cette distribution Linux</translation>
+<translation id="7428739545490884944">Rechercher avec Chrome (version bêta)</translation>
 <translation id="7437998757836447326">Se déconnecter de Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Votre organisation ferme automatiquement Chrome lorsqu'il n'est pas utilisé pendant 1 minute.}one{Votre organisation ferme automatiquement Chrome lorsqu'il n'est pas utilisé pendant # minutes.}other{Votre organisation ferme automatiquement Chrome lorsqu'il n'est pas utilisé pendant # minutes.}}</translation>
 <translation id="7450541714075000668">Texte copié</translation>
@@ -793,6 +795,7 @@ Vous ne pouvez pas enregistrer de nouveaux favoris dans votre compte tant que vo
 <translation id="8496177819998570653">Gestionnaire de&amp;mots de passe Google</translation>
 <translation id="8498858610309223613">Une mise à jour de sécurité spéciale pour Google Chrome vient d'être effectuée. Redémarrez maintenant, et nous restaurerons vos onglets.</translation>
 <translation id="8502181052659370">Rechercher cet onglet avec Lentille Google</translation>
+<translation id="8510716236965023037">Rechercher avec Chrome (Dev)</translation>
 <translation id="8520489851087523435">Rouvrir Recherche Google dans le panneau latéral</translation>
 <translation id="8521348052903287641">Règle de trafic entrant pour Google Chrome Dev autorisant le trafic mDNS.</translation>
 <translation id="852529348814672339">Afficher Chrome dans cette langue</translation>

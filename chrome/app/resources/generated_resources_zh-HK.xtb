@@ -1386,6 +1386,7 @@
 <translation id="2496341582341465204">你可繼續使用 Gemini 瀏覽和處理工作，但 Gemini 不會連結至你機構的資料來源。答覆將不再以你機構的檔案和服務為基礎，對話記錄亦不會轉移。</translation>
 <translation id="2496616243169085015">攝影</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - 你喺呢段對話期間同 Gemini 分享呢個分頁</translation>
+<translation id="2498435670446402865">重新命名分頁群組</translation>
 <translation id="2498539833203011245">縮到最小</translation>
 <translation id="2498765460639677199">最大</translation>
 <translation id="2500471369733289700">已封鎖相關權限以保障您的私隱</translation>
@@ -3791,6 +3792,7 @@
 <translation id="5045367873597907704">關於 HID 裝置</translation>
 <translation id="5045550434625856497">密碼不正確</translation>
 <translation id="504561833207953641">正在現有的瀏覽器工作階段中開啟。</translation>
+<translation id="5050042263972837708">群組名稱</translation>
 <translation id="5051461727068120271">下載未經驗證的檔案</translation>
 <translation id="5051836348807686060">您所選取的語言不支援拼字檢查功能</translation>
 <translation id="5052499409147950210">編輯網站</translation>
@@ -3971,7 +3973,7 @@
 <translation id="5240247138804326767">調整分割檢視畫面</translation>
 <translation id="5241361816687301119">在隔離視窗中開啟</translation>
 <translation id="5244474230056479698">正在同步至 <ph name="EMAIL" /></translation>
-<translation id="5244640756118398205">「<ph name="DEVICE_NAME" />」已關閉歷史記錄同步功能</translation>
+<translation id="5244640756118398205">「<ph name="DEVICE_NAME" />」已關閉記錄同步功能</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> 當機了，請按一下這個汽球來重新啟動應用程式。</translation>
 <translation id="5247243947166567755">揀 <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">隨時隨地向 Chrome 版 Gemini 提問</translation>

@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Papīra tips</translation>
 <translation id="1142965388643537393">Informācija par ceļojumiem</translation>
 <translation id="1143142264369994168">Sertifikāta parakstītājs</translation>
+<translation id="1146282384965127227">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lai izietu no šī režīma un skatītu lejupielādi, nospiediet un turiet taustiņu |<ph name="ACCELERATOR" />|.</translation>
 <translation id="1149617035358809955">verificēt jūsu identitāti, lai varētu ievadīt jūsu maksājumu informāciju</translation>
 <translation id="1150979032973867961">Šis serveris nevarēja pierādīt, ka šī ir vietne <ph name="DOMAIN" />; tās drošības sertifikāts netiek uzskatīts par uzticamu jūsu datora operētājsistēmā. Iespējams, tas ir nepareizas konfigurācijas dēļ vai arī kāds ir ļaunprātīgi izmantojis jūsu savienojumu.</translation>
 <translation id="1151858212483238980">Varat automātiski aizpildīt kartes, kas ir saglabātas lietotnē Google maks.</translation>
@@ -2158,6 +2159,7 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="459089498662672729">Administratora politikā ir ieteikts neveikt ielīmēšanu no <ph name="ORIGIN_NAME" /> šajā atrašanās vietā</translation>
 <translation id="4592951414987517459">Savienojums ar domēnu <ph name="DOMAIN" /> ir šifrēts, izmantojot mūsdienīgu šifra komplektu.</translation>
 <translation id="4594403342090139922">&amp;Dzēšanas atsaukšana</translation>
+<translation id="4597370299599968859">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lai izietu no šī režīma un skatītu lejupielādi, nospiediet taustiņu |<ph name="ACCELERATOR" />|.</translation>
 <translation id="4598556348158889687">Krātuves pārvaldība</translation>
 <translation id="4599572944836204718">Maksājiet ātrāk ar Google Pay, izmantojot saglabāto karti. Kartes informācija lietotnē Google maks tiek šifrēta.</translation>
 <translation id="4603727370377253901">Lidojumu rezervācijas</translation>
@@ -2593,6 +2595,7 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="5286195392366054103">Šajā politikā ir vairāk nekā <ph name="MAX_URL_PATTERNS_LIMIT" /> URL rakstu. Tiks izmantoti tikai pirmie <ph name="MAX_URL_PATTERNS_LIMIT" /> vietrāžu URL modeļi.</translation>
 <translation id="5288108484102287882">Validējot politikas vērtības, tika konstatētas kļūdas</translation>
 <translation id="5289384342738547352">Vairāku dokumentu apstrāde</translation>
+<translation id="5289784771247434877">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lejupielāde ir sākta. Lai to skatītu, nospiediet taustiņu |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Atrodi ģimenei draudzīgus restorānus, kuros var veikt rezervācijas. Jābūt ēdienkartei bērniem un neformālai atmosfērai.</translation>
 <translation id="5298618990685278995">melnraksta pirmo versiju;</translation>
 <translation id="5299298092464848405">Parsējot politiku, radās kļūda.</translation>
@@ -3012,6 +3015,7 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="6008122969617370890">Secība: no N līdz 1.</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google šifrēšana aizsargā jūsu informāciju</translation>
+<translation id="6012698719448220237">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lejupielāde ir sākta. Lai to skatītu, velciet no augšdaļas un pieskarieties pogai Atpakaļ.</translation>
 <translation id="6014801569448771146">Paroļu pārbaude</translation>
 <translation id="6014851866995737824">Tiek ignorēta, jo trūkst “iespējošanas” vai “atspējošanas” saraksta.</translation>
 <translation id="6015796118275082299">Gads</translation>
@@ -3184,6 +3188,7 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="6287497864845330943">Logs <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> cilnes</translation>
 <translation id="628877850550444614">Atrasta atlaide</translation>
 <translation id="6289939620939689042">Lapas krāsa</translation>
+<translation id="6292159651417905112">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lejupielāde ir sākta. Lai to skatītu, nospiediet un turiet taustiņu |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Jūsu meklētājprogramma pārlūkā Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4248,6 +4253,7 @@ Papildu informācija:
 <translation id="8075588646978457437">Pašlīmējošs papīrs</translation>
 <translation id="8075736640322370409">Ātri izveidot jaunu Google izklājlapu</translation>
 <translation id="8075898834294118863">Pārvaldīt vietnes iestatījumus</translation>
+<translation id="8075956941117599811">Vietne <ph name="ORIGIN" /> tiek rādīta pilnekrāna režīmā — lai izietu no šī režīma un skatītu lejupielādi, velciet no augšdaļas un pieskarieties pogai Atpakaļ.</translation>
 <translation id="8076492880354921740">Cilnes</translation>
 <translation id="8077465698530018904">Noņemt atlasīto reģionu</translation>
 <translation id="8077669823243888800">Ķīniešu aploksne 8</translation>
@@ -4537,6 +4543,7 @@ Papildu informācija:
 <translation id="854892890027593466">Aploksne C6/C5</translation>
 <translation id="8554010658308662631">Ielādēt vēl</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Atiestatīt atļauju}zero{Atiestatīt atļaujas}one{Atiestatīt atļaujas}other{Atiestatīt atļaujas}}</translation>
+<translation id="8556453936280060080">Pašlaik nevarat apmeklēt vietni <ph name="SITE" />, jo tās sertifikātā tiek izmantota nedroša atslēga. Tā kā tīkla kļūdas un uzbrukumi parasti ir īslaicīgi, visticamāk, šī lapa vēlāk darbosies.</translation>
 <translation id="8557066899867184262">CVC kods ir norādīts jūsu kartes aizmugurē.</translation>
 <translation id="8558347880669160417">Ir atļauts šoreiz izmantot kameru un mikrofonu</translation>
 <translation id="8559762987265718583">Nevar izveidot privātu savienojumu ar <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />, jo jūsu ierīces datums un laiks (<ph name="DATE_AND_TIME" />) nav pareizs.</translation>

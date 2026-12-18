@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Logget av. Logg på igjen for å bruke blant annet bokmerkene og passordene i kontoen din.</translation>
 <translation id="1054745118061919935">Ved å fortsette godtar du <ph name="BEGIN_LINK" />vilkårene for bruk<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Fjern <ph name="USER_EMAIL" /> fra denne enheten</translation>
 <translation id="10614374240317010">Aldri lagret</translation>
 <translation id="1062138828266376352">PIN-koden ble ikke endret. Sjekk internettilkoblingen, og prøv på nytt</translation>
 <translation id="1063070031224282617">Velg hvor du vil lagre «<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />» (<ph name="FILE_SIZE" />)</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Chattene lagres i Gemini-loggen. Loggen inkluderer lyd, Gemini Live-videoer og -skjermdelinger, det du deler med Gemini (for eksempel forespørsler, <ph name="BEGIN_LINK" />vedlegg<ph name="END_LINK" /> og <ph name="BEGIN_LINK" />skjermer<ph name="END_LINK" />), Geminis svar, oppgaver og verktøykall, tilbakemeldinger, informasjon fra nettsteder du besøker med Gemini, data om produktbruk, den generelle posisjonen til enheten, IP-adressen og hjemme- eller jobbadressen i Google-kontoen. Den kan også inneholde data fra apper du knytter til Gemini.</translation>
 <translation id="2962516096219646456">Se alle autofylldata</translation>
 <translation id="2965594942405840553">Du kan ikke angre denne handlingen</translation>
+<translation id="2966390291095181124">{count,plural, =1{Fanegruppe, {title}, 1 fane. Gemini jobber i denne gruppen.}other{Fanegruppe, {title}, {count} faner. Gemini jobber i denne gruppen.}}</translation>
 <translation id="2969979262385602596">Kunne ikke logge på. Prøv på nytt senere.</translation>
 <translation id="2975761176769946178">En nettadresse kreves</translation>
 <translation id="2976021065742004496">Handle, planlegg og spør om hva som helst på siden</translation>
@@ -847,6 +849,7 @@
 <translation id="3616161326314492065">Ta bilder og del dem med Gemini for å lage og remikse bilder.</translation>
 <translation id="3622175633937495219">Søkelogg (fant <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini trenger hjelp med dette trinnet</translation>
+<translation id="3623571857570510177">Legg til</translation>
 <translation id="3625008969091706597">Du kan sveipe på kanten for å gå tilbake.</translation>
 <translation id="362709345066740529">Tilpass kortene, feeden med mer her</translation>
 <translation id="3630104167004786843">Ikke hent oppdateringer</translation>

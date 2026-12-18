@@ -10737,15 +10737,6 @@ Se esta política for desativada ou não for definida, as configurações de con
 <translation id="7341773449551289679">Lista de permissões de armazenamento externo</translation>
 <translation id="7343004974628511824">Realizar verificações de interceptação de DNS</translation>
 <translation id="7343497214039883642">Arquivo de configuração de impressora empresarial para dispositivos</translation>
-<translation id="7344533124201531786">Configure a lista de domínios em que o <ph name="PRODUCT_NAME" /> precisa desativar o <ph name="PASSWORD_MANAGER_NAME" />. Isso significa que os fluxos de trabalho de salvar e preencher serão desativados, garantindo que as senhas desses sites não sejam salvas nem preenchidas automaticamente em formulários on-line.
-
-Se um domínio estiver na lista, o <ph name="PASSWORD_MANAGER_NAME" /> será desativado para ele.
-
-Se um domínio não estiver na lista, o <ph name="PASSWORD_MANAGER_NAME" /> vai estar disponível para ele.
-
-Se a política for deixada sem definição, o <ph name="PASSWORD_MANAGER_NAME" /> vai ficar disponível para todos os domínios.
-
-Para informações detalhadas sobre padrões de <ph name="URL_LABEL" /> válidos, consulte https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="7350486684289471921">Ativar a criptografia de cabeçalho RTP para WebRTC</translation>
 <translation id="7357148531287978404">Desativar a entrada de áudio</translation>
 <translation id="7358299261566939984">Ativar ServiceWorkerAutoPreload</translation>

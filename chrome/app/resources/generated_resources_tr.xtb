@@ -1374,6 +1374,7 @@
 <translation id="2496341582341465204">Gemini ile göz atmaya ve çalışmaya devam edebilirsiniz ancak Gemini, kuruluşunuzun kaynaklarına bağlı değildir. Yanıtlar kuruluşunuzun dosya ve hizmetlerine dayalı olmaz. Sohbet geçmişiniz de aktarılmaz.</translation>
 <translation id="2496616243169085015">Fotoğrafçılık</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" />: Bu sekmeyi bu sohbet boyunca Gemini ile paylaşıyorsunuz</translation>
+<translation id="2498435670446402865">Sekme grubunu yeniden adlandırın</translation>
 <translation id="2498539833203011245">Simge durumuna küçült</translation>
 <translation id="2498765460639677199">Çok büyük</translation>
 <translation id="2500471369733289700">Gizliliğinizi korumak için engellendi</translation>
@@ -3780,6 +3781,7 @@
 <translation id="5045367873597907704">HID cihazları hakkında</translation>
 <translation id="5045550434625856497">Hatalı parola</translation>
 <translation id="504561833207953641">Mevcut tarayıcı oturumunda açılıyor.</translation>
+<translation id="5050042263972837708">Grup adı</translation>
 <translation id="5051461727068120271">Doğrulanmamış dosyayı indir</translation>
 <translation id="5051836348807686060">Yazım denetimi, seçtiğiniz diller için desteklenmiyor</translation>
 <translation id="5052499409147950210">Siteyi düzenle</translation>
@@ -3960,6 +3962,7 @@
 <translation id="5240247138804326767">Bölünmüş Görünümü Düzenle</translation>
 <translation id="5241361816687301119">&amp;Yalıtılmış Pencerede Aç</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> hesabıyla senkronize ediliyor</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> cihazında geçmiş senkronizasyonu kapalı</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> kilitlendi. Uygulamayı yeniden başlatmak için bu balonu tıklayın.</translation>
 <translation id="5247243947166567755">Seçin: <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Chrome'da Gemini ile bulunduğunuz yerden istediğinizi sorun</translation>
@@ -5288,6 +5291,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="6738180164164974883">Üçüncü taraf çerezlerinin ayarlanmasına izin ver</translation>
 <translation id="6739153164244375709">Gemini Barındırma Oluşturucu</translation>
 <translation id="6739923123728562974">Masaüstü kısayolunu göster</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 dk.}other{# dk.}}</translation>
 <translation id="6744397361782514824">Sol görünümle değiştir</translation>
 <translation id="6745569635660688171">Bölge seçimi ekran görüntüsü</translation>
 <translation id="6746124502594467657">Aşağı taşı</translation>
@@ -5665,6 +5669,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7130680050151101667">Bu kartı gösterme</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ve <ph name="WEBSITE_3" /> sitelerindeki verilerinize erişme</translation>
 <translation id="713122686776214250">&amp;Sayfa ekle...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Pencere · 1 sekme}other{Pencere · # sekme}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise; sitelerde gezinme, form doldurma veya verdiğiniz diğer görevleri yerine getirme konusunda size yardımcı olabilir.</translation>
 <translation id="7134227297966612037">Bu Sayfa Hakkında Soru Sorun</translation>
 <translation id="7134951043985383439">Tehlikeli dosya indirildi</translation>

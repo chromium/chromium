@@ -1374,6 +1374,7 @@
 <translation id="2496341582341465204">您可以继续使用 Gemini 浏览网页和办公，但它未关联到您组织的数据源。回答将不会基于您组织的文件和服务，并且您的对话记录不会转移。</translation>
 <translation id="2496616243169085015">摄影</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - 在本次对话期间，您正在与 Gemini 分享此标签页</translation>
+<translation id="2498435670446402865">重命名标签页分组</translation>
 <translation id="2498539833203011245">最小化</translation>
 <translation id="2498765460639677199">最大</translation>
 <translation id="2500471369733289700">已屏蔽相应权限以保护您的隐私</translation>
@@ -3778,6 +3779,7 @@
 <translation id="5045367873597907704">关于 HID 设备</translation>
 <translation id="5045550434625856497">密码不正确</translation>
 <translation id="504561833207953641">正在现有的浏览器会话中打开。</translation>
+<translation id="5050042263972837708">群组名称</translation>
 <translation id="5051461727068120271">下载未经验证的文件</translation>
 <translation id="5051836348807686060">所选语言不支持拼写检查</translation>
 <translation id="5052499409147950210">修改网站</translation>

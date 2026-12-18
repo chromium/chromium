@@ -1374,6 +1374,7 @@
 <translation id="2496341582341465204">你可以繼續瀏覽網頁並使用 Gemini，但 Gemini 不會連結至貴機構的資料來源。回覆將不會以貴機構的檔案和服務為基準，對話記錄也不會轉移。</translation>
 <translation id="2496616243169085015">攝影</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - 你正在目前的對話中與 Gemini 分享這個分頁</translation>
+<translation id="2498435670446402865">重新命名分頁群組</translation>
 <translation id="2498539833203011245">最小化</translation>
 <translation id="2498765460639677199">最大</translation>
 <translation id="2500471369733289700">已封鎖權限，保護你的隱私</translation>
@@ -3775,6 +3776,7 @@
 <translation id="5045367873597907704">關於 HID 裝置</translation>
 <translation id="5045550434625856497">密碼不正確</translation>
 <translation id="504561833207953641">正於現有瀏覽器工作階段中開啟。</translation>
+<translation id="5050042263972837708">群組名稱</translation>
 <translation id="5051461727068120271">下載未經驗證的檔案</translation>
 <translation id="5051836348807686060">你選取的語言不支援拼字檢查功能</translation>
 <translation id="5052499409147950210">編輯網站</translation>

@@ -1388,6 +1388,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2496341582341465204">Du kan fortsætte med at browse og arbejde med Gemini, men den er ikke knyttet til din organisations kilder. Svarene vil ikke være baseret på din organisations filer og tjenester, og din chathistorik overføres ikke.</translation>
 <translation id="2496616243169085015">Fotografi</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Du deler denne fane med Gemini i løbet af denne samtale</translation>
+<translation id="2498435670446402865">Omdøb fanegruppen</translation>
 <translation id="2498539833203011245">Minimer</translation>
 <translation id="2498765460639677199">Kæmpestor</translation>
 <translation id="2500471369733289700">Websitet er blokeret for at beskytte dit privatliv</translation>
@@ -3796,6 +3797,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5045367873597907704">Om HID-enheder</translation>
 <translation id="5045550434625856497">Ugyldig adgangskode</translation>
 <translation id="504561833207953641">Åbner i eksisterende browsersession.</translation>
+<translation id="5050042263972837708">Gruppenavn</translation>
 <translation id="5051461727068120271">Download uverificeret fil</translation>
 <translation id="5051836348807686060">Stavekontrol understøttes ikke for de sprog, du har valgt</translation>
 <translation id="5052499409147950210">Rediger website</translation>

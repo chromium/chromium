@@ -1385,6 +1385,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2496341582341465204">Továbbra is böngészhet és dolgozhat a Geminivel, de az nem kapcsolódik a szervezet forrásaihoz. A válaszok nem a szervezet fájljain és szolgáltatásain fognak alapulni, és a csevegési előzmények nem kerülnek át.</translation>
 <translation id="2496616243169085015">Fotózás</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Megosztja ezt a lapot a Geminivel a beszélgetés időtartama alatt</translation>
+<translation id="2498435670446402865">Lapcsoport átnevezése</translation>
 <translation id="2498539833203011245">Kis méret</translation>
 <translation id="2498765460639677199">Óriási</translation>
 <translation id="2500471369733289700">Személyes adatai védelme érdekében a rendszer letiltotta</translation>
@@ -3792,6 +3793,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5045367873597907704">A HID-eszközökről</translation>
 <translation id="5045550434625856497">Helytelen jelszó</translation>
 <translation id="504561833207953641">Megnyitás meglévő böngésző-munkamenetben.</translation>
+<translation id="5050042263972837708">Csoport neve</translation>
 <translation id="5051461727068120271">Nem ellenőrzött fájl letöltése</translation>
 <translation id="5051836348807686060">A helyesírás-ellenőrzés nem támogatott a kiválasztott nyelveken</translation>
 <translation id="5052499409147950210">Webhely szerkesztése</translation>

@@ -1373,6 +1373,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="2496341582341465204">Gemini-rekin arakatzen eta lanean jarrai dezakezu, baina ez dago konektatuta zure erakundearen iturburuekin. Erantzunak ez dira oinarrituko erakundearen fitxategi eta zerbitzuetan, eta elkarrizketen historia ez da transferituko.</translation>
 <translation id="2496616243169085015">Argazkilaritza</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" />: fitxa hau Gemini-rekin partekatuko duzu elkarrizketak dirauen bitartean</translation>
+<translation id="2498435670446402865">Aldatu fitxa taldearen izena</translation>
 <translation id="2498539833203011245">Minimizatu</translation>
 <translation id="2498765460639677199">Oso handia</translation>
 <translation id="2500471369733289700">Pribatutasuna babesteko blokeatu da</translation>
@@ -3778,6 +3779,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="5045367873597907704">Giza interfazeko gailuei buruz</translation>
 <translation id="5045550434625856497">Pasahitz okerra</translation>
 <translation id="504561833207953641">Dagoen arakatze-saioan irekitzen.</translation>
+<translation id="5050042263972837708">Taldearen izena</translation>
 <translation id="5051461727068120271">Deskargatu egiaztatu gabeko fitxategia</translation>
 <translation id="5051836348807686060">Ortografia-zuzentzailea ez dago erabilgarri hautatu dituzun hizkuntzetan</translation>
 <translation id="5052499409147950210">Editatu webgunea</translation>

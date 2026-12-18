@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google Lens ဖြင့် ရှာရန်</translation>
 <translation id="1090126737595388931">မည်သည့် နောက်ခံ အက်ပ်ပွင့်နေခြင်း မရှိပါ</translation>
 <translation id="109038914521989341">ဤဒေတာကို မိတ္တူကူးရသည့် အကြောင်းရင်း ထည့်ပါ-</translation>
+<translation id="1092336815781089546">သင့်စာမျက်နှာကို ‘အာရုံစိုက်ခြင်း’ သို့ ပြောင်းရန် ပိတ်ပါ</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” အကြောင်း မေးရန်</translation>
 <translation id="1095879482467973146">ဝဘ်ပေါ်ရှိ Google Password Manager</translation>
 <translation id="1097016918605049747">ဤစာမျက်နှာကို ဘာသာပြန်၍မရပါ</translation>
@@ -1376,6 +1377,7 @@
 <translation id="2496341582341465204">Gemini ဖြင့် ဆက်လက်ရှာဖွေကြည့်ရှုပြီး လုပ်ဆောင်နိုင်သော်လည်း ၎င်းသည် သင့်အဖွဲ့အစည်း၏ ရင်းမြစ်များနှင့် ချိတ်ဆက်မထားပါ။ အဖြေများသည် သင့်အဖွဲ့အစည်း၏ ဖိုင်နှင့် ဝန်ဆောင်မှုများကို အခြေခံထားခြင်းမရှိတော့ပါ။ သင်၏ ချတ်မှတ်တမ်းကိုလည်း လွှဲပြောင်းမည်မဟုတ်ပါ။</translation>
 <translation id="2496616243169085015">ဓာတ်ပုံပညာ</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - ဤစာတွဲအတောအတွင်း ဤတဘ်ကို Gemini နှင့် မျှဝေထားသည်</translation>
+<translation id="2498435670446402865">တဘ်အုပ်စု အမည်ပြောင်းခြင်း</translation>
 <translation id="2498539833203011245">ချုံ့</translation>
 <translation id="2498765460639677199">ကြီးမားသော</translation>
 <translation id="2500471369733289700">သင့်ကိုယ်ရေးအချက်အလက် လုံခြုံမှုကို ကာကွယ်ရန်အတွက် ပိတ်ဆို့ထားသည်</translation>
@@ -1925,6 +1927,7 @@
 <translation id="3088052000289932193">ဝဘ်ဆိုက်က MIDI ကို အသုံးပြုနေသည်</translation>
 <translation id="3088325635286126843">&amp;အမည် ပြောင်းရန်...</translation>
 <translation id="3089137131053189723">ရှာဖွေမှုကို ရှင်းလင်းလိုက်ပါပြီ</translation>
+<translation id="3089311951553368322">ပရိုမိုးရှင်းကို ပယ်လိုက်သည်</translation>
 <translation id="3093714882666365141">ငွေပေးချေမှုစီမံသူများ ထည့်သွင်းရန် ဝဘ်ဆိုက်များကို ခွင့်မပြုပါနှင့်</translation>
 <translation id="3094521107841754472"><ph name="PREVIOUS_PRICE" /> မှ <ph name="CURRENT_PRICE" /> အဖြစ် ဈေးနှုန်းပြောင်းသွားသည်။</translation>
 <translation id="3099754485438181407">ဆက်တင်များတွင် ပုံစံအသစ်ကို စမ်းကြည့်ပါ။ မူရင်းအသွင်အပြင်သို့ အချိန်မရွေး ပြန်ပြောင်းနိုင်သည်။</translation>
@@ -2942,6 +2945,7 @@
 <translation id="4135370802895537423">ညာဘက်မြင်ကွင်းတွင် လင့်ခ်ဖွင့်ခြင်း</translation>
 <translation id="4137923333452716643">ဖတ်ရှုမုဒ်တွင် ဖွင့်လိုသည့်စာသားကို မြင်သာအောင်လုပ်ခြင်း</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID စက်ကို ချိတ်ဆက်ထားသည်</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> ကို ဆက်ထားလိုက်သည်</translation>
 <translation id="4146026355784316281">အမြဲတမ်း စနစ် ကြည့်ရှုသူဖြင့် ဖွင့်ပါ</translation>
 <translation id="4148957013307229264">တပ်ဆင်နေ...</translation>
 <translation id="4150201353443180367">မျက်နှာပြင်ပြသမှု</translation>
@@ -3773,6 +3777,7 @@
 <translation id="5045367873597907704">HID စက်များအကြောင်း</translation>
 <translation id="5045550434625856497">စကားဝှက် မမှန်ပါ</translation>
 <translation id="504561833207953641">လက်ရှိ ဘရောင်ဇာစက်ရှင်တွင် ဖွင့်နေသည်</translation>
+<translation id="5050042263972837708">အုပ်စု အမည်</translation>
 <translation id="5051461727068120271">အတည်ပြုမထားသောဖိုင်ကို ဒေါင်းလုဒ်လုပ်ရန်</translation>
 <translation id="5051836348807686060">သင်ရွေးချယ်ထားသော ဘာသာစကားများအတွက် စာလုံးပေါင်းစစ်ဆေးခြင်းကို ပံ့ပိုးမထားပါ</translation>
 <translation id="5052499409147950210">ဝဘ်ဆိုက်ကို တည်းဖြတ်ရန်</translation>
@@ -3952,6 +3957,7 @@
 <translation id="5240247138804326767">မျက်နှာပြင်ခွဲ၍ ပြသခြင်းကို စီစဉ်ရန်</translation>
 <translation id="5241361816687301119">&amp;သီးခြားဝင်းဒိုးတွင် ဖွင့်ရန်</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> သို့စင့်ခ်လုပ်နေသည်</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> တွင် မှတ်တမ်းစင့်ခ်လုပ်ခြင်း ပိတ်ထားသည်</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> မှာ ပျက်စီးသွားပြီ။ အက်ပ်ကို ပြန်ဖွင့်ရန် ဒီပူဖောင်းကို န။</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> ကို ရွေးရန်</translation>
 <translation id="524751727772074981">Chrome ရှိ Gemini ဖြင့် ရောက်ရာနေရာမှ ဘာမဆို မေးပါ</translation>
@@ -4523,6 +4529,7 @@
   အများသုံး ထပ်ညွှန်း (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ဘစ်များ):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">ဒေတာသိမ်းခွင့်ပြုရန်</translation>
+<translation id="5915683862610989323">နောင်အတွက် စီစဉ်ရန်</translation>
 <translation id="5916664084637901428">ဖွင့်ရန်</translation>
 <translation id="59174027418879706">ဖွင့်ထားသည်</translation>
 <translation id="5922493635960054020">အသစ်ဝင်ကြည့်သည့် ဝဘ်ဆိုက်များတွင် JavaScript အကောင်းဆုံးချိန်ညှိစနစ်ကို သုံးခွင့်ပိတ်ထားနိုင်သည်။ ‘လုံခြုံစွာ ဘရောက်စ်လုပ်ခြင်း’ လိုအပ်သည်</translation>
@@ -5276,6 +5283,7 @@
 <translation id="6738180164164974883">ပြင်ပကုမ္ပဏီကွတ်ကီးများကို ခွင့်ပြုရန်</translation>
 <translation id="6739153164244375709">Gemini ဆာဗာ ပုံဖော်စနစ်</translation>
 <translation id="6739923123728562974">ဒက်စ်တော့ ဖြတ်လမ်းလင့်ခ်ကို ပြရန်</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{၁ မိနစ်}other{# မိနစ်}}</translation>
 <translation id="6744397361782514824">ဘယ်ဘက်မြင်ကွင်းဖြင့် လဲလှယ်ရန်</translation>
 <translation id="6745569635660688171">စခရင်ပေါ်ရှိအပိုင်း ရွေးထားသည့် စခရင်ပုံ</translation>
 <translation id="6746124502594467657">အောက်သို့ရွှေ့ပါ</translation>
@@ -5650,6 +5658,7 @@
 <translation id="7130680050151101667">ဤကတ်ကို မပြပါနှင့်</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />၊ <ph name="WEBSITE_2" />၊ နှင့် <ph name="WEBSITE_3" /> ထဲက သင်၏ ဒေတာကို ဖတ်ရန်</translation>
 <translation id="713122686776214250">စာ&amp;မျက်နှာ ထည့်ရန်...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ဝင်းဒိုး · တဘ် ၁ ခု}other{ဝင်းဒိုး · တဘ် # ခု}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise သည် ဝဘ်ဆိုက်များ ကြည့်ရှုခြင်း၊ ဖောင်များဖြည့်ခြင်း (သို့) သင် ပေးထားသော အခြားလုပ်ဆောင်စရာများ လုပ်ဆောင်ခြင်းတို့တွင် သင့်အားကူညီနိုင်သည်။</translation>
 <translation id="7134227297966612037">ဤစာမျက်နှာအကြောင်း မေးရန်</translation>
 <translation id="7134951043985383439">အန္တရာယ်ရှိသောဖိုင်ကို ဒေါင်းလုဒ်လုပ်ထားသည်</translation>
@@ -6026,6 +6035,7 @@
 <translation id="7517292544534877198">သင်၏ Google Account ရှိ စကားဝှက်များအတွက် Google ၏ မူရင်းအသွင်ဝှက်ခြင်းကို သုံးရန်</translation>
 <translation id="7517959947270534934">သင့်မိသားစုဝင်သည် စကားဝှက်များကို ယခု မရယူနိုင်ပါ။ Chrome အပ်ဒိတ်လုပ်ပြီး သူ၏စကားဝှက်များ စင့်ခ်လုပ်ခိုင်းပါ။</translation>
 <translation id="7518079994230200553">ဤရွေးချယ်စရာကို ယခုမရနိုင်ပါ။</translation>
+<translation id="7518369641379048523">ဒေါင်လိုက်တဘ်များသို့ ပြောင်းလိုက်သည်</translation>
 <translation id="752021853309481824">သင့်စက်အားလုံးတွင် သိမ်းထားသော အချက်အလက်နှင့် အခြားအရာများ ရယူရန် <ph name="EMAIL" /> အဖြစ် လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="752098910262610337">ဖြတ်လမ်းများ ပြရန်</translation>
 <translation id="7521805955117875767">သင့်လိပ်စာစာရင်းဘားကို လတ်တလော အသုံးမပြုသဖြင့် ဖျောက်ထားသည်</translation>
@@ -6473,6 +6483,7 @@
 <translation id="803639495237134713">လက်ကွက်ဖြတ်လမ်း စိတ်ကြိုက်ပြင်ဆင်ရန်</translation>
 <translation id="8036504271468642248">ယခင် ဝါကျ</translation>
 <translation id="8037117027592400564">ဖန်တီး နှုတ်စကားကို အသုံးပြုပြီး ပြောကြားခဲ့သည့် စာသား အားလုံးကို ဖတ်ရန်</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> သို့ ပြောင်းလိုက်သည်</translation>
 <translation id="8037357227543935929">မေးရန် (မူရင်း)</translation>
 <translation id="803771048473350947">ဖိုင်</translation>
 <translation id="8037801708772278989">ယခုလေးတင် စစ်ဆေးခဲ့သည်</translation>

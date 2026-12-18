@@ -1386,6 +1386,7 @@
 <translation id="2496341582341465204">ທ່ານສາມາດສືບຕໍ່ທ່ອງເວັບ ແລະ ເຮັດວຽກກັບ Gemini ໄດ້, ແຕ່ມັນບໍ່ໄດ້ເຊື່ອມຕໍ່ກັບແຫຼ່ງຂໍ້ມູນຂອງອົງກອນຂອງທ່ານ. ຄຳຕອບຈະບໍ່ມີແຫຼ່ງຂໍ້ມູນຮອງຮັບຈາກໄຟລ໌ ແລະ ບໍລິການຂອງອົງກອນຂອງທ່ານ ແລະ ລະບົບຈະບໍ່ໂອນຍ້າຍປະຫວັດການສົນທະນາຂອງທ່ານ.</translation>
 <translation id="2496616243169085015">ການຖ່າຍຮູບ</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - ທ່ານກໍາລັງແບ່ງປັນແຖບນີ້ກັບ Gemini ສໍາລັບໄລຍະເວລາຂອງການສົນທະນານີ້</translation>
+<translation id="2498435670446402865">ປ່ຽນຊື່ກຸ່ມແຖບ</translation>
 <translation id="2498539833203011245">ຫຍໍ້ລົງ</translation>
 <translation id="2498765460639677199">ໃຫຍ່</translation>
 <translation id="2500471369733289700">ບລັອກໄວ້ແລ້ວເພື່ອປົກປ້ອງຄວາມເປັນສ່ວນຕົວຂອງທ່ານ</translation>
@@ -3794,6 +3795,7 @@
 <translation id="5045367873597907704">ກ່ຽວກັບອຸປະກອນ HID</translation>
 <translation id="5045550434625856497">ລະ​ຫັດ​ຜ່ານ​ບໍ່​ຖືກ​ຕ້ອງ​</translation>
 <translation id="504561833207953641">ກຳລັງເປີດໃນເຊດຊັນໂປຣແກຣມທ່ອງເວັບທີ່ມີຢູ່ແລ້ວ.</translation>
+<translation id="5050042263972837708">ຊື່​ກຸ່ມ​</translation>
 <translation id="5051461727068120271">ດາວໂຫຼດໄຟລ໌ທີ່ບໍ່ໄດ້ຮັບການຢັ້ງຢືນ</translation>
 <translation id="5051836348807686060">ບໍ່ຮອງຮັບການກວດການສະກົດຄຳສຳລັບພາສາທີ່ທ່ານເລືອກ</translation>
 <translation id="5052499409147950210">ແກ້ໄຂເວັບໄຊ</translation>
@@ -3974,6 +3976,7 @@
 <translation id="5240247138804326767">ຈັດຮຽງມຸມມອງແຍກ</translation>
 <translation id="5241361816687301119">ເປີດໃນ &amp;ໜ້າຈໍແຍກ</translation>
 <translation id="5244474230056479698">ກຳລັງຊິ້ງຂໍ້ມູນກັບ <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">ການຊິ້ງປະຫວັດປິດຢູ່ <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ໄດ້ເກີດການຂັດຂ້ອງ. ຄລິກປູມເປົ້ານີ້ເພື່ອ​ເລີ່​ມ​ເປີດແອັບໃໝ່.</translation>
 <translation id="5247243947166567755">ເລືອກ <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">ຖາມຫຍັງກໍໄດ້, ຈາກບ່ອນທີ່ທ່ານຢູ່, ດ້ວຍ Gemini ໃນ Chrome</translation>
@@ -5302,6 +5305,7 @@
 <translation id="6738180164164974883">ອະນຸຍາດໃຫ້ຕັ້ງຄ່າຄຸກກີ້ພາກສ່ວນທີສາມ</translation>
 <translation id="6739153164244375709">ຕົວສະແດງພາບໂຮສ Gemini</translation>
 <translation id="6739923123728562974">ສະແດງທາງລັດເດັສທັອບ</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ນທ}other{# ນທ}}</translation>
 <translation id="6744397361782514824">ສະຫຼັບກັບມຸມມອງທາງຊ້າຍ</translation>
 <translation id="6745569635660688171">ຮູບໜ້າຈໍການເລືອກພາກພື້ນ</translation>
 <translation id="6746124502594467657">ຍ້າຍ​ລົງ</translation>
@@ -5678,6 +5682,7 @@
 <translation id="7130680050151101667">ຢ່າສະແດງບັດນີ້</translation>
 <translation id="7131040479572660648">ອ່ານ​ຂໍ້​ມູນ​ຂອງ​ທ່ານ​ຢູ່​ເທິງ <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, ແລະ <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">ເພີ່ມໜ້າ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ໜ້າຈໍ · 1 ແຖບ}other{ໜ້າຈໍ · # ແຖບ}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ສາມາດຊ່ວຍທ່ານນຳທາງໄປຫາເວັບໄຊ, ຕື່ມຂໍ້ມູນໃສ່ແບບຟອມ ຫຼື ເຮັດໜ້າວຽກອື່ນໆທີ່ທ່ານກຳນົດໃຫ້ໄດ້.</translation>
 <translation id="7134227297966612037">ຖາມກ່ຽວກັບໜ້ານີ້</translation>
 <translation id="7134951043985383439">ດາວໂຫຼດໄຟລ໌ທີ່ອັນຕະລາຍແລ້ວ</translation>

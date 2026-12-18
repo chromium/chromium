@@ -10051,15 +10051,6 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 <translation id="7341773449551289679">外部儲存空間許可清單</translation>
 <translation id="7343004974628511824">執行 DNS 攔截檢查功能</translation>
 <translation id="7343497214039883642">裝置專用企業印表機設定檔</translation>
-<translation id="7344533124201531786">設定 <ph name="PRODUCT_NAME" /> 應停用<ph name="PASSWORD_MANAGER_NAME" />的網域清單。系統將停用這些網域的「儲存及填入」工作流程，確保網站密碼無法儲存或自動填入網頁表單。
-
-凡是清單中的網域，都無法使用<ph name="PASSWORD_MANAGER_NAME" />。
-
-假如網域不在清單中，就能使用<ph name="PASSWORD_MANAGER_NAME" />。
-
-如果未設定這項政策，所有網域都可使用<ph name="PASSWORD_MANAGER_NAME" />。
-
-如要進一步瞭解有效的<ph name="URL_LABEL" />模式，請參閱 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="7350486684289471921">啟用 WebRTC 的 RTP 標頭加密</translation>
 <translation id="7357148531287978404">停用音訊輸入</translation>
 <translation id="7358299261566939984">啟用 ServiceWorkerAutoPreload</translation>

@@ -633,6 +633,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1677306805708094828">Can't add <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Scan failed. This file might be a virus or malware.</translation>
 <translation id="1679068421605151609">Developer Tools</translation>
+<translation id="1680276953419215057">Create a profile for the account on your other computer</translation>
 <translation id="1682195225331129001">Try now</translation>
 <translation id="1682548588986054654">New Incognito Window</translation>
 <translation id="1682867089915960590">Turn on Caret Browsing?</translation>
@@ -898,6 +899,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1949332606889020901">Crash IDs</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> live)</translation>
 <translation id="1949980990364952348">App name</translation>
+<translation id="1950875465199125152">You can move your tabs back to the side by right-clicking the tab strip and selecting 'Show tabs vertically'</translation>
 <translation id="1951823516285577843">Find alternative</translation>
 <translation id="1953626242273481999">Allow remote debugging?</translation>
 <translation id="1953796913175502363">Set up your work profile</translation>
@@ -1385,6 +1387,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2496341582341465204">You can continue browsing and working with Gemini, but it isn't connected to your organisation's sources. Answers won't be grounded in your organisation's files and services, and your chat history won't transfer over.</translation>
 <translation id="2496616243169085015">Photography</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – you're sharing this tab with Gemini for the duration of this conversation</translation>
+<translation id="2498435670446402865">Rename tab group</translation>
 <translation id="2498539833203011245">Minimise</translation>
 <translation id="2498765460639677199">Huge</translation>
 <translation id="2500471369733289700">Blocked to protect your privacy</translation>
@@ -2770,6 +2773,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3920938867981797493">Updater policies</translation>
 <translation id="3921132130819999051">Let Chrome browse for you</translation>
 <translation id="3922823422695198027">Other apps are set to open the same links as <ph name="APP_NAME" />. This will disable <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> and <ph name="APP_NAME_4" /> from opening supported links.</translation>
+<translation id="3922981856298530337">Change back</translation>
 <translation id="3923676227229836009">This page is allowed to view files</translation>
 <translation id="3923958273791212723">Performance issue alerts</translation>
 <translation id="3924487862883651986">Sends URLs to Safe Browsing to check them. Also sends a small sample of pages, downloads, extension activity and system information to help discover new threats. Temporarily links this data to your Google Account when you're signed in, to protect you across Google apps.</translation>
@@ -3005,6 +3009,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4206585797409671301">Allowed to show requests</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Permission requested, press F6 to respond</translation>
+<translation id="4208735142505895994">Profile created for <ph name="USER_EMAIL" />. You can switch profiles in this menu.</translation>
 <translation id="4209092469652827314">Large</translation>
 <translation id="4209247656298167054">No update</translation>
 <translation id="4209251085232852247">Turned off</translation>
@@ -3063,6 +3068,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4265517943561857930">Unmute top site</translation>
 <translation id="426564820080660648">To check for updates, please use Ethernet, Wi-Fi or mobile data.</translation>
 <translation id="426652736638196239">This IBAN will be saved to this device only</translation>
+<translation id="4266880267902413153">When on, data is saved in your Google Account, <ph name="EMAIL" />, and can be used on all your devices. When off, data is saved only to this device.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{No passwords found}=1{1 result found}other{{COUNT} results found}}</translation>
 <translation id="4268168858499812335">Available site shortcuts</translation>
 <translation id="4268516942564021145">This setting isn't available for your account.</translation>
@@ -3538,6 +3544,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4777866634702576038">Delete tab group?</translation>
 <translation id="4778630024246633221">Certificate Manager</translation>
 <translation id="4778653490315793244">Nothing to show yet</translation>
+<translation id="4778654838507641640">Change to the account on your other computer</translation>
 <translation id="4779083564647765204">Zoom</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Save Page As...</translation>
@@ -3712,6 +3719,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4954652437333037880">File</translation>
 <translation id="4954831709600868883">Ask about <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Stop sharing?</translation>
+<translation id="4957834029862932650">Your other computer uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.</translation>
 <translation id="4958009531430054995">Save to a folder only on this device?</translation>
 <translation id="4958931830785526368">Mute bottom site</translation>
 <translation id="4959262764292427323">Passwords are saved in your Google Account so that you can use them on any device</translation>
@@ -3747,6 +3755,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4994754230098574403">Setting up</translation>
 <translation id="4995676741161760215">On, extension enabled</translation>
 <translation id="4996127101220660414">Your phone uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.</translation>
+<translation id="4996607983523315798">Change back</translation>
 <translation id="4997086284911172121">No Internet connection.</translation>
 <translation id="4999850761179946438">Ask Gemini about this image</translation>
 <translation id="5001526427543320409">Third-party cookies</translation>
@@ -3787,6 +3796,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5045367873597907704">About HID devices</translation>
 <translation id="5045550434625856497">Incorrect password</translation>
 <translation id="504561833207953641">Opening in existing browser session.</translation>
+<translation id="5050042263972837708">Group name</translation>
 <translation id="5051461727068120271">Download unverified file</translation>
 <translation id="5051836348807686060">Spellcheck isn’t supported for the languages that you have selected</translation>
 <translation id="5052499409147950210">Edit site</translation>
@@ -3967,6 +3977,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5240247138804326767">Arrange Split View</translation>
 <translation id="5241361816687301119">Open in &amp;Isolated Window</translation>
 <translation id="5244474230056479698">Syncing to <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">History sync is off on <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> has crashed. Click this balloon to restart the app.</translation>
 <translation id="5247243947166567755">Select <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Ask anything, right where you are, with Gemini in Chrome</translation>
@@ -4050,6 +4061,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5340787663756381836">&amp;Find and edit</translation>
 <translation id="534449933710420173">Unnamed folder</translation>
 <translation id="5345916423802287046">Start app when you sign in</translation>
+<translation id="5346502268358693029">When on, data is saved in your Google Account, <ph name="EMAIL" />, and can be used on all your devices. When off, data is saved only to this device. For ChromeOS sync options, go to <ph name="LINK_BEGIN" />ChromeOS settings<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Whimsical</translation>
 <translation id="535123479159372765">Text copied from other device</translation>
 <translation id="5352257124367865087">Manage site permissions</translation>
@@ -4637,6 +4649,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6022659036123304283">Make Chrome your own</translation>
 <translation id="6024317249717725918">&amp;Search Video Frame with <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Stack Trace</translation>
+<translation id="6025847581686394662">You can move your tabs to the side by opening a tab context menu and selecting 'Show tabs vertically'</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – USB device connected</translation>
 <translation id="6027945736510816438">Did you mean <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Add fingerprint</translation>
@@ -4799,6 +4812,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6200780647297916498">Tab position</translation>
 <translation id="6201345951596836663">Link copied</translation>
 <translation id="6203247599828309566">You saved a note for a password on this site. To view it, click the key icon.</translation>
+<translation id="6205807433466016885">You can move your tabs back to the side by right-clicking the tab strip and selecting 'Show tabs vertically'</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – Microphone recording</translation>
 <translation id="6206199626856438589">You'll be signed out of displayed sites, including in open tabs</translation>
 <translation id="6206311232642889873">Cop&amp;y Image</translation>
@@ -5292,6 +5306,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6738180164164974883">Allow to set third-party cookies</translation>
 <translation id="6739153164244375709">Gemini host renderer</translation>
 <translation id="6739923123728562974">Show desktop shortcut</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Swap with Left View</translation>
 <translation id="6745569635660688171">Region select screenshot</translation>
 <translation id="6746124502594467657">Move down</translation>
@@ -5669,6 +5684,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7130680050151101667">Don't show this card</translation>
 <translation id="7131040479572660648">Read your data on <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> and <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Add pa&amp;ge...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Window · 1 tab}other{Window · # tabs}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise can help you navigate sites, fill in forms or do other tasks that you give it.</translation>
 <translation id="7134227297966612037">Ask About This Page</translation>
 <translation id="7134951043985383439">Downloaded dangerous file</translation>
@@ -5857,6 +5873,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 bookmark is saved only to this device. To use it on your other devices, save it in your Google Account.}other{{BOOKMARK_COUNT} bookmarks are saved only to this device. To use them on your other devices, save them in your Google Account.}}</translation>
 <translation id="7328867076235380839">Invalid combination</translation>
+<translation id="7329498115253166766">Your other computer uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.</translation>
 <translation id="733058866272972585">This site has been blocked from using identifiers to play protected content.</translation>
 <translation id="7332618715997319332">Started</translation>
 <translation id="7335974957018254119">Use spell check for</translation>
@@ -6132,6 +6149,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7627749368210392160">Sites can use this feature to access other devices on your local network</translation>
 <translation id="7629206210984165492">Subdued</translation>
 <translation id="7631887513477658702">&amp;Always Open Files of This Type</translation>
+<translation id="7634098349019154859">Open Drive</translation>
 <translation id="7635048370253485243">Pinned by your Administrator</translation>
 <translation id="7635733478696751470">Right-click to group related tabs</translation>
 <translation id="7636175154537919400">Right-click to hide other tabs temporarily</translation>
@@ -6447,6 +6465,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="798779949890829624">This setting is managed by your administrator</translation>
 <translation id="7988355189918024273">Enable accessibility features</translation>
 <translation id="7992462686695281167">&amp;Incognito</translation>
+<translation id="7995510082635820598">You can move your tabs to the side by opening a tab context menu and selecting 'Show tabs vertically'</translation>
 <translation id="7997826902155442747">Process priority</translation>
 <translation id="7998701048266085837">URLs</translation>
 <translation id="7999229196265990314">Created the following files:
@@ -7304,6 +7323,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8904787158537906492">Link copied to clipboard</translation>
 <translation id="890518297681039136">The operation failed due to an unknown reason.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> created a strong password for this website</translation>
+<translation id="8905373190779815968">Send feedback for on-device AI</translation>
 <translation id="890616557918890486">Change source</translation>
 <translation id="8909833622202089127">Site is tracking your location</translation>
 <translation id="8911478306361447917">Your feature and extension shortcuts</translation>

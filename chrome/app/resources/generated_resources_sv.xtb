@@ -1392,6 +1392,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2496341582341465204">Du kan fortsätta att surfa och arbeta med Gemini, men den är inte ansluten till organisationens källor. Svaren baseras inte på organisationens filer och tjänster och din chatthistorik överförs inte.</translation>
 <translation id="2496616243169085015">Fotografi</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" />. Du delar den här fliken med Gemini under hela konversationen</translation>
+<translation id="2498435670446402865">Byt namn på flikgrupp</translation>
 <translation id="2498539833203011245">Minimera</translation>
 <translation id="2498765460639677199">Enorm</translation>
 <translation id="2500471369733289700">Blockerades av säkerhetsskäl</translation>
@@ -3809,6 +3810,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5045367873597907704">Om styrdon</translation>
 <translation id="5045550434625856497">Felaktigt lösenord</translation>
 <translation id="504561833207953641">Öppnas i en befintlig webbläsarsession.</translation>
+<translation id="5050042263972837708">Gruppnamn</translation>
 <translation id="5051461727068120271">Ladda ned overifierad fil</translation>
 <translation id="5051836348807686060">Stavningskontroll stöds inte för de språk du valt</translation>
 <translation id="5052499409147950210">Redigera webbplats</translation>

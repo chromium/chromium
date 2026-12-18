@@ -1375,6 +1375,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="2496341582341465204">Puedes seguir navegando y trabajando con Gemini, pero no está conectado a las fuentes de tu organización. Las respuestas no se basarán en los archivos y servicios de tu organización, y tu historial de conversaciones no se transferirá.</translation>
 <translation id="2496616243169085015">Fotografía</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - Estás compartiendo esta pestaña con Gemini mientras dure la conversación</translation>
+<translation id="2498435670446402865">Cambiar nombre del grupo</translation>
 <translation id="2498539833203011245">Minimizar</translation>
 <translation id="2498765460639677199">Enorme</translation>
 <translation id="2500471369733289700">Bloqueado para proteger tu privacidad</translation>
@@ -3781,6 +3782,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5045367873597907704">Información sobre los dispositivos HID</translation>
 <translation id="5045550434625856497">Contraseña incorrecta</translation>
 <translation id="504561833207953641">Se está abriendo en una sesión de navegador existente.</translation>
+<translation id="5050042263972837708">Nombre del grupo</translation>
 <translation id="5051461727068120271">Descargar archivo sin verificar</translation>
 <translation id="5051836348807686060">La revisión ortográfica no es compatible con los idiomas que has seleccionado</translation>
 <translation id="5052499409147950210">Editar sitio web</translation>

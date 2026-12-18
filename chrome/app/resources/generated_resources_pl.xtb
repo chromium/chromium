@@ -1373,6 +1373,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2496341582341465204">Możesz nadal przeglądać internet i korzystać z usługi Gemini, ale nie będzie ona miała połączenia ze źródłami informacji Twojej organizacji. Odpowiedzi nie będą uwzględniać informacji z plików ani usług Twojej organizacji, a historia czatu nie zostanie przeniesiona.</translation>
 <translation id="2496616243169085015">Fotografia</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – na czas tej rozmowy udostępniasz tę kartę usłudze Gemini</translation>
+<translation id="2498435670446402865">Zmień nazwę grupy kart</translation>
 <translation id="2498539833203011245">Zminimalizuj</translation>
 <translation id="2498765460639677199">Ogromny</translation>
 <translation id="2500471369733289700">Zablokowano, by chronić Twoją prywatność</translation>
@@ -3775,6 +3776,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5045367873597907704">Urządzenia HID – informacje</translation>
 <translation id="5045550434625856497">Nieprawidłowe hasło</translation>
 <translation id="504561833207953641">Otwieram w istniejącej sesji przeglądarki.</translation>
+<translation id="5050042263972837708">Nazwa grupy</translation>
 <translation id="5051461727068120271">Pobierz niezweryfikowany plik</translation>
 <translation id="5051836348807686060">Sprawdzanie pisowni w wybranych językach nie jest obsługiwane</translation>
 <translation id="5052499409147950210">Edytowanie strony internetowej</translation>

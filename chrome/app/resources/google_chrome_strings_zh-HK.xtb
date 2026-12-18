@@ -133,7 +133,7 @@
 <translation id="2139300032719313227">重新啟動 Chrome OS</translation>
 <translation id="2147218225094845757">隱藏側面板</translation>
 <translation id="2151406531797534936">請立即重新啟動 Chrome</translation>
-<translation id="2156074900444679177">使用 Chrome Canary 搜尋</translation>
+<translation id="2156074900444679177">使用 Chrome (Canary) 搜尋</translation>
 <translation id="2163089732491971196">如要將 Chrome 的資料儲存至 Google 帳戶及使用這類資料，請輸入密碼短語</translation>
 <translation id="2170098639895543546">選取頁面上的任何內容</translation>
 <translation id="2174917724755363426">安裝尚未完成。確定要取消嗎？</translation>
@@ -668,7 +668,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="7419819959108735624">選取要使用「Google 智能鏡頭」搜尋的內容</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{當時至少有一個 Chrome 擴充功能正在存取 1 部 USB 裝置}=1{至少有一個 Chrome 擴充功能正在存取 1 部 USB 裝置}other{至少有一個 Chrome 擴充功能正在存取 # 部 USB 裝置}}</translation>
 <translation id="7426611252293106642">Google Chrome 不再支援此 Linux 發行版本，因此可能無法正常運作</translation>
-<translation id="7428739545490884944">使用 Chrome Beta 版搜尋</translation>
+<translation id="7428739545490884944">使用 Chrome (Beta 版) 搜尋</translation>
 <translation id="7437998757836447326">登出 Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{根據機構規定，Chrome 會在閒置 1 分鐘後自動關閉。}other{根據機構規定，Chrome 會在閒置 # 分鐘後自動關閉。}}</translation>
 <translation id="7450541714075000668">已複製文字</translation>
@@ -795,7 +795,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="8496177819998570653">Google 密碼管理工具(&amp;A)</translation>
 <translation id="8498858610309223613">Google Chrome 剛套用了特別的安全性更新。請立即重新啟動，我們將會還原您的分頁。</translation>
 <translation id="8502181052659370">使用「Google 智能鏡頭」搜尋此分頁</translation>
-<translation id="8510716236965023037">使用 Chrome 開發人員版搜尋</translation>
+<translation id="8510716236965023037">使用 Chrome (開發人員版) 搜尋</translation>
 <translation id="8520489851087523435">重新開啟「Google 搜尋」側面板</translation>
 <translation id="8521348052903287641">允許 mDNS 流量的 Google Chrome 開發人員版輸入規則。</translation>
 <translation id="852529348814672339">使用此語言顯示 Chrome 的使用者介面</translation>

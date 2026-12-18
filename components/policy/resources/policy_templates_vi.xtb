@@ -10523,15 +10523,6 @@ Nếu bạn tắt hoặc không đặt chính sách này, thì các chế độ 
 <translation id="7341773449551289679">Danh sách bộ nhớ ngoài được phép</translation>
 <translation id="7343004974628511824">Áp dụng các tùy chọn kiểm tra chặn hệ thống tên miền (DNS)</translation>
 <translation id="7343497214039883642">Tệp cấu hình máy dành cho in doanh nghiệp cho các thiết bị</translation>
-<translation id="7344533124201531786">Thiết lập danh sách các miền mà <ph name="PRODUCT_NAME" /> sẽ vô hiệu hoá <ph name="PASSWORD_MANAGER_NAME" />. Nói cách khác, quy trình Lưu và điền sẽ bị vô hiệu hoá, đảm bảo rằng hệ thống không thể lưu hoặc tự động điền mật khẩu cho những trang web đó vào các biểu mẫu web.
-
-Nếu miền có trong danh sách thì <ph name="PASSWORD_MANAGER_NAME" /> sẽ bị vô hiệu hoá đối với miền đó.
-
-Nếu miền không có trong danh sách thì <ph name="PASSWORD_MANAGER_NAME" /> sẽ hoạt động đối với miền đó.
-
-Nếu bạn không đặt chính sách này thì <ph name="PASSWORD_MANAGER_NAME" /> sẽ hoạt động đối với tất cả các miền.
-
-Để biết thông tin chi tiết về các mẫu <ph name="URL_LABEL" /> hợp lệ, vui lòng xem tại https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="7350486684289471921">Bật tính năng mã hoá tiêu đề RTP cho WebRTC</translation>
 <translation id="7357148531287978404">Tắt đầu vào âm thanh</translation>
 <translation id="7358299261566939984">Bật ServiceWorkerAutoPreload</translation>

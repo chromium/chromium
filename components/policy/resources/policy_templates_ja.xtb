@@ -9939,15 +9939,6 @@ EphemeralNetworkPolicies 機能がデフォルトで有効になると、この�
 <translation id="7341773449551289679">外部ストレージの許可リスト</translation>
 <translation id="7343004974628511824">DNS 傍受チェックを行う</translation>
 <translation id="7343497214039883642">デバイスの企業プリンタ設定ファイル</translation>
-<translation id="7344533124201531786"><ph name="PRODUCT_NAME" /> で <ph name="PASSWORD_MANAGER_NAME" /> を必ず無効にするドメインのリストを設定します。これにより、保存と入力のワークフローが無効になり、これらのウェブサイトのパスワードを保存したり、ウェブフォームに自動入力したりできなくなります。
-
-リストに含めたドメインでは、<ph name="PASSWORD_MANAGER_NAME" /> が無効になります。
-
-リストに含めていないドメインでは、<ph name="PASSWORD_MANAGER_NAME" /> を使用できます。
-
-このポリシーを未設定のままにした場合、<ph name="PASSWORD_MANAGER_NAME" /> はすべてのドメインで使用できます。
-
-有効な <ph name="URL_LABEL" /> パターンについて詳しくは、https://support.google.com/chrome/a?p=url_blocklist_filter_format をご覧ください。</translation>
 <translation id="7350486684289471921">WebRTC の RTP ヘッダー暗号化を有効にする</translation>
 <translation id="7357148531287978404">オーディオ入力を無効にする</translation>
 <translation id="7358299261566939984">ServiceWorkerAutoPreload を有効にする</translation>

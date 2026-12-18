@@ -1374,6 +1374,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="2496341582341465204">Varat turpināt pārlūkošanu un darbu ar pakalpojumu Gemini, taču tas nav piesaistīts jūsu organizācijas avotiem. Atbildes netiks balstītas uz jūsu organizācijas failiem un pakalpojumiem, un jūsu tērzēšanas vēsture netiks pārnesta.</translation>
 <translation id="2496616243169085015">Fotogrāfija</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> — jūs kopīgojat šo cilni ar Gemini šīs sarunas laikā</translation>
+<translation id="2498435670446402865">Ciļņu grupas pārdēvēšana</translation>
 <translation id="2498539833203011245">Minimizēt</translation>
 <translation id="2498765460639677199">Milzīgs</translation>
 <translation id="2500471369733289700">Bloķēta, lai aizsargātu jūsu konfidencialitāti</translation>
@@ -3780,6 +3781,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5045367873597907704">Par HID ierīcēm</translation>
 <translation id="5045550434625856497">Nepareiza parole</translation>
 <translation id="504561833207953641">Tiek atvērts esošā pārlūka sesijā.</translation>
+<translation id="5050042263972837708">Grupas nosaukums</translation>
 <translation id="5051461727068120271">Lejupielādēt neverificētu failu</translation>
 <translation id="5051836348807686060">Pareizrakstības pārbaude netiek atbalstīta atlasītajās valodās</translation>
 <translation id="5052499409147950210">Vietnes rediģēšana</translation>
@@ -3960,6 +3962,7 @@ Vai vēlaties palaist rīku <ph name="CONTROL_PANEL_APPLET_NAME" />?</translatio
 <translation id="5240247138804326767">Kārtot dalīto skatu</translation>
 <translation id="5241361816687301119">Atvērt &amp;izolētā logā</translation>
 <translation id="5244474230056479698">Sinhronizēšana ar <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Vēstures sinhronizācija ir izslēgta ierīcē <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ir sabojājies. Noklikšķiniet uz šī balona, lai restartētu šo lietotni.</translation>
 <translation id="5247243947166567755">Atlasīt vienumu <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Atvērtajā ekrānā varat jautāt jebko Gemini pārlūkā Chrome</translation>
@@ -5288,6 +5291,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="6738180164164974883">Atļaut iestatīt trešo pušu sīkfailus</translation>
 <translation id="6739153164244375709">Gemini mitināšanas renderētājs</translation>
 <translation id="6739923123728562974">Rādīt darbvirsmas saīsni</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}zero{# min}one{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Apmainīt vietām ar kreisās puses skatu</translation>
 <translation id="6745569635660688171">Apgabala atlases ekrānuzņēmums</translation>
 <translation id="6746124502594467657">Pārvietot uz leju</translation>
@@ -5665,6 +5669,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7130680050151101667">Nerādīt šo kartīti</translation>
 <translation id="7131040479572660648">Lasīt jūsu datus vietnēs <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> un <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Pievienot &amp;lapu...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Logs · 1 cilne}zero{Logs · # ciļņu}one{Logs · # cilne}other{Logs · # cilnes}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise var palīdzēt jums pārvietoties vietnēs, aizpildīt veidlapas vai izpildīt citus uzdevumus, ko tam piešķirat.</translation>
 <translation id="7134227297966612037">Jautāt par šo lapu</translation>
 <translation id="7134951043985383439">Lejupielādēts bīstams fails</translation>

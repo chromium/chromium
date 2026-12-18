@@ -1378,6 +1378,7 @@ Paroole saate alati kontrollida menüüs <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2496341582341465204">Saate jätkata sirvimist ja töötamist Geminiga, kuid see pole ühendatud teie organisatsiooni allikatega. Vastused ei põhine teie organisatsiooni failidel ja teenustel ning teie vestlusajalugu ei kanta üle.</translation>
 <translation id="2496616243169085015">Fotograafia</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – jagate seda vahelehte Geminiga selle vestluse jooksul</translation>
+<translation id="2498435670446402865">Vahelehegrupi ümbernimetamine</translation>
 <translation id="2498539833203011245">Minimeerimine</translation>
 <translation id="2498765460639677199">Väga suur</translation>
 <translation id="2500471369733289700">Blokeeritud teie privaatsuse kaitsmiseks</translation>
@@ -3786,6 +3787,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5045367873597907704">Teave HID-seadmete kohta</translation>
 <translation id="5045550434625856497">Vale salasõna</translation>
 <translation id="504561833207953641">Olemasolevas brauseriseansis avamine.</translation>
+<translation id="5050042263972837708">Grupi nimi</translation>
 <translation id="5051461727068120271">Laadi alla kontrollimata fail</translation>
 <translation id="5051836348807686060">Õigekirjakontrolli teie valitud keelte puhul ei toetata</translation>
 <translation id="5052499409147950210">Saidi muutmine</translation>
@@ -3966,6 +3968,7 @@ kasutades juhtpaneeli funktsiooni <ph name="CONTROL_PANEL_APPLET_NAME" />.
 <translation id="5240247138804326767">Poolitatud vaate kohandamine</translation>
 <translation id="5241361816687301119">Ava &amp;isoleeritud aknas</translation>
 <translation id="5244474230056479698">Sünkroonimine aadressiga <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Ajaloo sünkroonimine on seadmes <ph name="DEVICE_NAME" /> välja lülitatud</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> läks krahhi. Rakenduse taaskäivitamiseks klõpsake sellel jutumullil.</translation>
 <translation id="5247243947166567755">Vali <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Saate Geminilt Chrome'is küsida kõike, just seal, kus olete</translation>
@@ -5294,6 +5297,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="6738180164164974883">Luba määrata kolmanda osapoole küpsisefaile</translation>
 <translation id="6739153164244375709">Gemini hosti renderdaja</translation>
 <translation id="6739923123728562974">Kuva töölaua otsetee</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Vaheta vasakpoolse vaatega</translation>
 <translation id="6745569635660688171">Valitud piirkonna ekraanipilt</translation>
 <translation id="6746124502594467657">Liiguta alla</translation>
@@ -5671,6 +5675,7 @@ Teil on veel # ohustatud parooli. Google'i paroolihaldur soovitab kohe neid paro
 <translation id="7130680050151101667">Ära kuva seda kaarti</translation>
 <translation id="7131040479572660648">Lugege oma andmeid veebisaitidel <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ja <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Lisa le&amp;ht ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Aken · Üks vaheleht}other{Aken · # vahelehte}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise saab aidata teil saitidel navigeerida, vorme täita või muid teie antud ülesandeid teha.</translation>
 <translation id="7134227297966612037">Esitage selle lehe kohta küsimus</translation>
 <translation id="7134951043985383439">Laaditi alla ohtlik fail</translation>

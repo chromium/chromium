@@ -10484,15 +10484,6 @@ Se questa policy viene disattivata o se non viene configurata, le impostazioni r
 <translation id="7341773449551289679">Lista consentita per l'unità di archiviazione esterna</translation>
 <translation id="7343004974628511824">Esegui controlli dell'intercettazione DNS</translation>
 <translation id="7343497214039883642">File di configurazione delle stampanti aziendali per i dispositivi</translation>
-<translation id="7344533124201531786">Configura l'elenco di domini in cui <ph name="PRODUCT_NAME" /> deve disattivare <ph name="PASSWORD_MANAGER_NAME" />. Ciò significa che i workflow di salvataggio e compilazione verranno disattivati, in modo che le password di questi siti web non possano essere salvate o inserite automaticamente nei moduli web.
-
-Se un dominio è presente nell'elenco, <ph name="PASSWORD_MANAGER_NAME" /> verrà disattivato per quel dominio.
-
-Se un dominio non è presente nell'elenco, <ph name="PASSWORD_MANAGER_NAME" /> sarà disponibile per il dominio.
-
-Se la policy non viene configurata, <ph name="PASSWORD_MANAGER_NAME" /> sarà disponibile per tutti i domini.
-
-Per informazioni dettagliate sui pattern <ph name="URL_LABEL" /> validi, visita la pagina https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="7350486684289471921">Attiva la crittografia dell'intestazione RTP per WebRTC</translation>
 <translation id="7357148531287978404">Disattiva l'input audio</translation>
 <translation id="7358299261566939984">Abilita ServiceWorkerAutoPreload</translation>

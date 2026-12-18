@@ -131,6 +131,7 @@
 <translation id="2139300032719313227">Рестартиране на Chrome OS</translation>
 <translation id="2147218225094845757">Скриване на страничния панел</translation>
 <translation id="2151406531797534936">Моля, рестартирайте Chrome сега</translation>
+<translation id="2156074900444679177">Търсене с Chrome (Canary)</translation>
 <translation id="2163089732491971196">Въведете пропуска си, за да използвате и запазвате данните от Chrome в профила си в Google</translation>
 <translation id="2170098639895543546">Избиране на каквото и да е на страницата</translation>
 <translation id="2174917724755363426">Инсталирането не е завършило. Наистина ли искате да го анулирате?</translation>
@@ -662,6 +663,7 @@
 <translation id="7419819959108735624">Изберете каквото и да е, за да търсите с Google Обектив</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Едно или повече разширения за Chrome са осъществявали достъп до 1 USB устройство}=1{Едно или повече разширения за Chrome осъществяват достъп до 1 USB устройство}other{Едно или повече разширения за Chrome осъществяват достъп до # USB устройства}}</translation>
 <translation id="7426611252293106642">Google Chrome може да не функционира правилно, защото вече не се поддържа за тази дистрибуция на Linux</translation>
+<translation id="7428739545490884944">Търсене с Chrome (бета)</translation>
 <translation id="7437998757836447326">Изход от Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Организацията ви е задала Chrome да се затваря автоматично, когато не се използва в продължение на 1 минута.}other{Организацията ви е задала Chrome да се затваря автоматично, когато не се използва в продължение на # минути.}}</translation>
 <translation id="7450541714075000668">Текстът е копиран</translation>
@@ -788,6 +790,7 @@
 <translation id="8496177819998570653">Google Мениджър на пароли</translation>
 <translation id="8498858610309223613">Току-що бе приложена специална актуализация за сигурност за Google Chrome. Рестартирайте сега – ще възстановим разделите ви.</translation>
 <translation id="8502181052659370">Търсене в този раздел с Google Обектив</translation>
+<translation id="8510716236965023037">Търсене с Chrome (Dev)</translation>
 <translation id="8520489851087523435">Повторно отваряне на страничния панел на Google Търсене</translation>
 <translation id="8521348052903287641">Правило за Google Chrome Dev за допускане на входящия трафик за mDNS.</translation>
 <translation id="852529348814672339">Показване на Chrome на този език</translation>

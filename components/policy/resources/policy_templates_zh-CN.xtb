@@ -10208,15 +10208,6 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 <translation id="7341773449551289679">外部存储空间许可名单</translation>
 <translation id="7343004974628511824">执行 DNS 拦截检查</translation>
 <translation id="7343497214039883642">设备的企业打印机配置文件</translation>
-<translation id="7344533124201531786">配置 <ph name="PRODUCT_NAME" /> 应为哪些网域停用<ph name="PASSWORD_MANAGER_NAME" />。这意味着保存和填充工作流程将被停用，以确保无法保存这些网站的密码，也无法将这些网站的密码自动填充到网页表单中。
-
-如果某个网域在列表中，则系统会为该网域停用<ph name="PASSWORD_MANAGER_NAME" />。
-
-如果某个网域不在列表中，则该网域可以使用<ph name="PASSWORD_MANAGER_NAME" />。
-
-如果此政策未设置，则所有网域均可使用<ph name="PASSWORD_MANAGER_NAME" />。
-
-如需详细了解有效的 <ph name="URL_LABEL" /> 格式，请访问 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
 <translation id="7350486684289471921">启用 WebRTC 的 RTP 标头加密</translation>
 <translation id="7357148531287978404">停用音频输入</translation>
 <translation id="7358299261566939984">启用 ServiceWorkerAutoPreload</translation>

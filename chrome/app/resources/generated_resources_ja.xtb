@@ -1373,6 +1373,7 @@
 <translation id="2496341582341465204">Gemini を使用してブラウジングや作業を続けることはできますが、組織のソースには接続されません。回答は組織のファイルやサービスに基づかなくなり、チャットの履歴も引き継がれません。</translation>
 <translation id="2496616243169085015">写真</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - 会話の間、このタブは Gemini と共有されます</translation>
+<translation id="2498435670446402865">タブグループの名前を変更</translation>
 <translation id="2498539833203011245">最小化</translation>
 <translation id="2498765460639677199">極大</translation>
 <translation id="2500471369733289700">プライバシー保護のためにブロックされています</translation>
@@ -3778,6 +3779,7 @@
 <translation id="5045367873597907704">HID デバイスについて</translation>
 <translation id="5045550434625856497">パスワードが正しくありません</translation>
 <translation id="504561833207953641">既存のブラウザ セッションで開いています。</translation>
+<translation id="5050042263972837708">グループ名</translation>
 <translation id="5051461727068120271">未確認のファイルをダウンロード</translation>
 <translation id="5051836348807686060">選択した言語ではスペルチェックを使用できません</translation>
 <translation id="5052499409147950210">サイトの編集</translation>

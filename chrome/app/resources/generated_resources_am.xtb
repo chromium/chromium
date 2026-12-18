@@ -1382,6 +1382,7 @@
 <translation id="2496341582341465204">በGemini ማሰስ እና መሥራት መቀጠል ይችላሉ፣ ነገር ግን ከድርጅትዎ ምንጮች ጋር አልተገናኘም። መልሶች በድርጅትዎ ፋይሎች እና አገልግሎቶች ውስጥ በመረጃ አይደገፉም እና የውይይት ታሪክዎ አይተላለፍም።</translation>
 <translation id="2496616243169085015">ፎቶግራፍ</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - ይህን ትር ለዚህ ውይይት ቆይታ ከGemini ጋር እያጋሩ ነው</translation>
+<translation id="2498435670446402865">የትር ቡድንን እንደገና ይሰይሙ</translation>
 <translation id="2498539833203011245">አሳንስ</translation>
 <translation id="2498765460639677199">ግዙፍ</translation>
 <translation id="2500471369733289700">ግላዊነትዎን ለመጠበቅ ሲባል ታግዷል</translation>
@@ -3788,6 +3789,7 @@
 <translation id="5045367873597907704">ስለ ኤችአይዲ መሣሪያዎች</translation>
 <translation id="5045550434625856497">ትክክል ያልሆነ የይለፍ ቃል</translation>
 <translation id="504561833207953641">በነባር የአሳሽ ክፍለ-ጊዜ ውስጥ በመክፈት ላይ።</translation>
+<translation id="5050042263972837708">የቡድን ስም</translation>
 <translation id="5051461727068120271">ያልተረጋገጠ ፋይል አውርድ</translation>
 <translation id="5051836348807686060">ፊደል ማረሚያ ለመረጧቸው ቋንቋዎች አይደገፍም</translation>
 <translation id="5052499409147950210">ጣቢያን አርትዕ ያድርጉ</translation>
@@ -3968,6 +3970,7 @@
 <translation id="5240247138804326767">የተከፈለ ዕይታን አዘጋጅ</translation>
 <translation id="5241361816687301119">&amp;በተለየ መስኮት ውስጥ ክፈት</translation>
 <translation id="5244474230056479698">ከ<ph name="EMAIL" /> ጋር በማስመር ላይ</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> ላይ የታሪክ ሥምረት ጠፍቷል</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ተሰናክሏል። መተግበሪያውን ዳግም ለማስጀመር ይህን ፊኛ ጠቅ ያድርጉት።</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> የሚለውን ምረጥ</translation>
 <translation id="524751727772074981">በGemini በChrome ውስጥ፣ ባሉበት ሆነው ማንኛውንም ነገር ይጠይቁ</translation>
@@ -5298,6 +5301,7 @@
 <translation id="6738180164164974883">የሦስተኛ ወገን ኩኪዎችን ለማቀናበር ፍቀድ</translation>
 <translation id="6739153164244375709">Gemini አስተናጋጅ ምስል ሠሪ</translation>
 <translation id="6739923123728562974">የዴስክቶፕ አቋራጭን አሳይ</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ደቂቃ}one{# ደቂቃ}other{# ደቂቃ}}</translation>
 <translation id="6744397361782514824">በግራ ዕይታ ለውጥ</translation>
 <translation id="6745569635660688171">የክልል ምርጫ ቅጽበታዊ ገጽ ዕይታ</translation>
 <translation id="6746124502594467657">ወደታች አውርድ</translation>
@@ -5675,6 +5679,7 @@
 <translation id="7130680050151101667">ይህን ካርድ አታሳይ</translation>
 <translation id="7131040479572660648">የእርስዎን ውሂብ በ<ph name="WEBSITE_1" />፣ በ<ph name="WEBSITE_2" />፣ እና በ<ph name="WEBSITE_3" /> ላይ ያንብቡ</translation>
 <translation id="713122686776214250">&amp;ገጽ አክል...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{መስኮት · 1 ትር}one{መስኮት · # ትር}other{መስኮት · # ትሮች}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ጣቢያዎችን እንዲያስሱ፣ ቅጾችን እንዲሞሉ ወይም የሚሰጡትን ሌሎች ተግባራት እንዲያከናውኑ ሊያግዝዎት ይችላል።</translation>
 <translation id="7134227297966612037">ስለዚህ ገጽ ይጠይቁ</translation>
 <translation id="7134951043985383439">አደገኛ ፋይል ወርዷል</translation>

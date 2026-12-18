@@ -133,6 +133,7 @@ Sommige kenmerke kan dalk nie beskikbaar wees nie en veranderings aan voorkeure 
 <translation id="2139300032719313227">Herbegin Chrome-bedryfstelsel</translation>
 <translation id="2147218225094845757">Versteek kantpaneel</translation>
 <translation id="2151406531797534936">Herbegin Chrome asseblief nou</translation>
+<translation id="2156074900444679177">Soek met Chrome (Canary)</translation>
 <translation id="2163089732491971196">Voer jou wagfrase in om Chrome-data in jou Google-rekening te gebruik en te stoor</translation>
 <translation id="2170098639895543546">Kies enigiets op die bladsy</translation>
 <translation id="2174917724755363426">Installering is nie afgehandel nie. Is jy seker jy wil kanselleer?</translation>
@@ -668,6 +669,7 @@ Google Chrome kan nie jou instellings terugstel nie.</translation>
 <translation id="7419819959108735624">Kies enigiets om met Google Lens te soek</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Een of meer Chrome-uitbreidings het toegang tot 1 USB-toestel gehad}=1{Een of meer Chrome-uitbreidings het tans toegang tot 1 USB-toestel}other{Een of meer Chrome-uitbreidings het tans toegang tot # USB-toestelle}}</translation>
 <translation id="7426611252293106642">Google Chrome sal dalk nie reg werk nie omdat dit nie meer in hierdie Linux-uitreiking gesteun word nie</translation>
+<translation id="7428739545490884944">Soek met Chrome (Beta)</translation>
 <translation id="7437998757836447326">Meld af uit Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Jou organisasie maak Chrome outomaties toe nadat dit 1 minuut lank nie gebruik is nie.}other{Jou organisasie maak Chrome outomaties toe nadat dit # minute lank nie gebruik is nie.}}</translation>
 <translation id="7450541714075000668">Teks gekopieer</translation>
@@ -794,6 +796,7 @@ Nuwe boekmerke kan nie in jou rekening gestoor word totdat jy sommige uitvee nie
 <translation id="8496177819998570653">Google W&amp;agwoordbestuurder</translation>
 <translation id="8498858610309223613">'n Spesiale sekuriteitsopdatering vir Google Chrome is sopas toegepas. Herbegin nou en ons sal jou oortjies teruglaai.</translation>
 <translation id="8502181052659370">Soek hierdie oortjie met Google Lens</translation>
+<translation id="8510716236965023037">Soek met Chrome (Dev)</translation>
 <translation id="8520489851087523435">Maak Google Search-kantpaneel weer oop</translation>
 <translation id="8521348052903287641">Inkomende reël vir Google Chrome Dev om mDNS-verkeer toe te laat.</translation>
 <translation id="852529348814672339">Vertoon Chrome in hierdie taal</translation>

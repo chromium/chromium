@@ -1387,6 +1387,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="2496341582341465204">Jy kan aanhou om met Gemini te blaai en te werk, maar dit is nie aan jou organisasie se bronne gekoppel nie. Antwoorde sal nie op jou organisasie se lêers en dienste gegrond wees nie, en jou kletsgeskiedenis sal nie oorgedra word nie.</translation>
 <translation id="2496616243169085015">Fotografie</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Jy deel vir die duur van dié gesprek hierdie oortjie met Gemini</translation>
+<translation id="2498435670446402865">Hernoem oortjiegroep</translation>
 <translation id="2498539833203011245">Maak kleiner</translation>
 <translation id="2498765460639677199">Yslik</translation>
 <translation id="2500471369733289700">Geblokkeer om jou privaatheid te beskerm</translation>
@@ -3795,6 +3796,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5045367873597907704">Meer oor MKT-toestelle</translation>
 <translation id="5045550434625856497">Verkeerde wagwoord</translation>
 <translation id="504561833207953641">Maak tans in bestaande blaaiersessie oop.</translation>
+<translation id="5050042263972837708">Groepnaam</translation>
 <translation id="5051461727068120271">Laai ongeverifieerde lêer af</translation>
 <translation id="5051836348807686060">Speltoets word nie gesteun vir die tale wat jy gekies het nie</translation>
 <translation id="5052499409147950210">Redigeer werf</translation>
@@ -3975,6 +3977,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="5240247138804326767">Rangskik Verdeelde Aansig</translation>
 <translation id="5241361816687301119">Maak in &amp;geïsoleerde venster oop</translation>
 <translation id="5244474230056479698">Sinkroniseer tans na <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Geskiedenissinkronisering is af op <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> het omgeval. Klik hierdie ballon om die app te herbegin.</translation>
 <translation id="5247243947166567755">Kies <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Vra enigiets, net waar jy is, met Gemini in Chrome</translation>
@@ -5304,6 +5307,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="6738180164164974883">Laat toe dat derdepartywebkoekies gestel word</translation>
 <translation id="6739153164244375709">Gemini-gasheerleweringsproses</translation>
 <translation id="6739923123728562974">Wys werkskermkortpad</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min.}other{# min.}}</translation>
 <translation id="6744397361782514824">Ruil met linkeraansig</translation>
 <translation id="6745569635660688171">Skermskoot van streekseleksie</translation>
 <translation id="6746124502594467657">Skuif af</translation>
@@ -5680,6 +5684,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7130680050151101667">Moenie hierdie kaart wys nie</translation>
 <translation id="7131040479572660648">Lees jou data op <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> en <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Voeg bladsy by …</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Venster · 1 oortjie}other{Venster · # oortjies}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise kan jou help om werwe te navigeer, vorms in te vul of ander take te doen wat jy vir Gemini gee.</translation>
 <translation id="7134227297966612037">Vra oor hierdie bladsy</translation>
 <translation id="7134951043985383439">Gevaarlike lêer afgelaai</translation>

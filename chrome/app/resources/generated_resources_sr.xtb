@@ -1374,6 +1374,7 @@
 <translation id="2496341582341465204">Можете да наставите да прегледате и радите са Gemini-јем, али он није повезан са изворима организације. Одговори неће бити засновани на фајловима и услугама организације и историја чета се неће пренети.</translation>
 <translation id="2496616243169085015">Фотографија</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Ову картицу делите са Gemini-јем током трајања ове конверзације</translation>
+<translation id="2498435670446402865">Преименујте групу картица</translation>
 <translation id="2498539833203011245">Умањи</translation>
 <translation id="2498765460639677199">Огромна</translation>
 <translation id="2500471369733289700">Блокирано ради заштите ваше приватности</translation>
@@ -3782,6 +3783,7 @@
 <translation id="5045367873597907704">О HID уређајима</translation>
 <translation id="5045550434625856497">Неисправна лозинка</translation>
 <translation id="504561833207953641">Отвара се у постојећој сесији прегледача.</translation>
+<translation id="5050042263972837708">Назив групе</translation>
 <translation id="5051461727068120271">Преузми неверификовани фајл</translation>
 <translation id="5051836348807686060">Провера правописа није подржана за језике које сте изабрали</translation>
 <translation id="5052499409147950210">Измените сајт</translation>
@@ -3962,6 +3964,7 @@
 <translation id="5240247138804326767">Промени распоред у подељеном приказу</translation>
 <translation id="5241361816687301119">Отвори у &amp;изолованом прозору</translation>
 <translation id="5244474230056479698">Синхронизује се са <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Синхронизација историје је искључена на уређају <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Апликација <ph name="APP_NAME" /> је отказала. Кликните на овај облачић да бисте је поново покренули.</translation>
 <translation id="5247243947166567755">Изаберите <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Питајте било шта где год да сте помоћу Gemini-ја у Chrome-у</translation>
@@ -5294,6 +5297,7 @@
 <translation id="6738180164164974883">Дозволи подешавање колачића треће стране</translation>
 <translation id="6739153164244375709">Приказивач Gemini хоста</translation>
 <translation id="6739923123728562974">Прикажи пречицу на радној површини</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 минут}one{# минут}few{# минута}other{# минута}}</translation>
 <translation id="6744397361782514824">Замени левим приказом</translation>
 <translation id="6745569635660688171">Снимак екрана изабране области</translation>
 <translation id="6746124502594467657">Премести надоле</translation>
@@ -5671,6 +5675,7 @@
 <translation id="7130680050151101667">Не приказуј ову картицу</translation>
 <translation id="7131040479572660648">Читање ваших података на <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> и <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Додај стра&amp;ницу...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Прозор · 1 картица}one{Прозор · # картица}few{Прозор · # картице}other{Прозор · # картица}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise може да вам помогне да се крећете по сајтовима, попуњавате обрасце или радите друге задатке које му задате.</translation>
 <translation id="7134227297966612037">Упитајте о овој страници</translation>
 <translation id="7134951043985383439">Преузет је опасан фајл</translation>

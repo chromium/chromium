@@ -1374,6 +1374,7 @@
 <translation id="2496341582341465204">‏يمكنك مواصلة التصفّح والعمل باستخدام Gemini، ولكنّه غير مرتبط بمصادر مؤسستك. لن تستند الردود إلى ملفات مؤسستك وخدماتها، ولن يتم نقل سجلّ محادثاتك.</translation>
 <translation id="2496616243169085015">صورة فوتوغرافية</translation>
 <translation id="24977856422126200">‏‫<ph name="WINDOW_TITLE" />: تتم مشاركة علامة التبويب هذه مع Gemini طوال مدة هذه المحادثة</translation>
+<translation id="2498435670446402865">إعادة تسمية مجموعة علامات التبويب</translation>
 <translation id="2498539833203011245">تصغير</translation>
 <translation id="2498765460639677199">ضخم</translation>
 <translation id="2500471369733289700">تم الحظر لحماية خصوصيتك</translation>
@@ -3780,6 +3781,7 @@
 <translation id="5045367873597907704">‏لمحة عن أجهزة HID</translation>
 <translation id="5045550434625856497">كلمة مرور غير صحيحة</translation>
 <translation id="504561833207953641">جارٍ الفتح في جلسة المتصفِّح الحالي.</translation>
+<translation id="5050042263972837708">اسم المجموعة</translation>
 <translation id="5051461727068120271">تنزيل الملف الذي لم يتم التحقّق منه</translation>
 <translation id="5051836348807686060">لا تتوفر ميزة التدقيق الإملائي للغات التي اخترتها.</translation>
 <translation id="5052499409147950210">تعديل موقع إلكتروني</translation>

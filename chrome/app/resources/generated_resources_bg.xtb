@@ -1386,6 +1386,7 @@
 <translation id="2496341582341465204">Можете да продължите да сърфирате и да работите с Gemini, но услугата не е свързана с източниците на организацията ви. Отговорите няма да са базирани на файловете и услугите на организацията ви. Историята на чатовете ви няма да се прехвърли.</translation>
 <translation id="2496616243169085015">Фотография</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – споделяте този раздел с Gemini през цялото време на разговора</translation>
+<translation id="2498435670446402865">Преименуване на групата</translation>
 <translation id="2498539833203011245">Намаляване</translation>
 <translation id="2498765460639677199">Огромен</translation>
 <translation id="2500471369733289700">Блокирано с цел защита на поверителността ви</translation>
@@ -3794,6 +3795,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="5045367873597907704">Всичко за HID устройствата</translation>
 <translation id="5045550434625856497">Грешна парола</translation>
 <translation id="504561833207953641">Отваря се в съществуваща сесия на браузъра.</translation>
+<translation id="5050042263972837708">Име на групата</translation>
 <translation id="5051461727068120271">Изтегляне на непотвърдения файл</translation>
 <translation id="5051836348807686060">Проверката на правописа не се поддържа за избраните от вас езици</translation>
 <translation id="5052499409147950210">Редактиране на сайта</translation>
@@ -3974,6 +3976,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="5240247138804326767">Подреждане в разделен изглед</translation>
 <translation id="5241361816687301119">Отваряне в &amp;изолиран прозорец</translation>
 <translation id="5244474230056479698">Синхронизира се със: <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Синхронизирането на историята е изключено на <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> претърпя срив. Кликнете върху това балонче, за да рестартирате приложението.</translation>
 <translation id="5247243947166567755">Избиране на <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Попитайте каквото и да е, докато сърфирате в съответния сайт, с Gemini в Chrome</translation>
@@ -5303,6 +5306,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="6738180164164974883">Разрешаване на задаването на „бисквитки“ на трети страни</translation>
 <translation id="6739153164244375709">Хостващ процес за рендериране на Gemini</translation>
 <translation id="6739923123728562974">Показване на прекия път на работния плот</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мин}other{# мин}}</translation>
 <translation id="6744397361782514824">Размяна с левия изглед</translation>
 <translation id="6745569635660688171">Екранна снимка на избрана област</translation>
 <translation id="6746124502594467657">Придвижване надолу</translation>
@@ -5680,6 +5684,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7130680050151101667">Без показване на тази карта</translation>
 <translation id="7131040479572660648">Четене на данните ви от <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> и <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Добавяне на &amp;страница...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Прозорец · 1 раздел}other{Прозорец · # раздела}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise може да ви помага да навигирате в сайтове, да попълвате формуляри или да изпълнявате други задачи, които възлагате на услугата.</translation>
 <translation id="7134227297966612037">Задаване на въпрос за тази страница</translation>
 <translation id="7134951043985383439">Изтеглен бе опасен файл</translation>

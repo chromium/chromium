@@ -1377,6 +1377,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2496341582341465204">Vous pouvez continuer à naviguer et à travailler avec Gemini, mais il n'est pas connecté aux sources de votre organisation. Ses réponses ne seront pas basées sur les fichiers et services de votre organisation, et l'historique de vos discussions ne sera pas transféré.</translation>
 <translation id="2496616243169085015">Photographie</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - Vous partagez cet onglet avec Gemini pendant la durée de cette conversation</translation>
+<translation id="2498435670446402865">Renommer groupe d'onglets</translation>
 <translation id="2498539833203011245">Réduire</translation>
 <translation id="2498765460639677199">Très grande</translation>
 <translation id="2500471369733289700">Bloquée pour protéger la confidentialité de vos données</translation>
@@ -3789,6 +3790,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5045367873597907704">À propos des appareils HID</translation>
 <translation id="5045550434625856497">Mot de passe incorrect</translation>
 <translation id="504561833207953641">Ouverture dans une session de navigateur existante.</translation>
+<translation id="5050042263972837708">Nom du groupe</translation>
 <translation id="5051461727068120271">Télécharger le fichier non vérifié</translation>
 <translation id="5051836348807686060">La vérification orthographique n'est pas disponible pour les langues que vous avez sélectionnées</translation>
 <translation id="5052499409147950210">Modifier le site</translation>

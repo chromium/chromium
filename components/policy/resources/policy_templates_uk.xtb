@@ -10380,15 +10380,6 @@ HTTP-заголовок Origin-Agent-Cluster визначає, як ізолюв
 <translation id="7341773449551289679">Білий список зовнішніх носіїв</translation>
 <translation id="7343004974628511824">Виконувати перевірки перехоплення системи DNS</translation>
 <translation id="7343497214039883642">Файл конфігурації принтерів пристроїв підприємства</translation>
-<translation id="7344533124201531786">За допомогою цього правила можна налаштувати список доменів, для яких у <ph name="PRODUCT_NAME" /> буде вимкнено <ph name="PASSWORD_MANAGER_NAME" />. Це означає, що робочі процеси "Зберегти" й "Заповнити" не працюватимуть, тобто для цих вебсайтів не можна буде зберігати паролі або автоматично заповнювати їх у вебформах.
-
-Якщо додати домен у цей список, для нього<ph name="PASSWORD_MANAGER_NAME" /> буде вимкнено.
-
-Якщо домену немає в списку, <ph name="PASSWORD_MANAGER_NAME" /> працюватиме.
-
-Якщо не налаштувати правило, <ph name="PASSWORD_MANAGER_NAME" /> буде доступним для всіх доменів.
-
-Докладніше про дійсні шаблони <ph name="URL_LABEL" />-адрес можна дізнатися на сторінці https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
 <translation id="7350486684289471921">Увімкнути шифрування заголовків RTP для WebRTC</translation>
 <translation id="7357148531287978404">Вимкнути аудіовхід</translation>
 <translation id="7358299261566939984">Увімкнути ServiceWorkerAutoPreload</translation>

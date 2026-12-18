@@ -1387,6 +1387,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2496341582341465204">Bạn có thể tiếp tục duyệt web và làm việc với Gemini, nhưng Gemini sẽ không kết nối với các nguồn của tổ chức bạn. Câu trả lời sẽ không neo bám vào các tệp và dịch vụ của tổ chức bạn, đồng thời nhật ký trò chuyện của bạn sẽ không được chuyển theo.</translation>
 <translation id="2496616243169085015">Nhiếp ảnh</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Bạn đang chia sẻ thẻ này với Gemini trong thời gian diễn ra cuộc trò chuyện</translation>
+<translation id="2498435670446402865">Đổi tên nhóm thẻ</translation>
 <translation id="2498539833203011245">Thu nhỏ</translation>
 <translation id="2498765460639677199">Rất lớn</translation>
 <translation id="2500471369733289700">Bị chặn để bảo vệ quyền riêng tư của bạn</translation>
@@ -3795,6 +3796,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5045367873597907704">Giới thiệu về thiết bị HID</translation>
 <translation id="5045550434625856497">Mật khẩu sai</translation>
 <translation id="504561833207953641">Mở trong phiên trình duyệt hiện tại.</translation>
+<translation id="5050042263972837708">Tên nhóm</translation>
 <translation id="5051461727068120271">Tải tệp chưa xác minh xuống</translation>
 <translation id="5051836348807686060">Các ngôn ngữ bạn đã chọn không hỗ trợ tính năng kiểm tra chính tả</translation>
 <translation id="5052499409147950210">Chỉnh sửa trang web</translation>

@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Load page later</translation>
 <translation id="1010225406377140704">Contact the sender to ask for a new link</translation>
 <translation id="1011206368273183593">Preparing files</translation>
+<translation id="1014131330798096362">This pattern does not appear to match a valid email address domain. Users may be unable to sign in or may be signed out.</translation>
 <translation id="1014509239502131234">Undoing result</translation>
 <translation id="1015730422737071372">Provide additional details.</translation>
 <translation id="1016671033299705843">Add driving licence securely</translation>
@@ -85,6 +86,7 @@
 <translation id="1142713751288681188">Paper type</translation>
 <translation id="1142965388643537393">Travel info</translation>
 <translation id="1143142264369994168">Certificate Signer</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> is in full screen – to exit and see download, press and hold |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">verify it's you so it can fill in your payment info</translation>
 <translation id="1150979032973867961">This server could not prove that it is <ph name="DOMAIN" />; its security certificate is not trusted by your computer's operating system. This may be caused by a misconfiguration or an attacker intercepting your connection.</translation>
 <translation id="1151858212483238980">You can autofill cards that are saved in Google Wallet</translation>
@@ -2159,6 +2161,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="459089498662672729">Pasting from <ph name="ORIGIN_NAME" /> to this location is not recommended by administrator policy</translation>
 <translation id="4592951414987517459">Your connection to <ph name="DOMAIN" /> is encrypted using a modern cipher suite.</translation>
 <translation id="4594403342090139922">&amp;Undo Delete</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> is in full screen – to exit and see download, press |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Storage management</translation>
 <translation id="4599572944836204718">Pay faster with Google Pay when your card is saved. Card details are encrypted in Google Wallet.</translation>
 <translation id="4603727370377253901">Flight reservations</translation>
@@ -2197,6 +2200,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Data is sent out by a web page</translation>
 <translation id="4675391562155186035">Passkey • your Chrome profile</translation>
 <translation id="467662567472608290">This server could not prove that it is <ph name="DOMAIN" />; its security certificate contains errors. This may be caused by a misconfiguration or an attacker intercepting your connection.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> wants to respond to accessibility events</translation>
@@ -2593,6 +2597,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5286195392366054103">This policy has more than <ph name="MAX_URL_PATTERNS_LIMIT" /> URL patterns. Only the first <ph name="MAX_URL_PATTERNS_LIMIT" /> URL patterns will be used.</translation>
 <translation id="5288108484102287882">Validation of policy values has raised warnings</translation>
 <translation id="5289384342738547352">Multiple documents handling</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> is in full screen – download started. To see it, press |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Find family-friendly restaurants that take reservations. Must have a children's menu and a casual atmosphere</translation>
 <translation id="5298618990685278995">a first draft</translation>
 <translation id="5299298092464848405">Error parsing policy</translation>
@@ -3012,6 +3017,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="6008122969617370890">N-to-1 order</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google encryption protects your info</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> is in full screen – download started. To see it, drag from the top and touch the back button</translation>
 <translation id="6014801569448771146">Check your passwords</translation>
 <translation id="6014851866995737824">Ignored because either the 'enable' or 'disable' list is missing.</translation>
 <translation id="6015796118275082299">Year</translation>
@@ -3184,6 +3190,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="6287497864845330943">Window <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> tabs</translation>
 <translation id="628877850550444614">Discount found</translation>
 <translation id="6289939620939689042">Page colour</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> is in full screen – download started. To see it, press and hold |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Your search engine in Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4248,6 +4255,7 @@ Additional details:
 <translation id="8075588646978457437">Self-adhesive paper</translation>
 <translation id="8075736640322370409">Create a new Google Sheet quickly</translation>
 <translation id="8075898834294118863">Manage site settings</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> is in full screen – to exit and see download, drag from the top and touch the back button</translation>
 <translation id="8076492880354921740">Tabs</translation>
 <translation id="8077465698530018904">Remove selected region</translation>
 <translation id="8077669823243888800">Envelope Chinese no.8</translation>
@@ -4454,6 +4462,7 @@ Additional details:
 <translation id="8406071103346257942">stop using your screen lock for filling in passwords</translation>
 <translation id="8407618705357144341">Microsoft Entra join:</translation>
 <translation id="8409413588194360210">payment handlers</translation>
+<translation id="8410622133567216434">Content sent out by pages that you visit on certain websites, such as background requests, form entries or prompts, is sent to Google Cloud or third parties for analysis. Based on your organisation's policies, data may be scanned for sensitive content or stored for review by an administrator.</translation>
 <translation id="8410956920192583322">Monthly or 4 instalments</translation>
 <translation id="8412145213513410671">Crashes (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">You must enter the same passphrase twice.</translation>
@@ -4536,6 +4545,7 @@ Additional details:
 <translation id="854892890027593466">Envelope C6/C5</translation>
 <translation id="8554010658308662631">Load more</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Reset permission}other{Reset permissions}}</translation>
+<translation id="8556453936280060080">You cannot visit <ph name="SITE" /> at the moment because its certificate uses a weak key. Network errors and attacks are usually temporary, so this page will probably work later.</translation>
 <translation id="8557066899867184262">The CVC is located behind your card.</translation>
 <translation id="8558347880669160417">Camera and microphone allowed this time</translation>
 <translation id="8559762987265718583">A private connection to <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> can't be established because your device's date and time (<ph name="DATE_AND_TIME" />) are incorrect.</translation>

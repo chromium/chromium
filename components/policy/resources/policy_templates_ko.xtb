@@ -10517,15 +10517,6 @@ true로 설정하면 <ph name="PRODUCT_NAME" />에서는
 <translation id="7341773449551289679">외부 저장소 허용 목록</translation>
 <translation id="7343004974628511824">DNS 가로채기 검사 진행</translation>
 <translation id="7343497214039883642">기기에 적용되는 엔터프라이즈 프린터 설정 파일</translation>
-<translation id="7344533124201531786"><ph name="PRODUCT_NAME" />에서 <ph name="PASSWORD_MANAGER_NAME" />를 사용 중지해야 하는 도메인 목록을 구성합니다. 즉, 저장 및 입력 워크플로가 사용 중지되므로 해당 웹사이트의 비밀번호를 저장하거나 웹 양식에 자동으로 입력할 수 없습니다.
-
-목록에 도메인이 있는 경우 해당 도메인에 대해 <ph name="PASSWORD_MANAGER_NAME" />가 사용 중지됩니다.
-
-목록에 도메인이 없으면 <ph name="PASSWORD_MANAGER_NAME" />를 사용할 수 있습니다.
-
-정책을 설정하지 않으면 모든 도메인에서 <ph name="PASSWORD_MANAGER_NAME" />를 사용할 수 있습니다.
-
-유효한 <ph name="URL_LABEL" /> 패턴에 관해 자세히 알아보려면 https://support.google.com/chrome/a?p=url_blocklist_filter_format을 참고하세요.</translation>
 <translation id="7350486684289471921">WebRTC에 RTP 헤더 암호화 사용 설정</translation>
 <translation id="7357148531287978404">오디오 입력 사용 중지</translation>
 <translation id="7358299261566939984">ServiceWorkerAutoPreload 사용 설정</translation>

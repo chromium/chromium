@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Kağıt türü</translation>
 <translation id="1142965388643537393">Seyahat bilgileri</translation>
 <translation id="1143142264369994168">Sertifika İmza Sahibi</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> tam ekran modunda: Çıkmak ve indirme işlemini görmek için |<ph name="ACCELERATOR" />| tuşunu basılı tutun</translation>
 <translation id="1149617035358809955">Ödeme bilgilerinizin doldurulması için kimliğinizi doğrulayın</translation>
 <translation id="1150979032973867961">Bu sunucu <ph name="DOMAIN" /> olduğunu kanıtlayamadı. Bilgisayarınızın işletim sistemi, sunucunun güvenlik sertifikasına güvenmiyor. Bu durum, bir yanlış yapılandırmadan veya bağlantıya müdahale eden bir saldırgandan kaynaklanıyor olabilir.</translation>
 <translation id="1151858212483238980">Google Cüzdan'da kayıtlı kartları otomatik doldurabilirsiniz</translation>
@@ -2160,6 +2161,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="459089498662672729">Yönetici politikası, <ph name="ORIGIN_NAME" /> sitesinden buraya yapıştırma işlevini önermiyor</translation>
 <translation id="4592951414987517459"><ph name="DOMAIN" /> ile olan bağlantınız modern bir şifre seti kullanılarak şifrelendi.</translation>
 <translation id="4594403342090139922">Silmeyi &amp;Geri Al</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> tam ekran modunda: Çıkmak ve indirme işlemini görmek için |<ph name="ACCELERATOR" />| tuşuna basın</translation>
 <translation id="4598556348158889687">Depolama alanı yönetimi</translation>
 <translation id="4599572944836204718">Kartınızı kaydederek Google Pay ile daha hızlı ödeme yapabilirsiniz. Kart bilgileri Google Cüzdan'da şifrelenir.</translation>
 <translation id="4603727370377253901">Uçuş rezervasyonları</translation>
@@ -2595,6 +2597,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="5286195392366054103">Bu politika <ph name="MAX_URL_PATTERNS_LIMIT" /> üzerinde URL kalıbı içeriyor. Yalnızca ilk <ph name="MAX_URL_PATTERNS_LIMIT" /> URL kalıbı kullanılacak.</translation>
 <translation id="5288108484102287882">Politika değerlerini doğrulama işlemi uyarılarla sonuçlandı</translation>
 <translation id="5289384342738547352">Birden çok doküman işleme</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> tam ekran modunda: İndirme işlemi başladı. Görüntülemek için |<ph name="ACCELERATOR" />| tuşuna basın.</translation>
 <translation id="5293160437421672778">Rezervasyon kabul eden, aileye uygun restoranlar bul. Çocuk menüsü olmalı ve rahat bir ortam sunmalıdır</translation>
 <translation id="5298618990685278995">İlk taslak</translation>
 <translation id="5299298092464848405">Politika ayrıştırma hatası</translation>
@@ -3014,6 +3017,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="6008122969617370890">N'den 1'e sıralı</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google'ın şifrelemesi, bilgilerinizi korur</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> tam ekran modunda: İndirme işlemi başladı. Görmek için yukarıdan sürükleyip geri düğmesine dokunun</translation>
 <translation id="6014801569448771146">Şifrelerinizi kontrol edin</translation>
 <translation id="6014851866995737824">"Etkinleştirme" veya "devre dışı bırakma" listelerinden biri eksik olduğundan politika yoksayıldı.</translation>
 <translation id="6015796118275082299">Yıl</translation>
@@ -3186,6 +3190,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="6287497864845330943"><ph name="WINDOW_NUMBER" />. pencere · <ph name="NUM_TABS" /> sekme</translation>
 <translation id="628877850550444614">İndirim bulundu</translation>
 <translation id="6289939620939689042">Sayfa Rengi</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> tam ekran modunda: İndirme işlemi başladı. Görmek için |<ph name="ACCELERATOR" />| tuşunu basılı tutun.</translation>
 <translation id="6292819926564202163">Chrome'daki arama motorunuz</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Ek ayrıntılar:
 <translation id="8075588646978457437">Kendinden Yapışkanlı Kağıt</translation>
 <translation id="8075736640322370409">Hızlıca yeni bir Google E-Tablosu oluşturun</translation>
 <translation id="8075898834294118863">Site ayarlarını yönet</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> tam ekran modunda: Çıkmak ve indirme işlemini görmek için yukarıdan sürükleyip geri düğmesine dokunun</translation>
 <translation id="8076492880354921740">Sekmeler</translation>
 <translation id="8077465698530018904">Seçili bölgeyi kaldır</translation>
 <translation id="8077669823243888800">Zarf Chinese #8</translation>
@@ -4539,6 +4545,7 @@ Ek ayrıntılar:
 <translation id="854892890027593466">Zarf C6/C5</translation>
 <translation id="8554010658308662631">Daha fazla yükle</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{İzni sıfırla}other{İzinleri sıfırla}}</translation>
+<translation id="8556453936280060080">Sertifikasında zayıf bir anahtar kullanıldığı için şu anda <ph name="SITE" /> sitesini ziyaret edemezsiniz. Ağ hataları ve saldırılar genellikle geçicidir. Bu nedenle, bu sayfa muhtemelen daha sonra çalışacaktır.</translation>
 <translation id="8557066899867184262">CVC, kartınızın arkasında bulunur.</translation>
 <translation id="8558347880669160417">Şu anda kamera ve mikrofona izin veriliyor</translation>
 <translation id="8559762987265718583">Cihazınızın tarih ve saati (<ph name="DATE_AND_TIME" />) yanlış olduğundan <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> alan adına gizli bir bağlantı kurulamıyor.</translation>

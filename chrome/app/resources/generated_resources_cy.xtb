@@ -1390,6 +1390,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2496341582341465204">Gallwch barhau i bori a gweithio gyda Gemini, ond nid yw wedi'i gysylltu â ffynonellau eich sefydliad. Ni fydd atebion wedi'u seilio ar ffeiliau a gwasanaethau eich sefydliad, ac ni fydd eich hanes sgwrsio yn trosglwyddo.</translation>
 <translation id="2496616243169085015">Ffotograffiaeth</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - Rydych yn rhannu'r tab hwn gyda Gemini am hyd y sgwrs hon</translation>
+<translation id="2498435670446402865">Ailenwi grŵp tabiau</translation>
 <translation id="2498539833203011245">Lleihau</translation>
 <translation id="2498765460639677199">Enfawr</translation>
 <translation id="2500471369733289700">Wedi'i rwystro i amddiffyn eich preifatrwydd</translation>
@@ -3805,6 +3806,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5045367873597907704">Ynglŷn â dyfeisiau HID</translation>
 <translation id="5045550434625856497">Cyfrinair anghywir</translation>
 <translation id="504561833207953641">Wrthi'n agor yn y sesiwn porwr bresennol.</translation>
+<translation id="5050042263972837708">Enw'r grŵp</translation>
 <translation id="5051461727068120271">Lawrlwythwch ffeil sydd heb ei chadarnhau</translation>
 <translation id="5051836348807686060">Ni chefnogir gwirio sillafu ar gyfer yr ieithoedd a ddewisoch</translation>
 <translation id="5052499409147950210">Golygu'r wefan</translation>
@@ -6752,7 +6754,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8260177673299865994">Gwella diogelwch lawrlwytho</translation>
 <translation id="8261378640211443080">Nid yw'r estyniad hwn wedi'i restru yn y <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> ac mae'n bosib ei fod wedi'i ychwanegu heb i chi wybod.</translation>
 <translation id="8261506727792406068">Dileu</translation>
-<translation id="8262511836401011407">Gweld rhagor o deitlau eich tudalen</translation>
+<translation id="8262511836401011407">Gweld rhagor o deitlau eich tudalennau</translation>
 <translation id="8263149565724023141">Apiau cysylltiedig</translation>
 <translation id="8263228331881858381">Cod pas wedi'i gadw</translation>
 <translation id="8264024885325823677">Mae'r gosodiad hwn yn cael ei reoli gan eich gweinyddwr.</translation>

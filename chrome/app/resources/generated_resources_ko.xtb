@@ -1387,6 +1387,7 @@
 <translation id="2496341582341465204">Gemini를 사용하여 계속 탐색하고 작업할 수 있지만, 조직의 소스에는 연결되지 않습니다. 답변은 조직의 파일 및 서비스를 바탕으로 하지 않으며 채팅 기록도 이전되지 않습니다.</translation>
 <translation id="2496616243169085015">사진</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> - 이 대화가 진행되는 동안 이 탭을 Gemini와 공유합니다.</translation>
+<translation id="2498435670446402865">탭 그룹 이름 바꾸기</translation>
 <translation id="2498539833203011245">최소화</translation>
 <translation id="2498765460639677199">크게</translation>
 <translation id="2500471369733289700">개인 정보 보호를 위해 차단됨</translation>
@@ -3793,6 +3794,7 @@
 <translation id="5045367873597907704">HID 기기 정보</translation>
 <translation id="5045550434625856497">비밀번호가 잘못되었습니다.</translation>
 <translation id="504561833207953641">기존 브라우저 세션에서 여는 중입니다.</translation>
+<translation id="5050042263972837708">그룹 이름</translation>
 <translation id="5051461727068120271">확인되지 않은 파일 다운로드</translation>
 <translation id="5051836348807686060">선택한 언어의 맞춤법 검사가 지원되지 않습니다.</translation>
 <translation id="5052499409147950210">사이트 수정</translation>

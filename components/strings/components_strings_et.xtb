@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Paberi tüüp</translation>
 <translation id="1142965388643537393">Reisiteave</translation>
 <translation id="1143142264369994168">Sertifikaadi allkirjastaja</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> on täisekraanil – väljumiseks ja allalaadimise nägemiseks vajutage pikalt klahvi |<ph name="ACCELERATOR" />|.</translation>
 <translation id="1149617035358809955">kinnitage oma isik, et Chrome saaks teie makseteabe sisestada</translation>
 <translation id="1150979032973867961">Server ei suutnud tõestada, et see on domeen <ph name="DOMAIN" />, arvuti operatsioonisüsteem ei usalda selle turvasertifikaati. Selle põhjuseks võib olla vale seadistus või ründaja, kes on sekkunud teie ühendusse.</translation>
 <translation id="1151858212483238980">Saate Google Walletisse salvestatud kaartide teabe automaatselt täita.</translation>
@@ -2160,6 +2161,7 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="459089498662672729">Administraatori reegli järgi pole kleepimine sihtkohast <ph name="ORIGIN_NAME" /> sellesse asukohta soovitatav</translation>
 <translation id="4592951414987517459">Teie ühendus domeeniga <ph name="DOMAIN" /> on krüpteeritud tänapäevase šifreerimiskomplektiga.</translation>
 <translation id="4594403342090139922">&amp;Võta kustutamine tagasi</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> on täisekraanil – väljumiseks ja allalaadimise nägemiseks vajutage klahvi |<ph name="ACCELERATOR" />|.</translation>
 <translation id="4598556348158889687">Salvestusruumi haldus</translation>
 <translation id="4599572944836204718">Kui teie kaart on salvestatud, saate Google Payga kiiremini maksta. Kaardi andmed on Google Walletis krüpteeritud.</translation>
 <translation id="4603727370377253901">Lendude broneeringud</translation>
@@ -2595,6 +2597,7 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="5286195392366054103">Sellel reeglil on rohkem kui <ph name="MAX_URL_PATTERNS_LIMIT" /> URL-i mustrit. Kasutatakse ainult esimest <ph name="MAX_URL_PATTERNS_LIMIT" /> URL-i mustrit.</translation>
 <translation id="5288108484102287882">Reegli väärtuste valideerimisel ilmnesid hoiatused</translation>
 <translation id="5289384342738547352">Mitme dokumendi käsitlemine</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> on täisekraanil – allalaadimine algas. Selle nägemiseks vajutage klahvi |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Leia peresõbralikke restorane, mis võtavad reserveeringuid vastu. Seal peab olema lastemenüü ja vaba õhkkond</translation>
 <translation id="5298618990685278995">esmase mustandi.</translation>
 <translation id="5299298092464848405">Reegli sõelumisel ilmnes viga</translation>
@@ -3014,6 +3017,7 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="6008122969617370890">Järjestus n–1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google'i krüpteerimine kaitseb teie teavet.</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> on täisekraanil – allalaadimine algas. Selle nägemiseks lohistage ülaosast alla ja puudutage nuppu Tagasi.</translation>
 <translation id="6014801569448771146">Kontrollige oma paroole</translation>
 <translation id="6014851866995737824">Eiratakse, kuna loend „lubatud“ või „keelatud“ on puudu.</translation>
 <translation id="6015796118275082299">Aasta</translation>
@@ -3186,6 +3190,7 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="6287497864845330943">Aken <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> vahelehte</translation>
 <translation id="628877850550444614">Leiti allahindlus</translation>
 <translation id="6289939620939689042">Lehe värv</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> on täisekraanil – allalaadimine algas. Selle vaatamiseks vajutage pikalt klahvi |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Teie otsingumootor Chrome'is</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Lisateave:
 <translation id="8075588646978457437">Isekleepuv paber</translation>
 <translation id="8075736640322370409">Kiirelt uue Google'i arvutustabeli loomine</translation>
 <translation id="8075898834294118863">Saidi seadete haldamine</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> on täisekraanil – väljumiseks ja allalaadimise nägemiseks lohistage ülaosast alla ja puudutage nuppu Tagasi.</translation>
 <translation id="8076492880354921740">Vahelehed</translation>
 <translation id="8077465698530018904">Eemalda valitud piirkond</translation>
 <translation id="8077669823243888800">Ümbrik Hiina nr 8</translation>
@@ -4539,6 +4545,7 @@ Lisateave:
 <translation id="854892890027593466">Ümbrik C6/C5</translation>
 <translation id="8554010658308662631">Laadi rohkem</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Lähtesta luba}other{Lähtesta load}}</translation>
+<translation id="8556453936280060080">Te ei saa praegu saiti <ph name="SITE" /> külastada, kuna selle sertifikaat kasutab nõrka võtit. Võrguvead ja -ründed on tavaliselt ajutised, seega töötab see leht tõenäoliselt hiljem.</translation>
 <translation id="8557066899867184262">CVC asub kaardi tagaküljel.</translation>
 <translation id="8558347880669160417">Kaamera ja mikrofon seekord lubatud</translation>
 <translation id="8559762987265718583">Privaatset ühendust ei saa domeeniga <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> luua, kuna seadme kuupäev ja kellaaeg (<ph name="DATE_AND_TIME" />) on valed.</translation>

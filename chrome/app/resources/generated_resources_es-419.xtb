@@ -998,7 +998,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2079053412993822885">Si eliminas uno de tus propios certificados, ya no podrás utilizarlo para identificarte.</translation>
 <translation id="2079495302726689071">Abrir el vínculo en una pestaña nueva de <ph name="APP" /></translation>
 <translation id="2079545284768500474">Deshacer</translation>
-<translation id="2080070583977670716">Más opciones de configuración</translation>
+<translation id="2080070583977670716">Más parámetros de configuración</translation>
 <translation id="2082187087049518845">Crear un grupo con la pestaña</translation>
 <translation id="2082510809738716738">Elige un color de tema</translation>
 <translation id="2087138135050994669">Se movió la pestaña hacia arriba</translation>
@@ -1376,6 +1376,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2496341582341465204">Puedes seguir navegando y trabajando con Gemini, pero no está conectado a las fuentes de tu organización. Las respuestas no se fundamentarán en los archivos ni servicios de tu organización, y tu historial de chat no se transferirá.</translation>
 <translation id="2496616243169085015">Fotografía</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" />: Estás compartiendo esta pestaña con Gemini durante esta conversación</translation>
+<translation id="2498435670446402865">Cambiar nombre</translation>
 <translation id="2498539833203011245">Minimizar</translation>
 <translation id="2498765460639677199">Enorme</translation>
 <translation id="2500471369733289700">Se bloqueó para proteger tu privacidad</translation>
@@ -3786,6 +3787,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5045367873597907704">Información acerca de los dispositivos HID</translation>
 <translation id="5045550434625856497">Contraseña incorrecta</translation>
 <translation id="504561833207953641">Abriendo en una sesión existente del navegador</translation>
+<translation id="5050042263972837708">Nombre del grupo</translation>
 <translation id="5051461727068120271">Descargar archivo sin verificar</translation>
 <translation id="5051836348807686060">Los idiomas seleccionados no son compatibles con el corrector ortográfico</translation>
 <translation id="5052499409147950210">Editar sitio</translation>

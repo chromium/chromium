@@ -1374,6 +1374,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2496341582341465204">Možete da nastavite da pregledate i radite sa Gemini-jem, ali on nije povezan sa izvorima organizacije. Odgovori neće biti zasnovani na fajlovima i uslugama organizacije i istorija četa se neće preneti.</translation>
 <translation id="2496616243169085015">Fotografija</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Ovu karticu delite sa Gemini-jem tokom trajanja ove konverzacije</translation>
+<translation id="2498435670446402865">Preimenujte grupu kartica</translation>
 <translation id="2498539833203011245">Umanji</translation>
 <translation id="2498765460639677199">Ogromna</translation>
 <translation id="2500471369733289700">Blokirano radi zaštite vaše privatnosti</translation>
@@ -3782,6 +3783,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="5045367873597907704">O HID uređajima</translation>
 <translation id="5045550434625856497">Neispravna lozinka</translation>
 <translation id="504561833207953641">Otvara se u postojećoj sesiji pregledača.</translation>
+<translation id="5050042263972837708">Naziv grupe</translation>
 <translation id="5051461727068120271">Preuzmi neverifikovani fajl</translation>
 <translation id="5051836348807686060">Provera pravopisa nije podržana za jezike koje ste izabrali</translation>
 <translation id="5052499409147950210">Izmenite sajt</translation>
@@ -3962,6 +3964,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="5240247138804326767">Promeni raspored u podeljenom prikazu</translation>
 <translation id="5241361816687301119">Otvori u &amp;izolovanom prozoru</translation>
 <translation id="5244474230056479698">Sinhronizuje se sa <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Sinhronizacija istorije je isključena na uređaju <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Aplikacija <ph name="APP_NAME" /> je otkazala. Kliknite na ovaj oblačić da biste je ponovo pokrenuli.</translation>
 <translation id="5247243947166567755">Izaberite <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Pitajte bilo šta gde god da ste pomoću Gemini-ja u Chrome-u</translation>
@@ -5294,6 +5297,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="6738180164164974883">Dozvoli podešavanje kolačića treće strane</translation>
 <translation id="6739153164244375709">Prikazivač Gemini hosta</translation>
 <translation id="6739923123728562974">Prikaži prečicu na radnoj površini</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 minut}one{# minut}few{# minuta}other{# minuta}}</translation>
 <translation id="6744397361782514824">Zameni levim prikazom</translation>
 <translation id="6745569635660688171">Snimak ekrana izabrane oblasti</translation>
 <translation id="6746124502594467657">Premesti nadole</translation>
@@ -5671,6 +5675,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="7130680050151101667">Ne prikazuj ovu karticu</translation>
 <translation id="7131040479572660648">Čitanje vaših podataka na <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> i <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Dodaj stra&amp;nicu...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Prozor · 1 kartica}one{Prozor · # kartica}few{Prozor · # kartice}other{Prozor · # kartica}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise može da vam pomogne da se krećete po sajtovima, popunjavate obrasce ili radite druge zadatke koje mu zadate.</translation>
 <translation id="7134227297966612037">Upitajte o ovoj stranici</translation>
 <translation id="7134951043985383439">Preuzet je opasan fajl</translation>

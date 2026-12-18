@@ -1374,6 +1374,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="2496341582341465204">Vous pouvez continuer à naviguer et à travailler avec Gemini, mais celui-ci n'est pas connecté aux sources de votre organisation. Les réponses ne seront pas ancrées dans les fichiers ni les services de votre organisation, et votre historique des discussions ne sera pas transféré.</translation>
 <translation id="2496616243169085015">Photographie</translation>
 <translation id="24977856422126200"><ph name="WINDOW_TITLE" /> – Vous partagez cet onglet avec Gemini pour toute la durée de cette conversation</translation>
+<translation id="2498435670446402865">Renommer groupe onglets</translation>
 <translation id="2498539833203011245">Réduire</translation>
 <translation id="2498765460639677199">Très grand</translation>
 <translation id="2500471369733289700">Bloquée afin de protéger votre confidentialité</translation>
@@ -3783,6 +3784,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5045367873597907704">À propos des appareils HID</translation>
 <translation id="5045550434625856497">Mot de passe incorrect</translation>
 <translation id="504561833207953641">Ouverture dans une session de navigateur existante.</translation>
+<translation id="5050042263972837708">Nom du groupe</translation>
 <translation id="5051461727068120271">Télécharger le fichier non vérifié</translation>
 <translation id="5051836348807686060">Le correcteur orthographique n'est pas pris en charge pour les langues que vous avez sélectionnées</translation>
 <translation id="5052499409147950210">Modifier le site</translation>
@@ -3963,6 +3965,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou voir plus d'
 <translation id="5240247138804326767">Organiser le mode Écran divisé</translation>
 <translation id="5241361816687301119">Ouvrir dans une fenêtre isolée</translation>
 <translation id="5244474230056479698">Synchronisation avec <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">La synchronisation de l'historique est désactivée sur <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> a planté. Cliquez sur cette infobulle pour redémarrer l'application.</translation>
 <translation id="5247243947166567755">Sélectionner <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Poser toutes vos questions, où que vous soyez, avec Gemini dans Chrome</translation>
@@ -5292,6 +5295,7 @@ Vous avez # autres mots de passe compromis. Le gestionnaire de mots de passe de
 <translation id="6738180164164974883">Autoriser l'activation de témoins tiers</translation>
 <translation id="6739153164244375709">Rendu hôte Gemini</translation>
 <translation id="6739923123728562974">Afficher le raccourci du bureau</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}one{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Échanger avec l'affichage de gauche</translation>
 <translation id="6745569635660688171">Capture d'écran de la région sélectionnée</translation>
 <translation id="6746124502594467657">Déplacer vers le bas</translation>
@@ -5668,6 +5672,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="7130680050151101667">Ne pas montrer cette carte</translation>
 <translation id="7131040479572660648">Lire vos données sur <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> et <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ajouter une pa&amp;ge...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Fenêtre · 1 onglet}one{Fenêtre · # onglet}other{Fenêtre · # onglets}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise peut vous aider à naviguer sur des sites, à remplir des formulaires ou à effectuer d'autres tâches que vous lui confiez.</translation>
 <translation id="7134227297966612037">Poser des questions à propos de cette page</translation>
 <translation id="7134951043985383439">Fichier dangereux téléchargé</translation>
