@@ -11,16 +11,21 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/webdata_services/web_data_service_factory.h"
 #include "chrome/test/base/platform_browser_test.h"
+#include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/regional_capabilities/regional_capabilities_utils.h"
 #include "components/search_engines/default_search_manager.h"
+#include "components/search_engines/keyword_web_data_service.h"
 #include "components/search_engines/search_engines_pref_names.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/template_url.h"
@@ -29,6 +34,9 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_observer.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/webdata/common/web_data_results.h"
+#include "components/webdata/common/web_data_service_base.h"
+#include "components/webdata/common/web_data_service_consumer.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -235,6 +243,49 @@ class TemplateURLServiceChangedOnceObserver
       observation_{this};
 };
 
+class WebDataRequestWaiter : public WebDataServiceConsumer {
+ public:
+  void WaitForKeywordsFlush(KeywordWebDataService* service) {
+    base::RunLoop run_loop;
+    quit_closure_ = run_loop.QuitClosure();
+    service->GetKeywords(this);
+    run_loop.Run();
+  }
+
+  void OnWebDataServiceRequestDone(
+      WebDataServiceBase::Handle h,
+      std::unique_ptr<WDTypedResult> result) override {
+    if (quit_closure_) {
+      std::move(quit_closure_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure quit_closure_;
+};
+
+void FlushProfilePersistence(Profile* profile) {
+  if (!profile) {
+    return;
+  }
+
+  // AndroidBrowserTest does not tear down the BrowserProcess or Profile between
+  // PRE_ stages, so explicitly flush pending PrefService and WebDatabase
+  // writes before the process exits.
+  {
+    base::RunLoop run_loop;
+    profile->GetPrefs()->CommitPendingWrite(run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  if (scoped_refptr<KeywordWebDataService> keyword_web_data =
+          WebDataServiceFactory::GetKeywordWebDataForProfile(
+              profile, ServiceAccessType::EXPLICIT_ACCESS)) {
+    WebDataRequestWaiter waiter;
+    waiter.WaitForKeywordsFlush(keyword_web_data.get());
+  }
+}
+
 // Tests related to Prepopulated engine migration.
 //
 // Assuming we have regional lists like
@@ -285,6 +336,11 @@ class PrepopulatedEnginesMigrationBrowserTestBase
   void SetUpOnMainThread() override {
     PlatformBrowserTest::SetUpOnMainThread();
     WaitForTemplateURLServiceLoad();
+  }
+
+  void TearDownOnMainThread() override {
+    FlushProfilePersistence(GetProfile());
+    PlatformBrowserTest::TearDownOnMainThread();
   }
 
   TemplateURLService& template_url_service() {
@@ -553,6 +609,7 @@ IN_PROC_BROWSER_TEST_P(PrepopulatedEnginesMigrationBrowserTest, UserModified) {
 
   auto* modified_url =
       template_url_service().GetTemplateURLForKeyword(custom_keyword);
+  ASSERT_TRUE(modified_url);
   EXPECT_FALSE(modified_url->safe_for_autoreplace());
 }
 
