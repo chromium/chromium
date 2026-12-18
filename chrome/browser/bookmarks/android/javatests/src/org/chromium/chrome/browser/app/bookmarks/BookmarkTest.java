@@ -1058,8 +1058,6 @@ public class BookmarkTest {
         clickToolbarMenuItem(R.id.close_menu_id);
 
         ApplicationTestUtils.waitForActivityState(mBookmarkActivity, Stage.DESTROYED);
-
-        BookmarkManagerCoordinator.preventLoadingForTesting(false);
     }
 
     @Test
@@ -1071,8 +1069,6 @@ public class BookmarkTest {
         openBookmarkManager();
 
         assertFalse(mToolbar.getMenu().findItem(R.id.edit_menu_id).isVisible());
-
-        BookmarkManagerCoordinator.preventLoadingForTesting(false);
     }
 
     @Test

@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView.OnScrollListener;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.ObserverList;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -2371,7 +2372,9 @@ class BookmarkManagerMediator
 
     /** Whether to prevent the bookmark model from fully loading for testing. */
     /* package */ static void preventLoadingForTesting(boolean preventLoading) {
+        boolean oldValue = sPreventLoadingForTesting;
         sPreventLoadingForTesting = preventLoading;
+        ResettersForTesting.register(() -> sPreventLoadingForTesting = oldValue);
     }
 
     /* package */ void finishLoadingForTesting() {

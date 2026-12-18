@@ -64,7 +64,9 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
+import org.chromium.base.FeatureList;
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -642,37 +644,40 @@ public class BookmarkManagerMediatorTest {
                 spy(
                         new DragReorderableRecyclerViewAdapter(
                                 mActivity, mModelList, mDragTouchHandler));
-        mMediator =
-                new BookmarkManagerMediator(
-                        mActivity,
-                        (LifecycleOwner) mActivity,
-                        mModalDialogManager,
-                        mBookmarkModel,
-                        mBookmarkOpener,
-                        mSelectableListLayout,
-                        mSelectionDelegate,
-                        mRecyclerView,
-                        mDragReorderableRecyclerViewAdapter,
-                        mDragTouchHandler,
-                        /* isDialogUi= */ true,
-                        mBackPressStateSupplier,
-                        mProfile,
-                        mBookmarkUndoController,
-                        mModelList,
-                        mBookmarkUiPrefs,
-                        mHideKeyboardRunnable,
-                        mBookmarkImageFetcher,
-                        mShoppingService,
-                        mSnackbarManager,
-                        mCanShowPromo,
-                        mOnScrollListenerConsumer,
-                        mBookmarkManagerOpener,
-                        mPriceDropNotificationManager,
-                        mClipboard);
+        mMediator = createMediator();
         mMediator.onAttachedToWindow();
         mMediator.addUiObserver(mBookmarkUiObserver);
 
         RobolectricUtil.runAllBackgroundAndUi();
+    }
+
+    private BookmarkManagerMediator createMediator() {
+        return new BookmarkManagerMediator(
+                mActivity,
+                (LifecycleOwner) mActivity,
+                mModalDialogManager,
+                mBookmarkModel,
+                mBookmarkOpener,
+                mSelectableListLayout,
+                mSelectionDelegate,
+                mRecyclerView,
+                mDragReorderableRecyclerViewAdapter,
+                mDragTouchHandler,
+                /* isDialogUi= */ true,
+                mBackPressStateSupplier,
+                mProfile,
+                mBookmarkUndoController,
+                mModelList,
+                mBookmarkUiPrefs,
+                mHideKeyboardRunnable,
+                mBookmarkImageFetcher,
+                mShoppingService,
+                mSnackbarManager,
+                mCanShowPromo,
+                mOnScrollListenerConsumer,
+                mBookmarkManagerOpener,
+                mPriceDropNotificationManager,
+                mClipboard);
     }
 
     private void finishLoading() {
@@ -4001,5 +4006,29 @@ public class BookmarkManagerMediatorTest {
 
         assertEquals(mRootFolderId, mMediator.getCurrentFolderId());
         verify(mBookmarkUiObserver).onFolderStateSet(mRootFolderId);
+    }
+
+    @Test
+    public void testPreventLoadingForTesting_resetsOnTeardown() {
+        clearInvocations(mBookmarkModel);
+        BookmarkManagerMediator.preventLoadingForTesting(true);
+        BookmarkManagerMediator preventedMediator = createMediator();
+        verify(mBookmarkModel, never()).finishLoadingBookmarkModel(any());
+        preventedMediator.onDestroy();
+        mMediator.onDestroy();
+
+        // Simulate test teardown running ResettersForTesting between batched tests. This also
+        // undoes BaseRobolectricTestRule's feature setup and setUp()'s static overrides, so
+        // restore those before constructing the next mediator.
+        try {
+            ResettersForTesting.afterHooksDidExecute();
+        } finally {
+            ResettersForTesting.beforeHooksWillExecute();
+        }
+        FeatureList.setDisableNativeForTesting(true);
+        clearInvocations(mBookmarkModel);
+        setUp();
+
+        verify(mBookmarkModel).finishLoadingBookmarkModel(any());
     }
 }
