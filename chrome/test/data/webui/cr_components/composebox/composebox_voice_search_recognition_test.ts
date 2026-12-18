@@ -425,11 +425,12 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
         // Act.
         mockSpeechRecognition.onresult!(result);
-        const voiceSearchElement =
-            getVoiceSearchElement(composeboxElement) as any;
-        assertEquals(voiceSearchElement.interimResult_, 'hello');
-        assertEquals(voiceSearchElement.finalResult_, 'world');
-        assertEquals(voiceSearchElement.transcript_, 'helloworld');
+        const voiceSearchElement = getVoiceSearchElement(composeboxElement);
+        await microtasksFinished();
+        const transcriptText =
+            voiceSearchElement.shadowRoot.querySelector('#transcript-text');
+        assertTrue(!!transcriptText);
+        assertEquals('helloworld', transcriptText.textContent.trim());
 
         const [callback] = await windowProxy.whenCalled('setTimeout');
         callback();
@@ -440,6 +441,8 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
         // Assert.
         assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+        const submitArgs = await searchboxHandler.whenCalled('submitQuery');
+        assertEquals('helloworld', submitArgs[0]);
 
         assertStyle(composeboxElement.$.composebox, 'display', 'flex');
         assertStyle(voiceSearchElement, 'display', 'none');
@@ -473,9 +476,12 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
     // Act.
     mockSpeechRecognition.onresult!(result);
-    const voiceSearchElement = getVoiceSearchElement(composeboxElement) as any;
-    assertEquals(voiceSearchElement.finalResult_, 'helloworld');
-    assertEquals(voiceSearchElement.transcript_, 'helloworld');
+    const voiceSearchElement = getVoiceSearchElement(composeboxElement);
+    await microtasksFinished();
+    const transcriptText =
+        voiceSearchElement.shadowRoot.querySelector('#transcript-text');
+    assertTrue(!!transcriptText);
+    assertEquals('helloworld', transcriptText.textContent.trim());
 
     const [callback] = await windowProxy.whenCalled('setTimeout');
     callback();
@@ -483,6 +489,8 @@ suite('ComposeboxVoiceSearchRecognition', () => {
     await showPromise;
     // Assert.
     assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
+    const submitArgs = await searchboxHandler.whenCalled('submitQuery');
+    assertEquals('helloworld', submitArgs[0]);
 
     const metricName =
         'ContextualSearch.UserAction.SubmitVoiceQuery.NewTabPage';
@@ -524,9 +532,12 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         assertStyle(voiceSearchElement, 'display', 'block');
 
         // Assert: The error message is populated directly from loadTimeData.
+        const errorMessage =
+            voiceSearchElement.shadowRoot.querySelector('#error-message');
+        assertTrue(!!errorMessage);
         assertEquals(
             loadTimeData.getString('networkError'),
-            (voiceSearchElement as any).errorMessage_);
+            errorMessage.textContent.trim());
       });
 
   test('onEnd_ triggers AUDIO_CAPTURE error if state is STARTED', async () => {
