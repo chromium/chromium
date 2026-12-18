@@ -31,7 +31,7 @@
 // the 'static_spki_hashes' and 'bad_static_spki_hashes' fields in 'pinsets'
 // refer to, and the timestamp at which the pins list was last updated.
 //
-// Last updated: 2026-12-12 14:11 UTC
+// Last updated: 2026-12-17 21:36 UTC
 //
 {
   "pinsets": [
@@ -47,21 +47,35 @@
         "GoogleBackup2048",
         "GTSRootR1",
         "GTSRootR4",
-        "GlobalSignR4_owned_by_Google",
         "WR1_GoogleTrustServices",
         "WR2_GoogleTrustServices",
         "WR3_GoogleTrustServices",
-        "WR4_GoogleTrustServices",
+        "WR4_GoogleTrustServices"
+      ],
+      "bad_static_spki_hashes": [
         "WE1_GoogleTrustServices",
         "WE2_GoogleTrustServices",
         "WE3_GoogleTrustServices",
         "WE4_GoogleTrustServices",
         "AE1_GoogleTrustServices"
+      ]
+    },
+    {
+      "name": "google_external",
+      "static_spki_hashes": [
+        "GTSRootR1",
+        "GTSRootR4",
+        "WR1_GoogleTrustServices",
+        "WR2_GoogleTrustServices",
+        "WR3_GoogleTrustServices",
+        "WR4_GoogleTrustServices",
+        "WE1_GoogleTrustServices"
       ],
       "bad_static_spki_hashes": [
-        "GlobalSignExtendedValidationCA",
-        "GlobalSignExtendedValidationCA_G2",
-        "GlobalSignExtendedValidationCA_SHA256_G2"
+        "WE2_GoogleTrustServices",
+        "WE3_GoogleTrustServices",
+        "WE4_GoogleTrustServices",
+        "AE1_GoogleTrustServices"
       ]
     }
   ],
@@ -1535,6 +1549,41 @@
       "name": "youtube.ug",
       "include_subdomains": true,
       "pins": "google"
+    },
+    {
+      "name": "fitbit-enterprise.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "fitbitenterprise-content.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "googlehealthenterprise.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "googlehealthenterprise-content.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "pixel-for-business.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "pixelforbusiness-content.withgoogle.com",
+      "include_subdomains": false,
+      "pins": "google_external"
+    },
+    {
+      "name": "url3699.jigsaw.google",
+      "include_subdomains": false,
+      "pins": "google_external"
     }
   ]
 }
