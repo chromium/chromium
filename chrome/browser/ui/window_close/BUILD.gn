@@ -1,0 +1,24 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("download_close_helper") {
+  public = [ "download_close_helper.h" ]
+  sources = [ "download_close_helper.cc" ]
+
+  public_deps = [
+    "//base",
+    "//chrome/browser/ui:download_close_type",
+  ]
+
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser/download",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:browser_window_header",
+    "//chrome/browser/ui:chrome_pages",
+    "//chrome/browser/ui/browser_window",
+  ]
+}

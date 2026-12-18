@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/download_close_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/window_close/download_close_helper.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class TabStripModel;
@@ -36,14 +37,14 @@ class UnloadController : public WebContentsCollection::Observer,
                          public TabStripModelObserver {
  public:
   // Represents the result of the user being warned before closing the browser.
-  // See WarnBeforeClosingCallback and WarnBeforeClosing() below.
-  enum class WarnBeforeClosingResult { kOkToClose, kDoNotClose };
+  // See WarnBeforeClosingCallback and MaybeWarnBeforeClosing() below.
+  using WarnBeforeClosingResult = DownloadCloseHelper::WarnBeforeClosingResult;
 
   // Callback that receives the result of a user being warned about closing a
   // browser window (for example, if closing the window would interrupt a
   // download). The parameter is whether the close should proceed.
   using WarnBeforeClosingCallback =
-      base::OnceCallback<void(WarnBeforeClosingResult)>;
+      DownloadCloseHelper::WarnBeforeClosingCallback;
 
   // Defined in download_close_type.h so that callers which only need the
   // enum do not have to depend on this controller.
@@ -246,7 +247,7 @@ class UnloadController : public WebContentsCollection::Observer,
     return GetBrowserClosingStatus();
   }
   bool CanCloseWithInProgressDownloadsForTesting() {
-    return CanCloseWithInProgressDownloads();
+    return download_close_helper_.CanCloseWithInProgressDownloads();
   }
   bool force_skip_warning_user_on_close_for_testing() const {
     return force_skip_warning_user_on_close();
@@ -254,13 +255,6 @@ class UnloadController : public WebContentsCollection::Observer,
 
  private:
   using UnloadListenerSet = std::set<raw_ptr<content::WebContents>>;
-
-  enum class CancelDownloadConfirmationState {
-    kNotPrompted,         // We have not asked the user.
-    kWaitingForResponse,  // We have asked the user and have not received a
-                          // response yet.
-    kResponseReceived     // The user was prompted and made a decision already.
-  };
 
   // Returns true if |contents| can be cleanly closed. When |browser_| is being
   // closed, this function will return false to indicate |contents| should not
@@ -308,18 +302,7 @@ class UnloadController : public WebContentsCollection::Observer,
     return force_skip_warning_user_on_close_;
   }
 
-  // Called when the window is closing to check if potential in-progress
-  // downloads should prevent it from closing.
-  // Returns true if the window can close, false otherwise.
-  bool CanCloseWithInProgressDownloads();
-
   base::WeakPtr<UnloadController> GetWeakPtr();
-
-  // Called when the user has decided whether to proceed or not with the browser
-  // closure.  |cancel_downloads| is true if the downloads should be canceled
-  // and the browser closed, false if the browser should stay open and the
-  // downloads running.
-  void InProgressDownloadResponse(bool cancel_downloads);
 
   void RenderProcessGone(content::WebContents* web_contents,
                          base::TerminationStatus status) override;
@@ -494,12 +477,7 @@ class UnloadController : public WebContentsCollection::Observer,
   // Registered handlers that can intercept and confirm tab unload events.
   std::vector<std::unique_ptr<TabUnloadHandler>> tab_unload_handlers_;
 
-  // State used to figure-out whether we should prompt the user for confirmation
-  // when the browser is closed with in-progress downloads.
-  CancelDownloadConfirmationState cancel_download_confirmation_state_ =
-      CancelDownloadConfirmationState::kNotPrompted;
-
-  WarnBeforeClosingCallback warn_before_closing_callback_;
+  DownloadCloseHelper download_close_helper_;
 
   using BrowserDidCloseCallbackList =
       base::RepeatingCallbackList<void(BrowserWindowInterface*)>;

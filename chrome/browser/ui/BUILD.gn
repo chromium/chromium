@@ -596,6 +596,7 @@ if (!is_android) {
       "//chrome/browser/tab_contents",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_strip_model_observer",
+      "//chrome/browser/ui/window_close:download_close_helper",
       "//ui/base/unowned_user_data",
     ]
   }
@@ -608,14 +609,10 @@ if (!is_android) {
       ":browser_live_tab_context",
       ":browser_manager_service",
       ":browser_tabstrip",
-      ":browser_window_header",
-      ":chrome_pages",
       ":ui_features",
       "//base",
-      "//chrome/browser:browser_process",
       "//chrome/browser/actor",
       "//chrome/browser/devtools",
-      "//chrome/browser/download",
       "//chrome/browser/lifetime",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/sessions",
