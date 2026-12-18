@@ -37,6 +37,10 @@ class CrashesDOMHandler;
 class ChromeCameraAppUIDelegate;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+namespace browser_actuator {
+class BrowserActuatorLogServiceFactory;
+}  // namespace browser_actuator
+
 namespace subscription_eligibility {
 class SubscriptionEligibilityMetricsProvider;
 }  // namespace subscription_eligibility
@@ -186,6 +190,7 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class DeviceInfoSyncClientImpl;
   friend class HttpsFirstModeService;
   friend class ash::DemoSession;
+  friend class browser_actuator::BrowserActuatorLogServiceFactory;
   friend class DataSharingUI;
   // Used to register synthetic trials for ongoing growth experiments.
   friend class CampaignsManagerClientImpl;

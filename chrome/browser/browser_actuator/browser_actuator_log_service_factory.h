@@ -48,6 +48,8 @@ class BrowserActuatorLogServiceFactory : public ProfileKeyedServiceFactory {
  private:
   friend base::NoDestructor<BrowserActuatorLogServiceFactory>;
 
+  static bool IsMetricsReportingEnabled();
+
   BrowserActuatorLogServiceFactory();
   ~BrowserActuatorLogServiceFactory() override;
 

@@ -560,7 +560,7 @@ Refer to README.md for content description and update process.
  <item id="image_annotation_manta" added_in_milestone="160" content_hash_code="05d4225b" os_list="linux,windows,chromeos,android,mac" file_path="services/image_annotation/annotator.cc" />
  <item id="proxy_config_mac_resolver" added_in_milestone="161" content_hash_code="020fdedb" os_list="mac" file_path="net/proxy_resolution/mac/mac_system_proxy_resolution_request.cc" />
  <item id="glic_network_warmer" added_in_milestone="161" content_hash_code="031d1080" os_list="linux,windows,android,chromeos,mac" file_path="chrome/browser/glic/host/glic_network_warmer.cc" />
- <item id="browser_actuator_flow_logging" added_in_milestone="161" content_hash_code="0239a6cd" os_list="linux,windows,android,mac,chromeos" file_path="components/browser_actuator/internal/logging/record_logs_client.cc" />
+ <item id="browser_actuator_flow_logging" added_in_milestone="161" content_hash_code="03a8d490" os_list="linux,windows,android,mac,chromeos" file_path="components/browser_actuator/internal/logging/record_logs_client.cc" />
  <item id="device_management_realtime_and_encrypted_reporting" added_in_milestone="161" content_hash_code="01eac831" os_list="linux,windows,android,mac,chromeos" file_path="components/policy/core/common/cloud/device_management_service.cc" />
  <item id="consumer_drive_service" added_in_milestone="161" content_hash_code="037c2122" os_list="linux,windows,chromeos,mac" file_path="chrome/browser/new_tab_page/modules/file_suggestion/consumer_drive_helper.cc" />
  <item id="remoting_corp_generate_ice_config" added_in_milestone="161" content_hash_code="055ead04" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/corp_service_client.cc" />
