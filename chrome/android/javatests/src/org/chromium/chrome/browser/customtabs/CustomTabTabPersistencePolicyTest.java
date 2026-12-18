@@ -288,7 +288,11 @@ public class CustomTabTabPersistencePolicyTest {
                             TabModelSelectorImpl selectorImpl =
                                     buildTestTabModelSelector(new int[] {111, 222, 333}, null);
                             return TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                                    selectorImpl, null, /* isRecreating= */ false);
+                                    selectorImpl,
+                                    /* tabsBeingRestored= */ null,
+                                    /* normalTabsRestored= */ null,
+                                    /* incognitoTabsRestored= */ null,
+                                    /* isRecreating= */ false);
                         });
         FileOutputStream fos = null;
         File metadataFile =
@@ -341,7 +345,11 @@ public class CustomTabTabPersistencePolicyTest {
                             TabModelSelectorImpl selectorImpl =
                                     buildTestTabModelSelector(new int[] {444}, null);
                             return TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                                    selectorImpl, null, /* isRecreating= */ false);
+                                    selectorImpl,
+                                    /* tabsBeingRestored= */ null,
+                                    /* normalTabsRestored= */ null,
+                                    /* incognitoTabsRestored= */ null,
+                                    /* isRecreating= */ false);
                         });
         File appMetadataFile =
                 new File(stateDirectory, CustomTabTabPersistencePolicy.APP_METADATA_FILE_NAME);

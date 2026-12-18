@@ -32,6 +32,7 @@ import android.os.Looper;
 import android.os.StrictMode;
 import android.text.TextUtils;
 import android.util.SparseBooleanArray;
+import android.util.SparseIntArray;
 
 import org.junit.After;
 import org.junit.Before;
@@ -144,6 +145,7 @@ public class TabPersistentStoreUnitTest {
     @Mock private TabWindowManager mTabWindowManager;
     @Mock private SequencedTaskRunner mSequencedTaskRunner;
     @Mock private Tab mTab;
+    @Mock private Tab mTab2;
     @Mock private Profile mProfile;
     @Mock private BackgroundTabPool mBackgroundTabPool;
 
@@ -642,7 +644,11 @@ public class TabPersistentStoreUnitTest {
         setupSerializationTestMocks();
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals("Incorrect index for regular", 0, metadata.normalModelMetadata.index);
         // Verifies that the non-active NTP isn't saved.
@@ -674,7 +680,11 @@ public class TabPersistentStoreUnitTest {
         setupSerializationTestMocksWithSkippedNtpComeBeforeActiveTab();
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals("Incorrect index for regular", 0, metadata.normalModelMetadata.index);
         assertEquals(
@@ -691,7 +701,11 @@ public class TabPersistentStoreUnitTest {
         setupSerializationTestMocks();
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals("Incorrect index for regular", 0, metadata.normalModelMetadata.index);
         assertEquals(
@@ -708,7 +722,11 @@ public class TabPersistentStoreUnitTest {
         setupSerializationTestMocksWithGroupedAndNavigableNtps();
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals("Incorrect index for regular", 1, metadata.normalModelMetadata.index);
         assertEquals(
@@ -733,7 +751,11 @@ public class TabPersistentStoreUnitTest {
         setupSerializationTestMocksWithSkippedNtpComeBeforeActiveTab();
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ true);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ true);
 
         assertEquals("Incorrect index for regular", 1, metadata.normalModelMetadata.index);
         assertEquals(
@@ -768,7 +790,11 @@ public class TabPersistentStoreUnitTest {
 
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, tabRestoreDetails, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        tabRestoreDetails,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
         assertEquals("Incorrect index for regular", 0, metadata.normalModelMetadata.index);
         assertEquals(
                 "Incorrect number of tabs in regular", 2, metadata.normalModelMetadata.ids.size());
@@ -807,6 +833,238 @@ public class TabPersistentStoreUnitTest {
 
     @Test
     @Feature("TabPersistentStore")
+    public void testSerializeTabModelSelector_tabsBeingRestoredPreservesOrder() {
+        // Simulates a mid-restore save: active tab C restored first and a new tab N was opened
+        // mid-restore, while A, B, D, E (out of queue order) and a merged tab M are still pending.
+        // Non-merged pending tabs keep their original positions relative to C before N, while M is
+        // appended at the very end.
+        when(mTab.getId()).thenReturn(30);
+        when(mTab.getUrl()).thenReturn(new GURL(RESTORE_TAB_STRING_2));
+        when(mTab2.getId()).thenReturn(99);
+        when(mTab2.getUrl()).thenReturn(new GURL(INCOGNITO_TAB_STRING_1));
+
+        when(mNormalTabModel.index()).thenReturn(0);
+        when(mNormalTabModel.iterator()).thenAnswer(inv -> List.of(mTab, mTab2).iterator());
+        when(mIncognitoTabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
+
+        String mergedTabUrl = "https://merged.com/";
+        List<TabRestoreDetails> pendingTabs =
+                List.of(
+                        new TabRestoreDetails(
+                                /* id= */ 60,
+                                /* originalIndex= */ 0,
+                                TriState.FALSE,
+                                mergedTabUrl,
+                                /* fromMerge= */ true),
+                        new TabRestoreDetails(
+                                /* id= */ 50,
+                                /* originalIndex= */ 4,
+                                TriState.FALSE,
+                                INCOGNITO_TAB_STRING_2,
+                                /* fromMerge= */ false),
+                        new TabRestoreDetails(
+                                /* id= */ 40,
+                                /* originalIndex= */ 3,
+                                TriState.FALSE,
+                                RESTORE_TAB_STRING_3,
+                                /* fromMerge= */ false),
+                        new TabRestoreDetails(
+                                /* id= */ 10,
+                                /* originalIndex= */ 0,
+                                TriState.FALSE,
+                                REGULAR_TAB_STRING_1,
+                                /* fromMerge= */ false),
+                        new TabRestoreDetails(
+                                /* id= */ 20,
+                                /* originalIndex= */ 1,
+                                TriState.FALSE,
+                                RESTORE_TAB_STRING_1,
+                                /* fromMerge= */ false));
+
+        SparseIntArray normalTabsRestored = new SparseIntArray();
+        normalTabsRestored.put(2, 30);
+
+        TabModelSelectorMetadata metadata =
+                TabPersistentStoreImpl.extractTabMetadataFromSelector(
+                        mTabModelSelector,
+                        pendingTabs,
+                        normalTabsRestored,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
+
+        assertEquals(
+                "Pending tabs should preserve their original positions relative to active tab C"
+                        + " and before mid-restore tab N, with merged tab M appended at the end.",
+                List.of(10, 20, 30, 40, 50, 99, 60),
+                metadata.normalModelMetadata.ids);
+        assertEquals(
+                "Pending tabs should preserve their original URL order relative to active tab C"
+                        + " and before mid-restore tab N, with merged tab M appended at the end.",
+                List.of(
+                        REGULAR_TAB_STRING_1,
+                        RESTORE_TAB_STRING_1,
+                        RESTORE_TAB_STRING_2,
+                        RESTORE_TAB_STRING_3,
+                        INCOGNITO_TAB_STRING_2,
+                        INCOGNITO_TAB_STRING_1,
+                        mergedTabUrl),
+                metadata.normalModelMetadata.urls);
+        assertEquals(
+                "Active index should still point at tab C.", 2, metadata.normalModelMetadata.index);
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testSerializeTabModelSelector_tabsBeingRestoredBeforeAnyRestored() {
+        when(mTab.getId()).thenReturn(99);
+        when(mTab.getUrl()).thenReturn(new GURL(INCOGNITO_TAB_STRING_1));
+
+        when(mNormalTabModel.index()).thenReturn(0);
+        when(mNormalTabModel.iterator()).thenAnswer(inv -> List.of(mTab).iterator());
+        when(mIncognitoTabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
+
+        List<TabRestoreDetails> pendingTabs =
+                List.of(
+                        new TabRestoreDetails(
+                                /* id= */ 20,
+                                /* originalIndex= */ 1,
+                                TriState.FALSE,
+                                RESTORE_TAB_STRING_1,
+                                /* fromMerge= */ false),
+                        new TabRestoreDetails(
+                                /* id= */ 10,
+                                /* originalIndex= */ 0,
+                                TriState.FALSE,
+                                REGULAR_TAB_STRING_1,
+                                /* fromMerge= */ false));
+
+        TabModelSelectorMetadata metadata =
+                TabPersistentStoreImpl.extractTabMetadataFromSelector(
+                        mTabModelSelector,
+                        pendingTabs,
+                        /* normalTabsRestored= */ new SparseIntArray(),
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
+
+        assertEquals(List.of(10, 20, 99), metadata.normalModelMetadata.ids);
+        assertEquals(
+                List.of(REGULAR_TAB_STRING_1, RESTORE_TAB_STRING_1, INCOGNITO_TAB_STRING_1),
+                metadata.normalModelMetadata.urls);
+        assertEquals(2, metadata.normalModelMetadata.index);
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testRestoreTab_fromMergeNotRecordedInRestoredMap() {
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.TABBED,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mSessionStateCryptor,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mPersistentStore.loadState(
+                /* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
+
+        TabState state = new TabState();
+        state.contentsState =
+                new WebContentsState(
+                        ByteBuffer.allocateDirect(100),
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+        when(mNormalTabCreator.createFrozenTab(
+                        eq(state), anyInt(), anyInt(), eq(TabLaunchType.FROM_RESTORE)))
+                .thenReturn(mTab);
+
+        // Restore primary tab C (originalIndex=2), then merged tab M (originalIndex=0), then
+        // primary tab D (originalIndex=3). Because M is not recorded in mNormalTabsRestored, D
+        // should be placed at index 1 (after C, before M) rather than index 2.
+        when(mNormalTabModel.getCount()).thenReturn(0);
+        mPersistentStore.restoreTab(
+                new TabRestoreDetails(
+                        /* id= */ 30,
+                        /* originalIndex= */ 2,
+                        TriState.FALSE,
+                        REGULAR_TAB_STRING_1,
+                        /* fromMerge= */ false),
+                state,
+                /* setAsActive= */ false);
+        when(mNormalTabModel.getCount()).thenReturn(1);
+        mPersistentStore.restoreTab(
+                new TabRestoreDetails(
+                        /* id= */ 60,
+                        /* originalIndex= */ 0,
+                        TriState.FALSE,
+                        RESTORE_TAB_STRING_1,
+                        /* fromMerge= */ true),
+                state,
+                /* setAsActive= */ false);
+        when(mNormalTabModel.getCount()).thenReturn(2);
+        mPersistentStore.restoreTab(
+                new TabRestoreDetails(
+                        /* id= */ 40,
+                        /* originalIndex= */ 3,
+                        TriState.FALSE,
+                        RESTORE_TAB_STRING_2,
+                        /* fromMerge= */ false),
+                state,
+                /* setAsActive= */ false);
+
+        verify(mNormalTabCreator)
+                .createFrozenTab(eq(state), eq(40), eq(1), eq(TabLaunchType.FROM_RESTORE));
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testRestoreTabs_setActiveTabStopsAfterMergedTab() {
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.TABBED,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mSessionStateCryptor,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        mPersistentStore.loadState(
+                /* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
+
+        mPersistentStore.addTabToRestoreForTesting(
+                new TabRestoreDetails(
+                        /* id= */ 10,
+                        /* originalIndex= */ 0,
+                        TriState.FALSE,
+                        REGULAR_TAB_STRING_1,
+                        /* fromMerge= */ true));
+        mPersistentStore.addTabToRestoreForTesting(
+                new TabRestoreDetails(
+                        /* id= */ 20,
+                        /* originalIndex= */ 1,
+                        TriState.FALSE,
+                        RESTORE_TAB_STRING_1,
+                        /* fromMerge= */ true));
+
+        when(mTab.getId()).thenReturn(10);
+        when(mNormalTabCreator.createNewTab(
+                        any(), eq(TabLaunchType.FROM_RESTORE), isNull(), anyInt()))
+                .thenReturn(mTab);
+        when(mNormalTabModel.indexOf(mTab)).thenReturn(0);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mNormalTabModel);
+        when(mTabModelSelector.getTotalTabCount()).thenReturn(0, 1);
+
+        mPersistentStore.restoreTabs(/* setActiveTab= */ true);
+
+        verify(mNormalTabCreator, times(1))
+                .createNewTab(any(), eq(TabLaunchType.FROM_RESTORE), isNull(), anyInt());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
     public void testSerializeTabModelSelector_closingTabsSkipped() {
         when(mNormalTabModel.getCount()).thenReturn(2);
         when(mNormalTabModel.index()).thenReturn(1);
@@ -826,7 +1084,11 @@ public class TabPersistentStoreUnitTest {
 
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals(1, metadata.normalModelMetadata.ids.size());
         assertEquals(1, metadata.normalModelMetadata.urls.size());
@@ -953,7 +1215,11 @@ public class TabPersistentStoreUnitTest {
 
         TabModelSelectorMetadata metadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals(0, metadata.normalModelMetadata.index);
         assertEquals(List.of(20), metadata.normalModelMetadata.ids);
@@ -966,7 +1232,11 @@ public class TabPersistentStoreUnitTest {
 
         TabModelSelectorMetadata placeholderOnlyMetadata =
                 TabPersistentStoreImpl.extractTabMetadataFromSelector(
-                        mTabModelSelector, null, /* isRecreating= */ false);
+                        mTabModelSelector,
+                        /* tabsBeingRestored= */ null,
+                        /* normalTabsRestored= */ null,
+                        /* incognitoTabsRestored= */ null,
+                        /* isRecreating= */ false);
 
         assertEquals(0, placeholderOnlyMetadata.normalModelMetadata.index);
         assertTrue(placeholderOnlyMetadata.normalModelMetadata.ids.isEmpty());

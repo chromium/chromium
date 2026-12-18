@@ -714,7 +714,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                     && mIncognitoTabsRestored.size() == 0) {
                 try (TraceEvent e = TraceEvent.scoped("LoadFirstTabState")) {
                     TabRestoreDetails tabToRestore = mTabsToRestore.removeFirst();
+                    int tabCountBefore = mTabModelSelector.getTotalTabCount();
                     restoreTab(tabToRestore, true);
+                    // Merged tabs are not recorded in the restored maps, so stop once a merged tab
+                    // has been restored.
+                    if (tabToRestore.fromMerge
+                            && mTabModelSelector.getTotalTabCount() > tabCountBefore) {
+                        break;
+                    }
                 }
             }
         }
@@ -1040,7 +1047,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                 mTabModelSelector.selectModel(wasIncognitoTabModelSelected);
             }
         }
-        if (restoredTabs != null) {
+        if (restoredTabs != null && !tabToRestore.fromMerge) {
             restoredTabs.put(tabToRestore.originalIndex, tabId);
         }
     }
@@ -1261,7 +1268,11 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
         TabModelSelectorMetadata metadata =
                 extractTabMetadataFromSelector(
-                        mTabModelSelector, tabsToRestore, mPersistencePolicy.isRecreating());
+                        mTabModelSelector,
+                        tabsToRestore,
+                        mNormalTabsRestored,
+                        mIncognitoTabsRestored,
+                        mPersistencePolicy.isRecreating());
 
         if (shouldAccessActiveTabPrefs()) {
             saveActiveTabPrefs(metadata.normalModelMetadata);
@@ -2184,6 +2195,11 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
      *
      * @param selector The {@link TabModelSelector} to process.
      * @param tabsBeingRestored Tabs that are in the process of being restored.
+     * @param normalTabsRestored Map of original index to tab ID for already-restored normal tabs.
+     *     If null, pending tabs are appended in queue order; if empty, non-merge pending tabs are
+     *     placed before existing model tabs.
+     * @param incognitoTabsRestored Map of original index to tab ID for already-restored incognito
+     *     tabs. Same null/empty semantics as {@code normalTabsRestored}.
      * @param isRecreating Whether the current activity is recreating.
      * @return {@link TabModelSelectorMetadata} containing the meta data of {@code selector}.
      */
@@ -2191,6 +2207,8 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     public static TabModelSelectorMetadata extractTabMetadataFromSelector(
             TabModelSelector selector,
             @Nullable List<TabRestoreDetails> tabsBeingRestored,
+            @Nullable SparseIntArray normalTabsRestored,
+            @Nullable SparseIntArray incognitoTabsRestored,
             boolean isRecreating) {
         ThreadUtils.assertOnUiThread();
 
@@ -2201,7 +2219,9 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
         // Add information about the tabs that haven't finished being loaded. We shouldn't have to
         // worry about Tab duplication because the tab details are processed only on the UI Thread.
-        if (tabsBeingRestored != null) {
+        if (tabsBeingRestored != null && !tabsBeingRestored.isEmpty()) {
+            List<TabRestoreDetails> normalPending = new ArrayList<>();
+            List<TabRestoreDetails> incognitoPending = new ArrayList<>();
             for (TabRestoreDetails details : tabsBeingRestored) {
                 // isIncognito was added in M61 (see https://crbug.com/40417122), so it is
                 // extremely unlikely that isIncognito will be TriState.NOT_SET. But if it is,
@@ -2210,13 +2230,13 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                 // actually incognito, it will be restored in the normal tab model. If a tab state
                 // file does not exist, the tab will not be restored.
                 if (details.isIncognito != TriState.FALSE) {
-                    incognitoInfo.ids.add(details.id);
-                    incognitoInfo.urls.add(details.url);
+                    incognitoPending.add(details);
                 } else {
-                    normalInfo.ids.add(details.id);
-                    normalInfo.urls.add(details.url);
+                    normalPending.add(details);
                 }
             }
+            mergePendingTabsIntoMetadata(normalInfo, normalPending, normalTabsRestored);
+            mergePendingTabsIntoMetadata(incognitoInfo, incognitoPending, incognitoTabsRestored);
         }
 
         Log.d(
@@ -2226,6 +2246,93 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                 incognitoInfo.ids.size());
 
         return new TabModelSelectorMetadata(normalInfo, incognitoInfo);
+    }
+
+    private static void mergePendingTabsIntoMetadata(
+            TabModelMetadata modelInfo,
+            List<TabRestoreDetails> pendingTabs,
+            @Nullable SparseIntArray restoredTabs) {
+        if (pendingTabs.isEmpty()) return;
+
+        List<TabRestoreDetails> nonMergePending = new ArrayList<>();
+        List<TabRestoreDetails> mergePending = new ArrayList<>();
+        for (TabRestoreDetails details : pendingTabs) {
+            if (details.fromMerge) {
+                mergePending.add(details);
+            } else {
+                nonMergePending.add(details);
+            }
+        }
+        if (restoredTabs == null || nonMergePending.isEmpty()) {
+            for (TabRestoreDetails details : pendingTabs) {
+                appendPendingTab(modelInfo.ids, modelInfo.urls, details);
+            }
+            return;
+        }
+        nonMergePending.sort((a, b) -> Integer.compare(a.originalIndex, b.originalIndex));
+
+        Map<Integer, Integer> restoredIdToOriginalIndex = new HashMap<>(restoredTabs.size());
+        for (int i = 0; i < restoredTabs.size(); i++) {
+            restoredIdToOriginalIndex.put(restoredTabs.valueAt(i), restoredTabs.keyAt(i));
+        }
+
+        int lastRestoredPos = -1;
+        for (int p = 0; p < modelInfo.ids.size(); p++) {
+            if (restoredIdToOriginalIndex.containsKey(modelInfo.ids.get(p))) {
+                lastRestoredPos = p;
+            }
+        }
+
+        int totalSize = modelInfo.ids.size() + pendingTabs.size();
+        List<Integer> mergedIds = new ArrayList<>(totalSize);
+        List<String> mergedUrls = new ArrayList<>(totalSize);
+
+        int newActiveIndex = modelInfo.index;
+
+        int pendingCursor = 0;
+        if (lastRestoredPos == -1) {
+            while (pendingCursor < nonMergePending.size()) {
+                appendPendingTab(mergedIds, mergedUrls, nonMergePending.get(pendingCursor++));
+            }
+        }
+
+        for (int p = 0; p < modelInfo.ids.size(); p++) {
+            int id = modelInfo.ids.get(p);
+            Integer restoredOriginalIndex = restoredIdToOriginalIndex.get(id);
+            if (restoredOriginalIndex != null) {
+                while (pendingCursor < nonMergePending.size()
+                        && nonMergePending.get(pendingCursor).originalIndex
+                                < restoredOriginalIndex) {
+                    appendPendingTab(mergedIds, mergedUrls, nonMergePending.get(pendingCursor++));
+                }
+            }
+            if (p == modelInfo.index) {
+                newActiveIndex = mergedIds.size();
+            }
+            mergedIds.add(id);
+            mergedUrls.add(modelInfo.urls.get(p));
+            if (p == lastRestoredPos) {
+                while (pendingCursor < nonMergePending.size()) {
+                    appendPendingTab(mergedIds, mergedUrls, nonMergePending.get(pendingCursor++));
+                }
+            }
+        }
+
+        for (TabRestoreDetails details : mergePending) {
+            appendPendingTab(mergedIds, mergedUrls, details);
+        }
+
+        modelInfo.ids.clear();
+        modelInfo.ids.addAll(mergedIds);
+        modelInfo.urls.clear();
+        modelInfo.urls.addAll(mergedUrls);
+        modelInfo.index = newActiveIndex;
+    }
+
+    private static void appendPendingTab(
+            List<Integer> ids, List<String> urls, TabRestoreDetails details) {
+        ids.add(details.id);
+        urls.add(details.url);
     }
 
     @VisibleForTesting
