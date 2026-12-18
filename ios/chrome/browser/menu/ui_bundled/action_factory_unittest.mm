@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/menu/public/menu_action_type.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory+protected.h"
-#import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
@@ -26,7 +25,6 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "ui/base/test/ios/ui_image_test_utils.h"
-#import "url/gurl.h"
 
 using tab_groups::TabGroupId;
 
@@ -120,20 +118,30 @@ TEST_F(ActionFactoryTest, ClosePinnedTabAction) {
   EXPECT_EQ(expectedImage, action.image);
 }
 
-// Tests that the copy action has the right title and image.
+// Tests that the copy action has the right title, image, and invokes its block
+// while recording the action histogram.
 TEST_F(ActionFactoryTest, CopyAction) {
   ActionFactory* factory =
       [[ActionFactory alloc] initWithScenario:kTestMenuScenario];
+
   UIImage* expectedImage =
       SymbolWithPointSize(SymbolLinkAction, kSymbolActionPointSize);
   NSString* expectedTitle =
       l10n_util::GetNSString(IDS_IOS_COPY_LINK_ACTION_TITLE);
 
-  CrURL* testURL = [[CrURL alloc] initWithGURL:GURL("https://example.com")];
-  UIAction* action = [factory actionToCopyURL:testURL];
+  __block bool action_called = false;
+  UIAction* action = [factory actionToCopyURLWithBlock:^{
+    action_called = true;
+  }];
 
   EXPECT_NSEQ(expectedTitle, action.title);
   EXPECT_EQ(expectedImage, action.image);
+
+  [action performWithSender:nil target:nil];
+
+  EXPECT_TRUE(action_called);
+  histogram_tester_.ExpectUniqueSample(
+      GetActionsHistogramName(kTestMenuScenario), MenuActionType::CopyURL, 1);
 }
 
 // Tests that the share action has the right title and image.

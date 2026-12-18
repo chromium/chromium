@@ -9,19 +9,16 @@
 #import "base/strings/sys_string_conversions.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/menu/public/menu_action_type.h"
-#import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/tab_group_color_palette.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
-#import "url/gurl.h"
 
 namespace {
 
@@ -65,12 +62,6 @@ constexpr CGFloat kEmojiCanvasPaddingRatio = 1.3;
                                block();
                              }
                            }];
-}
-
-- (UIAction*)actionToCopyURL:(CrURL*)URL {
-  return [self actionToCopyURLWithBlock:^{
-    StoreURLInPasteboard(URL.gurl);
-  }];
 }
 
 - (UIAction*)actionToCopyURLWithBlock:(ProceduralBlock)block {

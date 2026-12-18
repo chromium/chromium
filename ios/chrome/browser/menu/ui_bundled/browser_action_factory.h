@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
 
 class Browser;
+@class CrURL;
 class GURL;
 
 namespace web {
@@ -27,13 +28,18 @@ struct ContextMenuParams;
 // Mobile.ContextMenu.<Scenario>.Action.
 @interface BrowserActionFactory : ActionFactory
 
-// Initializes a factory instance for the current `browser` to create action
-// instances for the given `scenario`. `browser` can be nil, and in that case
-// only actions that doesn't require browser will work, and other actions will
-// return nil; `scenario` is used to choose the histogram in which to record the
-// actions.
+// Initializes a factory instance for `browser` to create action instances for
+// `scenario`, which is used to choose the histogram in which to record the
+// actions. `browser` must be non-null and remain alive while action-creation
+// methods are invoked on this factory.
 - (instancetype)initWithBrowser:(Browser*)browser
                        scenario:(MenuScenarioHistogram)scenario;
+
+// Creates a UIAction instance configured to copy `URL` using `browser`'s
+// profile (applying off-the-record restrictions when applicable). Executing the
+// returned action does nothing when `URL` is `nil` or invalid, or after
+// `browser` has been destroyed.
+- (UIAction*)actionToCopyURL:(CrURL*)URL;
 
 // Creates a UIAction instance configured for opening the `URL` in a new tab and
 // which will invoke the given `completion` block after execution.

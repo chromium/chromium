@@ -14,7 +14,6 @@
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 
-@class CrURL;
 @protocol SystemIdentity;
 #ifdef __cplusplus
 class TabGroup;
@@ -29,10 +28,6 @@ class TabGroup;
 // `scenario`. `scenario` is used to choose the histogram in which to record the
 // actions.
 - (instancetype)initWithScenario:(enum MenuScenarioHistogram)scenario;
-
-// Creates a UIAction instance configured to copy the given `URL` to the
-// pasteboard.
-- (UIAction*)actionToCopyURL:(CrURL*)URL;
 
 // Creates a UIAction instance configured to copy a URL which will invoke the
 // given copy `block` upon execution.

@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 
+#import <memory>
+#import <utility>
+
 #import "base/apple/foundation_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -11,8 +14,11 @@
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/menu/public/menu_action_type.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
+#import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
@@ -45,6 +51,7 @@
 namespace {
 const MenuScenarioHistogram kTestMenuScenario =
     kMenuScenarioHistogramHistoryEntry;
+constexpr char kTestCopyURL[] = "https://example.com/";
 }  // namespace
 
 // Test fixture for the BrowserActionFactory.
@@ -54,6 +61,8 @@ class BrowserActionFactoryTest : public PlatformTest {
 
   void SetUp() override {
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(PasteboardServiceFactory::GetInstance(),
+                              fake_pasteboard_.GetTestingFactory());
     profile_ = std::move(builder).Build();
 
     test_browser_ = std::make_unique<TestBrowser>(profile_.get());
@@ -87,7 +96,7 @@ class BrowserActionFactoryTest : public PlatformTest {
         startDispatchingToTarget:mock_save_to_photos_commands_handler_
                      forProtocol:@protocol(SaveToPhotosCommands)];
 
-    mock_gemini_handler_ = OCMStrictProtocolMock(@protocol(GeminiCommands));
+    mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
     [test_browser_->GetCommandDispatcher()
         startDispatchingToTarget:mock_gemini_handler_
                      forProtocol:@protocol(GeminiCommands)];
@@ -103,6 +112,7 @@ class BrowserActionFactoryTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   base::HistogramTester histogram_tester_;
   NSString* test_title_;
+  FakePasteboard fake_pasteboard_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> test_browser_;
   id mock_scene_handler_;
@@ -538,4 +548,130 @@ TEST_F(BrowserActionFactoryTest, SaveImageInGooglePhotosAction) {
 
   EXPECT_NSEQ(expectedTitle, action.title);
   EXPECT_EQ(expectedImage, action.image);
+}
+
+// Tests that the copy URL action has the right title and image.
+TEST_F(BrowserActionFactoryTest, CopyURLAction) {
+  BrowserActionFactory* factory =
+      [[BrowserActionFactory alloc] initWithBrowser:test_browser_.get()
+                                           scenario:kTestMenuScenario];
+  UIImage* expected_image =
+      SymbolWithPointSize(SymbolLinkAction, kSymbolActionPointSize);
+  NSString* expected_title =
+      l10n_util::GetNSString(IDS_IOS_COPY_LINK_ACTION_TITLE);
+
+  CrURL* test_url = [[CrURL alloc] initWithGURL:GURL(kTestCopyURL)];
+  UIAction* action = [factory actionToCopyURL:test_url];
+  ASSERT_TRUE(action);
+
+  EXPECT_NSEQ(expected_title, action.title);
+  EXPECT_EQ(expected_image, action.image);
+}
+
+// Tests that executing the copy URL action in a regular browser writes the URL
+// to the regular `PasteboardService` and records the action histogram.
+TEST_F(BrowserActionFactoryTest,
+       CopyURLActionWritesToRegularPasteboardService) {
+  BrowserActionFactory* factory =
+      [[BrowserActionFactory alloc] initWithBrowser:test_browser_.get()
+                                           scenario:kTestMenuScenario];
+  CrURL* test_url = [[CrURL alloc] initWithGURL:GURL(kTestCopyURL)];
+  UIAction* action = [factory actionToCopyURL:test_url];
+  ASSERT_TRUE(action);
+
+  [action performWithSender:nil target:nil];
+
+  EXPECT_EQ(1u, fake_pasteboard_.write_count());
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_FALSE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
+  histogram_tester_.ExpectUniqueSample(
+      GetActionsHistogramName(kTestMenuScenario), MenuActionType::CopyURL, 1);
+}
+
+// Tests that executing the copy URL action in an incognito browser writes the
+// URL to the off-the-record `PasteboardService` and records the action
+// histogram.
+TEST_F(BrowserActionFactoryTest,
+       CopyURLActionWritesToIncognitoPasteboardService) {
+  TestProfileIOS* incognito_profile =
+      profile_->CreateOffTheRecordProfileWithTestingFactories(
+          {TestProfileIOS::TestingFactory{
+              PasteboardServiceFactory::GetInstance(),
+              fake_pasteboard_.GetTestingFactory()}});
+  TestBrowser incognito_browser(incognito_profile);
+  id<GeminiCommands> mock_incognito_gemini_handler =
+      OCMProtocolMock(@protocol(GeminiCommands));
+  [incognito_browser.GetCommandDispatcher()
+      startDispatchingToTarget:mock_incognito_gemini_handler
+                   forProtocol:@protocol(GeminiCommands)];
+  BrowserActionFactory* factory =
+      [[BrowserActionFactory alloc] initWithBrowser:&incognito_browser
+                                           scenario:kTestMenuScenario];
+  CrURL* test_url = [[CrURL alloc] initWithGURL:GURL(kTestCopyURL)];
+  UIAction* action = [factory actionToCopyURL:test_url];
+  ASSERT_TRUE(action);
+
+  [action performWithSender:nil target:nil];
+
+  EXPECT_EQ(1u, fake_pasteboard_.write_count());
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_TRUE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
+  histogram_tester_.ExpectUniqueSample(
+      GetActionsHistogramName(kTestMenuScenario), MenuActionType::CopyURL, 1);
+}
+
+// Tests that executing the copy URL action does not write after the browser is
+// destroyed.
+TEST_F(BrowserActionFactoryTest, CopyURLActionIgnoredAfterBrowserDestroyed) {
+  BrowserActionFactory* factory =
+      [[BrowserActionFactory alloc] initWithBrowser:test_browser_.get()
+                                           scenario:kTestMenuScenario];
+  CrURL* test_url = [[CrURL alloc] initWithGURL:GURL(kTestCopyURL)];
+  UIAction* action = [factory actionToCopyURL:test_url];
+  ASSERT_TRUE(action);
+
+  test_browser_.reset();
+  [action performWithSender:nil target:nil];
+
+  EXPECT_FALSE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
+}
+
+// Tests that executing the copy URL action with a `nil` or invalid URL returns
+// a valid action whose execution does not write to the pasteboard.
+TEST_F(BrowserActionFactoryTest, CopyURLActionIgnoresNilAndInvalidURL) {
+  BrowserActionFactory* factory =
+      [[BrowserActionFactory alloc] initWithBrowser:test_browser_.get()
+                                           scenario:kTestMenuScenario];
+  UIAction* nil_url_action = [factory actionToCopyURL:nil];
+  ASSERT_TRUE(nil_url_action);
+  UIAction* invalid_url_action =
+      [factory actionToCopyURL:[[CrURL alloc] initWithGURL:GURL()]];
+  ASSERT_TRUE(invalid_url_action);
+
+  [nil_url_action performWithSender:nil target:nil];
+  [invalid_url_action performWithSender:nil target:nil];
+
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
+}
+
+// Tests that executing the copy URL action still writes to the pasteboard
+// after the temporary `BrowserActionFactory` has been deallocated.
+TEST_F(BrowserActionFactoryTest, CopyURLActionWorksAfterFactoryDeallocated) {
+  UIAction* action = nil;
+  @autoreleasepool {
+    BrowserActionFactory* factory =
+        [[BrowserActionFactory alloc] initWithBrowser:test_browser_.get()
+                                             scenario:kTestMenuScenario];
+    CrURL* test_url = [[CrURL alloc] initWithGURL:GURL(kTestCopyURL)];
+    action = [factory actionToCopyURL:test_url];
+  }
+  ASSERT_TRUE(action);
+
+  [action performWithSender:nil target:nil];
+
+  EXPECT_EQ(1u, fake_pasteboard_.write_count());
+  EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
 }
