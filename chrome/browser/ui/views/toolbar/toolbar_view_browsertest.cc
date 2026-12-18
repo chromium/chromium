@@ -956,7 +956,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
-                       ShowFlyoutClearsUnseenCompletedConversations) {
+                       ShowFlyoutKeepsCompletedConversationsUnseen) {
   SetTwoAgents();
   agents::AgentService* service = agent_service();
   ASSERT_TRUE(service);
@@ -975,7 +975,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 
   container->ShowFlyout(GetAgentToolbarButtons(container)[0]);
   EXPECT_TRUE(container->flyout_for_testing().IsShowing());
-  EXPECT_EQ(agents::Agent::Status::kIdle,
+  EXPECT_EQ(agents::Agent::Status::kUnseenCompleted,
             service->GetAgent(kAgentIdA)->GetStatus());
 }
 
@@ -1014,7 +1014,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A - Completed", button->GetTooltipText());
 
-  container->ShowFlyout(button);
+  container->MarkConversationsSeen(kAgentIdA);
   EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
   EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
   EXPECT_EQ(u"Agent A", button->GetTooltipText());

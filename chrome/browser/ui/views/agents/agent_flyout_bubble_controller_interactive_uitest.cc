@@ -18,6 +18,7 @@
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/view_ids.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
@@ -60,16 +61,58 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
 
   views::View* anchor() { return browser_view()->GetViewByID(VIEW_ID_TOOLBAR); }
 
-  // Returns the agent buttons in `container`.
-  std::vector<AgentToolbarButton*> GetAgentButtons(
-      AgentToolbarButtonsContainer* container) {
-    std::vector<AgentToolbarButton*> buttons;
+  // Returns the buttons of type `T` in `container`.
+  template <typename T = AgentToolbarButton>
+  std::vector<T*> GetAgentButtons(AgentToolbarButtonsContainer* container) {
+    std::vector<T*> buttons;
     for (views::View* child : container->children()) {
-      if (auto* button = views::AsViewClass<AgentToolbarButton>(child)) {
+      if (auto* button = views::AsViewClass<T>(child)) {
         buttons.push_back(button);
       }
     }
     return buttons;
+  }
+
+  // Adds an agent with a conversation that has `status`, and returns the
+  // toolbar notification center button.
+  AgentNotificationCenterToolbarButton* SetUpAgentWithConversation(
+      Agent::Conversation::Status status) {
+    AgentService* service =
+        AgentServiceFactory::GetForProfile(browser()->GetProfile());
+    Agent agent(kExtensionId);
+    agent.title = u"Test Agent";
+    agent.icon = Agent::GetPlaceholderIcon();
+    service->SetAgentsForTesting({std::move(agent)});
+    SetConversationStatus(status);
+    views::test::RunScheduledLayout(browser_view());
+    std::vector<AgentNotificationCenterToolbarButton*> buttons =
+        GetAgentButtons<AgentNotificationCenterToolbarButton>(container());
+    CHECK_EQ(1u, buttons.size());
+    return buttons[0];
+  }
+
+  // Replaces the agent's conversations with one that has `status`.
+  void SetConversationStatus(Agent::Conversation::Status status) {
+    Agent::Conversation conversation;
+    conversation.id = "c1";
+    conversation.title = u"Research";
+    conversation.status = status;
+    AgentServiceFactory::GetForProfile(browser()->GetProfile())
+        ->SetConversations(kExtensionId, {conversation});
+  }
+
+  AgentToolbarButtonsContainer* container() {
+    return browser_view()->toolbar()->agent_buttons_container_for_testing();
+  }
+
+  // Shows the all-agents flyout anchored to `button` and waits for it.
+  [[nodiscard]] bool ShowAllAndWait(views::View* button) {
+    AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+    flyout.ShowAll(button);
+    return base::test::RunUntil([&] {
+      views::Widget* widget = GetBubbleWidget(flyout);
+      return widget && widget->IsVisible();
+    });
   }
 
   views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
@@ -432,6 +475,85 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   EXPECT_TRUE(flyout.IsShowing());
 }
 #endif  // !BUILDFLAG(IS_MAC)
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickNotificationCenterButtonOpensAllAgentsFlyout) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      button->GetBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return widget && widget->IsVisible();
+  }));
+  EXPECT_TRUE(
+      flyout.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents()));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickNotificationCenterButtonClosesAllAgentsFlyout) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      button->GetBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return widget && widget->IsVisible() && widget->IsActive();
+  }));
+
+  Wait(base::Milliseconds(150));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] { return !GetBubbleWidget(flyout); }));
+  Wait(base::Milliseconds(150));
+  EXPECT_FALSE(flyout.IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       AllAgentsFlyoutStaysOpenWhenConversationsChange) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(ShowAllAndWait(button));
+
+  SetConversationStatus(Agent::Conversation::Status::kNeedsHumanInput);
+  EXPECT_TRUE(container()->flyout_for_testing().IsShowingFor(
+      AgentFlyoutBubbleController::Target::AllAgents()));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       AllAgentsFlyoutStaysOpenWhenAgentsChange) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(ShowAllAndWait(button));
+
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  std::vector<Agent> agents = service->agents();
+  agents.emplace_back(kSecondExtensionId);
+  agents.back().title = u"Agent B";
+  agents.back().icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting(std::move(agents));
+  EXPECT_TRUE(container()->flyout_for_testing().IsShowingFor(
+      AgentFlyoutBubbleController::Target::AllAgents()));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       AllAgentsFlyoutClosesWhenNothingToReport) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(ShowAllAndWait(button));
+
+  AgentServiceFactory::GetForProfile(browser()->GetProfile())
+      ->SetConversations(kExtensionId, {});
+  EXPECT_FALSE(container()->flyout_for_testing().IsShowing());
+}
 
 }  // namespace
 }  // namespace agents

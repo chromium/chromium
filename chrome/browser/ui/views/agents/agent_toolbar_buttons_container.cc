@@ -10,11 +10,12 @@
 #include <utility>
 #include <vector>
 
-#include "base/functional/callback_helpers.h"
+#include "base/functional/bind.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_button_base.h"
+#include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/events/event.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/button/label_button.h"
@@ -55,14 +57,23 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
       between_child_spacing));
   layout_manager_->set_cross_axis_alignment(
       views::BoxLayout::CrossAxisAlignment::kCenter);
+  // Unretained is safe because this container owns the notification center
+  // button.
+  auto pressed_callback = base::BindRepeating(
+      &AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressed,
+      base::Unretained(this));
+  auto press_started_callback = base::BindRepeating(
+      &AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressStarted,
+      base::Unretained(this));
   if (style_ == Style::kTabStrip) {
     notification_center_button_ =
         AddChildView(std::make_unique<AgentNotificationCenterTabStripButton>(
-            browser_, views::Button::PressedCallback(), base::DoNothing()));
+            browser_, std::move(pressed_callback),
+            std::move(press_started_callback)));
   } else {
     notification_center_button_ =
         AddChildView(std::make_unique<AgentNotificationCenterToolbarButton>(
-            views::Button::PressedCallback(), base::DoNothing()));
+            std::move(pressed_callback), std::move(press_started_callback)));
   }
   notification_center_button_->GetLabelButton()->SetVisible(false);
   UpdateButtons();
@@ -119,7 +130,6 @@ void AgentToolbarButtonsContainer::SetNotificationCenterButtonEdge(
 
 void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button,
                                               bool persistent) {
-  agent_service_->MarkConversationsSeen(button->extension_id());
   if (persistent) {
     flyout_.Show(button->GetLabelButton(), button->extension_id());
   } else {
@@ -139,8 +149,12 @@ void AgentToolbarButtonsContainer::ToggleFlyout(AgentButtonBase* button) {
 
 bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
     const extensions::ExtensionId& extension_id) const {
-  const AgentFlyoutBubbleController::Target target =
-      AgentFlyoutBubbleController::Target::ForAgent(extension_id);
+  return IsPersistentFlyoutShowingOrRecentlyDismissed(
+      AgentFlyoutBubbleController::Target::ForAgent(extension_id));
+}
+
+bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
+    const AgentFlyoutBubbleController::Target& target) const {
   return (flyout_.IsShowingFor(target) && !flyout_.is_showing_for_hover()) ||
          flyout_.WasRecentlyClosedByDeactivation(target);
 }
@@ -225,10 +239,15 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
     for (size_t i = 0; i < agents.size(); ++i) {
       buttons_[i]->UpdateFromAgent(agents[i]);
     }
+    UpdateNotificationCenterButton();
     return;
   }
-  // The flyout may be anchored to a button that is about to be removed.
-  CloseFlyout();
+  // The flyout may be anchored to a button that is about to be removed. The
+  // all-agents flyout is anchored to the notification center button, which
+  // stays.
+  if (!flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents())) {
+    CloseFlyout();
+  }
   // Remove only the agent buttons, so that the notification center button
   // stays.
   for (raw_ptr<AgentButtonBase>& button : std::exchange(buttons_, {})) {
@@ -249,6 +268,7 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
     }
   }
   UpdateNotificationCenterButtonPosition();
+  UpdateNotificationCenterButton();
   UpdateVisibility();
   UpdateActiveSidePanelButton();
   PreferredSizeChanged();
@@ -272,6 +292,53 @@ void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPosition() {
                        children().size());
       return;
   }
+}
+
+void AgentToolbarButtonsContainer::UpdateNotificationCenterButton() {
+  const AgentConversationSummary summary =
+      SummarizeConversations(agent_service_->agents());
+  const bool visible = !summary.IsEmpty();
+  if (visible) {
+    notification_center_button_->UpdateFromSummary(summary);
+  } else if (flyout_.IsShowingFor(
+                 AgentFlyoutBubbleController::Target::AllAgents())) {
+    flyout_.Close();
+  }
+  views::View* notification_view =
+      notification_center_button_->GetLabelButton();
+  if (notification_view->GetVisible() == visible) {
+    return;
+  }
+  notification_view->SetVisible(visible);
+  if (!visible) {
+    notification_center_button_->UpdateFromSummary(summary);
+  }
+  UpdateVisibility();
+  PreferredSizeChanged();
+}
+
+void AgentToolbarButtonsContainer::
+    HandleNotificationCenterButtonPressStarted() {
+  suppress_next_notification_center_toggle_ =
+      IsPersistentFlyoutShowingOrRecentlyDismissed(
+          AgentFlyoutBubbleController::Target::AllAgents());
+}
+
+void AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressed(
+    const ui::Event& event) {
+  const bool suppress_toggle =
+      std::exchange(suppress_next_notification_center_toggle_, false);
+  // A press that dismissed the flyout by deactivating it shouldn't reopen it.
+  if (suppress_toggle && (event.IsMouseEvent() || event.IsGestureEvent())) {
+    CloseFlyout();
+    return;
+  }
+  // The all-agents flyout is never shown for hover.
+  if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents())) {
+    CloseFlyout();
+    return;
+  }
+  flyout_.ShowAll(notification_center_button_->GetLabelButton());
 }
 
 BEGIN_METADATA(AgentToolbarButtonsContainer)

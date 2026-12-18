@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
@@ -130,6 +131,24 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
   AgentToolbarButton* GetButton(AgentToolbarButtonsContainer* container,
                                 size_t index) {
     return GetButtons(container)[index];
+  }
+
+  AgentNotificationCenterToolbarButton* GetNotificationCenterButton(
+      AgentToolbarButtonsContainer* container) {
+    std::vector<AgentNotificationCenterToolbarButton*> buttons =
+        GetButtons<AgentNotificationCenterToolbarButton>(container);
+    CHECK_EQ(1u, buttons.size());
+    return buttons[0];
+  }
+
+  // Replaces `extension_id`'s conversations with one that has `status`.
+  void SetConversationStatus(const char* extension_id,
+                             Agent::Conversation::Status status) {
+    Agent::Conversation conversation;
+    conversation.id = "c1";
+    conversation.title = u"Research";
+    conversation.status = status;
+    ASSERT_TRUE(service_->SetConversations(extension_id, {conversation}));
   }
 
   std::unique_ptr<TestingProfile> profile_;
@@ -266,6 +285,87 @@ TEST_F(AgentToolbarButtonsContainerTest,
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
   EXPECT_EQ(
       1u, GetButtons<AgentNotificationCenterTabStripButton>(container).size());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonHiddenForSeenFinishedConversation) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
+  service_->MarkConversationsSeen(kExtensionIdA);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonHiddenForSeenFailedConversation) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFailed);
+  service_->MarkConversationsSeen(kExtensionIdA);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonShowsForOngoingConversation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  EXPECT_TRUE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonShowsWorkingForOngoingConversation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  EXPECT_EQ(Agent::Status::kOngoing,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonShowsNeedsInputConversation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA,
+                        Agent::Conversation::Status::kNeedsHumanInput);
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonShowsUnseenFinishedConversation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonShowsUnseenFailedConversation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFailed);
+  EXPECT_EQ(Agent::Status::kFailed,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonHidesWhenConversationsSeen) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFinished);
+  service_->MarkConversationsSeen(kExtensionIdA);
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonHidesWhenConversationsRemoved) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonResetsToIdleWhenConversationsRemoved) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
+  EXPECT_EQ(Agent::Status::kIdle,
+            GetNotificationCenterButton(container)->GetDisplayState());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {

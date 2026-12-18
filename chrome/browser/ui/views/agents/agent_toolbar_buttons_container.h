@@ -21,6 +21,10 @@
 
 class BrowserWindowInterface;
 
+namespace ui {
+class Event;
+}  // namespace ui
+
 namespace views {
 class BoxLayout;
 }  // namespace views
@@ -73,7 +77,7 @@ class AgentToolbarButtonsContainer : public views::View,
   void SetNotificationCenterButtonEdge(NotificationCenterButtonEdge edge);
 
   // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
-  // other agent's flyout, and marks that agent's completed conversations seen.
+  // other agent's flyout.
   // When `persistent` is false, the flyout doesn't take focus and closes when
   // the pointer leaves both `button` and the flyout. When `persistent` is true,
   // it stays open until explicitly dismissed.
@@ -144,8 +148,24 @@ class AgentToolbarButtonsContainer : public views::View,
   // Applies `active_side_panel_extension_id_` to all current buttons.
   void UpdateActiveSidePanelButton();
 
+  // Returns whether a persistent flyout is currently showing for `target`, or
+  // was just dismissed by losing focus.
+  bool IsPersistentFlyoutShowingOrRecentlyDismissed(
+      const AgentFlyoutBubbleController::Target& target) const;
+
   // Moves the notification center button to `notification_center_button_edge_`.
   void UpdateNotificationCenterButtonPosition();
+
+  // Shows the notification center button with the summary of all agents'
+  // conversations, or hides it when there is nothing to report.
+  void UpdateNotificationCenterButton();
+
+  // Records whether the next click on the notification center button should
+  // close the all-agents flyout instead of toggling it.
+  void HandleNotificationCenterButtonPressStarted();
+
+  // Toggles the all-agents flyout anchored to the notification center button.
+  void HandleNotificationCenterButtonPressed(const ui::Event& event);
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ref<AgentService> agent_service_;
@@ -162,6 +182,7 @@ class AgentToolbarButtonsContainer : public views::View,
       nullptr;
   NotificationCenterButtonEdge notification_center_button_edge_ =
       NotificationCenterButtonEdge::kLeading;
+  bool suppress_next_notification_center_toggle_ = false;
   AgentFlyoutBubbleController flyout_;
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
   base::ScopedObservation<AgentService, AgentService::Observer>
