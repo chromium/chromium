@@ -40,11 +40,13 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_extension_handler.h"
 #endif
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_thread_observer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_window_tracker.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_window_tracker_manager.h"
 #include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
@@ -4125,6 +4127,36 @@ void ContextualTasksUiService::StartTaskUiInSidePanelImpl(
   // load the URL into the already loaded contextual tasks UI.
   auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
       panel_contents);
+  const bool is_waiting_for_url =
+      helper->task_id().has_value() &&
+      IsTaskWaitingForUrl(helper->task_id().value());
+  if (IsContextualTasksSidePanelRearchitectureEnabled() &&
+      !is_waiting_for_url &&
+      ShouldResetZeroStateForAskGoogleEntryPoint(url, this,
+                                                 options.entry_point)) {
+    auto* thread_observer =
+        ContextualTasksPanelThreadObserver::FromWebContents(panel_contents);
+    if (!thread_observer || !thread_observer->MoveToNewTask().has_value()) {
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_contents)
+          ->ClearInputPlateState();
+    }
+    if (session_handle && helper->task_id().has_value()) {
+      AssociateSessionTabsToTask(session_handle.get(),
+                                 helper->task_id().value());
+      helper->SetTaskSession(helper->task_id().value(),
+                             std::move(session_handle),
+                             /*input_state_model=*/nullptr);
+    }
+    if (helper->task_id().has_value()) {
+      SetInitialEntryPointForTask(helper->task_id().value(),
+                                  options.entry_point);
+    }
+    LoadUrlInSidePanel(panel_contents,
+                       AppendAimEntryPointParams(url, options.entry_point));
+    return;
+  }
+
   if (session_handle && helper->task_id().has_value()) {
     AssociateSessionTabsToTask(session_handle.get(), helper->task_id().value());
     helper->SetTaskSession(helper->task_id().value(), std::move(session_handle),
@@ -4133,8 +4165,7 @@ void ContextualTasksUiService::StartTaskUiInSidePanelImpl(
   // If the task was waiting for a URL to be generated (e.g. opened early
   // with ghost loader but no URL), provide the URL now to unblock the WebUI's
   // initial pull request via GetUrlForTask.
-  if (helper->task_id().has_value() &&
-      IsTaskWaitingForUrl(helper->task_id().value())) {
+  if (is_waiting_for_url) {
     OnInitialThreadUrlAvailable(helper->task_id().value(), url);
     if (IsContextualTasksSidePanelRearchitectureEnabled()) {
       LoadUrlInSidePanel(
@@ -4145,11 +4176,6 @@ void ContextualTasksUiService::StartTaskUiInSidePanelImpl(
   }
 
   if (IsContextualTasksSidePanelRearchitectureEnabled()) {
-    if (ShouldResetZeroStateForAskGoogleEntryPoint(url, this,
-                                                   options.entry_point)) {
-      // TODO(crbug.com/537842795): Understand if this flow is possible in the
-      // rearchitecture and handle accordingly. For now, just load the URL.
-    }
     LoadUrlInSidePanel(panel_contents, url);
     return;
   }

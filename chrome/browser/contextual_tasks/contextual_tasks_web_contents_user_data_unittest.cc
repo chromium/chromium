@@ -6045,6 +6045,143 @@ TEST_F(
 }
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
+       OnPageChanged_PreservePreStagedContextReEmitsContextState) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kContextualTasksForceEntryPointEligibility,
+       kContextualTasksRearchitecture, kContextualTasksContextLibrary,
+       kContextualTasksTabBasedSuggestions},
+      {});
+
+  auto mock_handle = std::make_unique<testing::NiceMock<
+      contextual_search::MockContextualSearchSessionHandle>>();
+  auto* session_handle = mock_handle.get();
+  ON_CALL(*session_handle, search_session_id())
+      .WillByDefault(testing::Return("prestaged_suggest_session"));
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, std::move(mock_handle), nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  user_data->OnHandshakeComplete();
+
+  std::vector<int32_t> reported_tab_counts;
+  std::vector<lens::ClientToSearchMessage::OnContextStateChanged>
+      reported_context_states;
+  std::vector<lens::ClientToSearchMessage::OnSuggestInputsChanged>
+      reported_suggest_inputs;
+  user_data->SetSearchMessageDispatcherForTesting(base::BindLambdaForTesting(
+      [&](const lens::ClientToSearchMessage& message) {
+        if (message.has_on_context_library_state_changed()) {
+          reported_tab_counts.push_back(
+              message.on_context_library_state_changed().tab_count());
+        }
+        if (message.has_on_context_state_changed()) {
+          reported_context_states.push_back(message.on_context_state_changed());
+        }
+        if (message.has_on_suggest_inputs_changed()) {
+          reported_suggest_inputs.push_back(
+              message.on_suggest_inputs_changed());
+        }
+      }));
+
+  // Stage an explicit uploading tab so `OnContextStateChanged` reports
+  // `CONTEXT_STATE_UPLOADING` with `has_explicit_context = true`.
+  const base::UnguessableToken token = base::UnguessableToken::Create();
+  user_data->OnTabContextUploadStarted(token);
+  session_handle->GetUploadedContextTokensForTesting().push_back(token);
+  session_handle->AttachTabPendingUpload(
+      token, 42, GURL("https://example.com/page"), "Example Page");
+  ASSERT_THAT(reported_tab_counts, testing::ElementsAre(1));
+  ASSERT_FALSE(reported_context_states.empty());
+  EXPECT_EQ(reported_context_states.back().context_state(),
+            lens::ClientToSearchMessage::OnContextStateChanged::
+                CONTEXT_STATE_UPLOADING);
+  EXPECT_TRUE(reported_context_states.back().has_explicit_context());
+
+  // `OnPageChanged(true)` with `PreservePreStagedContext()` preserves the
+  // explicit upload and re-emits both tab count and context state.
+  reported_tab_counts.clear();
+  reported_context_states.clear();
+  reported_suggest_inputs.clear();
+  user_data->PreservePreStagedContext();
+  lens::SearchToClientMessage page_changed_msg;
+  page_changed_msg.mutable_on_page_changed()->set_is_zero_state(true);
+  std::vector<uint8_t> serialized_page_changed(page_changed_msg.ByteSizeLong());
+  page_changed_msg.SerializeToArray(serialized_page_changed.data(),
+                                    serialized_page_changed.size());
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(serialized_page_changed));
+  EXPECT_THAT(reported_tab_counts, testing::ElementsAre(1));
+  ASSERT_EQ(reported_context_states.size(), 1u);
+  EXPECT_EQ(reported_context_states[0].context_state(),
+            lens::ClientToSearchMessage::OnContextStateChanged::
+                CONTEXT_STATE_UPLOADING);
+  EXPECT_TRUE(reported_context_states[0].has_explicit_context());
+  EXPECT_THAT(reported_context_states[0].input_types(),
+              testing::ElementsAre(omnibox::INPUT_TYPE_BROWSER_TAB));
+
+  // Complete the upload, preserve again, and verify both `CONTEXT_STATE_READY`
+  // and `OnSuggestInputsChanged` are re-emitted on `OnPageChanged(true)`.
+  contextual_search::FileInfo uploaded_file;
+  uploaded_file.file_token = token;
+  lens::LensOverlayRequestId request_id;
+  request_id.set_context_id(4242);
+  uploaded_file.request_id = request_id;
+  uploaded_file.upload_status =
+      contextual_search::ContextUploadStatus::kUploadSuccessful;
+  std::vector<contextual_search::FileInfo> uploaded_files = {uploaded_file};
+  ON_CALL(*session_handle, GetUploadedContextFileInfos())
+      .WillByDefault(testing::Return(uploaded_files));
+  user_data->OnContextUploadStatusChanged(
+      token, lens::MimeType::kHtml,
+      contextual_search::ContextUploadStatus::kUploadSuccessful, std::nullopt);
+  ASSERT_EQ(
+      reported_context_states.back().context_state(),
+      lens::ClientToSearchMessage::OnContextStateChanged::CONTEXT_STATE_READY);
+  ASSERT_FALSE(reported_suggest_inputs.empty());
+  ASSERT_EQ(reported_suggest_inputs.back().added_contexts_size(), 1);
+  EXPECT_EQ(reported_suggest_inputs.back()
+                .added_contexts(0)
+                .request_id()
+                .context_id(),
+            4242);
+
+  reported_tab_counts.clear();
+  reported_context_states.clear();
+  reported_suggest_inputs.clear();
+  user_data->PreservePreStagedContext();
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(serialized_page_changed));
+  EXPECT_THAT(reported_tab_counts, testing::ElementsAre(1));
+  ASSERT_EQ(reported_context_states.size(), 1u);
+  EXPECT_EQ(
+      reported_context_states[0].context_state(),
+      lens::ClientToSearchMessage::OnContextStateChanged::CONTEXT_STATE_READY);
+  EXPECT_TRUE(reported_context_states[0].has_explicit_context());
+  ASSERT_EQ(reported_suggest_inputs.size(), 1u);
+  ASSERT_EQ(reported_suggest_inputs[0].added_contexts_size(), 1);
+  EXPECT_EQ(
+      reported_suggest_inputs[0].added_contexts(0).request_id().context_id(),
+      4242);
+
+  // A subsequent `OnPageChanged(true)` without `PreservePreStagedContext()`
+  // clears input plate state normally.
+  reported_tab_counts.clear();
+  reported_context_states.clear();
+  reported_suggest_inputs.clear();
+  EXPECT_TRUE(user_data->OnSearchMessageReceived(serialized_page_changed));
+  EXPECT_THAT(reported_tab_counts, testing::ElementsAre(0));
+  ASSERT_FALSE(reported_context_states.empty());
+  EXPECT_EQ(
+      reported_context_states.back().context_state(),
+      lens::ClientToSearchMessage::OnContextStateChanged::CONTEXT_STATE_NONE);
+  EXPECT_FALSE(reported_context_states.back().has_explicit_context());
+  ASSERT_FALSE(reported_suggest_inputs.empty());
+  EXPECT_EQ(reported_suggest_inputs.back().added_contexts_size(), 0);
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
        OnContextLibraryStateChanged_ReplaysOnHandshakeCompleteWhenTabsPresent) {
   auto mock_handle = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();

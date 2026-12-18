@@ -1603,10 +1603,16 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
   page_state.synced_thread_id.reset();
   thread_title_callbacks_.Notify();
   if (preserved_prestaged_context) {
-    // AIM resets its local tab count on page change, so clear the cached count
-    // to force `UpdateContextLibraryState()` below to re-send the preserved
-    // tab count even though the attached tabs did not change.
+    // AIM resets its local tab count, context state, and suggest inputs on page
+    // change, so clear the cached values to force
+    // `UpdateContextLibraryState()`, `UpdateContextState()`, and
+    // `UpdateSuggestInputs()` below to re-send them even though the attached
+    // tabs did not change.
     page_state.last_sent_context_library_tab_count = 0;
+    page_state.last_sent_context_state = ContextState::kNone;
+    page_state.last_sent_context_state_serialized =
+        SerializeDefaultContextState();
+    page_state.last_sent_suggest_inputs_serialized.clear();
   }
   if (page_state.is_handshake_complete) {
     page_state.handshake_complete_time = base::TimeTicks::Now();
@@ -1615,6 +1621,8 @@ void ContextualTasksWebContentsUserData::OnPageChanged(bool is_zero_state) {
   UpdateImplicitTabContext();
   if (preserved_prestaged_context) {
     UpdateContextLibraryState(GetContextLibraryTabCount());
+    UpdateContextState();
+    UpdateSuggestInputs();
   }
 }
 

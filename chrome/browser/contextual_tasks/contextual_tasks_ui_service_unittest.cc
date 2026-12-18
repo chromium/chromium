@@ -8,6 +8,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -75,6 +76,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -84,6 +86,9 @@
 #include "base/android/device_info.h"
 #include "ui/android/view_android.h"
 #else
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_thread_observer.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -7165,5 +7170,176 @@ TEST_F(ContextualTasksUiServiceDogfoodFeedbackTest,
 
   service->OpenDogfoodFeedbackUi(nullptr, GURL("https://www.google.com"));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualTasksUiServiceTest,
+       StartTaskUiInSidePanel_ResetsAlreadyOpenPanelToZeroStateInRearch) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks, kContextualTasksRearchitecture,
+       kContextualTasksSidePanelRearchitecture,
+       kContextualTasksUpdatedEntryPoints,
+       kContextualTasksForceEntryPointEligibility,
+       omnibox::kWebUIOmniboxAskGAboutThisPage},
+      {});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault([](const GURL& url, std::optional<HostOverride>) {
+        return url.host() == "www.google.com" || url.host() == "google.com";
+      });
+  ON_CALL(*aim_eligibility_service_, IsAimHost(_, _))
+      .WillByDefault([](const GURL& url, std::optional<HostOverride>) {
+        return url.host() == "www.google.com" || url.host() == "google.com";
+      });
+
+  auto tab_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(tab_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com/article"));
+  sessions::SessionTabHelper::CreateForWebContents(
+      tab_contents.get(),
+      base::BindRepeating([](content::WebContents* contents) {
+        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+      }));
+  const SessionID tab_session_id =
+      sessions::SessionTabHelper::IdForTab(tab_contents.get());
+
+  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+
+  ui::UnownedUserDataHost tab_user_data_host;
+  tabs::MockTabInterface tab;
+  ON_CALL(tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(tab, GetProfile()).WillByDefault(Return(profile_.get()));
+  ON_CALL(tab, IsActivated()).WillByDefault(Return(true));
+  ON_CALL(tab, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(tab_user_data_host));
+  ON_CALL(testing::Const(tab), GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(tab_user_data_host));
+
+  NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetProfile())
+      .WillByDefault(Return(profile_.get()));
+  ON_CALL(testing::Const(mock_browser_window), GetProfile())
+      .WillByDefault(Return(profile_.get()));
+  ui::UnownedUserDataHost browser_user_data_host;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(ReturnRef(browser_user_data_host));
+  NiceMock<MockTabListInterface> mock_tab_list;
+  ON_CALL(mock_tab_list, GetActiveTab()).WillByDefault(Return(&tab));
+  ON_CALL(mock_tab_list, GetAllTabs())
+      .WillByDefault(Return(std::vector<tabs::TabInterface*>{&tab}));
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      browser_user_data_host, mock_tab_list);
+  webui::SetBrowserWindowInterface(panel_contents.get(), &mock_browser_window);
+
+  NiceMock<MockContextualTasksPanelController> mock_panel_controller(
+      &mock_browser_window);
+  ON_CALL(mock_panel_controller, GetActiveWebContents())
+      .WillByDefault(Return(panel_contents.get()));
+  ON_CALL(mock_panel_controller, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  const base::Uuid old_task_id = base::Uuid::GenerateRandomV4();
+  const base::Uuid new_task_id = base::Uuid::GenerateRandomV4();
+  const base::Uuid second_task_id = base::Uuid::GenerateRandomV4();
+  auto* factory_service = static_cast<NiceMock<MockContextualTasksService>*>(
+      ContextualTasksServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile_.get(),
+          base::BindRepeating(
+              [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+                return std::make_unique<NiceMock<MockContextualTasksService>>();
+              })));
+  EXPECT_CALL(*factory_service, CreateTask())
+      .WillOnce(Return(ContextualTask(new_task_id)))
+      .WillOnce(Return(ContextualTask(second_task_id)));
+
+  auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+      panel_contents.get());
+  auto old_handle = std::make_unique<
+      NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+  helper->SetTaskSession(old_task_id, std::move(old_handle),
+                         /*input_state_model=*/nullptr);
+
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          panel_contents.get());
+  ContextualTasksPanelThreadObserver::CreateForWebContents(
+      panel_contents.get());
+  content::WebContentsTester::For(panel_contents.get())
+      ->NavigateAndCommit(GURL(
+          "https://www.google.com/search?udm=50&mtid=thread_1&mstk=turn_1"));
+  ON_CALL(mock_panel_controller, OnTaskChanged(_, _))
+      .WillByDefault([&](content::WebContents*, base::Uuid target_task_id) {
+        auto fresh_handle = std::make_unique<
+            NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+        helper->SetTaskSession(target_task_id, std::move(fresh_handle),
+                               /*input_state_model=*/nullptr);
+        user_data->ClearInputPlateState();
+      });
+
+  // Resetting from an active thread moves to a new task, installs the incoming
+  // session handle, and navigates with the `aep` query parameter.
+  auto incoming_handle = std::make_unique<
+      NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+  contextual_search::MockContextualSearchSessionHandle* incoming_ptr =
+      incoming_handle.get();
+  service_for_nav_->StartTaskUiInSidePanel(
+      &mock_browser_window, &tab, GURL(kAimHomepage),
+      std::move(incoming_handle),
+      StartTaskUiOptions{
+          .entry_point = omnibox::ChromeAimEntryPoint::
+              DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+      });
+
+  EXPECT_EQ(helper->task_id(), new_task_id);
+  EXPECT_EQ(helper->session_handle(), incoming_ptr);
+  content::NavigationEntry* pending_entry =
+      panel_contents->GetController().GetPendingEntry();
+  ASSERT_NE(pending_entry, nullptr);
+  std::string aep_param;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(pending_entry->GetURL(), "aep", &aep_param));
+  EXPECT_EQ(aep_param, base::NumberToString(static_cast<int>(
+                           omnibox::ChromeAimEntryPoint::
+                               DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION)));
+
+  // Resetting again from zero state creates a fresh task, clears stale input
+  // plate state, installs the new handle, and updates `aep`.
+  content::WebContentsTester::For(panel_contents.get())
+      ->NavigateAndCommit(GURL(kAimHomepage));
+  incoming_ptr->AddPendingDelayedTab(
+      tab_session_id.id(), GURL("https://example.com/stale"), "Stale");
+  user_data->set_has_unsubmitted_query(true);
+  auto second_handle = std::make_unique<
+      NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
+  contextual_search::MockContextualSearchSessionHandle* second_ptr =
+      second_handle.get();
+  service_for_nav_->StartTaskUiInSidePanel(
+      &mock_browser_window, &tab, GURL(kAimHomepage), std::move(second_handle),
+      StartTaskUiOptions{
+          .entry_point = omnibox::ChromeAimEntryPoint::
+              DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP,
+      });
+
+  EXPECT_EQ(helper->task_id(), second_task_id);
+  EXPECT_EQ(helper->session_handle(), second_ptr);
+  EXPECT_FALSE(user_data->HasUnsubmittedQuery());
+  EXPECT_TRUE(second_ptr->GetTabContextState().attached.empty());
+  pending_entry = panel_contents->GetController().GetPendingEntry();
+  ASSERT_NE(pending_entry, nullptr);
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(pending_entry->GetURL(), "aep", &aep_param));
+  EXPECT_EQ(aep_param,
+            base::NumberToString(static_cast<int>(
+                omnibox::ChromeAimEntryPoint::
+                    DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP)));
+
+  webui::SetBrowserWindowInterface(panel_contents.get(), nullptr);
+  panel_contents.reset();
+  ContextualTasksServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(), ContextualTasksServiceFactory::TestingFactory());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace contextual_tasks
