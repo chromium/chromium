@@ -4,8 +4,9 @@
 
 #import "ios/web/webui/crw_web_ui_scheme_handler.h"
 
-#import <algorithm>
 #import <map>
+#import <string>
+#import <utility>
 
 #import "base/files/file_path.h"
 #import "base/strings/sys_string_conversions.h"
@@ -19,6 +20,9 @@
 #import "url/scheme_host_port.h"
 
 namespace {
+
+NSString* const kContentTypeHeader = @"Content-Type";
+
 // Returns the error code associated with `URL`.
 NSInteger GetErrorCodeForUrl(const GURL& URL) {
   web::WebUIIOSControllerFactory* factory =
@@ -26,6 +30,77 @@ NSInteger GetErrorCodeForUrl(const GURL& URL) {
   return factory ? factory->GetErrorCodeForWebUIURL(URL)
                  : NSURLErrorUnsupportedURL;
 }
+
+// Creates an `NSURLErrorDomain` error with `code`, attaching `failing_url` when
+// non-nil.
+NSError* CreateSchemeTaskError(NSInteger code, NSURL* failing_url) {
+  NSDictionary* user_info =
+      failing_url ? @{NSURLErrorFailingURLErrorKey : failing_url} : nil;
+  return [NSError errorWithDomain:NSURLErrorDomain
+                             code:code
+                         userInfo:user_info];
+}
+
+// Derives a MIME type for `url` based on its file extension, defaulting to
+// `text/html`.
+NSString* DeriveContentTypeForURL(const GURL& url) {
+  std::string extension = base::FilePath(url.ExtractFileName()).Extension();
+  if (extension == ".js") {
+    return @"text/javascript; charset=UTF-8";
+  }
+  if (extension == ".css") {
+    return @"text/css; charset=UTF-8";
+  }
+  if (extension == ".svg") {
+    return @"image/svg+xml";
+  }
+  return @"text/html";
+}
+
+// Validates `request` (whose parsed URL is `url`) against `web_view`'s state
+// and returns an `NSURLErrorDomain` error code, or `0` if the request is
+// allowed.
+NSInteger GetErrorCodeForRequest(NSURLRequest* request,
+                                 const GURL& url,
+                                 WKWebView* web_view) {
+  // Check the mainDocumentURL as the URL might be one of the subresource, so
+  // not a WebUI URL itself.
+  GURL web_ui_url = net::GURLWithNSURL(request.mainDocumentURL);
+  NSInteger error_code = GetErrorCodeForUrl(web_ui_url);
+  if (error_code != 0) {
+    return error_code;
+  }
+
+  if (!url.is_valid()) {
+    return NSURLErrorNoPermissionsToReadFile;
+  }
+
+  // The "Access-Control-Allow-Origin" header is required below to allow
+  // requests from any WebUI page to load chrome://resources URLs. However,
+  // requests between different WebUI pages are blocked directly instead.
+
+  // Allow the main-frame navigation request itself (its URL matches the
+  // provisional webView.URL).
+  // Subresource requests are gated on the WebState's last committed URL
+  // because both `webView.URL` and `backForwardList.currentItem.URL` may
+  // already point at the destination of an in-progress navigation. The main
+  // document request itself is loaded before commit and is identified by
+  // matching `webView.URL`.
+  GURL web_view_url = net::GURLWithNSURL(web_view.URL);
+  web::WebState* web_state = web::GetWebStateForWebView(web_view);
+  GURL committed_url = web_state ? web_state->GetLastCommittedURL() : GURL();
+  bool is_main_document_request = url.EqualsIgnoringRef(web_view_url);
+  bool is_shared_resource_request = url.DomainIs(web::kWebUIResourcesHost) &&
+                                    GetErrorCodeForUrl(committed_url) == 0;
+  if (!web_state || !web_view_url.is_valid() ||
+      (!is_main_document_request && !is_shared_resource_request &&
+       url::SchemeHostPort(url) != url::SchemeHostPort(committed_url))) {
+    return NSURLErrorNoPermissionsToReadFile;
+  }
+
+  return 0;
+}
+
 }  // namespace
 
 @implementation CRWWebUISchemeHandler {
@@ -40,100 +115,34 @@ NSInteger GetErrorCodeForUrl(const GURL& URL) {
     (scoped_refptr<network::SharedURLLoaderFactory>)URLLoaderFactory {
   self = [super init];
   if (self) {
-    _URLLoaderFactory = URLLoaderFactory;
+    _URLLoaderFactory = std::move(URLLoaderFactory);
   }
   return self;
 }
 
 - (void)webView:(WKWebView*)webView
     startURLSchemeTask:(id<WKURLSchemeTask>)urlSchemeTask {
-  GURL URL = net::GURLWithNSURL(urlSchemeTask.request.URL);
-  // Check the mainDocumentURL as the URL might be one of the subresource, so
-  // not a WebUI URL itself.
-  GURL webUIURL = net::GURLWithNSURL(urlSchemeTask.request.mainDocumentURL);
-  NSInteger errorCode = GetErrorCodeForUrl(webUIURL);
+  NSURLRequest* request = urlSchemeTask.request;
+  NSURL* requestNSURL = request.URL;
+  GURL URL = net::GURLWithNSURL(requestNSURL);
+
+  NSInteger errorCode = GetErrorCodeForRequest(request, URL, webView);
   if (errorCode != 0) {
-    NSError* error = [NSError
-        errorWithDomain:NSURLErrorDomain
-                   code:errorCode
-               userInfo:@{
-                 NSURLErrorFailingURLErrorKey : urlSchemeTask.request.URL
-               }];
-    [urlSchemeTask didFailWithError:error];
-    return;
-  }
-
-  // The "Access-Control-Allow-Origin" header is required below to allow
-  // requests from any WebUI page to load chrome://resources URLs. However,
-  // requests between different WebUI pages are blocked directly instead.
-
-  // Allow the main-frame navigation request itself (its URL matches the
-  // provisional webView.URL).
-  // Subresource requests are gated on the WebState's last committed URL
-  // because both `webView.URL` and `backForwardList.currentItem.URL` may
-  // already point at the destination of an in-progress navigation. The main
-  // document request itself is loaded before commit and is identified by
-  // matching `webView.URL`.
-  GURL webViewURL = net::GURLWithNSURL(webView.URL);
-  web::WebState* webState = web::GetWebStateForWebView(webView);
-  GURL committedURL = webState ? webState->GetLastCommittedURL() : GURL();
-  BOOL isMainDocumentRequest = URL.EqualsIgnoringRef(webViewURL);
-  BOOL isSharedResourceRequest = URL.DomainIs(web::kWebUIResourcesHost) &&
-                                 GetErrorCodeForUrl(committedURL) == 0;
-  if (!webState || !webViewURL.is_valid() ||
-      (!isMainDocumentRequest && !isSharedResourceRequest &&
-       url::SchemeHostPort(URL) != url::SchemeHostPort(committedURL))) {
-    NSError* error = [NSError
-        errorWithDomain:NSURLErrorDomain
-                   code:NSURLErrorNoPermissionsToReadFile
-               userInfo:@{
-                 NSURLErrorFailingURLErrorKey : urlSchemeTask.request.URL
-               }];
-    [urlSchemeTask didFailWithError:error];
+    [urlSchemeTask
+        didFailWithError:CreateSchemeTaskError(errorCode, requestNSURL)];
     return;
   }
 
   __weak CRWWebUISchemeHandler* weakSelf = self;
-  std::unique_ptr<web::URLFetcherBlockAdapter> adapter =
-      std::make_unique<web::URLFetcherBlockAdapter>(
-          URL, _URLLoaderFactory,
-          ^(NSData* data, NSDictionary* headers,
-            web::URLFetcherBlockAdapter* fetcher) {
-            CRWWebUISchemeHandler* strongSelf = weakSelf;
-            if (!strongSelf ||
-                strongSelf.map->find(urlSchemeTask) == strongSelf.map->end()) {
-              return;
-            }
-            // Content type must be set. Derive it from the file extension if it
-            // was not already provided in the headers.
-            if (!headers[@"Content-Type"]) {
-              NSMutableDictionary* mutableHeaders =
-                  [[NSMutableDictionary alloc] initWithDictionary:headers];
-
-              NSString* mimeType = @"text/html";
-              base::FilePath filePath =
-                  base::FilePath(fetcher->getUrl().ExtractFileName());
-              if (filePath.Extension() == ".js") {
-                mimeType = @"text/javascript; charset=UTF-8";
-              } else if (filePath.Extension() == ".css") {
-                mimeType = @"text/css; charset=UTF-8";
-              } else if (filePath.Extension() == ".svg") {
-                mimeType = @"image/svg+xml";
-              }
-              mutableHeaders[@"Content-Type"] = mimeType;
-              headers = mutableHeaders;
-            }
-
-            NSHTTPURLResponse* response =
-                [[NSHTTPURLResponse alloc] initWithURL:urlSchemeTask.request.URL
-                                            statusCode:200
-                                           HTTPVersion:@"HTTP/1.1"
-                                          headerFields:headers];
-            [urlSchemeTask didReceiveResponse:response];
-            [urlSchemeTask didReceiveData:data];
-            [urlSchemeTask didFinish];
-            [weakSelf removeFetcher:fetcher];
-          });
+  auto adapter = std::make_unique<web::URLFetcherBlockAdapter>(
+      URL, _URLLoaderFactory,
+      ^(NSData* data, NSDictionary* headers,
+        web::URLFetcherBlockAdapter* fetcher) {
+        [weakSelf didFetchData:data
+                       headers:headers
+                       fetcher:fetcher
+                 URLSchemeTask:urlSchemeTask];
+      });
   _map.insert(std::make_pair(urlSchemeTask, std::move(adapter)));
   _map.find(urlSchemeTask)->second->Start();
 }
@@ -148,20 +157,34 @@ NSInteger GetErrorCodeForUrl(const GURL& URL) {
 
 #pragma mark - Private
 
-// Returns a pointer to the `_map` ivar for strongSelf.
-- (std::map<id<WKURLSchemeTask>, std::unique_ptr<web::URLFetcherBlockAdapter>>*)
-    map {
-  return &_map;
-}
+// Delivers fetched WebUI `data` and `headers` to `URLSchemeTask` if the task is
+// still active, deriving `Content-Type` when absent.
+- (void)didFetchData:(NSData*)data
+             headers:(NSDictionary*)headers
+             fetcher:(web::URLFetcherBlockAdapter*)fetcher
+       URLSchemeTask:(id<WKURLSchemeTask>)URLSchemeTask {
+  if (_map.find(URLSchemeTask) == _map.end()) {
+    return;
+  }
+  // Content type must be set. Derive it from the file extension if it was not
+  // already provided in the headers.
+  if (!headers[kContentTypeHeader]) {
+    NSMutableDictionary* mutableHeaders =
+        [[NSMutableDictionary alloc] initWithDictionary:headers];
+    mutableHeaders[kContentTypeHeader] =
+        DeriveContentTypeForURL(fetcher->getUrl());
+    headers = mutableHeaders;
+  }
 
-// Removes `fetcher` from map of active fetchers.
-- (void)removeFetcher:(web::URLFetcherBlockAdapter*)fetcher {
-  _map.erase(std::ranges::find(
-      _map, fetcher,
-      [](const std::pair<const id<WKURLSchemeTask>,
-                         std::unique_ptr<web::URLFetcherBlockAdapter>>& entry) {
-        return entry.second.get();
-      }));
+  NSHTTPURLResponse* response =
+      [[NSHTTPURLResponse alloc] initWithURL:URLSchemeTask.request.URL
+                                  statusCode:200
+                                 HTTPVersion:@"HTTP/1.1"
+                                headerFields:headers];
+  [URLSchemeTask didReceiveResponse:response];
+  [URLSchemeTask didReceiveData:data];
+  [URLSchemeTask didFinish];
+  _map.erase(URLSchemeTask);
 }
 
 @end

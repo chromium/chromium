@@ -10,7 +10,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
-// This class allows the handle the pages associated with a WebUI URL, using the
+// This class allows handling the pages associated with a WebUI URL, using the
 // custom scheme handling of the WKWebView.
 @interface CRWWebUISchemeHandler : NSObject <WKURLSchemeHandler>
 

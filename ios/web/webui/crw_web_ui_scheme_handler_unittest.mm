@@ -362,4 +362,48 @@ TEST_F(CRWWebUISchemeManagerTest, CheckMimetypeOfChromeScheme) {
   web::ClearAssociatedWebViewForWebState(web_view, &web_state);
 }
 
+// Tests that starting a task with a nil request URL fails cleanly without
+// setting `NSURLErrorFailingURLErrorKey` in the error's `userInfo`, including
+// when `mainDocumentURL` and `webView.URL` are valid WebUI URLs before the
+// WebState has committed a URL.
+TEST_F(CRWWebUISchemeManagerTest, StartTaskWithNilRequestURL) {
+  CRWWebUISchemeHandler* scheme_handler = CreateSchemeHandler();
+  id web_view = OCMClassMock([WKWebView class]);
+  OCMStub([web_view URL]).andReturn(GetWebUIURL());
+
+  // Both `request.URL` and `request.mainDocumentURL` are nil.
+  FakeSchemeTask* nil_main_doc_task = [[FakeSchemeTask alloc] init];
+  nil_main_doc_task.request = [[NSURLRequest alloc] init];
+  ASSERT_EQ(nil, nil_main_doc_task.request.URL);
+
+  [scheme_handler webView:web_view startURLSchemeTask:nil_main_doc_task];
+
+  EXPECT_FALSE(nil_main_doc_task.receivedData);
+  EXPECT_TRUE(nil_main_doc_task.receivedError);
+  EXPECT_EQ(NSURLErrorUnsupportedURL, nil_main_doc_task.error.code);
+  EXPECT_EQ(nil,
+            nil_main_doc_task.error.userInfo[NSURLErrorFailingURLErrorKey]);
+
+  // `request.URL` is nil while `mainDocumentURL` and `webView.URL` are valid
+  // WebUI URLs and `web_state` has an empty last committed URL.
+  web::FakeWebState web_state;
+  web::SetAssociatedWebViewForWebState(web_view, &web_state);
+
+  FakeSchemeTask* valid_main_doc_task = [[FakeSchemeTask alloc] init];
+  NSMutableURLRequest* request = [[NSMutableURLRequest alloc] init];
+  request.mainDocumentURL = GetWebUIURL();
+  ASSERT_EQ(nil, request.URL);
+  valid_main_doc_task.request = request;
+
+  [scheme_handler webView:web_view startURLSchemeTask:valid_main_doc_task];
+
+  EXPECT_FALSE(valid_main_doc_task.receivedData);
+  EXPECT_TRUE(valid_main_doc_task.receivedError);
+  EXPECT_EQ(NSURLErrorNoPermissionsToReadFile, valid_main_doc_task.error.code);
+  EXPECT_EQ(nil,
+            valid_main_doc_task.error.userInfo[NSURLErrorFailingURLErrorKey]);
+
+  web::ClearAssociatedWebViewForWebState(web_view, &web_state);
+}
+
 }  // namespace web
