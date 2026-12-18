@@ -12,6 +12,7 @@ import android.widget.LinearLayout;
 
 import androidx.test.filters.MediumTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -85,6 +86,11 @@ public class BookmarkPopupViewRenderTest {
                                             .inflate(R.layout.bookmark_popup, contentView, false);
                     contentView.addView(mView);
                 });
+    }
+
+    @After
+    public void tearDown() {
+        NightModeTestUtils.tearDownNightModeForBlankUiTestActivity();
     }
 
     @Test

@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 
 import androidx.test.filters.MediumTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -114,6 +115,11 @@ public class BookmarkSearchBoxRowRenderTest {
                             bookmarkSearchBoxRow,
                             BookmarkSearchBoxRowViewBinder.createViewBinder());
                 });
+    }
+
+    @After
+    public void tearDown() {
+        NightModeTestUtils.tearDownNightModeForBlankUiTestActivity();
     }
 
     @Test
