@@ -4267,6 +4267,72 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
   EXPECT_FALSE(cued);
 }
 
+// Drops a queued tip once another promo shows, or once it has waited too long,
+// so the tip never appears after a different promo or long after the close.
+class GlicInstanceCoordinatorWayfindingQueuedTipBrowserTest
+    : public GlicInstanceCoordinatorWayfindingPromoBrowserTest,
+      public testing::WithParamInterface<bool> {};
+
+IN_PROC_BROWSER_TEST_P(GlicInstanceCoordinatorWayfindingQueuedTipBrowserTest,
+                       DropsQueuedTip) {
+  const bool another_promo_shows = GetParam();
+  GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
+                                    base::Time::Now());
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  BrowserWindowInterface* window = tab->GetBrowserWindowInterface();
+  MockBrowserUserEducationInterface* mock = user_education(window);
+  const base::Feature& tip =
+      feature_engagement::kIPHGlicAskGeminiWayfindingFeature;
+  bool tip_requested = false;
+  int polls = 0;
+  int polls_when_dropped = 0;
+  // `mock` is owned by `window` and outlives this test body; clear its default
+  // actions before the captured locals above are destroyed.
+  base::ScopedClosureRunner clear_mock(base::BindOnce(
+      [](MockBrowserUserEducationInterface* user_education) {
+        testing::Mock::VerifyAndClear(user_education);
+      },
+      base::Unretained(mock)));
+  ON_CALL(*mock, MaybeShowFeaturePromo)
+      .WillByDefault(
+          [&tip_requested](user_education::FeaturePromoParams params) {
+            tip_requested |=
+                &*params.feature ==
+                &feature_engagement::kIPHGlicAskGeminiWayfindingFeature;
+            return true;
+          });
+  ON_CALL(*mock, IsFeaturePromoQueued(testing::Ref(tip)))
+      .WillByDefault([&polls](const base::Feature&) {
+        ++polls;
+        return true;
+      });
+  ON_CALL(*mock, AbortFeaturePromo(testing::Ref(tip)))
+      .WillByDefault([&polls_when_dropped, &polls](const base::Feature&) {
+        polls_when_dropped = polls;
+        return true;
+      });
+  ON_CALL(*mock, IsAnyFeaturePromoActive())
+      .WillByDefault([&tip_requested, another_promo_shows]() {
+        return tip_requested && another_promo_shows;
+      });
+
+  coordinator().Show(window,
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+  instance->host().ClosePanel();
+  ASSERT_OK(WaitForGlicClose(instance));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return tip_requested; }));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return polls_when_dropped > 0; }));
+  // Another promo drops the tip on the first poll; otherwise it waits all four.
+  EXPECT_EQ(polls_when_dropped, another_promo_shows ? 1 : 4);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicInstanceCoordinatorWayfindingQueuedTipBrowserTest,
+                         testing::Bool());
+
 class GlicInstanceCoordinatorWayfindingNoUiBrowserTest
     : public GlicInstanceCoordinatorWayfindingBrowserTest {
  public:

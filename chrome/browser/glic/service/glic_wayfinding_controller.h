@@ -12,6 +12,7 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
+#include "base/timer/timer.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class BrowserWindowInterface;
@@ -117,6 +118,11 @@ class GlicWayfindingController {
                    base::WeakPtr<BrowserWindowInterface> window,
                    user_education::FeaturePromoResult result);
 
+  // Drops the pending tip if another promo shows while it's queued, or if it's
+  // still queued after `remaining_polls` more polls, so the tip never appears
+  // after a different promo or long after the close.
+  void DropTipIfAnotherPromoShows(int remaining_polls);
+
   // Keeps the button in its Gemini-open look until the pending tip resolves or
   // is cancelled.
   void HoldOpenLook(GlicButtonController& button_controller);
@@ -140,6 +146,9 @@ class GlicWayfindingController {
   // Holds the button's Gemini-open look until the tip decision resolves.
   base::ScopedClosureRunner open_look_hold_;
   bool pending_tip_ = false;
+  // Checks the queued tip at User Education's polling interval. Stopped when
+  // the tip resolves or is cancelled, so an old check can't drop a newer tip.
+  base::OneShotTimer tip_poll_timer_;
   // Only for tip results, so `CancelPendingTip()` can drop them all.
   base::WeakPtrFactory<GlicWayfindingController> tip_result_weak_ptr_factory_{
       this};

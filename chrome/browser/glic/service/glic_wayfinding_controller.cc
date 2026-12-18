@@ -17,9 +17,12 @@
 #include <string>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/browser_ui/glic_button_controller.h"
 #include "chrome/browser/glic/common/instance_independent_hotkey_manager.h"
@@ -39,6 +42,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
+#include "components/user_education/common/user_education_features.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -93,6 +97,11 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+// Max User Education polling intervals to wait for a queued tip before
+// dropping it (~2s at the current 500ms polling interval), so a close never
+// cues long after the user left Glic (e.g. if the window lost focus).
+constexpr int kMaxQueuedTipPolls = 4;
+
 // Whether `window`'s active tab is a fresh new tab page, with no navigation
 // history.
 bool IsOnNewlyOpenedNewTabPage(BrowserWindowInterface& window) {
@@ -244,6 +253,16 @@ void GlicWayfindingController::OnUserLeftPanel(
         base::BindOnce(&GlicWayfindingController::OnTipResult,
                        tip_result_weak_ptr_factory_.GetWeakPtr(), reporter,
                        window.GetWeakPtr()));
+    // User Education may already have answered.
+    if (pending_tip_) {
+      // TODO(crbug.com/598299193): Add a way to subscribe to other promos
+      // showing and use that instead of polling.
+      tip_poll_timer_.Start(
+          FROM_HERE,
+          user_education::features::GetPromoControllerPollingInterval(),
+          base::BindOnce(&GlicWayfindingController::DropTipIfAnotherPromoShows,
+                         base::Unretained(this), kMaxQueuedTipPolls - 1));
+    }
     return;
   }
   if (!RecordCueResult(reporter, skip.promotions_disabled, skip.button_shown,
@@ -364,6 +383,7 @@ void GlicWayfindingController::OnTipResult(
     base::WeakPtr<BrowserWindowInterface> window,
     user_education::FeaturePromoResult result) {
   CHECK(std::exchange(pending_tip_, false));
+  tip_poll_timer_.Stop();
   base::ScopedClosureRunner release_hold = std::move(open_look_hold_);
   const bool tip_shown = static_cast<bool>(result);
   // Only keep `tip_window_` while a tip is actually showing so later events
@@ -426,8 +446,29 @@ void GlicWayfindingController::HoldOpenLook(
       button_controller.GetWeakPtr()));
 }
 
+void GlicWayfindingController::DropTipIfAnotherPromoShows(int remaining_polls) {
+  auto* user_education =
+      tip_window_ ? BrowserUserEducationInterface::From(tip_window_.get())
+                  : nullptr;
+  const base::Feature& tip =
+      feature_engagement::kIPHGlicAskGeminiWayfindingFeature;
+  if (!user_education || !user_education->IsFeaturePromoQueued(tip)) {
+    return;
+  }
+  if (user_education->IsAnyFeaturePromoActive() || remaining_polls <= 0) {
+    // Runs `OnTipResult()`, which records `kTipNotShown`.
+    user_education->AbortFeaturePromo(tip);
+    return;
+  }
+  tip_poll_timer_.Start(
+      FROM_HERE, user_education::features::GetPromoControllerPollingInterval(),
+      base::BindOnce(&GlicWayfindingController::DropTipIfAnotherPromoShows,
+                     base::Unretained(this), remaining_polls - 1));
+}
+
 void GlicWayfindingController::CancelPendingTip() {
   const bool was_pending = std::exchange(pending_tip_, false);
+  tip_poll_timer_.Stop();
   // User Education posts a dropped tip's result, which must not resolve a
   // newer tip.
   tip_result_weak_ptr_factory_.InvalidateWeakPtrs();
