@@ -6033,6 +6033,26 @@
             ]
         }
     ],
+    "ClientSideDetectionOnlyESBClassification": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261217",
+                    "enable_features": [
+                        "ClientSideDetectionOnlyESBClassification"
+                    ]
+                }
+            ]
+        }
+    ],
     "ClientSideDetectionRetryLimit": [
         {
             "platforms": [
