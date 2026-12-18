@@ -756,7 +756,8 @@
                   '|third_party/blink/tools/blinkpy/w3c/'
     },
     'blink_webmcp': {
-      'filepath': 'third_party/blink/public/mojom/content_extraction/script_tools.mojom' \
+      'filepath': 'third_party/blink/public/mojom/content_extraction/model_context.mojom' \
+                  '|third_party/blink/public/mojom/content_extraction/script_tools.mojom' \
                   '|third_party/blink/public/web/.*script_tool' \
                   '|third_party/blink/renderer/core/events/web_mcp' \
                   '|third_party/blink/renderer/core/html/forms/.*_mcp_' \
