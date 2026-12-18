@@ -11,7 +11,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_consumer.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 
-@protocol ActivityServiceCommands;
 @protocol BadgeViewVisibilityDelegate;
 @protocol BrowserCoordinatorCommands;
 @protocol ContextualPanelEntrypointVisibilityDelegate;
@@ -37,9 +36,6 @@ class Tracker;
 
 // Notifies the delegate about a tap on the steady-state location bar.
 - (void)locationBarSteadyViewTapped;
-
-// Notifies the delegate about a tap on the share button to record metrics.
-- (void)recordShareButtonPressed;
 
 // Notifies the delegate about a tap on the Visit Copied Link context menu
 // action.
@@ -93,9 +89,8 @@ enum class CustomLeadingViewType;
 // necessary info, e.g. via a property `BOOL isLensOverlayAvailable`.
 @property(nonatomic, assign) PrefService* profilePrefs;
 
-// The dispatcher for the share button, voice search, and long press actions.
-@property(nonatomic, weak) id<ActivityServiceCommands,
-                              BrowserCoordinatorCommands,
+// The dispatcher for voice search and long press actions.
+@property(nonatomic, weak) id<BrowserCoordinatorCommands,
                               LensCommands,
                               LensOverlayCommands,
                               SceneCommands,
@@ -182,16 +177,8 @@ enum class CustomLeadingViewType;
 // location text is too long.
 - (void)updateLocationText:(NSString*)text clipTail:(BOOL)clipTail;
 // Updates the location view to show a fake placeholder in the steady location
-// view and hides the trailing button if `isNTP`. Otherwise, shows the
-// location text and the button as normal.
+// view if `isNTP`. Otherwise, shows the location text as normal.
 - (void)updateForNTP:(BOOL)isNTP;
-// Sets `enabled` of the share button.
-- (void)setShareButtonEnabled:(BOOL)enabled;
-
-// Updates `kShareButtonGuide` to reference the share button when this location
-// bar shows an enabled one, e.g. after a hidden toolbar share button released
-// the guide.
-- (void)updateShareButtonGuide;
 
 // Whether the location bar is currently in a state where the large Contextual
 // Panel entrypoint can be shown (i.e. it is not hidden).

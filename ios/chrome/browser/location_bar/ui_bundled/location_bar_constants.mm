@@ -8,9 +8,6 @@ const double kFullscreenProgressThreshold = 0.85;
 
 NSString* const kDotComTLD = @".com";
 
-NSString* const kOmniboxShareButtonIdentifier =
-    @"kOmniboxShareButtonIdentifier";
-
 NSString* const kOmniboxVoiceSearchButtonIdentifier =
     @"kOmniboxVoiceSearchButtonIdentifier";
 

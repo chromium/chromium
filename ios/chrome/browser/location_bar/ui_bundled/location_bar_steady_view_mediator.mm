@@ -15,7 +15,6 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter_observer_bridge.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/http_auth_overlay.h"
-#import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/model/web_state_list/active_web_state_observation_forwarder.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -27,10 +26,6 @@
 @interface LocationBarSteadyViewMediator () <CRWWebStateObserver,
                                              OverlayPresenterObserving,
                                              WebStateListObserving>
-
-// Whether an overlay is currently presented over the web content area.
-@property(nonatomic, assign, getter=isWebContentAreaShowingOverlay)
-    BOOL webContentAreaShowingOverlay;
 
 // Whether an HTTP authentication dialog is currently presented over the
 // web content area.
@@ -147,17 +142,6 @@
   }
 }
 
-- (void)setWebContentAreaShowingOverlay:(BOOL)webContentAreaShowingOverlay {
-  if (_webContentAreaShowingOverlay == webContentAreaShowingOverlay) {
-    return;
-  }
-  _webContentAreaShowingOverlay = webContentAreaShowingOverlay;
-  if (IsLocationBarPerformanceImprovementsEnabled() && !_active) {
-    return;
-  }
-  [self.consumer updateLocationShareable:[self isSharingEnabled]];
-}
-
 - (void)setWebContentAreaShowingHTTPAuthDialog:
     (BOOL)webContentAreaShowingHTTPAuthDialog {
   if (_webContentAreaShowingHTTPAuthDialog ==
@@ -252,14 +236,12 @@
 - (void)overlayPresenter:(OverlayPresenter*)presenter
     willShowOverlayForRequest:(OverlayRequest*)request
           initialPresentation:(BOOL)initialPresentation {
-  self.webContentAreaShowingOverlay = YES;
   self.webContentAreaShowingHTTPAuthDialog =
       !!request->GetConfig<HTTPAuthOverlayRequestConfig>();
 }
 
 - (void)overlayPresenter:(OverlayPresenter*)presenter
     didHideOverlayForRequest:(OverlayRequest*)request {
-  self.webContentAreaShowingOverlay = NO;
   self.webContentAreaShowingHTTPAuthDialog = NO;
 }
 
@@ -283,7 +265,6 @@
   if (isNTP) {
     [self.consumer updateAfterNavigatingToNTP];
   }
-  [self.consumer updateLocationShareable:[self isSharingEnabled]];
 }
 
 - (void)notifyConsumerOfChangedSecurityIcon {
@@ -342,15 +323,6 @@
   }
   return base::SysUTF16ToNSString(
       self.locationBarModel->GetSecureAccessibilityText());
-}
-
-#pragma mark Shareability helpers
-
-- (BOOL)isSharingEnabled {
-  // Page sharing requires JavaScript execution, which is paused while overlays
-  // are displayed over the web content area.
-  return !self.webContentAreaShowingOverlay &&
-         IsUrlShareable(self.currentWebState);
 }
 
 @end

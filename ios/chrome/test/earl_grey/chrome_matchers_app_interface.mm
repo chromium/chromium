@@ -21,7 +21,6 @@
 #import "ios/chrome/browser/download/ui/download_manager_constants.h"
 #import "ios/chrome/browser/history/ui_bundled/history_ui_constants.h"
 #import "ios/chrome/browser/incognito_interstitial/ui_bundled/incognito_interstitial_constants.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_constants.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
@@ -769,10 +768,8 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 }
 
 + (id<GREYMatcher>)tabShareButton {
-  return grey_allOf(
-      grey_anyOf(grey_accessibilityID(kToolbarShareButtonIdentifier),
-                 grey_accessibilityID(kOmniboxShareButtonIdentifier), nil),
-      grey_sufficientlyVisible(), nil);
+  return grey_allOf(grey_accessibilityID(kToolbarShareButtonIdentifier),
+                    grey_sufficientlyVisible(), nil);
 }
 
 + (id<GREYMatcher>)overflowMenuShareButton {

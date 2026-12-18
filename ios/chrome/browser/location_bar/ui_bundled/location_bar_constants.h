@@ -14,9 +14,6 @@ extern const double kFullscreenProgressThreshold;
 // Last button in accessory view for keyboard, commonly used TLD.
 extern NSString* const kDotComTLD;
 
-// Accessibility identifier of the share button.
-extern NSString* const kOmniboxShareButtonIdentifier;
-
 // Accessibility identifier of the voice search button.
 extern NSString* const kOmniboxVoiceSearchButtonIdentifier;
 

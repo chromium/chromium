@@ -17,13 +17,6 @@
   _statusText = [statusText copy];
 }
 
-- (void)updateLocationShareable:(BOOL)shareable {
-  _locationShareable = shareable;
-  if (self.onUpdateLocationShareable) {
-    self.onUpdateLocationShareable(shareable);
-  }
-}
-
 - (void)updateAfterNavigatingToNTP {
 }
 

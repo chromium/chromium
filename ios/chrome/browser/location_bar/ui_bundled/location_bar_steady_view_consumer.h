@@ -19,11 +19,6 @@
 - (void)updateLocationIcon:(UIImage*)icon
         securityStatusText:(NSString*)statusText;
 
-// Notifies the consumer about shareability of the current web page. Some web
-// pages are not considered shareable (e.g. chrome://flags), and the share
-// button for such pages should not be enabled.
-- (void)updateLocationShareable:(BOOL)shareable;
-
 // Notifies the consumer to update after a navigation to NTP. Will be called
 // after -updateLocationText. Used for triggering NTP-specific location bar
 // steady view UI.

@@ -4,16 +4,13 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view_mediator.h"
 
-#import "base/functional/callback_helpers.h"
 #import "base/test/scoped_feature_list.h"
-#import "base/test/test_future.h"
 #import "components/omnibox/browser/test_location_bar_model.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/test/fake_location_bar_steady_view_consumer.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/http_auth_overlay.h"
-#import "ios/chrome/browser/overlays/model/public/web_content_area/java_script_alert_dialog_overlay.h"
 #import "ios/chrome/browser/overlays/model/test/fake_overlay_presentation_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -65,73 +62,6 @@ class LocationBarSteadyViewMediatorTest : public PlatformTest {
   FakeLocationBarSteadyViewConsumer* consumer_;
   FakeOverlayPresentationContext presentation_context_;
 };
-
-// Tests that the share button is disabled while overlays are presented
-// over the web content area.
-TEST_F(LocationBarSteadyViewMediatorTest, DisableShareForOverlays) {
-  const GURL kUrl("https://chromium.test");
-  auto passed_web_state = std::make_unique<web::FakeWebState>();
-  web::FakeWebState* web_state = passed_web_state.get();
-  web_state->SetCurrentURL(kUrl);
-  browser_->GetWebStateList()->InsertWebState(
-      std::move(passed_web_state),
-      WebStateList::InsertionParams::Automatic().Activate());
-  ASSERT_TRUE(consumer_.locationShareable);
-
-  // Use TestFuture to wait for the asynchronous overlay presentation signals
-  // to avoid flakiness. We set the callback once and reuse the future.
-  base::test::TestFuture<BOOL> shareable_future;
-  auto* future_ptr = &shareable_future;
-  consumer_.onUpdateLocationShareable = ^(BOOL shareable) {
-    future_ptr->SetValue(shareable);
-  };
-
-  // Scoped cleanup to clear the callback and prevent dangling pointers.
-  base::ScopedClosureRunner cleanup(base::BindOnce(^{
-    consumer_.onUpdateLocationShareable = nil;
-  }));
-
-  // Present a JavaScript alert over the WebState and verify that the page is no
-  // longer shareable.
-  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-      web_state, OverlayModality::kWebContentArea);
-  queue->AddRequest(
-      OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
-          web_state, kUrl, url::Origin::Create(kUrl), @"message"));
-
-  EXPECT_FALSE(shareable_future.Take());
-
-  // Cancel the request and verify that the location is shareable again.
-  queue->CancelAllRequests();
-
-  EXPECT_TRUE(shareable_future.Take());
-}
-
-// Tests that the share button is enabled when the URL represents a downloaded
-// file.
-TEST_F(LocationBarSteadyViewMediatorTest, EnableShareForDownloadedFiles) {
-  const GURL kDownloadedFileUrl("chrome://downloads/fileName.pdf");
-  auto passed_web_state = std::make_unique<web::FakeWebState>();
-  web::FakeWebState* web_state = passed_web_state.get();
-  web_state->SetCurrentURL(kDownloadedFileUrl);
-  browser_->GetWebStateList()->InsertWebState(
-      std::move(passed_web_state),
-      WebStateList::InsertionParams::Automatic().Activate());
-  ASSERT_TRUE(consumer_.locationShareable);
-}
-
-// Tests that the share button is enabled when the URL represents an external
-// file.
-TEST_F(LocationBarSteadyViewMediatorTest, EnableShareForExternalFiles) {
-  const GURL kExternalFileUrl("chrome://external-file/fileName.pdf");
-  auto passed_web_state = std::make_unique<web::FakeWebState>();
-  web::FakeWebState* web_state = passed_web_state.get();
-  web_state->SetCurrentURL(kExternalFileUrl);
-  browser_->GetWebStateList()->InsertWebState(
-      std::move(passed_web_state),
-      WebStateList::InsertionParams::Automatic().Activate());
-  ASSERT_TRUE(consumer_.locationShareable);
-}
 
 // Tests that the location text and page icon are updated when an HTTP auth
 // dialog is displayed.
@@ -217,12 +147,10 @@ TEST_F(LocationBarSteadyViewMediatorTest,
 
   // Consumer should not have been updated while inactive.
   EXPECT_EQ(0U, consumer_.locationText.length);
-  EXPECT_FALSE(consumer_.locationShareable);
 
   // Activating the mediator should immediately sync the consumer.
   mediator_.active = YES;
   EXPECT_NSEQ(@"chromium.test", consumer_.locationText);
-  EXPECT_TRUE(consumer_.locationShareable);
 }
 
 // Tests that consumer updates still occur when the mediator is inactive if
@@ -243,7 +171,6 @@ TEST_F(LocationBarSteadyViewMediatorTest,
       WebStateList::InsertionParams::Automatic().Activate());
 
   EXPECT_NSEQ(@"chromium.test", consumer_.locationText);
-  EXPECT_TRUE(consumer_.locationShareable);
 }
 
 // TODO(crbug.com/41475379): Add more tests to this suite.

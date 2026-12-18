@@ -8,7 +8,6 @@
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
-#import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/feature_engagement/public/event_constants.h"
@@ -37,7 +36,6 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/custom_leading_view_type.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -53,7 +51,6 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
-#import "ios/chrome/browser/sharing/ui_bundled/sharing_metrics.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/common/NSString+Chromium.h"
@@ -71,7 +68,6 @@ namespace {
 
 typedef NS_ENUM(int, TrailingButtonState) {
   kNoButton = 0,
-  kShareButton,
   kVoiceSearchButton,
 };
 
@@ -83,10 +79,6 @@ const CGFloat kGeminiLiveIconToLabelSpacing = 8.0;
 
 // The size of the symbol image.
 const CGFloat kSymbolImagePointSize = 18.;
-
-// The padding to be added to the bottom of the system share icon to balance
-// the white space on top.
-const CGFloat kShareIconBalancingHeightPadding = 1;
 
 // The minimum width of the plus button.
 const CGFloat kPlusButtonMinimumWidth = 44.0;
@@ -132,16 +124,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
 @property(nonatomic, assign) TrailingButtonState trailingButtonState;
 
-// When this flag is YES, the share button will not be displayed in situations
-// when it normally is shown. Setting it triggers a refresh of the button
-// visibility.
-@property(nonatomic, assign) BOOL hideShareButtonWhileOnIncognitoNTP;
-
-// Keeps the share button enabled status. This is necessary to preserve the
-// state of the share button if it's temporarily replaced by the voice search
-// icon (in iPad multitasking).
-@property(nonatomic, assign) BOOL shareButtonEnabled;
-
 // Whether the default search engine supports search-by-image. This controls the
 // edit menu option to do an image search.
 @property(nonatomic, assign) BOOL searchByImageEnabled;
@@ -185,9 +167,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 
   // The type of custom leading view to display.
   CustomLeadingViewType _customLeadingViewType;
-
-  // Cached share icon image with balanced vertical padding.
-  UIImage* _cachedPaddedShareImage;
 
   raw_ptr<PrefService> _profilePrefs;
   raw_ptr<feature_engagement::Tracker> _tracker;
@@ -264,32 +243,13 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   [self updateTrailingButtonState];
 }
 
-- (void)setHideShareButtonWhileOnIncognitoNTP:(BOOL)hide {
-  if (_hideShareButtonWhileOnIncognitoNTP == hide) {
-    return;
-  }
-  _hideShareButtonWhileOnIncognitoNTP = hide;
-  [self updateTrailingButton];
-}
-
 - (void)updateTrailingButtonState {
-  // The share button is in the toolbar, never in the omnibox.
+  // Share lives in the toolbar, so the trailing button is only used for voice
+  // search, in regular x regular or compact height layouts.
   BOOL shouldShowVoiceSearch =
       IsRegularXRegularSizeClass(self) || IsCompactHeight(self);
   self.trailingButtonState =
       shouldShowVoiceSearch ? kVoiceSearchButton : kNoButton;
-}
-
-- (void)updateShareButtonGuide {
-  if (!self.viewLoaded || _textOnly) {
-    return;
-  }
-  BOOL isShareButtonActive =
-      self.active && self.trailingButtonState == kShareButton &&
-      !self.hideShareButtonWhileOnIncognitoNTP && self.shareButtonEnabled;
-  [self updateLayoutGuide:kShareButtonGuide
-                  forView:self.locationBarSteadyView.trailingButton
-                   active:isShareButtonActive];
 }
 
 - (id<ContextualPanelEntrypointVisibilityDelegate>)
@@ -547,15 +507,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     [self updatePlaceholder];
   }
   [self.locationBarSteadyView setCentered:(!isNTP || self.incognito)];
-  self.hideShareButtonWhileOnIncognitoNTP = isNTP;
-}
-
-- (void)setShareButtonEnabled:(BOOL)enabled {
-  _shareButtonEnabled = enabled;
-  if (self.trailingButtonState == kShareButton) {
-    [self.locationBarSteadyView enableTrailingButton:enabled];
-    [self updateShareButtonGuide];
-  }
 }
 
 - (BOOL)canShowLargeContextualPanelEntrypoint {
@@ -606,36 +557,9 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
       forControlEvents:UIControlEventAllEvents];
   [self.locationBarSteadyView setTrailingButtonHidden:NO];
 
-  TrailingButtonState state = self.trailingButtonState;
-  if (state == kShareButton && self.hideShareButtonWhileOnIncognitoNTP) {
-    state = kNoButton;
-  }
-
-  switch (state) {
+  switch (self.trailingButtonState) {
     case kNoButton: {
       [self.locationBarSteadyView setTrailingButtonHidden:YES];
-      break;
-    };
-    case kShareButton: {
-      [self.locationBarSteadyView.trailingButton
-                 addTarget:self.dispatcher
-                    action:@selector(showShareSheetFromShareButton:)
-          forControlEvents:UIControlEventTouchUpInside];
-
-      // Add self as a target to collect the metrics.
-      [self.locationBarSteadyView.trailingButton
-                 addTarget:self
-                    action:@selector(shareButtonPressed)
-          forControlEvents:UIControlEventTouchUpInside];
-
-      [self.locationBarSteadyView.trailingButton
-          setImage:[self paddedShareImage]
-          forState:UIControlStateNormal];
-      self.locationBarSteadyView.trailingButton.accessibilityLabel =
-          l10n_util::GetNSString(IDS_IOS_TOOLS_MENU_SHARE);
-      self.locationBarSteadyView.trailingButton.accessibilityIdentifier =
-          kOmniboxShareButtonIdentifier;
-      [self.locationBarSteadyView enableTrailingButton:self.shareButtonEnabled];
       break;
     };
     case kVoiceSearchButton: {
@@ -663,38 +587,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
       [self.locationBarSteadyView enableTrailingButton:self.voiceSearchEnabled];
     }
   }
-  [self updateShareButtonGuide];
-}
-
-// Returns the share icon image with balanced vertical padding, caching the
-// rasterized image when `kLocationBarPerformanceImprovements` is enabled.
-- (UIImage*)paddedShareImage {
-  if (IsLocationBarPerformanceImprovementsEnabled() &&
-      _cachedPaddedShareImage) {
-    return _cachedPaddedShareImage;
-  }
-  // The system share image has uneven vertical padding. Add a small bottom
-  // padding to balance it.
-  UIImage* shareImage = SymbolWithPointSize(SymbolShare, kSymbolImagePointSize);
-
-  UIGraphicsImageRendererFormat* format =
-      [UIGraphicsImageRendererFormat preferredFormat];
-  format.scale = 0.0;
-  format.opaque = NO;
-  UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc]
-      initWithSize:CGSizeMake(shareImage.size.width,
-                              shareImage.size.height +
-                                  kShareIconBalancingHeightPadding)
-            format:format];
-  UIImage* paddedShareImage =
-      [renderer imageWithActions:^(UIGraphicsImageRendererContext* context) {
-        [shareImage drawInRect:CGRectMake(0, 0, shareImage.size.width,
-                                          shareImage.size.height)];
-      }];
-  if (IsLocationBarPerformanceImprovementsEnabled()) {
-    _cachedPaddedShareImage = paddedShareImage;
-  }
-  return paddedShareImage;
 }
 
 - (void)setTrailingButtonState:(TrailingButtonState)state {
@@ -702,12 +594,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     return;
   }
   _trailingButtonState = state;
-
-  if (state == kShareButton) {
-    base::UmaHistogramEnumeration("Mobile.ShareThisPage.Shown",
-                                  ShareThisPageLocation::kLocationBar);
-  }
-
   [self updateTrailingButton];
 }
 
@@ -718,16 +604,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   base::RecordAction(base::UserMetricsAction("MobileOmniboxVoiceSearch"));
   [self.dispatcher
       startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOmnibox];
-}
-
-// Called when the share button is pressed.
-// The actual share dialog is opened by the dispatcher, only collect the metrics
-// here.
-- (void)shareButtonPressed {
-  RecordAction(UserMetricsAction("MobileToolbarShareMenu"));
-  base::UmaHistogramEnumeration("Mobile.ShareThisPage.Used",
-                                ShareThisPageLocation::kLocationBar);
-  [self.delegate recordShareButtonPressed];
 }
 
 - (BOOL)shouldUseLensInLongPressMenu {
@@ -785,7 +661,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   if (!self.viewLoaded || _textOnly) {
     return;
   }
-  [self updateShareButtonGuide];
   [self updateLayoutGuide:kLocationBarSteadyViewGuide
                   forView:self.locationBarSteadyView
                    active:_active];

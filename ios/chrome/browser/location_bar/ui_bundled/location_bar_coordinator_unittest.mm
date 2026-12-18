@@ -319,23 +319,14 @@ UIWindow* ShowLocationBarInFoldedWindow(LocationBarCoordinator* coordinator) {
   return window;
 }
 
-// Tests that the omnibox never shows the share button in the iPhone Duo folded
-// layout, as the toolbar keeps its own, and keeps voice search in folded
-// landscape (compact height).
-TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFolded) {
+// Tests that the omnibox keeps voice search in the iPhone Duo folded landscape
+// layout (compact height).
+TEST_F(LocationBarCoordinatorTest, VoiceSearchButtonWhenDuoFolded) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
   UIWindow* window = ShowLocationBarInFoldedWindow(coordinator_);
   UIView* view = window.rootViewController.view;
   EXPECT_TRUE(chrome_test_util::FindViewById(
       view, kOmniboxVoiceSearchButtonIdentifier));
-  EXPECT_FALSE(
-      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
-
-  // Folded portrait.
-  window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
-  [window layoutIfNeeded];
-  EXPECT_FALSE(
-      chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
   window.hidden = YES;
   window.rootViewController = nil;
 }

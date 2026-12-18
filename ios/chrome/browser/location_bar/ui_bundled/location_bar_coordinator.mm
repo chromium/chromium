@@ -7,8 +7,6 @@
 #import "base/check.h"
 #import "base/memory/ptr_util.h"
 #import "base/memory/raw_ptr.h"
-#import "base/metrics/histogram_functions.h"
-#import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
@@ -16,7 +14,6 @@
 #import "components/omnibox/browser/location_bar_model_impl.h"
 #import "components/open_from_clipboard/clipboard_recent_content.h"
 #import "components/prefs/pref_service.h"
-#import "components/profile_metrics/browser_profile_type.h"
 #import "components/search_engines/util.h"
 #import "components/send_tab_to_self/metrics_util.h"
 #import "components/send_tab_to_self/send_tab_to_self_sync_service.h"
@@ -239,10 +236,10 @@ const size_t kMaxURLDisplayChars = 32 * 1024;
   self.viewController.delegate = self;
   // TODO(crbug.com/40670043): Use HandlerForProtocol after commands
   // protocol clean up.
-  self.viewController.dispatcher = static_cast<
-      id<ActivityServiceCommands, SceneCommands, BrowserCoordinatorCommands,
-         LensCommands, LensOverlayCommands, VoiceSearchCommands>>(
-      self.browser->GetCommandDispatcher());
+  self.viewController.dispatcher =
+      static_cast<id<SceneCommands, BrowserCoordinatorCommands, LensCommands,
+                     LensOverlayCommands, VoiceSearchCommands>>(
+          self.browser->GetCommandDispatcher());
   self.viewController.pageActionMenuHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PageActionMenuCommands);
   self.viewController.geminiHandler =
@@ -404,10 +401,6 @@ const size_t kMaxURLDisplayChars = 32 * 1024;
   self.viewController.active = active;
 }
 
-- (void)updateShareButtonGuide {
-  [self.viewController updateShareButtonGuide];
-}
-
 - (void)setTopPosition:(BOOL)topPosition {
   self.mediator.topPosition = topPosition;
 }
@@ -425,16 +418,6 @@ const size_t kMaxURLDisplayChars = 32 * 1024;
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   [browserCoordinatorHandler showComposebox];
-}
-
-- (void)recordShareButtonPressed {
-  if (!self.profile) {
-    return;
-  }
-
-  base::UmaHistogramEnumeration(
-      "iOS.LocationBar.ShareButton.PerProfileType",
-      profile_metrics::GetBrowserProfileType(self.profile));
 }
 
 - (void)locationBarVisitCopyLinkTapped {
@@ -592,10 +575,6 @@ const size_t kMaxURLDisplayChars = 32 * 1024;
 
 - (void)updateAfterNavigatingToNTP {
   [self.viewController updateForNTP:YES];
-}
-
-- (void)updateLocationShareable:(BOOL)shareable {
-  [self.viewController setShareButtonEnabled:shareable];
 }
 
 - (void)attemptShowingLensOverlayIPH {
