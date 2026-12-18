@@ -854,6 +854,36 @@ TEST_F(ContextualSearchboxScreenshareControllerTest,
 }
 #endif
 
+TEST(ContextualSearchboxScreenshareControllerStaticTest, UsesNativePicker) {
+#if BUILDFLAG(IS_MAC)
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{media::kUseSCContentSharingPicker,
+                              kOmniboxEverywhereNativeScreenPicker},
+        /*disabled_features=*/{});
+    EXPECT_EQ(ContextualSearchboxScreenshareController::UsesNativePicker(),
+              base::mac::MacOSVersion() >= 26'04'00);
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{media::kUseSCContentSharingPicker},
+        /*disabled_features=*/{kOmniboxEverywhereNativeScreenPicker});
+    EXPECT_FALSE(ContextualSearchboxScreenshareController::UsesNativePicker());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        /*enabled_features=*/{kOmniboxEverywhereNativeScreenPicker},
+        /*disabled_features=*/{media::kUseSCContentSharingPicker});
+    EXPECT_FALSE(ContextualSearchboxScreenshareController::UsesNativePicker());
+  }
+#else
+  EXPECT_FALSE(ContextualSearchboxScreenshareController::UsesNativePicker());
+#endif  // BUILDFLAG(IS_MAC)
+}
+
 #if BUILDFLAG(IS_MAC)
 using content::desktop_capture::ScopedNativePickerForTesting;
 

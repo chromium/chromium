@@ -203,6 +203,16 @@ void ContextualSearchboxScreenshareController::OnScreenshotMenuClosed() {
   }
 }
 
+// static
+bool ContextualSearchboxScreenshareController::UsesNativePicker() {
+#if BUILDFLAG(IS_MAC)
+  return ShouldUseSCContentSharingPicker() &&
+         base::FeatureList::IsEnabled(kOmniboxEverywhereNativeScreenPicker);
+#else
+  return false;
+#endif  // BUILDFLAG(IS_MAC)
+}
+
 void ContextualSearchboxScreenshareController::StartScreenshare(
     bool prefer_entire_screen,
     StartScreenshareCallback callback) {
@@ -286,12 +296,7 @@ void ContextualSearchboxScreenshareController::StartScreenshareInternal(
     return;
   }
 
-  bool use_native_picker = false;
-#if BUILDFLAG(IS_MAC)
-  use_native_picker =
-      ShouldUseSCContentSharingPicker() &&
-      base::FeatureList::IsEnabled(kOmniboxEverywhereNativeScreenPicker);
-#endif
+  const bool use_native_picker = UsesNativePicker();
 
   auto safe_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
       std::move(callback), std::nullopt);

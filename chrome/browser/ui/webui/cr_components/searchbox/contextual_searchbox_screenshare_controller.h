@@ -141,6 +141,10 @@ class ContextualSearchboxScreenshareController {
       const ContextualSearchboxScreenshareController&) = delete;
   ~ContextualSearchboxScreenshareController();
 
+  // Returns whether screenshots open the macOS system picker instead of
+  // Chrome's (macOS 26.4+ with the native picker enabled).
+  static bool UsesNativePicker();
+
   void ShowScreenshotMenu(const gfx::Rect& anchor_rect);
   void StartScreenshare(bool prefer_entire_screen,
                         StartScreenshareCallback callback);
