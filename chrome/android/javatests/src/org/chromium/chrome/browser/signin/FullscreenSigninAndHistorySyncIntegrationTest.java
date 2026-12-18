@@ -487,6 +487,7 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord("Signin.Timestamps.Android.Fullscreen.NativeInitialized")
                         .expectAnyRecord("Signin.Timestamps.Android.Fullscreen.LoadCompleted")
+                        .expectAnyRecord("Signin.Android.Fullscreen.SlowestLoadPoint")
                         .expectAnyRecord(
                                 "Signin.SignIn.Timestamps.Fullscreen.ManagementStatusLoaded")
                         .expectAnyRecord("Signin.SignIn.Timestamps.Fullscreen.SigninCompleted")

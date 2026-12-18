@@ -48,6 +48,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninLoadPoint;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
@@ -174,13 +175,7 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     @Test
     @EnableFeatures(SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS)
     public void testOnConfigurationChange_doesNotDuplicateMetrics() {
-        when(mExternalAuthUtilsMock.canUseGooglePlayServices()).thenReturn(true);
-        ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
-        UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
-        when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
-        SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);
-        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
-                mAccountPreviewDataServiceMock);
+        setUpSigninScreenDependencies();
 
         mPolicyLoadListener.set(false);
         mChildAccountStatusSupplier.set(false);
@@ -385,11 +380,46 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
         verify(mDelegateMock, never()).onFlowComplete(any());
     }
 
+    @Test
+    public void testInitialLoadCompleted_recordsSlowestLoadPoint() {
+        setUpSigninScreenDependencies();
+
+        final HistogramWatcher loadCompletedWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectAnyRecord("Signin.Timestamps.Android.Fullscreen.LoadCompleted")
+                        .expectIntRecord(
+                                "Signin.Android.Fullscreen.SlowestLoadPoint",
+                                FullscreenSigninLoadPoint.POLICY_LOAD)
+                        .build();
+
+        mChildAccountStatusSupplier.set(false);
+        mNativeInitializationPromise.fulfill(null);
+        createCoordinator(/* shouldCallTrackerDismissed= */ false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Policies are the last input to arrive, so they complete the initial load.
+        mPolicyLoadListener.set(false);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        loadCompletedWatcher.assertExpected();
+    }
+
     private void signIn() {
         mAccountManagerTestRule.addAccount(TestAccounts.AADC_ADULT_ACCOUNT);
         mAccountManagerTestRule
                 .getIdentityManager()
                 .setPrimaryAccount(TestAccounts.AADC_ADULT_ACCOUNT);
+    }
+
+    /** Sets up what the sign-in screen needs to finish its initial load. */
+    private void setUpSigninScreenDependencies() {
+        when(mExternalAuthUtilsMock.canUseGooglePlayServices()).thenReturn(true);
+        ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
+        UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
+        when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
+        SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);
+        IdentityServicesProvider.setAccountPreviewDataServiceForTesting(
+                mAccountPreviewDataServiceMock);
     }
 
     private FullscreenSigninAndHistorySyncCoordinator createCoordinator(

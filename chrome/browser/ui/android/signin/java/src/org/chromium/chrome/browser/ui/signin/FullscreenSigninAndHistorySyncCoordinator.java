@@ -283,6 +283,10 @@ public final class FullscreenSigninAndHistorySyncCoordinator extends SigninAndHi
         RecordHistogram.recordTimesHistogram(
                 "Signin.Timestamps.Android.Fullscreen.LoadCompleted",
                 SystemClock.elapsedRealtime() - mActivityStartTime);
+        RecordHistogram.recordEnumeratedHistogram(
+                "Signin.Android.Fullscreen.SlowestLoadPoint",
+                slowestLoadPoint,
+                FullscreenSigninLoadPoint.MAX);
     }
 
     @Override

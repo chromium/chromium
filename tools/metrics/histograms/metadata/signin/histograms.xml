@@ -1543,6 +1543,24 @@ prefs when the profile is loaded.  -->
   </summary>
 </histogram>
 
+<histogram name="Signin.Android.Fullscreen.SlowestLoadPoint" enum="LoadPoint"
+    expires_after="2027-06-16">
+  <owner>mziel@google.com</owner>
+  <owner>chrome-signin-mobile-team@google.com</owner>
+  <summary>
+    Analogous to MobileFre.SlowestLoadPoint. The slowest loading point among
+    native initialization, policy load, child account status load and account
+    fetching on the sign-in screen of the fullscreen sign-in and history sync
+    activity (re-FRE and other fullscreen sign-in flows; not recorded for the
+    FRE flow). Recorded together with
+    Signin.Timestamps.Android.Fullscreen.LoadCompleted, when the initial load of
+    the sign-in screen completes. Not recorded when the sign-in screen is
+    skipped (e.g. user already signed in) or when all inputs are already loaded
+    at sign-in screen creation (e.g. when returning from the history sync
+    screen). Android only.
+  </summary>
+</histogram>
+
 <histogram
     name="Signin.Android.SystemAccountManagerAccessTokenLatency.{Result}"
     units="ms" expires_after="2027-06-06">

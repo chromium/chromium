@@ -11,12 +11,12 @@ import org.chromium.build.annotations.NullMarked;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
-// LINT.IfChange(LoadPoint)
 /**
  * The input that completed the fullscreen sign-in screen's initial load, i.e. the last one to
- * arrive. Recorded in the MobileFre.SlowestLoadPoint histogram, so entries should be treated as
- * append-only.
+ * arrive. Recorded in the MobileFre.SlowestLoadPoint and Signin.Android.Fullscreen.SlowestLoadPoint
+ * histograms, so entries should be treated as append-only.
  */
+// LINT.IfChange(LoadPoint)
 @IntDef({
     FullscreenSigninLoadPoint.NATIVE_INITIALIZATION,
     FullscreenSigninLoadPoint.POLICY_LOAD,

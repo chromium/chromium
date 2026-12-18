@@ -236,7 +236,7 @@ final class FullscreenSigninStateMachine {
         if (mPhase != Phase.LOADING) return false;
         // TODO(crbug.com/579875669): Track readiness per event once FullscreenSigninMediatorLegacy
         // is removed (live checks match legacy, so changing this shifts
-        // MobileFre.SlowestLoadPoint).
+        // MobileFre.SlowestLoadPoint and Signin.Android.Fullscreen.SlowestLoadPoint).
         List<AccountInfo> accounts = mExternalState.getAccountsIfLoaded();
         if (accounts == null
                 || !mExternalState.isChildAccountStatusLoaded()
