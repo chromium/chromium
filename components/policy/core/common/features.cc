@@ -123,7 +123,7 @@ BASE_FEATURE(kPolicyUserInfoFetcherUseOmitBugWorkaround,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kCbcmRequireErrorDetailForUnenrollment,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kRemoteCommandsRetryOnPolicyKeyChange,
              base::FEATURE_ENABLED_BY_DEFAULT);
