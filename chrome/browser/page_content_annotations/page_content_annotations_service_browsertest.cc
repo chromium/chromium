@@ -1505,7 +1505,7 @@ IN_PROC_BROWSER_TEST_P(
             *ukm_recorder.GetEntryMetric(
                 entry, ukm::builders::OptimizationGuide_AnnotatedPageContent::
                            kWordsCountName));
-  EXPECT_EQ(7,
+  EXPECT_EQ(9,
             *ukm_recorder.GetEntryMetric(
                 entry, ukm::builders::OptimizationGuide_AnnotatedPageContent::
                            kNodeCountName));

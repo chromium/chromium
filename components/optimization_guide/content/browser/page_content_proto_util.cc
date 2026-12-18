@@ -560,6 +560,9 @@ void ConvertTextInfo(const blink::mojom::AIPageContentTextInfo& mojom_text_info,
       ConvertTextSize(mojom_text_info.text_style->text_size));
   text_style->set_has_emphasis(mojom_text_info.text_style->has_emphasis);
   text_style->set_color(mojom_text_info.text_style->color);
+  if (mojom_text_info.text_style->preserves_whitespace) {
+    text_style->set_preserves_whitespace(true);
+  }
 }
 
 void ConvertImageInfo(
@@ -1892,6 +1895,9 @@ base::expected<void, AIPageContentError> ConvertAIPageContentToProto(
   }
   page_content_result.proto.set_version(kAnnotatedPageContentVersion);
   page_content_result.proto.set_mode(mode);
+  if (main_frame_page_content->emits_rendered_whitespace) {
+    page_content_result.proto.set_emits_rendered_whitespace(true);
+  }
 
   return base::ok();
 }

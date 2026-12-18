@@ -77,6 +77,11 @@
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
+#include "third_party/blink/renderer/core/layout/inline/inline_item.h"
+#include "third_party/blink/renderer/core/layout/inline/inline_item_span.h"
+#include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
+#include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
+#include "third_party/blink/renderer/core/layout/layout_block_flow.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
 #include "third_party/blink/renderer/core/layout/layout_html_canvas.h"
@@ -1032,6 +1037,177 @@ bool ShouldSkipNonSalientNode(
   return false;
 }
 
+// Returns null for any text layout object, including <br>.
+Element* GetElementFor(const LayoutObject& object) {
+  return object.IsText() ? nullptr : DynamicTo<Element>(object.GetNode());
+}
+
+bool IsEmittedInlineItem(const InlineItem& item, const String& text_content) {
+  if (item.Length() == 0) {
+    return false;
+  }
+  if (item.Type() == InlineItem::kText) {
+    return true;
+  }
+  // `kControl` represents inline text control characters (not form controls).
+  // Match `LineBreaker::HandleControlItem`: only forced line breaks (`\n`) and
+  // preserved tabs (`\t`, e.g. in `white-space: pre`) render; generated break
+  // opportunities (U+200B), `\r`, and `\f` are ignored.
+  if (item.Type() == InlineItem::kControl) {
+    return item.IsForcedLineBreak() ||
+           text_content[item.StartOffset()] == uchar::kTab;
+  }
+  return false;
+}
+
+// Collects emitted layout-collapsed text for `layout_text` into `out_text`
+// (when non-null) and returns whether any text is emitted. Passing `nullptr`
+// checks for non-empty text without allocating.
+bool CollectEmittedInlineText(const LayoutText& layout_text,
+                              StringBuilder* out_text) {
+  // Exclude `<wbr>` (`LayoutWordBreak`, a `LayoutText` subclass) so it does not
+  // emit a `kText` U+200B inside `text-combine-upright: all`.
+  if (layout_text.IsWordBreak()) {
+    return false;
+  }
+  if (layout_text.IsBR()) {
+    // Suppress UA-shadow placeholder `<br>` elements inside text controls;
+    // keep light-DOM `<br>` elements even if they reuse that id.
+    const Node* node = layout_text.GetNode();
+    if (node && node->IsInUserAgentShadowRoot() &&
+        TextControlElement::IsPlaceholderBreakElement(node)) {
+      return false;
+    }
+    // `AssociateItemsWithInlines()` skips `LayoutBR`; emit `'\n'` directly
+    // (note: Blink renders `<br>` as `' '` inside `<rt>` and
+    // `text-combine-upright: all`, a minor edge case left as-is).
+    if (out_text) {
+      out_text->Append('\n');
+    }
+    return true;
+  }
+  if (!layout_text.HasValidInlineItems()) {
+    return false;
+  }
+  const LayoutBlockFlow* block_flow = layout_text.FragmentItemsContainer();
+  const InlineNodeData* data =
+      block_flow ? block_flow->GetInlineNodeData() : nullptr;
+  if (!data) {
+    return false;
+  }
+
+  bool did_emit = false;
+  const String& text_content = data->text_content;
+  for (const Member<InlineItem>& item : layout_text.GetInlineItems()->Items()) {
+    if (!IsEmittedInlineItem(*item, text_content)) {
+      continue;
+    }
+    if (!out_text) {
+      return true;
+    }
+    out_text->Append(
+        StringView(text_content, item->StartOffset(), item->Length()));
+    did_emit = true;
+  }
+  return did_emit;
+}
+
+bool ShouldUseCollapsedInlineText(const LayoutText& layout_text) {
+  if (!RuntimeEnabledFeatures::
+          AIPageContentPreserveRenderedWhitespaceEnabled()) {
+    return false;
+  }
+  if (layout_text.IsWordBreak() || layout_text.IsBR()) {
+    return true;
+  }
+  // In default mode, throttled embedded frames can be walked while not
+  // layout-clean (including recently unlocked display-locked blocks whose
+  // child `LayoutText` nodes still report `HasValidInlineItems()` after
+  // `ClearInlineNodeData()`, or dirty blocks with partially stale siblings).
+  // Fall back to `TransformedText()` rather than dropping or mixing stale text.
+  if (layout_text.GetDocument().Lifecycle().GetState() <
+      DocumentLifecycle::kLayoutClean) {
+    return false;
+  }
+  const LayoutBlockFlow* block_flow = layout_text.FragmentItemsContainer();
+  if (block_flow &&
+      (block_flow->NeedsCollectInlines() || block_flow->NeedsLayout())) {
+    return false;
+  }
+  return true;
+}
+
+// Extracts the layout-collapsed text for `layout_text` from its already-built
+// `InlineItems` and `InlineNodeData::text_content`, avoiding
+// `LayoutText::PlainText()` (which lazily allocates `OffsetMapping`,
+// duplicates `::first-letter` across sibling fragments, and runs a lossy
+// stopgap path for anonymous pseudo-element text).
+String ExtractLayoutText(const LayoutText& layout_text) {
+  if (!ShouldUseCollapsedInlineText(layout_text)) {
+    return layout_text.TransformedText();
+  }
+  StringBuilder result;
+  return CollectEmittedInlineText(layout_text, &result) ? result.ReleaseString()
+                                                        : g_empty_string;
+}
+
+bool ShouldSkipText(const LayoutText& layout_text) {
+  if (!ShouldUseCollapsedInlineText(layout_text)) {
+    return layout_text.IsAllCollapsibleWhitespace();
+  }
+  return !CollectEmittedInlineText(layout_text, /*out_text=*/nullptr);
+}
+
+// Maps a DOM selection endpoint position to its UTF-16 offset in the collapsed
+// `text_content` emitted by `ExtractLayoutText()`. Only called for the at most
+// two active selection endpoints, so `OffsetMapping` is never built otherwise.
+int ComputeSelectionOffset(const Position& position) {
+  const int raw_offset = position.ComputeOffsetInContainerNode();
+  const Node* node = position.ComputeContainerNode();
+  const auto* layout_text = node && node->IsTextNode()
+                                ? DynamicTo<LayoutText>(node->GetLayoutObject())
+                                : nullptr;
+  if (!layout_text || !ShouldUseCollapsedInlineText(*layout_text)) {
+    return raw_offset;
+  }
+  // For a remaining `LayoutTextFragment` (e.g. floated or `initial-letter`
+  // `::first-letter` in a separate block), clamp offsets at or before the
+  // fragment's start to 0 so `start_offset` cannot invert past `end_offset`.
+  if (const auto* fragment = DynamicTo<LayoutTextFragment>(layout_text);
+      fragment && fragment->IsRemainingTextLayoutObject()) {
+    if (fragment->FragmentLength() == 0 ||
+        raw_offset <= static_cast<int>(fragment->Start())) {
+      return 0;
+    }
+  }
+  if (!layout_text->HasValidInlineItems()) {
+    return raw_offset;
+  }
+  const OffsetMapping* mapping = layout_text->GetOffsetMapping();
+  const std::optional<unsigned> text_offset =
+      mapping ? mapping->GetTextContentOffset(position) : std::nullopt;
+  const LayoutBlockFlow* block_flow = layout_text->FragmentItemsContainer();
+  const InlineNodeData* data =
+      block_flow ? block_flow->GetInlineNodeData() : nullptr;
+  if (!text_offset || !data) {
+    return raw_offset;
+  }
+  int emitted_offset = 0;
+  const String& text_content = data->text_content;
+  for (const Member<InlineItem>& item :
+       layout_text->GetInlineItems()->Items()) {
+    if (!IsEmittedInlineItem(*item, text_content)) {
+      continue;
+    }
+    if (*text_offset <= item->StartOffset()) {
+      break;
+    }
+    emitted_offset +=
+        std::min(*text_offset, item->EndOffset()) - item->StartOffset();
+  }
+  return emitted_offset;
+}
+
 bool ShouldSkipSubtree(const LayoutObject& object,
                        const mojom::blink::AIPageContentOptions& options) {
   auto* layout_embedded_content = DynamicTo<LayoutEmbeddedContent>(object);
@@ -1058,7 +1234,7 @@ bool ShouldSkipSubtree(const LayoutObject& object,
 
   // Skip empty text.
   auto* layout_text = DynamicTo<LayoutText>(object);
-  if (layout_text && layout_text->IsAllCollapsibleWhitespace()) {
+  if (layout_text && ShouldSkipText(*layout_text)) {
     return true;
   }
 
@@ -1091,7 +1267,7 @@ bool ShouldRedactSubtree(
 mojom::blink::AIPageContentRedactionDecision GetRedactionDecision(
     const LayoutObject& object) {
   if (RuntimeEnabledFeatures::AIPageContentElementCSSRedactionEnabled()) {
-    if (const auto* element = DynamicTo<Element>(object.GetNode());
+    if (const auto* element = GetElementFor(object);
         element && element->HasBeenHeuristicCustomPasswordCSS()) {
       return mojom::blink::AIPageContentRedactionDecision::
           kRedacted_CustomPassword_CSS;
@@ -1158,10 +1334,13 @@ void ProcessTextNode(const LayoutText& layout_text,
   text_style->text_size = GetTextSize(layout_text.Style(), document_style);
   text_style->has_emphasis = HasEmphasis(layout_text.Style());
   text_style->color = GetColor(layout_text.Style());
+  text_style->preserves_whitespace =
+      layout_text.Style().ShouldPreserveWhiteSpaces() &&
+      RuntimeEnabledFeatures::AIPageContentPreserveRenderedWhitespaceEnabled();
 
   auto text_info = mojom::blink::AIPageContentTextInfo::New();
   text_info->text_content =
-      ReplaceUnpairedSurrogates(layout_text.TransformedText());
+      ReplaceUnpairedSurrogates(ExtractLayoutText(layout_text));
   text_info->text_style = std::move(text_style);
   attributes.text_info = std::move(text_info);
 }
@@ -1876,12 +2055,19 @@ void ProcessTableNode(const LayoutTable& layout_table,
   for (auto* section = layout_table.FirstChild(); section;
        section = section->NextSibling()) {
     if (section->IsTableCaption()) {
-      StringBuilder table_name;
       auto* caption = To<LayoutTableCaption>(section);
+      // `DisplayLockContext` force-unlocks `display: table` itself, while
+      // `display: table-caption` can still be locked independently.
+      if (AreChildrenBlockedByDisplayLock(*caption) &&
+          RuntimeEnabledFeatures::
+              AIPageContentPreserveRenderedWhitespaceEnabled()) {
+        continue;
+      }
+      StringBuilder table_name;
       for (auto* child = caption->FirstChild(); child;
            child = child->NextSibling()) {
         if (const auto* layout_text = DynamicTo<LayoutText>(*child)) {
-          table_name.Append(layout_text->TransformedText());
+          table_name.Append(ExtractLayoutText(*layout_text));
         }
       }
       table_data->table_name = ReplaceUnpairedSurrogates(table_name);
@@ -2914,6 +3100,10 @@ mojom::blink::AIPageContentPtr AIPageContentAgent::ContentBuilder::Build(
 
   mojom::blink::AIPageContentPtr page_content =
       mojom::blink::AIPageContent::New();
+  if (RuntimeEnabledFeatures::
+          AIPageContentPreserveRenderedWhitespaceEnabled()) {
+    page_content->emits_rendered_whitespace = true;
+  }
 
   DisplayLockDocumentState::ScopedForceActivatableDisplayLocks
       forced_activatable_locks;
@@ -3498,7 +3688,7 @@ AIPageContentAgent::ContentBuilder::MaybeGenerateContentNodeImpl(
   attributes.redaction_decision = GetRedactionDecision(object);
   // Compute state that is used to decide whether this node generates a
   // ContentNode before making the decision below.
-  auto* element = DynamicTo<Element>(object.GetNode());
+  auto* element = GetElementFor(object);
   // Resolve the explicit role once for all node metadata, in both modes.
   // Native or implicit roles must not supply ARIA-only semantics.
   const ax::mojom::blink::Role aria_role =
@@ -3746,7 +3936,7 @@ void AIPageContentAgent::ContentBuilder::AddAnnotatedRoles(
   }
 
   // Element specific roles below.
-  const auto* element = DynamicTo<HTMLElement>(object.GetNode());
+  const auto* element = DynamicTo<HTMLElement>(GetElementFor(object));
   if (!element) {
     return;
   }
@@ -4064,13 +4254,13 @@ void AIPageContentAgent::ContentBuilder::AddFrameInteractionInfo(
     if (start_node) {
       selection.start_dom_node_id = AddInteractiveNode(*start_node);
 
-      selection.start_offset = start_position.ComputeOffsetInContainerNode();
+      selection.start_offset = ComputeSelectionOffset(start_position);
     }
 
     if (end_node) {
       selection.end_dom_node_id = AddInteractiveNode(*end_node);
 
-      selection.end_offset = end_position.ComputeOffsetInContainerNode();
+      selection.end_offset = ComputeSelectionOffset(end_position);
     }
   }
 
@@ -4222,7 +4412,7 @@ void AIPageContentAgent::ContentBuilder::AddNodeInteractionInfo(
       mojom::blink::AIPageContentNodeInteractionInfo::New();
   AddInteractionInfoForHitTesting(node, *node_interaction_info);
 
-  auto* element = DynamicTo<Element>(object.GetNode());
+  auto* element = GetElementFor(object);
   // Strongly disabled nodes are not valid action targets, so do not populate
   // their normal clickability or focus signals. Keep hit-testing info for
   // visible nodes so consumers know they consume events in the viewport;
@@ -4321,7 +4511,7 @@ void AIPageContentAgent::ContentBuilder::AddInteractionDisabledReasons(
     reasons.push_back(Reason::kVisuallyUnreachable);
   }
 
-  const auto* element = DynamicTo<Element>(object.GetNode());
+  const auto* element = GetElementFor(object);
   if (!element) {
     return;
   }

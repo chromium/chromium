@@ -89,7 +89,8 @@ blink::mojom::AIPageContentNodePtr CreateTextNode(
     std::string text,
     blink::mojom::AIPageContentTextSize text_size,
     bool has_emphasis,
-    unsigned int color) {
+    unsigned int color,
+    bool preserves_whitespace = false) {
   auto text_node =
       CreateContentNode(blink::mojom::AIPageContentAttributeType::kText);
   text_node->content_attributes->text_info =
@@ -101,6 +102,8 @@ blink::mojom::AIPageContentNodePtr CreateTextNode(
   text_node->content_attributes->text_info->text_style->has_emphasis =
       has_emphasis;
   text_node->content_attributes->text_info->text_style->color = color;
+  text_node->content_attributes->text_info->text_style->preserves_whitespace =
+      preserves_whitespace;
   return text_node;
 }
 
@@ -335,6 +338,46 @@ TEST_P(PageContentProtoUtilTestIframeSilentFail, IframeDestroyed) {
 INSTANTIATE_TEST_SUITE_P(All,
                          PageContentProtoUtilTestIframeSilentFail,
                          testing::Bool());
+
+TEST_F(PageContentProtoUtilTest, WhitespaceFlags) {
+  auto root_content = CreatePageContent();
+  root_content->root_node->children_nodes.emplace_back(
+      CreateTextNode("  pre", blink::mojom::AIPageContentTextSize::kM,
+                     /*has_emphasis=*/false, MakeRgbColor(0, 0, 0),
+                     /*preserves_whitespace=*/true));
+  root_content->root_node->children_nodes.emplace_back(
+      CreateTextNode("normal", blink::mojom::AIPageContentTextSize::kM,
+                     /*has_emphasis=*/false, MakeRgbColor(0, 0, 0),
+                     /*preserves_whitespace=*/false));
+
+  AIPageContentResult page_content;
+  ASSERT_TRUE(
+      ConvertAIPageContentToProto(root_content, page_content).has_value());
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 2);
+  const auto& pre_style = page_content.proto.root_node()
+                              .children_nodes(0)
+                              .content_attributes()
+                              .text_data()
+                              .text_style();
+  EXPECT_TRUE(pre_style.has_preserves_whitespace());
+  EXPECT_TRUE(pre_style.preserves_whitespace());
+  const auto& normal_style = page_content.proto.root_node()
+                                 .children_nodes(1)
+                                 .content_attributes()
+                                 .text_data()
+                                 .text_style();
+  EXPECT_FALSE(normal_style.has_preserves_whitespace());
+  EXPECT_FALSE(normal_style.preserves_whitespace());
+  EXPECT_FALSE(page_content.proto.has_emits_rendered_whitespace());
+
+  auto rendered_root = CreatePageContent();
+  rendered_root->emits_rendered_whitespace = true;
+  AIPageContentResult rendered_page_content;
+  ASSERT_TRUE(ConvertAIPageContentToProto(rendered_root, rendered_page_content)
+                  .has_value());
+  EXPECT_TRUE(rendered_page_content.proto.has_emits_rendered_whitespace());
+  EXPECT_TRUE(rendered_page_content.proto.emits_rendered_whitespace());
+}
 
 TEST_F(PageContentProtoUtilTest, Basic) {
   auto root_content = CreatePageContent();

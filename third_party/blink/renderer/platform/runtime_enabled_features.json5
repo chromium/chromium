@@ -476,6 +476,15 @@
       status: "stable"
     },
     {
+      // Emit collapsed/rendered inline text (including rendered inter-element
+      // spaces and <br> newlines) instead of skipping
+      // IsAllCollapsibleWhitespace() and emitting uncollapsed TransformedText().
+      // Killswitch for https://crbug.com/430110231. Landed in M162, remove
+      // after M163.
+      name: "AIPageContentPreserveRenderedWhitespace",
+      status: "stable",
+    },
+    {
       // Require PrePaint to have run before setting
       // VisualRectFlag::kUseGeometryMapper in AIPageContentAgent.
       // Killswitch for https://crbug.com/593895757. Landed in M161, remove

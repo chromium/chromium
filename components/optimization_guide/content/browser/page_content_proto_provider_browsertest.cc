@@ -393,7 +393,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, BasicDefault) {
   EXPECT_EQ(page_content().version(),
             optimization_guide::proto::ANNOTATED_PAGE_CONTENT_VERSION_1_0);
   EXPECT_EQ(page_content().root_node().children_nodes().size(), 1);
-  AssertHasText(page_content().root_node(), "Non empty simple page\n\n");
+  AssertHasText(page_content().root_node(), "Non empty simple page");
   EXPECT_FALSE(
       page_content().root_node().content_attributes().has_interaction_info());
 }
@@ -410,7 +410,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, BasicActionable) {
                 ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS);
   const auto& root_node = ActionableContentRootNode();
   EXPECT_EQ(root_node.children_nodes().size(), 1);
-  AssertIsTextNode(root_node.children_nodes()[0], "Non empty simple page\n\n");
+  AssertIsTextNode(root_node.children_nodes()[0], "Non empty simple page");
 
   const auto& root_geometry = root_node.content_attributes().geometry();
   EXPECT_EQ(root_geometry.outer_bounding_box().x(), 0);
@@ -602,7 +602,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, ForLabel) {
   EXPECT_EQ(page_content().version(),
             optimization_guide::proto::ANNOTATED_PAGE_CONTENT_VERSION_1_0);
 
-  EXPECT_EQ(ActionableContentRootNode().children_nodes().size(), 2);
+  EXPECT_EQ(ActionableContentRootNode().children_nodes().size(), 3);
 
   const auto& input = ActionableContentRootNode().children_nodes()[0];
   ASSERT_TRUE(input.content_attributes().has_interaction_info());
@@ -611,7 +611,9 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, ForLabel) {
       testing::UnorderedElementsAre(
           optimization_guide::proto::CLICKABILITY_REASON_CLICKABLE_CONTROL));
 
-  const auto& label = ActionableContentRootNode().children_nodes()[1];
+  AssertIsTextNode(ActionableContentRootNode().children_nodes()[1], " ");
+
+  const auto& label = ActionableContentRootNode().children_nodes()[2];
   EXPECT_EQ(label.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_LABEL);
   ASSERT_TRUE(label.content_attributes().has_interaction_info());
@@ -764,7 +766,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   EXPECT_EQ(page_content().version(),
             optimization_guide::proto::ANNOTATED_PAGE_CONTENT_VERSION_1_0);
 
-  EXPECT_EQ(ActionableContentRootNode().children_nodes().size(), 2);
+  EXPECT_EQ(ActionableContentRootNode().children_nodes().size(), 3);
 
   const auto& input = ActionableContentRootNode().children_nodes()[0];
   ASSERT_TRUE(input.content_attributes().has_interaction_info());
@@ -773,7 +775,9 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
       testing::UnorderedElementsAre(
           optimization_guide::proto::CLICKABILITY_REASON_CLICKABLE_CONTROL));
 
-  const auto& label = ActionableContentRootNode().children_nodes()[1];
+  AssertIsTextNode(ActionableContentRootNode().children_nodes()[1], " ");
+
+  const auto& label = ActionableContentRootNode().children_nodes()[2];
   EXPECT_EQ(label.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_LABEL);
   ASSERT_TRUE(label.content_attributes().has_interaction_info());
@@ -898,7 +902,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   LoadData(std::move(request));
 
   EXPECT_EQ(page_content().root_node().children_nodes().size(), 1);
-  AssertHasText(page_content().root_node(), "Non empty simple page\n\n");
+  AssertHasText(page_content().root_node(), "Non empty simple page");
   EXPECT_FALSE(page_content().root_node().content_attributes().has_geometry());
 }
 
@@ -911,7 +915,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   LoadData(std::move(request));
 
   EXPECT_EQ(page_content().root_node().children_nodes().size(), 1);
-  AssertHasText(page_content().root_node(), "Non empty simple page\n\n");
+  AssertHasText(page_content().root_node(), "Non empty simple page");
   EXPECT_FALSE(page_content().root_node().content_attributes().has_geometry());
 }
 
@@ -973,7 +977,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, MathML) {
   LoadPage(https_server()->GetURL("/mathml.html"));
 
   // The visibility:hidden formula in mathml.html is omitted.
-  ASSERT_EQ(page_content().root_node().children_nodes_size(), 3);
+  ASSERT_EQ(page_content().root_node().children_nodes_size(), 4);
 
   // 1. MathML formula (fraction)
   const auto& math_node = page_content().root_node().children_nodes(0);
@@ -1042,13 +1046,15 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, MathML) {
             optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT);
   EXPECT_EQ(matrix_text.content_attributes().text_data().text_content(), "1");
 
+  AssertIsTextNode(page_content().root_node().children_nodes(2), " ");
+
   // 3. Formula wrapped in an anchor
-  const auto& anchor_node = page_content().root_node().children_nodes(2);
+  const auto& anchor_node = page_content().root_node().children_nodes(3);
   EXPECT_EQ(anchor_node.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR);
   EXPECT_EQ(anchor_node.content_attributes().anchor_data().url(),
             "https://example.com/equation");
-  ASSERT_EQ(anchor_node.children_nodes_size(), 1);
+  ASSERT_EQ(anchor_node.children_nodes_size(), 2);
 
   const auto& linked_math = anchor_node.children_nodes(0);
   ASSERT_TRUE(linked_math.content_attributes().has_math_data());
@@ -1074,6 +1080,11 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest, MathML) {
   EXPECT_EQ(linked_child2.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT);
   EXPECT_EQ(linked_child2.content_attributes().text_data().text_content(), "0");
+
+  // The following `<math style="visibility: hidden">` in `mathml.html` still
+  // participates in inline layout, so Blink preserves the trailing space inside
+  // the anchor.
+  AssertIsTextNode(anchor_node.children_nodes(1), " ");
 }
 
 namespace {
@@ -1547,7 +1558,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
   LoadData(GetActionableAIPageContentOptions());
 
   const auto& root_node = ActionableContentRootNode();
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  ASSERT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& b_frame = root_node.children_nodes()[0];
   EXPECT_EQ(b_frame.content_attributes().attribute_type(),
@@ -1561,13 +1572,14 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
   const auto& b_frame_root =
       ContentRootNodeForFrameActionableMode(b_frame.children_nodes()[0]);
   EXPECT_EQ(b_frame_root.children_nodes().size(), 1);
-  AssertIsTextNode(b_frame_root.children_nodes()[0],
-                   "This page has no title.\n\n");
+  AssertIsTextNode(b_frame_root.children_nodes()[0], "This page has no title.");
   const auto& b_geometry = b_frame.content_attributes().geometry();
   AssertRectsEqual(b_geometry.outer_bounding_box(),
                    b_geometry.visible_bounding_box());
 
-  const auto& c_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& c_frame = root_node.children_nodes()[2];
   EXPECT_EQ(c_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
   const auto& c_frame_data = c_frame.content_attributes().iframe_data();
@@ -1579,8 +1591,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
   const auto& c_frame_root =
       ContentRootNodeForFrameActionableMode(c_frame.children_nodes()[0]);
   EXPECT_EQ(c_frame_root.children_nodes().size(), 1);
-  AssertIsTextNode(c_frame_root.children_nodes()[0],
-                   "This page has no title.\n\n");
+  AssertIsTextNode(c_frame_root.children_nodes()[0], "This page has no title.");
   const auto& c_geometry = c_frame.content_attributes().geometry();
   AssertRectsEqual(c_geometry.outer_bounding_box(),
                    c_geometry.visible_bounding_box());
@@ -1602,7 +1613,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
 
   const auto& root_node = ActionableContentRootNode();
 
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  ASSERT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& same_site_frame = root_node.children_nodes()[0];
   EXPECT_EQ(same_site_frame.content_attributes().attribute_type(),
@@ -1618,13 +1629,15 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
       same_site_frame.children_nodes()[0]);
   EXPECT_EQ(same_site_frame_root.children_nodes().size(), 1);
   AssertIsTextNode(same_site_frame_root.children_nodes()[0],
-                   "This page has no title.\n\n");
+                   "This page has no title.");
   const auto& same_site_geometry =
       same_site_frame.content_attributes().geometry();
   AssertRectsEqual(same_site_geometry.outer_bounding_box(),
                    same_site_geometry.visible_bounding_box());
 
-  const auto& cross_site_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& cross_site_frame = root_node.children_nodes()[2];
   EXPECT_EQ(cross_site_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
   const auto& cross_site_frame_data =
@@ -1762,7 +1775,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   run_loop2.Run();
 
   EXPECT_TRUE(has_page_content());
-  AssertHasText(page_content().root_node(), "Non empty simple page\n\n");
+  AssertHasText(page_content().root_node(), "Non empty simple page");
 }
 
 IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
@@ -1985,7 +1998,7 @@ IN_PROC_BROWSER_TEST_F(ScaledPageContentProtoProviderBrowserTest, ScaleSizes) {
   EXPECT_EQ(page_content().version(),
             optimization_guide::proto::ANNOTATED_PAGE_CONTENT_VERSION_1_0);
   EXPECT_EQ(page_content().root_node().children_nodes().size(), 1);
-  AssertHasText(page_content().root_node(), "Non empty simple page\n\n");
+  AssertHasText(page_content().root_node(), "Non empty simple page");
   EXPECT_FALSE(
       page_content().root_node().content_attributes().has_interaction_info());
 
@@ -2359,7 +2372,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   // should resolve against the document URL.
   EXPECT_EQ(form_data.action_url(), https_server()->GetURL("/initial").spec());
 
-  ASSERT_EQ(form_node.children_nodes().size(), 3);
+  ASSERT_EQ(form_node.children_nodes().size(), 5);
 
   // Text input should have no redaction necessary
   const auto& text_input = form_node.children_nodes()[0];
@@ -2370,8 +2383,10 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
       text_input.content_attributes().form_control_data().redaction_decision(),
       optimization_guide::proto::REDACTION_DECISION_NO_REDACTION_NECESSARY);
 
+  AssertIsTextNode(form_node.children_nodes()[1], " ");
+
   // Empty password should be unredacted
-  const auto& empty_password = form_node.children_nodes()[1];
+  const auto& empty_password = form_node.children_nodes()[2];
   EXPECT_EQ(empty_password.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL);
   ASSERT_TRUE(empty_password.content_attributes().has_form_control_data());
@@ -2381,8 +2396,10 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
           .redaction_decision(),
       optimization_guide::proto::REDACTION_DECISION_UNREDACTED_EMPTY_PASSWORD);
 
+  AssertIsTextNode(form_node.children_nodes()[3], " ");
+
   // Filled password should be redacted
-  const auto& filled_password = form_node.children_nodes()[2];
+  const auto& filled_password = form_node.children_nodes()[4];
   EXPECT_EQ(filled_password.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL);
   ASSERT_TRUE(filled_password.content_attributes().has_form_control_data());
@@ -2403,11 +2420,11 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
 
   // Re-examine the form after updating both the action and field type.
   const auto& form_node_after = page_content().root_node().children_nodes()[0];
-  ASSERT_EQ(form_node_after.children_nodes().size(), 3);
+  ASSERT_EQ(form_node_after.children_nodes().size(), 5);
   ASSERT_TRUE(form_node_after.content_attributes().has_form_data());
   EXPECT_EQ(form_node_after.content_attributes().form_data().action_url(),
             "https://example.com/submit");
-  const auto& changed_field = form_node_after.children_nodes()[2];
+  const auto& changed_field = form_node_after.children_nodes()[4];
   EXPECT_EQ(changed_field.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL);
   ASSERT_TRUE(changed_field.content_attributes().has_form_control_data());
@@ -3038,7 +3055,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderSubframeTimeoutBrowserTest,
   EXPECT_GE(elapsed_time, GetTimeout());
 
   const auto& root_node = ActionableContentRootNode();
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  EXPECT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& b_frame = root_node.children_nodes()[0];
   EXPECT_EQ(b_frame.content_attributes().attribute_type(),
@@ -3049,7 +3066,9 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderSubframeTimeoutBrowserTest,
                         ->GetLastCommittedOrigin());
   EXPECT_FALSE(b_frame.content_attributes().is_ad_related());
 
-  const auto& c_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& c_frame = root_node.children_nodes()[2];
   EXPECT_EQ(c_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
 
@@ -3093,7 +3112,7 @@ IN_PROC_BROWSER_TEST_P(
   loading_run_loop.Run();
 
   const auto& root_node = ActionableContentRootNode();
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  EXPECT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& b_frame = root_node.children_nodes()[0];
   EXPECT_EQ(b_frame.content_attributes().attribute_type(),
@@ -3104,7 +3123,9 @@ IN_PROC_BROWSER_TEST_P(
                         ->GetLastCommittedOrigin());
   EXPECT_FALSE(b_frame.content_attributes().is_ad_related());
 
-  const auto& c_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& c_frame = root_node.children_nodes()[2];
   EXPECT_EQ(c_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
   const auto& c_frame_data = c_frame.content_attributes().iframe_data();
@@ -3142,7 +3163,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderSubframeTimeoutBrowserTest,
   loading_run_loop.Run();
 
   const auto& root_node = ActionableContentRootNode();
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  EXPECT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& b_frame = root_node.children_nodes()[0];
   EXPECT_EQ(b_frame.content_attributes().attribute_type(),
@@ -3153,7 +3174,9 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderSubframeTimeoutBrowserTest,
                         ->GetLastCommittedOrigin());
   EXPECT_FALSE(b_frame.content_attributes().is_ad_related());
 
-  const auto& c_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& c_frame = root_node.children_nodes()[2];
   EXPECT_EQ(c_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
   const auto& c_frame_data = c_frame.content_attributes().iframe_data();
@@ -3422,7 +3445,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestNoTimeouts,
   EXPECT_TRUE(has_page_content());
 
   const auto& root_node = ActionableContentRootNode();
-  EXPECT_EQ(root_node.children_nodes().size(), 2);
+  EXPECT_EQ(root_node.children_nodes().size(), 3);
 
   const auto& b_frame = root_node.children_nodes()[0];
   EXPECT_EQ(b_frame.content_attributes().attribute_type(),
@@ -3433,7 +3456,9 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestNoTimeouts,
                         ->GetLastCommittedOrigin());
   EXPECT_FALSE(b_frame.content_attributes().is_ad_related());
 
-  const auto& c_frame = root_node.children_nodes()[1];
+  AssertIsTextNode(root_node.children_nodes()[1], " ");
+
+  const auto& c_frame = root_node.children_nodes()[2];
   EXPECT_EQ(c_frame.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
 

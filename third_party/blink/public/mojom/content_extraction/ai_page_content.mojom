@@ -370,6 +370,10 @@ struct AIPageContentTextStyle {
 
   // Color as a 32 bit RGBA value.
   uint32 color;
+
+  // Whether CSS `white-space` preserves spaces, tabs, and line breaks (`pre`,
+  // `pre-wrap`, or `break-spaces`).
+  bool preserves_whitespace;
 };
 
 struct AIPageContentTextInfo {
@@ -760,6 +764,11 @@ struct AIPageContent {
   // The bounding boxes for rendered passwords. This data is for client-side
   // use only.
   array<gfx.mojom.Rect> visible_bounding_boxes_for_password_redaction;
+
+  // True when text_content across the tree reflects rendered whitespace rather
+  // than legacy uncollapsed text. Note: a throttled embedded local frame that
+  // is not layout-clean may still fall back to TransformedText().
+  bool emits_rendered_whitespace;
 };
 
 enum AIPageContentMode {
