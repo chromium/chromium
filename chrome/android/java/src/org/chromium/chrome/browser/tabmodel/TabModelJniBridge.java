@@ -583,6 +583,8 @@ public abstract class TabModelJniBridge implements TabModelInternal {
 
         getTabRemover().closeTabs(params, /* allowDialog= */ false);
 
+        if (TabModel.isDormantTabModel(getTabModelType())) return;
+
         // Open a new tab if all tabs are closed.
         for (Tab tab : this) {
             if (!tab.isCustomTab()) {

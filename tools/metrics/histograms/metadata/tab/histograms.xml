@@ -2350,6 +2350,30 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Tabs.ArchivedTabs.ClearBrowsingData.Outcome"
+    enum="ArchivedTabsClearBrowsingDataOutcome" expires_after="2027-06-11">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    (Android only) Records the outcome of preparing ArchivedTabModelOrchestrator
+    and waiting for archived tab state initialization before clearing tab
+    browsing data (via Clear Browsing Data or Sign-Out) when archived tabs
+    teardown is enabled and the profile is valid.
+  </summary>
+</histogram>
+
+<histogram name="Tabs.ArchivedTabs.ClearBrowsingData.WaitTimeMs" units="ms"
+    expires_after="2027-06-11">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    (Android only) Records how long Clear Browsing Data or Sign-Out waited
+    asynchronously for ArchivedTabModelOrchestrator tab state initialization
+    before proceeding (whether initialization completed, the orchestrator was
+    destroyed, or the 10s wait timed out).
+  </summary>
+</histogram>
+
 <histogram name="Tabs.ArchivedTabs.MaxLimitReachedAt" units="count"
     expires_after="2027-05-02">
   <owner>wylieb@google.com</owner>

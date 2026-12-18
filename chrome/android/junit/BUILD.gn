@@ -537,9 +537,11 @@ if (is_android) {
       "//base:tristate_java",
       "//chrome/android:chrome_java",
       "//chrome/browser/android/customtabs:java",
+      "//chrome/browser/browsing_data/android:java",
       "//chrome/browser/tabpersistence:java",
       "//chrome/browser/ui/android/edge_to_edge:factory_java",
       "//components/browser_ui/accessibility/android:page_zoom_utils_java",
+      "//components/browsing_data/core:java",
       "//components/split_tabs:split_tabs_java",
     ]
   }

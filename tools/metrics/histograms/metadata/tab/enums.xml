@@ -64,6 +64,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java:ArchivedTabCleanupGate) -->
 
+<!-- LINT.IfChange(ArchivedTabsClearBrowsingDataOutcome) -->
+
+<enum name="ArchivedTabsClearBrowsingDataOutcome">
+  <int value="0" label="Fast skip"/>
+  <int value="1" label="Ready synchronously"/>
+  <int value="2" label="Ready asynchronously"/>
+  <int value="3" label="No orchestrator"/>
+  <int value="4" label="Destroyed while waiting"/>
+  <int value="5" label="Timed out"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/app/tabmodel/ArchivedTabModelOrchestrator.java:ArchivedTabsClearBrowsingDataOutcome) -->
+
 <!-- LINT.IfChange(AttemptFastKillForDiscardResult) -->
 
 <enum name="AttemptFastKillForDiscardResult">

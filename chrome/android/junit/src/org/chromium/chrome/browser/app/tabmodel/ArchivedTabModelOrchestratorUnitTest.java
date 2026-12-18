@@ -38,17 +38,25 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
+import org.chromium.base.Callback;
 import org.chromium.base.FakeTimeTestRule;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.ArchivedTabsClearBrowsingDataOutcome;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataBridgeJni;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
+import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -125,6 +133,7 @@ public class ArchivedTabModelOrchestratorUnitTest {
     public void tearDown() {
         ArchivedTabModelOrchestrator.getActivityTabModelOrchestratorsForTesting().clear();
         ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
+        ProfileManager.onProfileDestroyed(mMockProfile);
         ArchivedTabModelOrchestrator.setInstanceForTesting(null);
         TabArchiveSettings.getInstance().resetSettingsForTesting();
         TabArchiveSettings.setInstanceForTesting(null);
@@ -1569,6 +1578,210 @@ public class ArchivedTabModelOrchestratorUnitTest {
             orchestrator.setTabStateInitializedForTesting(true);
         }
         return selector;
+    }
+
+    private void runBrowsingDataAndExpectOutcome(
+            Callback<@Nullable Destroyable> onReady,
+            @ArchivedTabModelOrchestrator.ArchivedTabsClearBrowsingDataOutcome int outcome) {
+        try (var ignored =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Tabs.ArchivedTabs.ClearBrowsingData.Outcome", outcome)) {
+            ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(
+                    mMockProfile, onReady);
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    @SuppressWarnings("unchecked")
+    public void testRunWithArchivedTabsReadyForBrowsingData_earlyExitsAndSync() {
+        stubValidProfile(mMockProfile);
+        Callback<@Nullable Destroyable> onReady = mock(Callback.class);
+
+        // Fast-skip when uninstantiated and archived tab count is 0.
+        TabArchiveSettings.getInstance().setArchivedTabCount(0);
+        runBrowsingDataAndExpectOutcome(onReady, ArchivedTabsClearBrowsingDataOutcome.FAST_SKIP);
+        verify(onReady).onResult(null);
+        assertFalse(ArchivedTabModelOrchestrator.isInstantiatedForProfile(mMockProfile));
+
+        // Uninstantiated with archivedTabCount > 0 (missing TabContentManager) -> NO_ORCHESTRATOR.
+        clearInvocations(onReady);
+        TabArchiveSettings.getInstance().setArchivedTabCount(1);
+        runBrowsingDataAndExpectOutcome(
+                onReady, ArchivedTabsClearBrowsingDataOutcome.NO_ORCHESTRATOR);
+        verify(onReady).onResult(null);
+
+        // Uninitialized tab models -> NO_ORCHESTRATOR, 0 lease.
+        clearInvocations(onReady);
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mOrchestrator);
+        runBrowsingDataAndExpectOutcome(
+                onReady, ArchivedTabsClearBrowsingDataOutcome.NO_ORCHESTRATOR);
+        verify(onReady).onResult(null);
+        assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+
+        // Ready sync -> READY_SYNC, holds lease until destroyed.
+        clearInvocations(onReady);
+        mOrchestrator.markTabModelsInitialized();
+        mOrchestrator.setTabStateInitializedForTesting(true);
+        runBrowsingDataAndExpectOutcome(onReady, ArchivedTabsClearBrowsingDataOutcome.READY_SYNC);
+        ArgumentCaptor<@Nullable Destroyable> lease = ArgumentCaptor.forClass(Destroyable.class);
+        verify(onReady).onResult(lease.capture());
+        assertNotNull(lease.getValue());
+        assertEquals(1, mOrchestrator.getLeaseCountForTesting());
+        lease.getValue().destroy();
+        assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+
+        // Flag disabled -> bypasses lease and records no outcome.
+        clearInvocations(onReady);
+        FeatureOverrides.disable(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN);
+        try (var ignored =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Tabs.ArchivedTabs.ClearBrowsingData.Outcome")
+                        .build()) {
+            ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(
+                    mMockProfile, onReady);
+        }
+        verify(onReady).onResult(null);
+        assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    @SuppressWarnings("unchecked")
+    public void testRunWithArchivedTabsReadyForBrowsingData_asyncAndTimeout() {
+        stubValidProfile(mMockProfile);
+        String outcomeHist = "Tabs.ArchivedTabs.ClearBrowsingData.Outcome";
+        String waitHist = "Tabs.ArchivedTabs.ClearBrowsingData.WaitTimeMs";
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mOrchestrator);
+        mOrchestrator.markTabModelsInitialized();
+        Callback<@Nullable Destroyable> onReady = mock(Callback.class);
+
+        // Async init posts onReady(lease) rather than running inline; 10s advance doesn't re-fire.
+        ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(mMockProfile, onReady);
+        assertEquals(1, mOrchestrator.getLeaseCountForTesting());
+        try (var ignored =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                outcomeHist, ArchivedTabsClearBrowsingDataOutcome.READY_ASYNC)
+                        .expectAnyRecord(waitHist)
+                        .build()) {
+            mOrchestrator.setTabStateInitializedForTesting(true);
+            verify(onReady, never()).onResult(any());
+            ShadowLooper.idleMainLooper();
+        }
+        ArgumentCaptor<@Nullable Destroyable> lease = ArgumentCaptor.forClass(Destroyable.class);
+        verify(onReady, times(1)).onResult(lease.capture());
+        assertNotNull(lease.getValue());
+        ShadowLooper.idleMainLooper(10_000, TimeUnit.MILLISECONDS);
+        verify(onReady, times(1)).onResult(any());
+        lease.getValue().destroy();
+        assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+
+        // Fresh uninitialized wait: 10s advance -> TIMEOUT, releases lease, late init ignored.
+        clearInvocations(onReady);
+        mOrchestrator.setTabStateInitializedForTesting(false);
+        ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(mMockProfile, onReady);
+        assertEquals(1, mOrchestrator.getLeaseCountForTesting());
+        try (var ignored =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(outcomeHist, ArchivedTabsClearBrowsingDataOutcome.TIMEOUT)
+                        .expectIntRecord(waitHist, 10_000)
+                        .build()) {
+            mFakeTimeTestRule.advanceMillis(10_000);
+            ShadowLooper.idleMainLooper(10_000, TimeUnit.MILLISECONDS);
+        }
+        assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+        verify(onReady, times(1)).onResult(null);
+        mOrchestrator.setTabStateInitializedForTesting(true);
+        ShadowLooper.idleMainLooper();
+        verify(onReady, times(1)).onResult(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    @SuppressWarnings("unchecked")
+    public void testRunWithArchivedTabsReadyForBrowsingData_destroyedWhileWaiting() {
+        stubValidProfile(mMockProfile);
+        ArchivedTabModelOrchestrator.setInstanceForTesting(mOrchestrator);
+        mOrchestrator.markTabModelsInitialized();
+        Callback<@Nullable Destroyable> onReady = mock(Callback.class);
+
+        ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(mMockProfile, onReady);
+        assertEquals(1, mOrchestrator.getLeaseCountForTesting());
+        try (var ignored =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Tabs.ArchivedTabs.ClearBrowsingData.Outcome",
+                        ArchivedTabsClearBrowsingDataOutcome.DESTROYED_WHILE_WAITING)) {
+            mOrchestrator.destroy();
+            assertEquals(0, mOrchestrator.getLeaseCountForTesting());
+            verify(onReady, never()).onResult(any());
+            ShadowLooper.idleMainLooper();
+        }
+        verify(onReady, times(1)).onResult(null);
+
+        // Init completes and posts callback, then orchestrator is destroyed before it runs.
+        ArchivedTabModelOrchestrator.setInstanceForTesting(null);
+        TabArchiveSettings.getInstance().setArchivedTabCount(1);
+        ArchivedTabModelOrchestrator postDestroyed =
+                createProfileOrchestrator(/* tabStateInitialized= */ false, mMockTabArchiver);
+        clearInvocations(onReady);
+        ArchivedTabModelOrchestrator.runWithArchivedTabsReadyForBrowsingData(mMockProfile, onReady);
+        try (var ignored =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabs.ClearBrowsingData.Outcome",
+                                ArchivedTabsClearBrowsingDataOutcome.DESTROYED_WHILE_WAITING)
+                        .expectAnyRecord("Tabs.ArchivedTabs.ClearBrowsingData.WaitTimeMs")
+                        .build()) {
+            postDestroyed.setTabStateInitializedForTesting(true);
+            postDestroyed.destroy();
+            assertEquals(1, postDestroyed.getLeaseCountForTesting());
+            ShadowLooper.idleMainLooper();
+        }
+        assertEquals(0, postDestroyed.getLeaseCountForTesting());
+        verify(onReady, times(1)).onResult(null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testBrowsingDataDelegateServiceImpl() {
+        BrowsingDataBridge.Natives mockJni = mock(BrowsingDataBridge.Natives.class);
+        BrowsingDataBridgeJni.setInstanceForTesting(mockJni);
+        BrowsingDataBridge.OnClearBrowsingDataListener listener =
+                mock(BrowsingDataBridge.OnClearBrowsingDataListener.class);
+        int[] tabs = {BrowsingDataType.TABS};
+        ArgumentCaptor<BrowsingDataBridge.OnClearBrowsingDataListener> jniListener =
+                ArgumentCaptor.forClass(BrowsingDataBridge.OnClearBrowsingDataListener.class);
+
+        ArchivedTabModelOrchestrator profileOrch =
+                createProfileOrchestrator(/* tabStateInitialized= */ true, mMockTabArchiver);
+        BrowsingDataBridge.getForProfile(mMockProfile)
+                .clearBrowsingData(listener, tabs, TimePeriod.ALL_TIME);
+        assertEquals(1, profileOrch.getLeaseCountForTesting());
+        verify(mockJni)
+                .clearBrowsingData(
+                        eq(mMockProfile),
+                        jniListener.capture(),
+                        eq(tabs),
+                        eq(TimePeriod.ALL_TIME),
+                        any(),
+                        any());
+        jniListener.getValue().onBrowsingDataCleared();
+        assertEquals(0, profileOrch.getLeaseCountForTesting());
+        verify(listener).onBrowsingDataCleared();
+
+        ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
+        TabArchiveSettings.getInstance().setArchivedTabCount(1);
+        BrowsingDataBridge.getForProfile(mMockProfile)
+                .clearBrowsingData(listener, tabs, TimePeriod.ALL_TIME);
+        verify(mockJni)
+                .clearBrowsingData(
+                        eq(mMockProfile),
+                        eq(listener),
+                        eq(tabs),
+                        eq(TimePeriod.ALL_TIME),
+                        any(),
+                        any());
     }
 
     private static class UnarchiveUndoTestFixture {

@@ -38,7 +38,9 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.browsing_data.BrowsingDataBridge;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
@@ -81,8 +83,10 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -110,6 +114,20 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         void onTabModelCreated(TabModel archivedTabModel);
     }
 
+    /**
+     * {@link BrowsingDataBridge.ArchivedTabsLeaseDelegate} implementation loaded via {@code
+     * ServiceLoaderUtil}.
+     */
+    @ServiceImpl(BrowsingDataBridge.ArchivedTabsLeaseDelegate.class)
+    public static final class ArchivedTabsLeaseDelegateImpl
+            implements BrowsingDataBridge.ArchivedTabsLeaseDelegate {
+        @Override
+        public void runWithArchivedTabsReady(
+                Profile profile, Callback<@Nullable Destroyable> onReady) {
+            runWithArchivedTabsReadyForBrowsingData(profile, onReady);
+        }
+    }
+
     /** Reasons for acquiring a lease on {@link ArchivedTabModelOrchestrator}. */
     @IntDef({
         LeaseReason.STARTUP_DECLUTTER_PASS,
@@ -122,7 +140,8 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         LeaseReason.FOR_TESTING,
         LeaseReason.UNDO_CLOSE_ALL_TABS,
         LeaseReason.QUICK_DELETE,
-        LeaseReason.TAB_ARCHIVER
+        LeaseReason.TAB_ARCHIVER,
+        LeaseReason.CLEAR_BROWSING_DATA
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface LeaseReason {
@@ -137,9 +156,38 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         int UNDO_CLOSE_ALL_TABS = 8;
         int QUICK_DELETE = 9;
         int TAB_ARCHIVER = 10;
+        int CLEAR_BROWSING_DATA = 11;
     }
 
+    // These values are persisted to logs. Entries should not be renumbered and
+    // numeric values should never be reused.
+    // LINT.IfChange(ArchivedTabsClearBrowsingDataOutcome)
+    /** Outcome of preparing archived tabs before clearing browsing data. */
+    @IntDef({
+        ArchivedTabsClearBrowsingDataOutcome.FAST_SKIP,
+        ArchivedTabsClearBrowsingDataOutcome.READY_SYNC,
+        ArchivedTabsClearBrowsingDataOutcome.READY_ASYNC,
+        ArchivedTabsClearBrowsingDataOutcome.NO_ORCHESTRATOR,
+        ArchivedTabsClearBrowsingDataOutcome.DESTROYED_WHILE_WAITING,
+        ArchivedTabsClearBrowsingDataOutcome.TIMEOUT,
+    })
+    @Target(ElementType.TYPE_USE)
+    @Retention(RetentionPolicy.SOURCE)
+    @interface ArchivedTabsClearBrowsingDataOutcome {
+        int FAST_SKIP = 0;
+        int READY_SYNC = 1;
+        int READY_ASYNC = 2;
+        int NO_ORCHESTRATOR = 3;
+        int DESTROYED_WHILE_WAITING = 4;
+        int TIMEOUT = 5;
+        int NUM_ENTRIES = 6;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:ArchivedTabsClearBrowsingDataOutcome)
+
     private static final int GRACE_PERIOD_DELAY_MS = 5000;
+    // Covers typical 1-4s archived tab restore latency plus slow-device tail before falling back.
+    private static final long CLEAR_BROWSING_DATA_WAIT_TIMEOUT_MS = 10_000L;
     private static final List<TabbedModeTabModelOrchestrator> sSavedActivityOrchestrators =
             new ArrayList<>();
     private static @Nullable ProfileKeyedMap<ArchivedTabModelOrchestrator> sProfileMap;
@@ -650,6 +698,141 @@ public class ArchivedTabModelOrchestrator extends TabModelOrchestrator {
         if (archived != null) {
             archived.onActivityOrchestratorRegistered(orchestrator);
         }
+    }
+
+    private static boolean shouldFastSkipForZeroArchivedTabs(Profile originalProfile) {
+        TabArchiveSettings archiveSettings = TabArchiveSettings.getInstance();
+        return !isInstantiatedForProfile(originalProfile)
+                && archiveSettings.hasArchivedTabCountBeenSet()
+                && archiveSettings.getArchivedTabCount() == 0;
+    }
+
+    /**
+     * Ensures archived tab state is initialized and holds a lease while tab browsing data is
+     * cleared, invoking {@code onReady} with the lease or {@code null} when no lease is held.
+     */
+    @VisibleForTesting
+    static void runWithArchivedTabsReadyForBrowsingData(
+            Profile profile, Callback<@Nullable Destroyable> onReady) {
+        ThreadUtils.assertOnUiThread();
+        if (!ChromeFeatureList.sArchivedTabsTeardown.isEnabled() || profile.isOffTheRecord()) {
+            onReady.onResult(null);
+            return;
+        }
+        Profile originalProfile = profile.getOriginalProfile();
+        if (!isValidProfile(originalProfile)) {
+            onReady.onResult(null);
+            return;
+        }
+
+        if (shouldFastSkipForZeroArchivedTabs(originalProfile)) {
+            recordClearBrowsingDataOutcome(ArchivedTabsClearBrowsingDataOutcome.FAST_SKIP);
+            onReady.onResult(null);
+            return;
+        }
+
+        ArchivedTabModelOrchestrator orchestrator = getOrCreateAndInitForProfile(originalProfile);
+        if (orchestrator == null || !orchestrator.areTabModelsInitialized()) {
+            recordClearBrowsingDataOutcome(ArchivedTabsClearBrowsingDataOutcome.NO_ORCHESTRATOR);
+            onReady.onResult(null);
+            return;
+        }
+
+        Destroyable lease = orchestrator.acquireLease(LeaseReason.CLEAR_BROWSING_DATA);
+
+        if (orchestrator.isTabStateInitialized()) {
+            recordClearBrowsingDataOutcome(ArchivedTabsClearBrowsingDataOutcome.READY_SYNC);
+            onReady.onResult(lease);
+            return;
+        }
+
+        long waitStartMs = TimeUtils.elapsedRealtimeMillis();
+        CallbackController timeoutController = new CallbackController();
+
+        class Finisher {
+            boolean mCompleted;
+            @Nullable Destroyable mInitHandle;
+            @Nullable Destroyable mDestroyHandle;
+
+            void finish(
+                    @ArchivedTabsClearBrowsingDataOutcome int outcome,
+                    @Nullable Destroyable resultLease,
+                    boolean postCallback) {
+                if (mCompleted) return;
+                mCompleted = true;
+                timeoutController.destroy();
+                if (mInitHandle != null) {
+                    mInitHandle.destroy();
+                    mInitHandle = null;
+                }
+                if (mDestroyHandle != null) {
+                    mDestroyHandle.destroy();
+                    mDestroyHandle = null;
+                }
+                RecordHistogram.recordTimesHistogram(
+                        "Tabs.ArchivedTabs.ClearBrowsingData.WaitTimeMs",
+                        TimeUtils.elapsedRealtimeMillis() - waitStartMs);
+                if (resultLease == null) {
+                    lease.destroy();
+                }
+                if (postCallback) {
+                    PostTask.postTask(
+                            TaskTraits.UI_DEFAULT,
+                            () -> {
+                                if (resultLease != null && orchestrator.isDestroyed()) {
+                                    recordClearBrowsingDataOutcome(
+                                            ArchivedTabsClearBrowsingDataOutcome
+                                                    .DESTROYED_WHILE_WAITING);
+                                    resultLease.destroy();
+                                    onReady.onResult(null);
+                                    return;
+                                }
+                                recordClearBrowsingDataOutcome(outcome);
+                                onReady.onResult(resultLease);
+                            });
+                } else {
+                    recordClearBrowsingDataOutcome(outcome);
+                    onReady.onResult(resultLease);
+                }
+            }
+        }
+        Finisher finisher = new Finisher();
+
+        // Post destroy completion so browsing-data removal does not re-enter mid-destroy before
+        // super.destroy() unregisters from TabModelList.
+        finisher.mDestroyHandle =
+                orchestrator.addDestroyCallback(
+                        () ->
+                                finisher.finish(
+                                        ArchivedTabsClearBrowsingDataOutcome
+                                                .DESTROYED_WHILE_WAITING,
+                                        /* resultLease= */ null,
+                                        /* postCallback= */ true));
+        PostTask.postDelayedTask(
+                TaskTraits.UI_DEFAULT,
+                timeoutController.makeCancelable(
+                        () ->
+                                finisher.finish(
+                                        ArchivedTabsClearBrowsingDataOutcome.TIMEOUT,
+                                        /* resultLease= */ null,
+                                        /* postCallback= */ false)),
+                CLEAR_BROWSING_DATA_WAIT_TIMEOUT_MS);
+        // Post init completion so archived tabs are not closed inline during observer broadcast.
+        finisher.mInitHandle =
+                orchestrator.runOnTabStateInitialized(
+                        () ->
+                                finisher.finish(
+                                        ArchivedTabsClearBrowsingDataOutcome.READY_ASYNC,
+                                        lease,
+                                        /* postCallback= */ true));
+    }
+
+    private static void recordClearBrowsingDataOutcome(
+            @ArchivedTabsClearBrowsingDataOutcome int outcome) {
+        RecordHistogram.recordEnumeratedHistogram(
+                "Tabs.ArchivedTabs.ClearBrowsingData.Outcome",
+                outcome,
+                ArchivedTabsClearBrowsingDataOutcome.NUM_ENTRIES);
     }
 
     @VisibleForTesting

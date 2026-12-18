@@ -2605,6 +2605,31 @@ public class TabCollectionTabModelImplUnitTest {
                         /* wasSelected= */ true));
     }
 
+    @Test
+    public void testCloseTabsNavigatedInTimeWindow_skipsNtpLaunchForArchivedModel() {
+        TabCollectionTabModelImpl archivedModel = createArchivedModel();
+        when(mTabModelDelegate.getModel(false)).thenReturn(archivedModel);
+        doAnswer(
+                        inv -> {
+                            archivedModel.closeTabs(inv.getArgument(0));
+                            return true;
+                        })
+                .when(mTabRemover)
+                .closeTabs(any(), eq(false));
+        MockTab archivedTab = createArchivedMockTab(1);
+        archivedTab.setLastNavigationCommittedTimestampMillis(150);
+        archivedModel.addTab(
+                archivedTab,
+                /* index= */ 0,
+                TabLaunchType.FROM_CHROME_UI,
+                TabCreationState.FROZEN_ON_RESTORE);
+
+        archivedModel.closeTabsNavigatedInTimeWindow(100, 200);
+
+        assertEquals(0, archivedModel.getCount());
+        verify(mRegularTabCreator, never()).launchNtp(anyInt());
+    }
+
     private static UndoClosureSnapshot createHidingGroupSnapshot(
             boolean collapsed, @TabRestoreEntryId int entryId, ClosedTab... tabs) {
         GroupData groupData =
