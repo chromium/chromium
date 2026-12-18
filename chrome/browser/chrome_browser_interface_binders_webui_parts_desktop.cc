@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast.mojom.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 #include "chrome/browser/ui/webui/agent_permission_prompt/agent_permission_prompt.mojom.h"
@@ -598,7 +599,8 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
 
   if (base::FeatureList::IsEnabled(features::kActorTaskUi)) {
     registry.ForWebUI<ActorTaskSidePanelUI>()
-        .Add<actor_task_side_panel::mojom::PageHandlerFactory>();
+        .Add<actor_task_side_panel::mojom::PageHandlerFactory>()
+        .Add<actor_task::mojom::TaskListHandlerFactory>();
   }
 
   if (base::FeatureList::IsEnabled(features::kTabsFromOtherDevicesSidePanel)) {

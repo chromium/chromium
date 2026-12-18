@@ -31,9 +31,10 @@ class ActorTaskSidePanelCoordinator {
   // when the WebUI browser is enabled.
   static bool IsSupported(Profile* profile);
 
-  // Opens the actor task panel in this window. Safe to call when the panel is
-  // already showing (no-op if already open, or cancels an in-progress close
-  // animation or another pending load).
+  // Opens the actor task panel in this window, showing the most recently
+  // started task by default. Safe to call when the panel is already showing
+  // (no-op if already open, or cancels an in-progress close animation or
+  // another pending load).
   void Show();
 
   // Closes the side panel if it is showing the actor task panel. If the actor

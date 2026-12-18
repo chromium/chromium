@@ -2,9 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
+#include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -17,12 +26,20 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_util.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_browser_interface_broker_registry.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "ui/actions/actions.h"
 
 namespace {
@@ -32,6 +49,77 @@ bool IsActorTaskSidePanelShowing(BrowserWindowInterface* browser) {
   return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
                               SidePanelEntryKey(SidePanelEntryId::kActorTask));
 }
+
+ActorTaskSidePanelUI* GetActorTaskSidePanelUI(BrowserWindowInterface* browser) {
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  if (!side_panel_ui) {
+    return nullptr;
+  }
+  content::WebContents* web_contents =
+      side_panel_ui->GetWebContentsForTest(SidePanelEntryId::kActorTask);
+  if (!web_contents || !web_contents->GetWebUI()) {
+    return nullptr;
+  }
+  return web_contents->GetWebUI()
+      ->GetController()
+      ->GetAs<ActorTaskSidePanelUI>();
+}
+
+template <typename Interface>
+mojo::Remote<Interface> BindWebUIInterface(
+    ActorTaskSidePanelUI& side_panel_ui) {
+  std::unique_ptr<blink::mojom::BrowserInterfaceBroker> broker =
+      content::WebUIBrowserInterfaceBrokerRegistry::GetTrustedRegistry()
+          .CreateInterfaceBroker(side_panel_ui);
+  CHECK(broker);
+  mojo::Remote<Interface> remote;
+  broker->GetInterface(remote.BindNewPipeAndPassReceiver());
+  return remote;
+}
+
+class FakeTaskListClient : public actor_task::mojom::TaskListClient {
+ public:
+  mojo::PendingRemote<actor_task::mojom::TaskListClient>
+  BindNewPipeAndPassRemote() {
+    auto remote = receiver_.BindNewPipeAndPassRemote();
+    receiver_.set_disconnect_handler(base::BindOnce(
+        &FakeTaskListClient::OnDisconnect, base::Unretained(this)));
+    return remote;
+  }
+
+  void OnTasksSnapshot(std::vector<actor_task::mojom::TaskPtr> tasks) override {
+    snapshot_received_ = true;
+    tasks_ = std::move(tasks);
+  }
+
+  void OnTaskUpdated(actor_task::mojom::TaskPtr task) override {
+    for (auto& existing : tasks_) {
+      if (existing->id == task->id) {
+        existing = std::move(task);
+        return;
+      }
+    }
+    tasks_.push_back(std::move(task));
+  }
+
+  void OnTaskRemoved(int32_t id) override {
+    std::erase_if(tasks_, [id](const auto& task) { return task->id == id; });
+  }
+
+  bool disconnected() const { return disconnected_; }
+  bool snapshot_received() const { return snapshot_received_; }
+  const std::vector<actor_task::mojom::TaskPtr>& tasks() const {
+    return tasks_;
+  }
+
+ private:
+  void OnDisconnect() { disconnected_ = true; }
+
+  mojo::Receiver<actor_task::mojom::TaskListClient> receiver_{this};
+  bool disconnected_ = false;
+  bool snapshot_received_ = false;
+  std::vector<actor_task::mojom::TaskPtr> tasks_;
+};
 
 }  // namespace
 
@@ -135,6 +223,107 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, NotAvailableInPopup) {
       CreateBrowserForPopup(browser()->GetProfile());
 
   EXPECT_EQ(ActorTaskSidePanelCoordinator::From(popup_browser), nullptr);
+}
+
+class ActorTaskSidePanelTaskListBrowserTest : public InProcessBrowserTest {
+ public:
+  ActorTaskSidePanelTaskListBrowserTest() {
+    features_.InitWithFeatures({features::kActorTaskUi, features::kGlicActor},
+                               {});
+  }
+  ~ActorTaskSidePanelTaskListBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelTaskListBrowserTest,
+                       BindsTaskListHandlerToModel) {
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(browser()->GetProfile());
+  ASSERT_TRUE(actor_service);
+
+  auto fake_model = std::make_unique<actor::FakeActorTaskUiModel>();
+  actor::ActorTaskUiModel::TaskView view;
+  view.title = "Book a flight";
+  view.lifecycle = actor::ActorTaskUiModel::Lifecycle::kRunning;
+  view.allowed_controls = actor::ActorTaskUiModel::Controls(
+      {actor::ActorTaskUiModel::Control::kStop});
+  const actor::ActorTaskUiModel::TaskUiId task_id =
+      fake_model->AddTask(std::move(view));
+  actor_service->SetActorTaskUiModelForTesting(std::move(fake_model));
+
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  coordinator->Show();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
+
+  ActorTaskSidePanelUI* side_panel_ui = GetActorTaskSidePanelUI(browser());
+  ASSERT_TRUE(side_panel_ui);
+
+  auto factory = BindWebUIInterface<actor_task::mojom::TaskListHandlerFactory>(
+      *side_panel_ui);
+  FakeTaskListClient client;
+  mojo::Remote<actor_task::mojom::TaskListHandler> handler;
+  factory->CreateTaskListHandler(client.BindNewPipeAndPassRemote(),
+                                 handler.BindNewPipeAndPassReceiver());
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.snapshot_received(); }));
+  ASSERT_EQ(client.tasks().size(), 1u);
+  EXPECT_EQ(client.tasks()[0]->id, task_id.value());
+  EXPECT_EQ(client.tasks()[0]->title, "Book a flight");
+  EXPECT_EQ(client.tasks()[0]->lifecycle,
+            actor_task::mojom::Lifecycle::kRunning);
+
+  handler->Stop(task_id.value());
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return client.tasks().size() == 1u &&
+           client.tasks()[0]->lifecycle ==
+               actor_task::mojom::Lifecycle::kCancelled;
+  }));
+}
+
+class ActorTaskSidePanelNoActorServiceBrowserTest
+    : public InProcessBrowserTest {
+ public:
+  ActorTaskSidePanelNoActorServiceBrowserTest() {
+    features_.InitWithFeatures({features::kActorTaskUi},
+                               {features::kGlicActor});
+  }
+  ~ActorTaskSidePanelNoActorServiceBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelNoActorServiceBrowserTest,
+                       CreateTaskListHandlerClosesPipesWithoutModel) {
+  ASSERT_EQ(actor::ActorKeyedService::Get(browser()->GetProfile()), nullptr);
+
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  coordinator->Show();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
+
+  ActorTaskSidePanelUI* side_panel_ui = GetActorTaskSidePanelUI(browser());
+  ASSERT_TRUE(side_panel_ui);
+
+  auto factory = BindWebUIInterface<actor_task::mojom::TaskListHandlerFactory>(
+      *side_panel_ui);
+  FakeTaskListClient client;
+  mojo::Remote<actor_task::mojom::TaskListHandler> handler;
+  factory->CreateTaskListHandler(client.BindNewPipeAndPassRemote(),
+                                 handler.BindNewPipeAndPassReceiver());
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !handler.is_connected() && client.disconnected(); }));
+  EXPECT_TRUE(factory.is_connected());
+  EXPECT_FALSE(client.snapshot_received());
 }
 
 class ActorTaskSidePanelDisabledBrowserTest : public InProcessBrowserTest {

@@ -15,6 +15,7 @@ source_set("side_panel") {
   public = [ "actor_task_side_panel_ui.h" ]
   public_deps = [
     ":mojo_bindings",
+    "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings",
     "//chrome/browser/ui/webui/top_chrome",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
@@ -30,10 +31,12 @@ source_set("impl") {
   public_deps = [ ":side_panel" ]
   deps = [
     "//base",
+    "//chrome/browser/actor",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/actor_task/side_panel:resources",
     "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:theme_source",
+    "//chrome/browser/ui/webui/actor_task/shared",
     "//chrome/common",
     "//ui/webui",
   ]

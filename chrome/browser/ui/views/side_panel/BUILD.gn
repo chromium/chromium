@@ -229,6 +229,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/frame:vertical_tab_strip_region_view",
     "//chrome/browser/ui/views/toolbar:test_support",
     "//chrome/browser/ui/web_applications/test:test_support_ui",
+    "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings",
     "//chrome/browser/ui/webui/actor_task/side_panel",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices:mojo_bindings",
