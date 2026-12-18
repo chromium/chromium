@@ -52,7 +52,6 @@
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/data_sharing/public/features.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/favicon_driver.h"
 #include "components/favicon/core/favicon_driver_observer.h"
@@ -245,24 +244,8 @@ class SavedTabGroupInteractiveTestBase
   }
 };
 
-class SavedTabGroupInteractiveTest
-    : public SavedTabGroupInteractiveTestBase,
-      public ::testing::WithParamInterface<bool> {
+class SavedTabGroupInteractiveTest : public SavedTabGroupInteractiveTestBase {
  public:
-  void SetUp() override {
-    if (GetParam()) {
-      scoped_feature_list_.InitWithFeatures(
-          {data_sharing::features::kDataSharingFeature},
-          {data_sharing::features::kDataSharingJoinOnly});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          {}, {data_sharing::features::kDataSharingFeature,
-               data_sharing::features::kDataSharingJoinOnly});
-    }
-
-    SavedTabGroupInteractiveTestBase::SetUp();
-  }
-
   MultiStep HoverTabAt(int index) {
     const char kTabToHover[] = "Tab to hover";
     return Steps(
@@ -465,12 +448,9 @@ class SavedTabGroupInteractiveTest
     return content::WebContents::Create(
         content::WebContents::CreateParams(browser()->GetProfile()));
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest, CreateGroupAndSave) {
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest, CreateGroupAndSave) {
   browser()->GetTabStripModel()->AddToNewGroup({0});
 
   RunTestSequence(
@@ -480,7 +460,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest, CreateGroupAndSave) {
       EnsurePresent(kSavedTabGroupButtonElementId));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        UnsaveGroupFromTabGroupHeader) {
   const tab_groups::TabGroupId group_id =
       browser()->GetTabStripModel()->AddToNewGroup({0});
@@ -501,7 +481,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       EnsureNotPresent(kSavedTabGroupButtonElementId));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        UnsaveGroupFromButtonMenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -526,7 +506,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       EnsureNotPresent(kSavedTabGroupButtonElementId));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        ClosingGroupWithKeyboardShortcutShowsDeletionDialog) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -557,7 +537,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
             "Check all groups is empty."));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest, UnpinGroupFromButtonMenu) {
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest, UnpinGroupFromButtonMenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
   ASSERT_TRUE(
@@ -586,7 +566,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest, UnpinGroupFromButtonMenu) {
       CheckIfSavedGroupIsPinned(group_id, /*is_pinned=*/false));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        ContextMenuShowForEverythingMenuTabGroupItem) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -613,7 +593,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       EnsurePresent(STGTabsMenuModel::kTabsTitleItem));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        SubmenuShowForAppMenuTabGroups) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -636,7 +616,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
 }
 
 // Regression test. See https://crbug.com/416815123.
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        ViewingMultipleGroupSubmenusDoesNotDuplicateTabsList) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -687,7 +667,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       WaitForHide(AppMenuModel::kTabGroupsMenuItem));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        OpenGroupFromAppMenuTabGroupSubmenu) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -728,7 +708,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       WaitForShow(kTabGroupHeaderElementId));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        MoveGroupToNewWindowFromAppMenuTabGroupSubmenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -750,7 +730,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckBrowserWithGroupId(group_id, testing::Ne(browser())));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        UnpinGroupFromAppMenuTabGroupSubmenu) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -774,7 +754,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckIfSavedGroupIsPinned(group_id, /*is_pinned=*/false));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        DeleteGroupFromAppMenuTabGroupSubmenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -800,7 +780,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
                   CheckBrowserWithGroupId(group_id, testing::Eq(nullptr)));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        OpenTabFromAppMenuTabGroupSubmenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -833,7 +813,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckActiveTabIndex(2));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        MoveGroupToNewWindowFromButtonMenu) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -861,7 +841,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckBrowserWithGroupId(group_id, testing::Ne(browser())));
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     SavedTabGroupInteractiveTest,
     MoveGroupToNewWindowFromButtonMenuDoesNothingIfOnlyGroupInWindow) {
   ASSERT_EQ(1, browser()->GetTabStripModel()->count());
@@ -886,7 +866,7 @@ IN_PROC_BROWSER_TEST_P(
       CheckBrowserWithGroupId(group_id, browser()));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        FirstTabIsFocusedInReopenedSavedGroup) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -918,7 +898,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckActiveTabIndex(1));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        MoveTabInsideAndOutsideGroup) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -948,7 +928,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
           local_group_id));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        UpdateButtonWhenTabGroupVisualDataChanges) {
   // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
   // open the browser and the added one).
@@ -995,7 +975,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       FinishTabstripAnimations());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        CreateNewTabGroupFromEverythingMenu) {
   RunTestSequence(
       FinishTabstripAnimations(), ShowBookmarksBar(),
@@ -1020,7 +1000,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
           chrome::kChromeUINewTabHost));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        OpenSavedGroupFromEverythingMenu) {
   ASSERT_TRUE(
       AddTabAtIndex(0, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -1056,7 +1036,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       WaitForShow(kTabGroupHeaderElementId));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        CreateNewTabGroupFromAppMenuSubmenu) {
   RunTestSequence(
       FinishTabstripAnimations(), ShowBookmarksBar(),
@@ -1081,7 +1061,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
           chrome::kChromeUINewTabHost));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        EverythingButtonAlwaysShowsForV2) {
   browser()->GetTabStripModel()->AddToNewGroup({0});
 
@@ -1099,7 +1079,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       CheckEverythingButtonVisibility());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        ClosingLastGroupedTabInWindowCreatesNewTab) {
   constexpr char kTabCloseButton[] = "tab_close_button";
 
@@ -1119,7 +1099,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
 // TODO(crbug.com/40264110): Re-enable this test once it doesn't get stuck in
 // drag and drop. Maybe related issue - the relative positioning seems to be
 // interpreted as an absolute position.
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        DISABLED_DragGroupWithinBar) {
   const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
       gfx::AnimationTestApi::SetRichAnimationRenderMode(
@@ -1159,7 +1139,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
   EXPECT_EQ(0u, service()->GetGroup(group_id_2)->position());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        EverythingMenuDoesntDisplayEmptyGroups) {
   // The everything menu is only enabled in V2.
 
@@ -1173,7 +1153,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
       EnsureNotPresent(STGEverythingMenu::kTabGroup));
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        AppMenuDoesntDisplayEmptyGroups) {
   // The everything menu is only enabled in V2.
 
@@ -1193,7 +1173,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
 #if !BUILDFLAG(IS_CHROMEOS)
 // TODO(crbug.com/438799035): This test is flaky on chromeos when waiting for
 // the favicon to load. Figure out why amd re-enable.
-IN_PROC_BROWSER_TEST_P(SavedTabGroupInteractiveTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupInteractiveTest,
                        AppMenuTabGroupsShowsCorrectFavicons) {
   RunTestSequence(
       InstrumentTab(kFirstTab),
@@ -1463,9 +1443,5 @@ IN_PROC_BROWSER_TEST_F(TabGroupShortcutsInteractiveTest,
       WaitForIndexToBecomeActiveTab(3));
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
-
-INSTANTIATE_TEST_SUITE_P(SavedTabGroupBar,
-                         SavedTabGroupInteractiveTest,
-                         testing::Bool());
 
 }  // namespace tab_groups

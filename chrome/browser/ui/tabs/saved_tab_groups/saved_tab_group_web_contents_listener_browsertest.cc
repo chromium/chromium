@@ -4,14 +4,11 @@
 
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_tab_state.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
-#include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "components/data_sharing/public/features.h"
 #include "components/saved_tab_groups/internal/saved_tab_group_model.h"
 #include "components/saved_tab_groups/internal/tab_group_sync_service_impl.h"
 #include "components/saved_tab_groups/public/features.h"
@@ -36,17 +33,10 @@ constexpr char kThirdURL[] = "https://url3.com";
 
 }  // anonymous namespace
 
-class ListenerDeferredTest : public InProcessBrowserTest {
+class SavedTabGroupWebContentsListenerBrowserTest
+    : public InProcessBrowserTest {
  public:
-  ListenerDeferredTest() {
-    features_.InitWithFeatures({data_sharing::features::kDataSharingFeature},
-                               {});
-  }
-
   void SetUpOnMainThread() override {
-    other_tab_ = tab_strip_model()->GetTabForWebContents(
-        chrome::AddAndReturnTabAt(browser(), GURL(kFirstURL), -1, true));
-
     test_tab_ = tab_strip_model()->GetTabForWebContents(
         chrome::AddAndReturnTabAt(browser(), GURL(kFirstURL), -1, true));
     WaitForNavigationCompleted();
@@ -55,7 +45,6 @@ class ListenerDeferredTest : public InProcessBrowserTest {
   }
 
   void TearDownOnMainThread() override {
-    other_tab_ = nullptr;
     test_tab_ = nullptr;
     tab_strip_model()->CloseAllTabs();
   }
@@ -67,22 +56,6 @@ class ListenerDeferredTest : public InProcessBrowserTest {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, run_loop.QuitClosure());
     run_loop.Run();
-  }
-
-  void ForegroundTestTab() {
-    tab_strip_model()->ActivateTabAt(
-        tab_strip_model()->GetIndexOfTab(test_tab_));
-
-    // Ensure that the tab was foregrounded.
-    ASSERT_TRUE(test_tab_->IsActivated()) << "The tab was not foregrounded.";
-  }
-
-  void BackgroundTestTab() {
-    tab_strip_model()->ActivateTabAt(
-        tab_strip_model()->GetIndexOfTab(other_tab_));
-
-    // Ensure that the tab was backgrounded.
-    ASSERT_FALSE(test_tab_->IsActivated()) << "The tab was not backgrounded.";
   }
 
   void WaitForNavigationCompleted() {
@@ -113,9 +86,7 @@ class ListenerDeferredTest : public InProcessBrowserTest {
     saved_tab_guid_ = tab.saved_tab_guid();
   }
 
-  void AttemptNavigationFromSync(
-      const GURL& url,
-      std::optional<std::u16string> title = std::nullopt) {
+  void AttemptNavigationFromSync(const GURL& url) {
     ASSERT_FALSE(test_tab_->GetContents()->IsLoading());
 
     tab_groups::SavedTabGroupModel* stg_model = saved_tab_group_model();
@@ -135,11 +106,8 @@ class ListenerDeferredTest : public InProcessBrowserTest {
     // Create a new SavedTabGroupTab representing the remote update
     tab_groups::SavedTabGroupTab remote_tab = *existing_tab;
 
-    // Update the URL and optional title to simulate the sync change
+    // Update the URL to simulate the sync change.
     remote_tab.SetURL(url);
-    if (title.has_value()) {
-      remote_tab.SetTitle(title.value());
-    }
 
     // Merge the remote tab into the model
     const tab_groups::SavedTabGroupTab* merged_tab =
@@ -159,8 +127,6 @@ class ListenerDeferredTest : public InProcessBrowserTest {
   }
 
  protected:
-  base::test::ScopedFeatureList features_;
-
   TabStripModel* tab_strip_model() { return browser()->tab_strip_model(); }
   Profile* profile() { return browser()->GetProfile(); }
   tab_groups::SavedTabGroupModel* saved_tab_group_model() {
@@ -173,14 +139,13 @@ class ListenerDeferredTest : public InProcessBrowserTest {
     return service_impl->GetModel();
   }
 
-  raw_ptr<tabs::TabInterface> other_tab_;
   raw_ptr<tabs::TabInterface> test_tab_;
   std::optional<tab_groups::TabGroupId> local_group_id_;
   std::optional<base::Uuid> saved_tab_guid_;
 };
 
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest, NavigatesWhenStartsForegrounded) {
-  ForegroundTestTab();
+IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
+                       NavigatesFromSync) {
   SaveGroup();
 
   EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
@@ -191,79 +156,8 @@ IN_PROC_BROWSER_TEST_F(ListenerDeferredTest, NavigatesWhenStartsForegrounded) {
   EXPECT_EQ(GURL(kThirdURL), CurrentTabURL());
 }
 
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest,
-                       DoesntNavigateWhenStartsBackgrounded) {
-  BackgroundTestTab();
-  SaveGroup();
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  AttemptNavigationFromSync(GURL(kSecondURL));
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  AttemptNavigationFromSync(GURL(kThirdURL));
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-}
-
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest, ForegroundingAllowsNavigtation) {
-  BackgroundTestTab();
-  SaveGroup();
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  ForegroundTestTab();
-
-  AttemptNavigationFromSync(GURL(kSecondURL));
-  EXPECT_EQ(GURL(kSecondURL), CurrentTabURL());
-}
-
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest,
-                       ForegroundingAfterANavigationNavigates) {
-  BackgroundTestTab();
-  SaveGroup();
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  AttemptNavigationFromSync(GURL(kSecondURL), u"Deferred Remote Title");
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-  EXPECT_EQ(u"Deferred Remote Title", TabUIHelper::From(test_tab_)->GetTitle());
-  ForegroundTestTab();
-  WaitForNavigationCompleted();
-
-  EXPECT_EQ(GURL(kSecondURL), CurrentTabURL());
-  EXPECT_NE(u"Deferred Remote Title", TabUIHelper::From(test_tab_)->GetTitle());
-}
-
-IN_PROC_BROWSER_TEST_F(
-    ListenerDeferredTest,
-    DoesntNavigateWhenBackgroundedAfterStartingForegrounded) {
-  ForegroundTestTab();
-  SaveGroup();
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  BackgroundTestTab();
-
-  AttemptNavigationFromSync(GURL(kSecondURL));
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  AttemptNavigationFromSync(GURL(kThirdURL));
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-}
-
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest,
-                       OnlyNavigatesMostRecentNavigationURLOnForeground) {
-  BackgroundTestTab();
-  SaveGroup();
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  AttemptNavigationFromSync(GURL(kSecondURL));
-  AttemptNavigationFromSync(GURL(kThirdURL));
-  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
-
-  ForegroundTestTab();
-  WaitForNavigationCompleted();
-  EXPECT_EQ(GURL(kThirdURL), CurrentTabURL());
-}
-
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest, KeywordNavigationClearsTabState) {
-  ForegroundTestTab();
+IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
+                       KeywordNavigationClearsTabState) {
   SaveGroup();
 
   // 1. Simulate a navigation from sync to set up a "restricted" tab state.
@@ -290,9 +184,8 @@ IN_PROC_BROWSER_TEST_F(ListenerDeferredTest, KeywordNavigationClearsTabState) {
   EXPECT_FALSE(TabGroupSyncTabState::FromWebContents(test_tab_->GetContents()));
 }
 
-IN_PROC_BROWSER_TEST_F(ListenerDeferredTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
                        ReloadNavigationDoesNotClearTabState) {
-  ForegroundTestTab();
   SaveGroup();
 
   // 1. Simulate a navigation from sync.

@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -22,8 +21,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/collaboration/public/features.h"
-#include "components/data_sharing/public/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/internal/tab_group_sync_service_impl.h"
 #include "components/saved_tab_groups/public/features.h"
@@ -57,17 +54,7 @@ const TabGroupColorId kNewColor = TabGroupColorId::kRed;
 
 class SavedTabGroupBarComponentBrowserTest : public InProcessBrowserTest {
  public:
-  SavedTabGroupBarComponentBrowserTest()
-      : SavedTabGroupBarComponentBrowserTest(true) {}
-  explicit SavedTabGroupBarComponentBrowserTest(bool init_features) {
-    if (init_features) {
-      // TODO (crbug.com/406068322) the Messaging Service currently interferes
-      // with this test harness, it needs to be cleaned up.
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{data_sharing::features::kDataSharingFeature},
-          {collaboration::features::kCollaborationMessaging});
-    }
-  }
+  SavedTabGroupBarComponentBrowserTest() = default;
 
   SavedTabGroupBar* saved_tab_group_bar() { return saved_tab_group_bar_.get(); }
   TabGroupSyncService* service() {
@@ -201,7 +188,6 @@ class SavedTabGroupBarComponentBrowserTest : public InProcessBrowserTest {
   }
 
  protected:
-  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<SavedTabGroupBar> saved_tab_group_bar_;
 
   static constexpr int button_padding_ = 8;

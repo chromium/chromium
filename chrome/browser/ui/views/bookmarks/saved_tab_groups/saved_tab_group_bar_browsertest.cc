@@ -29,7 +29,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/data_sharing/public/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/internal/saved_tab_group_model.h"
 #include "components/saved_tab_groups/internal/tab_group_sync_service_impl.h"
@@ -69,21 +68,10 @@ class SavedTabGroupBarBrowserTestBase : public InProcessBrowserTest {
   }
 };
 
-class SavedTabGroupBarBrowserTest : public SavedTabGroupBarBrowserTestBase,
-                                    public ::testing::WithParamInterface<bool> {
+class SavedTabGroupBarBrowserTest : public SavedTabGroupBarBrowserTestBase {
  public:
   SavedTabGroupBarBrowserTest() {
-    if (GetParam()) {
-      features_.InitWithFeatures(
-          {data_sharing::features::kDataSharingFeature,
-           features::kTabGroupsFocusing},
-          {data_sharing::features::kDataSharingJoinOnly});
-    } else {
-      features_.InitWithFeatures(
-          {features::kTabGroupsFocusing},
-          {data_sharing::features::kDataSharingFeature,
-           data_sharing::features::kDataSharingJoinOnly});
-    }
+    features_.InitAndEnableFeature(features::kTabGroupsFocusing);
   }
 
  private:
@@ -92,7 +80,7 @@ class SavedTabGroupBarBrowserTest : public SavedTabGroupBarBrowserTestBase,
 
 // Verifies that a saved group can be only be opened in the tabstrip once. If
 // it is already open, we will find that group and focus it.
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        ValidGroupIsOpenedInTabstripOnce) {
   TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(
@@ -118,7 +106,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
   EXPECT_EQ(model->count(), original_model_count);
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        DeletedSavedTabGroupDoesNotOpen) {
   TabGroupSyncService* service =
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(
@@ -144,7 +132,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
   EXPECT_FALSE(opened_group_id);
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        SavedTabGroupLoadStoredEntries) {
   ASSERT_TRUE(SavedTabGroupUtils::IsEnabledForProfile(browser()->GetProfile()));
   const SavedTabGroupBar* saved_tab_group_bar =
@@ -170,7 +158,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
   EXPECT_EQ(1, saved_tab_group_bar->GetNumberOfVisibleGroups());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest, SavedTabGroupAdded) {
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest, SavedTabGroupAdded) {
   ASSERT_TRUE(SavedTabGroupUtils::IsEnabledForProfile(browser()->GetProfile()));
   TabGroupSyncService* service =
       TabGroupSyncServiceFactory::GetForProfile(browser()->GetProfile());
@@ -207,7 +195,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest, SavedTabGroupAdded) {
   EXPECT_EQ(service->GetAllGroups().size(), 2u);
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        EmptySavedTabGroupDoesntDisplay) {
   ASSERT_TRUE(SavedTabGroupUtils::IsEnabledForProfile(browser()->GetProfile()));
   const SavedTabGroupBar* saved_tab_group_bar =
@@ -231,7 +219,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
 
 // Disabled since it does not work for trybots but helps test performance
 // issues.
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        DISABLED_LargeNumberOfSavedTabGroups) {
   constexpr int kLargeGroupCount = 1000;
   constexpr int kLargeTabInGroupCount = 1000;
@@ -262,17 +250,11 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
   EXPECT_EQ(100, saved_tab_group_bar->GetNumberOfVisibleGroups());
 }
 
-INSTANTIATE_TEST_SUITE_P(SavedTabGroupBar,
-                         SavedTabGroupBarBrowserTest,
-                         testing::Bool());
-
 class SavedTabGroupBarNtpSimplificationBrowserTest
     : public SavedTabGroupBarBrowserTestBase {
  public:
   SavedTabGroupBarNtpSimplificationBrowserTest() {
-    features_.InitWithFeatures({data_sharing::features::kDataSharingFeature,
-                                ntp_features::kNtpSimplificationBookmarkBar},
-                               {data_sharing::features::kDataSharingJoinOnly});
+    features_.InitAndEnableFeature(ntp_features::kNtpSimplificationBookmarkBar);
   }
 
  private:
@@ -375,7 +357,7 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupBarNtpSimplificationBrowserTest,
           ->IsDefaultValue());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        OpenGroupFromBookmarksBarUnfocusesCurrentGroup) {
   TabStripModel* model = browser()->GetTabStripModel();
   chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
@@ -407,7 +389,7 @@ IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
   EXPECT_EQ(group2, model->GetActiveTab()->GetGroup().value());
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     SavedTabGroupBarBrowserTest,
     OpenClosedGroupFromBookmarksBarWhileFocusedUnfocusesCurrentGroup) {
   TabStripModel* model = browser()->GetTabStripModel();
@@ -438,7 +420,7 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_FALSE(model->GetFocusedGroup().has_value());
 }
 
-IN_PROC_BROWSER_TEST_P(SavedTabGroupBarBrowserTest,
+IN_PROC_BROWSER_TEST_F(SavedTabGroupBarBrowserTest,
                        SavedTabGroupButtonContextMenuHighlight) {
   SavedTabGroupBar* saved_tab_group_bar = const_cast<SavedTabGroupBar*>(
       BrowserView::GetBrowserViewForBrowser(browser())

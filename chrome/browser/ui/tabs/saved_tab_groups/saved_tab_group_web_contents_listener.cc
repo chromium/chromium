@@ -8,15 +8,9 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
-#include "chrome/browser/resource_coordinator/tab_manager.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_tab_state.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
-#include "chrome/browser/ui/tab_ui_helper.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
-#include "components/data_sharing/public/features.h"
-#include "components/saved_tab_groups/internal/saved_tab_group_model.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/saved_tab_group_tab.h"
@@ -86,11 +80,6 @@ void SavedTabGroupWebContentsListener::OnTabDiscarded(
     content::WebContents* old_content,
     content::WebContents* new_content) {
   Observe(new_content);
-
-  tab_foregrounded_subscription_ =
-      tab_interface->RegisterDidActivate(base::BindRepeating(
-          &SavedTabGroupWebContentsListener::OnTabEnteredForeground,
-          base::Unretained(this)));
 }
 
 SavedTabGroupWebContentsListener::SavedTabGroupWebContentsListener(
@@ -103,11 +92,6 @@ SavedTabGroupWebContentsListener::SavedTabGroupWebContentsListener(
       base::BindRepeating(&SavedTabGroupWebContentsListener::OnTabDiscarded,
                           base::Unretained(this)));
   Observe(local_tab->GetContents());
-
-  tab_foregrounded_subscription_ =
-      local_tab->RegisterDidActivate(base::BindRepeating(
-          &SavedTabGroupWebContentsListener::OnTabEnteredForeground,
-          base::Unretained(this)));
 }
 
 SavedTabGroupWebContentsListener::~SavedTabGroupWebContentsListener() {
@@ -151,20 +135,7 @@ void SavedTabGroupWebContentsListener::NavigateToUrlInternal(const GURL& url) {
     return;
   }
 
-  // If deferring remote navigations is enabled (sharing) and the tab is in the
-  // background, then dont actually perform the navigation, instead cache the
-  // URL for performing the navigation later.
-  if (!data_sharing::features::IsDataSharingFunctionalityEnabled() ||
-      local_tab_->IsActivated()) {
-    PerformNavigation(url);
-  } else {
-    g_browser_process->GetTabManager()->DiscardTabByExtension(
-        local_tab_->GetContents());
-    deferred_url_ = url;
-    if (TabUIHelper* const tab_ui_helper = TabUIHelper::From(local_tab_)) {
-      tab_ui_helper->SetPendingNavigationState(url, saved_tab->title());
-    }
-  }
+  PerformNavigation(url);
 }
 
 void SavedTabGroupWebContentsListener::PerformNavigation(const GURL& url) {
@@ -201,10 +172,7 @@ void SavedTabGroupWebContentsListener::DidFinishNavigation(
   }
 
   TabGroupSyncUtils::RecordSavedTabGroupNavigationUkmMetrics(
-      local_tab_id(),
-      group->collaboration_id() ? SavedTabGroupType::SHARED
-                                : SavedTabGroupType::SYNCED,
-      navigation_handle, service_);
+      local_tab_id(), SavedTabGroupType::SYNCED, navigation_handle, service_);
 
   // If the navigation was the result of a sync update we don't want to update
   // the SavedTabGroupModel.
@@ -224,10 +192,8 @@ void SavedTabGroupWebContentsListener::DidFinishNavigation(
     TabGroupSyncTabState::Reset(contents());
   }
 
-  // Shard tab groups aren't allowed to navigate via extension
-  bool is_extension_navigation_allowed = !group->collaboration_id().has_value();
-  if (!TabGroupSyncUtils::IsSaveableNavigation(is_extension_navigation_allowed,
-                                               navigation_handle)) {
+  if (!TabGroupSyncUtils::IsSaveableNavigation(
+          /*is_extension_navigation_allowed=*/true, navigation_handle)) {
     if (base::FeatureList::IsEnabled(kSkipSavingRestoreAndReloadNavigations) &&
         navigation_handle->IsInPrimaryMainFrame() &&
         navigation_handle->GetRestoreType() !=
@@ -278,17 +244,6 @@ void SavedTabGroupWebContentsListener::UpdateTabRedirectChain(
 std::optional<SavedTabGroup> SavedTabGroupWebContentsListener::saved_group() {
   std::optional<tab_groups::TabGroupId> local_group_id = local_tab_->GetGroup();
   return local_group_id ? service_->GetGroup(*local_group_id) : std::nullopt;
-}
-
-void SavedTabGroupWebContentsListener::OnTabEnteredForeground(
-    tabs::TabInterface* tab_interface) {
-  if (deferred_url_.has_value()) {
-    PerformNavigation(deferred_url_.value());
-    deferred_url_.reset();
-    if (TabUIHelper* const tab_ui_helper = TabUIHelper::From(local_tab_)) {
-      tab_ui_helper->ClearPendingNavigationState();
-    }
-  }
 }
 
 }  // namespace tab_groups

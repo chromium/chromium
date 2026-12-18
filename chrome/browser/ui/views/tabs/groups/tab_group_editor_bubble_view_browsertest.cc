@@ -48,7 +48,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/data_sharing/public/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -96,9 +95,7 @@ class TabGroupEditorBubbleViewDialogBrowserTest : public DialogBrowserTest {
  public:
   TabGroupEditorBubbleViewDialogBrowserTest() {
     scoped_feature_list_.InitWithFeatures(
-        {features::kTabGroupsFocusing, features::kNonGroupFocus},
-        {data_sharing::features::kDataSharingFeature,
-         data_sharing::features::kDataSharingJoinOnly});
+        {features::kTabGroupsFocusing, features::kNonGroupFocus}, {});
   }
 
  protected:

@@ -81,9 +81,6 @@ class SavedTabGroupWebContentsListener : public content::WebContentsObserver {
   // Perform the navigation to the local_tab_ to the specified `url`.
   void PerformNavigation(const GURL& url);
 
-  // Functions that are called when the tab switches activation state.
-  void OnTabEnteredForeground(tabs::TabInterface* tab_interface);
-
   // The service used to query and manage SavedTabGroups.
   const raw_ptr<TabGroupSyncService> service_ = nullptr;
 
@@ -92,13 +89,6 @@ class SavedTabGroupWebContentsListener : public content::WebContentsObserver {
 
   // The subscription to the tab discarding callback in the `local_tab_`.
   base::CallbackListSubscription tab_discard_subscription_;
-
-  // Subscription that resumes performing a navigation once the tab is
-  // foregrounded if `deferred_url_` exists.
-  base::CallbackListSubscription tab_foregrounded_subscription_;
-
-  // The URL that will be navigated to once the tab is foregrounded.
-  std::optional<GURL> deferred_url_;
 
   ui::ScopedUnownedUserData<SavedTabGroupWebContentsListener>
       scoped_unowned_user_data_;
