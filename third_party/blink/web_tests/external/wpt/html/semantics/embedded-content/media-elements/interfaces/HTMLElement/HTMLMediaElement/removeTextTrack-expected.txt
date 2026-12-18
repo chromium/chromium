@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] removeTextTrack() removes a track added by addTextTrack() from audio
+  media.removeTextTrack is not a function
+[FAIL] removeTextTrack() removes a track added by addTextTrack() from video
+  media.removeTextTrack is not a function
+[FAIL] removeTextTrack() keeps the order of the remaining tracks
+  video.removeTextTrack is not a function
+[FAIL] removeTextTrack() throws for a track that was already removed
+  video.removeTextTrack is not a function
+[FAIL] removeTextTrack() throws for the track of a track element child
+  assert_throws_dom: function "() => video.removeTextTrack(trackElement.track)" threw object "TypeError: video.removeTextTrack is not a function" that is not a DOMException NotFoundError: property "code" is equal to undefined, expected 8
+[FAIL] removeTextTrack() throws for the track of a track element that is not a child
+  assert_throws_dom: function "() => video.removeTextTrack(trackElement.track)" threw object "TypeError: video.removeTextTrack is not a function" that is not a DOMException NotFoundError: property "code" is equal to undefined, expected 8
+[FAIL] removeTextTrack() throws for a track added to another media element
+  assert_throws_dom: function "() => video.removeTextTrack(track)" threw object "TypeError: video.removeTextTrack is not a function" that is not a DOMException NotFoundError: property "code" is equal to undefined, expected 8
+[FAIL] removeTextTrack() fires removetrack asynchronously at textTracks
+  promise_test: Unhandled rejection with value: object "TypeError: video.removeTextTrack is not a function"
+[FAIL] addtrack and removetrack fire in order when both methods are called in the same task
+  promise_test: Unhandled rejection with value: object "TypeError: video.removeTextTrack is not a function"
+Harness: the test ran to completion.
+

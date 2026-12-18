@@ -1,0 +1,6 @@
+This is a testharness.js-based test.
+Found 1 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] OffscreenCanvas
+  assert_equals: expected (string) "Relayed messageerror." but got (undefined) undefined
+Harness: the test ran to completion.
+

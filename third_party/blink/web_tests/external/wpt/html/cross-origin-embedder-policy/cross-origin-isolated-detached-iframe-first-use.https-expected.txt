@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] crossOriginIsolated is false when first read after detaching an initial about:blank iframe with cross-origin-isolated 'none'
+  assert_throws_dom: SharedArrayBuffer serialization function "() => realm.structuredClone(new SharedArrayBuffer(8))" did not throw
+[FAIL] crossOriginIsolated is false when first read after detaching a same-origin iframe with cross-origin-isolated 'none'
+  assert_throws_dom: SharedArrayBuffer serialization function "() => realm.structuredClone(new SharedArrayBuffer(8))" did not throw
+Harness: the test ran to completion.
+

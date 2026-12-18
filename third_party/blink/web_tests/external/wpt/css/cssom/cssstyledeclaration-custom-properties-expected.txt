@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Guaranteed-invalid custom properties are excluded with 0 additional properties
+  assert_equals: expected 495 but got 497
+[FAIL] Guaranteed-invalid custom properties are excluded with 10 additional properties
+  assert_equals: expected 505 but got 507
+Harness: the test ran to completion.
+

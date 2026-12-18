@@ -1,5 +1,5 @@
 This is a testharness.js-based test.
-Found 1192 FAIL, 0 TIMEOUT, 0 NOTRUN.
+Found 1188 FAIL, 0 TIMEOUT, 0 NOTRUN.
 [FAIL] TEXT/HTML;CHARSET=GBK (Blob/File)
   assert_equals: Blob expected "text/html;charset=GBK" but got "text/html;charset=gbk"
 [FAIL] TEXT/HTML;CHARSET=GBK (Request/Response)
@@ -638,20 +638,12 @@ Found 1192 FAIL, 0 TIMEOUT, 0 NOTRUN.
   assert_equals: expected "x/x;x=\\")\\";bonus=x" but got "x/x;x=);bonus=x"
 [FAIL] ,/x (Blob/File)
   assert_equals: Blob expected "" but got ",/x"
-[FAIL] ,/x (Request/Response)
-  assert_equals: expected "" but got ",/x"
 [FAIL] x/, (Blob/File)
   assert_equals: Blob expected "" but got "x/,"
-[FAIL] x/, (Request/Response)
-  assert_equals: expected "" but got "x/,"
 [FAIL] x/x;,=x;bonus=x (Blob/File)
   assert_equals: Blob expected "x/x;bonus=x" but got "x/x;,=x;bonus=x"
-[FAIL] x/x;,=x;bonus=x (Request/Response)
-  assert_equals: expected "x/x;bonus=x" but got "x/x;,=x;bonus=x"
 [FAIL] x/x;x=,;bonus=x (Blob/File)
   assert_equals: Blob expected "x/x;x=\\",\\";bonus=x" but got "x/x;x=,;bonus=x"
-[FAIL] x/x;x=,;bonus=x (Request/Response)
-  assert_equals: expected "x/x;x=\\",\\";bonus=x" but got "x/x;x=,;bonus=x"
 [FAIL] x/x;/=x;bonus=x (Blob/File)
   assert_equals: Blob expected "x/x;bonus=x" but got "x/x;/=x;bonus=x"
 [FAIL] x/x;/=x;bonus=x (Request/Response)

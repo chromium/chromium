@@ -183,9 +183,10 @@ function runTest(config) {
     ];
     // This function checks that calling generateRequest() works for
     // various sessions. |testCase.func| creates a MediaKeySession
-    // object, and then generateRequest() is called on that object. It
-    // allows for an NotSupportedError to be generated and treated as a
-    // success, if allowed. See comment above kCreateSessionTestCases.
+    // object, and then generateRequest() is called on that object
+    // before it is closed. It allows for an NotSupportedError to be
+    // generated and treated as a success, if allowed. See comment
+    // above kCreateSessionTestCases.
     function test_generateRequest(testCase, mediaKeys, type, initData) {
         var mediaKeySession;
         try {
@@ -195,7 +196,9 @@ function runTest(config) {
             assert_equals(e.name, 'NotSupportedError');
             return Promise.resolve('not supported');
         }
-        return mediaKeySession.generateRequest(type, initData);
+        return mediaKeySession.generateRequest(type, initData).then(function() {
+          mediaKeySession.close().catch(function() {});
+        });
     }
     function generateRequestForVariousSessions(){
         return new Promise(function(resolve, reject){
@@ -279,9 +282,14 @@ function runTest(config) {
                 }).then(function (mediaKeys) {
                     var mp4SessionPromises = kUpdateSessionExceptionsTestCases.map(function (testCase) {
                         var mediaKeySession = mediaKeys.createSession();
-                        return mediaKeySession.generateRequest(initDataType, initData).then(function (result) {
-                            return test_exception(testCase, mediaKeySession);
-                        });
+                        return mediaKeySession
+                            .generateRequest(initDataType, initData)
+                            .then(function(result) {
+                              return test_exception(testCase, mediaKeySession);
+                            })
+                            .then(function() {
+                              mediaKeySession.close().catch(function() {});
+                            });
                     });
                     assert_not_equals(mp4SessionPromises.length, 0);
                     return Promise.all(mp4SessionPromises);

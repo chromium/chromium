@@ -1,0 +1,19 @@
+This is a testharness.js-based test.
+[FAIL] Document append() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document prepend() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document replaceChildren() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document appendChild() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document insertBefore() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document insertBefore() with a null child when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document before() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+[FAIL] Document after() when an unload handler appends an element to the document
+  assert_throws_dom: function "() => insert(doc, element)" did not throw
+Harness: the test ran to completion.
+
