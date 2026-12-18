@@ -518,7 +518,8 @@ TEST_P(BaseGridMediatorWithPriceDropIndicatorsTest,
        isFirstActionOnTabGrid:NO];
 
   ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
-      base::test::ios::kWaitForPageLoadTimeout, ^bool {
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
         return 1 == user_action_tester_.GetActionCount(
                         kHasNoPriceDropUserAction) &&
                0 == user_action_tester_.GetActionCount(kHasPriceDropUserAction);

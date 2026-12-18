@@ -17,6 +17,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "components/commerce/core/commerce_feature_list.h"
+#import "components/commerce/core/mock_account_checker.h"
 #import "components/commerce/core/mock_shopping_service.h"
 #import "components/commerce/core/proto/price_tracking.pb.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
@@ -89,13 +90,19 @@ class ShoppingPersistedDataTabHelperTest : public PlatformTest {
                           signin_metrics::AccessPoint::kStartPage);
     shopping_service_ = static_cast<commerce::MockShoppingService*>(
         commerce::ShoppingServiceFactory::GetForProfile(profile_));
+    account_checker_ = std::make_unique<commerce::MockAccountChecker>();
+    account_checker_->SetCountry("us");
+    account_checker_->SetLocale("en-us");
+    shopping_service_->SetAccountChecker(account_checker_.get());
     web_state_.SetBrowserState(profile_);
     ShoppingPersistedDataTabHelper::CreateForWebState(&web_state_);
   }
 
   void TearDown() override {
+    shopping_service_->SetAccountChecker(nullptr);
     auth_service_ = nullptr;
     shopping_service_ = nullptr;
+    account_checker_.reset();
     profile_ = nullptr;
     PlatformTest::TearDown();
   }
@@ -189,6 +196,7 @@ class ShoppingPersistedDataTabHelperTest : public PlatformTest {
   id<SystemIdentity> fake_identity_ = nil;
   raw_ptr<AuthenticationService> auth_service_ = nullptr;
   raw_ptr<commerce::MockShoppingService> shopping_service_ = nullptr;
+  std::unique_ptr<commerce::MockAccountChecker> account_checker_;
 };
 
 TEST_F(ShoppingPersistedDataTabHelperTest, TestRegularPriceDrop) {

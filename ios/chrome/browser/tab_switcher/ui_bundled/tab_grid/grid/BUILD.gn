@@ -304,8 +304,10 @@ source_set("test_fixture") {
   deps = [
     "//base",
     "//base/test:test_support",
+    "//components/commerce/core:shopping_service_test_support",
     "//components/saved_tab_groups/test_support",
     "//components/unified_consent",
+    "//ios/chrome/browser/commerce/model:shopping_service",
     "//ios/chrome/browser/history/model",
     "//ios/chrome/browser/main/model",
     "//ios/chrome/browser/saved_tab_groups/model",

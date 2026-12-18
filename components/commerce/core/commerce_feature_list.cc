@@ -42,8 +42,11 @@ const CountryLocaleMap& GetAllowedCountryToLocaleMap() {
 
 #if BUILDFLAG(IS_ANDROID)
     map[&kCommerceMerchantViewer] = {{"us", {"en-us"}}};
-    map[&kPriceAnnotations] = {{"us", {"en-us"}}};
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+    map[&kPriceAnnotations] = {{"us", {"en-us"}}};
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(IS_IOS)
     map[&kTabResumptionShopCard] = {{"us", {"en-us"}}};

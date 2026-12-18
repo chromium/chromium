@@ -5,11 +5,15 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_mediator_test.h"
 
 #import <algorithm>
+#import <optional>
 
 #import "base/test/ios/wait_util.h"
+#import "components/commerce/core/mock_account_checker.h"
+#import "components/commerce/core/mock_shopping_service.h"
 #import "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #import "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #import "components/unified_consent/pref_names.h"
+#import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/main/model/browser_web_state_list_delegate.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_delegate.h"
@@ -121,11 +125,21 @@ void GridMediatorTestClass::SetUp() {
       base::BindOnce(&CreateFakeTabGroupSyncService));
   builder.AddTestingFactory(TipsManagerIOSFactory::GetInstance(),
                             TipsManagerIOSFactory::GetDefaultFactory());
+  builder.AddTestingFactory(
+      commerce::ShoppingServiceFactory::GetInstance(),
+      base::BindOnce(&commerce::MockShoppingService::Build));
   profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
   tab_group_sync_service_ = static_cast<tab_groups::FakeTabGroupSyncService*>(
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_));
   tab_group_service_ = TabGroupServiceFactory::GetForProfile(profile_);
-  // Price Drops are only available to signed in MSBB users.
+  // Price Drops are only available to signed in MSBB users in US en-us.
+  shopping_service_ = static_cast<commerce::MockShoppingService*>(
+      commerce::ShoppingServiceFactory::GetForProfile(profile_));
+  account_checker_ = std::make_unique<commerce::MockAccountChecker>();
+  account_checker_->SetCountry("us");
+  account_checker_->SetLocale("en-us");
+  shopping_service_->SetAccountChecker(account_checker_.get());
+  shopping_service_->SetResponseForGetProductInfoForUrl(std::nullopt);
   profile_->GetPrefs()->SetBoolean(
       unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
   id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
@@ -205,6 +219,9 @@ GridMediatorTestClass::CreateFakeWebStateWithURL(const GURL& url) {
 void GridMediatorTestClass::TearDown() {
   SessionRestorationServiceFactory::GetForProfile(profile_)->Disconnect(
       browser_.get());
+  shopping_service_->SetAccountChecker(nullptr);
+  shopping_service_ = nullptr;
+  account_checker_.reset();
   PlatformTest::TearDown();
 }
 

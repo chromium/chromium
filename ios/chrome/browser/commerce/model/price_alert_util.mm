@@ -5,13 +5,14 @@
 #import "ios/chrome/browser/commerce/model/price_alert_util.h"
 
 #import "base/metrics/field_trial_params.h"
-#import "components/application_locale_storage/application_locale_storage.h"
 #import "components/commerce/core/commerce_feature_list.h"
+#import "components/commerce/core/feature_utils.h"
+#import "components/commerce/core/shopping_service.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/unified_consent/url_keyed_data_collection_consent_helper.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -23,11 +24,10 @@ bool IsPriceAlertsEligible(ProfileIOS* profile) {
     return false;
   }
 
-  // Price drop annotations are only enabled for en-US.
-  if (GetApplicationContext()
-          ->GetApplicationLocaleStorage()
-          ->GetTag()
-          .tag_string() != "en-US") {
+  commerce::ShoppingService* service =
+      commerce::ShoppingServiceFactory::GetForProfile(profile);
+  if (!service ||
+      !commerce::IsPriceAnnotationsEnabled(service->GetAccountChecker())) {
     return false;
   }
 

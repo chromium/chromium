@@ -6,10 +6,13 @@
 
 #import "base/memory/raw_ptr.h"
 #import "components/commerce/core/commerce_feature_list.h"
+#import "components/commerce/core/mock_account_checker.h"
+#import "components/commerce/core/mock_shopping_service.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/unified_consent/pref_names.h"
 #import "components/unified_consent/unified_consent_service.h"
+#import "ios/chrome/browser/commerce/model/shopping_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -34,12 +37,24 @@ class PriceAlertUtilTest : public PlatformTest {
         AuthenticationServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
+        commerce::ShoppingServiceFactory::GetInstance(),
+        base::BindOnce(&commerce::MockShoppingService::Build));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
+    account_checker_ = std::make_unique<commerce::MockAccountChecker>();
+    account_checker_->SetCountry("us");
+    account_checker_->SetLocale("en-us");
+    shopping_service_ = static_cast<commerce::MockShoppingService*>(
+        commerce::ShoppingServiceFactory::GetForProfile(profile_));
+    shopping_service_->SetAccountChecker(account_checker_.get());
     auth_service_ = AuthenticationServiceFactory::GetForProfile(profile_);
     fake_identity_ = [FakeSystemIdentity fakeIdentity1];
   }
 
   void TearDown() override {
+    shopping_service_->SetAccountChecker(nullptr);
+    shopping_service_ = nullptr;
+    account_checker_.reset();
     auth_service_ = nullptr;
     fake_identity_ = nil;
     profile_ = nullptr;
@@ -75,6 +90,8 @@ class PriceAlertUtilTest : public PlatformTest {
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
   raw_ptr<AuthenticationService> auth_service_ = nullptr;
+  raw_ptr<commerce::MockShoppingService> shopping_service_ = nullptr;
+  std::unique_ptr<commerce::MockAccountChecker> account_checker_;
   FakeSystemIdentity* fake_identity_ = nullptr;
 };
 
@@ -120,5 +137,26 @@ TEST_F(PriceAlertUtilTest, TestUserSettingOff) {
   SignIn();
   SetMSBB(true);
   SetUserSetting(false);
+  EXPECT_FALSE(IsPriceAlertsEligible(profile_));
+}
+
+TEST_F(PriceAlertUtilTest, TestIneligibleCountry) {
+  SignIn();
+  SetMSBB(true);
+  account_checker_->SetCountry("ca");
+  EXPECT_FALSE(IsPriceAlertsEligible(profile_));
+}
+
+TEST_F(PriceAlertUtilTest, TestIneligibleLocale) {
+  SignIn();
+  SetMSBB(true);
+  account_checker_->SetLocale("fr-fr");
+  EXPECT_FALSE(IsPriceAlertsEligible(profile_));
+}
+
+TEST_F(PriceAlertUtilTest, TestNullAccountChecker) {
+  SignIn();
+  SetMSBB(true);
+  shopping_service_->SetAccountChecker(nullptr);
   EXPECT_FALSE(IsPriceAlertsEligible(profile_));
 }

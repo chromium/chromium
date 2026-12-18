@@ -7,6 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import <memory>
 #import <vector>
 
 #import "base/memory/raw_ptr.h"
@@ -32,6 +33,11 @@ class PlatformTest;
 class TabGroupService;
 class TestSceneUrlLoadingService;
 class UrlLoadingBrowserAgent;
+
+namespace commerce {
+class MockAccountChecker;
+class MockShoppingService;
+}  // namespace commerce
 
 namespace tab_groups {
 class FakeTabGroupSyncService;
@@ -80,6 +86,8 @@ class GridMediatorTestClass : public PlatformTest {
   FakeURLLoadingDelegate* url_loading_delegate_;
   raw_ptr<tab_groups::FakeTabGroupSyncService> tab_group_sync_service_;
   raw_ptr<TabGroupService> tab_group_service_;
+  raw_ptr<commerce::MockShoppingService> shopping_service_;
+  std::unique_ptr<commerce::MockAccountChecker> account_checker_;
 };
 
 #endif  // IOS_CHROME_BROWSER_TAB_SWITCHER_UI_BUNDLED_TAB_GRID_GRID_GRID_MEDIATOR_TEST_H_
