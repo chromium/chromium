@@ -33,6 +33,7 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "base/test/scoped_os_info_override_win.h"
+#include "base/test/test_future.h"
 #endif
 
 namespace {
@@ -153,6 +154,10 @@ TEST_F(FeatureShowcaseDefaultBrowserHandlerTest,
   histogram_tester.ExpectUniqueSample(
       "DefaultBrowser.FirstRunFeatureShowcase.ShellIntegration.OutcomeV2", true,
       1);
+#if BUILDFLAG(IS_WIN)
+  histogram_tester.ExpectTotalCount("Windows.TaskbarPinResult", 0);
+  histogram_tester.ExpectTotalCount("Windows.TaskbarPinFromFRESucceeded", 0);
+#endif
 }
 
 TEST_F(FeatureShowcaseDefaultBrowserHandlerTest,
@@ -211,18 +216,19 @@ TEST_F(FeatureShowcaseDefaultBrowserHandlerTest,
 TEST_F(FeatureShowcaseDefaultBrowserHandlerTest,
        SetAsDefaultBrowserWithCanPin) {
   base::HistogramTester histogram_tester;
-  base::RunLoop run_loop;
-  CreateHandlerForTesting(base::NullCallback(),
-                          base::IgnoreArgs<bool>(run_loop.QuitClosure()));
+  base::test::TestFuture<bool> pin_result;
+  CreateHandlerForTesting(base::NullCallback(), pin_result.GetCallback());
 
   handler_->SetCanPin(true);
   handler_remote_->SetAsDefaultBrowser();
   handler_remote_.FlushForTesting();
-  run_loop.Run();
+  const bool result = pin_result.Get();
 
   ASSERT_TRUE(last_execute_params_.has_value());
   EXPECT_TRUE(last_execute_params_->can_pin_to_taskbar);
   histogram_tester.ExpectTotalCount("Windows.TaskbarPinResult", 1);
+  histogram_tester.ExpectUniqueSample("Windows.TaskbarPinFromFRESucceeded",
+                                      result, 1);
 }
 #endif
 

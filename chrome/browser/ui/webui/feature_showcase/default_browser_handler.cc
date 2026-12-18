@@ -9,7 +9,6 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_controller.h"
@@ -104,14 +103,20 @@ void DefaultBrowserHandler::SetAsDefaultBrowser() {
 
 #if BUILDFLAG(IS_WIN)
   if (can_pin_) {
-    browser_util::PinResultCallback pin_callback = base::DoNothing();
-    if (on_pin_to_taskbar_callback_for_testing_) {
-      pin_callback = std::move(on_pin_to_taskbar_callback_for_testing_);
-    }
     browser_util::PinAppToTaskbar(
         ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()),
         browser_util::PinAppToTaskbarChannel::kFirstRunExperience,
-        std::move(pin_callback));
+        base::BindOnce(
+            [](PinToTaskbarCallbackForTesting
+                   on_pin_to_taskbar_callback_for_testing,
+               bool result) {
+              base::UmaHistogramBoolean("Windows.TaskbarPinFromFRESucceeded",
+                                        result);
+              if (on_pin_to_taskbar_callback_for_testing) {
+                std::move(on_pin_to_taskbar_callback_for_testing).Run(result);
+              }
+            },
+            std::move(on_pin_to_taskbar_callback_for_testing_)));
   }
 #endif
 }
