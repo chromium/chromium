@@ -962,10 +962,11 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionWindowTrackerBrowserTest,
   UnloadController* const unload_controller =
       UnloadController::From(new_browser);
   ASSERT_THAT(unload_controller, NotNull());
-  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_FALSE(
+      unload_controller->force_skip_warning_user_on_close_for_testing());
   EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
   EXPECT_EQ(
-      unload_controller->GetBrowserClosingStatus(),
+      unload_controller->GetBrowserClosingStatusForTesting(),
       BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
 
   // Clear the `beforeunload` handler so test teardown closes cleanly.

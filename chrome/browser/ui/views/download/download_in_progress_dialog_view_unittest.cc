@@ -7,7 +7,7 @@
 #include <optional>
 
 #include "base/test/bind.h"
-#include "chrome/browser/ui/unload_controller.h"
+#include "chrome/browser/ui/download_close_type.h"
 #include "chrome/browser/ui/views/chrome_constrained_window_views_client.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/constrained_window/constrained_window_views.h"
@@ -29,8 +29,7 @@ TEST_F(DownloadInProgressDialogTest, CallbackIsRunOnClose) {
   views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey(),
                                        "DownloadInProgressDialogView");
   DownloadInProgressDialogView::Show(
-      parent->GetNativeWindow(), 1,
-      UnloadController::DownloadCloseType::kBrowserShutdown,
+      parent->GetNativeWindow(), 1, DownloadCloseType::kBrowserShutdown,
       base::BindLambdaForTesting([&](bool b) { result = b; }));
   waiter.WaitIfNeededAndGet()->Close();
 

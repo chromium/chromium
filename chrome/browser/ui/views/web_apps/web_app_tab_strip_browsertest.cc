@@ -1702,8 +1702,8 @@ IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, HomeTabCantBeClosedUsingJS) {
 
   // Check that the home tab can be closed since it is the only tab in the
   // window.
-  EXPECT_TRUE(
-      unload_controller->CanCloseContents(tab_strip->GetWebContentsAt(0)));
+  EXPECT_TRUE(unload_controller->CanCloseContentsForTesting(
+      tab_strip->GetWebContentsAt(0)));
 
   // Open another tab.
   OpenUrlAndWait(app_browser,
@@ -1711,12 +1711,12 @@ IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, HomeTabCantBeClosedUsingJS) {
   EXPECT_EQ(tab_strip->count(), 2);
 
   // Check that the home tab can't be closed.
-  EXPECT_FALSE(
-      unload_controller->CanCloseContents(tab_strip->GetWebContentsAt(0)));
+  EXPECT_FALSE(unload_controller->CanCloseContentsForTesting(
+      tab_strip->GetWebContentsAt(0)));
 
   // Check that non home tab is closable.
-  EXPECT_TRUE(
-      unload_controller->CanCloseContents(tab_strip->GetWebContentsAt(1)));
+  EXPECT_TRUE(unload_controller->CanCloseContentsForTesting(
+      tab_strip->GetWebContentsAt(1)));
 }
 
 IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, HomeTabScopeSegmentWildcard) {

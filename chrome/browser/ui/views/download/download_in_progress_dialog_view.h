@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_DOWNLOAD_DOWNLOAD_IN_PROGRESS_DIALOG_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_DOWNLOAD_DOWNLOAD_IN_PROGRESS_DIALOG_VIEW_H_
 
-#include "chrome/browser/ui/unload_controller.h"
+#include "chrome/browser/ui/download_close_type.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/window/dialog_delegate.h"
 
@@ -26,12 +26,12 @@ class DownloadInProgressDialogView : public views::DialogDelegateView {
   // the download should be canceled, or false if the download should proceed.
   static void Show(gfx::NativeWindow parent,
                    int download_count,
-                   UnloadController::DownloadCloseType dialog_type,
+                   DownloadCloseType dialog_type,
                    base::OnceCallback<void(bool)> callback);
 
  private:
   DownloadInProgressDialogView(int download_count,
-                               UnloadController::DownloadCloseType dialog_type,
+                               DownloadCloseType dialog_type,
                                base::OnceCallback<void(bool)> callback);
   ~DownloadInProgressDialogView() override;
 

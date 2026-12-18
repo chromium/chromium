@@ -166,7 +166,7 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseTest, LastIncognito) {
   EXPECT_EQ(num_downloads_blocking, 1);
 
   EXPECT_EQ(false, UnloadController::From(incognito_browser)
-                       ->CanCloseWithInProgressDownloads());
+                       ->CanCloseWithInProgressDownloadsForTesting());
 }
 
 // Last incognito window close with no downloads => no warning.
@@ -238,13 +238,11 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseTest, LastRegular) {
                 &num_downloads_blocking));
   EXPECT_EQ(num_downloads_blocking, 1);
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(
-      true,
-      UnloadController::From(browser())->CanCloseWithInProgressDownloads());
+  EXPECT_EQ(true, UnloadController::From(browser())
+                      ->CanCloseWithInProgressDownloadsForTesting());
 #else
-  EXPECT_EQ(
-      false,
-      UnloadController::From(browser())->CanCloseWithInProgressDownloads());
+  EXPECT_EQ(false, UnloadController::From(browser())
+                       ->CanCloseWithInProgressDownloadsForTesting());
 #endif
 }
 
@@ -388,9 +386,8 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseTest, LastGuest) {
                 ->OkToCloseWithInProgressDownloads(&num_downloads_blocking));
   EXPECT_EQ(num_downloads_blocking, 1);
 
-  EXPECT_EQ(
-      false,
-      UnloadController::From(guest_browser)->CanCloseWithInProgressDownloads());
+  EXPECT_EQ(false, UnloadController::From(guest_browser)
+                       ->CanCloseWithInProgressDownloadsForTesting());
 }
 
 // Last guest window close with no downloads => no warning.

@@ -101,28 +101,6 @@ class UnloadController : public WebContentsCollection::Observer,
   // it closes `contents` in the tab strip.
   void CloseContents(content::WebContents* contents);
 
-  // Returns true if |contents| can be cleanly closed. When |browser_| is being
-  // closed, this function will return false to indicate |contents| should not
-  // be cleanly closed, since the fast shutdown path will just kill its
-  // renderer.
-  bool CanCloseContents(content::WebContents* contents) const;
-
-  // Returns true if we need to run unload events for the |contents|.
-  bool ShouldRunUnloadEventsHelper(content::WebContents* contents) const;
-
-  // Helper function to run beforeunload listeners on a WebContents.
-  // Returns true if |contents| beforeunload listeners were invoked.
-  bool RunUnloadEventsHelper(content::WebContents* contents);
-
-  // Called when a BeforeUnload handler is fired for |contents|. |proceed|
-  // indicates the user's response to the Y/N BeforeUnload handler dialog. If
-  // this parameter is false, any pending attempt to close the whole browser
-  // will be canceled. Returns true if Unload handlers should be fired. When the
-  // |browser_| is being closed, Unload handlers for any particular WebContents
-  // will not be run until every WebContents being closed has a chance to run
-  // its BeforeUnloadHandler.
-  bool BeforeUnloadFired(content::WebContents* contents, bool proceed);
-
   // Browser closing consists of the following phases:
   //
   // 1. If the browser has WebContents with before unload handlers, then the
@@ -148,21 +126,10 @@ class UnloadController : public WebContentsCollection::Observer,
   // Called when the window closing process has been cancelled.
   void NotifyWindowCloseCancelled(BrowserWindowInterface::ClosingStatus status);
 
-  // Called when the window closing process has been completed and the window
-  // can be safely destroyed.
-  void OnWindowCloseComplete();
-
   base::CallbackListSubscription RegisterBrowserDidClose(
       BrowserWindowInterface::BrowserDidCloseCallback callback);
   base::CallbackListSubscription RegisterBrowserCloseCancelled(
       BrowserWindowInterface::BrowserCloseCancelledCallback callback);
-
-  // Queries whether `browser_`'s window can currently be closed without
-  // mutating unload state. Returns
-  // `BrowserWindowInterface::ClosingStatus::kPermitted` if the window can be
-  // closed immediately, or another `ClosingStatus` value indicating why closure
-  // is blocked or delayed.
-  BrowserWindowInterface::ClosingStatus GetBrowserClosingStatus() const;
 
   // Gives beforeunload handlers the chance to cancel the close. Returns true if
   // the close operation was permitted. Closing can be denied due to different
@@ -203,11 +170,6 @@ class UnloadController : public WebContentsCollection::Observer,
   WarnBeforeClosingResult MaybeWarnBeforeClosing(
       WarnBeforeClosingCallback warn_callback);
 
-  // Called when all warnings have completed when attempting to close the
-  // browser directly (e.g. via hotkey, close button, terminate signal, etc.)
-  // Used as a WarnBeforeClosingCallback by HandleBeforeClose().
-  void FinishWarnBeforeClosing(WarnBeforeClosingResult result);
-
   // Begins the process of confirming whether the associated browser can be
   // closed during multi-window shutdown (`BrowserCloseManager`).
   //
@@ -242,10 +204,6 @@ class UnloadController : public WebContentsCollection::Observer,
   //             could be pursued.
   bool TabsNeedBeforeUnloadFired() const;
 
-  // Clears all the state associated with processing tabs' beforeunload/unload
-  // events since the user cancelled closing the window.
-  void CancelWindowClose();
-
   bool ShouldRunUnloadListenerBeforeClosing(content::WebContents* web_contents);
 
   bool RunUnloadListenerBeforeClosing(content::WebContents* web_contents);
@@ -261,9 +219,6 @@ class UnloadController : public WebContentsCollection::Observer,
       bool force_skip_warning_user_on_close) {
     force_skip_warning_user_on_close_ = force_skip_warning_user_on_close;
   }
-  bool force_skip_warning_user_on_close() const {
-    return force_skip_warning_user_on_close_;
-  }
 
   // Indicates whether or not this browser window can be closed, or
   // would be blocked by in-progress downloads.
@@ -273,18 +228,29 @@ class UnloadController : public WebContentsCollection::Observer,
   DownloadCloseType OkToCloseWithInProgressDownloads(
       int* num_downloads_blocking) const;
 
-  // Called when the window is closing to check if potential in-progress
-  // downloads should prevent it from closing.
-  // Returns true if the window can close, false otherwise.
-  bool CanCloseWithInProgressDownloads();
-
   // Invoked after each parallel dispatch batch with the number of tabs
   // ClosePage() was dispatched to and the number still in flight afterwards.
   using UnloadBatchCallbackForTesting =
       base::RepeatingCallback<void(size_t dispatched, size_t in_flight)>;
   void SetUnloadBatchCallbackForTesting(UnloadBatchCallbackForTesting callback);
 
-  base::WeakPtr<UnloadController> GetWeakPtr();
+  bool CanCloseContentsForTesting(content::WebContents* contents) const {
+    return CanCloseContents(contents);
+  }
+  bool BeforeUnloadFiredForTesting(content::WebContents* contents,
+                                   bool proceed) {
+    return BeforeUnloadFired(contents, proceed);
+  }
+  BrowserWindowInterface::ClosingStatus GetBrowserClosingStatusForTesting()
+      const {
+    return GetBrowserClosingStatus();
+  }
+  bool CanCloseWithInProgressDownloadsForTesting() {
+    return CanCloseWithInProgressDownloads();
+  }
+  bool force_skip_warning_user_on_close_for_testing() const {
+    return force_skip_warning_user_on_close();
+  }
 
  private:
   using UnloadListenerSet = std::set<raw_ptr<content::WebContents>>;
@@ -296,13 +262,65 @@ class UnloadController : public WebContentsCollection::Observer,
     kResponseReceived     // The user was prompted and made a decision already.
   };
 
+  // Returns true if |contents| can be cleanly closed. When |browser_| is being
+  // closed, this function will return false to indicate |contents| should not
+  // be cleanly closed, since the fast shutdown path will just kill its
+  // renderer.
+  bool CanCloseContents(content::WebContents* contents) const;
+
+  // Returns true if we need to run unload events for the |contents|.
+  bool ShouldRunUnloadEventsHelper(content::WebContents* contents) const;
+
+  // Helper function to run beforeunload listeners on a WebContents.
+  // Returns true if |contents| beforeunload listeners were invoked.
+  bool RunUnloadEventsHelper(content::WebContents* contents);
+
+  // Called when a BeforeUnload handler is fired for |contents|. |proceed|
+  // indicates the user's response to the Y/N BeforeUnload handler dialog. If
+  // this parameter is false, any pending attempt to close the whole browser
+  // will be canceled. Returns true if Unload handlers should be fired. When the
+  // |browser_| is being closed, Unload handlers for any particular WebContents
+  // will not be run until every WebContents being closed has a chance to run
+  // its BeforeUnloadHandler.
+  bool BeforeUnloadFired(content::WebContents* contents, bool proceed);
+
+  // Called when the window closing process has been completed and the window
+  // can be safely destroyed.
+  void OnWindowCloseComplete();
+
+  // Queries whether `browser_`'s window can currently be closed without
+  // mutating unload state. Returns
+  // `BrowserWindowInterface::ClosingStatus::kPermitted` if the window can be
+  // closed immediately, or another `ClosingStatus` value indicating why closure
+  // is blocked or delayed.
+  BrowserWindowInterface::ClosingStatus GetBrowserClosingStatus() const;
+
+  // Called when all warnings have completed when attempting to close the
+  // browser directly (e.g. via hotkey, close button, terminate signal, etc.)
+  // Used as a WarnBeforeClosingCallback by HandleBeforeClose().
+  void FinishWarnBeforeClosing(WarnBeforeClosingResult result);
+
+  // Clears all the state associated with processing tabs' beforeunload/unload
+  // events since the user cancelled closing the window.
+  void CancelWindowClose();
+
+  bool force_skip_warning_user_on_close() const {
+    return force_skip_warning_user_on_close_;
+  }
+
+  // Called when the window is closing to check if potential in-progress
+  // downloads should prevent it from closing.
+  // Returns true if the window can close, false otherwise.
+  bool CanCloseWithInProgressDownloads();
+
+  base::WeakPtr<UnloadController> GetWeakPtr();
+
   // Called when the user has decided whether to proceed or not with the browser
   // closure.  |cancel_downloads| is true if the downloads should be canceled
   // and the browser closed, false if the browser should stay open and the
   // downloads running.
   void InProgressDownloadResponse(bool cancel_downloads);
 
- private:
   void RenderProcessGone(content::WebContents* web_contents,
                          base::TerminationStatus status) override;
 

@@ -19,7 +19,7 @@
 void DownloadInProgressDialogView::Show(
     gfx::NativeWindow parent,
     int download_count,
-    UnloadController::DownloadCloseType dialog_type,
+    DownloadCloseType dialog_type,
     base::OnceCallback<void(bool)> callback) {
   DownloadInProgressDialogView* window = new DownloadInProgressDialogView(
       download_count, dialog_type, std::move(callback));
@@ -28,7 +28,7 @@ void DownloadInProgressDialogView::Show(
 
 DownloadInProgressDialogView::DownloadInProgressDialogView(
     int download_count,
-    UnloadController::DownloadCloseType dialog_type,
+    DownloadCloseType dialog_type,
     base::OnceCallback<void(bool)> callback)
     : callback_(std::move(callback)) {
   SetTitle(l10n_util::GetPluralStringFUTF16(IDS_ABANDON_DOWNLOAD_DIALOG_TITLE,
@@ -60,16 +60,16 @@ DownloadInProgressDialogView::DownloadInProgressDialogView(
 
   int message_id = 0;
   switch (dialog_type) {
-    case UnloadController::DownloadCloseType::kLastWindowInIncognitoProfile:
+    case DownloadCloseType::kLastWindowInIncognitoProfile:
       message_id = IDS_ABANDON_DOWNLOAD_DIALOG_INCOGNITO_MESSAGE;
       break;
-    case UnloadController::DownloadCloseType::kLastWindowInGuestSession:
+    case DownloadCloseType::kLastWindowInGuestSession:
       message_id = IDS_ABANDON_DOWNLOAD_DIALOG_GUEST_MESSAGE;
       break;
-    case UnloadController::DownloadCloseType::kBrowserShutdown:
+    case DownloadCloseType::kBrowserShutdown:
       message_id = IDS_ABANDON_DOWNLOAD_DIALOG_BROWSER_MESSAGE;
       break;
-    case UnloadController::DownloadCloseType::kOk:
+    case DownloadCloseType::kOk:
       // This dialog should have been created within the same thread invocation
       // as the original check, so it's never ok to close.
       NOTREACHED();

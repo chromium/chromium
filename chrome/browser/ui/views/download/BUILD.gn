@@ -11,7 +11,7 @@ source_set("download") {
   ]
   public_deps = [
     "//base",
-    "//chrome/browser/ui:unload_controller",
+    "//chrome/browser/ui:download_close_type",
     "//components/download/public/common:public",
     "//components/offline_items_collection/core",
     "//content/public/browser",

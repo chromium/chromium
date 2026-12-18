@@ -1028,7 +1028,7 @@ IN_PROC_BROWSER_TEST_F(TabRestoreTest, KeepTabWhenUnloadHandlerRejected) {
     // UnloadController::BeforeUnloadFired.
     tab_group->SetGroupIsClosing(false);
 
-    UnloadController::From(browser())->BeforeUnloadFired(
+    UnloadController::From(browser())->BeforeUnloadFiredForTesting(
         contents_with_unload_handler, /*proceed=*/false);
 
     // The group should be left in tact.
@@ -1047,7 +1047,7 @@ IN_PROC_BROWSER_TEST_F(TabRestoreTest, KeepTabWhenUnloadHandlerRejected) {
     // UnloadController::BeforeUnloadFired.
     tab_group->SetGroupIsClosing(true);
 
-    UnloadController::From(browser())->BeforeUnloadFired(
+    UnloadController::From(browser())->BeforeUnloadFiredForTesting(
         contents_with_unload_handler, /*proceed=*/false);
 
     // The group should be removed but tabs left in tact.

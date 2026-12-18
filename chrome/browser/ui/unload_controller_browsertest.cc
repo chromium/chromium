@@ -152,7 +152,7 @@ IN_PROC_BROWSER_TEST_P(UnloadControllerPreventCloseTest,
   EXPECT_EQ(kShouldPreventClose
                 ? BrowserWindowInterface::ClosingStatus::kDeniedByPolicy
                 : BrowserWindowInterface::ClosingStatus::kPermitted,
-            unload_controller->GetBrowserClosingStatus());
+            unload_controller->GetBrowserClosingStatusForTesting());
 }
 
 IN_PROC_BROWSER_TEST_P(UnloadControllerPreventCloseTest,
@@ -168,7 +168,7 @@ IN_PROC_BROWSER_TEST_P(UnloadControllerPreventCloseTest,
 
   UnloadController* unload_controller = UnloadController::From(browser);
   EXPECT_EQ(BrowserWindowInterface::ClosingStatus::kPermitted,
-            unload_controller->GetBrowserClosingStatus());
+            unload_controller->GetBrowserClosingStatusForTesting());
 }
 
 // Regression test for crbug.com/449247662:
@@ -318,7 +318,8 @@ IN_PROC_BROWSER_TEST_P(UnloadControllerWithOnTaskTest,
   content::WebContents* const active_web_contents =
       app_browser->GetTabStripModel()->GetWebContentsAt(0);
   UnloadController* unload_controller = UnloadController::From(app_browser);
-  EXPECT_FALSE(unload_controller->CanCloseContents(active_web_contents));
+  EXPECT_FALSE(
+      unload_controller->CanCloseContentsForTesting(active_web_contents));
 }
 
 IN_PROC_BROWSER_TEST_P(UnloadControllerWithOnTaskTest,
@@ -333,7 +334,8 @@ IN_PROC_BROWSER_TEST_P(UnloadControllerWithOnTaskTest,
   content::WebContents* const active_web_contents =
       app_browser->GetTabStripModel()->GetWebContentsAt(0);
   UnloadController* unload_controller = UnloadController::From(app_browser);
-  EXPECT_TRUE(unload_controller->CanCloseContents(active_web_contents));
+  EXPECT_TRUE(
+      unload_controller->CanCloseContentsForTesting(active_web_contents));
 }
 
 INSTANTIATE_TEST_SUITE_P(All, UnloadControllerWithOnTaskTest, testing::Bool());

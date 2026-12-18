@@ -85,15 +85,6 @@ namespace web_modal {
 class WebContentsModalDialogHost;
 }
 
-// This enum is not a member of `Browser` so that it can be forward
-// declared in `unload_controller.h` to avoid circular includes.
-enum class BrowserClosingStatus {
-  kPermitted,
-  kDeniedByUser,
-  kDeniedByPolicy,
-  kDeniedUnloadHandlersNeedTime
-};
-
 // An instance of this class represents a single browser window on Desktop.
 // Owned by BrowserManagerService.
 // All features that are scoped to a browser window should have lifetime scoped

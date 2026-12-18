@@ -1194,10 +1194,11 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
       popup_browser->GetTabStripModel()->GetActiveWebContents()));
   auto* const unload_controller = UnloadController::From(popup_browser);
   ASSERT_THAT(unload_controller, NotNull());
-  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_FALSE(
+      unload_controller->force_skip_warning_user_on_close_for_testing());
   EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
   EXPECT_EQ(
-      unload_controller->GetBrowserClosingStatus(),
+      unload_controller->GetBrowserClosingStatusForTesting(),
       BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
 
   // Complete the popup load and verify it closes without close cancellation.
@@ -1534,10 +1535,11 @@ IN_PROC_BROWSER_TEST_P(
       popup_browser->GetTabStripModel()->GetActiveWebContents()));
   auto* const unload_controller = UnloadController::From(popup_browser);
   ASSERT_THAT(unload_controller, NotNull());
-  EXPECT_FALSE(unload_controller->force_skip_warning_user_on_close());
+  EXPECT_FALSE(
+      unload_controller->force_skip_warning_user_on_close_for_testing());
   EXPECT_TRUE(unload_controller->TabsNeedBeforeUnloadFired());
   EXPECT_EQ(
-      unload_controller->GetBrowserClosingStatus(),
+      unload_controller->GetBrowserClosingStatusForTesting(),
       BrowserWindowInterface::ClosingStatus::kDeniedUnloadHandlersNeedTime);
 
   // Complete FedCM login and verify the popup closes without close
