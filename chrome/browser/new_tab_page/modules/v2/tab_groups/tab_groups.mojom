@@ -5,6 +5,7 @@
 module ntp.tab_groups.mojom;
 
 import "components/tab_groups/public/mojom/tab_group_types.mojom";
+import "mojo/public/mojom/base/uuid.mojom";
 import "url/mojom/url.mojom";
 
 // Information about a tab group.
@@ -33,6 +34,9 @@ struct TabGroup {
   bool is_open_in_current_window;
   // Titles of up to the first three tabs with non-empty titles.
   array<string> tab_titles;
+  // False when the current user is a non-owner member of a shared tab group
+  // (who leaves instead of deleting); true otherwise.
+  bool is_owner;
 };
 
 // Browser-side handler for requests from NTP Module UI.
@@ -43,4 +47,26 @@ interface PageHandler {
   GetTabGroups() => (array<TabGroup>? tab_groups, bool showZeroState);
   // Opens the tab group with the given ID.
   OpenTabGroup(string id);
+  // Closes the open tab group with the given ID from its tab strip while
+  // keeping it saved. No-op if the widget platform is disabled, if `id` is
+  // not the ID of a saved tab group shown to the user, if the group is not
+  // open, or if its tab strip is not currently editable.
+  CloseTabGroup(mojo_base.mojom.Uuid id);
+  // Renames the open tab group with the given ID to `title`, after collapsing
+  // its whitespace. No-op if the widget platform is disabled, if `id` is not
+  // the ID of a saved tab group shown to the user, if the group is not open,
+  // or if its tab strip is not currently editable. `title` is rejected if it
+  // is longer than 4096 bytes, is not valid UTF-8, contains control
+  // characters other than whitespace, or if the collapsed title is empty or
+  // longer than 256 UTF-16 code units.
+  RenameTabGroup(mojo_base.mojom.Uuid id, string title);
+  // Deletes the saved tab group with the given ID, closing it if it is open.
+  // The user may be asked to confirm in a dialog first. Shared tab groups go
+  // through the collaboration flow instead, which deletes the group if the
+  // user owns it and leaves it if they are a member; nothing happens while
+  // the user's role in the group is not known. No-op if the widget platform
+  // is disabled, if `id` is not the ID of a saved tab group shown to the
+  // user, or if the group is open in a tab strip that is not currently
+  // editable.
+  DeleteTabGroup(mojo_base.mojom.Uuid id);
 };

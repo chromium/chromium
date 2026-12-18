@@ -5,11 +5,18 @@
 #ifndef CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_TAB_GROUPS_TAB_GROUPS_PAGE_HANDLER_H_
 #define CHROME_BROWSER_NEW_TAB_PAGE_MODULES_V2_TAB_GROUPS_TAB_GROUPS_PAGE_HANDLER_H_
 
+#include <optional>
+#include <string>
+
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
 class Profile;
+
+namespace base {
+class Uuid;
+}  // namespace base
 
 namespace content {
 class WebContents;
@@ -36,6 +43,9 @@ class TabGroupsPageHandler : public ntp::tab_groups::mojom::PageHandler {
   void CreateNewTabGroup() override;
   void GetTabGroups(GetTabGroupsCallback callback) override;
   void OpenTabGroup(const std::string& id) override;
+  void CloseTabGroup(const base::Uuid& id) override;
+  void RenameTabGroup(const base::Uuid& id, const std::string& title) override;
+  void DeleteTabGroup(const base::Uuid& id) override;
 
  private:
   bool ShouldShowZeroState();

@@ -1,6 +1,7 @@
 include_rules = [
   "-chrome/browser",
   "+chrome/browser/browser_process.h",
+  "+chrome/browser/collaboration/collaboration_service_factory.h",
   "+chrome/browser/global_features.h",
   "+chrome/browser/launchpad/launchpad_service_factory.h",
   "+chrome/browser/new_tab_page",
@@ -37,8 +38,11 @@ include_rules = [
   "+chrome/browser/tab_group_sync/tab_group_sync_service_factory.h",
   "+chrome/browser/ui/browser_command_controller.h",
   "+chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h",
+  "+chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h",
   "+chrome/browser/ui/tabs/tab_group_model.h",
   "+chrome/browser/ui/tabs/tab_strip_model.h",
+  "+chrome/browser/ui/tabs/tab_strip_model_delegate.h",
+  "+chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h",
   "+chrome/browser/signin/chrome_signin_helper.h",
   "+chrome/browser/signin/account_consistency_mode_manager.h",
   "+chrome/browser/bookmarks/bookmark_model_factory.h",
@@ -90,6 +94,7 @@ test_rules = [
   "+chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h",
   "+chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h",
   "+chrome/browser/ui/omnibox/omnibox_next_features.h",
+  "+components/collaboration/test_support/mock_collaboration_service.h",
 ]
 
 specific_include_rules = {

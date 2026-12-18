@@ -43,6 +43,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
       ...overrides,
     };
@@ -78,6 +79,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
       {
@@ -96,6 +98,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
       {
@@ -114,6 +117,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
     ];
@@ -193,6 +197,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -228,6 +233,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -261,6 +267,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -297,6 +304,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -328,6 +336,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -371,6 +380,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
     assertTrue(!!module);
@@ -401,6 +411,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
+      isOwner: true,
       tabTitles: [],
     }]);
     assertTrue(!!module);
@@ -436,6 +447,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
       {
@@ -449,6 +461,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
     ]);
@@ -498,6 +511,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
+        isOwner: true,
         tabTitles: [],
       },
     ]);

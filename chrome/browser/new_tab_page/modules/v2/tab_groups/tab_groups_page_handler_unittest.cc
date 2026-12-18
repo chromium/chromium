@@ -5,24 +5,36 @@
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/uuid.h"
 #include "base/values.h"
+#include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/collaboration/test_support/mock_collaboration_service.h"
+#include "components/data_sharing/public/features.h"
+#include "components/data_sharing/public/group_data.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
@@ -35,9 +47,13 @@
 #include "components/sync_device_info/test_device_info_builder.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tabs/public/tab_group.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/base/test/test_dialog_model_host.h"
 
 using TabGroupsOptional =
     std::optional<std::vector<ntp::tab_groups::mojom::TabGroupPtr>>;
@@ -206,6 +222,22 @@ class MockTabGroupSyncService : public TabGroupSyncService {
 
 }  // namespace tab_groups
 
+namespace {
+
+// A `TestTabStripModelDelegate` whose tab strip can be made uneditable.
+class EditableTestTabStripModelDelegate : public TestTabStripModelDelegate {
+ public:
+  bool IsTabStripEditable() override { return is_tab_strip_editable_; }
+  void set_is_tab_strip_editable(bool is_tab_strip_editable) {
+    is_tab_strip_editable_ = is_tab_strip_editable;
+  }
+
+ private:
+  bool is_tab_strip_editable_ = true;
+};
+
+}  // namespace
+
 class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
  public:
   TabGroupsPageHandlerTest() = default;
@@ -237,6 +269,19 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
         static_cast<syncer::FakeDeviceInfoSyncService*>(
             device_info_sync_service_factory->GetForProfile(profile()));
 
+    // Setup mock CollaborationService.
+    auto* collaboration_service_factory =
+        collaboration::CollaborationServiceFactory::GetInstance();
+    collaboration_service_factory->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<
+              testing::NiceMock<collaboration::MockCollaborationService>>();
+        }));
+    mock_collaboration_service_ =
+        static_cast<collaboration::MockCollaborationService*>(
+            collaboration_service_factory->GetForProfile(profile()));
+
     webui::SetBrowserWindowInterface(web_contents(),
                                      &mock_browser_window_interface_);
     test_tab_strip_model_delegate_.SetBrowserWindowInterface(
@@ -245,6 +290,8 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
         &test_tab_strip_model_delegate_, profile());
     ON_CALL(mock_browser_window_interface_, GetTabStripModel())
         .WillByDefault(testing::Return(tab_strip_model_.get()));
+    ON_CALL(mock_browser_window_interface_, GetProfile())
+        .WillByDefault(testing::Return(profile()));
 
     handler_ = std::make_unique<TabGroupsPageHandler>(
         mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>(),
@@ -262,9 +309,11 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
     saved_tab_groups_.clear();
     fake_device_info_sync_service_ = nullptr;
     handler_.reset();
+    test_tab_strip_model_delegate_.set_is_tab_strip_editable(true);
     tab_strip_model_->CloseAllTabs();
     tab_strip_model_.reset();
     mock_service_ = nullptr;
+    mock_collaboration_service_ = nullptr;
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
@@ -349,6 +398,9 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
   }
 
   tab_groups::MockTabGroupSyncService* service() { return mock_service_; }
+  collaboration::MockCollaborationService* collaboration_service() {
+    return mock_collaboration_service_;
+  }
   TabGroupsPageHandler* handler() { return handler_.get(); }
   std::vector<const tab_groups::SavedTabGroup*> saved_tab_groups() {
     return base::ToVector(saved_tab_groups_,
@@ -358,11 +410,86 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
     return fake_device_info_sync_service_->GetDeviceInfoTracker();
   }
   TabStripModel* tab_strip_model() { return tab_strip_model_.get(); }
+  MockBrowserWindowInterface* browser_window_interface() {
+    return &mock_browser_window_interface_;
+  }
+  EditableTestTabStripModelDelegate* tab_strip_model_delegate() {
+    return &test_tab_strip_model_delegate_;
+  }
+
+  // Returns a saved tab group with a single tab, which is open as `local_id`
+  // if that is set.
+  static tab_groups::SavedTabGroup MakeSavedGroup(
+      const std::u16string& title,
+      const base::Uuid& guid,
+      std::optional<tab_groups::LocalTabGroupID> local_id = std::nullopt) {
+    std::vector<tab_groups::SavedTabGroupTab> tabs;
+    tabs.emplace_back(GURL("https://a.com/"), u"Title A", guid, 0);
+    return tab_groups::SavedTabGroup(title, tab_groups::TabGroupColorId::kBlue,
+                                     tabs, 0, guid, local_id);
+  }
+
+  // Makes the `TabGroupSyncService` return `groups` as the groups which are
+  // shown to the user, and return each of them when it is looked up by GUID.
+  // `groups` must outlive the calls made to the service.
+  void SetSavedGroups(
+      const std::vector<const tab_groups::SavedTabGroup*>& groups) {
+    EXPECT_CALL(*service(), ReadAllGroups())
+        .WillRepeatedly(testing::Return(groups));
+    for (const tab_groups::SavedTabGroup* group : groups) {
+      EXPECT_CALL(*service(), GetGroup(group->saved_guid()))
+          .WillRepeatedly(testing::Return(*group));
+    }
+  }
+
+  // Returns the title of the open tab group `local_id` in the tab strip.
+  std::u16string GetOpenGroupTitle(
+      const tab_groups::LocalTabGroupID& local_id) {
+    return tab_strip_model()
+        ->group_model()
+        ->GetTabGroup(local_id)
+        ->visual_data()
+        ->title();
+  }
+
+  // Opens a collapsed red tab group titled `title` in the tab strip, followed
+  // by an active ungrouped tab so that neither the group nor the tab strip is
+  // affected by the active tab's group being filtered or closed.
+  tab_groups::TabGroupId AddOpenTabGroup(const std::u16string& title) {
+    tab_strip_model()->AppendWebContents(
+        content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+        /*foreground=*/false);
+    const tab_groups::TabGroupId group_id =
+        tab_strip_model()->AddToNewGroup({0});
+    tab_strip_model()->AppendWebContents(
+        content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+        /*foreground=*/true);
+    tab_strip_model()->ChangeTabGroupVisuals(
+        group_id,
+        tab_groups::TabGroupVisualData(title, tab_groups::TabGroupColorId::kRed,
+                                       /*is_collapsed=*/true),
+        /*is_customized=*/true);
+    return group_id;
+  }
+
+  // Returns a callback for `DeletionDialogController` which hosts the dialogs
+  // it is asked to show in `dialog_host`.
+  static tab_groups::ShowDialogModelCallback CaptureDialog(
+      std::unique_ptr<ui::TestDialogModelHost>* dialog_host) {
+    return base::BindRepeating(
+        [](std::unique_ptr<ui::TestDialogModelHost>* out_host,
+           std::unique_ptr<ui::DialogModel> dialog_model) {
+          *out_host = std::make_unique<ui::TestDialogModelHost>(
+              std::move(dialog_model));
+        },
+        dialog_host);
+  }
 
  private:
   raw_ptr<tab_groups::MockTabGroupSyncService> mock_service_;
+  raw_ptr<collaboration::MockCollaborationService> mock_collaboration_service_;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window_interface_;
-  TestTabStripModelDelegate test_tab_strip_model_delegate_;
+  EditableTestTabStripModelDelegate test_tab_strip_model_delegate_;
   const tabs::TabModel::PreventFeatureInitializationForTesting
       prevent_feature_init_;
   std::unique_ptr<TabStripModel> tab_strip_model_;
@@ -880,7 +1007,55 @@ TEST_F(TabGroupsPageHandlerTest,
   ASSERT_EQ(1u, result->size());
   EXPECT_FALSE(result.value()[0]->is_open);
   EXPECT_FALSE(result.value()[0]->is_open_in_current_window);
+  EXPECT_TRUE(result.value()[0]->is_owner);
   EXPECT_TRUE(result.value()[0]->tab_titles.empty());
+}
+
+// Tests that, on the widget platform, only shared groups which the user is a
+// non-owner member of are reported as not being owned.
+TEST_F(TabGroupsPageHandlerTest, GetSavedTabGroups_WidgetPlatformIsOwner) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
+       data_sharing::features::kDataSharingFeature},
+      {});
+
+  // The groups are returned most recently updated first.
+  std::vector<tab_groups::SavedTabGroup> groups;
+  groups.push_back(MakeSavedGroup(u"Saved", base::Uuid::GenerateRandomV4()));
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(1));
+  groups.push_back(MakeSavedGroup(u"Owner", base::Uuid::GenerateRandomV4()));
+  groups.back().SetCollaborationId(syncer::CollaborationId("owner_id"));
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(2));
+  groups.push_back(MakeSavedGroup(u"Member", base::Uuid::GenerateRandomV4()));
+  groups.back().SetCollaborationId(syncer::CollaborationId("member_id"));
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(3));
+  groups.push_back(MakeSavedGroup(u"Unknown", base::Uuid::GenerateRandomV4()));
+  groups.back().SetCollaborationId(syncer::CollaborationId("unknown_id"));
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(4));
+  SetSavedGroups({&groups[0], &groups[1], &groups[2], &groups[3]});
+
+  EXPECT_CALL(*collaboration_service(),
+              GetCurrentUserRoleForGroup(data_sharing::GroupId("owner_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
+  EXPECT_CALL(*collaboration_service(),
+              GetCurrentUserRoleForGroup(data_sharing::GroupId("member_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kMember));
+  EXPECT_CALL(*collaboration_service(),
+              GetCurrentUserRoleForGroup(data_sharing::GroupId("unknown_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kUnknown));
+
+  auto result = RunGetTabGroups();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(4u, result->size());
+  EXPECT_EQ("Saved", result.value()[0]->title);
+  EXPECT_TRUE(result.value()[0]->is_owner);
+  EXPECT_EQ("Owner", result.value()[1]->title);
+  EXPECT_TRUE(result.value()[1]->is_owner);
+  EXPECT_EQ("Member", result.value()[2]->title);
+  EXPECT_FALSE(result.value()[2]->is_owner);
+  EXPECT_EQ("Unknown", result.value()[3]->title);
+  EXPECT_TRUE(result.value()[3]->is_owner);
 }
 
 // Tests that the zero state is shown on the widget platform when the only
@@ -987,4 +1162,572 @@ TEST_F(TabGroupsPageHandlerTest,
   EXPECT_FALSE(result.value()[0]->is_open);
   EXPECT_FALSE(result.value()[0]->is_open_in_current_window);
   EXPECT_TRUE(result.value()[0]->tab_titles.empty());
+}
+
+// Tests that the mutating calls do nothing when the widget platform is
+// disabled.
+TEST_F(TabGroupsPageHandlerTest, CrudNoOpsWithoutWidgetPlatform) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({ntp_features::kNtpTabGroupsModule},
+                                {ntp_features::kNtpWidgetPlatform});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid id = base::Uuid::GenerateRandomV4();
+
+  EXPECT_CALL(*service(), ReadAllGroups()).Times(0);
+  EXPECT_CALL(*service(), GetGroup(testing::An<const base::Uuid&>())).Times(0);
+  EXPECT_CALL(*service(), UpdateVisualData(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*service(),
+              RemoveGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+      .Times(0);
+
+  handler()->CloseTabGroup(id);
+  handler()->RenameTabGroup(id, "Renamed");
+  handler()->DeleteTabGroup(id);
+
+  EXPECT_EQ(2, tab_strip_model()->count());
+  ASSERT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(u"Original", GetOpenGroupTitle(local_id));
+}
+
+// Tests that the mutating calls do nothing when modules visibility is managed
+// by enterprise policy, even when the widget platform is enabled.
+TEST_F(TabGroupsPageHandlerTest, CrudNoOpsWhenModulesPolicyManaged) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+  profile()->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                     base::Value(true));
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid id = base::Uuid::GenerateRandomV4();
+
+  EXPECT_CALL(*service(), ReadAllGroups()).Times(0);
+  EXPECT_CALL(*service(), GetGroup(testing::An<const base::Uuid&>())).Times(0);
+  EXPECT_CALL(*service(), UpdateVisualData(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*service(),
+              RemoveGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+      .Times(0);
+
+  handler()->CloseTabGroup(id);
+  handler()->RenameTabGroup(id, "Renamed");
+  handler()->DeleteTabGroup(id);
+
+  EXPECT_EQ(2, tab_strip_model()->count());
+  ASSERT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(u"Original", GetOpenGroupTitle(local_id));
+}
+
+// Tests that the mutating calls do nothing for groups which are not shown to
+// the user, even though the `TabGroupSyncService` can still look them up.
+TEST_F(TabGroupsPageHandlerTest, CrudNoOpsForGroupsNotShownToUser) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+
+  // A group which `ReadAllGroups()` filters out.
+  const tab_groups::SavedTabGroup unlisted_group =
+      MakeSavedGroup(u"Original", group_uuid, local_id);
+  // A hidden group which `ReadAllGroups()` returns nonetheless.
+  tab_groups::SavedTabGroup hidden_group =
+      MakeSavedGroup(u"Original", group_uuid, local_id);
+  hidden_group.SetIsHidden(true);
+  // A group without tabs.
+  const tab_groups::SavedTabGroup empty_group(u"Original",
+                                              tab_groups::TabGroupColorId::kRed,
+                                              {}, 0, group_uuid, local_id);
+
+  EXPECT_CALL(*service(), UpdateVisualData(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*service(),
+              RemoveGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+      .Times(0);
+
+  const std::vector<const tab_groups::SavedTabGroup*> groups = {
+      &unlisted_group, &hidden_group, &empty_group};
+  for (const tab_groups::SavedTabGroup* group : groups) {
+    std::vector<const tab_groups::SavedTabGroup*> listed_groups;
+    if (group != &unlisted_group) {
+      listed_groups.push_back(group);
+    }
+    EXPECT_CALL(*service(), ReadAllGroups())
+        .WillRepeatedly(testing::Return(listed_groups));
+    EXPECT_CALL(*service(), GetGroup(group_uuid))
+        .WillRepeatedly(testing::Return(*group));
+
+    handler()->CloseTabGroup(group_uuid);
+    handler()->RenameTabGroup(group_uuid, "Renamed");
+    handler()->DeleteTabGroup(group_uuid);
+
+    EXPECT_EQ(2, tab_strip_model()->count());
+    ASSERT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+    EXPECT_EQ(u"Original", GetOpenGroupTitle(local_id));
+    EXPECT_FALSE(dialog_controller.IsShowingDialog());
+    EXPECT_FALSE(dialog_host);
+  }
+}
+
+// Tests that renaming an open group only changes its title.
+TEST_F(TabGroupsPageHandlerTest, RenameTabGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Original", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  EXPECT_CALL(*service(), UpdateVisualData(testing::_, testing::_)).Times(0);
+
+  handler()->RenameTabGroup(group_uuid, "  Renamed\t\n  Group  ");
+
+  const tab_groups::TabGroupVisualData* visual_data =
+      tab_strip_model()->group_model()->GetTabGroup(local_id)->visual_data();
+  EXPECT_EQ(u"Renamed Group", visual_data->title());
+  EXPECT_EQ(tab_groups::TabGroupColorId::kRed, visual_data->color());
+  EXPECT_TRUE(visual_data->is_collapsed());
+}
+
+// Tests that a title of the maximum length is accepted when it is made of
+// multi-byte characters and surrounded by whitespace.
+TEST_F(TabGroupsPageHandlerTest, RenameTabGroup_MaxLengthMultiByteTitle) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Original", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  // U+20AC is 3 bytes in UTF-8 and 1 code unit in UTF-16.
+  std::string title = " ";
+  for (int i = 0; i < 256; ++i) {
+    title += "\xE2\x82\xAC";
+  }
+  title += " ";
+  handler()->RenameTabGroup(group_uuid, title);
+
+  EXPECT_EQ(std::u16string(256, u'\u20AC'), GetOpenGroupTitle(local_id));
+}
+
+// Tests that unknown IDs, closed groups, and invalid titles are ignored.
+TEST_F(TabGroupsPageHandlerTest, RenameTabGroup_IgnoresInvalidInput) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid open_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Original", open_uuid, local_id);
+  const base::Uuid closed_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup closed_group =
+      MakeSavedGroup(u"Closed Group", closed_uuid);
+  SetSavedGroups({&open_group, &closed_group});
+
+  EXPECT_CALL(*service(), UpdateVisualData(testing::_, testing::_)).Times(0);
+
+  handler()->RenameTabGroup(base::Uuid::GenerateRandomV4(), "Valid");
+  handler()->RenameTabGroup(closed_uuid, "Valid");
+  handler()->RenameTabGroup(open_uuid, "");
+  handler()->RenameTabGroup(open_uuid, "  \n ");
+  handler()->RenameTabGroup(open_uuid, std::string(257, 'a'));
+  handler()->RenameTabGroup(open_uuid, std::string(1024 * 1024, 'a'));
+  // Longer than the raw size limit, even though the collapsed title is short.
+  handler()->RenameTabGroup(open_uuid, "Valid" + std::string(4092, ' '));
+  // Invalid UTF-8.
+  handler()->RenameTabGroup(open_uuid, "\xFF\xFE");
+  handler()->RenameTabGroup(open_uuid, "Work\xC3Title");
+  // Control characters which are not whitespace.
+  handler()->RenameTabGroup(open_uuid, "Work\x01Title");
+  handler()->RenameTabGroup(open_uuid, "Work\x7FTitle");
+  handler()->RenameTabGroup(open_uuid, "Work\xC2\x9BTitle");
+  handler()->RenameTabGroup(open_uuid, std::string("Work\0Title", 10));
+
+  EXPECT_EQ(u"Original", GetOpenGroupTitle(local_id));
+}
+
+// Tests that an open group is not renamed while its tab strip is not editable.
+TEST_F(TabGroupsPageHandlerTest,
+       RenameTabGroup_IgnoredWhenTabStripNotEditable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Original");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Original", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  tab_strip_model_delegate()->set_is_tab_strip_editable(false);
+  handler()->RenameTabGroup(group_uuid, "Renamed");
+  EXPECT_EQ(u"Original", GetOpenGroupTitle(local_id));
+
+  tab_strip_model_delegate()->set_is_tab_strip_editable(true);
+  handler()->RenameTabGroup(group_uuid, "Renamed");
+  EXPECT_EQ(u"Renamed", GetOpenGroupTitle(local_id));
+}
+
+// Tests that deleting a closed group removes it once the dialog is accepted.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup closed_group =
+      MakeSavedGroup(u"Saved Group", group_uuid);
+  SetSavedGroups({&closed_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(group_uuid));
+
+  handler()->DeleteTabGroup(group_uuid);
+  ASSERT_TRUE(dialog_controller.IsShowingDialog());
+  ASSERT_TRUE(dialog_host);
+  ui::TestDialogModelHost::Accept(std::move(dialog_host));
+}
+
+// Tests that deleting an open group asks for confirmation, and leaves the
+// group alone if the dialog is cancelled.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_OpenGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Open Group");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Open Group", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*service(),
+              RemoveGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+      .Times(0);
+
+  handler()->DeleteTabGroup(group_uuid);
+  ASSERT_TRUE(dialog_controller.IsShowingDialog());
+  ASSERT_TRUE(dialog_host);
+  ui::TestDialogModelHost::Cancel(std::move(dialog_host));
+
+  EXPECT_FALSE(dialog_controller.IsShowingDialog());
+  EXPECT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+}
+
+// Tests that deleting an open group is ignored while its tab strip is not
+// editable (e.g. during an active tab drag).
+TEST_F(TabGroupsPageHandlerTest,
+       DeleteTabGroup_IgnoredWhenTabStripNotEditable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Open Group");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Open Group", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+  tab_strip_model_delegate()->set_is_tab_strip_editable(false);
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*service(),
+              RemoveGroup(testing::An<const tab_groups::LocalTabGroupID&>()))
+      .Times(0);
+
+  handler()->DeleteTabGroup(group_uuid);
+  tab_strip_model_delegate()->set_is_tab_strip_editable(true);
+  EXPECT_FALSE(dialog_controller.IsShowingDialog());
+  EXPECT_FALSE(dialog_host);
+  EXPECT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+}
+
+// Tests that unknown IDs are ignored, as are requests from a window which
+// cannot show the confirmation dialog.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_IgnoresUnknownIdOrNoDialog) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup closed_group =
+      MakeSavedGroup(u"Saved Group", group_uuid);
+  SetSavedGroups({&closed_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+
+  handler()->DeleteTabGroup(base::Uuid::GenerateRandomV4());
+  // There is no `DeletionDialogController` for the browser window.
+  ASSERT_FALSE(
+      tab_groups::DeletionDialogController::From(browser_window_interface()));
+  handler()->DeleteTabGroup(group_uuid);
+}
+
+// Tests that deleting a shared group which the user owns starts the leave or
+// delete flow of the `CollaborationService` rather than showing the deletion
+// dialog.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupOwner) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
+       data_sharing::features::kDataSharingFeature},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+  DataSharingBubbleController bubble_controller(browser_window_interface(),
+                                                profile(), tab_strip_model());
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  tab_groups::SavedTabGroup shared_group =
+      MakeSavedGroup(u"Shared Group", group_uuid);
+  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
+  SetSavedGroups({&shared_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(
+      *collaboration_service(),
+      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
+  EXPECT_CALL(
+      *collaboration_service(),
+      StartLeaveOrDeleteFlow(testing::NotNull(),
+                             testing::Eq(tab_groups::EitherGroupID(group_uuid)),
+                             testing::_));
+
+  handler()->DeleteTabGroup(group_uuid);
+  EXPECT_FALSE(dialog_controller.IsShowingDialog());
+  EXPECT_FALSE(dialog_host);
+}
+
+// Tests that deleting a shared group which the user is a member of, but does
+// not own, starts the leave or delete flow of the `CollaborationService` rather
+// than showing the deletion dialog.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupMember) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
+       data_sharing::features::kDataSharingFeature},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+  DataSharingBubbleController bubble_controller(browser_window_interface(),
+                                                profile(), tab_strip_model());
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  tab_groups::SavedTabGroup shared_group =
+      MakeSavedGroup(u"Shared Group", group_uuid);
+  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
+  SetSavedGroups({&shared_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(
+      *collaboration_service(),
+      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kMember));
+  EXPECT_CALL(
+      *collaboration_service(),
+      StartLeaveOrDeleteFlow(testing::NotNull(),
+                             testing::Eq(tab_groups::EitherGroupID(group_uuid)),
+                             testing::_));
+
+  handler()->DeleteTabGroup(group_uuid);
+  EXPECT_FALSE(dialog_controller.IsShowingDialog());
+  EXPECT_FALSE(dialog_host);
+}
+
+// Tests that deleting a shared group is ignored while the user's role in it is
+// not that of an owner or a member, e.g. because it has not been loaded yet.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupUnknownRoleIgnored) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
+       data_sharing::features::kDataSharingFeature},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+  DataSharingBubbleController bubble_controller(browser_window_interface(),
+                                                profile(), tab_strip_model());
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  tab_groups::SavedTabGroup shared_group =
+      MakeSavedGroup(u"Shared Group", group_uuid);
+  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
+  SetSavedGroups({&shared_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(*collaboration_service(),
+              StartLeaveOrDeleteFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  for (const data_sharing::MemberRole role :
+       {data_sharing::MemberRole::kUnknown, data_sharing::MemberRole::kInvitee,
+        data_sharing::MemberRole::kFormerMember}) {
+    EXPECT_CALL(
+        *collaboration_service(),
+        GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
+        .WillRepeatedly(testing::Return(role));
+
+    handler()->DeleteTabGroup(group_uuid);
+    EXPECT_FALSE(dialog_controller.IsShowingDialog());
+    EXPECT_FALSE(dialog_host);
+  }
+}
+
+// Tests that deleting a shared group is ignored for a window which cannot show
+// the data sharing UI.
+TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupIgnoredWithoutUi) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
+       data_sharing::features::kDataSharingFeature},
+      {});
+
+  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
+  tab_groups::DeletionDialogController dialog_controller(
+      browser_window_interface(), profile(), tab_strip_model(),
+      CaptureDialog(&dialog_host));
+
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  tab_groups::SavedTabGroup shared_group =
+      MakeSavedGroup(u"Shared Group", group_uuid);
+  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
+  SetSavedGroups({&shared_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+  EXPECT_CALL(
+      *collaboration_service(),
+      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
+      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
+  EXPECT_CALL(*collaboration_service(),
+              StartLeaveOrDeleteFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  // There is no `DataSharingBubbleController` for the browser window.
+  ASSERT_FALSE(DataSharingBubbleController::From(browser_window_interface()));
+  handler()->DeleteTabGroup(group_uuid);
+  EXPECT_FALSE(dialog_controller.IsShowingDialog());
+  EXPECT_FALSE(dialog_host);
+}
+
+// Tests that closing an open group removes it from the tab strip.
+TEST_F(TabGroupsPageHandlerTest, CloseTabGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Open Group");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Open Group", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
+      .Times(0);
+
+  handler()->CloseTabGroup(group_uuid);
+
+  EXPECT_FALSE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(1, tab_strip_model()->count());
+}
+
+TEST_F(TabGroupsPageHandlerTest, CloseTabGroup_IgnoresUnknownOrClosedGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Open Group");
+  const base::Uuid closed_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup closed_group =
+      MakeSavedGroup(u"Closed Group", closed_uuid);
+  SetSavedGroups({&closed_group});
+
+  handler()->CloseTabGroup(base::Uuid::GenerateRandomV4());
+  handler()->CloseTabGroup(closed_uuid);
+
+  EXPECT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(2, tab_strip_model()->count());
+}
+
+// Tests that an open group is not closed while its tab strip is not editable.
+TEST_F(TabGroupsPageHandlerTest, CloseTabGroup_IgnoredWhenTabStripNotEditable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  const tab_groups::LocalTabGroupID local_id = AddOpenTabGroup(u"Open Group");
+  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
+  const tab_groups::SavedTabGroup open_group =
+      MakeSavedGroup(u"Open Group", group_uuid, local_id);
+  SetSavedGroups({&open_group});
+
+  tab_strip_model_delegate()->set_is_tab_strip_editable(false);
+  handler()->CloseTabGroup(group_uuid);
+  EXPECT_TRUE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(2, tab_strip_model()->count());
+
+  tab_strip_model_delegate()->set_is_tab_strip_editable(true);
+  handler()->CloseTabGroup(group_uuid);
+  EXPECT_FALSE(tab_strip_model()->group_model()->ContainsTabGroup(local_id));
+  EXPECT_EQ(1, tab_strip_model()->count());
 }
