@@ -91,7 +91,7 @@ public class OptionalButtonViewTest {
 
     @Before
     public void setUp() {
-        Activity activity = Robolectric.setupActivity(Activity.class);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         mActivity = new ContextThemeWrapper(activity, R.style.Theme_BrowserUI_DayNight);
         mMockAnimationChecker = mock(BooleanSupplier.class);
         when(mMockAnimationChecker.getAsBoolean()).thenReturn(true);

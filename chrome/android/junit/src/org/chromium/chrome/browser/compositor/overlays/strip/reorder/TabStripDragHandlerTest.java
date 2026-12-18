@@ -204,7 +204,7 @@ public class TabStripDragHandlerTest {
     @Before
     @SuppressWarnings("DirectInvocationOnMock")
     public void beforeTest() {
-        mActivity = Robolectric.setupActivity(Activity.class);
+        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mTabStripHeight = mActivity.getResources().getDimensionPixelSize(R.dimen.tab_strip_height);
 

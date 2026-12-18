@@ -77,7 +77,7 @@ public class SaveUpdateAddressProfilePromptTest {
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         IdentityServicesProvider.setIdentityManagerForTesting(mIdentityManager);
 
-        mActivity = Robolectric.setupActivity(BlankUiTestActivity.class);
+        mActivity = Robolectric.buildActivity(BlankUiTestActivity.class).setup().get();
 
         mNativeController =
                 JniRawPtr.createForTesting(NATIVE_SAVE_UPDATE_ADDRESS_PROFILE_PROMPT_CONTROLLER);

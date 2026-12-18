@@ -12,7 +12,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.robolectric.Robolectric.setupActivity;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -34,6 +33,7 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -134,7 +134,7 @@ public class WebApkUtilsTest {
     public void testStatusBarBlackInAutomotive() {
         // Create an "automotive" Activity.
         mPackageManager.setSystemFeature(PackageManager.FEATURE_AUTOMOTIVE, true);
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View rootView = testActivity.getWindow().getDecorView().getRootView();
 
         WebApkUtils.setStatusBarColor(testActivity, Color.RED);

@@ -54,7 +54,7 @@ public class AdaptiveToolbarStatePredictorTest {
 
     @Before
     public void setUp() {
-        mActivity = Robolectric.setupActivity(Activity.class);
+        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         VoiceRecognitionUtil.setIsVoiceSearchEnabledForTesting(true);

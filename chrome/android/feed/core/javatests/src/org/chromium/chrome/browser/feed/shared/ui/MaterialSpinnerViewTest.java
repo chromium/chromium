@@ -29,7 +29,7 @@ public class MaterialSpinnerViewTest {
 
     @Before
     public void setUp() {
-        Activity activity = Robolectric.setupActivity(Activity.class);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
 
         // Attach the spinner inside a layout, so we can hide either the spinner
@@ -37,8 +37,8 @@ public class MaterialSpinnerViewTest {
         // require the looper to stay paused (LooperMode.Mode.PAUSED) for the
         // duration of the tests. Otherwise, Robolectric will run through the
         // animation and stop it before the tests get run. Because
-        // Robolectric.setupActivity() will run the looper until idle, we call
-        // setContentView() only after launching the activity above.
+        // Robolectric.buildActivity().setup() will run the looper until idle, we
+        // call setContentView() only after launching the activity above.
         mMaterialSpinnerView = new MaterialSpinnerView(activity);
         mAnimationDrawable = (CircularProgressDrawable) mMaterialSpinnerView.getDrawable();
 

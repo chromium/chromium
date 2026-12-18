@@ -339,6 +339,13 @@
       <property name="ignoreComments" value="true"/>
       <property name="message" value="Robolectric.buildAttributeSet() is deprecated. Use Robolectric.getAttributeSetFromXml() with a test XML resource instead."/>
     </module>
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="RobolectricSetupActivity"/>
+      <property name="severity" value="warning"/>
+      <property name="format" value="\bRobolectric\.setupActivity\s*\(|import\s+static\s+org\.robolectric\.Robolectric\.setupActivity\b"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="Robolectric.setupActivity() is deprecated. Use Robolectric.buildActivity(cls).setup().get() instead."/>
+    </module>
   </module>
   <module name="RegexpMultiline">
     <property name="id" value="NoNonNull"/>

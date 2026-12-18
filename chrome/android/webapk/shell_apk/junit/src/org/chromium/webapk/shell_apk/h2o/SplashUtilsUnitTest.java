@@ -8,7 +8,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.robolectric.Robolectric.setupActivity;
 
 import android.app.Activity;
 import android.content.res.Resources;
@@ -48,7 +47,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(qualifiers = "night")
     public void testSplashScreenBackgroundWhenNightMode() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View view = SplashUtils.createSplashView(testActivity);
 
         ColorDrawable background = (ColorDrawable) view.getBackground();
@@ -59,7 +58,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31)
     public void testCreateSplashViewForS() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View view = SplashUtilsForS.createSplashView(testActivity);
         Assert.assertNotNull(view);
         ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
@@ -90,7 +89,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31, qualifiers = "night")
     public void testCreateSplashViewForSWhenNightMode() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View view = SplashUtilsForS.createSplashView(testActivity);
         ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
         AdaptiveIconDrawable icon = (AdaptiveIconDrawable) iconView.getDrawable();
@@ -105,7 +104,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31, qualifiers = "night")
     public void testGetBackgroundColorUsesViewBackground() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View lightView = new View(testActivity);
         lightView.setBackgroundColor(Color.WHITE);
         Assert.assertEquals(
@@ -124,7 +123,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31)
     public void testOsSplashIconIsInsetForNonMaskableSplashIcon() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         Resources resources = testActivity.getResources();
 
         Assert.assertFalse(resources.getBoolean(R.bool.is_splash_icon_maskable));
@@ -154,7 +153,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31)
     public void testCreateAndImmediatelyScreenshotSplashView() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         Bitmap bitmap =
                 SplashUtils.createAndImmediatelyScreenshotSplashView(
                         testActivity, 100, 100, SplashContentProvider.MAX_TRANSFER_SIZE_BYTES);
@@ -227,7 +226,7 @@ public final class SplashUtilsUnitTest {
     @Config(sdk = 31)
     @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
     public void testSkipSplashScreenExitAnimationRemovesSplashScreenView() {
-        Activity realActivity = setupActivity(Activity.class);
+        Activity realActivity = Robolectric.buildActivity(Activity.class).setup().get();
         Activity spyActivity = spy(realActivity);
         SplashScreen mockSplashScreen = mock(SplashScreen.class);
         doReturn(mockSplashScreen).when(spyActivity).getSplashScreen();
@@ -251,7 +250,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31)
     public void testScreenshotViewFullWindowRestoresIconTranslation() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View view = SplashUtilsForS.createSplashView(testActivity);
         view.measure(
                 View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
@@ -290,7 +289,7 @@ public final class SplashUtilsUnitTest {
     @Test
     @Config(sdk = 31)
     public void testScreenshotViewOutOfMemoryRestoresIconTranslation() {
-        Activity testActivity = setupActivity(Activity.class);
+        Activity testActivity = Robolectric.buildActivity(Activity.class).setup().get();
         View view = SplashUtilsForS.createSplashView(testActivity);
         view.measure(
                 View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),

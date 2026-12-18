@@ -70,7 +70,7 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
     public void setUp() {
         when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
                 .thenReturn(ShowContentResult.SHOWN);
-        mActivity = Robolectric.setupActivity(TestActivity.class);
+        mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mCoordinator =
                 new EmailVerificationBottomSheetCoordinator(
                         mActivity,
@@ -249,7 +249,7 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
     public void testRequestShowContent_onTablet_usesAnchoredDialog() {
         when(mAnchoredDialogCoordinator.requestShowContentWithResult(any()))
                 .thenReturn(ShowContentResult.SHOWN);
-        Activity tabletActivity = Robolectric.setupActivity(TestActivity.class);
+        Activity tabletActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         EmailVerificationBottomSheetCoordinator tabletCoordinator =
                 new EmailVerificationBottomSheetCoordinator(
                         tabletActivity,

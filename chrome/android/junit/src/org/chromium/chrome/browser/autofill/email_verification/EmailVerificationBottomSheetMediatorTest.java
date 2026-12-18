@@ -65,7 +65,7 @@ public final class EmailVerificationBottomSheetMediatorTest {
 
     @Before
     public void setUp() {
-        mActivity = Robolectric.setupActivity(TestActivity.class);
+        mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mMediator =
                 new EmailVerificationBottomSheetMediator(
                         mActivity,

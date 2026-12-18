@@ -94,7 +94,7 @@ public final class ShareSheetCoordinatorTest {
         Context context = ContextUtils.getApplicationContext();
         mShadowPackageManager = Shadows.shadowOf(context.getPackageManager());
 
-        mActivity = Robolectric.setupActivity(Activity.class);
+        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         PropertyModel testModel1 =
                 new PropertyModel.Builder(ShareSheetItemViewProperties.ALL_KEYS)
                         .with(ShareSheetItemViewProperties.ICON, null)

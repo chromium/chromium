@@ -78,7 +78,7 @@ public class AutofillDialogControllerTest {
 
     @Before
     public void setUp() {
-        mActivity = Robolectric.setupActivity(TestActivity.class);
+        mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         AutofillDialogControllerJni.setInstanceForTesting(mNativeMock);
         mNativeAutofillDialogView = spy(JniRawPtr.createForTesting(100L));
         mController =

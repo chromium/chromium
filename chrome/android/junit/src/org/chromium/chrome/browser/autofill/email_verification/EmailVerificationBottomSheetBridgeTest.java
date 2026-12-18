@@ -71,7 +71,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
         EmailVerificationBottomSheetBridgeJni.setInstanceForTesting(mBridgeNatives);
         when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
                 .thenReturn(ShowContentResult.SHOWN);
-        Activity activity = Robolectric.setupActivity(TestActivity.class);
+        Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mWindow = new WindowAndroid(activity, /* occlusionTrackingAllowed= */ true);
         BottomSheetControllerFactory.attach(mWindow, mBottomSheetController);
         AnchoredDialogCoordinatorProvider.attach(mWindow, mAnchoredDialogCoordinator);

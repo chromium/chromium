@@ -31,7 +31,7 @@ public final class EmailVerificationBottomSheetContentTest {
 
     @Before
     public void setUp() {
-        Activity activity = Robolectric.setupActivity(TestActivity.class);
+        Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         mContentView = new View(activity);
         mScrollView = new ScrollView(activity);
         mContent = new EmailVerificationBottomSheetContent(mContentView, mScrollView);
