@@ -67,6 +67,7 @@
 #include "chrome/browser/preloading/search_preload/search_preload_features.h"
 #include "chrome/browser/site_isolation/about_flags.h"
 #include "chrome/browser/task_manager/common/task_manager_features.h"
+#include "chrome/browser/ttc/core/buildflags.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -13481,6 +13482,12 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_WITH_PARAMS_VALUE_TYPE(ttc::kTtcLiveRecipe,
                                     kTtcLiveRecipeVariations,
                                     "TtcLiveRecipe")},
+
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+    {"ttc-debug-tools", flag_descriptions::kTtcDebugToolsName,
+     flag_descriptions::kTtcDebugToolsDescription, kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(ttc::kTtcDebugTools)},
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 
     {"force-webgpu-adapter", flag_descriptions::kForceWebGpuAdapterName,
      flag_descriptions::kForceWebGpuAdapterDescription,

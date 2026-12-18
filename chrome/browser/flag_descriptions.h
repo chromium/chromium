@@ -1910,6 +1910,12 @@ inline constexpr char kTtcHotlClickConfirmationDescription[] =
     "Enables Human-on-the-Loop (HOTL) user confirmation before executing "
     "click actions in TTC.";
 
+inline constexpr char kTtcDebugToolsName[] = "TTC debug tools";
+inline constexpr char kTtcDebugToolsDescription[] =
+    "Enables chrome://ttc-internals, which records TTC sessions in memory "
+    "(pipeline health, timeline, tool calls, problems and audio) for "
+    "debugging.";
+
 inline constexpr char kActorObserveScreenshotDefaultName[] =
     "Actor observe screenshot default";
 inline constexpr char kActorObserveScreenshotDefaultDescription[] =
