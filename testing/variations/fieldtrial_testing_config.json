@@ -11438,21 +11438,6 @@
             ]
         }
     ],
-    "HandleMdmErrorsForDasherAccounts": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "HandleMdmErrorsForDasherAccounts"
-                    ]
-                }
-            ]
-        }
-    ],
     "HandleMdmErrorsForDasherAccountsOnAndroid": [
         {
             "platforms": [
