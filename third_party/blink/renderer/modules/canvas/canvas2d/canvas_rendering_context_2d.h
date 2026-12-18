@@ -119,6 +119,7 @@ class MODULES_EXPORT CanvasRenderingContext2D final
                            const CanvasContextCreationAttributesCore&);
   ~CanvasRenderingContext2D() override;
 
+  // Guaranteed non-null outside Dispose(); see CanvasRenderingContext::Host().
   HTMLCanvasElement* canvas() const {
     DCHECK(!Host() || !Host()->IsOffscreenCanvas());
     return static_cast<HTMLCanvasElement*>(Host());

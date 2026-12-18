@@ -87,6 +87,7 @@ class MODULES_EXPORT OffscreenCanvasRenderingContext2D final
       bool& should_call_push_frame) override;
 
  protected:
+  // Guaranteed non-null outside Dispose(); see CanvasRenderingContext::Host().
   OffscreenCanvas* HostAsOffscreenCanvas() const final;
 
   bool WritePixels(const SkImageInfo& orig_info,

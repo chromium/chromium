@@ -350,6 +350,7 @@ class MODULES_EXPORT BaseRenderingContext2D
   void LoseContext(LostContextMode lost_mode) final;
   void PageVisibilityChanged() override {}
 
+  // Guaranteed non-null outside Dispose(); see CanvasRenderingContext::Host().
   CanvasRenderingContextHost* GetCanvasRenderingContextHost() const override;
   ExecutionContext* GetTopExecutionContext() const final;
 

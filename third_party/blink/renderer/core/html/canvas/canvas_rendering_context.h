@@ -172,6 +172,11 @@ class CORE_EXPORT CanvasRenderingContext
 
   static CanvasRenderingAPI RenderingAPIFromId(const String& id);
 
+  // Guaranteed non-null outside Dispose() (host_ is CHECKed non-null at
+  // construction, host and context hold mutually strong Member references, and
+  // host_ is cleared only during Oilpan's atomic pre-finalizer sweep).
+  // See https://crbug.com/40068895#comment10 if a null-Host() crash ever
+  // surfaces.
   CanvasRenderingContextHost* Host() const { return host_.Get(); }
 
   virtual bool IsOpaque() const = 0;
