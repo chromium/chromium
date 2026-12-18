@@ -33,7 +33,7 @@ class SoftNavigationHeuristics;
 
 class CORE_EXPORT SoftNavigationContext
     : public GarbageCollected<SoftNavigationContext>,
-      public LargestContentfulPaintCalculator::Delegate {
+      public LargestContentfulPaintCalculator::MetricsDelegate {
   USING_PRE_FINALIZER(SoftNavigationContext, Dispose);
 
  public:
@@ -47,7 +47,7 @@ class CORE_EXPORT SoftNavigationContext
   SoftNavigationContext(LocalDOMWindow& window,
                         PerformanceEventTiming* initial_event_timing);
 
-  // LargestContentfulPaintCalculator::Delegate:
+  // LargestContentfulPaintCalculator::MetricsDelegate:
   void OnLcpMetricsForReportingChanged() override;
   bool IsHardNavigation() const override { return false; }
   void Trace(Visitor* visitor) const override;

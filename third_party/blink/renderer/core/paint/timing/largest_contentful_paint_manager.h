@@ -28,11 +28,11 @@ class TracedValue;
 class CORE_EXPORT LargestContentfulPaintManager
     : public GarbageCollected<LargestContentfulPaintManager>,
       public PaintTimingClient,
-      public LargestContentfulPaintCalculator::Delegate {
+      public LargestContentfulPaintCalculator::MetricsDelegate {
  public:
   explicit LargestContentfulPaintManager(LocalDOMWindow*);
 
-  // LargestContentfulPaintCalculator::Delegate:
+  // LargestContentfulPaintCalculator::MetricsDelegate:
   void OnLcpMetricsForReportingChanged() override;
   bool IsHardNavigation() const override { return true; }
   void Trace(Visitor* visitor) const override;

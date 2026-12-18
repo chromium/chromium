@@ -39,7 +39,7 @@ SoftNavigationContext::SoftNavigationContext(
     LocalDOMWindow& window,
     PerformanceEventTiming* initial_event_timing)
     : window_(&window),
-      lcp_calculator_(MakeGarbageCollected<LargestContentfulPaintCalculator>(
+      lcp_calculator_(LargestContentfulPaintCalculator::CreateWithMetrics(
           DOMWindowPerformance::performance(window),
           this)),
       initial_event_timing_(initial_event_timing),
@@ -260,13 +260,13 @@ SoftNavigationContext::MaybeUpdateInteractionContentfulPaint(
   LargestContentfulPaintCalculator::PendingCandidateData candidate_data =
       lcp_calculator_->MaybeUpdateLargestContentfulPaint(candidates);
   InteractionContentfulPaint* icp_entry = nullptr;
-  if (candidate_data.lcp_entry) {
+  if (candidate_data.web_exposed_lcp_entry) {
     WindowPerformance* performance =
         DOMWindowPerformance::performance(*window_);
     icp_entry = MakeGarbageCollected<InteractionContentfulPaint>(
         /*start_time=*/performance->MonotonicTimeToDOMHighResTimeStamp(
             TimeOrigin()),
-        candidate_data.lcp_entry, window_,
+        candidate_data.web_exposed_lcp_entry, window_,
         initial_event_timing_->interactionId());
   }
 
@@ -276,7 +276,8 @@ SoftNavigationContext::MaybeUpdateInteractionContentfulPaint(
   return blink::BindOnce(
       &SoftNavigationContext::FlushCandidateAndMetricsOnFramePresented,
       WrapWeakPersistent(this), std::move(candidate_data.metrics_callback),
-      WrapPersistent(icp_entry), std::move(candidate_data.lcp_trace_data));
+      WrapPersistent(icp_entry),
+      std::move(candidate_data.web_exposed_lcp_trace_data));
 }
 
 void SoftNavigationContext::FlushCandidateAndMetricsOnFramePresented(
@@ -346,7 +347,7 @@ void SoftNavigationContext::OnInputOrScroll() {
 
 const LargestContentfulPaintDetails&
 SoftNavigationContext::LatestLcpDetailsForUkm() {
-  return lcp_calculator_->LatestLcpDetails();
+  return lcp_calculator_->LatestLcpDetailsForMetrics();
 }
 
 void SoftNavigationContext::WriteIntoTrace(

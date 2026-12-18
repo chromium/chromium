@@ -15,15 +15,18 @@
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource_info.h"
+#include "third_party/blink/renderer/core/loader/resource/video_timing.h"
 #include "third_party/blink/renderer/core/page/drag_image.h"
 #include "third_party/blink/renderer/core/paint/paint_flags.h"
 #include "third_party/blink/renderer/core/paint/timing/effective_visual_size_result.h"
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/mock_paint_timing_callback_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
+#include "third_party/blink/renderer/core/paint/timing/paint_timing_client.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_detector.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_test_base.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
@@ -31,6 +34,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/paint_record_builder.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
@@ -94,6 +98,63 @@ class CrossOriginNullImageResourceInfo final
   const KURL url_;
   const ResourceResponse response_;
   std::optional<AdProvenance> ad_provenance_;
+};
+
+class WebExposedOnlyLcpClient final
+    : public GarbageCollected<WebExposedOnlyLcpClient>,
+      public PaintTimingClient {
+ public:
+  explicit WebExposedOnlyLcpClient(WindowPerformance* performance)
+      : calculator_(LargestContentfulPaintCalculator::CreateForWebExposedOnly(
+            performance)) {}
+
+  Type GetType() const override { return Type::kTest; }
+
+  OptionalPaintTimingCallback OnPaintFinished(
+      const HeapVector<Member<ImageRecord>>& image_records,
+      const HeapVector<Member<TextRecord>>& text_records) override {
+    auto* candidates =
+        MakeGarbageCollected<LargestContentfulPaintCalculator::LcpCandidates>();
+    for (ImageRecord* record : image_records) {
+      if (calculator_->IsEligibleForLcp(*record)) {
+        candidates->MaybeUpdateCandidate(record);
+      }
+    }
+    for (TextRecord* record : text_records) {
+      if (!record->WasPreviouslyReported() &&
+          calculator_->IsEligibleForLcp(*record)) {
+        candidates->MaybeUpdateCandidate(record);
+      }
+    }
+
+    LargestContentfulPaintCalculator::PendingCandidateData data =
+        calculator_->MaybeUpdateLargestContentfulPaint(candidates);
+    has_seen_metrics_callback_ |= data.metrics_callback.has_value();
+    has_seen_trace_data_ |= data.web_exposed_lcp_trace_data != nullptr;
+    if (data.web_exposed_lcp_entry) {
+      latest_entry_ = data.web_exposed_lcp_entry;
+      ++entry_count_;
+    }
+    return std::nullopt;
+  }
+
+  wtf_size_t EntryCount() const { return entry_count_; }
+  const LargestContentfulPaint* LatestEntry() const { return latest_entry_; }
+  bool HasSeenMetricsCallback() const { return has_seen_metrics_callback_; }
+  bool HasSeenTraceData() const { return has_seen_trace_data_; }
+
+  void Trace(Visitor* visitor) const override {
+    PaintTimingClient::Trace(visitor);
+    visitor->Trace(calculator_);
+    visitor->Trace(latest_entry_);
+  }
+
+ private:
+  Member<LargestContentfulPaintCalculator> calculator_;
+  Member<LargestContentfulPaint> latest_entry_;
+  wtf_size_t entry_count_ = 0;
+  bool has_seen_metrics_callback_ = false;
+  bool has_seen_trace_data_ = false;
 };
 
 }  // namespace
@@ -816,5 +877,108 @@ TEST_F(
 
   EXPECT_EQ(LcpCandidateCount(), 0u);
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
+}
+
+TEST_F(LargestContentfulPaintCalculatorTest,
+       WithoutDelegateTracksWebExposedCandidatesOnly) {
+  auto* performance =
+      DOMWindowPerformance::performance(*GetDocument().domWindow());
+  auto* client = MakeGarbageCollected<WebExposedOnlyLcpClient>(performance);
+  GetPaintTiming().AddClient(client);
+
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <div><img id='small'/></div>
+    <div><img id='low_entropy'/></div>
+    <div><img id='medium'/></div>
+    <div><img id='large'/></div>
+    <p id='text' style='display: none;'>
+      This text should be larger than the small and medium images!
+    </p>
+  )HTML");
+  SetImageContent("small", 3, 3, 18);
+  SetImageContent("low_entropy", 200, 200, 60);
+  SimulateRenderingAndPresentationTime();
+
+  EXPECT_EQ(client->EntryCount(), 1u);
+  ASSERT_TRUE(client->LatestEntry());
+  EXPECT_EQ(client->LatestEntry()->element(), GetElementById("small"));
+  EXPECT_EQ(client->LatestEntry()->size(), 9u);
+  EXPECT_FALSE(client->LatestEntry()->IsReadyForReporting());
+  EXPECT_FALSE(client->HasSeenMetricsCallback());
+  EXPECT_FALSE(client->HasSeenTraceData());
+
+  // A larger text paint replaces the image candidate.
+  GetElementById("text")->removeAttribute(html_names::kStyleAttr);
+  SimulateRenderingAndPresentationTime();
+
+  EXPECT_EQ(client->EntryCount(), 2u);
+  EXPECT_EQ(client->LatestEntry()->element(), GetElementById("text"));
+  const uint64_t text_size = client->LatestEntry()->size();
+  ASSERT_GT(text_size, 16u);
+  EXPECT_FALSE(client->HasSeenMetricsCallback());
+  EXPECT_FALSE(client->HasSeenTraceData());
+
+  // An image larger than the previous image, yet smaller than the current text
+  // candidate, updates neither the web-exposed entry nor metrics/trace output.
+  SetImageContent("medium", 4, 4, 100);
+  SimulateRenderingAndPresentationTime();
+
+  EXPECT_EQ(client->EntryCount(), 2u);
+  EXPECT_FALSE(client->HasSeenMetricsCallback());
+  EXPECT_FALSE(client->HasSeenTraceData());
+
+  // Continues tracking after input removes the document's LCP manager.
+  SimulateKeyDown();
+  SetImageContent("large", 200, 200, 2000);
+  SimulateRenderingAndPresentationTime();
+
+  EXPECT_EQ(client->EntryCount(), 3u);
+  EXPECT_EQ(client->LatestEntry()->element(), GetElementById("large"));
+  EXPECT_EQ(client->LatestEntry()->size(), 40000u);
+  EXPECT_FALSE(client->HasSeenMetricsCallback());
+  EXPECT_FALSE(client->HasSeenTraceData());
+  EXPECT_EQ(LcpCandidateCount(), 2u);
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  analyzer->FindEvents(trace_analyzer::Query::EventNameIs(kLCPCandidate),
+                       &events);
+  EXPECT_EQ(events.size(), 2u);
+}
+
+TEST_F(LargestContentfulPaintCalculatorTest,
+       WithoutDelegateUsesHardNavigationVideoEntropyRule) {
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <div id='target' style='width: 100px; height: 100px;'></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ASSERT_TRUE(target->GetLayoutObject());
+
+  auto* video_timing = MakeGarbageCollected<VideoTiming>();
+  video_timing->SetIsCorsSameOrigin(true);
+  video_timing->SetFirstVideoFrameTime(base::TimeTicks::Now());
+  EffectiveVisualSizeResult size_result;
+  size_result.size = 10000u;
+  size_result.is_min_entropy_met = false;
+  auto* record = MakeGarbageCollected<ImageRecord>(
+      target, target->GetLayoutObject(), video_timing,
+      gfx::Rect(0, 0, 100, 100), gfx::RectF(0, 0, 100, 100),
+      MediaRecordIdHash{}, size_result);
+
+  auto* calculator = LargestContentfulPaintCalculator::CreateForWebExposedOnly(
+      DOMWindowPerformance::performance(*GetDocument().domWindow()));
+  {
+    ScopedEntropyIgnoredForFirstVideoFrameLCPForTest disabled(false);
+    EXPECT_FALSE(calculator->IsEligibleForLcp(*record));
+  }
+  {
+    ScopedEntropyIgnoredForFirstVideoFrameLCPForTest enabled(true);
+    EXPECT_TRUE(calculator->IsEligibleForLcp(*record));
+  }
+  trace_analyzer::Stop();
 }
 }  // namespace blink

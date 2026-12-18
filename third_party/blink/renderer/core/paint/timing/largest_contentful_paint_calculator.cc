@@ -145,11 +145,33 @@ struct LargestContentfulPaintCalculator::PendingMetricsData
   }
 };
 
-LargestContentfulPaintCalculator::LargestContentfulPaintCalculator(
+// static
+LargestContentfulPaintCalculator*
+LargestContentfulPaintCalculator::CreateForWebExposedOnly(
+    WindowPerformance* window_performance) {
+  return MakeGarbageCollected<LargestContentfulPaintCalculator>(
+      base::PassKey<LargestContentfulPaintCalculator>(), window_performance,
+      /*metrics_delegate=*/nullptr);
+}
+
+// static
+LargestContentfulPaintCalculator*
+LargestContentfulPaintCalculator::CreateWithMetrics(
     WindowPerformance* window_performance,
-    Delegate* delegate)
-    : window_performance_(window_performance), delegate_(delegate) {
-  CHECK(delegate_);
+    MetricsDelegate* metrics_delegate) {
+  CHECK(metrics_delegate);
+  return MakeGarbageCollected<LargestContentfulPaintCalculator>(
+      base::PassKey<LargestContentfulPaintCalculator>(), window_performance,
+      metrics_delegate);
+}
+
+LargestContentfulPaintCalculator::LargestContentfulPaintCalculator(
+    base::PassKey<LargestContentfulPaintCalculator>,
+    WindowPerformance* window_performance,
+    MetricsDelegate* metrics_delegate)
+    : window_performance_(window_performance),
+      metrics_delegate_(metrics_delegate) {
+  CHECK(window_performance_);
 }
 
 LargestContentfulPaintCalculator::PendingCandidateData
@@ -178,37 +200,46 @@ LargestContentfulPaintCalculator::MaybeUpdateLargestContentfulPaint(
     return {};
   }
 
-  // Next, compute the new image and text candidates for metrics, along with
-  // pending trace data, to be committed at presentation time.
-  auto* pending_metrics = MakeGarbageCollected<PendingMetricsData>();
-
   if (image_candidate) {
     largest_painted_image_size_ = image_candidate->EffectiveVisualSize();
-    pending_metrics->image_presentation_time_override =
-        image_candidate->MetricsTimestampOverride();
-    pending_metrics->image_details =
-        CreateLargestImagePaintDetails(*image_candidate);
-    if (delegate_->IsHardNavigation() && PaintTimingDetector::IsTracing()) {
-      pending_metrics->image_trace_data =
-          CreateMetricsCandidateTraceData(*image_candidate);
-    }
   }
-
   if (text_candidate) {
     largest_painted_text_size_ = text_candidate->EffectiveVisualSize();
-    pending_metrics->text_paint_size = text_candidate->EffectiveVisualSize();
-    if (delegate_->IsHardNavigation() && PaintTimingDetector::IsTracing()) {
-      pending_metrics->text_trace_data =
-          CreateMetricsCandidateTraceData(*text_candidate);
-    }
   }
 
-  // Next, set up the metrics callback to flush the candidates.
+  // Next, if a delegate is present, compute the new image and text candidates
+  // for metrics, along with pending trace data, to be committed at presentation
+  // time.
   PendingCandidateData candidate_data;
-  candidate_data.metrics_callback = blink::BindOnce(
-      &LargestContentfulPaintCalculator::
-          FlushPendingMetricsDataOnFramePresented,
-      WrapWeakPersistent(this), WrapPersistent(pending_metrics));
+  if (metrics_delegate_) {
+    auto* pending_metrics = MakeGarbageCollected<PendingMetricsData>();
+    const bool should_trace_metrics = metrics_delegate_->IsHardNavigation() &&
+                                      PaintTimingDetector::IsTracing();
+
+    if (image_candidate) {
+      pending_metrics->image_presentation_time_override =
+          image_candidate->MetricsTimestampOverride();
+      pending_metrics->image_details =
+          CreateLargestImagePaintDetailsForMetrics(*image_candidate);
+      if (should_trace_metrics) {
+        pending_metrics->image_trace_data =
+            CreateMetricsCandidateTraceData(*image_candidate);
+      }
+    }
+
+    if (text_candidate) {
+      pending_metrics->text_paint_size = text_candidate->EffectiveVisualSize();
+      if (should_trace_metrics) {
+        pending_metrics->text_trace_data =
+            CreateMetricsCandidateTraceData(*text_candidate);
+      }
+    }
+
+    candidate_data.metrics_callback = blink::BindOnce(
+        &LargestContentfulPaintCalculator::
+            FlushPendingMetricsDataOnFramePresented,
+        WrapWeakPersistent(this), WrapPersistent(pending_metrics));
+  }
 
   const uint64_t new_candidate_size = WebExposedCandidateSize();
   CHECK_GE(new_candidate_size, old_candidate_size);
@@ -216,18 +247,21 @@ LargestContentfulPaintCalculator::MaybeUpdateLargestContentfulPaint(
   // Finally, compute the pending LCP entry and corresponding trace data, if
   // there's a new web-exposed value.
   if (new_candidate_size > old_candidate_size) {
+    const PaintTimingRecord* winning_record = nullptr;
     if (largest_painted_image_size_ >= largest_painted_text_size_) {
       CHECK(image_candidate);
-      candidate_data.lcp_entry =
+      candidate_data.web_exposed_lcp_entry =
           CreateLargestContentfulPaintEntry(*image_candidate);
-      candidate_data.lcp_trace_data =
-          CreateWebExposedLcpCandidateTraceData(*image_candidate);
+      winning_record = image_candidate;
     } else {
       CHECK(text_candidate);
-      candidate_data.lcp_entry =
+      candidate_data.web_exposed_lcp_entry =
           CreateLargestContentfulPaintEntry(*text_candidate);
-      candidate_data.lcp_trace_data =
-          CreateWebExposedLcpCandidateTraceData(*text_candidate);
+      winning_record = text_candidate;
+    }
+    if (metrics_delegate_) {
+      candidate_data.web_exposed_lcp_trace_data =
+          CreateWebExposedLcpCandidateTraceData(*winning_record);
     }
   }
 
@@ -262,7 +296,8 @@ void LargestContentfulPaintCalculator::CommitPendingMetricsImageCandidate(
   // and soft navigations.
   HeapTimeTicks* timestamp = pending_metrics->image_presentation_time_override;
   pending_metrics->image_details.presentation_time =
-      delegate_->IsHardNavigation() && timestamp && !timestamp->value.is_null()
+      metrics_delegate_->IsHardNavigation() && timestamp &&
+              !timestamp->value.is_null()
           ? timestamp->value
           : presentation_timestamp;
 
@@ -291,16 +326,18 @@ void LargestContentfulPaintCalculator::CommitPendingMetricsTextCandidate(
 }
 
 void LargestContentfulPaintCalculator::MaybeFlushMetricsCandidates() {
+  CHECK(metrics_delegate_);
   bool image_update = UpdateMetricsIfLargestPendingOrPresentedImageChanged();
   bool text_update = UpdateMetricsIfLargestPresentedTextChanged();
   if (image_update || text_update) {
-    delegate_->OnLcpMetricsForReportingChanged();
+    metrics_delegate_->OnLcpMetricsForReportingChanged();
   }
 }
 
 LargestImagePaintDetails
-LargestContentfulPaintCalculator::CreateLargestImagePaintDetails(
+LargestContentfulPaintCalculator::CreateLargestImagePaintDetailsForMetrics(
     const ImageRecord& image_record) const {
+  CHECK(metrics_delegate_);
   const MediaTiming* timing = image_record.GetMediaTiming();
   LargestImagePaintDetails image_details;
   image_details.type = ComputeImageLargestContentfulPaintType(
@@ -380,7 +417,7 @@ bool LargestContentfulPaintCalculator::
     // first frame, but wait until sufficiently loaded to set the presentation
     // time and handle tracing, etc.
     latest_lcp_details_.largest_image =
-        CreateLargestImagePaintDetails(*largest_pending_image_);
+        CreateLargestImagePaintDetailsForMetrics(*largest_pending_image_);
     return true;
   }
 
@@ -438,13 +475,14 @@ bool LargestContentfulPaintCalculator::
 
 void LargestContentfulPaintCalculator::Trace(Visitor* visitor) const {
   visitor->Trace(window_performance_);
-  visitor->Trace(delegate_);
+  visitor->Trace(metrics_delegate_);
   visitor->Trace(largest_pending_image_);
 }
 
 std::unique_ptr<TracedValue>
 LargestContentfulPaintCalculator::CreateWebExposedLcpCandidateTraceData(
     const PaintTimingRecord& record) {
+  CHECK(metrics_delegate_);
   LocalDOMWindow* window = window_performance_->DomWindow();
   if (!window || !TRACE_EVENT_CATEGORY_ENABLED(
                      paint_timing::kWebExposedLcpTraceCategories)) {
@@ -458,7 +496,7 @@ LargestContentfulPaintCalculator::CreateWebExposedLcpCandidateTraceData(
   value->SetBoolean("isOutermostMainFrame",
                     window->GetFrame()->IsOutermostMainFrame());
   value->SetBoolean("isMainFrame", window->GetFrame()->IsMainFrame());
-  if (delegate_->IsHardNavigation()) {
+  if (metrics_delegate_->IsHardNavigation()) {
     value->SetString("navigationId", IdentifiersFactory::LoaderId(
                                          window->document()->Loader()));
   }
@@ -518,7 +556,9 @@ void LargestContentfulPaintCalculator::ReportMetricsCandidateToTrace(
                                    "frame", GetFrameIdForTracing(frame));
 }
 
-void LargestContentfulPaintCalculator::OnImageFirstPaint(ImageRecord* record) {
+void LargestContentfulPaintCalculator::OnImageFirstPaintForMetrics(
+    ImageRecord* record) {
+  CHECK(metrics_delegate_);
   if (!IsEligibleForLcp(*record)) {
     return;
   }
@@ -529,9 +569,10 @@ void LargestContentfulPaintCalculator::OnImageFirstPaint(ImageRecord* record) {
   }
 }
 
-void LargestContentfulPaintCalculator::OnImageRemoved(
+void LargestContentfulPaintCalculator::OnImageRemovedForMetrics(
     const LayoutObject& object,
     const MediaTiming* timing) {
+  CHECK(metrics_delegate_);
   // TODO(crbug.com/457794552): This causes metrics to fall back to the
   // `largest_presented_image_details_`, but there are a couple problems with
   // this:
@@ -601,10 +642,13 @@ bool LargestContentfulPaintCalculator::IsEligibleForLcp(
 
   // The first video frame often fails to meet the entropy check, e.g. due to
   // being a solid color or blank frame. This is problematic for ICP, so we
-  // ignore the entropy check in that case.
+  // ignore the entropy check in that case. Calculators without a delegate use
+  // hard-navigation rules so they match document LCP.
+  const bool ignore_first_video_frame_entropy =
+      (metrics_delegate_ && !metrics_delegate_->IsHardNavigation()) ||
+      RuntimeEnabledFeatures::EntropyIgnoredForFirstVideoFrameLCPEnabled();
   if (!record.GetMediaTiming()->GetFirstVideoFrameTime().is_null() &&
-      (!delegate_->IsHardNavigation() ||
-       RuntimeEnabledFeatures::EntropyIgnoredForFirstVideoFrameLCPEnabled())) {
+      ignore_first_video_frame_entropy) {
     return true;
   }
 
