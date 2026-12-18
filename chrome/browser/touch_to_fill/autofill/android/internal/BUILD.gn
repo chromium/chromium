@@ -57,7 +57,10 @@ android_library("java") {
 }
 
 android_resources("java_resources") {
-  deps = [ "//chrome/browser/touch_to_fill/common/android:java_resources" ]
+  deps = [
+    "//chrome/browser/autofill/android:java_resources",
+    "//chrome/browser/touch_to_fill/common/android:java_resources",
+  ]
   sources = [
     "java/res/drawable/touch_to_fill_tab_item_bg.xml",
     "java/res/drawable/touch_to_fill_tab_layout_bg.xml",
@@ -108,6 +111,7 @@ robolectric_library("junit") {
     "//base:service_loader_java",
     "//chrome/android:chrome_app_java_resources",
     "//chrome/browser/autofill/android:java",
+    "//chrome/browser/autofill/android:java_resources",
     "//chrome/browser/autofill/test:test_support_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/profiles/android:java",
@@ -153,6 +157,7 @@ android_library("javatests") {
     "//chrome/android:chrome_app_java_resources",
     "//chrome/android:chrome_java",
     "//chrome/browser/autofill/android:java",
+    "//chrome/browser/autofill/android:java_resources",
     "//chrome/browser/autofill/test:test_support_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/profiles/android:java",

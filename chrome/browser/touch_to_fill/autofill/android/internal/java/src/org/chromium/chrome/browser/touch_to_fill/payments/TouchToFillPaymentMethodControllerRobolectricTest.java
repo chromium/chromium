@@ -21,6 +21,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import static org.chromium.chrome.browser.autofill.AutofillTestHelper.createCreditCard;
 import static org.chromium.chrome.browser.autofill.AutofillTestHelper.createCreditCardSuggestion;
@@ -166,6 +167,8 @@ import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
 import android.text.style.StyleSpan;
 import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
@@ -193,6 +196,7 @@ import org.chromium.chrome.browser.autofill.AutofillUiUtils;
 import org.chromium.chrome.browser.autofill.PersonalDataManager;
 import org.chromium.chrome.browser.autofill.PersonalDataManager.CreditCard;
 import org.chromium.chrome.browser.autofill.PersonalDataManagerFactory;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
@@ -3386,6 +3390,17 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
         assertThat(
                 mTouchToFillPaymentMethodModel.get(TABBED_HEADER_TITLE_ID),
                 is(R.string.autofill_payment_method_bottom_sheet_title));
+        GPayBottomSheetHeaderView tabbedHeader =
+                mCoordinator.getViewForTesting().getContentView().findViewById(R.id.tabbed_header);
+        ImageView tabbedLogo = tabbedHeader.findViewById(R.id.gpay_header_logo);
+        TextView tabbedTitle = tabbedHeader.findViewById(R.id.gpay_header_title);
+        assertThat(
+                shadowOf(tabbedLogo.getDrawable()).getCreatedFromResId(),
+                is(R.drawable.google_pay));
+        assertThat(tabbedTitle.getVisibility(), is(View.VISIBLE));
+        assertThat(
+                tabbedTitle.getText().toString(),
+                is(mActivity.getString(R.string.autofill_payment_method_bottom_sheet_title)));
 
         // Verify default selected tab is PAY_NOW (Pay Now)
         assertThat(mTouchToFillPaymentMethodModel.get(SELECTED_TAB_INDEX), is(PAY_NOW));
@@ -3613,6 +3628,12 @@ public class TouchToFillPaymentMethodControllerRobolectricTest {
 
         assertThat(
                 mTouchToFillPaymentMethodModel.get(TABBED_HEADER_LOGO_DRAWABLE_ID),
+                is(R.drawable.googlepay_with_gradient));
+        GPayBottomSheetHeaderView tabbedHeader =
+                mCoordinator.getViewForTesting().getContentView().findViewById(R.id.tabbed_header);
+        ImageView tabbedLogo = tabbedHeader.findViewById(R.id.gpay_header_logo);
+        assertThat(
+                shadowOf(tabbedLogo.getDrawable()).getCreatedFromResId(),
                 is(R.drawable.googlepay_with_gradient));
     }
 

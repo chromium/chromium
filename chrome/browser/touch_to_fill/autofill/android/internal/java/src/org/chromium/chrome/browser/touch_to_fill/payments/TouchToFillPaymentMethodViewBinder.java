@@ -82,6 +82,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillUiUtils;
+import org.chromium.chrome.browser.autofill.payments.GPayBottomSheetHeaderView;
 import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.chrome.browser.touch_to_fill.common.FillableItemCollectionInfo;
 import org.chromium.chrome.browser.touch_to_fill.payments.TouchToFillPaymentMethodProperties.AllLoyaltyCardsItemProperties;
@@ -169,20 +170,17 @@ final class TouchToFillPaymentMethodViewBinder {
         } else if (propertyKey == SELECTED_TAB_INDEX) {
             view.setSelectedTab(model.get(SELECTED_TAB_INDEX));
         } else if (propertyKey == TABBED_HEADER_LOGO_DRAWABLE_ID) {
-            View headerView = view.getContentView().findViewById(R.id.tabbed_header);
+            GPayBottomSheetHeaderView headerView =
+                    view.getContentView().findViewById(R.id.tabbed_header);
             if (headerView != null) {
-                ImageView logo = headerView.findViewById(R.id.branding_icon);
-                if (logo != null) {
-                    logo.setImageResource(model.get(TABBED_HEADER_LOGO_DRAWABLE_ID));
-                }
+                headerView.setLogoDrawable(model.get(TABBED_HEADER_LOGO_DRAWABLE_ID));
             }
         } else if (propertyKey == TABBED_HEADER_TITLE_ID) {
-            View headerView = view.getContentView().findViewById(R.id.tabbed_header);
+            GPayBottomSheetHeaderView headerView =
+                    view.getContentView().findViewById(R.id.tabbed_header);
             if (headerView != null) {
-                TextView title = headerView.findViewById(R.id.touch_to_fill_sheet_header_title);
-                if (title != null) {
-                    title.setText(model.get(TABBED_HEADER_TITLE_ID));
-                }
+                headerView.setTitle(
+                        headerView.getContext().getString(model.get(TABBED_HEADER_TITLE_ID)));
             }
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
