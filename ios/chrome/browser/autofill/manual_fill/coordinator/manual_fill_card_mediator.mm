@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_card_mediator.h"
 
 #import <optional>
+#import <string>
 #import <vector>
 
 #import "base/check.h"
@@ -52,6 +53,7 @@
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "ui/base/resource/resource_bundle.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 using autofill::CreditCard;
 using manual_fill::PaymentFieldType;
@@ -190,6 +192,8 @@ std::vector<CreditCard> FetchCards(
   _personalDataManagerObserver = nullptr;
   _personalDataManager = nullptr;
   _webState = nullptr;
+  _cards.clear();
+  _consumer = nil;
 }
 
 #pragma mark - PersonalDataManagerObserver
@@ -253,6 +257,36 @@ std::vector<CreditCard> FetchCards(
     return;
   }
 
+  // Re-verify per-origin virtual card cache eligibility before handling a
+  // sensitive chip on a cached virtual card, in case focus moved to a
+  // different origin while the manual fill sheet stayed open.
+  if (isVirtualCard && card.canFillDirectly &&
+      fieldType != ManualFillCardFieldType::kCardholderName) {
+    std::optional<const CreditCard> autofillCard =
+        [self findCreditCardfromGUID:card.GUID];
+    const CreditCard* cachedCard =
+        autofillCard
+            ? [self cachedUnmaskedVirtualCardForServerID:autofillCard
+                                                             ->server_id()]
+            : nullptr;
+    if (!cachedCard) {
+      [self postCardsToConsumer];
+      return;
+    }
+    if (!unmaskFieldType.has_value()) {
+      ManualFillCreditCard* cachedManualFillCard =
+          [[ManualFillCreditCard alloc] initWithCreditCard:*cachedCard
+                                                      icon:nil];
+      if (!cachedManualFillCard.canFillDirectly) {
+        [self postCardsToConsumer];
+        return;
+      }
+      fillValue = fieldType == ManualFillCardFieldType::kCardNumber
+                      ? cachedManualFillCard.number
+                      : cachedManualFillCard.CVC;
+    }
+  }
+
   base::RecordAction(ActionForFieldType(fieldType, isVirtualCard));
 
   if (unmaskFieldType.has_value()) {
@@ -313,6 +347,28 @@ std::vector<CreditCard> FetchCards(
 
 #pragma mark - Private
 
+// Returns the cached unmasked virtual card for `serverID` if one is cached on
+// `_webState` for the currently focused web frame's non-opaque origin.
+- (const CreditCard*)cachedUnmaskedVirtualCardForServerID:
+    (const std::string&)serverID {
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  // TODO(crbug.com/594339983): Remove once activeWebFrameOrigin is part of
+  // ManualFillContentInjector.
+  url::Origin currentOrigin =
+      [contentInjector respondsToSelector:@selector(activeWebFrameOrigin)]
+          ? [(id)contentInjector activeWebFrameOrigin]
+          : url::Origin();
+  if (!IsWebStateAndOriginSecure(_webState.get(), currentOrigin)) {
+    return nullptr;
+  }
+  ManualFillVirtualCardCache* cache =
+      ManualFillVirtualCardCache::FromWebState(_webState.get());
+  if (!cache) {
+    return nullptr;
+  }
+  return cache->GetUnmaskedCard(serverID, currentOrigin);
+}
+
 // Posts the cards to the consumer.
 - (void)postCardsToConsumer {
   if (!self.consumer) {
@@ -331,19 +387,10 @@ std::vector<CreditCard> FetchCards(
     if (card.virtual_card_enrollment_state() ==
         CreditCard::VirtualCardEnrollmentState::kEnrolled) {
       CreditCard virtualCard = CreditCard::CreateVirtualCard(card);
-      if (_webState) {
-        ManualFillVirtualCardCache* cache =
-            ManualFillVirtualCardCache::FromWebState(_webState.get());
-        if (cache) {
-          if (const CreditCard* cachedCard = cache->GetUnmaskedCard(
-                  virtualCard.server_id(),
-                  [self.contentInjector
-                      respondsToSelector:@selector(activeWebFrameOrigin)]
-                      ? [(id)self.contentInjector activeWebFrameOrigin]
-                      : url::Origin())) {
-            virtualCard = *cachedCard;
-          }
-        }
+      if (const CreditCard* cachedCard = [self
+              cachedUnmaskedVirtualCardForServerID:virtualCard.server_id()]) {
+        virtualCard = *cachedCard;
+        virtualCard.set_guid(card.guid());
       }
       cardsToPresent.push_back(virtualCard);
     }
