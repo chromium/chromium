@@ -131,6 +131,8 @@ struct AiPageVisibility {
   bool show_google_search_ai_mode_workspace_control = false;
   bool show_dictation_control = false;
   bool show_dictation_on_device_setting = false;
+  bool show_dictation_page = false;
+  bool show_voice_features_page = false;
   bool enable_ai_mode_search_setting = false;
   bool show_agents_settings = false;
   bool show_ai_features_section = false;

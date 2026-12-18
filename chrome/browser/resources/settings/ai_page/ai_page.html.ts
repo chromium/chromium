@@ -64,7 +64,7 @@ export function getHtml(this: SettingsAiPageElement) {
         @click="${this.onSkillsRowClick_}">
     </cr-link-row>
   ` : ''}
-  ${this.showDictationControl_ ? html`
+  ${this.showDictationPage_ ? html`
     <cr-link-row id="dictationRow" class="hr"
         start-icon="${routes.DICTATION.getIcon()}"
         label="$i18n{dictationSettingLabel}"
@@ -80,6 +80,15 @@ export function getHtml(this: SettingsAiPageElement) {
         sub-label="$i18n{agentsSettingSublabel}"
         role-description="$i18n{subpageArrowRoleDescription}"
         @click="${this.onAgentsRowClick_}">
+    </cr-link-row>
+  ` : ''}
+  ${this.showVoiceFeaturesPage_ ? html`
+    <cr-link-row id="voiceFeaturesRow" class="hr"
+        start-icon="${routes.VOICE_FEATURES.getIcon()}"
+        label="$i18n{voiceFeaturesSettingLabel}"
+        sub-label="$i18n{voiceFeaturesSettingSublabel}"
+        role-description="$i18n{subpageArrowRoleDescription}"
+        @click="${this.onVoiceFeaturesRowClick_}">
     </cr-link-row>
   ` : ''}
   <cr-link-row id="indigoRow" class="hr" ?hidden="${!this.showIndigoControl_}"

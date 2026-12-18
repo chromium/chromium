@@ -10,3 +10,4 @@ per-file on_device_ai_browser_proxy.*=file://chrome/browser/ai/OWNERS
 per-file on_device_ai_page*=file://chrome/browser/ai/OWNERS
 per-file skills_page.*=file://chrome/browser/skills/OWNERS
 per-file agents_*=file://chrome/browser/agents/OWNERS
+per-file voice_features_page.*=file://chrome/browser/voice/OWNERS

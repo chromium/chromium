@@ -62,7 +62,8 @@ suite('AiPage', function() {
       showAiSuggestionsControl: false,
       showInlineCueMenuControl: false,
       showSkillsSettingPage: false,
-      showDictationControl: false,
+      showDictationPage: false,
+      showVoiceFeaturesPage: false,
       showAgentsSettings: false,
       showIndigoControl: false,
       showGoogleSearchAiModeWorkspaceControl: true,
@@ -86,7 +87,8 @@ suite('AiPage', function() {
       showAiSuggestionsControl: false,
       showInlineCueMenuControl: false,
       showSkillsSettingPage: false,
-      showDictationControl: false,
+      showDictationPage: false,
+      showVoiceFeaturesPage: false,
       showAgentsSettings: false,
       showIndigoControl: false,
       showGoogleSearchAiModeWorkspaceControl: true,
@@ -372,7 +374,8 @@ suite('AiPage', function() {
   test('dictationRow', () => {
     loadTimeData.overrideValues({
       showAiPage: true,
-      showDictationControl: true,
+      showDictationPage: true,
+      showVoiceFeaturesPage: false,
     });
     resetRouterForTesting();
     createPage();
@@ -382,6 +385,7 @@ suite('AiPage', function() {
 
     assertTrue(!!dictationRow);
     assertTrue(isVisible(dictationRow));
+    assertFalse(isChildVisible(page, '#voiceFeaturesRow'));
     assertEquals('privacy:mic', dictationRow.startIcon);
     dictationRow.click();
 
@@ -596,7 +600,8 @@ suite('AiPage', function() {
           showAiSuggestionsControl: false,
           showInlineCueMenuControl: false,
           showSkillsSettingPage: false,
-          showDictationControl: false,
+          showDictationPage: false,
+          showVoiceFeaturesPage: false,
           showIndigoControl: false,
           showGoogleSearchAiModeWorkspaceControl: true,
         });
@@ -626,7 +631,8 @@ suite('AiPage', function() {
           showAiSuggestionsControl: false,
           showInlineCueMenuControl: true,
           showSkillsSettingPage: false,
-          showDictationControl: false,
+          showDictationPage: false,
+          showVoiceFeaturesPage: false,
           showIndigoControl: false,
           showGoogleSearchAiModeWorkspaceControl: false,
         });
@@ -643,4 +649,32 @@ suite('AiPage', function() {
             featuresSection.pageTitle);
         assertFalse(isVisible(featuresSection));
       });
+
+  test('voiceFeaturesRow', () => {
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showDictationPage: false,
+      showVoiceFeaturesPage: true,
+    });
+    resetRouterForTesting();
+    createPage();
+
+    const voiceFeaturesRow =
+        page.shadowRoot.querySelector<CrLinkRowElement>('#voiceFeaturesRow');
+
+    assertTrue(!!voiceFeaturesRow);
+    assertTrue(isVisible(voiceFeaturesRow));
+    assertFalse(isChildVisible(page, '#dictationRow'));
+    // <if expr="_google_chrome">
+    assertEquals('settings-internal:audio-spark', voiceFeaturesRow.startIcon);
+    // </if>
+    // <if expr="not _google_chrome">
+    assertEquals('privacy:mic', voiceFeaturesRow.startIcon);
+    // </if>
+    voiceFeaturesRow.click();
+
+    const currentRoute = Router.getInstance().getCurrentRoute();
+    assertEquals(routes.VOICE_FEATURES, currentRoute);
+    assertEquals(routes.AI, currentRoute.parent);
+  });
 });

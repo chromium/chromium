@@ -56,7 +56,8 @@ suite('AiPageIndex', function() {
       actorLoginFederatedLoginSupportEnabled: true,
       showAiSuggestionsControl: true,
       showInlineCueMenuControl: true,
-      showDictationControl: true,
+      showDictationPage: true,
+      showVoiceFeaturesPage: false,
       showAgentsSettings: true,
       // <if expr="_google_chrome">
       showOnDeviceAiAdvancedSettings: true,
@@ -204,14 +205,42 @@ suite('AiPageIndex', function() {
 
   test('dictationSectionVisibility', async function() {
     assertTrue(!!index.$.viewManager.querySelector('#dictation[slot=view]'));
+    assertFalse(
+        !!index.$.viewManager.querySelector('#voiceFeatures[slot=view]'));
 
     loadTimeData.overrideValues({
       showAiPage: true,
-      showDictationControl: false,
+      showDictationPage: false,
     });
     resetRouterForTesting();
     await createAiPageIndex();
     assertFalse(!!index.$.viewManager.querySelector('#dictation[slot=view]'));
+  });
+
+  test('voiceFeaturesRoutingAndVisibility', async function() {
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showDictationPage: false,
+      showVoiceFeaturesPage: true,
+    });
+    resetRouterForTesting();
+    await createAiPageIndex();
+    assertFalse(!!index.$.viewManager.querySelector('#dictation[slot=view]'));
+    assertTrue(!!index.$.viewManager.querySelector(
+        '#voiceFeatures[slot=view][data-parent-view-id=parent]'));
+
+    Router.getInstance().navigateTo(routes.VOICE_FEATURES);
+    await microtasksFinished();
+    assertActiveViews(['voiceFeatures']);
+
+    loadTimeData.overrideValues({
+      showAiPage: true,
+      showVoiceFeaturesPage: false,
+    });
+    resetRouterForTesting();
+    await createAiPageIndex();
+    assertFalse(
+        !!index.$.viewManager.querySelector('#voiceFeatures[slot=view]'));
   });
 
   test('agentsSectionVisibility', async function() {

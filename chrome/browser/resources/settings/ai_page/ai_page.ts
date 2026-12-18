@@ -72,8 +72,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       loadTimeData.getBoolean('showIndigoControl');
   protected readonly showGoogleSearchAiModeWorkspaceControl_: boolean =
       loadTimeData.getBoolean('showGoogleSearchAiModeWorkspaceControl');
-  protected readonly showDictationControl_: boolean =
-      loadTimeData.getBoolean('showDictationControl');
+  protected readonly showDictationPage_: boolean =
+      loadTimeData.getBoolean('showDictationPage');
+  protected readonly showVoiceFeaturesPage_: boolean =
+      loadTimeData.getBoolean('showVoiceFeaturesPage');
   protected readonly showAgentsSettings_: boolean =
       loadTimeData.getBoolean('showAgentsSettings');
   // <if expr="_google_chrome">
@@ -149,8 +151,9 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
         this.showAiSuggestionsControl_ ||
         (this.showInlineCueMenuControl_ &&
          this.shouldShowInlineCueMenuInAiPage_()) ||
-        this.showSkillsSettingPage_ || this.showDictationControl_ ||
-        this.showAgentsSettings_ || this.showIndigoControl_;
+        this.showSkillsSettingPage_ || this.showDictationPage_ ||
+        this.showVoiceFeaturesPage_ || this.showAgentsSettings_ ||
+        this.showIndigoControl_;
   }
 
   protected onComposeRowClick_() {
@@ -207,6 +210,11 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
   protected onAgentsRowClick_() {
     const router = Router.getInstance();
     router.navigateTo(router.getRoutes().AI_AGENTS);
+  }
+
+  protected onVoiceFeaturesRowClick_() {
+    const router = Router.getInstance();
+    router.navigateTo(router.getRoutes().VOICE_FEATURES);
   }
 
   protected getIndigoStartIcon_(): string {
@@ -319,6 +327,10 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       map.set(routes.AI_AGENTS.path, '#agentsRow');
     }
 
+    if (routes.VOICE_FEATURES) {
+      map.set(routes.VOICE_FEATURES.path, '#voiceFeaturesRow');
+    }
+
     // <if expr="_google_chrome">
     if (routes.ON_DEVICE_AI) {
       map.set(routes.ON_DEVICE_AI.path, '#onDeviceAiRow');
@@ -334,6 +346,7 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
       'agents',
       'compose',
       'dictation',
+      'voiceFeatures',
       'aiSuggestions',
       'inlineCueMenu',
       'skills',
@@ -368,8 +381,12 @@ export class SettingsAiPageElement extends SettingsAiPageElementBase {
         triggerId = 'skillsRow';
         break;
       case 'dictation':
-        assert(this.showDictationControl_);
+        assert(this.showDictationPage_);
         triggerId = 'dictationRow';
+        break;
+      case 'voiceFeatures':
+        assert(this.showVoiceFeaturesPage_);
+        triggerId = 'voiceFeaturesRow';
         break;
       // <if expr="_google_chrome">
       case 'onDeviceAi':

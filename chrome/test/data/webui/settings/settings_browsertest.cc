@@ -260,6 +260,10 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, AgentsPage) {
   RunTest("settings/agents_page_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsTest, VoiceFeaturesPage) {
+  RunTest("settings/voice_features_page_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsTest, AiSuggestionsPage) {
   RunTest("settings/ai_suggestions_page_test.js", "mocha.run()");
 }

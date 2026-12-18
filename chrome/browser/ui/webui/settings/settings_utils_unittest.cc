@@ -26,6 +26,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+#include "chrome/browser/voice/features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -651,7 +652,7 @@ TEST(SettingsUtilsTest, GetAiPageVisibilityForceAvailable) {
   feature_list.InitWithFeatures(
       {optimization_guide::features::kAiSettingsPageForceAvailable},
       {contextual_cueing::kContextualCueingV2, features::kIndigo,
-       features::kGoogleSearchAiModeWorkspace});
+       features::kGoogleSearchAiModeWorkspace, voice::kVoiceFeaturesSettings});
   content::BrowserTaskEnvironment task_environment;
   TestingProfile profile;
 
@@ -667,8 +668,26 @@ TEST(SettingsUtilsTest, GetAiPageVisibilityForceAvailable) {
   EXPECT_TRUE(visibility.show_google_search_ai_mode_workspace_control);
   EXPECT_TRUE(visibility.show_dictation_control);
   EXPECT_FALSE(visibility.show_dictation_on_device_setting);
+  EXPECT_TRUE(visibility.show_dictation_page);
+  EXPECT_FALSE(visibility.show_voice_features_page);
   EXPECT_TRUE(visibility.show_ai_features_section);
   EXPECT_TRUE(visibility.show_ai_page);
+}
+
+TEST(SettingsUtilsTest, GetAiPageVisibilityForceAvailableWithVoiceFeatures) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {optimization_guide::features::kAiSettingsPageForceAvailable,
+       voice::kVoiceFeaturesSettings},
+      {});
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  const AiPageVisibility visibility =
+      GetAiPageVisibility(&profile, /*should_show_glic_settings_page=*/false);
+  EXPECT_TRUE(visibility.show_dictation_control);
+  EXPECT_FALSE(visibility.show_dictation_page);
+  EXPECT_TRUE(visibility.show_voice_features_page);
 }
 
 TEST(SettingsUtilsTest, GetAiPageVisibilityFeatureFlags) {

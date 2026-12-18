@@ -74,7 +74,7 @@ export function getHtml(this: SettingsAiPageIndexElement) {
     </settings-skills-page>
   ` : ''}
 
-  ${this.showDictationControl_ ? html`
+  ${this.showDictationPage_ ? html`
     <settings-dictation-page slot="view" id="dictation"
         data-parent-view-id="parent"
         route-path="${this.routes_.DICTATION.path}">
@@ -85,6 +85,13 @@ export function getHtml(this: SettingsAiPageIndexElement) {
     <settings-agents-page slot="view" id="agents" data-parent-view-id="parent"
         route-path="${this.routes_.AI_AGENTS.path}">
     </settings-agents-page>
+  ` : ''}
+
+  ${this.showVoiceFeaturesPage_ ? html`
+    <settings-voice-features-page slot="view" id="voiceFeatures"
+        data-parent-view-id="parent"
+        route-path="${this.routes_.VOICE_FEATURES.path}">
+    </settings-voice-features-page>
   ` : ''}
 
 <if expr="_google_chrome">

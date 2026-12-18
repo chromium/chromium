@@ -47,7 +47,7 @@ suite('DictationPage', function() {
     loadTimeData.overrideValues({
       settingsRefresh2026: '',
       showAiPage: true,
-      showDictationControl: true,
+      showDictationPage: true,
       showDictationOnDeviceSetting: false,
     });
     document.documentElement.toggleAttribute('settings-refresh-2026', false);

@@ -4320,4 +4320,13 @@
       Turning this on will download a local Live Caption and Transcription Model. You can manage all your on-device models <ph name="BEGIN_LINK">&lt;a href="$1"&gt;</ph>here<ph name="END_LINK">&lt;/a&gt;</ph>.
     </message>
   </if>
+
+  <!-- Voice Features Settings Page -->
+  <!-- TODO(b/590837143): Make these strings translatable. -->
+  <message name="IDS_SETTINGS_VOICE_FEATURES_SETTING_LABEL" translateable="false" desc="Label for the Voice features setting entry point in Settings > AI page.">
+    Voice features
+  </message>
+  <message name="IDS_SETTINGS_VOICE_FEATURES_SETTING_SUBLABEL" translateable="false" desc="Sublabel for the Voice features setting entry point in Settings > AI page.">
+    Use your voice to browse or generate polished text
+  </message>
 </grit-part>

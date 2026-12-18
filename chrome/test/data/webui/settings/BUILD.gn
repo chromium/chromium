@@ -239,6 +239,7 @@ build_webui_tests("build") {
     "shopping_page_test.ts",
     "travel_page_test.ts",
     "v8_page_test.ts",
+    "voice_features_page_test.ts",
     "walletable_pass_detection_toggle_test.ts",
     "zoom_levels_test.ts",
   ]

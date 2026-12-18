@@ -12,6 +12,7 @@ import './ai_page/offer_writing_help_page.js';
 import './ai_page/on_device_ai_page.js';
 // </if>
 import './ai_page/skills_page.js';
+import './ai_page/voice_features_page.js';
 import './appearance_page/appearance_fonts_page.js';
 import './autofill_page/contact_info/contact_info_page.js';
 import './autofill_page/identity_docs/identity_docs_page.js';
@@ -181,6 +182,7 @@ export {SettingsOnDeviceAiPageElement} from './ai_page/on_device_ai_page.js';
 export {SettingsOnDeviceAiPageEntryElement} from './ai_page/on_device_ai_page_entry.js';
 // </if>
 export {SettingsSkillsPageElement} from './ai_page/skills_page.js';
+export {SettingsVoiceFeaturesPageElement} from './ai_page/voice_features_page.js';
 export {SettingsAppearanceFontsPageElement} from './appearance_page/appearance_fonts_page.js';
 export {EntityTypeName} from './autofill_ai_enums.mojom-webui.js';
 export {SettingsAutofillAiAddOrEditDialogElement} from './autofill_page/autofill_ai_add_or_edit_dialog.js';

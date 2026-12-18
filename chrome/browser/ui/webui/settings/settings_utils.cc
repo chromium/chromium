@@ -38,6 +38,7 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
+#include "chrome/browser/voice/features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
@@ -377,6 +378,12 @@ AiPageVisibility GetAiPageVisibility(Profile* profile,
   visibility.show_google_search_ai_mode_workspace_control =
       workspace_visible || force_available;
   visibility.show_dictation_control = dictation_visible || force_available;
+  const bool voice_features_enabled =
+      base::FeatureList::IsEnabled(voice::kVoiceFeaturesSettings);
+  visibility.show_dictation_page =
+      visibility.show_dictation_control && !voice_features_enabled;
+  visibility.show_voice_features_page =
+      visibility.show_dictation_control && voice_features_enabled;
 
   visibility.enable_ai_mode_search_setting =
       contextual_tasks::ContextualTasksContextService::

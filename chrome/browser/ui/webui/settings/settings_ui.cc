@@ -645,6 +645,10 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
       ai_visibility.show_google_search_ai_mode_workspace_control);
   html_source->AddBoolean("showDictationControl",
                           ai_visibility.show_dictation_control);
+  html_source->AddBoolean("showDictationPage",
+                          ai_visibility.show_dictation_page);
+  html_source->AddBoolean("showVoiceFeaturesPage",
+                          ai_visibility.show_voice_features_page);
 
   html_source->AddString("aiSuggestionsHelpCenterArticleLink",
                          contextual_cueing::kHelpCenterArticleLink.Get());

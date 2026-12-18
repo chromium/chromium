@@ -124,6 +124,7 @@ export interface SettingsRoutes {
   SYSTEM: Route;
   TRAVEL: Route;
   TRIGGERED_RESET_DIALOG: Route;
+  VOICE_FEATURES: Route;
   ACCOUNT: Route;
   GOOGLE_SERVICES: Route;
 

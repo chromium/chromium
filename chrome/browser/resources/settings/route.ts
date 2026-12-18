@@ -299,8 +299,15 @@ function createRoutes(): SettingsRoutes {
     if (loadTimeData.getBoolean('showSkillsSettingPage')) {
       r.SKILLS = r.AI.createChild('/ai/skills', 'settings20:flash-on-filled');
     }
-    if (loadTimeData.getBoolean('showDictationControl')) {
+    if (loadTimeData.getBoolean('showDictationPage')) {
       r.DICTATION = r.AI.createChild('/ai/dictation', 'privacy:mic');
+    }
+    if (loadTimeData.getBoolean('showVoiceFeaturesPage')) {
+      let voiceFeaturesIcon = 'privacy:mic';
+      // <if expr="_google_chrome">
+      voiceFeaturesIcon = 'settings-internal:audio-spark';
+      // </if>
+      r.VOICE_FEATURES = r.AI.createChild('/ai/voice', voiceFeaturesIcon);
     }
     if (loadTimeData.getBoolean('showAgentsSettings')) {
       // TODO(crbug.com/593046030): Use a dedicated Agents icon once finalized.

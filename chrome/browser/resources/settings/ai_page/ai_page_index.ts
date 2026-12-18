@@ -83,8 +83,10 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
       loadTimeData.getBoolean('showInlineCueMenuControl');
   protected readonly showSkillsSettingPage_: boolean =
       loadTimeData.getBoolean('showSkillsSettingPage');
-  protected readonly showDictationControl_: boolean =
-      loadTimeData.getBoolean('showDictationControl');
+  protected readonly showDictationPage_: boolean =
+      loadTimeData.getBoolean('showDictationPage');
+  protected readonly showVoiceFeaturesPage_: boolean =
+      loadTimeData.getBoolean('showVoiceFeaturesPage');
   protected readonly showAgentsSettings_: boolean =
       loadTimeData.getBoolean('showAgentsSettings');
   // <if expr="_google_chrome">
@@ -191,7 +193,7 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
               'skills', 'no-animation', 'no-animation');
           break;
         case routes.DICTATION:
-          assert(this.showDictationControl_);
+          assert(this.showDictationPage_);
           this.$.viewManager.switchView(
               'dictation', 'no-animation', 'no-animation');
           break;
@@ -199,6 +201,11 @@ export class SettingsAiPageIndexElement extends SettingsAiPageIndexElementBase
           assert(this.showAgentsSettings_);
           this.$.viewManager.switchView(
               'agents', 'no-animation', 'no-animation');
+          break;
+        case routes.VOICE_FEATURES:
+          assert(this.showVoiceFeaturesPage_);
+          this.$.viewManager.switchView(
+              'voiceFeatures', 'no-animation', 'no-animation');
           break;
         // <if expr="_google_chrome">
         case routes.ON_DEVICE_AI:

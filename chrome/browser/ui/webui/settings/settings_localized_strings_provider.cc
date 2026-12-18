@@ -510,6 +510,11 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_DICTATION_SHORTCUT_CLEAR_LABEL},
       {"dictationOnDeviceLabel", IDS_SETTINGS_DICTATION_ON_DEVICE_LABEL},
       {"dictationOnDeviceSublabel", IDS_SETTINGS_DICTATION_ON_DEVICE_SUBLABEL},
+
+      // Voice features strings.
+      {"voiceFeaturesSettingLabel", IDS_SETTINGS_VOICE_FEATURES_SETTING_LABEL},
+      {"voiceFeaturesSettingSublabel",
+       IDS_SETTINGS_VOICE_FEATURES_SETTING_SUBLABEL},
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
       {"onDeviceAiEnabledLabel",
        IDS_SETTINGS_SYSTEM_FEATURE_ON_DEVICE_AI_ENABLED_LABEL},
