@@ -611,14 +611,12 @@ class PaymentRequestLifecycleTest : public PaymentRequestTestBase {
 // Positive control for the tests below, which rely on show() alone keeping the
 // connection open while the payment apps are still being looked up.
 TEST_F(PaymentRequestLifecycleTest, InitThenShowStaysConnected) {
-  PaymentRequest* request = CreatePaymentRequest();
+  CreatePaymentRequest();
   Init();
   ASSERT_TRUE(FlushAndIsConnected());
-  EXPECT_FALSE(request->skipped_payment_request_ui());
 
   Show();
   ASSERT_TRUE(FlushAndIsConnected());
-  EXPECT_FALSE(request->skipped_payment_request_ui());
 }
 
 TEST_F(PaymentRequestLifecycleTest, InitTwiceDisconnects) {

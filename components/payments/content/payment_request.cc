@@ -491,7 +491,6 @@ void PaymentRequest::EnterShowing(PreparingToShow preparing,
   phase_.emplace<Showing>(Showing{
       .init_time = preparing.init_time,
       .show_time = preparing.show_time,
-      .skipped_payment_request_ui = should_skip_ui.value(),
       .reject_show_error_reason = preparing.reject_show_error_reason,
       .reject_show_error_message =
           std::move(preparing.reject_show_error_message),
@@ -894,7 +893,6 @@ void PaymentRequest::Complete(mojom::PaymentComplete result) {
             return CompletePlan{.init_time = preparing.init_time,
                                 .show_time = preparing.show_time,
                                 .next_phase = Completed{
-                                    .skipped_payment_request_ui = false,
                                     .reject_show_error_reason =
                                         preparing.reject_show_error_reason,
                                     .reject_show_error_message =
@@ -904,9 +902,7 @@ void PaymentRequest::Complete(mojom::PaymentComplete result) {
             return CompletePlan{
                 .init_time = showing.init_time,
                 .show_time = showing.show_time,
-                .next_phase = Completed{.skipped_payment_request_ui =
-                                            showing.skipped_payment_request_ui,
-                                        .reject_show_error_reason =
+                .next_phase = Completed{.reject_show_error_reason =
                                             showing.reject_show_error_reason,
                                         .reject_show_error_message =
                                             showing.reject_show_error_message}};
@@ -1346,21 +1342,6 @@ void PaymentRequest::OnInternalError(const std::string& error_message) {
 void PaymentRequest::SetWindowSizeCheckRejectionReason(
     JourneyLogger::WindowSizeCheckRejectionReason reason) {
   journey_logger_.SetWindowSizeCheckRejectionReason(reason);
-}
-
-bool PaymentRequest::skipped_payment_request_ui() const {
-  return std::visit<bool>(absl::Overload{
-                              [](const Uninitialized&) { return false; },
-                              [](const Initialized&) { return false; },
-                              [](const PreparingToShow&) { return false; },
-                              [](const Showing& showing) {
-                                return showing.skipped_payment_request_ui;
-                              },
-                              [](const Completed& completed) {
-                                return completed.skipped_payment_request_ui;
-                              },
-                          },
-                          phase_);
 }
 
 void PaymentRequest::OnUserAuthAnotherWay() {

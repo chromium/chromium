@@ -165,7 +165,6 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
   void SetWindowSizeCheckRejectionReason(
       JourneyLogger::WindowSizeCheckRejectionReason reason);
 
-  bool skipped_payment_request_ui() const;
   SPCTransactionMode spc_transaction_mode() const {
     return spc_transaction_mode_;
   }
@@ -241,9 +240,6 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
     base::TimeTicks init_time;
     base::TimeTicks show_time;
 
-    // Whether PaymentRequest.show() was invoked by skipping payment request UI.
-    bool skipped_payment_request_ui = false;
-
     // If not empty, use this error reason when rejecting PaymentRequest.show().
     // Will be mapped to a DOMException on the renderer side.
     std::optional<mojom::PaymentErrorReason> reject_show_error_reason;
@@ -255,12 +251,9 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
 
   // Terminal phase entered after Complete() is called (when the
   // kPaymentRequestRejectPostCompleteCalls killswitch is enabled). Further
-  // Mojo RPCs are rejected, while error-dialog cancellation and UI-skip state
-  // remain readable until teardown.
+  // Mojo RPCs are rejected, while error-dialog cancellation state remains
+  // readable until teardown.
   struct Completed {
-    // Whether PaymentRequest.show() was invoked by skipping payment request UI.
-    bool skipped_payment_request_ui = false;
-
     // If not empty, use this error reason when rejecting PaymentRequest.show().
     // Will be mapped to a DOMException on the renderer side.
     std::optional<mojom::PaymentErrorReason> reject_show_error_reason;
