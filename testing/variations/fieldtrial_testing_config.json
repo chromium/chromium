@@ -954,7 +954,6 @@
                         "InitialWebUI",
                         "InitialWebUISurfaceSync",
                         "InitialWebUIWithoutExtensions",
-                        "MemoryCacheStrongReference",
                         "ThemeChangeOptimization",
                         "ThemeChangeOptimizationV2",
                         "TopChromeWebUISharedRenderer",
@@ -14152,6 +14151,22 @@
                         "EncryptedReportingPipeline",
                         "MeetDevicesCloudLogger",
                         "MeetDevicesMojoServices"
+                    ]
+                }
+            ]
+        }
+    ],
+    "MemoryCacheStrongReference": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "MemoryCacheStrongReference"
                     ]
                 }
             ]
