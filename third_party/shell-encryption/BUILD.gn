@@ -48,6 +48,9 @@ proto_library("serialization_proto") {
   cc_generator_options = "dllexport_decl=SHELL_ENCRYPTION_EXPORT:"
   cc_include = "third_party/shell-encryption/base/shell_encryption_export.h"
   component_build_force_source_set = true
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 10
 }
 
 proto_library("coefficient_polynomial_proto") {

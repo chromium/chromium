@@ -80,6 +80,9 @@ proto_library("private_membership_proto") {
   component_build_force_source_set = true
 
   deps = [ "//third_party/shell-encryption:serialization_proto" ]
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 30
 }
 
 if (is_chromeos) {

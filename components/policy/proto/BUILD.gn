@@ -36,6 +36,9 @@ proto_library("policy_common_definitions_compile_proto") {
   sources = [ "policy_common_definitions.proto" ]
 
   proto_out_dir = "components/policy/proto"
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 10
 }
 
 proto_library("proto_internal") {
@@ -79,4 +82,7 @@ proto_library("proto_internal") {
   cc_include = "components/policy/proto/policy_proto_export.h"
   component_build_force_source_set = true
   defines = [ "POLICY_PROTO_COMPILATION" ]
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 245
 }
