@@ -2081,8 +2081,7 @@ void BaseRenderingContext2D::setDirection(const V8CanvasDirection direction) {
 void BaseRenderingContext2D::fillText(const String& text, double x, double y) {
   CanvasRenderingContext2DState& state = GetState();
   DrawTextInternal(text, x, y, CanvasRenderingContext2DState::kFillPaintType,
-                   state.GetTextAlign(), state.GetTextBaseline(), 0,
-                   text.length());
+                   state.GetTextAlign(), state.GetTextBaseline());
 }
 
 void BaseRenderingContext2D::fillText(const String& text,
@@ -2091,8 +2090,7 @@ void BaseRenderingContext2D::fillText(const String& text,
                                       double max_width) {
   CanvasRenderingContext2DState& state = GetState();
   DrawTextInternal(text, x, y, CanvasRenderingContext2DState::kFillPaintType,
-                   state.GetTextAlign(), state.GetTextBaseline(), 0,
-                   text.length(), &max_width);
+                   state.GetTextAlign(), state.GetTextBaseline(), &max_width);
 }
 
 void BaseRenderingContext2D::strokeText(const String& text,
@@ -2100,8 +2098,7 @@ void BaseRenderingContext2D::strokeText(const String& text,
                                         double y) {
   CanvasRenderingContext2DState& state = GetState();
   DrawTextInternal(text, x, y, CanvasRenderingContext2DState::kStrokePaintType,
-                   state.GetTextAlign(), state.GetTextBaseline(), 0,
-                   text.length());
+                   state.GetTextAlign(), state.GetTextBaseline());
 }
 
 void BaseRenderingContext2D::strokeText(const String& text,
@@ -2110,8 +2107,7 @@ void BaseRenderingContext2D::strokeText(const String& text,
                                         double max_width) {
   CanvasRenderingContext2DState& state = GetState();
   DrawTextInternal(text, x, y, CanvasRenderingContext2DState::kStrokePaintType,
-                   state.GetTextAlign(), state.GetTextBaseline(), 0,
-                   text.length(), &max_width);
+                   state.GetTextAlign(), state.GetTextBaseline(), &max_width);
 }
 
 void BaseRenderingContext2D::fillGlyphRun(const GlyphRun* glyph_run,
@@ -2124,8 +2120,7 @@ void BaseRenderingContext2D::fillGlyphRun(const GlyphRun* glyph_run,
       shaped_text->GetText(), glyph_run->x() + x, glyph_run->y() + y,
       CanvasRenderingContext2DState::kFillPaintType,
       V8CanvasTextAlign::Enum::kLeft, shaped_text->ContextTextBaseline(),
-      glyph_run->start(), glyph_run->end(), /*max_width=*/nullptr,
-      shaped_text->GetFont(), glyph_run);
+      /*max_width=*/nullptr, glyph_run);
 }
 
 void BaseRenderingContext2D::strokeGlyphRun(const GlyphRun* glyph_run,
@@ -2138,8 +2133,7 @@ void BaseRenderingContext2D::strokeGlyphRun(const GlyphRun* glyph_run,
       shaped_text->GetText(), glyph_run->x() + x, glyph_run->y() + y,
       CanvasRenderingContext2DState::kStrokePaintType,
       V8CanvasTextAlign::Enum::kLeft, shaped_text->ContextTextBaseline(),
-      glyph_run->start(), glyph_run->end(), /*max_width=*/nullptr,
-      shaped_text->GetFont(), glyph_run);
+      /*max_width=*/nullptr, glyph_run);
 }
 
 void BaseRenderingContext2D::fillGlyphRuns(
@@ -2167,10 +2161,7 @@ void BaseRenderingContext2D::DrawTextInternal(
     CanvasRenderingContext2DState::PaintType paint_type,
     V8CanvasTextAlign::Enum align,
     V8CanvasTextBaseline::Enum baseline,
-    unsigned run_start,
-    unsigned run_end,
     double* max_width,
-    const Font* cluster_font,
     const GlyphRun* glyph_run) {
   if (!std::isfinite(x) || !std::isfinite(y)) {
     return;
@@ -2180,11 +2171,16 @@ void BaseRenderingContext2D::DrawTextInternal(
   }
   const ShapedText* shaped_text = nullptr;
   const PlainTextNode* shaped_node = nullptr;
+  unsigned run_start = 0;
+  unsigned run_end = text.length();
   if (glyph_run != nullptr) {
     shaped_text = glyph_run->GetShapedText();
     DCHECK(shaped_text);
+    DCHECK_EQ(text, shaped_text->GetText());
     shaped_node = shaped_text->GetPlainTextNode();
     DCHECK(shaped_node);
+    run_start = glyph_run->start();
+    run_end = glyph_run->end();
   }
 
   HTMLCanvasElement* canvas = HostAsHTMLCanvasElement();
@@ -2202,8 +2198,8 @@ void BaseRenderingContext2D::DrawTextInternal(
         canvas, DocumentUpdateReason::kCanvas);
   }
 
-  const Font* font =
-      (cluster_font != nullptr) ? cluster_font : AccessFont(canvas);
+  // Glyph runs are drawn with the font they were shaped with.
+  const Font* font = shaped_text ? shaped_text->GetFont() : AccessFont(canvas);
   const SimpleFontData* font_data = font->PrimaryFont();
   DCHECK(font_data);
   if (!font_data) {
@@ -2251,12 +2247,7 @@ void BaseRenderingContext2D::DrawTextInternal(
   } else {
     TextRun text_run(text, direction, bidi_override);
     shaped_node = &text_painter.SegmentAndShape(text_run, *font);
-    if (run_start == 0 && run_end == text.length()) [[likely]] {
-      font_width = shaped_node->AccumulateInlineSize(&bounds);
-    } else {
-      font_width = text_painter.ComputeSubInlineSize(*shaped_node, run_start,
-                                                     run_end, *font, &bounds);
-    }
+    font_width = shaped_node->AccumulateInlineSize(&bounds);
   }
 
   // Text measurement can trigger font loading and re-entrancy that resets the

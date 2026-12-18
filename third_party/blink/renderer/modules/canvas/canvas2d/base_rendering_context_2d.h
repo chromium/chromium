@@ -436,18 +436,17 @@ class MODULES_EXPORT BaseRenderingContext2D
   // Schedules dispatching the contextlost event (or defers it until the
   // context is visible). Called at the end of `LoseContext()`.
   virtual void ScheduleContextLostEvent() = 0;
-  // When glyph_run is non-null, draws its slice directly from the
-  // PlainTextNode and direction captured by shapeText() instead of reshaping
+  // Draws `text` with the current font. When `glyph_run` is non-null, `text`
+  // must be its ShapedText's text, and only the glyph run's [start, end) slice
+  // is drawn, directly from the PlainTextNode, font and direction captured by
+  // shapeText() instead of reshaping.
   void DrawTextInternal(const String& text,
                         double x,
                         double y,
                         CanvasRenderingContext2DState::PaintType paint_type,
                         V8CanvasTextAlign::Enum align,
                         V8CanvasTextBaseline::Enum baseline,
-                        unsigned run_start,
-                        unsigned run_end,
                         double* max_width = nullptr,
-                        const Font* cluster_font = nullptr,
                         const GlyphRun* glyph_run = nullptr);
 
   void PutByteArray(const SkPixmap& source,

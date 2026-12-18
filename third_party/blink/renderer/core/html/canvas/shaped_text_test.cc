@@ -458,6 +458,22 @@ TEST_F(ShapedTextTest, EmptyShapedText) {
   EXPECT_EQ(0.0, text_metrics->fontBoundingBoxDescent());
 }
 
+TEST_F(ShapedTextTest, EmptyText) {
+  // shapeText(''): unlike a default-constructed ShapedText, this has a font.
+  // The whole-text queries must not CHECK-fail, since no range is valid in an
+  // empty text.
+  ShapedText* shaped_text = Shape(g_empty_string);
+
+  EXPECT_EQ(0.0, shaped_text->width());
+  EXPECT_TRUE(shaped_text->glyphRuns().empty());
+  EXPECT_TRUE(shaped_text->glyphClusters().empty());
+
+  DummyExceptionStateForTesting exception_state;
+  EXPECT_TRUE(shaped_text->glyphClusters(0, 0, exception_state).empty());
+  EXPECT_EQ(DOMExceptionCode::kIndexSizeError,
+            exception_state.CodeAs<DOMExceptionCode>());
+}
+
 TEST_F(ShapedTextTest, PositionToAdvanceRoundTrip) {
   const String text(u"0123456789");
   ShapedText* shaped_text = Shape(text);

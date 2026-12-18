@@ -398,7 +398,7 @@ const HeapVector<Member<DOMRectReadOnly>> ShapedText::selectionRects(
   // detail and should be hidden from the web API.
   //
   // Test:
-  // external/wpt/html/canvas/element/text/2d.text.measure.selection-rects.tentative.html
+  // external/wpt/html/canvas/element/text/2d.text.shape.selection-rects.tentative.html
   if (selection_rects.size() >= 2) {
     DCHECK_EQ(selection_rects.size(), direction_list.size());
     auto approximately_equal = [](double v1, double v2) {
