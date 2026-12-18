@@ -70,7 +70,7 @@ using testing::Return;
 namespace {
 class PolicyTestPageVisibilityTest
     : public PlatformBrowserTest,
-      public ::testing::WithParamInterface<std::tuple<bool, bool, bool>> {
+      public ::testing::WithParamInterface<std::tuple<bool, bool>> {
  public:
   PolicyTestPageVisibilityTest() = default;
   PolicyTestPageVisibilityTest(const PolicyTestPageVisibilityTest&) = delete;
@@ -190,9 +190,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestPageVisibilityTest,
 
 INSTANTIATE_TEST_SUITE_P(PolicyTestPageUITestInstance,
                          PolicyTestPageVisibilityTest,
-                         testing::Combine(testing::Bool(),
-                                          testing::Bool(),
-                                          testing::Bool()));
+                         testing::Combine(testing::Bool(), testing::Bool()));
 
 class PolicyTestHandlerTest : public base::test::WithFeatureOverride,
                               public PlatformBrowserTest,
