@@ -4733,6 +4733,24 @@
             ]
         }
     ],
+    "CastStreamingDscp": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "CastStreamingDscp"
+                    ]
+                }
+            ]
+        }
+    ],
     "CastStreamingGradualBandwidthBackoff": [
         {
             "platforms": [
