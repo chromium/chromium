@@ -71,7 +71,12 @@ import java.util.List;
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
 @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-@DisableFeatures({ChromeFeatureList.USE_WEB_UI_NTP_ANDROID})
+// TODO(crbug.com/585290573): Re-enable TAB_SEARCH_FOR_DESKTOP and rebaseline
+// strip render goldens (or add dedicated coverage) once the tablet rollout lands.
+@DisableFeatures({
+    ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP,
+    ChromeFeatureList.USE_WEB_UI_NTP_ANDROID
+})
 public class TabStripRenderTest {
     private static final String RENDER_TEST_ID_TWO_MEMBERS = "shared_tab_group_avatar";
     private static final String RENDER_TEST_ID_SINGLE_MEMBER =
