@@ -1136,8 +1136,12 @@ ScriptPromise<IDLBoolean> PaymentRequest::canMakePayment(
     return ToResolvedPromise<IDLBoolean>(script_state, false);
   }
 
+  const bool has_responded =
+      RuntimeEnabledFeatures::PaymentRequestRejectPostCompleteCallsEnabled() &&
+      payment_response_;
   if (!payment_provider_.is_bound() || GetPendingAcceptPromiseResolver() ||
-      can_make_payment_resolver_ || !script_state->ContextIsValid()) {
+      has_responded || can_make_payment_resolver_ ||
+      !script_state->ContextIsValid()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "Cannot query payment request");
     return EmptyPromise();
@@ -1161,8 +1165,12 @@ ScriptPromise<IDLBoolean> PaymentRequest::hasEnrolledInstrument(
     return ToResolvedPromise<IDLBoolean>(script_state, false);
   }
 
+  const bool has_responded =
+      RuntimeEnabledFeatures::PaymentRequestRejectPostCompleteCallsEnabled() &&
+      payment_response_;
   if (!payment_provider_.is_bound() || GetPendingAcceptPromiseResolver() ||
-      has_enrolled_instrument_resolver_ || !script_state->ContextIsValid()) {
+      has_responded || has_enrolled_instrument_resolver_ ||
+      !script_state->ContextIsValid()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidStateError,
                                       "Cannot query payment request");
     return EmptyPromise();

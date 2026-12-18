@@ -5684,6 +5684,13 @@
       status: "stable",
     },
     {
+      // Killswitch for rejecting Mojo calls received after
+      // PaymentRequest::Complete() and rejecting canMakePayment() /
+      // hasEnrolledInstrument() in Blink once a PaymentResponse is delivered.
+      name: "PaymentRequestRejectPostCompleteCalls",
+      status: "stable",
+    },
+    {
       name: "PerformanceManagerInstrumentation",
       base_feature: "none",
       public: true,

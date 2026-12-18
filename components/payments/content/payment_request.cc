@@ -9,14 +9,17 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/expected.h"
 #include "components/payments/content/content_payment_request_delegate.h"
 #include "components/payments/content/has_enrolled_instrument_query_factory.h"
 #include "components/payments/content/payment_app.h"
@@ -54,6 +57,7 @@
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/features_generated.h"
 #include "url/origin.h"
 
 namespace payments {
@@ -529,6 +533,7 @@ void PaymentRequest::Init(
               [&](const Initialized&) { return already_initialized(); },
               [&](const PreparingToShow&) { return already_initialized(); },
               [&](const Showing&) { return already_initialized(); },
+              [&](const Completed&) { return already_initialized(); },
           },
           phase_);
   if (!result.has_value()) {
@@ -654,6 +659,7 @@ void PaymentRequest::Show(bool wait_for_updated_details,
           },
           [&](const PreparingToShow&) { return already_showing(); },
           [&](const Showing&) { return already_showing(); },
+          [&](const Completed&) { return already_showing(); },
       },
       phase_);
   if (!next_phase.has_value()) {
@@ -699,6 +705,7 @@ void PaymentRequest::Retry(mojom::PaymentValidationErrorsPtr errors) {
               },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -733,6 +740,7 @@ void PaymentRequest::UpdateWith(mojom::PaymentDetailsPtr details) {
               },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -816,6 +824,7 @@ void PaymentRequest::OnPaymentDetailsNotUpdated() {
               [](const Initialized&) { return errors::kNotShown; },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -841,6 +850,7 @@ void PaymentRequest::Abort() {
               },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -870,6 +880,7 @@ void PaymentRequest::Complete(mojom::PaymentComplete result) {
   struct CompletePlan {
     base::TimeTicks init_time;
     base::TimeTicks show_time;
+    Completed next_phase;
   };
   auto plan = std::visit<base::expected<CompletePlan, std::string_view>>(
       absl::Overload{
@@ -881,17 +892,38 @@ void PaymentRequest::Complete(mojom::PaymentComplete result) {
           },
           [](const PreparingToShow& preparing) {
             return CompletePlan{.init_time = preparing.init_time,
-                                .show_time = preparing.show_time};
+                                .show_time = preparing.show_time,
+                                .next_phase = Completed{
+                                    .skipped_payment_request_ui = false,
+                                    .reject_show_error_reason =
+                                        preparing.reject_show_error_reason,
+                                    .reject_show_error_message =
+                                        preparing.reject_show_error_message}};
           },
           [](const Showing& showing) {
-            return CompletePlan{.init_time = showing.init_time,
-                                .show_time = showing.show_time};
+            return CompletePlan{
+                .init_time = showing.init_time,
+                .show_time = showing.show_time,
+                .next_phase = Completed{.skipped_payment_request_ui =
+                                            showing.skipped_payment_request_ui,
+                                        .reject_show_error_reason =
+                                            showing.reject_show_error_reason,
+                                        .reject_show_error_message =
+                                            showing.reject_show_error_message}};
+          },
+          [](const Completed&) {
+            return base::unexpected(errors::kInvalidState);
           },
       },
       phase_);
   if (!plan.has_value()) {
     RejectWithLog(std::string(plan.error()));
     return;
+  }
+
+  if (base::FeatureList::IsEnabled(
+          blink::features::kPaymentRequestRejectPostCompleteCalls)) {
+    phase_.emplace<Completed>(std::move(plan->next_phase));
   }
 
   if (observer_for_testing_) {
@@ -931,6 +963,7 @@ void PaymentRequest::CanMakePayment() {
               [](const Initialized&) { return std::nullopt; },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -976,6 +1009,7 @@ void PaymentRequest::HasEnrolledInstrument() {
               [](const Initialized&) { return std::nullopt; },
               [](const PreparingToShow&) { return std::nullopt; },
               [](const Showing&) { return std::nullopt; },
+              [](const Completed&) { return errors::kInvalidState; },
           },
           phase_)) {
     RejectWithLog(std::string(*error));
@@ -1064,11 +1098,13 @@ void PaymentRequest::AreRequestedMethodsSupportedCallback(
     bool methods_supported,
     const std::string& error_message,
     AppCreationFailureReason error_reason) {
+  struct Ignore {};
   struct NotSupported {};
   struct WaitForDetails {
     IsActivationlessShow is_activationless_show{false};
   };
-  using Action = std::variant<NotSupported, WaitForDetails, PreparingToShow>;
+  using Action =
+      std::variant<Ignore, NotSupported, WaitForDetails, PreparingToShow>;
 
   // Prepare: decide the outcome from the current phase and readiness state.
   Action action = std::visit<Action>(
@@ -1092,16 +1128,20 @@ void PaymentRequest::AreRequestedMethodsSupportedCallback(
             // `is_requested_methods_supported_invoked` is set.
             NOTREACHED();
           },
+          // Complete() can be called while app discovery is still in flight.
+          [](const Completed&) -> Action { return Ignore{}; },
       },
       phase_);
 
-  if (spec_ && spec_->IsInitialized() && observer_for_testing_) {
+  if (!std::holds_alternative<Ignore>(action) && spec_ &&
+      spec_->IsInitialized() && observer_for_testing_) {
     observer_for_testing_->OnAppListReady(weak_ptr_factory_.GetWeakPtr());
   }
 
   // Handle errors or transition.
   std::visit<void>(
       absl::Overload{
+          [](const Ignore&) {},
           [&](const NotSupported&) {
             VLOG(2) << "PaymentRequest (" << *spec_->details().id
                     << "): requested method not supported.";
@@ -1172,6 +1212,7 @@ void PaymentRequest::OnInitialized(InitializationTask* initialization_task) {
                          }
                        },
                        [](const Showing&) { NOTREACHED(); },
+                       [](const Completed&) { NOTREACHED(); },
                    },
                    phase_);
 }
@@ -1261,6 +1302,7 @@ void PaymentRequest::OnPaymentResponseError(
             showing.reject_show_error_reason =
                 ConvertPaymentEventResponseTypeToErrorReason(error);
           },
+          [](const Completed&) {},
       },
       phase_);
 
@@ -1306,6 +1348,21 @@ void PaymentRequest::SetWindowSizeCheckRejectionReason(
   journey_logger_.SetWindowSizeCheckRejectionReason(reason);
 }
 
+bool PaymentRequest::skipped_payment_request_ui() const {
+  return std::visit<bool>(absl::Overload{
+                              [](const Uninitialized&) { return false; },
+                              [](const Initialized&) { return false; },
+                              [](const PreparingToShow&) { return false; },
+                              [](const Showing& showing) {
+                                return showing.skipped_payment_request_ui;
+                              },
+                              [](const Completed& completed) {
+                                return completed.skipped_payment_request_ui;
+                              },
+                          },
+                          phase_);
+}
+
 void PaymentRequest::OnUserAuthAnotherWay() {
   // If |client_| is not bound, then the object is already being destroyed as
   // a result of a renderer event.
@@ -1348,6 +1405,10 @@ void PaymentRequest::OnUserCancelled() {
           [&](const Showing& showing) {
             send_error(showing.reject_show_error_reason,
                        showing.reject_show_error_message);
+          },
+          [&](const Completed& completed) {
+            send_error(completed.reject_show_error_reason,
+                       completed.reject_show_error_message);
           },
       },
       phase_);

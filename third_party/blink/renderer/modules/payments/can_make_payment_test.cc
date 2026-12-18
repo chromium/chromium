@@ -5,11 +5,15 @@
 // Tests for PaymentRequest::canMakePayment().
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/modules/payments/payment_request.h"
+#include "third_party/blink/renderer/modules/payments/payment_state_resolver.h"
 #include "third_party/blink/renderer/modules/payments/payment_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
@@ -201,6 +205,126 @@ TEST(CanMakePaymentTest, ReturnCanMakePayment) {
 
   scope.PerformMicrotaskCheckpoint();
   EXPECT_EQ("true", promise_tester.ValueAsString());
+}
+
+TEST(CanMakePaymentTest, RejectAfterCompleteFail) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+  request->Complete(scope.GetScriptState(),
+                    PaymentStateResolver::PaymentComplete::kFail,
+                    ASSERT_NO_EXCEPTION);
+
+  request->canMakePayment(scope.GetScriptState(), scope.GetExceptionState());
+  EXPECT_EQ(scope.GetExceptionState().Code(),
+            ToExceptionCode(DOMExceptionCode::kInvalidStateError));
+}
+
+TEST(HasEnrolledInstrumentTest, RejectAfterCompleteFail) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+  request->Complete(scope.GetScriptState(),
+                    PaymentStateResolver::PaymentComplete::kFail,
+                    ASSERT_NO_EXCEPTION);
+
+  request->hasEnrolledInstrument(scope.GetScriptState(),
+                                 scope.GetExceptionState());
+  EXPECT_EQ(scope.GetExceptionState().Code(),
+            ToExceptionCode(DOMExceptionCode::kInvalidStateError));
+}
+
+TEST(CanMakePaymentTest, RejectAfterPaymentResponse) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+
+  request->canMakePayment(scope.GetScriptState(), scope.GetExceptionState());
+  EXPECT_EQ(scope.GetExceptionState().Code(),
+            ToExceptionCode(DOMExceptionCode::kInvalidStateError));
+}
+
+TEST(HasEnrolledInstrumentTest, RejectAfterPaymentResponse) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+
+  request->hasEnrolledInstrument(scope.GetScriptState(),
+                                 scope.GetExceptionState());
+  EXPECT_EQ(scope.GetExceptionState().Code(),
+            ToExceptionCode(DOMExceptionCode::kInvalidStateError));
+}
+
+TEST(CanMakePaymentTest, AllowAfterCompleteFailWhenKillswitchDisabled) {
+  ScopedPaymentRequestRejectPostCompleteCallsForTest scoped_feature(false);
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+  request->Complete(scope.GetScriptState(),
+                    PaymentStateResolver::PaymentComplete::kFail,
+                    ASSERT_NO_EXCEPTION);
+
+  request->canMakePayment(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+}
+
+TEST(HasEnrolledInstrumentTest, AllowAfterCompleteFailWhenKillswitchDisabled) {
+  ScopedPaymentRequestRejectPostCompleteCallsForTest scoped_feature(false);
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::UserActivationNotificationType::kTest);
+  request->show(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  static_cast<PaymentRequestClient*>(request)->OnPaymentResponse(
+      BuildPaymentResponseForTest());
+  request->Complete(scope.GetScriptState(),
+                    PaymentStateResolver::PaymentComplete::kFail,
+                    ASSERT_NO_EXCEPTION);
+
+  request->hasEnrolledInstrument(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
 }
 
 }  // namespace
