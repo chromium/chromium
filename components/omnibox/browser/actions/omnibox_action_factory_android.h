@@ -7,27 +7,26 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
 #include "components/omnibox/browser/actions/omnibox_pedal_concepts.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
-base::android::ScopedJavaGlobalRef<jobject> BuildCrossDeviceTabAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildCrossDeviceTabAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint);
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxPedal(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxPedal(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     OmniboxPedalId pedal_id);
 
-base::android::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
@@ -35,7 +34,7 @@ base::android::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
     const std::u16string& keyword,
     int starter_pack_id);
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
@@ -45,13 +44,13 @@ base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
     int tab_id,
     ActionPresentationMode presentation_mode);
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxLensOverlayAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxLensOverlayAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint);
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 BuildOmniboxContextualSearchFulfillmentAction(
     JNIEnv* env,
     intptr_t instance,

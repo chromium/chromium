@@ -8,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/enterprise/client_certificates/android/browser_binding/browser_key.h"
 #include "components/enterprise/client_certificates/android/browser_binding_jni/BrowserKey_shared_jni.h"
@@ -23,7 +22,7 @@ namespace client_certificates {
 class BrowserKeyAndroid : public BrowserKey {
  public:
   // `impl` must not be a null Java reference.
-  explicit BrowserKeyAndroid(const jni_zero::JavaRef<jobject>& impl);
+  explicit BrowserKeyAndroid(jni_zero::JavaRef<jobject> impl);
   ~BrowserKeyAndroid() override;
   std::vector<uint8_t> GetIdentifier() const override;
   jni_zero::ScopedJavaLocalRef<jobject> GetPrivateKey() const override;

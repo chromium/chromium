@@ -14,10 +14,10 @@
 
 namespace signin {
 
-static base::android::ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_AccountInfoSerializer_AccountInfoToJsonString(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_account_info) {
+    jni_zero::JavaRef<jobject> j_account_info) {
   // Convert the Java AccountInfo to the C++ AccountInfo struct.
   AccountInfo account_info = ConvertFromJavaAccountInfo(env, j_account_info);
 
@@ -34,7 +34,7 @@ JNI_AccountInfoSerializer_AccountInfoToJsonString(
   return base::android::ConvertUTF8ToJavaString(env, json_string);
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AccountInfoSerializer_JsonStringToAccountInfo(
     JNIEnv* env,
     const std::string& json_string) {

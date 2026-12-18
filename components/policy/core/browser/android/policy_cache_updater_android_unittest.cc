@@ -5,11 +5,10 @@
 #include "components/policy/core/browser/android/policy_cache_updater_android.h"
 
 #include <jni.h>
+
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
@@ -22,6 +21,7 @@
 #include "components/policy/core/common/policy_service_impl.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/test_jni_headers/PolicyCacheUpdaterTestSupporter_jni.h"
@@ -126,8 +126,8 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
   PolicyMap* policy_map() { return &policy_map_; }
 
  private:
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_support_;
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> j_support_;
   PolicyMap policy_map_;
   testing::NiceMock<MockConfigurationPolicyProvider> policy_provider_;
   std::unique_ptr<PolicyService> policy_service_;

@@ -4,7 +4,6 @@
 
 #include "components/sync_preferences/synced_set_up/android/pref_to_value_map_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -16,13 +15,12 @@ namespace sync_preferences::synced_set_up {
 
 static jni_zero::JniUniquePtr<PrefToValueMapBridge>
 JNI_PrefToValueMapBridge_Init(JNIEnv* env,
-                              const base::android::JavaRef<jobject>& j_caller) {
+                              jni_zero::JavaRef<jobject> j_caller) {
   return jni_zero::MakeUnique<PrefToValueMapBridge>(env, j_caller);
 }
 
-PrefToValueMapBridge::PrefToValueMapBridge(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_obj)
+PrefToValueMapBridge::PrefToValueMapBridge(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> j_obj)
     : jobj_(env, j_obj) {}
 
 PrefToValueMapBridge::~PrefToValueMapBridge() = default;
@@ -46,9 +44,9 @@ void PrefToValueMapBridge::PutBooleanValue(JNIEnv* env,
                                             value);
 }
 
-base::android::ScopedJavaLocalRef<jobject> PrefToValueMapBridge::GetJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> PrefToValueMapBridge::GetJavaObject(
     JNIEnv* env) const {
-  base::android::ScopedJavaLocalRef<jobject> obj = jobj_.get(env);
+  jni_zero::ScopedJavaLocalRef<jobject> obj = jobj_.get(env);
   CHECK(obj);
   return obj;
 }

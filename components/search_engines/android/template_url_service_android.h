@@ -7,7 +7,6 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
@@ -32,12 +31,11 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
 
   ~TemplateUrlServiceAndroid() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
   void Load(JNIEnv* env);
-  void SetUserSelectedDefaultSearchProvider(
-      JNIEnv* env,
-      base::android::JavaRef<jstring> jkeyword,
-      int32_t choice_made_location);
+  void SetUserSelectedDefaultSearchProvider(JNIEnv* env,
+                                            jni_zero::JavaRef<jstring> jkeyword,
+                                            int32_t choice_made_location);
   bool IsLoaded(JNIEnv* env) const;
   bool IsDefaultSearchManaged(JNIEnv* env);
   bool IsSearchByImageAvailable(JNIEnv* env);
@@ -45,37 +43,36 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   bool IsDefaultSearchEngineGoogle(JNIEnv* env);
   bool IsSearchResultsPageFromDefaultSearchProvider(
       JNIEnv* env,
-      base::android::JavaRef<jobject> jurl);
-  base::android::ScopedJavaLocalRef<jstring> GetUrlForSearchQuery(
+      jni_zero::JavaRef<jobject> jurl);
+  jni_zero::ScopedJavaLocalRef<jstring> GetUrlForSearchQuery(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jquery,
-      base::android::JavaRef<jobjectArray> jsearch_params);
-  base::android::ScopedJavaLocalRef<jstring> GetSearchQueryForUrl(
+      jni_zero::JavaRef<jstring> jquery,
+      jni_zero::JavaRef<jobjectArray> jsearch_params);
+  jni_zero::ScopedJavaLocalRef<jstring> GetSearchQueryForUrl(
       JNIEnv* env,
-      base::android::JavaRef<jobject> jurl);
-  base::android::ScopedJavaLocalRef<jobject> GetUrlForVoiceSearchQuery(
+      jni_zero::JavaRef<jobject> jurl);
+  jni_zero::ScopedJavaLocalRef<jobject> GetUrlForVoiceSearchQuery(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jquery);
-  base::android::ScopedJavaLocalRef<jobject> GetComposeplateUrl(
+      jni_zero::JavaRef<jstring> jquery);
+  jni_zero::ScopedJavaLocalRef<jobject> GetComposeplateUrl(
       JNIEnv* env,
-      base::android::JavaRef<jobject> obj);
+      jni_zero::JavaRef<jobject> obj);
   GURL ExpandUrlTemplate(const std::string& url_template,
                          const std::u16string& query);
-  base::android::ScopedJavaLocalRef<jobject> GetUrlForContextualSearchQuery(
+  jni_zero::ScopedJavaLocalRef<jobject> GetUrlForContextualSearchQuery(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jquery,
-      base::android::JavaRef<jstring> jalternate_term,
+      jni_zero::JavaRef<jstring> jquery,
+      jni_zero::JavaRef<jstring> jalternate_term,
       bool jshould_prefetch,
-      base::android::JavaRef<jstring> jprotocol_version);
-  base::android::ScopedJavaLocalRef<jobject> GetTemplateUrlForKeyword(
+      jni_zero::JavaRef<jstring> jprotocol_version);
+  jni_zero::ScopedJavaLocalRef<jobject> GetTemplateUrlForKeyword(
       JNIEnv* env,
       const std::u16string& keyword);
-  base::android::ScopedJavaLocalRef<jstring> GetSearchEngineUrlFromTemplateUrl(
+  jni_zero::ScopedJavaLocalRef<jstring> GetSearchEngineUrlFromTemplateUrl(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jkeyword);
-  int GetSearchEngineTypeFromTemplateUrl(
-      JNIEnv* env,
-      base::android::JavaRef<jstring> jkeyword);
+      jni_zero::JavaRef<jstring> jkeyword);
+  int GetSearchEngineTypeFromTemplateUrl(JNIEnv* env,
+                                         jni_zero::JavaRef<jstring> jkeyword);
   std::u16string GetFullNameFromTemplateUrl(JNIEnv* env,
                                             const std::u16string& keyword);
 
@@ -83,17 +80,16 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   // Returns true if search engine was successfully added, false if search
   // engine from Play API with such keyword already existed (e.g. from previous
   // attempt to set search engine).
-  bool SetPlayAPISearchEngine(
-      JNIEnv* env,
-      base::android::JavaRef<jstring> jname,
-      base::android::JavaRef<jstring> jkeyword,
-      base::android::JavaRef<jstring> jsearch_url,
-      base::android::JavaRef<jstring> jsuggest_url,
-      base::android::JavaRef<jstring> jfavicon_url,
-      base::android::JavaRef<jstring> jnew_tab_url,
-      base::android::JavaRef<jstring> jimage_url,
-      base::android::JavaRef<jstring> jimage_url_post_params,
-      std::optional<int> prepopulated_id);
+  bool SetPlayAPISearchEngine(JNIEnv* env,
+                              jni_zero::JavaRef<jstring> jname,
+                              jni_zero::JavaRef<jstring> jkeyword,
+                              jni_zero::JavaRef<jstring> jsearch_url,
+                              jni_zero::JavaRef<jstring> jsuggest_url,
+                              jni_zero::JavaRef<jstring> jfavicon_url,
+                              jni_zero::JavaRef<jstring> jnew_tab_url,
+                              jni_zero::JavaRef<jstring> jimage_url,
+                              jni_zero::JavaRef<jstring> jimage_url_post_params,
+                              std::optional<int> prepopulated_id);
 
   // Removes the search engine with the given keyword. Returns true if the
   // search engine was successfully removed, false if the search engine was not
@@ -145,34 +141,33 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
 
   // Adds a custom search engine, sets |jkeyword| as its short_name and keyword,
   // and sets its date_created as |age_in_days| days before the current time.
-  base::android::ScopedJavaLocalRef<jstring> AddSearchEngineForTesting(
+  jni_zero::ScopedJavaLocalRef<jstring> AddSearchEngineForTesting(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jkeyword,
+      jni_zero::JavaRef<jstring> jkeyword,
       int32_t age_in_days);
 
   // Finds the search engine whose keyword matches |jkeyword| and sets its
   // last_visited time as the current time.
-  base::android::ScopedJavaLocalRef<jstring> UpdateLastVisitedForTesting(
+  jni_zero::ScopedJavaLocalRef<jstring> UpdateLastVisitedForTesting(
       JNIEnv* env,
-      base::android::JavaRef<jstring> jkeyword);
+      jni_zero::JavaRef<jstring> jkeyword);
 
   // Get all the available search engines and add them to the
   // |template_url_list_obj| list.
   void GetTemplateUrls(JNIEnv* env,
-                       base::android::JavaRef<jobject> template_url_list_obj);
+                       jni_zero::JavaRef<jobject> template_url_list_obj);
 
   // Creates a SearchEngineSettingsDataProvider owned by the Java caller.
   jni_zero::JniUniquePtr<search_engines::SearchEngineSettingsDataProvider>
   CreateSettingsDataProvider(JNIEnv* env);
 
   // Get current default search engine.
-  base::android::ScopedJavaLocalRef<jobject> GetDefaultSearchEngine(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetDefaultSearchEngine(JNIEnv* env);
 
   std::u16string GetDisplayUrl(JNIEnv* env, int64_t template_url_ptr);
 
   // Get the image search url and the post content.
-  base::android::ScopedJavaLocalRef<jobjectArray> GetImageUrlAndPostContent(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetImageUrlAndPostContent(
       JNIEnv* env);
 
   // Activates the search engine with the given keyword.
@@ -203,7 +198,7 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
       std::vector<raw_ptr<TemplateURL, DanglingUntriaged>> template_urls,
       const TemplateURL* default_search_provider);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   // Pointer to the TemplateUrlService for the main profile.
   raw_ptr<TemplateURLService> template_url_service_;

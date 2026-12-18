@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/signin/internal/identity_manager/account_capabilities_fetcher.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Android implementation of `AccountCapabilitiesFetcher`. It has a Java
 // counterpart located in AccountCapabilitiesFetcher.java.
@@ -35,10 +35,10 @@ class AccountCapabilitiesFetcherAndroid : public AccountCapabilitiesFetcher {
 
  private:
   void OnCapabilitiesFetchComplete(
-      base::android::JavaRef<jobject> account_capabilities);
+      jni_zero::JavaRef<jobject> account_capabilities);
 
   // A reference to the Java counterpart of this object.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   base::WeakPtrFactory<AccountCapabilitiesFetcherAndroid> weak_ptr_factory_{
       this};

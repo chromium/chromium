@@ -13,11 +13,11 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "components/omnibox/browser/actions/omnibox_action_factory_android.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/device_form_factor.h"
 #include "url/android/gurl_android.h"
 #endif
@@ -211,7 +211,7 @@ OmniboxActionInSuggest::OmniboxActionInSuggest(
 OmniboxActionInSuggest::~OmniboxActionInSuggest() = default;
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 OmniboxActionInSuggest::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(BuildOmniboxActionInSuggest(
@@ -219,7 +219,7 @@ OmniboxActionInSuggest::GetOrCreateJavaObject(JNIEnv* env) const {
         strings_.accessibility_hint, template_action.action_type(),
         template_action.action_uri(), tab_id, presentation_mode_));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
 }
 #endif
 

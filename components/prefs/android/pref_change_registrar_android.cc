@@ -4,22 +4,22 @@
 
 #include "components/prefs/android/pref_change_registrar_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "components/prefs/android/pref_service_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/prefs/android/jni_headers/PrefChangeRegistrar_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
-PrefChangeRegistrarAndroid::PrefChangeRegistrarAndroid(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    PrefService* prefs) {
+PrefChangeRegistrarAndroid::PrefChangeRegistrarAndroid(JNIEnv* env,
+                                                       JavaRef<jobject> obj,
+                                                       PrefService* prefs) {
   pref_change_registrar_.Init(prefs);
   pref_change_registrar_jobject_.Reset(env, obj);
 }
@@ -31,7 +31,7 @@ void PrefChangeRegistrarAndroid::Destroy() {
 }
 
 void PrefChangeRegistrarAndroid::Add(JNIEnv* env,
-                                     const JavaRef<jstring>& j_preference) {
+                                     JavaRef<jstring> j_preference) {
   std::string preference =
       base::android::ConvertJavaStringToUTF8(env, j_preference);
   pref_change_registrar_.Add(
@@ -41,7 +41,7 @@ void PrefChangeRegistrarAndroid::Add(JNIEnv* env,
 }
 
 void PrefChangeRegistrarAndroid::Remove(JNIEnv* env,
-                                        const JavaRef<jstring>& j_preference) {
+                                        JavaRef<jstring> j_preference) {
   pref_change_registrar_.Remove(
       base::android::ConvertJavaStringToUTF8(env, j_preference));
 }
@@ -54,7 +54,7 @@ void PrefChangeRegistrarAndroid::OnPreferenceChange(std::string preference) {
 }
 
 static int64_t JNI_PrefChangeRegistrar_Init(JNIEnv* env,
-                                            const JavaRef<jobject>& obj,
+                                            JavaRef<jobject> obj,
                                             PrefService* prefs) {
   return reinterpret_cast<intptr_t>(
       new PrefChangeRegistrarAndroid(env, obj, prefs));

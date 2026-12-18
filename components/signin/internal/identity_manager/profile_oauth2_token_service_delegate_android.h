@@ -10,13 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // A specialization of ProfileOAuth2TokenServiceDelegate that will be returned
 // by OAuth2TokenServiceDelegateFactory for OS_ANDROID.  This instance uses
@@ -39,7 +38,7 @@ class ProfileOAuth2TokenServiceDelegateAndroid
   ~ProfileOAuth2TokenServiceDelegateAndroid() override;
 
   // Returns a reference to the corresponding Java OAuth2TokenService object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
 
   // ProfileOAuth2TokenServiceDelegate overrides:
   bool RefreshTokenIsAvailable(const CoreAccountId& account_id) const override;
@@ -109,7 +108,7 @@ class ProfileOAuth2TokenServiceDelegateAndroid
   // Set accounts that have been advertised by OnRefreshTokenAvailable.
   void SetAccounts(const std::vector<CoreAccountId>& accounts);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   // Accounts that have been advertised by OnRefreshTokenAvailable.
   std::vector<CoreAccountId> accounts_;

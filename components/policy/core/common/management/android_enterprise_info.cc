@@ -6,7 +6,7 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/EnterpriseInfo_jni.h"
@@ -39,8 +39,7 @@ void AndroidEnterpriseInfo::GetAndroidEnterpriseInfoState(
   if (skip_jni_call_for_testing_)
     return;
 
-  Java_EnterpriseInfo_getManagedStateForNative(
-      base::android::AttachCurrentThread());
+  Java_EnterpriseInfo_getManagedStateForNative(jni_zero::AttachCurrentThread());
 }
 
 void AndroidEnterpriseInfo::ServiceCallbacks(bool device_owned,

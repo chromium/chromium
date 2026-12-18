@@ -17,11 +17,10 @@
 #include "ui/gfx/image/image_unittest_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/signin/public/android/jni_headers/AccountInfo_jni.h"
 #include "components/signin/public/android/jni_headers/CoreAccountInfo_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image_skia.h"
 #endif
@@ -409,14 +408,14 @@ TEST_F(AccountInfoTest, CreateWithPossiblyEmptyGaiaIdAndEmail) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(AccountInfoTest, ConvertCoreAccountInfoToJavaCoreAccountInfo) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CoreAccountInfo core_account_info;
   core_account_info.account_id =
       CoreAccountId::FromGaiaId(GaiaId("test_gaia_id"));
   core_account_info.gaia = GaiaId("test_gaia_id");
   core_account_info.email = "test_email@example.com";
 
-  base::android::ScopedJavaLocalRef<jobject> j_core_account_info =
+  jni_zero::ScopedJavaLocalRef<jobject> j_core_account_info =
       ConvertToJavaCoreAccountInfo(env, core_account_info);
 
   EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_core_account_info),
@@ -428,7 +427,7 @@ TEST_F(AccountInfoTest, ConvertCoreAccountInfoToJavaCoreAccountInfo) {
 }
 
 TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   AccountCapabilities capabilities;
   AccountCapabilitiesTestMutator mutator(&capabilities);
   mutator.SetAllSupportedCapabilities(true);
@@ -442,7 +441,7 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
           .UpdateAccountCapabilitiesWith(capabilities)
           .Build();
 
-  base::android::ScopedJavaLocalRef<jobject> j_account_info =
+  jni_zero::ScopedJavaLocalRef<jobject> j_account_info =
       ConvertToJavaAccountInfo(env, account_info);
 
   EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_account_info),
@@ -468,8 +467,8 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
 }
 
 TEST_F(AccountInfoTest, ConvertFromJavaCoreAccountInfo) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> coreAccountInfo =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> coreAccountInfo =
       signin::Java_CoreAccountInfo_Constructor(
           env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
           "test_email@example.com", GaiaId("test_gaia_id"));
@@ -483,12 +482,12 @@ TEST_F(AccountInfoTest, ConvertFromJavaCoreAccountInfo) {
 }
 
 TEST_F(AccountInfoTest, ConvertFromJavaAccountInfo) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   AccountCapabilities capabilities;
   AccountCapabilitiesTestMutator mutator(&capabilities);
   mutator.SetAllSupportedCapabilities(true);
 
-  base::android::ScopedJavaLocalRef<jobject> accountInfo =
+  jni_zero::ScopedJavaLocalRef<jobject> accountInfo =
       signin::Java_AccountInfo_Constructor(
           env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
           "test_email@example.com", GaiaId("test_gaia_id"), "test_full_name",

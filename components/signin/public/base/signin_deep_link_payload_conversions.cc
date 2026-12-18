@@ -4,8 +4,9 @@
 
 #include "components/signin/public/base/signin_deep_link_payload_conversions.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/SigninDeepLinkPayload_jni.h"

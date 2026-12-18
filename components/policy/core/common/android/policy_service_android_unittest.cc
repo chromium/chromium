@@ -7,11 +7,10 @@
 #include <jni.h>
 
 #include "base/android/java_exception_reporter.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/policy/core/common/mock_policy_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/test_jni_headers/PolicyServiceTestSupporter_jni.h"
@@ -39,11 +38,11 @@ class PolicyServiceAndroidTest : public ::testing::Test {
     Java_PolicyServiceTestSupporter_verifyNoMoreInteractions(env_, j_support_);
   }
 
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
   MockPolicyService policy_service_;
   policy::PolicyMap policies;
   std::unique_ptr<PolicyServiceAndroid> policy_service_android_;
-  base::android::ScopedJavaLocalRef<jobject> j_support_;
+  jni_zero::ScopedJavaLocalRef<jobject> j_support_;
 };
 
 TEST_F(PolicyServiceAndroidTest, IsInitializationComplete) {

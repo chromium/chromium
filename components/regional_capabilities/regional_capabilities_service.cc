@@ -34,7 +34,7 @@
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/regional_capabilities/android/jni_headers/RegionalCapabilitiesService_jni.h"
@@ -818,13 +818,13 @@ void RegionalCapabilitiesService::TrySetPersistedCountryId(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 RegionalCapabilitiesService::GetJavaObject() {
   if (!java_ref_) {
     java_ref_.Reset(Java_RegionalCapabilitiesService_Constructor(
         jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
 }
 
 void RegionalCapabilitiesService::DestroyJavaObject() {

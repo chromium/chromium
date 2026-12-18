@@ -7,7 +7,6 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "net/cert/x509_certificate.h"

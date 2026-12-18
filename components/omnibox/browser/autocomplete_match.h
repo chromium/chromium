@@ -44,8 +44,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -329,7 +328,7 @@ struct AutocompleteMatch {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a corresponding Java object, creating it if necessary.
   // NOTE: Android specific methods are defined in autocomplete_match_android.cc
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env,
       const TemplateURLService* template_url_service) const;
 
@@ -346,13 +345,12 @@ struct AutocompleteMatch {
   static jclass GetClazz(JNIEnv* env);
 
   // Update the clipboard match with the current clipboard data.
-  void UpdateWithClipboardContent(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_callback);
+  void UpdateWithClipboardContent(JNIEnv* env,
+                                  jni_zero::JavaRef<jobject> j_callback);
 
   // Called when the match is updated with the clipboard content.
   void OnClipboardSuggestionContentUpdated(
-      const base::android::JavaRef<jobject>& j_callback);
+      jni_zero::JavaRef<jobject> j_callback);
 
   // Rasterizes the vector icon resolved for the Java object (see
   // GetOrCreateJavaObject()) into a square bitmap exactly `size_px` physical
@@ -1168,8 +1166,7 @@ struct AutocompleteMatch {
   // for throw away AutocompleteMatch objects, eg. during Classify() or
   // QualifyPartialUrlQuery() calls.
   // See AutocompleteControllerAndroid for more details.
-  mutable std::unique_ptr<base::android::ScopedJavaGlobalRef<jobject>>
-      java_match_;
+  mutable std::unique_ptr<jni_zero::ScopedJavaGlobalRef<jobject>> java_match_;
 
   // Vector icons (regular and bookmarked variants) resolved for java_match_
   // by GetOrCreateJavaObject(), where the TemplateURL is available. Vector

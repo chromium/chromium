@@ -8,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/command_line.h"
 #include "base/strings/utf_string_conversions.h"
@@ -44,18 +43,18 @@ class TemplateUrlServiceAndroidUnitTest
 
     LoadedTemplateURLServiceUnitTestBase::SetUp();
 
-    env_ = base::android::AttachCurrentThread();
+    env_ = jni_zero::AttachCurrentThread();
 
     template_url_service_android_ =
         std::make_unique<TemplateUrlServiceAndroid>(&template_url_service());
   }
 
-  base::android::ScopedJavaLocalRef<jstring> ToLocalJavaString(
+  jni_zero::ScopedJavaLocalRef<jstring> ToLocalJavaString(
       std::string_view str) {
     return base::android::ConvertUTF8ToJavaString(env_, str);
   }
 
-  base::android::ScopedJavaLocalRef<jstring> ToLocalJavaString(
+  jni_zero::ScopedJavaLocalRef<jstring> ToLocalJavaString(
       std::u16string_view str) {
     return base::android::ConvertUTF16ToJavaString(env_, str);
   }

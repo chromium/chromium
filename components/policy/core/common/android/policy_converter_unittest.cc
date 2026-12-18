@@ -6,7 +6,6 @@
 
 #include <stddef.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/json/json_writer.h"
@@ -14,9 +13,10 @@
 #include "base/values.h"
 #include "components/policy/core/common/schema.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace policy {
 namespace android {
@@ -61,7 +61,7 @@ class PolicyConverterTest : public testing::Test {
   // to compare with `EXPECT_EQ`.
   std::string ConvertJavaStringArrayToListValue(
       JNIEnv* env,
-      const JavaRef<JArray<jstring>>& java_array) {
+      JavaRef<JArray<jstring>> java_array) {
     base::ListValue list =
         PolicyConverter::ConvertJavaStringArrayToListValue(env, java_array);
 
@@ -154,7 +154,7 @@ TEST_F(PolicyConverterTest, ConvertToListValue) {
 }
 
 TEST_F(PolicyConverterTest, ConvertFromJavaListToListValue) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_EQ("[\"foo\",\"bar\",\"baz\"]",
             ConvertJavaStringArrayToListValue(
                 env, MakeJavaStringArray(env, {"foo", "bar", "baz"})));

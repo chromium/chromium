@@ -16,7 +16,7 @@
 #include "components/regional_capabilities/program_settings.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class PrefService;
@@ -252,7 +252,7 @@ class RegionalCapabilitiesService : public KeyedService {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a reference to the Java-side `RegionalCapabilitiesService`, lazily
   // creating it if needed.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // If the Java-side service has been created, commands it to destroy itself.
   void DestroyJavaObject();
@@ -296,7 +296,7 @@ class RegionalCapabilitiesService : public KeyedService {
 
 #if BUILDFLAG(IS_ANDROID)
   // Corresponding Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 #endif
 
   base::WeakPtrFactory<RegionalCapabilitiesService> weak_ptr_factory_{this};

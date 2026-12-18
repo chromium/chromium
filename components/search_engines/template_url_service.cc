@@ -629,7 +629,7 @@ void TemplateURLService::RegisterProfilePrefs(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> TemplateURLService::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> TemplateURLService::GetJavaObject() {
   if (!template_url_service_android_) {
     template_url_service_android_ =
         std::make_unique<TemplateUrlServiceAndroid>(this);

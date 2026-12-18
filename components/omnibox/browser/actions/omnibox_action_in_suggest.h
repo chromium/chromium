@@ -27,7 +27,7 @@ class OmniboxActionInSuggest : public OmniboxAction {
       std::optional<TemplateURLRef::SearchTermsArgs> search_terms_args);
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 

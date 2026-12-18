@@ -7,16 +7,13 @@
 
 #include <string_view>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace sync_preferences::synced_set_up {
 
 class PrefToValueMapBridge {
  public:
-  PrefToValueMapBridge(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& j_obj);
+  PrefToValueMapBridge(JNIEnv* env, jni_zero::JavaRef<jobject> j_obj);
   PrefToValueMapBridge(const PrefToValueMapBridge&) = delete;
   PrefToValueMapBridge& operator=(const PrefToValueMapBridge&) = delete;
   ~PrefToValueMapBridge();
@@ -28,9 +25,9 @@ class PrefToValueMapBridge {
   void PutBooleanValue(JNIEnv* env, std::string_view key, bool value);
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
 
-  JavaObjectWeakGlobalRef jobj_;
+  jni_zero::ScopedJavaGlobalWeakRef jobj_;
 };
 
 }  // namespace sync_preferences::synced_set_up

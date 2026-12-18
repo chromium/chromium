@@ -218,8 +218,8 @@ void TestSyncService::FireSyncCycleCompleted() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> TestSyncService::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>();
+jni_zero::ScopedJavaLocalRef<jobject> TestSyncService::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<jobject>();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

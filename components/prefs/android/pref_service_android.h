@@ -9,11 +9,11 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/component_export.h"
 #include "base/memory/raw_ptr.h"
 #include "components/prefs/android/jni_headers/PrefService_shared_jni.h"
 #include "components/prefs/prefs_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PrefService;
 
@@ -27,10 +27,9 @@ class COMPONENTS_PREFS_EXPORT PrefServiceAndroid {
   ~PrefServiceAndroid();
 
   // Returns the native counterpart of a Java `PrefService`.
-  static PrefService* FromPrefServiceAndroid(
-      const base::android::JavaRef<jobject>& obj);
+  static PrefService* FromPrefServiceAndroid(jni_zero::JavaRef<jobject> obj);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   void ClearPref(const std::string& preference);
   bool HasPrefPath(const std::string& preference) const;
@@ -63,7 +62,7 @@ class COMPONENTS_PREFS_EXPORT PrefServiceAndroid {
 
  private:
   raw_ptr<PrefService> pref_service_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 namespace jni_zero {

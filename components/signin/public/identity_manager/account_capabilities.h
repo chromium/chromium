@@ -18,7 +18,7 @@
 #include "components/signin/public/identity_manager/tribool.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace ios {
@@ -47,9 +47,9 @@ class AccountCapabilities {
 #if BUILDFLAG(IS_ANDROID)
   static AccountCapabilities ConvertFromJavaAccountCapabilities(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& accountCapabilities);
+      jni_zero::JavaRef<jobject> accountCapabilities);
 
-  base::android::ScopedJavaLocalRef<jobject> ConvertToJavaAccountCapabilities(
+  jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountCapabilities(
       JNIEnv* env) const;
 #endif
 

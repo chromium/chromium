@@ -22,9 +22,9 @@
 #include "ui/gfx/image/image.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "components/signin/public/android/jni_headers/AccountInfo_shared_jni.h"
 #include "components/signin/public/android/jni_headers/CoreAccountInfo_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class AccountTrackerService;
@@ -358,24 +358,24 @@ bool operator!=(const AccountInfo& l, const AccountInfo& r) = delete;
 
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java CoreAccountInfo from the provided C++ CoreAccountInfo.
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
     JNIEnv* env,
     const CoreAccountInfo& account_info);
 
 // Constructs a Java AccountInfo from the provided C++ AccountInfo.
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
     JNIEnv* env,
     const AccountInfo& account_info);
 
 // Constructs a C++ CoreAccountInfo from the provided Java CoreAccountInfo.
 CoreAccountInfo ConvertFromJavaCoreAccountInfo(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_core_account_info);
+    jni_zero::JavaRef<jobject> j_core_account_info);
 
 // Constructs a C++ AccountInfo from the provided Java AccountInfo.
 AccountInfo ConvertFromJavaAccountInfo(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_account_info);
+    jni_zero::JavaRef<jobject> j_account_info);
 
 namespace jni_zero {
 template <>

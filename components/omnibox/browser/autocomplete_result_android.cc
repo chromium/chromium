@@ -17,16 +17,17 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/omnibox/browser/jni_headers/AutocompleteResult_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaBooleanArray;
 using base::android::ToJavaByteArray;
 using base::android::ToJavaIntArray;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 // Special value passed to VerifyCoherency() suggesting that the action
@@ -127,7 +128,7 @@ void AutocompleteResult::DestroyJavaObject() const {
   if (!java_result_)
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutocompleteResult_notifyNativeDestroyed(env, java_result_);
   java_result_.Reset();
 }
@@ -149,11 +150,10 @@ ScopedJavaLocalRef<jobjectArray> AutocompleteResult::BuildJavaMatches(
   return j_matches;
 }
 
-bool AutocompleteResult::VerifyCoherency(
-    JNIEnv* env,
-    const JavaRef<jlongArray>& j_matches_array,
-    int32_t match_index,
-    int32_t verification_point) {
+bool AutocompleteResult::VerifyCoherency(JNIEnv* env,
+                                         JavaRef<jlongArray> j_matches_array,
+                                         int32_t match_index,
+                                         int32_t verification_point) {
   DCHECK(j_matches_array);
 
   std::vector<int64_t> j_matches;

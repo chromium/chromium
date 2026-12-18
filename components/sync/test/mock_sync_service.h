@@ -22,7 +22,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace syncer {
@@ -42,7 +42,7 @@ class MockSyncService : public SyncService {
   syncer::SyncUserSettings* GetUserSettings() override;
   const syncer::SyncUserSettings* GetUserSettings() const override;
 #if BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
               GetJavaObject,
               (),
               (override));

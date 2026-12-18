@@ -12,12 +12,13 @@
 #include "base/no_destructor.h"
 #include "base/time/time.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/enterprise/browser/reporting/android/jni_headers/SignalsReportingSchedulerBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
 
 namespace enterprise_reporting {
 

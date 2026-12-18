@@ -4,7 +4,6 @@
 
 #include "components/enterprise/client_certificates/android/browser_binding/browser_key_store_android.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/enterprise/client_certificates/android/browser_binding/browser_key_android.h"
 #include "third_party/jni_zero/jni_zero.h"

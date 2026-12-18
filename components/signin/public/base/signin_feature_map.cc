@@ -5,11 +5,11 @@
 #include <string>
 
 #include "base/android/feature_map.h"
-#include "base/android/jni_android.h"
 #include "base/feature_list.h"
 #include "base/features.h"
 #include "base/no_destructor.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/SigninFeatureMap_jni.h"

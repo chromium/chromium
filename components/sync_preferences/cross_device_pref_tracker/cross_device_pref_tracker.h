@@ -17,7 +17,7 @@
 #include "components/sync_preferences/cross_device_pref_tracker/timestamped_pref_value.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace sync_preferences {
@@ -126,23 +126,23 @@ class CrossDevicePrefTracker : public KeyedService {
 
 #if BUILDFLAG(IS_ANDROID)
   // Return the Java object that allows access to the CrossDevicePrefTracker.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
   // Returns the current status of the service.
   virtual int GetServiceStatus(JNIEnv* env) const = 0;
   // Java versions of query methods.
   // `pref_name` can be either the tracked pref name or the cross-device pref
   // name.
-  virtual base::android::ScopedJavaLocalRef<jobjectArray> GetValues(
+  virtual jni_zero::ScopedJavaLocalRef<jobjectArray> GetValues(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& pref_name,
+      jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const = 0;
   // `pref_name` can be either the tracked pref name or the cross-device pref
   // name.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetMostRecentValue(
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetMostRecentValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& pref_name,
+      jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const = 0;

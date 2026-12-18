@@ -7,12 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/policy/core/common/android/policy_map_android.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/policy/policy_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace policy {
 namespace android {
@@ -35,7 +34,7 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
 
   bool IsInitializationComplete(JNIEnv* env) const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetPolicies(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetPolicies(JNIEnv* env);
 
   // PolicyService::Observer implementation.
   // Pass the event to the Java observers.
@@ -44,7 +43,7 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
                        const PolicyMap& previous,
                        const PolicyMap& current) override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
   raw_ptr<PolicyService> policy_service_;
@@ -53,7 +52,7 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
   // one policy namespace supported on Android.
   PolicyMapAndroid policy_map_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace android

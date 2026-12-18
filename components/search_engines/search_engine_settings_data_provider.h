@@ -13,7 +13,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class TemplateURLService;
@@ -235,7 +235,7 @@ class SearchEngineSettingsDataProvider {
   static template_url_starter_pack_data::StarterPackIdSet
   GetDisabledStarterPackIdsForAndroid();
 
-  base::android::ScopedJavaLocalRef<jobject>
+  jni_zero::ScopedJavaLocalRef<jobject>
   GetPrepopulatedAndRecentlyVisitedTemplateURLs(JNIEnv* env) const;
 
   std::vector<const TemplateURL*> GetTemplateUrlsByCategory(
@@ -244,7 +244,7 @@ class SearchEngineSettingsDataProvider {
 
   void MaybeRecordSettingsPageLoadMetrics(
       JNIEnv* env,
-      const base::android::JavaRef<jlongArray>& j_engine_ids);
+      jni_zero::JavaRef<jlongArray> j_engine_ids);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:

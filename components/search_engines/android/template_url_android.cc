@@ -7,12 +7,12 @@
 #include <cstdint>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "build/branding_buildflags.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/resource/resource_scale_factor.h"
 #include "url/android/gurl_android.h"
@@ -25,16 +25,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/search_engines/android/jni_headers/TemplateUrl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 TemplateURL* ToTemplateURL(int64_t j_template_url) {
   return reinterpret_cast<TemplateURL*>(j_template_url);
 }
 
-TemplateURL* ToTemplateURL(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_template_url) {
+TemplateURL* ToTemplateURL(JNIEnv* env, JavaRef<jobject> j_template_url) {
   if (!j_template_url) {
     return nullptr;
   }

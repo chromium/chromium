@@ -26,8 +26,10 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "components/signin/internal/identity_manager/account_capabilities_fetcher_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/signin/public/android/test_support_jni_headers/AccountCapabilitiesFetcherTestUtil_jni.h"
 #else
 
@@ -63,22 +65,21 @@ CoreAccountInfo GetTestAccountInfoByEmail(const std::string& email) {
 class TestSupportAndroid {
  public:
   TestSupportAndroid() {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> java_ref =
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> java_ref =
         signin::Java_AccountCapabilitiesFetcherTestUtil_Constructor(env);
     java_test_util_ref_.Reset(env, java_ref);
   }
 
   ~TestSupportAndroid() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     signin::Java_AccountCapabilitiesFetcherTestUtil_destroy(
         env, java_test_util_ref_);
   }
 
   void AddAccount(const CoreAccountInfo& account_info) {
     signin::Java_AccountCapabilitiesFetcherTestUtil_expectAccount(
-        base::android::AttachCurrentThread(), java_test_util_ref_,
-        account_info);
+        jni_zero::AttachCurrentThread(), java_test_util_ref_, account_info);
   }
 
   std::unique_ptr<AccountCapabilitiesFetcher> CreateFetcher(
@@ -129,13 +130,13 @@ class TestSupportAndroid {
  private:
   void ReturnFetchResults(const CoreAccountInfo& account_info,
                           const AccountCapabilities& capabilities) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     signin::Java_AccountCapabilitiesFetcherTestUtil_returnCapabilities(
         env, java_test_util_ref_, account_info,
         capabilities.ConvertToJavaAccountCapabilities(env));
   }
 
-  base::android::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
 };
 
 using TestSupport = TestSupportAndroid;

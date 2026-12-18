@@ -4,16 +4,15 @@
 
 #include "components/policy/core/common/android/policy_map_android.h"
 
-#include <vector>
-
 #include <jni.h>
 
-#include "base/android/jni_android.h"
+#include <vector>
+
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/test_jni_headers/PolicyMapTestSupporter_jni.h"
@@ -36,14 +35,14 @@ class PolicyMapAndroidTest : public ::testing::Test {
                     POLICY_SOURCE_PLATFORM, std::move(value), nullptr);
   }
 
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
   PolicyMap policy_map_;
   PolicyMapAndroid policy_map_android_{policy_map_};
-  base::android::ScopedJavaLocalRef<jobject> j_support_ =
+  jni_zero::ScopedJavaLocalRef<jobject> j_support_ =
       Java_PolicyMapTestSupporter_Constructor(
           env_,
           policy_map_android_.GetJavaObject());
-  base::android::ScopedJavaLocalRef<jstring> policy_name_android_ =
+  jni_zero::ScopedJavaLocalRef<jstring> policy_name_android_ =
       base::android::ConvertUTF8ToJavaString(env_, kPolicyName);
 };
 

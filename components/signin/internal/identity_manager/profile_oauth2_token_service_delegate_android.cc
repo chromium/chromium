@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
@@ -24,15 +23,16 @@
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/oauth2_access_token_fetcher.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/ProfileOAuth2TokenServiceDelegate_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -167,7 +167,7 @@ ProfileOAuth2TokenServiceDelegateAndroid::
   DCHECK(account_tracker_service_);
 
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> local_java_ref =
+  ScopedJavaLocalRef<jobject> local_java_ref =
       signin::Java_ProfileOAuth2TokenServiceDelegate_Constructor(
           env, reinterpret_cast<intptr_t>(this));
   java_ref_.Reset(env, local_java_ref);
@@ -394,7 +394,7 @@ namespace signin {
 // It is set to 0 if there's no known expiration time.
 static void JNI_ProfileOAuth2TokenServiceDelegate_OnOAuth2TokenFetched(
     JNIEnv* env,
-    const JavaRef<jstring>& authToken,
+    JavaRef<jstring> authToken,
     const int64_t expiration_time_secs,
     const GoogleServiceAuthError& authError,
     int64_t nativeCallback) {

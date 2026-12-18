@@ -4,10 +4,10 @@
 
 #include "components/policy/core/common/android/policy_map_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/json/json_writer.h"
 #include "base/values.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/PolicyMap_jni.h"
@@ -20,15 +20,13 @@ PolicyMapAndroid::PolicyMapAndroid(const PolicyMap& policy_map)
 
 PolicyMapAndroid::~PolicyMapAndroid() = default;
 
-bool PolicyMapAndroid::HasValue(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+bool PolicyMapAndroid::HasValue(JNIEnv* env,
+                                jni_zero::JavaRef<jstring> policy) const {
   return GetValue(env, policy) != nullptr;
 }
 
-int32_t PolicyMapAndroid::GetIntValue(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+int32_t PolicyMapAndroid::GetIntValue(JNIEnv* env,
+                                      jni_zero::JavaRef<jstring> policy) const {
   const base::Value* value = GetValue(env, policy);
   DCHECK(value && value->is_int())
       << "The policy must exist and be stored as integer.";
@@ -37,16 +35,16 @@ int32_t PolicyMapAndroid::GetIntValue(
 
 bool PolicyMapAndroid::GetBooleanValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+    jni_zero::JavaRef<jstring> policy) const {
   const base::Value* value = GetValue(env, policy);
   DCHECK(value && value->is_bool())
       << "The policy must exist and be stored as boolean.";
   return value->GetBool();
 }
 
-base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetStringValue(
+jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetStringValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+    jni_zero::JavaRef<jstring> policy) const {
   const base::Value* value = GetValue(env, policy);
   if (!value)
     return nullptr;
@@ -54,15 +52,15 @@ base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetStringValue(
   return base::android::ConvertUTF8ToJavaString(env, value->GetString());
 }
 
-base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListValue(
+jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+    jni_zero::JavaRef<jstring> policy) const {
   return GetListOrDictValue(env, policy, /* is_dict */ false);
 }
 
-base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetDictValue(
+jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetDictValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+    jni_zero::JavaRef<jstring> policy) const {
   return GetListOrDictValue(env, policy, /* is_dict */ true);
 }
 
@@ -71,18 +69,18 @@ bool PolicyMapAndroid::Equals(JNIEnv* env, int64_t other) const {
       *reinterpret_cast<PolicyMapAndroid*>(other)->policy_map_);
 }
 
-base::android::ScopedJavaLocalRef<jobject> PolicyMapAndroid::GetJavaObject() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+jni_zero::ScopedJavaLocalRef<jobject> PolicyMapAndroid::GetJavaObject() {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_) {
     java_ref_.Reset(
         Java_PolicyMap_Constructor(env, reinterpret_cast<intptr_t>(this)));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
 }
 
-base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListOrDictValue(
+jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListOrDictValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy,
+    jni_zero::JavaRef<jstring> policy,
     bool is_dict) const {
   const base::Value* value = GetValue(env, policy);
   if (!value)
@@ -99,7 +97,7 @@ base::android::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListOrDictValue(
 
 const base::Value* PolicyMapAndroid::GetValue(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& policy) const {
+    jni_zero::JavaRef<jstring> policy) const {
   // It is safe to use `GetValueUnsafe()` as multiple policy types are handled.
   return policy_map_->GetValueUnsafe(
       base::android::ConvertJavaStringToUTF8(env, policy));

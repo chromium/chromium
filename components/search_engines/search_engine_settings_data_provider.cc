@@ -20,14 +20,13 @@
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/android/template_url_android.h"
 #include "components/search_engines/search_engines_switches.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/search_engines/android/jni_headers/PrepopulatedAndRecentlyVisitedTemplateURLs_jni.h"
@@ -409,7 +408,7 @@ void SearchEngineSettingsDataProvider::MaybeRecordSettingsPageLoadMetrics(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 SearchEngineSettingsDataProvider::GetPrepopulatedAndRecentlyVisitedTemplateURLs(
     JNIEnv* env) const {
   CHECK(base::FeatureList::IsEnabled(switches::kSearchSettingsUpdateV2));
@@ -457,7 +456,7 @@ SearchEngineSettingsDataProvider::GetTemplateUrlsByCategory(
 
 void SearchEngineSettingsDataProvider::MaybeRecordSettingsPageLoadMetrics(
     JNIEnv* env,
-    const base::android::JavaRef<jlongArray>& j_engine_ids) {
+    jni_zero::JavaRef<jlongArray> j_engine_ids) {
   if (has_recorded_metrics_) {
     return;
   }

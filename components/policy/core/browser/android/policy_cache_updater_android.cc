@@ -4,11 +4,11 @@
 
 #include "components/policy/core/browser/android/policy_cache_updater_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/android/policy_map_android.h"
 #include "components/policy/core/common/policy_namespace.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/PolicyCacheUpdater_jni.h"
@@ -57,7 +57,7 @@ void PolicyCacheUpdater::UpdateCache(const PolicyMap& current_policy_map) {
   PolicyMap policy_map = current_policy_map.CloneIf(
       base::BindRepeating(&CanCache, &errors, future_policies));
   PolicyMapAndroid policy_map_android(policy_map);
-  Java_PolicyCacheUpdater_cachePolicies(base::android::AttachCurrentThread(),
+  Java_PolicyCacheUpdater_cachePolicies(jni_zero::AttachCurrentThread(),
                                         policy_map_android.GetJavaObject());
 }
 

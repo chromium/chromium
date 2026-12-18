@@ -10,11 +10,11 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/policy_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -42,22 +42,21 @@ class POLICY_EXPORT PolicyConverter {
   // call to this method.
   PolicyBundle GetPolicyBundle();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // To be called from Java:
   void SetPolicyBoolean(JNIEnv* env,
-                        const base::android::JavaRef<jstring>& policyKey,
+                        jni_zero::JavaRef<jstring> policyKey,
                         bool value);
   void SetPolicyInteger(JNIEnv* env,
-                        const base::android::JavaRef<jstring>& policyKey,
+                        jni_zero::JavaRef<jstring> policyKey,
                         int32_t value);
   void SetPolicyString(JNIEnv* env,
-                       const base::android::JavaRef<jstring>& policyKey,
-                       const base::android::JavaRef<jstring>& value);
-  void SetPolicyStringArray(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& policyKey,
-      const base::android::JavaRef<JArray<jstring>>& value);
+                       jni_zero::JavaRef<jstring> policyKey,
+                       jni_zero::JavaRef<jstring> value);
+  void SetPolicyStringArray(JNIEnv* env,
+                            jni_zero::JavaRef<jstring> policyKey,
+                            jni_zero::JavaRef<JArray<jstring>> value);
 
   // Converts the passed in value to the type desired by the schema. If the
   // value is not convertible, it is returned unchanged, so the policy system
@@ -72,7 +71,7 @@ class POLICY_EXPORT PolicyConverter {
   // Public for testing.
   static base::ListValue ConvertJavaStringArrayToListValue(
       JNIEnv* env,
-      const base::android::JavaRef<JArray<jstring>>& array);
+      jni_zero::JavaRef<JArray<jstring>> array);
 
   // Exposes `SetPolicyValue` for testing purposes.
   void SetPolicyValueForTesting(const std::string& key, base::Value raw_value);
@@ -82,7 +81,7 @@ class POLICY_EXPORT PolicyConverter {
 
   PolicyBundle policy_bundle_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   void SetPolicyValue(const std::string& key, base::Value raw_value);
 };

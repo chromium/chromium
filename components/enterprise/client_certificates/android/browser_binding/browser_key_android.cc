@@ -11,10 +11,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/containers/flat_set.h"
 #include "base/logging.h"
@@ -33,7 +31,7 @@
 
 namespace client_certificates {
 
-BrowserKeyAndroid::BrowserKeyAndroid(const jni_zero::JavaRef<jobject>& impl)
+BrowserKeyAndroid::BrowserKeyAndroid(jni_zero::JavaRef<jobject> impl)
     : impl_(impl) {
   CHECK(impl_);
 }

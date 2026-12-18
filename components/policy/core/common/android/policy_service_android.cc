@@ -4,7 +4,7 @@
 
 #include "components/policy/core/common/android/policy_service_android.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/PolicyService_jni.h"
@@ -30,8 +30,8 @@ void PolicyServiceAndroid::OnPolicyServiceInitialized(PolicyDomain domain) {
   DCHECK_EQ(POLICY_DOMAIN_CHROME, domain);
   DCHECK(java_ref_);
   Java_PolicyService_onPolicyServiceInitialized(
-      base::android::AttachCurrentThread(),
-      base::android::ScopedJavaLocalRef<jobject>(java_ref_));
+      jni_zero::AttachCurrentThread(),
+      jni_zero::ScopedJavaLocalRef<jobject>(java_ref_));
 }
 
 void PolicyServiceAndroid::OnPolicyUpdated(const PolicyNamespace& ns,
@@ -42,8 +42,8 @@ void PolicyServiceAndroid::OnPolicyUpdated(const PolicyNamespace& ns,
   PolicyMapAndroid previous_android(previous);
   PolicyMapAndroid current_android(current);
   Java_PolicyService_onPolicyUpdated(
-      base::android::AttachCurrentThread(),
-      base::android::ScopedJavaLocalRef<jobject>(java_ref_),
+      jni_zero::AttachCurrentThread(),
+      jni_zero::ScopedJavaLocalRef<jobject>(java_ref_),
       previous_android.GetJavaObject(), current_android.GetJavaObject());
 }
 
@@ -51,19 +51,18 @@ bool PolicyServiceAndroid::IsInitializationComplete(JNIEnv* env) const {
   return policy_service_->IsInitializationComplete(POLICY_DOMAIN_CHROME);
 }
 
-base::android::ScopedJavaLocalRef<jobject> PolicyServiceAndroid::GetPolicies(
+jni_zero::ScopedJavaLocalRef<jobject> PolicyServiceAndroid::GetPolicies(
     JNIEnv* env) {
   return policy_map_.GetJavaObject();
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-PolicyServiceAndroid::GetJavaObject() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+jni_zero::ScopedJavaLocalRef<jobject> PolicyServiceAndroid::GetJavaObject() {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_) {
     java_ref_.Reset(
         Java_PolicyService_Constructor(env, reinterpret_cast<intptr_t>(this)));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
 }
 
 }  // namespace android

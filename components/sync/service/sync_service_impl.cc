@@ -78,7 +78,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/memory/scoped_refptr.h"
@@ -87,6 +86,7 @@
 #include "components/sync/android/sync_service_android_bridge.h"
 #include "components/sync/model/crypto/nigori.h"
 #include "components/sync/protocol/nigori_specifics.pb.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace syncer {
@@ -799,7 +799,7 @@ std::unique_ptr<SyncEngine> SyncServiceImpl::ResetEngine(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> SyncServiceImpl::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> SyncServiceImpl::GetJavaObject() {
   if (!sync_service_android_) {
     // Not `identity_manager_`, which is null if local sync is enabled: the Java
     // counterpart needs the accounts regardless of that.
@@ -2324,7 +2324,7 @@ void SyncServiceImpl::SendExplicitPassphraseToPlatformClientImpl() {
   int32_t byte_size = proto.ByteSizeLong();
   std::vector<uint8_t> bytes(byte_size);
   proto.SerializeToArray(bytes.data(), byte_size);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExplicitPassphrasePlatformClient_setExplicitDecryptionPassphrase(
       env, GetAccountInfo(), base::android::ToJavaByteArray(env, bytes));
 #endif  // BUILDFLAG(IS_ANDROID)

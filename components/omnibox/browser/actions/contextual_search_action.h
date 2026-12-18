@@ -23,7 +23,7 @@ class ContextualSearchFulfillmentAction : public OmniboxAction {
   void RecordActionShown(size_t position, bool executed) const override;
   void Execute(ExecutionContext& context) const override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 #if defined(SUPPORT_PEDALS_VECTOR_ICONS)
@@ -58,7 +58,7 @@ class ContextualSearchOpenLensAction : public OmniboxAction {
   void RecordActionShown(size_t position, bool executed) const override;
   void Execute(ExecutionContext& context) const override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 #if defined(SUPPORT_PEDALS_VECTOR_ICONS)

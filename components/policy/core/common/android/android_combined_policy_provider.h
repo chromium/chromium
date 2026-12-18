@@ -9,11 +9,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/policy/core/common/configuration_policy_provider.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace policy {
 
@@ -56,7 +56,7 @@ class POLICY_EXPORT AndroidCombinedPolicyProvider
  private:
   bool initialized_;
   std::unique_ptr<policy::android::PolicyConverter> policy_converter_;
-  base::android::ScopedJavaGlobalRef<jobject> java_combined_policy_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_combined_policy_provider_;
 };
 
 }  // namespace android

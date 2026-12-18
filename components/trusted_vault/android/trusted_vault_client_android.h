@@ -13,12 +13,12 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/observer_list.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace trusted_vault {
 
@@ -80,7 +80,7 @@ class TrustedVaultClientAndroid : public TrustedVaultClient {
   // previously initiated from C++ and identified by `request_id`.
   void EnrollCompleted(JNIEnv* env,
                        int32_t request_id,
-                       const base::android::JavaRef<jbyteArray>& key,
+                       jni_zero::JavaRef<jbyteArray> key,
                        int32_t key_version);
 
   // Called from Java to notify that the keys in the vault may have changed.

@@ -23,8 +23,8 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "components/omnibox/browser/actions/omnibox_action_factory_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 OmniboxPedal::TokenSequence::TokenSequence(size_t reserve_size) {
@@ -319,14 +319,14 @@ OmniboxActionId OmniboxPedal::ActionId() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> OmniboxPedal::GetOrCreateJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> OmniboxPedal::GetOrCreateJavaObject(
     JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(
         BuildOmniboxPedal(env, reinterpret_cast<intptr_t>(this), strings_.hint,
                           strings_.accessibility_hint, PedalId()));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
 }
 #endif
 

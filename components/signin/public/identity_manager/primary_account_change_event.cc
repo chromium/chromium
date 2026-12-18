@@ -180,8 +180,7 @@ std::ostream& operator<<(std::ostream& os,
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
-ConvertToJavaPrimaryAccountChangeEvent(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaPrimaryAccountChangeEvent(
     JNIEnv* env,
     const PrimaryAccountChangeEvent& event_details) {
   PrimaryAccountChangeEvent::Type event_type =

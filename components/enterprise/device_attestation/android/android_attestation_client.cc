@@ -4,18 +4,17 @@
 
 #include "components/enterprise/device_attestation/android/android_attestation_client.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/enterprise/device_attestation/android/jni_headers/AttestationBlobGenerator_jni.h"
 #include "components/enterprise/device_attestation/android/jni_headers/BlobGenerationResult_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace enterprise {
 
@@ -27,7 +26,7 @@ BlobGenerationResult GenerateAttestationBlobTask(std::string flow_name,
                                                  std::string nonce_hash) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> generation_result =
       Java_AttestationBlobGenerator_generate(
           env, base::android::ConvertUTF8ToJavaString(env, flow_name),

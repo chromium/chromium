@@ -15,7 +15,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace signin {
@@ -92,8 +92,7 @@ std::ostream& operator<<(std::ostream& os,
                          const PrimaryAccountChangeEvent& event);
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
-ConvertToJavaPrimaryAccountChangeEvent(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaPrimaryAccountChangeEvent(
     JNIEnv* env,
     const PrimaryAccountChangeEvent& event_details);
 #endif

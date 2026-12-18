@@ -11,7 +11,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
@@ -717,8 +717,8 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolTrue) {
   mutator.set_can_show_history_sync_opt_ins_without_minor_mode_restrictions(
       true);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_capabilities =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
@@ -733,8 +733,8 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolFalse) {
   mutator.set_can_show_history_sync_opt_ins_without_minor_mode_restrictions(
       false);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_capabilities =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
@@ -746,8 +746,8 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolFalse) {
 TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolUnknown) {
   AccountCapabilities capabilities;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_capabilities =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(

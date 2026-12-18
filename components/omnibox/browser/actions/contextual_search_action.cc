@@ -87,7 +87,7 @@ ContextualSearchFulfillmentAction::FromAction(OmniboxAction* action) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 ContextualSearchFulfillmentAction::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(BuildOmniboxContextualSearchFulfillmentAction(
@@ -95,7 +95,7 @@ ContextualSearchFulfillmentAction::GetOrCreateJavaObject(JNIEnv* env) const {
         strings_.accessibility_hint,
         fulfillment_url_.is_valid() ? fulfillment_url_ : url_));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 #if defined(SUPPORT_PEDALS_VECTOR_ICONS)
@@ -171,14 +171,14 @@ const gfx::VectorIcon& ContextualSearchOpenLensAction::GetVectorIcon() const {
 #endif  // defined(SUPPORT_PEDALS_VECTOR_ICONS)
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 ContextualSearchOpenLensAction::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(BuildOmniboxLensOverlayAction(
         env, reinterpret_cast<intptr_t>(this), strings_.hint,
         strings_.accessibility_hint));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
 }
 #endif
 

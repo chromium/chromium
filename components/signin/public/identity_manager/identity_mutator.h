@@ -12,8 +12,8 @@
 #include "build/build_config.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "google_apis/gaia/core_account_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace signin_metrics {
@@ -75,8 +75,8 @@ class JniIdentityMutator {
   // accounts.
   void SeedAccountsThenReloadAllAccountsWithPrimaryAccount(
       JNIEnv* env,
-      const base::android::JavaRef<jobjectArray>& j_account_infos,
-      const base::android::JavaRef<jobject>& j_primary_account_id);
+      jni_zero::JavaRef<jobjectArray> j_account_infos,
+      jni_zero::JavaRef<jobject> j_primary_account_id);
 
  private:
   friend IdentityMutator;
@@ -113,7 +113,7 @@ class IdentityMutator {
 
 #if BUILDFLAG(IS_ANDROID)
   // Get the reference on the java IdentityManager.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 #endif
 
   // Returns pointer to the object used to change the signed-in state of the
@@ -140,7 +140,7 @@ class IdentityMutator {
   std::unique_ptr<JniIdentityMutator> jni_identity_mutator_;
 
   // Java-side IdentityMutator object.
-  base::android::ScopedJavaGlobalRef<jobject> java_identity_mutator_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_identity_mutator_;
 #endif
 
   // PrimaryAccountMutator instance. May be null if mutation of the primary

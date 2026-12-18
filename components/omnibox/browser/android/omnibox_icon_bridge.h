@@ -24,7 +24,7 @@ namespace omnibox {
 class OmniboxIconBridge : public OmniboxIconSource::Observer {
  public:
   OmniboxIconBridge(JNIEnv* env,
-                    const jni_zero::JavaRef<JOmniboxIconBridge>& java_bridge);
+                    jni_zero::JavaRef<JOmniboxIconBridge> java_bridge);
   OmniboxIconBridge(const OmniboxIconBridge&) = delete;
   OmniboxIconBridge& operator=(const OmniboxIconBridge&) = delete;
   ~OmniboxIconBridge() override;

@@ -18,7 +18,7 @@ class OmniboxActionSiteSearch : public OmniboxAction {
   OmniboxActionId ActionId() const override;
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 

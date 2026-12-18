@@ -11,7 +11,7 @@
 #include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace gfx {
@@ -31,7 +31,7 @@ class CrossDeviceTabAction : public OmniboxAction {
   // `OmniboxLog`.
   OmniboxActionId ActionId() const override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 #if defined(SUPPORT_PEDALS_VECTOR_ICONS)
@@ -45,7 +45,7 @@ class CrossDeviceTabAction : public OmniboxAction {
   const base::Time tab_last_active_time_;
 
 #if BUILDFLAG(IS_ANDROID)
-  mutable base::android::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
+  mutable jni_zero::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
 #endif
 };
 

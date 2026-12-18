@@ -20,7 +20,7 @@
 #include "testing/platform_test.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
@@ -72,30 +72,30 @@ class TestCrossDevicePrefTracker
   }
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override {
-    return base::android::ScopedJavaLocalRef<jobject>();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
 
   int GetServiceStatus(JNIEnv* env) const override {
     return static_cast<int>(GetServiceStatus());
   }
 
-  base::android::ScopedJavaLocalRef<jobjectArray> GetValues(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetValues(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& pref_name,
+      jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const override {
-    return base::android::ScopedJavaLocalRef<jobjectArray>();
+    return jni_zero::ScopedJavaLocalRef<jobjectArray>();
   }
 
-  base::android::ScopedJavaLocalRef<jobject> GetMostRecentValue(
+  jni_zero::ScopedJavaLocalRef<jobject> GetMostRecentValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& pref_name,
+      jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const override {
-    return base::android::ScopedJavaLocalRef<jobject>();
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
 #endif  // BUILDFLAG(IS_ANDROID)
 

@@ -136,7 +136,7 @@ class FakeProfileOAuth2TokenServiceDelegate
       const signin::TokenBindingInfo& token_binding_info);
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
 #endif
 
   // The account IDs, in the order they were first added.

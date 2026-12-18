@@ -473,7 +473,7 @@ std::ostream& operator<<(std::ostream& os, const AccountInfo& account) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
     JNIEnv* env,
     const CoreAccountInfo& account_info) {
   CHECK(!account_info.IsEmpty());
@@ -481,7 +481,7 @@ base::android::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
       env, account_info.account_id, account_info.email, account_info.gaia);
 }
 
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
     JNIEnv* env,
     const AccountInfo& account_info) {
   CHECK(!account_info.IsEmpty());
@@ -489,14 +489,14 @@ base::android::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
   // represented by `null` hostedDomain on the Java side.
   std::optional<std::string_view> maybe_hosted_domain =
       account_info.GetHostedDomain();
-  base::android::ScopedJavaLocalRef<jstring> hosted_domain =
+  jni_zero::ScopedJavaLocalRef<jstring> hosted_domain =
       maybe_hosted_domain.has_value()
           ? base::android::ConvertUTF8ToJavaString(
                 env, maybe_hosted_domain->empty() ? kNoHostedDomainFound
                                                   : *maybe_hosted_domain)
           : nullptr;
   std::optional<gfx::Image> maybe_account_image = account_info.GetAvatarImage();
-  base::android::ScopedJavaLocalRef<jobject> account_image =
+  jni_zero::ScopedJavaLocalRef<jobject> account_image =
       maybe_account_image.has_value()
           ? gfx::ConvertToJavaBitmap(
                 *maybe_account_image->AsImageSkia().bitmap())
@@ -513,7 +513,7 @@ base::android::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
 
 CoreAccountInfo ConvertFromJavaCoreAccountInfo(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_core_account_info) {
+    jni_zero::JavaRef<jobject> j_core_account_info) {
   CHECK(j_core_account_info);
   CoreAccountInfo account;
   account.account_id =
@@ -527,7 +527,7 @@ CoreAccountInfo ConvertFromJavaCoreAccountInfo(
 
 AccountInfo ConvertFromJavaAccountInfo(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_account_info) {
+    jni_zero::JavaRef<jobject> j_account_info) {
   CHECK(j_account_info);
 
   AccountInfo::Builder builder(
@@ -552,7 +552,7 @@ AccountInfo ConvertFromJavaAccountInfo(
       !hosted_domain.empty()) {
     builder.SetHostedDomain(hosted_domain);
   }
-  if (base::android::ScopedJavaLocalRef<jobject> account_image =
+  if (jni_zero::ScopedJavaLocalRef<jobject> account_image =
           signin::Java_AccountInfo_getAccountImage(env, j_account_info);
       !account_image.is_null()) {
     const gfx::JavaBitmap account_image_bitmap(account_image);
@@ -561,7 +561,7 @@ AccountInfo ConvertFromJavaAccountInfo(
     const gfx::Image avatar_image = gfx::Image::CreateFrom1xBitmap(avatar);
     builder.SetAvatarImage(avatar_image);
   }
-  if (base::android::ScopedJavaLocalRef<jobject> j_capabilities =
+  if (jni_zero::ScopedJavaLocalRef<jobject> j_capabilities =
           signin::Java_AccountInfo_getAccountCapabilities(env, j_account_info);
       !j_capabilities.is_null()) {
     const AccountCapabilities capabilities =

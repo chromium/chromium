@@ -18,7 +18,9 @@
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #endif
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/omnibox/browser/jni_headers/OmniboxAction_jni.h"
 #endif
 
@@ -86,7 +88,7 @@ OmniboxAction::OmniboxAction(LabelStrings strings,
 OmniboxAction::~OmniboxAction() {
 #if BUILDFLAG(IS_ANDROID)
   if (j_omnibox_action_) {
-    Java_OmniboxAction_destroy(base::android::AttachCurrentThread(),
+    Java_OmniboxAction_destroy(jni_zero::AttachCurrentThread(),
                                j_omnibox_action_);
     j_omnibox_action_.Reset();
   }
@@ -133,7 +135,7 @@ OmniboxActionId OmniboxAction::ActionId() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> OmniboxAction::GetOrCreateJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> OmniboxAction::GetOrCreateJavaObject(
     JNIEnv* env) const {
   LOG(WARNING)
       << "This implementation does not have a java counterpart. ActionId: "

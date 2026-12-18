@@ -6,51 +6,51 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/lazy_instance.h"
 #include "omnibox_action.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/omnibox/browser/jni_headers/OmniboxActionFactory_jni.h"
 
-base::android::ScopedJavaGlobalRef<jobject> BuildCrossDeviceTabAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildCrossDeviceTabAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildCrossDeviceTabAction(env, instance, hint,
                                                           accessibility_hint));
 }
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxPedal(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxPedal(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     OmniboxPedalId pedal_id) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildOmniboxPedal(
           env, instance, hint, accessibility_hint,
           static_cast<int32_t>(pedal_id)));
 }
 
-base::android::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     const std::u16string& keyword,
     int starter_pack_id) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildSiteSearchAction(
           env, instance, hint, accessibility_hint, keyword, starter_pack_id));
 }
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
@@ -59,30 +59,30 @@ base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
     const std::string& action_uri,
     int tab_id,
     ActionPresentationMode presentation_mode) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildActionInSuggest(
           env, instance, hint, accessibility_hint, action_type, action_uri,
           tab_id, static_cast<int>(presentation_mode)));
 }
 
-base::android::ScopedJavaGlobalRef<jobject> BuildOmniboxLensOverlayAction(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxLensOverlayAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildOmniboxLensOverlayAction(
           env, instance, hint, accessibility_hint));
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 BuildOmniboxContextualSearchFulfillmentAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     const GURL& fulfillment_url) {
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       Java_OmniboxActionFactory_buildOmniboxContextualSearchFulfillmentAction(
           env, instance, hint, accessibility_hint, fulfillment_url));
 }
@@ -91,7 +91,7 @@ BuildOmniboxContextualSearchFulfillmentAction(
 std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ToJavaOmniboxActionsList(
     JNIEnv* env,
     const std::vector<scoped_refptr<OmniboxAction>>& actions) {
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> ret;
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ret;
 
   for (const auto& action : actions) {
     auto jobj = action->GetOrCreateJavaObject(env);

@@ -53,8 +53,7 @@ PrefServiceAndroid::~PrefServiceAndroid() {
 }
 
 // static
-PrefService* PrefServiceAndroid::FromPrefServiceAndroid(
-    const JavaRef<jobject>& obj) {
+PrefService* PrefServiceAndroid::FromPrefServiceAndroid(JavaRef<jobject> obj) {
   if (obj.is_null()) {
     return nullptr;
   }

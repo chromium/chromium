@@ -5,10 +5,10 @@
 #ifndef COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_MAP_ANDROID_H_
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_MAP_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class Value;
@@ -26,44 +26,40 @@ class POLICY_EXPORT PolicyMapAndroid {
 
   ~PolicyMapAndroid();
 
-  bool HasValue(JNIEnv* env,
-                const base::android::JavaRef<jstring>& policy) const;
+  bool HasValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
 
-  int32_t GetIntValue(JNIEnv* env,
-                      const base::android::JavaRef<jstring>& policy) const;
+  int32_t GetIntValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
 
-  bool GetBooleanValue(JNIEnv* env,
-                       const base::android::JavaRef<jstring>& policy) const;
+  bool GetBooleanValue(JNIEnv* env, jni_zero::JavaRef<jstring> policy) const;
 
-  base::android::ScopedJavaLocalRef<jstring> GetStringValue(
+  jni_zero::ScopedJavaLocalRef<jstring> GetStringValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& policy) const;
+      jni_zero::JavaRef<jstring> policy) const;
 
-  base::android::ScopedJavaLocalRef<jstring> GetListValue(
+  jni_zero::ScopedJavaLocalRef<jstring> GetListValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& policy) const;
+      jni_zero::JavaRef<jstring> policy) const;
 
-  base::android::ScopedJavaLocalRef<jstring> GetDictValue(
+  jni_zero::ScopedJavaLocalRef<jstring> GetDictValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& policy) const;
+      jni_zero::JavaRef<jstring> policy) const;
 
   bool Equals(JNIEnv* env, int64_t other) const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
-  base::android::ScopedJavaLocalRef<jstring> GetListOrDictValue(
+  jni_zero::ScopedJavaLocalRef<jstring> GetListOrDictValue(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& policy,
+      jni_zero::JavaRef<jstring> policy,
       bool is_dict) const;
 
-  const base::Value* GetValue(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& policy) const;
+  const base::Value* GetValue(JNIEnv* env,
+                              jni_zero::JavaRef<jstring> policy) const;
 
   const raw_ref<const PolicyMap> policy_map_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace android

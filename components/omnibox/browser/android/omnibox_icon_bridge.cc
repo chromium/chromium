@@ -19,7 +19,7 @@ namespace omnibox {
 
 OmniboxIconBridge::OmniboxIconBridge(
     JNIEnv* env,
-    const jni_zero::JavaRef<JOmniboxIconBridge>& java_bridge)
+    jni_zero::JavaRef<JOmniboxIconBridge> java_bridge)
     : java_bridge_(env, java_bridge) {
   observation_.Observe(&GetOmniboxIconSource());
 }
@@ -62,7 +62,7 @@ std::optional<RenderedOmniboxIcon> RenderOmniboxIconForAndroid(
 
 static jni_zero::JniUniquePtr<OmniboxIconBridge> JNI_OmniboxIconBridge_Init(
     JNIEnv* env,
-    const jni_zero::JavaRef<JOmniboxIconBridge>& bridge) {
+    jni_zero::JavaRef<JOmniboxIconBridge> bridge) {
   return jni_zero::MakeUnique<OmniboxIconBridge>(env, bridge);
 }
 

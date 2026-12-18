@@ -7,11 +7,11 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "components/signin/public/identity_manager/account_capabilities.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/AccountCapabilitiesFetcher_jni.h"
@@ -28,9 +28,9 @@ AccountCapabilitiesFetcherAndroid::AccountCapabilitiesFetcherAndroid(
           fetch_priority,
           std::move(on_some_capabilities_fetched_callback),
           std::move(on_all_fetches_complete_callback)) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  base::android::ScopedJavaLocalRef<jobject> local_java_ref =
+  jni_zero::ScopedJavaLocalRef<jobject> local_java_ref =
       signin::Java_AccountCapabilitiesFetcher_Constructor(
           env, account_info,
           base::BindOnce(
@@ -40,19 +40,19 @@ AccountCapabilitiesFetcherAndroid::AccountCapabilitiesFetcherAndroid(
 }
 
 AccountCapabilitiesFetcherAndroid::~AccountCapabilitiesFetcherAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   signin::Java_AccountCapabilitiesFetcher_destroy(env, java_ref_);
 }
 
 void AccountCapabilitiesFetcherAndroid::StartImpl() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   signin::Java_AccountCapabilitiesFetcher_startFetchingAccountCapabilities(
       env, java_ref_);
 }
 
 void AccountCapabilitiesFetcherAndroid::OnCapabilitiesFetchComplete(
-    base::android::JavaRef<jobject> account_capabilities) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+    jni_zero::JavaRef<jobject> account_capabilities) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   UpdateAndCompleteFetchAndMaybeDestroySelf(
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
           env, account_capabilities));

@@ -30,7 +30,7 @@ struct VectorIcon;
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class AutocompleteInput;
@@ -211,7 +211,7 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   virtual OmniboxActionId ActionId() const;
 
 #if BUILDFLAG(IS_ANDROID)
-  virtual base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
       JNIEnv* env) const;
 #endif
 
@@ -231,7 +231,7 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   ActionPresentationMode presentation_mode_;
 
 #if BUILDFLAG(IS_ANDROID)
-  mutable base::android::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
+  mutable jni_zero::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
 #endif
 };
 

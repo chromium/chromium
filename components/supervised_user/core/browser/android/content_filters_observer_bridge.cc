@@ -6,9 +6,9 @@
 
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "components/supervised_user/core/common/supervised_user_constants.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Include last. Requires declarations from includes above.
 #include "components/supervised_user/android/jni_headers/ContentFiltersObserverBridge_jni.h"
@@ -48,15 +48,15 @@ void ContentFiltersObserverBridge::NotifyObservers() {
 }
 
 void ContentFiltersObserverBridge::Init() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge_ = Java_ContentFiltersObserverBridge_Constructor(
       env, reinterpret_cast<int64_t>(this),
       base::android::ConvertUTF8ToJavaString(env, setting_name_));
 }
 
 void ContentFiltersObserverBridge::Shutdown() {
-  Java_ContentFiltersObserverBridge_destroy(
-      base::android::AttachCurrentThread(), bridge_);
+  Java_ContentFiltersObserverBridge_destroy(jni_zero::AttachCurrentThread(),
+                                            bridge_);
   bridge_ = nullptr;
 }
 

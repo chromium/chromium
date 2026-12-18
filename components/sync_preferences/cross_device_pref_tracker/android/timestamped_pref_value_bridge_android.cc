@@ -4,19 +4,19 @@
 
 #include "components/sync_preferences/cross_device_pref_tracker/android/timestamped_pref_value_bridge_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/notreached.h"
 #include "base/values.h"
 #include "components/sync_preferences/cross_device_pref_tracker/android/jni_headers/TimestampedPrefValue_jni.h"
 #include "components/sync_preferences/cross_device_pref_tracker/timestamped_pref_value.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace sync_preferences {
 
 namespace {
 
 // Helper to create a local ref to a new Java TimestampedPrefValue object.
-base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
     JNIEnv* env,
     const TimestampedPrefValue& input) {
   long last_observed_change_time_ms =
@@ -61,15 +61,15 @@ base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
 
 TimestampedPrefValueBridge::TimestampedPrefValueBridge(
     const TimestampedPrefValue& input) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(CreateJavaObject(env, input));
 }
 
 TimestampedPrefValueBridge::~TimestampedPrefValueBridge() = default;
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 TimestampedPrefValueBridge::GetJavaObject() const {
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
 }
 
 }  // namespace sync_preferences

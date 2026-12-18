@@ -40,7 +40,7 @@
 #include "components/sync/model/syncable_service.h"
 #include "components/webdata/common/web_data_service_consumer.h"
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class GURL;
@@ -181,7 +181,7 @@ class TemplateURLService final : public WebDataServiceConsumer,
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 #endif
 
   // Returns true if there is no TemplateURL that conflicts with the

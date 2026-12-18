@@ -368,7 +368,7 @@ bool AccountCapabilities::operator==(const AccountCapabilities& other) const {
 // static
 AccountCapabilities AccountCapabilities::ConvertFromJavaAccountCapabilities(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& account_capabilities) {
+    jni_zero::JavaRef<jobject> account_capabilities) {
   AccountCapabilities capabilities;
   for (std::string_view name : GetSupportedAccountCapabilityNames()) {
     signin::Tribool capability_state = static_cast<signin::Tribool>(
@@ -383,7 +383,7 @@ AccountCapabilities AccountCapabilities::ConvertFromJavaAccountCapabilities(
   return capabilities;
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 AccountCapabilities::ConvertToJavaAccountCapabilities(JNIEnv* env) const {
   const size_t num_caps = capabilities_map_.size();
   std::vector<std::string> capability_names;

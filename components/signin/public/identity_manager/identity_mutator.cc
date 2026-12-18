@@ -75,8 +75,8 @@ bool JniIdentityMutator::RemovePrimaryAccountButKeepTokens(
 
 void JniIdentityMutator::SeedAccountsThenReloadAllAccountsWithPrimaryAccount(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& j_account_infos,
-    const base::android::JavaRef<jobject>& j_primary_account_id) {
+    jni_zero::JavaRef<jobjectArray> j_account_infos,
+    jni_zero::JavaRef<jobject> j_primary_account_id) {
   std::vector<AccountInfo> accounts;
   for (int32_t i = 0; i < j_account_infos.GetLength(env); ++i) {
     auto account_info_java = jni_zero::AdoptRef(
@@ -117,7 +117,7 @@ IdentityMutator::IdentityMutator(
 #if BUILDFLAG(IS_ANDROID)
   jni_identity_mutator_.reset(new JniIdentityMutator(this));
   java_identity_mutator_ = Java_IdentityMutator_Constructor(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       reinterpret_cast<intptr_t>(jni_identity_mutator_.get()));
 #endif
 }
@@ -125,16 +125,16 @@ IdentityMutator::IdentityMutator(
 IdentityMutator::~IdentityMutator() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_mutator_) {
-    Java_IdentityMutator_destroy(base::android::AttachCurrentThread(),
+    Java_IdentityMutator_destroy(jni_zero::AttachCurrentThread(),
                                  java_identity_mutator_);
   }
 #endif
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> IdentityMutator::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> IdentityMutator::GetJavaObject() {
   DCHECK(java_identity_mutator_);
-  return base::android::ScopedJavaLocalRef<jobject>(java_identity_mutator_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_identity_mutator_);
 }
 #endif
 

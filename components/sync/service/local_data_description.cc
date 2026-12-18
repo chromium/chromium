@@ -97,7 +97,7 @@ void PrintTo(const LocalDataDescription& desc, std::ostream* os) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaLocalDataDescription(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaLocalDataDescription(
     JNIEnv* env,
     const LocalDataDescription& local_data_description) {
   return Java_LocalDataDescription_Constructor(

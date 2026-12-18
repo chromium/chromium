@@ -4,19 +4,16 @@
 
 #include "components/enterprise/device_attestation/android/attestation_utils.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/base64.h"
 #include "base/strings/stringprintf.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "crypto/hash.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/enterprise/device_attestation/android/jni_headers/AttestationBlobGenerator_jni.h"
 #include "components/enterprise/device_attestation/android/jni_headers/BlobGenerationResult_jni.h"
-
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 

@@ -10,8 +10,8 @@
 #include <string_view>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/observer_list.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace supervised_user {
 
@@ -70,7 +70,7 @@ class ContentFiltersObserverBridge {
   // Java native storage backend, it might be controlled explicitly.
   bool enabled_ = false;
   std::string setting_name_;
-  base::android::ScopedJavaGlobalRef<jobject> bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> bridge_;
   // Observer list is mutable to allow adding observers even when the referenced
   // "this instance" is const (e.g. when used in KeyedServiceFactory).
   base::ObserverList<Observer>::Unchecked observer_list_;

@@ -7,19 +7,16 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/search_engines/android/jni_headers/TemplateUrl_shared_jni.h"
 #include "components/search_engines/template_url.h"
 #include "third_party/jni_zero/jni_zero.h"
 
-base::android::ScopedJavaLocalRef<jobject> CreateTemplateUrlAndroid(
+jni_zero::ScopedJavaLocalRef<jobject> CreateTemplateUrlAndroid(
     JNIEnv* env,
     const TemplateURL* template_url);
 
-TemplateURL* ToTemplateURL(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_template_url);
+TemplateURL* ToTemplateURL(JNIEnv* env,
+                           jni_zero::JavaRef<jobject> j_template_url);
 
 namespace jni_zero {
 template <>

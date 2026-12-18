@@ -40,8 +40,8 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "components/prefs/android/pref_service_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 PrefService::PersistentPrefStoreLoadingObserver::
@@ -388,7 +388,7 @@ void PrefService::RemovePrefObserverAllPrefs(PrefObserver* obs) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> PrefService::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> PrefService::GetJavaObject() {
   if (!pref_service_android_) {
     pref_service_android_ = std::make_unique<PrefServiceAndroid>(this);
   }
@@ -593,7 +593,7 @@ void PrefService::SetUserPrefValue(std::string_view path,
 #if BUILDFLAG(IS_ANDROID)
     // TODO(crbug.com/535326218): Throw Java exception so that we get a Java
     // stack trace of the caller of the unregistered preference.
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     jclass clazz = env->FindClass("java/lang/RuntimeException");
     std::string msg =
         "Trying to write an unregistered pref: " + std::string(path);

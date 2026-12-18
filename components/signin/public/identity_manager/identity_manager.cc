@@ -99,7 +99,7 @@ IdentityManager::IdentityManager(IdentityManager::InitParameters&& parameters)
   // TODO(crbug.com/572579970): Remove passing IdentityMutator Java object once
   // refresh tokens loading state is moved to native IdentityManager.
   java_identity_manager_ = Java_IdentityManagerImpl_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       token_service_->GetDelegate()->GetJavaObject(),
       identity_mutator_->GetJavaObject());
 #endif
@@ -108,7 +108,7 @@ IdentityManager::IdentityManager(IdentityManager::InitParameters&& parameters)
 IdentityManager::~IdentityManager() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    Java_IdentityManagerImpl_destroy(base::android::AttachCurrentThread(),
+    Java_IdentityManagerImpl_destroy(jni_zero::AttachCurrentThread(),
                                      java_identity_manager_);
   }
 #endif
@@ -479,16 +479,15 @@ void IdentityManager::PrepareForAddingNewAccount() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> IdentityManager::GetJavaObject()
-    const {
+jni_zero::ScopedJavaLocalRef<jobject> IdentityManager::GetJavaObject() const {
   DCHECK(java_identity_manager_);
-  return base::android::ScopedJavaLocalRef<jobject>(java_identity_manager_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_identity_manager_);
 }
 
 // static
 IdentityManager* IdentityManager::FromJavaObject(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_identity_manager) {
+    jni_zero::JavaRef<jobject> j_identity_manager) {
   if (!j_identity_manager) {
     return nullptr;
   }
@@ -496,14 +495,14 @@ IdentityManager* IdentityManager::FromJavaObject(
       Java_IdentityManagerImpl_getNativePointer(env, j_identity_manager));
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 IdentityManager::GetIdentityMutatorJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(
+  return jni_zero::ScopedJavaLocalRef<jobject>(
       identity_mutator_->GetJavaObject());
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-IdentityManager::GetPrimaryAccountInfo(JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<jobject> IdentityManager::GetPrimaryAccountInfo(
+    JNIEnv* env) const {
   CoreAccountInfo account_info = GetPrimaryAccountInfo(ConsentLevel::kSignin);
   if (account_info.IsEmpty()) {
     return nullptr;
@@ -513,10 +512,10 @@ IdentityManager::GetPrimaryAccountInfo(JNIEnv* env) const {
   return ConvertToJavaAccountInfo(env, extended_info);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 IdentityManager::FindExtendedAccountInfoByAccountId(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_account_id) const {
+    jni_zero::JavaRef<jobject> j_account_id) const {
   AccountInfo account_info = FindExtendedAccountInfoByAccountId(
       ConvertFromJavaCoreAccountId(env, j_account_id));
   if (account_info.IsEmpty()) {
@@ -525,10 +524,10 @@ IdentityManager::FindExtendedAccountInfoByAccountId(
   return ConvertToJavaAccountInfo(env, account_info);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 IdentityManager::FindExtendedAccountInfoByEmailAddress(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& j_email) const {
+    jni_zero::JavaRef<jstring> j_email) const {
   AccountInfo account_info = FindExtendedAccountInfoByEmailAddress(
       base::android::ConvertJavaStringToUTF8(env, j_email));
   if (account_info.IsEmpty()) {
@@ -613,8 +612,8 @@ void IdentityManager::OnPrimaryAccountChanged(
 
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> event =
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> event =
         ConvertToJavaPrimaryAccountChangeEvent(env, event_details);
     if (event) {
       Java_IdentityManagerImpl_onPrimaryAccountChanged(
@@ -641,7 +640,7 @@ void IdentityManager::OnRefreshTokenAvailable(const CoreAccountId& account_id) {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_IdentityManagerImpl_onRefreshTokenUpdatedForAccount(
         env, java_identity_manager_,
         ConvertToJavaCoreAccountInfo(env, account_info));
@@ -655,7 +654,7 @@ void IdentityManager::OnRefreshTokenRevoked(const CoreAccountId& account_id) {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_IdentityManagerImpl_onRefreshTokenRemovedForAccount(
         env, java_identity_manager_,
         ConvertToJavaCoreAccountId(env, account_id));
@@ -670,7 +669,7 @@ void IdentityManager::OnRefreshTokensLoaded() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     Java_IdentityManagerImpl_onRefreshTokensLoaded(
-        base::android::AttachCurrentThread(), java_identity_manager_);
+        jni_zero::AttachCurrentThread(), java_identity_manager_);
   }
 #endif
 }
@@ -682,7 +681,7 @@ void IdentityManager::OnEndBatchChanges() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     Java_IdentityManagerImpl_onEndBatchOfRefreshTokenStateChanges(
-        base::android::AttachCurrentThread(), java_identity_manager_);
+        jni_zero::AttachCurrentThread(), java_identity_manager_);
   }
 #endif
 }
@@ -733,7 +732,7 @@ void IdentityManager::OnGaiaCookieDeletedByUserAction() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     Java_IdentityManagerImpl_onAccountsCookieDeletedByUserAction(
-        base::android::AttachCurrentThread(), java_identity_manager_);
+        jni_zero::AttachCurrentThread(), java_identity_manager_);
   }
 #endif
 }
@@ -801,7 +800,7 @@ void IdentityManager::OnAccountUpdated(const AccountInfo& info) {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_IdentityManagerImpl_onExtendedAccountInfoUpdated(
         env, java_identity_manager_, ConvertToJavaAccountInfo(env, info));
   }

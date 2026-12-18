@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/to_vector.h"
@@ -33,17 +32,18 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/sync/android/jni_headers/SyncServiceImpl_jni.h"
 #include "components/sync/android/jni_headers/SyncService_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace syncer {
 
@@ -80,7 +80,7 @@ std::vector<int32_t> UserSelectableTypeSetToVector(
 // the results are sent to the Java callback.
 void NativeGetTypesWithUnsyncedDataCallback(
     JNIEnv* env,
-    const base::android::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
     absl::flat_hash_map<DataType, size_t> type_counts) {
   DataTypeSet types;
   for (const auto& [type, count] : type_counts) {
@@ -92,7 +92,7 @@ void NativeGetTypesWithUnsyncedDataCallback(
 
 void NativeGetLocalDataDescriptionsCallback(
     JNIEnv* env,
-    const base::android::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
     std::map<DataType, LocalDataDescription> localDataDescription) {
   std::vector<int32_t> data_types;
   data_types.reserve(localDataDescription.size());
@@ -112,7 +112,7 @@ void NativeGetLocalDataDescriptionsCallback(
 // the results are sent to the Java callback.
 void NativeGetAllNodesCallback(
     JNIEnv* env,
-    const base::android::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
     base::ListValue result) {
   std::string json_string;
   if (!base::JSONWriter::Write(result, &json_string)) {
@@ -133,7 +133,7 @@ UserSelectableType IntToUserSelectableTypeChecked(int type) {
 
 // static
 SyncService* SyncServiceAndroidBridge::FromJavaObject(
-    const base::android::JavaRef<jobject>& j_sync_service) {
+    JavaRef<jobject> j_sync_service) {
   if (!j_sync_service) {
     return nullptr;
   }
@@ -153,7 +153,7 @@ SyncServiceAndroidBridge::SyncServiceAndroidBridge(
   CHECK(identity_manager);
 
   java_ref_.Reset(Java_SyncServiceImpl_Constructor(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
+      AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       identity_manager->GetJavaObject()));
 
   native_sync_service_->AddObserver(this);
@@ -207,8 +207,8 @@ std::vector<int32_t> SyncServiceAndroidBridge::GetSelectedTypes() {
 
 void SyncServiceAndroidBridge::GetTypesWithUnsyncedData(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& callback) {
-  base::android::ScopedJavaGlobalRef<jobject> java_callback;
+    JavaRef<jobject> callback) {
+  jni_zero::ScopedJavaGlobalRef<jobject> java_callback;
   java_callback.Reset(env, callback);
   native_sync_service_->GetTypesWithUnsyncedData(
       TypesRequiringUnsyncedDataCheckOnSignout(),
@@ -219,8 +219,8 @@ void SyncServiceAndroidBridge::GetTypesWithUnsyncedData(
 void SyncServiceAndroidBridge::GetLocalDataDescriptions(
     JNIEnv* env,
     const std::vector<int32_t>& types,
-    const base::android::JavaRef<jobject>& callback) {
-  base::android::ScopedJavaGlobalRef<jobject> java_callback;
+    JavaRef<jobject> callback) {
+  jni_zero::ScopedJavaGlobalRef<jobject> java_callback;
   java_callback.Reset(env, callback);
 
   native_sync_service_->GetLocalDataDescriptions(
@@ -326,8 +326,8 @@ int64_t SyncServiceAndroidBridge::GetExplicitPassphraseTime() {
 }
 
 void SyncServiceAndroidBridge::GetAllNodes(JNIEnv* env,
-                                           const JavaRef<jobject>& callback) {
-  base::android::ScopedJavaGlobalRef<jobject> java_callback;
+                                           JavaRef<jobject> callback) {
+  jni_zero::ScopedJavaGlobalRef<jobject> java_callback;
   java_callback.Reset(env, callback);
   native_sync_service_->GetAllNodesForDebugging(
       base::BindOnce(&NativeGetAllNodesCallback, env, java_callback));
@@ -337,8 +337,8 @@ GoogleServiceAuthError SyncServiceAndroidBridge::GetAuthError() {
   return native_sync_service_->GetAuthError();
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-SyncServiceAndroidBridge::GetAccountInfo(JNIEnv* env) {
+ScopedJavaLocalRef<jobject> SyncServiceAndroidBridge::GetAccountInfo(
+    JNIEnv* env) {
   CoreAccountInfo account_info = native_sync_service_->GetAccountInfo();
   return account_info.IsEmpty()
              ? nullptr

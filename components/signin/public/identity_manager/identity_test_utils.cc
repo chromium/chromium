@@ -710,7 +710,7 @@ void DisableAccessTokenFetchRetries(IdentityManager* identity_manager) {
 #if BUILDFLAG(IS_ANDROID)
 void SetUpFakeAccountManagerFacade() {
   Java_AccountManagerFacadeUtil_setUpFakeFacade(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 #endif
 
