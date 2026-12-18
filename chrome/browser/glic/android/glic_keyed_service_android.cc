@@ -326,7 +326,8 @@ bool GlicKeyedService::IsBottomBarEnabled() {
   if (!java_service) {
     return false;
   }
-  return Java_GlicKeyedServiceImpl_isBottomBarEnabled(env, java_service);
+  return Java_GlicKeyedServiceImpl_isBottomBarEnabled(
+      env, java_service, profile_->GetJavaObject());
 }
 
 }  // namespace glic

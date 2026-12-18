@@ -31,7 +31,12 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
@@ -51,6 +56,7 @@ public class AdaptiveToolbarFeaturesUnitTest {
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mContext = ApplicationProvider.getApplicationContext();
     }
@@ -74,6 +80,35 @@ public class AdaptiveToolbarFeaturesUnitTest {
         assertEquals(
                 AdaptiveToolbarButtonVariant.SHARE,
                 AdaptiveToolbarFeatures.getDefaultButtonVariant(mContext, mProfile));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.GLIC,
+        ChromeFeatureList.ANDROID_BOTTOM_BAR,
+        ChromeFeatureList.ANDROID_MULTIPROFILE
+    })
+    @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SIDE_PANEL)
+    public void testBottomBarState_IsPerProfile() {
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        try {
+            BottomBarConfigUtils.setBottomBarUserEnabled(secondProfile, /* enabled= */ false);
+
+            assertEquals(
+                    AdaptiveToolbarButtonVariant.SHARE,
+                    AdaptiveToolbarFeatures.getDefaultButtonVariant(mContext, mProfile));
+            assertEquals(
+                    AdaptiveToolbarButtonVariant.NEW_TAB,
+                    AdaptiveToolbarFeatures.getDefaultButtonVariant(mContext, secondProfile));
+            assertFalse(
+                    AdaptiveToolbarFeatures.isGlicEnabledForAdaptiveToolbar(mContext, mProfile));
+            assertTrue(
+                    AdaptiveToolbarFeatures.isGlicEnabledForAdaptiveToolbar(
+                            mContext, secondProfile));
+        } finally {
+            ProfileSharedPreferences.get(secondProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        }
     }
 
     @Test

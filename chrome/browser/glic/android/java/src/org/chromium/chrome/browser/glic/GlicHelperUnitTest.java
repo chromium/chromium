@@ -63,6 +63,7 @@ import org.chromium.chrome.browser.glic.settings.GlicNavigationUtils;
 import org.chromium.chrome.browser.glic.settings.GlicSettings;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
@@ -133,6 +134,7 @@ public class GlicHelperUnitTest {
         ActorKeyedServiceFactory.setForTesting(mActorServiceMock);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        when(mProfileMock.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mUserPrefsJniMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
     }
 

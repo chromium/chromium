@@ -472,7 +472,7 @@ public class GlicHelper {
     @CalledByNative
     static @AndroidEntryPoint int getAndroidEntryPoint(@JniType("Profile*") Profile profile) {
         Context context = getContextForFormFactor();
-        if (BottomBarConfigUtils.isBottomBarEnabled(context)) {
+        if (BottomBarConfigUtils.isBottomBarEnabled(context, profile)) {
             return BottomBarConfigUtils.isGlicButtonEnabled(profile)
                     ? AndroidEntryPoint.BOTTOM_BAR
                     : AndroidEntryPoint.THREE_DOT_ONLY;

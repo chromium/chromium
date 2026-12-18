@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionUtil;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.toolbar.R;
@@ -105,6 +106,7 @@ public class AdaptiveToolbarButtonControllerTest {
         mButtonData = new ButtonDataImpl(/* canShow= */ true, /* isEnabled= */ true, buttonSpec);
         mConfiguration.screenWidthDp = 420;
         doReturn(mProfile).when(mProfile).getOriginalProfile();
+        doReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME).when(mProfile).getBaseName();
         UserPrefs.setPrefServiceForTesting(
                 mProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
         mProfileSupplier = ObservableSuppliers.createMonotonic();

@@ -276,7 +276,7 @@ public class AdaptiveToolbarStatePredictor {
     }
 
     private boolean isBottomBarEnabled() {
-        return BottomBarConfigUtils.isBottomBarEnabled(mContext);
+        return BottomBarConfigUtils.isBottomBarEnabled(mContext, mProfile);
     }
 
     /**

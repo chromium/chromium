@@ -209,7 +209,7 @@ public class AdaptiveToolbarFeatures {
                         && !DeviceInfo.isFoldable();
         return GlicEnabling.isEnabledForProfile(profile)
                 && !isTablet
-                && !BottomBarConfigUtils.isBottomBarEnabled(context);
+                && !BottomBarConfigUtils.isBottomBarEnabled(context, profile);
     }
 
     static void setDefaultSegmentForTesting(String defaultSegment) {
@@ -225,7 +225,6 @@ public class AdaptiveToolbarFeatures {
      */
     public static @AdaptiveToolbarButtonVariant int getDefaultButtonVariant(
             Context context, Profile profile) {
-        boolean isBottomBarEnabled = BottomBarConfigUtils.isBottomBarEnabled(context);
         if (sDefaultSegmentForTesting != null) {
             return switch (sDefaultSegmentForTesting) {
                 case NEW_TAB -> AdaptiveToolbarButtonVariant.NEW_TAB;
@@ -234,7 +233,8 @@ public class AdaptiveToolbarFeatures {
                 default -> AdaptiveToolbarButtonVariant.UNKNOWN;
             };
         }
-        return DeviceFormFactor.isNonMultiDisplayContextOnTablet(context) || isBottomBarEnabled
+        return DeviceFormFactor.isNonMultiDisplayContextOnTablet(context)
+                        || BottomBarConfigUtils.isBottomBarEnabled(context, profile)
                 ? AdaptiveToolbarButtonVariant.SHARE
                 : AdaptiveToolbarButtonVariant.NEW_TAB;
     }

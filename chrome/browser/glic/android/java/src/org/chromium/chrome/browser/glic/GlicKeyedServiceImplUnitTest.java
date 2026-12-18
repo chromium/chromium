@@ -32,10 +32,14 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
@@ -108,7 +112,24 @@ public class GlicKeyedServiceImplUnitTest {
         when(mProfileMock.getBaseName()).thenReturn("Default");
         setAdaptiveToolbarButton(AdaptiveToolbarButtonVariant.GLIC);
         assertFalse(mService.isGlicShortcutActive(mProfileMock));
-        assertTrue(mService.isBottomBarEnabled());
+        assertTrue(mService.isBottomBarEnabled(mProfileMock));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR, ChromeFeatureList.ANDROID_MULTIPROFILE})
+    public void testIsBottomBarEnabled_PerProfile() {
+        when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        when(mProfileMock.getBaseName()).thenReturn("Default");
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        try {
+            BottomBarConfigUtils.setBottomBarUserEnabled(secondProfile, /* enabled= */ false);
+
+            assertTrue(mService.isBottomBarEnabled(mProfileMock));
+            assertFalse(mService.isBottomBarEnabled(secondProfile));
+        } finally {
+            ProfileSharedPreferences.get(secondProfile)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        }
     }
 
     @Test

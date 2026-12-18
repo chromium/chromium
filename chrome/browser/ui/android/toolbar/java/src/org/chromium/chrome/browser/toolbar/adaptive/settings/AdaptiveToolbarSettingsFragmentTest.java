@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionUtil;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.settings.ProfileDependentSetting;
 import org.chromium.chrome.browser.signin.services.UnifiedConsentServiceBridge;
@@ -78,6 +79,7 @@ public class AdaptiveToolbarSettingsFragmentTest {
 
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingNatives);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mGlicEnablingNatives.isEnabledForProfile(mProfile)).thenReturn(true);
 
         AdaptiveToolbarStatePredictor.setSegmentationResultsForTesting(
