@@ -2750,6 +2750,96 @@ TEST_F(NativeScreenCapturePickerMacTest, SessionEndReasonLoggedOnSystemSleep) {
   }
 }
 
+TEST_F(NativeScreenCapturePickerMacTest,
+       SessionCacheHitLogsMissThenHitForRetainedSession) {
+  if (@available(macOS 14.0, *)) {
+    base::HistogramTester histogram_tester;
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Initial capture after the picker prompt is a cache miss.
+    ASSERT_FALSE(CaptureScreenshotAndWait(session_id).drawsNothing());
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", false, 1);
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", true, 0);
+
+    // Subsequent captures on the retained session are cache hits, including
+    // coalesced requests delivered from the same frame.
+    g_defer_fake_stream_delivery = true;
+    base::test::TestFuture<const SkBitmap&> repeat_future_1;
+    base::test::TestFuture<const SkBitmap&> repeat_future_2;
+    picker_mac->CaptureScreenshot(session_id, repeat_future_1.GetCallback());
+    picker_mac->CaptureScreenshot(session_id, repeat_future_2.GetCallback());
+    ASSERT_EQ(g_deferred_fake_streams.count, 1u);
+    [g_deferred_fake_streams[0] deliverFakeFrame];
+    ASSERT_TRUE(repeat_future_1.IsReady());
+    ASSERT_TRUE(repeat_future_2.IsReady());
+    EXPECT_FALSE(repeat_future_1.Get().drawsNothing());
+    EXPECT_FALSE(repeat_future_2.Get().drawsNothing());
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", false, 1);
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", true, 2);
+
+    // Capturing a superseded (eagerly evicted) session records no extra sample.
+    OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    base::test::TestFuture<const SkBitmap&> evicted_future;
+    picker_mac->CaptureScreenshot(session_id, evicted_future.GetCallback());
+    ASSERT_TRUE(evicted_future.IsReady());
+    EXPECT_TRUE(evicted_future.Get().drawsNothing());
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", 3);
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       SessionCacheHitExcludesUnretainedAndFailedCaptures) {
+  if (@available(macOS 14.0, *)) {
+    base::HistogramTester histogram_tester;
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Unretained session capture does not emit a cache hit/miss sample.
+    const DesktopMediaID::Id unretained_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_FALSE(CaptureScreenshotAndWait(unretained_id).drawsNothing());
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", 0);
+
+    // A failed repeat capture on an already-captured retained session must not
+    // record a false-positive cache hit.
+    const DesktopMediaID::Id retained_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(retained_id, kTestIdleTimeout));
+    ASSERT_FALSE(CaptureScreenshotAndWait(retained_id).drawsNothing());
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", false, 1);
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", true, 0);
+
+    g_fake_stream_error = [NSError errorWithDomain:@"TestDomain"
+                                              code:-3801
+                                          userInfo:nil];
+    base::test::TestFuture<const SkBitmap&> failed_repeat_future;
+    picker_mac->CaptureScreenshot(retained_id,
+                                  failed_repeat_future.GetCallback());
+    ASSERT_TRUE(failed_repeat_future.IsReady());
+    EXPECT_TRUE(failed_repeat_future.Get().drawsNothing());
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", false, 1);
+    histogram_tester.ExpectBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.CacheHit", true, 0);
+  }
+}
+
 struct MaxIdleTimeoutParamTestCase {
   std::string_view name;
   std::string_view param_value;

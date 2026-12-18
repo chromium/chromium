@@ -8161,6 +8161,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.ScreenCaptureKit.SessionCache.CacheHit"
+    enum="BooleanCacheHit" expires_after="2027-12-01">
+  <owner>behery@chromium.org</owner>
+  <owner>tovep@chromium.org</owner>
+  <owner>kron@chromium.org</owner>
+  <owner>webrtc-video@google.com</owner>
+  <summary>
+    Records whether a delivered screenshot on a retained macOS
+    SCContentSharingPicker session reused an already-captured cached filter
+    (Hit) or was the initial capture after a system picker prompt (Miss).
+    Emitted once per delivered screenshot callback (including coalesced calls)
+    when a capture completes with a non-empty frame; failed captures, timeouts,
+    evictions, and non-retained or missing sessions are excluded.
+  </summary>
+</histogram>
+
 <histogram name="Media.ScreenCaptureKit.SessionCache.SessionEndReason"
     enum="ScreenCaptureKitSessionCacheEndReason" expires_after="2027-12-01">
   <owner>behery@chromium.org</owner>

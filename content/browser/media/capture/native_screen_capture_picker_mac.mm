@@ -352,6 +352,11 @@ void LogSessionCacheEndReason(ScreenCaptureKitSessionCacheEndReason reason) {
       "Media.ScreenCaptureKit.SessionCache.SessionEndReason", reason);
 }
 
+void LogSessionCacheHit(bool is_hit) {
+  base::UmaHistogramBoolean("Media.ScreenCaptureKit.SessionCache.CacheHit",
+                            is_hit);
+}
+
 std::string_view GetPickerTypeHistogramSuffix(DesktopMediaID::Type type) {
   switch (type) {
     case DesktopMediaID::Type::TYPE_SCREEN:
@@ -1537,6 +1542,10 @@ void NativeScreenCapturePickerMac::OnScreenshotCaptured(
     // its idle timeout is counted from when this one completes.
     pending_callbacks =
         std::exchange(it->second->pending_screenshot_callbacks, {});
+    const bool is_hit = it->second->has_captured_screenshot;
+    for (size_t i = 0; i < pending_callbacks.size(); ++i) {
+      LogSessionCacheHit(is_hit);
+    }
     it->second->has_captured_screenshot = true;
     StartRetainedSessionIdleTimer(session_id, *it->second);
   } else {
