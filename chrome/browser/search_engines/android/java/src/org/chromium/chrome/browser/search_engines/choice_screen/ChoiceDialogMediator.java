@@ -20,6 +20,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.lifecycle.DestroyObserver;
+import org.chromium.chrome.browser.lifecycle.LifecycleObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.components.search_engines.SearchEngineChoiceService;
 import org.chromium.components.search_engines.SearchEngineChoiceService.RefreshReason;
@@ -99,7 +101,7 @@ class ChoiceDialogMediator {
     private final SearchEngineChoiceService mSearchEngineChoiceService;
     private final NullableObservableSupplier<Boolean> mIsDeviceChoiceRequiredSupplier;
     private final Callback<@Nullable Boolean> mIsDeviceChoiceRequiredObserver;
-    private final PauseResumeWithNativeObserver mActivityLifecycleObserver;
+    private final LifecycleObserver mActivityLifecycleObserver;
 
     private @DialogType int mDialogType = DialogType.UNKNOWN;
 
@@ -164,35 +166,7 @@ class ChoiceDialogMediator {
         // be impossible to remove the observer.
         mIsDeviceChoiceRequiredObserver = this::onIsDeviceChoiceRequiredChanged;
 
-        mActivityLifecycleObserver =
-                new PauseResumeWithNativeObserver() {
-                    @Override
-                    public void onResumeWithNative() {
-                        searchEngineChoiceService.refreshDeviceChoiceRequiredNow(
-                                RefreshReason.APP_RESUME);
-                        RecordHistogram.recordEnumeratedHistogram(
-                                "Search.OsDefaultsChoice.DialogStatusOnAppOpen",
-                                mDialogType,
-                                DialogType.COUNT);
-                    }
-
-                    @Override
-                    public void onPauseWithNative() {
-                        if (mLaunchChoiceScreenTimeMillis == null) {
-                            // We are navigating away, might be a user-initiated app switch since
-                            // we don't have a timestamp recorded for having tapped the button to
-                            // launch the choice screen.
-                            return;
-                        }
-
-                        // Since we have a timestamp here, we assume that the pause is caused by the
-                        // choice screen being launched, record it and rearm the delay tracking.
-                        recordLaunchChoiceScreenDelay(
-                                TimeUtils.currentTimeMillis() - mLaunchChoiceScreenTimeMillis);
-                        mLaunchChoiceScreenTimeMillis = null;
-                        mLatestAcceptedTapTimeMillis = null;
-                    }
-                };
+        mActivityLifecycleObserver = new ActivityLifecycleObserver();
     }
 
     /**
@@ -230,6 +204,40 @@ class ChoiceDialogMediator {
         delegate.onMediatorDestroyed();
         if (SearchEnginesFeatureUtils.getInstance().isChoiceApisDebugEnabled()) {
             Log.i(TAG, "Mediator destroyed");
+        }
+    }
+
+    private class ActivityLifecycleObserver
+            implements PauseResumeWithNativeObserver, DestroyObserver {
+        @Override
+        public void onResumeWithNative() {
+            mSearchEngineChoiceService.refreshDeviceChoiceRequiredNow(RefreshReason.APP_RESUME);
+            RecordHistogram.recordEnumeratedHistogram(
+                    "Search.OsDefaultsChoice.DialogStatusOnAppOpen", mDialogType, DialogType.COUNT);
+        }
+
+        @Override
+        public void onPauseWithNative() {
+            if (mLaunchChoiceScreenTimeMillis == null) {
+                // We are navigating away, might be a user-initiated app switch since we don't have
+                // a timestamp recorded for having tapped the button to launch the choice screen.
+                return;
+            }
+
+            // Since we have a timestamp here, we assume that the pause is caused by the choice
+            // screen being launched, record it and rearm the delay tracking.
+            recordLaunchChoiceScreenDelay(
+                    TimeUtils.currentTimeMillis() - mLaunchChoiceScreenTimeMillis);
+            mLaunchChoiceScreenTimeMillis = null;
+            mLatestAcceptedTapTimeMillis = null;
+        }
+
+        @Override
+        public void onDestroy() {
+            if (mDelegate != null) {
+                mDelegate.dismissDialog();
+            }
+            destroy();
         }
     }
 

@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.lifecycle.DestroyObserver;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -421,6 +422,29 @@ public class ChoiceDialogCoordinatorUnitTest {
         verify(mModalDialogManager).dismissDialog(any(), eq(DialogDismissalCause.UNKNOWN));
         verify(mSearchEngineChoiceService, never()).notifyDeviceChoiceBlockCleared();
         assertFalse(shouldShowSupplier.hasObservers()); // The dialog stopped observing.
+    }
+
+    @Test
+    public void testMaybeShow_stopsObservingWhenActivityDestroyedWhilePending() {
+        var pendingSupplier = ObservableSuppliers.<Boolean>createNullable();
+        doReturn(pendingSupplier)
+                .when(mSearchEngineChoiceService)
+                .getIsDeviceChoiceRequiredSupplier();
+        doReturn(true).when(mSearchEngineChoiceService).isDeviceChoiceDialogEligible();
+
+        assertTrue(ChoiceDialogCoordinator.maybeShowInternal(this::createCoordinatorWithMocks));
+        assertTrue(pendingSupplier.hasObservers());
+        verify(mLifecycleDispatcher).register(mLifecycleObserverCaptor.capture());
+
+        ((DestroyObserver) mLifecycleObserverCaptor.getValue()).onDestroy();
+
+        assertFalse(pendingSupplier.hasObservers());
+        verify(mLifecycleDispatcher).unregister(mLifecycleObserverCaptor.getValue());
+        verify(mViewHolder).destroy();
+
+        pendingSupplier.set(true);
+        shadowOf(Looper.getMainLooper()).runToEndOfTasks();
+        verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyInt());
     }
 
     @Test
