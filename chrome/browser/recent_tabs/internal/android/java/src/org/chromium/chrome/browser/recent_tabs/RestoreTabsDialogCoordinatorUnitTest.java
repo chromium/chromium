@@ -18,6 +18,7 @@ import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.Scre
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.VISIBLE;
 
 import android.app.Activity;
+import android.view.View;
 import android.widget.ViewFlipper;
 
 import org.junit.After;
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -45,7 +47,9 @@ import java.util.ArrayList;
 @RunWith(BaseRobolectricTestRunner.class)
 public class RestoreTabsDialogCoordinatorUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock FaviconHelper.Natives mFaviconHelperJniMock;
     @Mock private RestoreTabsDialogMediator mMediator;
     @Mock private Profile mProfile;
@@ -99,9 +103,8 @@ public class RestoreTabsDialogCoordinatorUnitTest {
 
     @Test
     public void testRestoreTabsDialogCoordinator_unsuccessfulVisibilityChange() {
+        when(mMediator.setVisible(anyBoolean(), any(View.class))).thenReturn(false);
         mModel.set(VISIBLE, true);
-        when(mMediator.setVisible(anyBoolean(), any(RestoreTabsPromoSheetContent.class)))
-                .thenReturn(false);
         verify(mMediator).dismiss();
     }
 }

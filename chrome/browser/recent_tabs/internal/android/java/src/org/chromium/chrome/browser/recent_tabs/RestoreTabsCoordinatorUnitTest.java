@@ -31,6 +31,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -49,7 +50,9 @@ import java.util.ArrayList;
 @RunWith(BaseRobolectricTestRunner.class)
 public class RestoreTabsCoordinatorUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock FaviconHelper.Natives mFaviconHelperJniMock;
     @Mock private RestoreTabsMediator mMediator;
     @Mock private Profile mProfile;
@@ -105,9 +108,9 @@ public class RestoreTabsCoordinatorUnitTest {
 
     @Test
     public void testRestoreTabsCoordinator_unsuccessfulVisibilityChange() {
-        mModel.set(VISIBLE, true);
         when(mMediator.setVisible(anyBoolean(), any(RestoreTabsPromoSheetContent.class)))
                 .thenReturn(false);
+        mModel.set(VISIBLE, true);
         verify(mMediator).dismiss();
     }
 

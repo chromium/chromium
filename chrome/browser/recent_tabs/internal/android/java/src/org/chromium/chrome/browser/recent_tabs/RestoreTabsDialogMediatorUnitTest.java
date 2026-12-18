@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
@@ -54,7 +55,9 @@ import java.util.List;
 public class RestoreTabsDialogMediatorUnitTest {
     private static final String TEST_CONTENT_DESRIPTION = "Test content description";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private RestoreTabsControllerDelegate mDelegate;
     @Mock private ForeignSessionHelper mForeignSessionHelper;
     @Mock private TabCreatorManager mTabCreatorManager;
