@@ -9,7 +9,7 @@
 // numeric values should never be reused.
 // Must be in sync with ReauthenticationEvent enum in
 // tools/metrics/histograms/enums.xml.
-// LINT.IfChange
+// LINT.IfChange(ReauthenticationEvent)
 enum class ReauthenticationEvent {
   kAttempt = 0,
   kSuccess = 1,
@@ -18,6 +18,8 @@ enum class ReauthenticationEvent {
   kOpenPasscodeSettings = 4,
   kMaxValue = kOpenPasscodeSettings,
 };
-// LINT.ThenChange(tools/metrics/histograms/enums.xml:ReauthenticationEvent)
+// LINT.ThenChange(
+//     //tools/metrics/histograms/enums.xml:ReauthenticationEvent
+// )
 
 #endif  // IOS_CHROME_COMMON_UI_REAUTHENTICATION_REAUTHENTICATION_EVENT_H_

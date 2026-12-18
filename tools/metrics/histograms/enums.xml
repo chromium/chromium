@@ -26136,6 +26136,8 @@ Called by update_net_error_codes.py.-->
   <int value="2" label="Local storage being synced"/>
 </enum>
 
+<!-- LINT.IfChange(ReauthenticationEvent) -->
+
 <enum name="ReauthenticationEvent">
   <int value="0" label="Attempt"/>
   <int value="1" label="Success"/>
@@ -26143,6 +26145,8 @@ Called by update_net_error_codes.py.-->
   <int value="3" label="Device does't have a passcode set up."/>
   <int value="4" label="Open Passcode Settings."/>
 </enum>
+
+<!-- LINT.ThenChange(//ios/chrome/common/ui/reauthentication/reauthentication_event.h:ReauthenticationEvent) -->
 
 <enum name="RemotePlaybackInitiationLocation">
   <int value="0" label="RemotePlayback API implemented by the sites"/>
