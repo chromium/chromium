@@ -2544,6 +2544,29 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesGetModelsAndActions) {
   EXPECT_TRUE(component_state_.WaitForUninstall(proofreader_asset.public_key));
 }
 
+TEST_F(ManifestAssetManagerTest, GetModelStatusRespectsIsModelEnabled) {
+  ScenarioBuilder(component_state_)
+      .AddBaseModel("gemma4_component")
+      .AddUnsafeSolution("test", "gemma4_component")
+      .Finish();
+  bool model_enabled = false;
+  Startup(
+      base::BindRepeating([](bool* model_enabled, OnDeviceBaseModel,
+                             OnDeviceModelCategory) { return *model_enabled; },
+                          base::Unretained(&model_enabled)));
+
+  base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+  manifest_broker_state_->GetModels(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            std::nullopt);
+
+  model_enabled = true;
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kDownloadable);
+}
+
 class TestModelControlObserver : public OnDeviceModelControl::Observer {
  public:
   // OnDeviceModelControl::Observer:

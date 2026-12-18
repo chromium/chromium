@@ -24,6 +24,22 @@ namespace settings {
 // Settings handler for the On-Device AI settings.
 class OnDeviceAiSettingsHandler : public SettingsPageUIHandler {
  public:
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // Splits disable toggles by whether an active on-device model is installed
+  // (3 states rather than a boolean) to distinguish genuine opt-outs that
+  // remove downloaded models from preemptive disables on unexposed clients.
+  //
+  // LINT.IfChange(OnDeviceAiUserSettingToggleAction)
+  enum class UserSettingToggleAction {
+    kEnabled = 0,
+    kDisabledWithInstalledModel = 1,
+    kDisabledWithoutInstalledModel = 2,
+    kMaxValue = kDisabledWithoutInstalledModel,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceAiUserSettingToggleAction)
+
   OnDeviceAiSettingsHandler();
   OnDeviceAiSettingsHandler(const OnDeviceAiSettingsHandler&) = delete;
   OnDeviceAiSettingsHandler& operator=(const OnDeviceAiSettingsHandler&) =

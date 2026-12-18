@@ -160,6 +160,16 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/optimization_guide/model_execution/on_device_model_metrics_provider.h:OnDeviceAiUserSettingState) -->
 
+<!-- LINT.IfChange(OnDeviceAiUserSettingToggleAction) -->
+
+<enum name="OnDeviceAiUserSettingToggleAction">
+  <int value="0" label="Enabled"/>
+  <int value="1" label="Disabled (had installed model)"/>
+  <int value="2" label="Disabled (no installed model)"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/webui/settings/on_device_ai_settings_handler.h:OnDeviceAiUserSettingToggleAction) -->
+
 <!-- LINT.IfChange(OnDeviceModelManifestLoadOutcome) -->
 
 <enum name="OnDeviceModelManifestLoadOutcome">

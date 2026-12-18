@@ -4,18 +4,28 @@
 
 #include "chrome/browser/ui/webui/settings/on_device_ai_settings_handler.h"
 
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/byte_size.h"
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/time/time.h"
 #include "base/values.h"
+#include "base/version.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/test/browser_task_environment.h"
@@ -38,6 +48,10 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
 
   void SetModels(std::vector<ModelInfo> models) { models_ = std::move(models); }
 
+  const std::vector<OnDeviceBaseModel>& uninstall_calls() const {
+    return uninstall_calls_;
+  }
+
   const std::vector<OnDeviceBaseModel>& uninstalled_models() const {
     return uninstalled_models_;
   }
@@ -48,9 +62,11 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
   void InstallCapability(OnDeviceBaseModel base_model) override {}
 
   void UninstallCapability(OnDeviceBaseModel base_model) override {
-    uninstalled_models_.push_back(base_model);
+    uninstall_calls_.push_back(base_model);
     for (auto& model : models_) {
-      if (model.base_model == base_model) {
+      if (model.base_model == base_model &&
+          model.status == ModelStatus::kReady) {
+        uninstalled_models_.push_back(base_model);
         model.status = ModelStatus::kDownloadable;
         model.size_bytes = 0;
       }
@@ -59,6 +75,16 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
 
   void GetModels(ModelsCallback callback) override {
     std::move(callback).Run(models_);
+  }
+
+  std::optional<ModelStatus> GetModelStatus(
+      OnDeviceBaseModel base_model) const override {
+    for (const auto& model : models_) {
+      if (model.base_model == base_model) {
+        return model.status;
+      }
+    }
+    return std::nullopt;
   }
 
   ModelInstallState GetModelInstallState(
@@ -82,6 +108,7 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
 
  private:
   std::vector<ModelInfo> models_;
+  std::vector<OnDeviceBaseModel> uninstall_calls_;
   std::vector<OnDeviceBaseModel> uninstalled_models_;
 };
 
@@ -137,6 +164,33 @@ class OnDeviceAiSettingsHandlerTest : public testing::Test {
   }
   TestingOnDeviceAiSettingsHandler* handler() { return handler_.get(); }
   content::TestWebUI* test_web_ui() { return &test_web_ui_; }
+
+  void SetOnDeviceAiEnabledViaHandler(bool enabled) {
+    base::ListValue args;
+    args.Append(enabled);
+    handler()->HandleSetOnDeviceAiEnabled(args);
+  }
+
+  void SetInstalledLedgerEntry(const std::string& key) {
+    optimization_guide::AssetLedger ledger(*local_state());
+    ledger.Load();
+    optimization_guide::AssetLedger::ComponentContext* context =
+        ledger.GetOrCreateContext(key);
+    context->SetAssetId("gemma4_component");
+    context->SetRegistering("1.0.0.0");
+    context->SetReady(base::FilePath(), base::Version("1.0.0.0"));
+    ledger.SaveContexts({key});
+  }
+
+  void MarkLedgerEntryUninstalling(const std::string& key) {
+    optimization_guide::AssetLedger ledger(*local_state());
+    ledger.Load();
+    optimization_guide::AssetLedger::ComponentContext* context =
+        ledger.GetOrCreateContext(key);
+    context->SetUninstalling(
+        optimization_guide::Manifest::UninstallReason::kDisallowedByUser);
+    ledger.SaveContexts({key});
+  }
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -460,7 +514,7 @@ TEST_F(OnDeviceAiSettingsHandlerTest, HandleDeleteOnDeviceAiCapability) {
     invalid_args.Append("ignored_callback_id");
     invalid_args.Append(std::move(invalid_id));
     handler()->HandleDeleteOnDeviceAiCapability(invalid_args);
-    EXPECT_TRUE(fake_control.uninstalled_models().empty());
+    EXPECT_TRUE(fake_control.uninstall_calls().empty());
     test_web_ui()->ClearTrackedCalls();
   }
 
@@ -524,6 +578,306 @@ TEST_F(OnDeviceAiSettingsHandlerTest,
       l10n_util::GetStringUTF8(IDS_ON_DEVICE_MODEL_CATEGORY_PROOFREADING_TITLE),
       *row0.FindString("categoryTitle"));
   EXPECT_EQ("Gemma 197M Custom", *row0.FindString("modelName"));
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleSetOnDeviceAiEnabled_RecordsEnableToggle) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, false);
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(true);
+
+  EXPECT_TRUE(local_state()->GetBoolean(kOnDeviceAiUserSettingsEnabled));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::kEnabled, 1);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleSetOnDeviceAiEnabled_RecordsDisableWithInstalledModel) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, true);
+  SetInstalledLedgerEntry("gemma4");
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(false);
+
+  EXPECT_FALSE(local_state()->GetBoolean(kOnDeviceAiUserSettingsEnabled));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::
+          kDisabledWithInstalledModel,
+      1);
+}
+
+TEST_F(
+    OnDeviceAiSettingsHandlerTest,
+    HandleSetOnDeviceAiEnabled_DisableClassifiedBeforePrefObserverMutatesLedger) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, true);
+  SetInstalledLedgerEntry("gemma4");
+  PrefChangeRegistrar registrar;
+  registrar.Init(local_state());
+  registrar.Add(kOnDeviceAiUserSettingsEnabled, base::BindLambdaForTesting([&] {
+                  MarkLedgerEntryUninstalling("gemma4");
+                }));
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(false);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::
+          kDisabledWithInstalledModel,
+      1);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleSetOnDeviceAiEnabled_RecordsDisableWithoutInstalledModel) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, true);
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(false);
+
+  EXPECT_FALSE(local_state()->GetBoolean(kOnDeviceAiUserSettingsEnabled));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::
+          kDisabledWithoutInstalledModel,
+      1);
+}
+
+TEST_F(
+    OnDeviceAiSettingsHandlerTest,
+    HandleSetOnDeviceAiEnabled_UninstallingEntryCountsAsWithoutInstalledModel) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, true);
+  SetInstalledLedgerEntry("gemma4");
+  MarkLedgerEntryUninstalling("gemma4");
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(false);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::
+          kDisabledWithoutInstalledModel,
+      1);
+}
+
+TEST_F(
+    OnDeviceAiSettingsHandlerTest,
+    HandleSetOnDeviceAiEnabled_LegacyTimestampAloneCountsAsWithoutInstalledModel) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, true);
+  local_state()->SetTime(
+      optimization_guide::model_execution::prefs::localstate::
+          kLastTimeEligibleForOnDeviceModelDownload,
+      base::Time::Now());
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(false);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled",
+      OnDeviceAiSettingsHandler::UserSettingToggleAction::
+          kDisabledWithoutInstalledModel,
+      1);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleSetOnDeviceAiEnabled_NoOpSkipsWriteAndPreservesDefault) {
+  local_state()->ClearPref(kOnDeviceAiUserSettingsEnabled);
+  const bool current_default =
+      local_state()->GetBoolean(kOnDeviceAiUserSettingsEnabled);
+  ASSERT_TRUE(local_state()
+                  ->FindPreference(kOnDeviceAiUserSettingsEnabled)
+                  ->IsDefaultValue());
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(current_default);
+
+  EXPECT_TRUE(local_state()
+                  ->FindPreference(kOnDeviceAiUserSettingsEnabled)
+                  ->IsDefaultValue());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleSetOnDeviceAiEnabled_PolicyDisabledDoesNotRecordToggle) {
+  local_state()->SetBoolean(kOnDeviceAiUserSettingsEnabled, false);
+  using optimization_guide::model_execution::prefs::
+      GenAILocalFoundationalModelEnterprisePolicySettings;
+  local_state()->SetInteger(
+      optimization_guide::model_execution::prefs::localstate::
+          kGenAILocalFoundationalModelEnterprisePolicySettings,
+      static_cast<int>(
+          GenAILocalFoundationalModelEnterprisePolicySettings::kDisallowed));
+  base::HistogramTester histogram_tester;
+
+  SetOnDeviceAiEnabledViaHandler(true);
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_RecordsDeletedModel) {
+  FakeOnDeviceModelControl fake_control;
+  fake_control.SetModels({
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kGemma4, OnDeviceModelControl::ModelStatus::kReady,
+          base::GiB(2).InBytes(), OnDeviceModelCategory::kGeneralPurpose,
+          "Gemma 4"),
+  });
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  base::ListValue args;
+  args.Append("delete_callback_id");
+  args.Append(static_cast<int>(OnDeviceBaseModel::kGemma4));
+  handler()->HandleDeleteOnDeviceAiCapability(args);
+
+  EXPECT_EQ(std::vector<OnDeviceBaseModel>{OnDeviceBaseModel::kGemma4},
+            fake_control.uninstalled_models());
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings",
+      OnDeviceBaseModel::kGemma4, 1);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_DuplicateClickRecordedOnce) {
+  FakeOnDeviceModelControl fake_control;
+  fake_control.SetModels({
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kGemma4, OnDeviceModelControl::ModelStatus::kReady,
+          base::GiB(2).InBytes(), OnDeviceModelCategory::kGeneralPurpose,
+          "Gemma 4"),
+  });
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  for (int i = 0; i < 2; ++i) {
+    base::ListValue args;
+    args.Append("delete_callback_id");
+    args.Append(static_cast<int>(OnDeviceBaseModel::kGemma4));
+    handler()->HandleDeleteOnDeviceAiCapability(args);
+  }
+
+  EXPECT_EQ((std::vector<OnDeviceBaseModel>{OnDeviceBaseModel::kGemma4,
+                                            OnDeviceBaseModel::kGemma4}),
+            fake_control.uninstall_calls());
+  EXPECT_EQ(std::vector<OnDeviceBaseModel>{OnDeviceBaseModel::kGemma4},
+            fake_control.uninstalled_models());
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings",
+      OnDeviceBaseModel::kGemma4, 1);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_NonReadyModelNotRecorded) {
+  FakeOnDeviceModelControl fake_control;
+  fake_control.SetModels({
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kGemma4,
+          OnDeviceModelControl::ModelStatus::kDownloadable, 0,
+          OnDeviceModelCategory::kGeneralPurpose, "Gemma 4"),
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kV3NanoGpu,
+          OnDeviceModelControl::ModelStatus::kDownloading, 0,
+          OnDeviceModelCategory::kGeneralPurpose, "Gemini Nano"),
+      OnDeviceModelControl::ModelInfo(
+          OnDeviceBaseModel::kProofreaderSmallExpert,
+          OnDeviceModelControl::ModelStatus::kUpdating, 0,
+          OnDeviceModelCategory::kProofreading, "Proofreader"),
+  });
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  for (OnDeviceBaseModel model :
+       {OnDeviceBaseModel::kGemma4, OnDeviceBaseModel::kV3NanoGpu,
+        OnDeviceBaseModel::kProofreaderSmallExpert}) {
+    base::ListValue args;
+    args.Append("delete_callback_id");
+    args.Append(static_cast<int>(model));
+    handler()->HandleDeleteOnDeviceAiCapability(args);
+  }
+
+  EXPECT_EQ((std::vector<OnDeviceBaseModel>{
+                OnDeviceBaseModel::kGemma4, OnDeviceBaseModel::kV3NanoGpu,
+                OnDeviceBaseModel::kProofreaderSmallExpert}),
+            fake_control.uninstall_calls());
+  EXPECT_TRUE(fake_control.uninstalled_models().empty());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_AbsentModelNotRecorded) {
+  FakeOnDeviceModelControl fake_control;
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  base::ListValue args;
+  args.Append("delete_callback_id");
+  args.Append(static_cast<int>(OnDeviceBaseModel::kGemma4));
+  handler()->HandleDeleteOnDeviceAiCapability(args);
+
+  EXPECT_EQ(std::vector<OnDeviceBaseModel>{OnDeviceBaseModel::kGemma4},
+            fake_control.uninstall_calls());
+  EXPECT_TRUE(fake_control.uninstalled_models().empty());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_UnknownModelIgnoredAndNotRecorded) {
+  FakeOnDeviceModelControl fake_control;
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  base::ListValue args;
+  args.Append("delete_callback_id");
+  args.Append(static_cast<int>(OnDeviceBaseModel::kUnknown));
+  handler()->HandleDeleteOnDeviceAiCapability(args);
+
+  EXPECT_TRUE(fake_control.uninstall_calls().empty());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_InvalidIdsNotRecorded) {
+  FakeOnDeviceModelControl fake_control;
+  handler()->set_model_control(&fake_control);
+  base::HistogramTester histogram_tester;
+
+  base::ListValue invalid_ids;
+  invalid_ids.Append(-1);
+  invalid_ids.Append(1);
+  invalid_ids.Append(static_cast<int>(OnDeviceBaseModel::kMaxValue) + 1);
+  invalid_ids.Append("not_an_int");
+  for (base::Value& invalid_id : invalid_ids) {
+    base::ListValue args;
+    args.Append("delete_callback_id");
+    args.Append(std::move(invalid_id));
+    handler()->HandleDeleteOnDeviceAiCapability(args);
+  }
+
+  EXPECT_TRUE(fake_control.uninstall_calls().empty());
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings", 0);
+}
+
+TEST_F(OnDeviceAiSettingsHandlerTest,
+       HandleDeleteOnDeviceAiCapability_NoModelControlNotRecorded) {
+  handler()->set_model_control(nullptr);
+  base::HistogramTester histogram_tester;
+
+  base::ListValue args;
+  args.Append("delete_callback_id");
+  args.Append(static_cast<int>(OnDeviceBaseModel::kGemma4));
+  handler()->HandleDeleteOnDeviceAiCapability(args);
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings", 0);
 }
 
 }  // namespace settings

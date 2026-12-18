@@ -13,6 +13,7 @@
 #include "base/byte_size.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/metrics/histogram_functions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/global_features.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/prefs/pref_service.h"
@@ -151,7 +153,25 @@ void OnDeviceAiSettingsHandler::HandleSetOnDeviceAiEnabled(
     return;
   }
 
-  bool enabled = args[0].GetBool();
+  const bool enabled = args[0].GetBool();
+  // Skip no-op writes so duplicate messages neither inflate toggle metrics nor
+  // clear PrefService::Preference::IsDefaultValue() on untouched clients.
+  if (enabled == local_state->GetBoolean(kOnDeviceAiUserSettingsEnabled)) {
+    return;
+  }
+
+  // Classify disable toggles by active model presence before writing the pref,
+  // because synchronous pref observers (ManifestMonitor) may mark installed
+  // components as uninstalling during SetBoolean().
+  UserSettingToggleAction action = UserSettingToggleAction::kEnabled;
+  if (!enabled) {
+    action = optimization_guide::AssetLedger::HasAnyInstalledModel(*local_state)
+                 ? UserSettingToggleAction::kDisabledWithInstalledModel
+                 : UserSettingToggleAction::kDisabledWithoutInstalledModel;
+  }
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.OnDeviceModel.UserSettingToggled", action);
+
   local_state->SetBoolean(kOnDeviceAiUserSettingsEnabled, enabled);
 }
 
@@ -183,12 +203,28 @@ void OnDeviceAiSettingsHandler::HandleDeleteOnDeviceAiCapability(
   CHECK_EQ(2U, args.size());
   const std::string& callback_id = args[0].GetString();
   std::optional<int> base_model_int = args[1].GetIfInt();
-  if (std::optional<optimization_guide::OnDeviceBaseModel> base_model =
-          base_model_int
-              ? optimization_guide::ConvertIntToBaseModel(*base_model_int)
-              : std::nullopt) {
+  std::optional<optimization_guide::OnDeviceBaseModel> base_model =
+      base_model_int
+          ? optimization_guide::ConvertIntToBaseModel(*base_model_int)
+          : std::nullopt;
+  // ConvertIntToBaseModel(0) returns kUnknown rather than std::nullopt; reject
+  // kUnknown so invalid WebUI payloads neither invoke UninstallCapability() nor
+  // emit bogus histogram samples.
+  if (base_model.has_value() &&
+      *base_model != optimization_guide::OnDeviceBaseModel::kUnknown) {
     if (optimization_guide::OnDeviceModelControl* model_control =
             GetModelControl()) {
+      if (model_control->GetModelStatus(*base_model) ==
+          optimization_guide::OnDeviceModelControl::ModelStatus::kReady) {
+        // Track per-model deletions from Settings separately from global
+        // setting toggles because deleting one capability leaves the global
+        // pref enabled. Checking `GetModelStatus() == kReady` matches
+        // `UninstallCapability()`'s precondition so duplicate clicks or
+        // non-ready/hidden payloads do not emit spurious samples.
+        base::UmaHistogramEnumeration(
+            "OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings",
+            *base_model);
+      }
       model_control->UninstallCapability(*base_model);
     }
   }

@@ -13,6 +13,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/functional/function_ref.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -40,6 +41,19 @@ constexpr char kInstallStateKey[] = "install_state";
 // uninstall of a version. This means it may still require cleanup, but we
 // can't treat it as an installation of any real version.
 constexpr char kUninstallingVersion[] = "uninstalling";
+
+bool AnyLedgerEntry(
+    const PrefService& local_state,
+    base::FunctionRef<bool(const AssetLedger::ComponentContext&)> predicate) {
+  for (const auto [_, value] : local_state.GetDict(
+           model_execution::prefs::localstate::kManifestAssetLedger)) {
+    const base::DictValue* dict = value.GetIfDict();
+    if (dict && predicate(AssetLedger::ComponentContext::FromValue(*dict))) {
+      return true;
+    }
+  }
+  return false;
+}
 
 }  // namespace
 
@@ -429,17 +443,19 @@ AssetLedger::ModelInstallState AssetLedger::GetModelInstallState(
 }
 
 // static
+bool AssetLedger::HasAnyInstalledModel(const PrefService& local_state) {
+  return AnyLedgerEntry(local_state, [](const ComponentContext& context) {
+    return context.install_state() == ModelInstallState::kInstalled &&
+           context.HasValidRequestedVersion();
+  });
+}
+
+// static
 bool AssetLedger::HasEverInstalledModel(const PrefService& local_state) {
-  for (const auto [_, value] : local_state.GetDict(
-           model_execution::prefs::localstate::kManifestAssetLedger)) {
-    const base::DictValue* dict = value.GetIfDict();
-    if (!dict) {
-      continue;
-    }
-    ComponentContext context = ComponentContext::FromValue(*dict);
-    if (context.install_state() != ModelInstallState::kNeverInstalled) {
-      return true;
-    }
+  if (AnyLedgerEntry(local_state, [](const ComponentContext& context) {
+        return context.install_state() != ModelInstallState::kNeverInstalled;
+      })) {
+    return true;
   }
   return local_state.GetTime(model_execution::prefs::localstate::
                                  kLastTimeEligibleForOnDeviceModelDownload) !=

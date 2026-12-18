@@ -119,5 +119,77 @@ TEST_F(AssetLedgerTest, HasEverInstalledModelMalformedEntriesAreIgnored) {
   EXPECT_FALSE(AssetLedger::HasEverInstalledModel(local_state_));
 }
 
+TEST_F(AssetLedgerTest, HasAnyInstalledModelEmptyStateReturnsFalse) {
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelNeverInstalledReturnsFalse) {
+  AddLedgerEntry("key", "1.0.0.0", ModelInstallState::kNeverInstalled);
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelActiveInstalledReturnsTrue) {
+  AddLedgerEntry("key", "1.0.0.0", ModelInstallState::kInstalled);
+
+  EXPECT_TRUE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelUninstallingEntryReturnsFalse) {
+  AddLedgerEntry("key", "uninstalling", ModelInstallState::kInstalled);
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelUninstalledEntryReturnsFalse) {
+  AddLedgerEntry("key", "", ModelInstallState::kUninstalled);
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest,
+       HasAnyInstalledModelUninstalledObsoleteEntryReturnsFalse) {
+  AddLedgerEntry("key", "", ModelInstallState::kUninstalledObsolete);
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest,
+       HasAnyInstalledModelLegacyEntryWithoutInstallStateReturnsTrue) {
+  AddLedgerEntry("key", "1.0.0.0", std::nullopt);
+
+  EXPECT_TRUE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(
+    AssetLedgerTest,
+    HasAnyInstalledModelLegacyUninstallingEntryWithoutInstallStateIsIgnored) {
+  AddLedgerEntry("key", "uninstalling", std::nullopt);
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelLegacyDownloadTimestampIsIgnored) {
+  local_state_.SetTime(model_execution::prefs::localstate::
+                           kLastTimeEligibleForOnDeviceModelDownload,
+                       base::Time::Now());
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
+TEST_F(AssetLedgerTest, HasAnyInstalledModelMalformedEntriesAreIgnored) {
+  ScopedDictPrefUpdate update(
+      &local_state_, model_execution::prefs::localstate::kManifestAssetLedger);
+  update->Set("not_a_dict", "bad");
+  update->Set("empty_dict", base::DictValue());
+  base::DictValue invalid_state;
+  invalid_state.Set("requested_version", "1.0.0.0");
+  invalid_state.Set("install_state",
+                    static_cast<int>(ModelInstallState::kMaxValue) + 1);
+  update->Set("out_of_range_state", std::move(invalid_state));
+
+  EXPECT_FALSE(AssetLedger::HasAnyInstalledModel(local_state_));
+}
+
 }  // namespace
 }  // namespace optimization_guide

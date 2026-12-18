@@ -356,7 +356,10 @@ class OnDeviceSession {
 // Interface for managing, observing, and controlling on-device models.
 class OnDeviceModelControl {
  public:
-  // Persistent base model status in prefs; do not renumber.
+  // Persistent base model install history in prefs; do not renumber. Reflects
+  // settled ledger transitions rather than live operational status (e.g.
+  // remains `kInstalled` while an uninstall is pending; see `GetModelStatus()`
+  // for live state).
   enum class ModelInstallState {
     // Never completed installation (including initial registration/download).
     kNeverInstalled = 0,
@@ -446,7 +449,17 @@ class OnDeviceModelControl {
   // computed. Models hidden by the manifest or feature flags are omitted.
   virtual void GetModels(ModelsCallback callback) = 0;
 
-  // Returns the ledger-tracked installation status for `base_model`.
+  // Synchronously returns the live operational status of `base_model` if the
+  // broker has finished initialization and the model is user-visible (matching
+  // `GetModels()`), or `std::nullopt` otherwise. Does not promote broker
+  // initialization or compute disk sizes.
+  virtual std::optional<ModelStatus> GetModelStatus(
+      OnDeviceBaseModel base_model) const = 0;
+
+  // Returns the persisted ledger install history for `base_model` without
+  // waiting for broker initialization. Unlike `GetModelStatus()`, this
+  // reflects settled disk transitions rather than in-flight priority or
+  // uninstall state.
   virtual ModelInstallState GetModelInstallState(
       OnDeviceBaseModel base_model) const = 0;
 

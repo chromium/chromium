@@ -6,6 +6,7 @@
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MANIFEST_BROKER_MANIFEST_BROKER_STATE_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,8 +46,9 @@ class ManifestBrokerState final : public OnDeviceCapability,
  public:
   // Callback returning whether a model from the manifest is enabled for
   // user-facing `OnDeviceModelControl` surfaces (e.g. client-side feature
-  // flags). Only filters `GetModels()`, `InstallCapability()`, and
-  // `UninstallCapability()`; does not gate background downloads or execution.
+  // flags). Only filters `GetModels()`, `GetModelStatus()`,
+  // `InstallCapability()`, and `UninstallCapability()`; does not gate
+  // background downloads or execution.
   using IsModelEnabledCallback =
       base::RepeatingCallback<bool(OnDeviceBaseModel, OnDeviceModelCategory)>;
 
@@ -87,6 +89,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
   void InstallCapability(OnDeviceBaseModel base_model) override;
   void UninstallCapability(OnDeviceBaseModel base_model) override;
   void GetModels(ModelsCallback callback) override;
+  std::optional<ModelStatus> GetModelStatus(
+      OnDeviceBaseModel base_model) const override;
   ModelInstallState GetModelInstallState(
       OnDeviceBaseModel base_model) const override;
   void AddObserver(OnDeviceModelControl::Observer* observer) override;
@@ -150,8 +154,6 @@ class ManifestBrokerState final : public OnDeviceCapability,
   // Returns `asset_manager_` capabilities enabled by `is_model_enabled_`.
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
   GetVisibleCapabilities() const;
-  // Returns whether `base_model` is in `GetVisibleCapabilities()`.
-  bool IsModelVisible(OnDeviceBaseModel base_model) const;
 
   // Notify `debug_observers_` of changes to the broker's internal state.
   void NotifyObserversOfBrokerStateChange();

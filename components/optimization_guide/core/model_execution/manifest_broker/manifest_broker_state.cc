@@ -4,9 +4,9 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -465,17 +465,12 @@ ManifestBrokerState::GetVisibleCapabilities() const {
   return models;
 }
 
-bool ManifestBrokerState::IsModelVisible(OnDeviceBaseModel base_model) const {
-  return std::ranges::contains(
-      GetVisibleCapabilities(), base_model,
-      [](const auto& entry) { return entry.first.base_model; });
-}
-
 void ManifestBrokerState::InstallCapability(OnDeviceBaseModel base_model) {
   EnsureInitialization(base::BindOnce(
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
-        if (self && self->asset_manager_ && self->IsModelVisible(base_model)) {
+        if (self && self->asset_manager_ &&
+            self->GetModelStatus(base_model).has_value()) {
           self->asset_manager_->InstallCapability(base_model);
         }
       },
@@ -486,7 +481,8 @@ void ManifestBrokerState::UninstallCapability(OnDeviceBaseModel base_model) {
   EnsureInitialization(base::BindOnce(
       [](base::WeakPtr<ManifestBrokerState> self, OnDeviceBaseModel base_model,
          const on_device_model::Capabilities&) {
-        if (self && self->asset_manager_ && self->IsModelVisible(base_model)) {
+        if (self && self->asset_manager_ &&
+            self->GetModelStatus(base_model).has_value()) {
           self->asset_manager_->UninstallCapability(base_model);
         }
       },
@@ -521,6 +517,19 @@ void ManifestBrokerState::GetModels(ModelsCallback callback) {
             std::move(callback));
       },
       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+std::optional<OnDeviceModelControl::ModelStatus>
+ManifestBrokerState::GetModelStatus(OnDeviceBaseModel base_model) const {
+  if (!broker_init_.is_complete()) {
+    return std::nullopt;
+  }
+  for (const auto& [model_info, _] : GetVisibleCapabilities()) {
+    if (model_info.base_model == base_model) {
+      return model_info.status;
+    }
+  }
+  return std::nullopt;
 }
 
 OnDeviceModelControl::ModelInstallState

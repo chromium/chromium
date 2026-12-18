@@ -2055,6 +2055,19 @@ chromium-metrics-reviews@google.com.
   <token key="LogAiDataRequestFeature" variants="LogAiDataRequestFeature"/>
 </histogram>
 
+<histogram name="OptimizationGuide.OnDeviceModel.CapabilityDeletedFromSettings"
+    enum="InstalledModel" expires_after="2027-06-11">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <summary>
+    Records the base model deleted by the user via the per-capability delete
+    button on the On-device AI settings subpage. Recorded once per delete
+    request for a user-visible capability whose live status
+    (`OnDeviceModelControl::GetModelStatus()`) is `kReady`.
+  </summary>
+</histogram>
+
 <histogram
     name="OptimizationGuide.OnDeviceModel.ComponentDirectoryDeleteResult.{Operation}"
     enum="PlatformFileError" expires_after="2027-06-01">
@@ -2272,6 +2285,20 @@ chromium-metrics-reviews@google.com.
         summary="clients that currently or previously installed an on-device
                  model"/>
   </token>
+</histogram>
+
+<histogram name="OptimizationGuide.OnDeviceModel.UserSettingToggled"
+    enum="OnDeviceAiUserSettingToggleAction" expires_after="2027-06-11">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <summary>
+    Records when the user toggles the On-device AI setting
+    (`kOnDeviceAiUserSettingsEnabled`) in Chrome Settings. Disable toggles are
+    split by whether an active on-device model is installed in
+    `kManifestAssetLedger` immediately before the preference is updated. Not
+    recorded for no-op writes or requests disallowed by enterprise policy.
+  </summary>
 </histogram>
 
 <histogram name="OptimizationGuide.OptimizationFilterStatus.{OptimizationType}"

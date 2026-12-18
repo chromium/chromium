@@ -201,6 +201,11 @@ class AssetLedger {
   static ModelInstallState GetModelInstallState(const PrefService& local_state,
                                                 OnDeviceBaseModel model);
 
+  // Returns whether any asset in `kManifestAssetLedger` is currently installed
+  // and not in the process of uninstalling. Ignores legacy download timestamps,
+  // which are never cleared after uninstall.
+  static bool HasAnyInstalledModel(const PrefService& local_state);
+
   // Returns whether the client currently has or previously had an on-device
   // model installed (via either `kManifestAssetLedger` or the legacy
   // `kLastTimeEligibleForOnDeviceModelDownload` pref). Retaining previously

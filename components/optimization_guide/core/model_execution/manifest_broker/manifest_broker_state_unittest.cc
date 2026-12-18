@@ -1050,6 +1050,61 @@ TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {
   }
 }
 
+TEST_F(ManifestBrokerStateTest, GetModelStatusReturnsNulloptBeforeInit) {
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("gemma4_component")
+      .AddUnsafeSolution("test", "gemma4_component")
+      .Finish();
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  // ManifestAssetManager exists and is registering while BrokerInit is pending.
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"gemma4_component_key", base::Version("1.0.0.0")}));
+
+  OnDeviceModelControl* model_control = fake_.state().GetModelControl();
+  ASSERT_NE(model_control, nullptr);
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            std::nullopt);
+
+  fake_.component_state().RunPendingRegistrations();
+  base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+  model_control->GetModels(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kReady);
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kV3NanoGpu),
+            std::nullopt);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       GetModelStatusTransitionsImmediatelyOnUninstallWithStaleDiskSpace) {
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("gemma4_component")
+      .AddUnsafeSolution("test", "gemma4_component")
+      .Finish();
+  fake_.Startup();
+  fake_.client().RequestAssetsFor("test");
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"gemma4_component_key", base::Version("1.0.0.0")}));
+
+  OnDeviceModelControl* model_control = fake_.state().GetModelControl();
+  ASSERT_NE(model_control, nullptr);
+  base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+  model_control->GetModels(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+  ASSERT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kReady);
+
+  // Expire the 10-second DiskSpaceStatus freshness TTL so UpdateRegistrations()
+  // defers SetUninstalling() behind an async disk-space check.
+  task_environment_.FastForwardBy(base::Seconds(15));
+
+  model_control->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  EXPECT_EQ(model_control->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kDownloadable);
+}
+
 TEST_F(
     ManifestBrokerStateTest,
     InitLatencyRecordedForConstructorSyncUninstallManifestAndSingleEmissionOnReload) {
