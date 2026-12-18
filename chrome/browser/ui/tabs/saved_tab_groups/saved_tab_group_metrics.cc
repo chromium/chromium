@@ -32,14 +32,6 @@ std::string_view GetMetricsSuffixForSubmenuSource(
 
 }  // namespace
 
-void RecordSharedTabGroupRecallType(SharedTabGroupRecallTypeDesktop action) {
-  base::UmaHistogramEnumeration("TabGroups.Shared.Recall.Desktop", action);
-}
-
-void RecordSharedTabGroupManageType(SharedTabGroupManageTypeDesktop action) {
-  base::UmaHistogramEnumeration("TabGroups.Shared.Manage.Desktop", action);
-}
-
 void RecordSavedTabGroupOpenedSubmenu(
     SavedTabGroupOpenedSubmenuDesktop submenu_type) {
   base::UmaHistogramEnumeration("TabGroups.SavedTabGroupOpenedSubmenu",

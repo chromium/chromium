@@ -1552,28 +1552,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="TabGroups.Shared.Manage.Desktop"
-    enum="SharedTabGroupManageTypeDesktop" expires_after="2026-08-15">
-  <owner>dljames@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <summary>
-    [ Desktop ] Tracks the type of manage action a user explicitly performs on a
-    shared tab group such as clicking the share / manage group button, or
-    deleting a shared group. Recorded when a user triggers a manage action.
-  </summary>
-</histogram>
-
-<histogram name="TabGroups.Shared.Recall.Desktop"
-    enum="SharedTabGroupRecallTypeDesktop" expires_after="2026-12-16">
-  <owner>dljames@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <summary>
-    [ Desktop ] Tracks the type of recall action a user explicitly performs on a
-    shared tab group such as closing a group but not deleting it, or opening a
-    group from the bookmarks bar. Recorded when a user triggers a recall action.
-  </summary>
-</histogram>
-
 <histogram name="TabGroups.Shared.TabGroupAge2" units="minutes"
     expires_after="2026-08-15">
   <owner>dljames@chromium.org</owner>

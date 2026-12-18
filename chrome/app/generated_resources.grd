@@ -12683,12 +12683,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <message name="IDS_TAB_GROUP_HEADER_CXMENU_TAB_GROUP_TITLE_ACCESSIBLE_NAME" desc="The accessible name of the tab-group-title textfield.">
           Tab-group title
       </message>
-      <message name="IDS_TAB_GROUP_HEADER_CXMENU_TAB_GROUP_FACE_PILE_ACCESSIBLE_NAME" desc="The accessible name of face pile bubbles [ICU Syntax]">
-          {MEMBER_COUNT, plural,
-            =1 {# member in the group}
-            other {# members in the group}
-          }
-      </message>
       <message name="IDS_TAB_GROUP_HEADER_CXMENU_NEW_TAB_IN_GROUP" desc="The label of the tab group header context menu item for adding a new tab into the current group.">
         New tab in group
       </message>
@@ -12724,12 +12718,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       </message>
       <message name="IDS_TAB_GROUP_HEADER_EPHEMERAL_TAB_COUNT" desc="The title shown on the tab group header for an ephemeral tab group indicating the number of tabs in the group. [ICU Syntax]">
         {NUM_TABS, plural, =1 {1 Tab} other {# Tabs}}
-      </message>
-      <message name="IDS_TAB_GROUP_HEADER_CXMENU_SHARE_GROUP" desc="The label of the tab group header context menu item for sharing the current group.">
-        Share group
-      </message>
-      <message name="IDS_TAB_GROUP_HEADER_CXMENU_MANAGE_GROUP" desc="The label of the tab group header context menu item for managing the shared group.">
-        Manage sharing
       </message>
       <message name="IDS_TAB_GROUP_HEADER_CXMENU_CLOSE_GROUP" desc="The label of the tab group header context menu item for closing all tabs in the current group.">
         Close group
@@ -12865,21 +12853,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
               This Tab Group Is Full
             </message>
 
-          <!-- Delete Last Tab Dialog -->
-            <message name="IDS_DATA_SHARING_DELETE_LAST_TAB_TITLE" desc="Title for the delete last tab dialog. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Keep Tab Group?} other {Keep Tab Groups?}}
-            </message>
-            <message name="IDS_DATA_SHARING_DELETE_LAST_TAB_CONFIRM" desc="Confirm button text for the delete last tab dialog. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Keep Group} other {Keep Groups}}
-            </message>
-            <message name="IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_CANCEL" desc="Cancel button text for the delete last tab dialog if the user is the owner of the groups. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Delete Group} other {Delete Groups}}
-            </message>
-            <message name="IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_CANCEL" desc="Cancel button text for the delete last tab dialog if the user is a member of the groups. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Leave Group} other {Leave Groups}}
-            </message>
-          <!-- /Delete Last Tab Dialog -->
-
         </if>
         <if expr="not use_titlecase">
                 <!-- Data Sharing Create Flow -->
@@ -12990,21 +12963,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
             <message name="IDS_DATA_SHARING_GROUP_FULL" desc="The title of the group being full dialog when joining.">
               This tab group is full
             </message>
-
-          <!-- Delete Last Tab Dialog -->
-            <message name="IDS_DATA_SHARING_DELETE_LAST_TAB_TITLE" desc="Title for the delete last tab dialog. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Keep tab group?} other {Keep tab groups?}}
-            </message>
-            <message name="IDS_DATA_SHARING_DELETE_LAST_TAB_CONFIRM" desc="Confirm button text for the delete last tab dialog. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Keep group} other {Keep groups}}
-            </message>
-            <message name="IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_CANCEL" desc="Cancel button text for the delete last tab dialog if the user is the owner of the groups. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Delete group} other {Delete groups}}
-            </message>
-            <message name="IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_CANCEL" desc="Cancel button text for the delete last tab dialog if the user is a member of the groups. [ICU Syntax]">
-              {NUM_GROUPS, plural, =1 {Leave group} other {Leave groups}}
-            </message>
-          <!-- /Delete Last Tab Dialog -->
         </if>
       <!-- /Title Case Specific IDs -->
 
@@ -13039,9 +12997,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <message name ="IDS_DATA_SHARING_OWNER_DELETE_DIALOG_BODY" desc="The body for the owner's delete group dialog.">
           Everyone will immediately lose access to the “<ph name="GROUP_NAME">$1<ex>Vacation</ex></ph>” tab group, and it will be deleted from all devices
         </message>
-        <message name="IDS_DATA_SHARING_OWNER_DELETE_DIALOG_BODY_NO_GROUP_TITLE" desc="The body for the owner's delete group dialog when the group does not have a title.">
-          Everyone will immediately lose access to this tab group, and it will be deleted from all devices
-        </message>
       <!-- /Data Sharing Owner Delete Group -->
 
       <!-- Data Sharing Preview Dialog -->
@@ -13065,9 +13020,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <!-- Data Sharing Leave Dialog -->
         <message name="IDS_DATA_SHARING_LEAVE_DIALOG_BODY" desc="The body for the leave group dialog.">
           You’ll immediately lose access to the “<ph name="GROUP_NAME">$1<ex>Vacation</ex></ph>” tab group, and it will be deleted from all your devices
-        </message>
-        <message name="IDS_DATA_SHARING_LEAVE_DIALOG_BODY_NO_GROUP_TITLE" desc="The body for the leave group dialog when the group does not have a title.">
-          You’ll immediately lose access to this tab group, and it will be deleted from all your devices
         </message>
         <message name="IDS_DATA_SHARING_LEAVE_DIALOG_CONFIRM" desc="The text for the confirmation button for the leave group dialog.">
           Leave
@@ -13159,17 +13111,11 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <message name="IDS_DATA_SHARING_DELETE_LAST_DIALOG_HEADER" desc="Header of the dialog for confirming the owner deleting the last tab of the shared group.">
           Keep tab group?
         </message>
-        <message name="IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_BODY" desc="Description for the confirming the owner deleting the last tab of the shared group. [ICU_Syntax]">
-          {NUM_GROUPS, plural, =1 {Keep this group to add tabs later, or delete it if you no longer need it.} other {Keep these groups to add tabs later, or delete them if you no longer need them.}}
-        </message>
         <message name="IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_BODY_SINGULAR" desc="Description for the confirming the owner deleting the last tab of the shared group in singular form.">
           Keep this group to add tabs later, or delete it if you no longer need it.
         </message>
         <message name="IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_BODY_2" desc="More description for the confirming the owner deleting the last tab of the shared group.">
           If you delete it, everyone will immediately lose access to the "<ph name="GROUP_NAME">$1<ex>Vacation</ex></ph>" tab group, and it will be deleted from all devices.
-        </message>
-        <message name="IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_BODY" desc="Description for the confirming the member deleting the last tab of one or more shared groups. [ICU_Syntax]">
-          {NUM_GROUPS, plural, =1 {Keep this group to add tabs later, or leave it if you no longer want access to it} other {Keep these groups to add tabs later, or leave them if you no longer want access to them}}
         </message>
         <message name="IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_BODY_SINGULAR" desc="Description for the confirming the member deleting the last tab of one or more shared groups in singular form.">
           Keep this group to add tabs later, or leave it if you no longer want access to it.
@@ -13177,12 +13123,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <!-- /Delete Last Tab Dialog -->
 
       <!-- Page Action -->
-        <message name="IDS_DATA_SHARING_PAGE_ACTION_ADDED_NEW_TAB" desc="A description of a member adding a new tab for the data sharing page action.">
-          Added this tab
-        </message>
-        <message name="IDS_DATA_SHARING_PAGE_ACTION_CHANGED_TAB" desc="A description of a member changing a tab for the data sharing page action.">
-          Changed this tab
-        </message>
         <message name="IDS_ANCHORED_MESSAGE_EXPAND_BUTTON_TOOLTIP" desc="Tooltip for the anchored message expand button.">
           Show details
         </message>
@@ -16433,9 +16373,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       </message>
       <message name="IDS_SAVED_GROUP_AX_LABEL_CLOSED" desc="Used as part of the accessibility label text of a saved group button to describe if a saved group is closed in the tabstrip.">
         Closed
-      </message>
-      <message name="IDS_SAVED_GROUP_AX_LABEL_SHARED" desc="Used as part of the accessibility label text of a saved group button to describe if a saved group is shared">
-        Shared
       </message>
       <message name="IDS_TAB_AX_ANNOUNCE_MOVED_RIGHT" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the user inputs a hotkey for moving the currently-selected tab to the right">
         Tab moved right
