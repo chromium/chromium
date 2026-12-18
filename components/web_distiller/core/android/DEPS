@@ -2,3 +2,9 @@ include_rules = [
   "+components/embedder_support/android",
   "+components/web_distiller",
 ]
+
+specific_include_rules = {
+  ".*Test\\.java": [
+    "+mojo/public/java/bindings",
+  ],
+}
