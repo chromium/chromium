@@ -20,12 +20,22 @@ namespace zucchini {
 // A vacuous ReferenceReader that produces no references.
 class EmptyReferenceReader : public ReferenceReader {
  public:
+  EmptyReferenceReader() = default;
+  EmptyReferenceReader(const EmptyReferenceReader&) = delete;
+  EmptyReferenceReader& operator=(const EmptyReferenceReader&) = delete;
+
+  // ReferenceReader:
   std::optional<Reference> GetNext() override;
 };
 
-// A vacuous EmptyReferenceWriter that does not write.
+// A vacuous ReferenceWriter that does not write.
 class EmptyReferenceWriter : public ReferenceWriter {
  public:
+  EmptyReferenceWriter() = default;
+  EmptyReferenceWriter(const EmptyReferenceWriter&) = delete;
+  EmptyReferenceWriter& operator=(const EmptyReferenceWriter&) = delete;
+
+  // ReferenceWriter:
   void PutNext(Reference reference) override;
 };
 
@@ -80,6 +90,10 @@ class Disassembler {
   // This must be called once and before any other operation.
   virtual bool Parse(ConstBufferView image) = 0;
 
+  void set_image(ConstBufferView image) { image_ = image; }
+  void shrink_image(size_t new_size) { image_.shrink(new_size); }
+
+ private:
   // Raw image data. After Parse(), a Disassembler should shrink this to contain
   // only the portion containing the executable file it recognizes.
   ConstBufferView image_;

@@ -31,7 +31,7 @@ std::vector<ReferenceGroup> DisassemblerNoOp::MakeReferenceGroups() const {
 }
 
 bool DisassemblerNoOp::Parse(ConstBufferView image) {
-  image_ = image;
+  set_image(image);
   return true;
 }
 

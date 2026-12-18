@@ -627,7 +627,7 @@ std::unique_ptr<ReferenceReader> DisassemblerZtf::MakeReadAbs(offset_t lo,
   static_assert(digits >= 1 && digits <= kMaxDigitCount,
                 "|digits| must be in range [1, 3]");
   return std::make_unique<ZtfReferenceReader<ztf::LineCol>>(
-      lo, hi, image_, translator_, MakeZtfConfig<pool>(digits));
+      lo, hi, image(), translator_, MakeZtfConfig<pool>(digits));
 }
 
 template <uint8_t digits, DisassemblerZtf::ReferencePool pool>
@@ -636,7 +636,7 @@ std::unique_ptr<ReferenceReader> DisassemblerZtf::MakeReadRel(offset_t lo,
   static_assert(digits >= 1 && digits <= kMaxDigitCount,
                 "|digits| must be in range [1, 3]");
   return std::make_unique<ZtfReferenceReader<ztf::DeltaLineCol>>(
-      lo, hi, image_, translator_, MakeZtfConfig<pool>(digits));
+      lo, hi, image(), translator_, MakeZtfConfig<pool>(digits));
 }
 
 template <uint8_t digits, DisassemblerZtf::ReferencePool pool>
@@ -657,34 +657,34 @@ std::unique_ptr<ReferenceWriter> DisassemblerZtf::MakeWriteRel(
       image, translator_, MakeZtfConfig<pool>(digits));
 }
 
-bool DisassemblerZtf::Parse(ConstBufferView image) {
-  image_ = image;
-  if (!ReadZtfHeader(image_)) {
+bool DisassemblerZtf::Parse(ConstBufferView input) {
+  set_image(input);
+  if (!ReadZtfHeader(image())) {
     return false;
   }
 
-  CHECK_GE(image_.size(),
+  CHECK_GE(image().size(),
            static_cast<size_t>(kTotalMagicSize));  // Needs header and footer.
 
   // Find the terminating footer "txTZ\n" that indicates the end of the image.
   offset_t offset = 0;
-  for (; offset <= image_.size() - kFooterMagicSize; offset++) {
-    if (image_.read<uint8_t>(offset) == 't' &&
-        image_.read<uint8_t>(offset + 1) == 'x' &&
-        image_.read<uint8_t>(offset + 2) == 'T' &&
-        image_.read<uint8_t>(offset + 3) == 'Z' &&
-        image_.read<uint8_t>(offset + 4) == '\n') {
+  for (; offset <= image().size() - kFooterMagicSize; offset++) {
+    if (image().read<uint8_t>(offset) == 't' &&
+        image().read<uint8_t>(offset + 1) == 'x' &&
+        image().read<uint8_t>(offset + 2) == 'T' &&
+        image().read<uint8_t>(offset + 3) == 'Z' &&
+        image().read<uint8_t>(offset + 4) == '\n') {
       break;
     }
   }
 
   // If no footer is found before the end of the image then the parsing failed.
-  if (offset > image_.size() - kFooterMagicSize) {
+  if (offset > image().size() - kFooterMagicSize) {
     return false;
   }
-  image_.shrink(offset + kFooterMagicSize);
+  shrink_image(offset + kFooterMagicSize);
 
-  return translator_.Init(image_);
+  return translator_.Init(image());
 }
 
 }  // namespace zucchini

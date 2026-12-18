@@ -20,6 +20,8 @@ class CommandLine;
 
 }  // namespace base
 
+namespace zucchini {
+
 // Aggregated parameter for Main*() functions, to simplify interface.
 struct MainParams {
   const raw_ref<const base::CommandLine> command_line;
@@ -29,33 +31,35 @@ struct MainParams {
 };
 
 // Signature of a Zucchini Command Function.
-using CommandFunction = zucchini::status::Code (*)(MainParams);
+using CommandFunction = status::Code (*)(MainParams);
 
 // Command Function: Patch generation.
-zucchini::status::Code MainGen(MainParams params);
+status::Code MainGen(MainParams params);
 
 // Command Function: Patch application.
-zucchini::status::Code MainApply(MainParams params);
+status::Code MainApply(MainParams params);
 
 // Command Function: Verify patch format and compatibility.
-zucchini::status::Code MainVerify(MainParams params);
+status::Code MainVerify(MainParams params);
 
 // Command Function: Print Zucchini version and supported architectures.
-zucchini::status::Code MainInfo(MainParams params);
+status::Code MainInfo(MainParams params);
 
 // Command Function: Read and dump references from an executable.
-zucchini::status::Code MainRead(MainParams params);
+status::Code MainRead(MainParams params);
 
 // Command Function: Scan an archive file and detect executables.
-zucchini::status::Code MainDetect(MainParams params);
+status::Code MainDetect(MainParams params);
 
 // Command Function: Scan two archive files and match detected executables.
-zucchini::status::Code MainMatch(MainParams params);
+status::Code MainMatch(MainParams params);
 
 // Command Function: Compute CRC-32 of a file.
-zucchini::status::Code MainCrc32(MainParams params);
+status::Code MainCrc32(MainParams params);
 
 // Command Function: Compute suffix array of a file.
-zucchini::status::Code MainSuffixArray(MainParams params);
+status::Code MainSuffixArray(MainParams params);
+
+}  // namespace zucchini
 
 #endif  // COMPONENTS_ZUCCHINI_ZUCCHINI_COMMANDS_H_

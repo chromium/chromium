@@ -18,6 +18,8 @@ class CommandLine;
 
 }  // namespace base
 
+namespace zucchini {
+
 // To add a new Zucchini command:
 // 1. Declare the command's main function in zucchini_command.h. Its signature
 //    must match CommandFunction.
@@ -27,8 +29,10 @@ class CommandLine;
 // Searches |command_line| for Zucchini commands. If a unique command is found,
 // runs it (passes |out| and |err|), and logs resource usage. Otherwise prints
 // help message to |err|. Returns Zucchini status code for error handling.
-zucchini::status::Code RunZucchiniCommand(const base::CommandLine& command_line,
-                                          std::ostream& out,
-                                          std::ostream& err);
+status::Code RunZucchiniCommand(const base::CommandLine& command_line,
+                                std::ostream& out,
+                                std::ostream& err);
+
+}  // namespace zucchini
 
 #endif  // COMPONENTS_ZUCCHINI_MAIN_UTILS_H_

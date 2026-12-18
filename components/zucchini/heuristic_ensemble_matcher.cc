@@ -95,9 +95,6 @@ std::ostream& operator<<(std::ostream& stream, const Element& elt) {
 // the functionality to a separate class decouples formatting and printing logic
 // from matching logic. The base class consists of stubs.
 class MatchingInfoOut {
- protected:
-  MatchingInfoOut() = default;
-
  public:
   MatchingInfoOut(const MatchingInfoOut&) = delete;
   MatchingInfoOut& operator=(const MatchingInfoOut&) = delete;
@@ -124,6 +121,9 @@ class MatchingInfoOut {
   virtual void OutputScores(const std::string& stats) {}
 
   virtual void OutputTextGrid() {}
+
+ protected:
+  MatchingInfoOut() = default;
 };
 
 /******** MatchingInfoTerse ********/
@@ -255,7 +255,7 @@ HeuristicEnsembleMatcher::~HeuristicEnsembleMatcher() = default;
 
 bool HeuristicEnsembleMatcher::RunMatch(ConstBufferView old_image,
                                         ConstBufferView new_image) {
-  DCHECK(matches_.empty());
+  DCHECK(matches().empty());
   LOG(INFO) << "Start matching.";
 
   // Find all elements in "old" and "new".
@@ -350,7 +350,7 @@ bool HeuristicEnsembleMatcher::RunMatch(ConstBufferView old_image,
       const Element& best_old_element = (*old_elements)[best_iold];
       info_out->DeclareMatch(best_iold, inew, best_dist, is_identical);
       if (is_identical) {  // Skip "new" if identical match is found.
-        ++num_identical_;
+        set_num_identical(num_identical() + 1);
       } else {
         results.push_back({best_iold, inew, best_dist});
       }
@@ -371,14 +371,16 @@ bool HeuristicEnsembleMatcher::RunMatch(ConstBufferView old_image,
     }
     detector.Prepare();
     info_out->OutputScores(detector.RenderStats());
+    std::vector<ElementMatch> accepted_matches;
     for (const Results& result : results) {
       if (detector.DecideOutlier(result.dist) > 0) {
         info_out->DeclareOutlier(result.iold, result.inew);
       } else {
-        matches_.push_back(
+        accepted_matches.push_back(
             {(*old_elements)[result.iold], (*new_elements)[result.inew]});
       }
     }
+    set_matches(std::move(accepted_matches));
     info_out->OutputTextGrid();
   }
 

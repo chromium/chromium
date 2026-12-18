@@ -34,12 +34,14 @@
 #include "components/zucchini/zucchini_integration.h"
 #include "components/zucchini/zucchini_tools.h"
 
+namespace zucchini {
+
 namespace {
 
-using ::zucchini::status::kStatusFileReadError;
-using ::zucchini::status::kStatusInvalidNewImage;
-using ::zucchini::status::kStatusInvalidOldImage;
-using ::zucchini::status::kStatusSuccess;
+using status::kStatusFileReadError;
+using status::kStatusInvalidNewImage;
+using status::kStatusInvalidOldImage;
+using status::kStatusSuccess;
 
 /******** Command-line Switches ********/
 
@@ -50,8 +52,7 @@ constexpr char kSwitchRaw[] = "raw";
 constexpr char kSwitchStartScanAt[] = "start-scan-at";
 
 using MappedFileReaderResult =
-    base::expected<std::unique_ptr<zucchini::MappedFileReader>,
-                   zucchini::status::Code>;
+    base::expected<std::unique_ptr<MappedFileReader>, status::Code>;
 
 constexpr uint32_t kReadFlags = base::File::FLAG_OPEN | base::File::FLAG_READ |
                                 base::File::FLAG_WIN_SHARE_DELETE;
@@ -60,7 +61,7 @@ constexpr uint32_t kReadFlags = base::File::FLAG_OPEN | base::File::FLAG_READ |
 // `kStatusFileReadError` on failure.
 MappedFileReaderResult MapOpenedFile(base::File file,
                                      const base::FilePath& path) {
-  auto reader = std::make_unique<zucchini::MappedFileReader>(std::move(file));
+  auto reader = std::make_unique<MappedFileReader>(std::move(file));
   if (reader->HasError()) {
     LOG(ERROR) << "Error reading file " << path.value() << ": "
                << reader->error();
@@ -76,31 +77,30 @@ MappedFileReaderResult OpenMappedFile(const base::FilePath& path) {
 
 // Opens and maps `path`, returning `invalid_status` if the file exceeds
 // `kOffsetBound` before or after mapping.
-MappedFileReaderResult OpenMappedImageFile(
-    const base::FilePath& path,
-    std::string_view label,
-    zucchini::status::Code invalid_status) {
+MappedFileReaderResult OpenMappedImageFile(const base::FilePath& path,
+                                           std::string_view label,
+                                           status::Code invalid_status) {
   base::File file(path, kReadFlags);
   base::File::Info info;
   // Check before mapping so >4 GiB files fail cleanly on 32-bit builds, and
   // recheck the mapped size below for TOCTOU safety.
   if (file.IsValid() && file.GetInfo(&info) && !info.is_directory &&
       info.size >= 0 &&
-      !zucchini::IsImageSizeValid(static_cast<uint64_t>(info.size), label)) {
+      !IsImageSizeValid(static_cast<uint64_t>(info.size), label)) {
     return base::unexpected(invalid_status);
   }
   MappedFileReaderResult reader = MapOpenedFile(std::move(file), path);
   if (!reader.has_value()) {
     return reader;
   }
-  if (!zucchini::IsImageSizeValid((*reader)->region().size(), label)) {
+  if (!IsImageSizeValid((*reader)->region().size(), label)) {
     return base::unexpected(invalid_status);
   }
   return reader;
 }
 
-zucchini::GenerateOptions ReadGenerateOptions(const MainParams& params) {
-  zucchini::GenerateOptions options{
+GenerateOptions ReadGenerateOptions(const MainParams& params) {
+  GenerateOptions options{
       .imposed_matches =
           params.command_line->GetSwitchValueASCII(kSwitchImpose),
       .is_raw = params.command_line->HasSwitch(kSwitchRaw),
@@ -117,33 +117,33 @@ zucchini::GenerateOptions ReadGenerateOptions(const MainParams& params) {
 
 /******** Various Main*() functions ********/
 
-zucchini::status::Code MainGen(MainParams params) {
-  zucchini::GenerateOptions options = ReadGenerateOptions(params);
+status::Code MainGen(MainParams params) {
+  GenerateOptions options = ReadGenerateOptions(params);
   CHECK_EQ(3U, params.file_paths->size());
-  return zucchini::Generate((*params.file_paths)[0], (*params.file_paths)[1],
-                            (*params.file_paths)[2], options,
-                            params.command_line->HasSwitch(kSwitchKeep));
+  return Generate((*params.file_paths)[0], (*params.file_paths)[1],
+                  (*params.file_paths)[2], options,
+                  params.command_line->HasSwitch(kSwitchKeep));
 }
 
-zucchini::status::Code MainApply(MainParams params) {
+status::Code MainApply(MainParams params) {
   CHECK_EQ(3U, params.file_paths->size());
-  return zucchini::Apply((*params.file_paths)[0], (*params.file_paths)[1],
-                         (*params.file_paths)[2],
-                         params.command_line->HasSwitch(kSwitchKeep));
+  return Apply((*params.file_paths)[0], (*params.file_paths)[1],
+               (*params.file_paths)[2],
+               params.command_line->HasSwitch(kSwitchKeep));
 }
 
-zucchini::status::Code MainVerify(MainParams params) {
+status::Code MainVerify(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
-  return zucchini::VerifyPatch((*params.file_paths)[0]);
+  return VerifyPatch((*params.file_paths)[0]);
 }
 
-zucchini::status::Code MainInfo(MainParams params) {
+status::Code MainInfo(MainParams params) {
   CHECK_EQ(0U, params.file_paths->size());
-  zucchini::PrintInfo(*params.out);
+  PrintInfo(*params.out);
   return kStatusSuccess;
 }
 
-zucchini::status::Code MainRead(MainParams params) {
+status::Code MainRead(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   MappedFileReaderResult input = OpenMappedImageFile(
       (*params.file_paths)[0], "image", kStatusInvalidOldImage);
@@ -152,16 +152,16 @@ zucchini::status::Code MainRead(MainParams params) {
   }
 
   bool do_dump = params.command_line->HasSwitch(kSwitchDump);
-  zucchini::status::Code status =
-      zucchini::ReadReferences((*input)->region(), do_dump, *params.out);
+  status::Code status =
+      ReadReferences((*input)->region(), do_dump, *params.out);
   if (status != kStatusSuccess) {
     *params.err << "Fatal error found when dumping references." << std::endl;
   }
   return status;
 }
 
-zucchini::status::Code MainDetect(MainParams params) {
-  zucchini::GenerateOptions options = ReadGenerateOptions(params);
+status::Code MainDetect(MainParams params) {
+  GenerateOptions options = ReadGenerateOptions(params);
   CHECK_EQ(1U, params.file_paths->size());
   MappedFileReaderResult input = OpenMappedImageFile(
       (*params.file_paths)[0], "image", kStatusInvalidOldImage);
@@ -169,17 +169,17 @@ zucchini::status::Code MainDetect(MainParams params) {
     return input.error();
   }
 
-  std::vector<zucchini::ConstBufferView> sub_image_list;
-  zucchini::status::Code result = zucchini::DetectAll(
-      (*input)->region(), options, *params.out, &sub_image_list);
+  std::vector<ConstBufferView> sub_image_list;
+  status::Code result =
+      DetectAll((*input)->region(), options, *params.out, &sub_image_list);
   if (result != kStatusSuccess) {
     *params.err << "Fatal error found when detecting executables." << std::endl;
   }
   return result;
 }
 
-zucchini::status::Code MainMatch(MainParams params) {
-  zucchini::GenerateOptions options = ReadGenerateOptions(params);
+status::Code MainMatch(MainParams params) {
+  GenerateOptions options = ReadGenerateOptions(params);
   CHECK_EQ(2U, params.file_paths->size());
   MappedFileReaderResult old_image = OpenMappedImageFile(
       (*params.file_paths)[0], "old_file", kStatusInvalidOldImage);
@@ -192,27 +192,27 @@ zucchini::status::Code MainMatch(MainParams params) {
     return new_image.error();
   }
 
-  zucchini::status::Code status = zucchini::MatchAll(
-      (*old_image)->region(), (*new_image)->region(), options, *params.out);
+  status::Code status = MatchAll((*old_image)->region(), (*new_image)->region(),
+                                 options, *params.out);
   if (status != kStatusSuccess) {
     *params.err << "Fatal error found when matching executables." << std::endl;
   }
   return status;
 }
 
-zucchini::status::Code MainCrc32(MainParams params) {
+status::Code MainCrc32(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   MappedFileReaderResult input = OpenMappedFile((*params.file_paths)[0]);
   if (!input.has_value()) {
     return input.error();
   }
 
-  uint32_t crc = zucchini::CalculateCrc32((*input)->region());
-  *params.out << "CRC32: " << zucchini::AsHex<8>(crc) << std::endl;
+  uint32_t crc = CalculateCrc32((*input)->region());
+  *params.out << "CRC32: " << AsHex<8>(crc) << std::endl;
   return kStatusSuccess;
 }
 
-zucchini::status::Code MainSuffixArray(MainParams params) {
+status::Code MainSuffixArray(MainParams params) {
   CHECK_EQ(1U, params.file_paths->size());
   MappedFileReaderResult input = OpenMappedImageFile(
       (*params.file_paths)[0], "image", kStatusInvalidOldImage);
@@ -220,8 +220,10 @@ zucchini::status::Code MainSuffixArray(MainParams params) {
     return input.error();
   }
 
-  zucchini::ImageIndex image_index((*input)->region());
-  zucchini::EncodedView view_raw(image_index);
-  zucchini::MakeSuffixArray<zucchini::InducedSuffixSort>(view_raw, size_t{256});
+  ImageIndex image_index((*input)->region());
+  EncodedView view_raw(image_index);
+  MakeSuffixArray<InducedSuffixSort>(view_raw, size_t{256});
   return kStatusSuccess;
 }
+
+}  // namespace zucchini

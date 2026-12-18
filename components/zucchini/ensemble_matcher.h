@@ -7,6 +7,7 @@
 
 #include <stddef.h>
 
+#include <utility>
 #include <vector>
 
 #include "components/zucchini/buffer_view.h"
@@ -46,6 +47,14 @@ class EnsembleMatcher {
   // Post-processes |matches_| to remove potentially unfavorable entries.
   void Trim();
 
+  void set_matches(std::vector<ElementMatch> matches) {
+    matches_ = std::move(matches);
+  }
+  void set_num_identical(size_t num_identical) {
+    num_identical_ = num_identical;
+  }
+
+ private:
   // Storage of matched elements: A list of matched pairs, where the list of
   // "new" elements have increasing offsets and don't overlap. May be empty.
   std::vector<ElementMatch> matches_;

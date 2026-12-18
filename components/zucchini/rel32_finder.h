@@ -130,10 +130,14 @@ class Rel32Finder {
   // NextIterators are nulls.
   virtual NextIterators Scan(ConstBufferView region) = 0;
 
-  const ConstBufferView image_;
-  AddressTranslator::OffsetToRvaCache offset_to_rva_;
+  ConstBufferView image() const { return image_; }
+  AddressTranslator::OffsetToRvaCache& offset_to_rva() {
+    return offset_to_rva_;
+  }
 
  private:
+  const ConstBufferView image_;
+  AddressTranslator::OffsetToRvaCache offset_to_rva_;
   ConstBufferView region_;
   ConstBufferView::const_iterator accept_it_ = nullptr;
 };
@@ -159,7 +163,7 @@ class Rel32FinderIntel : public Rel32Finder {
   using Rel32Finder::Rel32Finder;
 
   // Returns the cached result from the last successful FindNext().
-  const Result& GetRel32() { return rel32_; }
+  const Result& GetRel32() const { return rel32_; }
 
  protected:
   // Helper for Scan() that also assigns |rel32_|.
@@ -167,11 +171,12 @@ class Rel32FinderIntel : public Rel32Finder {
                                        uint32_t code_size,
                                        bool can_point_outside_section);
 
-  // Cached results.
-  Result rel32_;
-
   // Rel32Finder:
   NextIterators Scan(ConstBufferView region) override = 0;
+
+ private:
+  // Cached results.
+  Result rel32_;
 };
 
 // X86 instructions.
@@ -218,6 +223,9 @@ class Rel32FinderArm : public Rel32Finder {
   Rel32FinderArm& operator=(const Rel32FinderArm&) = delete;
   ~Rel32FinderArm() override;
 
+  // Returns the cached result from the last successful FindNext().
+  const Result& GetRel32() const { return rel32_; }
+
   // Helper for Scan*() that also assigns |rel32_|.
   NextIterators SetResult(Result result,
                           ConstBufferView::const_iterator cursor,
@@ -226,7 +234,7 @@ class Rel32FinderArm : public Rel32Finder {
   // SetResult() for end of scan.
   NextIterators SetEmptyResult();
 
- protected:
+ private:
   // Cached results.
   Result rel32_;
 };
@@ -241,8 +249,6 @@ class Rel32FinderAArch32
   Rel32FinderAArch32(const Rel32FinderAArch32&) = delete;
   Rel32FinderAArch32& operator=(const Rel32FinderAArch32&) = delete;
   ~Rel32FinderAArch32() override;
-
-  const Result& GetRel32() const { return rel32_; }
 
  private:
   // Rel32 extraction, assuming segment is in ARM mode.
@@ -269,8 +275,6 @@ class Rel32FinderAArch64
   Rel32FinderAArch64(const Rel32FinderAArch64&) = delete;
   Rel32FinderAArch64& operator=(const Rel32FinderAArch64&) = delete;
   ~Rel32FinderAArch64() override;
-
-  const Result& GetRel32() const { return rel32_; }
 
  private:
   // Rel32Finder:

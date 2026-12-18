@@ -41,6 +41,7 @@ class Rel32ReaderX86 : public ReferenceReader {
   Rel32ReaderX86& operator=(const Rel32ReaderX86&) = delete;
   ~Rel32ReaderX86() override;
 
+  // ReferenceReader:
   // Returns the next reference, or std::nullopt if exhausted.
   std::optional<Reference> GetNext() override;
 
@@ -65,6 +66,7 @@ class Rel32WriterX86 : public ReferenceWriter {
   Rel32WriterX86& operator=(const Rel32WriterX86&) = delete;
   ~Rel32WriterX86() override;
 
+  // ReferenceWriter:
   void PutNext(Reference ref) override;
 
  private:
@@ -96,6 +98,7 @@ class Rel32ReaderArm : public ReferenceReader {
   Rel32ReaderArm(const Rel32ReaderArm&) = delete;
   Rel32ReaderArm& operator=(const Rel32ReaderArm&) = delete;
 
+  // ReferenceReader:
   std::optional<Reference> GetNext() override {
     while (cur_it_ < rel32_end_ && *cur_it_ < hi_) {
       offset_t location = *(cur_it_++);
@@ -134,6 +137,7 @@ class Rel32WriterArm : public ReferenceWriter {
   Rel32WriterArm(const Rel32WriterArm&) = delete;
   Rel32WriterArm& operator=(const Rel32WriterArm&) = delete;
 
+  // ReferenceWriter:
   void PutNext(Reference ref) override {
     CodeT code = AddrTraits::Fetch(mutable_view_, ref.location);
     rva_t instr_rva = offset_to_rva_.Convert(ref.location);
@@ -181,9 +185,6 @@ void OutputArmCopyDispFailure(uint32_t addr_type);
 // Mixer for ARM rel32 References of a specific type.
 template <class AddrTraits>
 class Rel32MixerArm : public ReferenceMixer {
-  using CodeT = typename AddrTraits::code_t;
-  static constexpr size_t kCodeWidth = sizeof(CodeT);
-
  public:
   Rel32MixerArm(ConstBufferView src_image, ConstBufferView dst_image)
       : src_image_(src_image), dst_image_(dst_image) {}
@@ -191,6 +192,7 @@ class Rel32MixerArm : public ReferenceMixer {
   Rel32MixerArm& operator=(const Rel32MixerArm&) = delete;
   ~Rel32MixerArm() override = default;
 
+  // ReferenceMixer:
   ConstBufferView Mix(offset_t src_offset, offset_t dst_offset) override {
     ConstBufferView::const_iterator new_it =
         UNSAFE_TODO(dst_image_.begin() + dst_offset);
@@ -207,6 +209,9 @@ class Rel32MixerArm : public ReferenceMixer {
   }
 
  private:
+  using CodeT = typename AddrTraits::code_t;
+  static constexpr size_t kCodeWidth = sizeof(CodeT);
+
   ConstBufferView src_image_;
   ConstBufferView dst_image_;
 

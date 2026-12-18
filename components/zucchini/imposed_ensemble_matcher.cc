@@ -131,7 +131,7 @@ ImposedEnsembleMatcher::~ImposedEnsembleMatcher() = default;
 
 bool ImposedEnsembleMatcher::RunMatch(ConstBufferView old_image,
                                       ConstBufferView new_image) {
-  DCHECK(matches_.empty());
+  DCHECK(matches().empty());
   LOG(INFO) << "Start matching.";
   ImposedMatchParser parser;
   ImposedMatchParser::Status status =
@@ -145,8 +145,8 @@ bool ImposedEnsembleMatcher::RunMatch(ConstBufferView old_image,
     LOG(ERROR) << "Imposed match failed with error code " << status << ".";
     return false;
   }
-  num_identical_ = parser.num_identical();
-  matches_ = std::move(*parser.mutable_matches());
+  set_num_identical(parser.num_identical());
+  set_matches(std::move(*parser.mutable_matches()));
   Trim();
   return true;
 }

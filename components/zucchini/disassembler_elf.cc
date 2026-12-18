@@ -216,7 +216,7 @@ DisassemblerElf<TraitsT>::DisassemblerElf() : Disassembler(2) {}
 
 template <class TraitsT>
 bool DisassemblerElf<TraitsT>::Parse(ConstBufferView image) {
-  image_ = image;
+  set_image(image);
   return ParseHeader();
 }
 
@@ -225,7 +225,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElf<TraitsT>::MakeReadRelocs(
     offset_t lo,
     offset_t hi) {
   DCHECK_LE(lo, hi);
-  DCHECK_LE(hi, image_.size());
+  DCHECK_LE(hi, image().size());
 
   ParseAndStoreInterestingSectionHeaders();
   if (reloc_section_dims_.empty()) {
@@ -233,7 +233,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElf<TraitsT>::MakeReadRelocs(
   }
 
   return std::make_unique<RelocReaderElf>(
-      image_, Traits::kBitness, reloc_section_dims_,
+      image(), Traits::kBitness, reloc_section_dims_,
       supported_relocation_type(), lo, hi, translator_);
 }
 
@@ -245,34 +245,34 @@ std::unique_ptr<ReferenceWriter> DisassemblerElf<TraitsT>::MakeWriteRelocs(
 
 template <class TraitsT>
 bool DisassemblerElf<TraitsT>::ParseHeader() {
-  BufferSource source(image_);
+  BufferSource source(image());
   // Ensure any offsets will fit within the |image_|'s bounds.
-  if (!base::IsValueInRangeForNumericType<offset_t>(image_.size())) {
+  if (!base::IsValueInRangeForNumericType<offset_t>(image().size())) {
     return false;
   }
 
   // Ensures |header_| is valid later on.
-  if (!QuickDetect(image_)) {
+  if (!QuickDetect(image())) {
     return false;
   }
 
   header_ = source.GetPointer<typename Traits::Elf_Ehdr>();
 
-  source = BufferSource(image_, header_->e_shoff);
+  source = BufferSource(image(), header_->e_shoff);
   sections_ = source.GetArray<typename Traits::Elf_Shdr>(header_->e_shnum);
   if (sections_.empty()) {
     return false;
   }
   offset_t section_table_end =
-      base::checked_cast<offset_t>(source.begin() - image_.begin());
+      base::checked_cast<offset_t>(source.begin() - image().begin());
 
-  source = BufferSource(image_, header_->e_phoff);
+  source = BufferSource(image(), header_->e_phoff);
   auto segments = source.GetArray<typename Traits::Elf_Phdr>(header_->e_phnum);
   if (segments.size() != header_->e_phnum) {
     return false;
   }
   offset_t segment_table_end =
-      base::checked_cast<offset_t>(source.begin() - image_.begin());
+      base::checked_cast<offset_t>(source.begin() - image().begin());
 
   // Check string section -- even though we've stopped using them.
   elf::Elf32_Half string_section_id = header_->e_shstrndx;
@@ -282,7 +282,7 @@ bool DisassemblerElf<TraitsT>::ParseHeader() {
   size_t section_names_size = sections_[string_section_id].sh_size;
   if (section_names_size > 0) {
     // If nonempty, then last byte of string section must be null.
-    source = BufferSource(image_, sections_[string_section_id].sh_offset);
+    source = BufferSource(image(), sections_[string_section_id].sh_offset);
     auto section_names = source.GetArray<char>(section_names_size);
     if (section_names.empty() || section_names.back() != '\0') {
       return false;
@@ -301,8 +301,8 @@ bool DisassemblerElf<TraitsT>::ParseHeader() {
     base::CheckedNumeric<offset_t> checked_segment_end = segment.p_offset;
     checked_segment_end += segment.p_filesz;
     if (!checked_segment_end.AssignIfValid(&segment_end) ||
-        !image_.covers({static_cast<size_t>(segment.p_offset),
-                        static_cast<size_t>(segment.p_filesz)})) {
+        !image().covers({static_cast<size_t>(segment.p_offset),
+                         static_cast<size_t>(segment.p_filesz)})) {
       return false;
     }
     offset_bound = std::max(offset_bound, segment_end);
@@ -314,7 +314,7 @@ bool DisassemblerElf<TraitsT>::ParseHeader() {
   section_judgements_.reserve(sections_.size());
 
   for (const typename Traits::Elf_Shdr& section : sections_) {
-    int judgement = JudgeSection<Traits>(image_.size(), &section);
+    int judgement = JudgeSection<Traits>(image().size(), &section);
     section_judgements_.push_back(judgement);
     if ((judgement & kSectionBitSafe) == 0) {
       return false;
@@ -339,8 +339,8 @@ bool DisassemblerElf<TraitsT>::ParseHeader() {
     return false;
   }
 
-  DCHECK_LE(offset_bound, image_.size());
-  image_.shrink(offset_bound);
+  DCHECK_LE(offset_bound, image().size());
+  shrink_image(offset_bound);
   return true;
 }
 
@@ -393,7 +393,7 @@ void DisassemblerElf<TraitsT>::ParseAndStoreAbs32() {
   // Abs32 references must have targets translatable to offsets. Remove those
   // that are unable to do so.
   size_t num_untranslatable =
-      RemoveUntranslatableAbs32(image_, {Traits::kBitness, kElfImageBase},
+      RemoveUntranslatableAbs32(image(), {Traits::kBitness, kElfImageBase},
                                 translator_, &abs32_locations_);
   LOG_IF(WARNING, num_untranslatable) << "Removed " << num_untranslatable
                                       << " untranslatable abs32 references.";
@@ -452,22 +452,22 @@ void DisassemblerElfIntel<TraitsT>::ParseExecSection(
     const typename TraitsT::Elf_Shdr& section) {
   constexpr int kAbs32Width = Traits::kVAWidth;
 
-  // |this->| is needed to access protected members of templated base class. To
-  // reduce noise, use local references for these.
-  ConstBufferView& image_ = this->image_;
-  const AddressTranslator& translator_ = this->translator_;
-  auto& abs32_locations_ = this->abs32_locations_;
+  // `this->` is needed to access members of templated base class. To reduce
+  // noise, bind local references.
+  const ConstBufferView image = this->image();
+  const AddressTranslator& translator = this->translator();
+  const auto& abs32_locations = this->abs32_locations();
 
   // Range of values was ensured in ParseHeader().
   rva_t start_rva = base::checked_cast<rva_t>(section.sh_addr);
   rva_t end_rva = base::checked_cast<rva_t>(start_rva + section.sh_size);
 
-  AddressTranslator::RvaToOffsetCache target_rva_checker(translator_);
+  AddressTranslator::RvaToOffsetCache target_rva_checker(translator);
 
-  ConstBufferView region(UNSAFE_TODO(image_.begin() + section.sh_offset),
+  ConstBufferView region(UNSAFE_TODO(image.begin() + section.sh_offset),
                          section.sh_size);
-  Abs32GapFinder gap_finder(image_, region, abs32_locations_, kAbs32Width);
-  typename TraitsT::Rel32FinderUse rel_finder(image_, translator_);
+  Abs32GapFinder gap_finder(image, region, abs32_locations, kAbs32Width);
+  typename TraitsT::Rel32FinderUse rel_finder(image, translator);
   // Iterate over gaps between abs32 references, to avoid collision.
   while (gap_finder.FindNext()) {
     rel_finder.SetRegion(gap_finder.GetGap());
@@ -497,10 +497,10 @@ std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TraitsT>::MakeReadAbs32(
   // TODO(huangs): Don't use Abs32RvaExtractorWin32 here; use new class that
   // caters to different ELF architectures.
   Abs32RvaExtractorWin32 abs_rva_extractor(
-      this->image_, AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
-      this->abs32_locations_, lo, hi);
+      this->image(), AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
+      this->abs32_locations(), lo, hi);
   return std::make_unique<Abs32ReaderWin32>(std::move(abs_rva_extractor),
-                                            this->translator_);
+                                            this->translator());
 }
 
 template <class TraitsT>
@@ -508,7 +508,7 @@ std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
       image, AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
-      this->translator_);
+      this->translator());
 }
 
 template <class TraitsT>
@@ -516,14 +516,14 @@ std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TraitsT>::MakeReadRel32(
     offset_t lo,
     offset_t hi) {
   this->ParseAndStoreRel32();
-  return std::make_unique<Rel32ReaderX86>(this->image_, lo, hi,
-                                          &rel32_locations_, this->translator_);
+  return std::make_unique<Rel32ReaderX86>(
+      this->image(), lo, hi, &rel32_locations_, this->translator());
 }
 
 template <class TraitsT>
 std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TraitsT>::MakeWriteRel32(
     MutableBufferView image) {
-  return std::make_unique<Rel32WriterX86>(image, this->translator_);
+  return std::make_unique<Rel32WriterX86>(image, this->translator());
 }
 
 // Explicit instantiation for supported classes.
@@ -545,26 +545,26 @@ DisassemblerElfArm<TraitsT>::~DisassemblerElfArm() = default;
 template <class TraitsT>
 bool DisassemblerElfArm<TraitsT>::IsTargetOffsetInExecSection(
     offset_t offset) const {
-  DCHECK(this->has_parsed_section_headers_);
+  DCHECK(this->has_parsed_section_headers());
   // Executable sections can appear in large numbers in .o files and in
   // pathological cases. Since this function may be called for each reference
   // candidate, linear search may be too slow (so use binary search).
-  return IsTargetOffsetInElfSectionList(this->exec_headers_, offset);
+  return IsTargetOffsetInElfSectionList(this->exec_headers(), offset);
 }
 
 template <class TraitsT>
 void DisassemblerElfArm<TraitsT>::ParseExecSection(
     const typename TraitsT::Elf_Shdr& section) {
-  ConstBufferView& image_ = this->image_;
-  const AddressTranslator& translator_ = this->translator_;
-  auto& abs32_locations_ = this->abs32_locations_;
+  const ConstBufferView image = this->image();
+  const AddressTranslator& translator = this->translator();
+  const auto& abs32_locations = this->abs32_locations();
 
-  ConstBufferView region(UNSAFE_TODO(image_.begin() + section.sh_offset),
+  ConstBufferView region(UNSAFE_TODO(image.begin() + section.sh_offset),
                          section.sh_size);
-  Abs32GapFinder gap_finder(image_, region, abs32_locations_, Traits::kVAWidth);
+  Abs32GapFinder gap_finder(image, region, abs32_locations, Traits::kVAWidth);
   std::unique_ptr<typename Traits::Rel32FinderUse> rel_finder =
       MakeRel32Finder(section);
-  AddressTranslator::RvaToOffsetCache rva_to_offset(translator_);
+  AddressTranslator::RvaToOffsetCache rva_to_offset(translator);
   while (gap_finder.FindNext()) {
     rel_finder->SetRegion(gap_finder.GetGap());
     while (rel_finder->FindNext()) {
@@ -596,18 +596,18 @@ std::unique_ptr<ReferenceReader> DisassemblerElfArm<TraitsT>::MakeReadAbs32(
     offset_t hi) {
   this->ParseAndStoreAbs32();
   // TODO(huangs): Reconcile the use of Win32-specific classes in ARM code!
-  Abs32RvaExtractorWin32 abs_rva_extractor(this->image_,
+  Abs32RvaExtractorWin32 abs_rva_extractor(this->image(),
                                            AbsoluteAddress(Traits::kBitness, 0),
-                                           this->abs32_locations_, lo, hi);
+                                           this->abs32_locations(), lo, hi);
   return std::make_unique<Abs32ReaderWin32>(std::move(abs_rva_extractor),
-                                            this->translator_);
+                                            this->translator());
 }
 
 template <class TraitsT>
 std::unique_ptr<ReferenceWriter> DisassemblerElfArm<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
-      image, AbsoluteAddress(Traits::kBitness, 0), this->translator_);
+      image, AbsoluteAddress(Traits::kBitness, 0), this->translator());
 }
 
 template <class TraitsT>
@@ -620,7 +620,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElfArm<TraitsT>::MakeReadRel32(
                 "rel32_locations_table_.");
   this->ParseAndStoreRel32();
   return std::make_unique<Rel32ReaderArm<AddrTraits>>(
-      this->translator_, this->image_,
+      this->translator(), this->image(),
       this->rel32_locations_table_[AddrTraits::kAddrType], lower, upper);
 }
 
@@ -628,7 +628,8 @@ template <class TraitsT>
 template <class AddrTraits>
 std::unique_ptr<ReferenceWriter> DisassemblerElfArm<TraitsT>::MakeWriteRel32(
     MutableBufferView image) {
-  return std::make_unique<Rel32WriterArm<AddrTraits>>(this->translator_, image);
+  return std::make_unique<Rel32WriterArm<AddrTraits>>(this->translator(),
+                                                      image);
 }
 
 template <class TraitsT>
@@ -703,7 +704,7 @@ std::vector<ReferenceGroup> DisassemblerElfAArch32::MakeReferenceGroups()
 std::unique_ptr<DisassemblerElfAArch32::Traits::Rel32FinderUse>
 DisassemblerElfAArch32::MakeRel32Finder(
     const typename Traits::Elf_Shdr& section) {
-  return std::make_unique<Rel32FinderAArch32>(image_, translator_,
+  return std::make_unique<Rel32FinderAArch32>(image(), translator(),
                                               IsExecSectionThumb2(section));
 }
 
@@ -713,7 +714,7 @@ bool DisassemblerElfAArch32::IsExecSectionThumb2(
   if (section.sh_addr % 4 != 0 || section.sh_size % 4 != 0) {
     return true;
   }
-  const uint8_t* first = UNSAFE_TODO(image_.begin() + section.sh_offset);
+  const uint8_t* first = UNSAFE_TODO(image().begin() + section.sh_offset);
   const uint8_t* end = UNSAFE_TODO(first + section.sh_size);
   // Each instruction in 32-bit ARM (little-endian) looks like
   //   ?? ?? ?? X?,
@@ -787,7 +788,7 @@ std::vector<ReferenceGroup> DisassemblerElfAArch64::MakeReferenceGroups()
 std::unique_ptr<DisassemblerElfAArch64::Traits::Rel32FinderUse>
 DisassemblerElfAArch64::MakeRel32Finder(
     const typename Traits::Elf_Shdr& section) {
-  return std::make_unique<Rel32FinderAArch64>(image_, translator_);
+  return std::make_unique<Rel32FinderAArch64>(image(), translator());
 }
 
 // Explicit instantiation for supported classes.

@@ -33,6 +33,12 @@ namespace zucchini {
 //     los << std::endl;  // Important!
 //   }
 class LimitedOutputStream : public std::ostream {
+ public:
+  LimitedOutputStream(std::ostream& os, int limit);
+  LimitedOutputStream(const LimitedOutputStream&) = delete;
+  LimitedOutputStream& operator=(const LimitedOutputStream&) = delete;
+  bool full() const { return buf_.full(); }
+
  private:
   class StreamBuf : public std::stringbuf {
    public:
@@ -41,7 +47,9 @@ class LimitedOutputStream : public std::ostream {
     StreamBuf& operator=(const StreamBuf&) = delete;
     ~StreamBuf() override;
 
+    // std::stringbuf:
     int sync() override;
+
     bool full() const { return counter_ >= limit_; }
 
    private:
@@ -50,13 +58,6 @@ class LimitedOutputStream : public std::ostream {
     int counter_ = 0;
   };
 
- public:
-  LimitedOutputStream(std::ostream& os, int limit);
-  LimitedOutputStream(const LimitedOutputStream&) = delete;
-  LimitedOutputStream& operator=(const LimitedOutputStream&) = delete;
-  bool full() const { return buf_.full(); }
-
- private:
   StreamBuf buf_;
 };
 

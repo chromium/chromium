@@ -9,8 +9,7 @@
 
 #include <array>
 
-namespace zucchini {
-namespace dex {
+namespace zucchini::dex {
 // Contains types that models DEX executable format data structures.
 // See https://source.android.com/devices/tech/dalvik/dex-format
 
@@ -328,7 +327,6 @@ struct TryItem {
 
 #pragma pack(pop)
 
-}  // namespace dex
-}  // namespace zucchini
+}  // namespace zucchini::dex
 
 #endif  // COMPONENTS_ZUCCHINI_TYPE_DEX_H_

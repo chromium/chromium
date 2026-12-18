@@ -1098,7 +1098,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadStringIdToStringData(
     offset_t lo,
     offset_t hi) {
   // dex::StringIdItem::string_data_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, string_map_item_, sizeof(dex::StringIdItem),
       offsetof(dex::StringIdItem, string_data_off), std::move(mapper));
@@ -1108,7 +1108,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadTypeIdToDescriptorStringId32(offset_t lo,
                                                       offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::TypeIdItem::descriptor_idx)>, image_,
+      ReadTargetIndex<decltype(dex::TypeIdItem::descriptor_idx)>, image(),
       string_map_item_, sizeof(dex::StringIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, type_map_item_, sizeof(dex::TypeIdItem),
@@ -1118,7 +1118,7 @@ DisassemblerDex::MakeReadTypeIdToDescriptorStringId32(offset_t lo,
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadProtoIdToShortyStringId32(offset_t lo, offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ProtoIdItem::shorty_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ProtoIdItem::shorty_idx)>, image(),
       string_map_item_, sizeof(dex::StringIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, proto_map_item_, sizeof(dex::ProtoIdItem),
@@ -1128,7 +1128,7 @@ DisassemblerDex::MakeReadProtoIdToShortyStringId32(offset_t lo, offset_t hi) {
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadProtoIdToReturnTypeId32(offset_t lo, offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ProtoIdItem::return_type_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ProtoIdItem::return_type_idx)>, image(),
       type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, proto_map_item_, sizeof(dex::ProtoIdItem),
@@ -1138,7 +1138,7 @@ DisassemblerDex::MakeReadProtoIdToReturnTypeId32(offset_t lo, offset_t hi) {
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadProtoIdToParametersTypeList(offset_t lo, offset_t hi) {
   // dex::ProtoIdItem::parameters_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, proto_map_item_, sizeof(dex::ProtoIdItem),
       offsetof(dex::ProtoIdItem, parameters_off), std::move(mapper));
@@ -1148,7 +1148,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadFieldToClassTypeId16(
     offset_t lo,
     offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::FieldIdItem::class_idx)>, image_,
+      ReadTargetIndex<decltype(dex::FieldIdItem::class_idx)>, image(),
       type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, field_map_item_, sizeof(dex::FieldIdItem),
@@ -1160,7 +1160,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadFieldToTypeId16(
     offset_t hi) {
   auto mapper =
       base::BindRepeating(ReadTargetIndex<decltype(dex::FieldIdItem::type_idx)>,
-                          image_, type_map_item_, sizeof(dex::TypeIdItem));
+                          image(), type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, field_map_item_, sizeof(dex::FieldIdItem),
       offsetof(dex::FieldIdItem, type_idx), std::move(mapper));
@@ -1171,7 +1171,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadFieldToNameStringId32(
     offset_t hi) {
   auto mapper =
       base::BindRepeating(ReadTargetIndex<decltype(dex::FieldIdItem::name_idx)>,
-                          image_, string_map_item_, sizeof(dex::StringIdItem));
+                          image(), string_map_item_, sizeof(dex::StringIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, field_map_item_, sizeof(dex::FieldIdItem),
       offsetof(dex::FieldIdItem, name_idx), std::move(mapper));
@@ -1180,7 +1180,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadFieldToNameStringId32(
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadMethodIdToClassTypeId16(offset_t lo, offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::MethodIdItem::class_idx)>, image_,
+      ReadTargetIndex<decltype(dex::MethodIdItem::class_idx)>, image(),
       type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, method_map_item_, sizeof(dex::MethodIdItem),
@@ -1191,7 +1191,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadMethodIdToProtoId16(
     offset_t lo,
     offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::MethodIdItem::proto_idx)>, image_,
+      ReadTargetIndex<decltype(dex::MethodIdItem::proto_idx)>, image(),
       proto_map_item_, sizeof(dex::ProtoIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, method_map_item_, sizeof(dex::MethodIdItem),
@@ -1201,7 +1201,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadMethodIdToProtoId16(
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadMethodIdToNameStringId32(offset_t lo, offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::MethodIdItem::name_idx)>, image_,
+      ReadTargetIndex<decltype(dex::MethodIdItem::name_idx)>, image(),
       string_map_item_, sizeof(dex::StringIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, method_map_item_, sizeof(dex::MethodIdItem),
@@ -1211,7 +1211,7 @@ DisassemblerDex::MakeReadMethodIdToNameStringId32(offset_t lo, offset_t hi) {
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToClassTypeId32(offset_t lo, offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ClassDefItem::class_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ClassDefItem::class_idx)>, image(),
       type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
@@ -1222,7 +1222,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToSuperClassTypeId32(offset_t lo,
                                                       offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ClassDefItem::superclass_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ClassDefItem::superclass_idx)>, image(),
       type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
@@ -1233,7 +1233,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToInterfacesTypeList(offset_t lo,
                                                       offset_t hi) {
   // dex::ClassDefItem::interfaces_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
       offsetof(dex::ClassDefItem, interfaces_off), std::move(mapper));
@@ -1243,7 +1243,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToSourceFileStringId32(offset_t lo,
                                                         offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ClassDefItem::source_file_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ClassDefItem::source_file_idx)>, image(),
       string_map_item_, sizeof(dex::StringIdItem));
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
@@ -1254,7 +1254,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToAnnotationDirectory(offset_t lo,
                                                        offset_t hi) {
   // dex::ClassDefItem::annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
       offsetof(dex::ClassDefItem, annotations_off), std::move(mapper));
@@ -1264,7 +1264,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadClassDefToClassData(
     offset_t lo,
     offset_t hi) {
   // dex::ClassDefItem::class_data_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
       offsetof(dex::ClassDefItem, class_data_off), std::move(mapper));
@@ -1274,7 +1274,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadClassDefToStaticValuesEncodedArray(offset_t lo,
                                                             offset_t hi) {
   // dex::ClassDefItem::static_values_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, class_def_map_item_, sizeof(dex::ClassDefItem),
       offsetof(dex::ClassDefItem, static_values_off), std::move(mapper));
@@ -1282,7 +1282,7 @@ DisassemblerDex::MakeReadClassDefToStaticValuesEncodedArray(offset_t lo,
 
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadCallSiteIdToCallSite32(offset_t lo, offset_t hi) {
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<ItemReferenceReader>(
       lo, hi, call_site_map_item_, sizeof(dex::CallSiteIdItem),
       offsetof(dex::CallSiteIdItem, call_site_off), std::move(mapper));
@@ -1290,7 +1290,7 @@ DisassemblerDex::MakeReadCallSiteIdToCallSite32(offset_t lo, offset_t hi) {
 
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadMethodHandleToFieldId16(offset_t lo, offset_t hi) {
-  auto mapper = base::BindRepeating(ReadMethodHandleFieldOrMethodId, image_,
+  auto mapper = base::BindRepeating(ReadMethodHandleFieldOrMethodId, image(),
                                     field_map_item_, sizeof(dex::FieldIdItem),
                                     dex::MethodHandleType::kStaticPut,
                                     dex::MethodHandleType::kInstanceGet);
@@ -1306,7 +1306,7 @@ DisassemblerDex::MakeReadMethodHandleToFieldId16(offset_t lo, offset_t hi) {
 
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadMethodHandleToMethodId16(offset_t lo, offset_t hi) {
-  auto mapper = base::BindRepeating(ReadMethodHandleFieldOrMethodId, image_,
+  auto mapper = base::BindRepeating(ReadMethodHandleFieldOrMethodId, image(),
                                     method_map_item_, sizeof(dex::MethodIdItem),
                                     dex::MethodHandleType::kInvokeStatic,
                                     dex::MethodHandleType::kInvokeInterface);
@@ -1325,7 +1325,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadTypeListToTypeId16(
     offset_t hi) {
   auto mapper =
       base::BindRepeating(ReadTargetIndex<decltype(dex::TypeItem::type_idx)>,
-                          image_, type_map_item_, sizeof(dex::TypeIdItem));
+                          image(), type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::TypeItem, type_idx), type_list_offsets_,
       std::move(mapper));
@@ -1334,7 +1334,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadTypeListToTypeId16(
 std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationSetToAnnotation(offset_t lo, offset_t hi) {
   // dex::AnnotationOffItem::annotation_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::AnnotationOffItem, annotation_off),
       annotation_set_offsets_, std::move(mapper));
@@ -1344,7 +1344,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationSetRefListToAnnotationSet(offset_t lo,
                                                              offset_t hi) {
   // dex::AnnotationSetRefItem::annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::AnnotationSetRefItem, annotations_off),
       annotation_set_ref_list_offsets_, std::move(mapper));
@@ -1354,7 +1354,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationsDirectoryToClassAnnotationSet(offset_t lo,
                                                                   offset_t hi) {
   // dex::AnnotationsDirectoryItem::class_annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::AnnotationsDirectoryItem, class_annotations_off),
       annotations_directory_item_offsets_, std::move(mapper));
@@ -1364,7 +1364,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationsDirectoryToFieldId32(offset_t lo,
                                                          offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::FieldAnnotation::field_idx)>, image_,
+      ReadTargetIndex<decltype(dex::FieldAnnotation::field_idx)>, image(),
       field_map_item_, sizeof(dex::FieldIdItem));
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::FieldAnnotation, field_idx),
@@ -1375,7 +1375,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationsDirectoryToFieldAnnotationSet(offset_t lo,
                                                                   offset_t hi) {
   // dex::FieldAnnotation::annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::FieldAnnotation, annotations_off),
       annotations_directory_item_field_annotation_offsets_, std::move(mapper));
@@ -1385,7 +1385,7 @@ std::unique_ptr<ReferenceReader>
 DisassemblerDex::MakeReadAnnotationsDirectoryToMethodId32(offset_t lo,
                                                           offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::MethodAnnotation::method_idx)>, image_,
+      ReadTargetIndex<decltype(dex::MethodAnnotation::method_idx)>, image(),
       method_map_item_, sizeof(dex::MethodIdItem));
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::MethodAnnotation, method_idx),
@@ -1397,7 +1397,7 @@ DisassemblerDex::MakeReadAnnotationsDirectoryToMethodAnnotationSet(
     offset_t lo,
     offset_t hi) {
   // dex::MethodAnnotation::annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::MethodAnnotation, annotations_off),
       annotations_directory_item_method_annotation_offsets_, std::move(mapper));
@@ -1408,7 +1408,7 @@ DisassemblerDex::MakeReadAnnotationsDirectoryToParameterMethodId32(
     offset_t lo,
     offset_t hi) {
   auto mapper = base::BindRepeating(
-      ReadTargetIndex<decltype(dex::ParameterAnnotation::method_idx)>, image_,
+      ReadTargetIndex<decltype(dex::ParameterAnnotation::method_idx)>, image(),
       method_map_item_, sizeof(dex::MethodIdItem));
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::ParameterAnnotation, method_idx),
@@ -1421,7 +1421,7 @@ DisassemblerDex::MakeReadAnnotationsDirectoryToParameterAnnotationSetRef(
     offset_t lo,
     offset_t hi) {
   // dex::ParameterAnnotation::annotations_off mapper.
-  auto mapper = base::BindRepeating(ReadTargetOffset32, image_);
+  auto mapper = base::BindRepeating(ReadTargetOffset32, image());
   return std::make_unique<CachedItemListReferenceReader>(
       lo, hi, offsetof(dex::ParameterAnnotation, annotations_off),
       annotations_directory_item_parameter_annotation_offsets_,
@@ -1445,10 +1445,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToStringId16(
         return kInvalidOffset;
       });
   auto mapper =
-      base::BindRepeating(ReadTargetIndex<uint16_t>, image_, string_map_item_,
+      base::BindRepeating(ReadTargetIndex<uint16_t>, image(), string_map_item_,
                           sizeof(dex::StringIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToStringId32(
@@ -1464,10 +1465,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToStringId32(
         return kInvalidOffset;
       });
   auto mapper =
-      base::BindRepeating(ReadTargetIndex<uint32_t>, image_, string_map_item_,
+      base::BindRepeating(ReadTargetIndex<uint32_t>, image(), string_map_item_,
                           sizeof(dex::StringIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToTypeId16(
@@ -1488,10 +1490,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToTypeId16(
         }
         return kInvalidOffset;
       });
-  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image_,
+  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image(),
                                     type_map_item_, sizeof(dex::TypeIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToProtoId16(
@@ -1513,10 +1516,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToProtoId16(
         }
         return kInvalidOffset;
       });
-  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image_,
+  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image(),
                                     proto_map_item_, sizeof(dex::ProtoIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToCallSiteId16(
@@ -1534,10 +1538,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToCallSiteId16(
         return kInvalidOffset;
       });
   auto mapper =
-      base::BindRepeating(ReadTargetIndex<uint16_t>, image_,
+      base::BindRepeating(ReadTargetIndex<uint16_t>, image(),
                           call_site_map_item_, sizeof(dex::CallSiteIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToMethodHandle16(
@@ -1552,11 +1557,12 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToMethodHandle16(
         }
         return kInvalidOffset;
       });
-  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image_,
+  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image(),
                                     method_handle_map_item_,
                                     sizeof(dex::MethodHandleItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToFieldId16(
@@ -1572,10 +1578,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToFieldId16(
         }
         return kInvalidOffset;
       });
-  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image_,
+  auto mapper = base::BindRepeating(ReadTargetIndex<uint16_t>, image(),
                                     field_map_item_, sizeof(dex::FieldIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToMethodId16(
@@ -1594,10 +1601,11 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToMethodId16(
         return kInvalidOffset;
       });
   auto mapper =
-      base::BindRepeating(ReadTargetIndex<uint16_t>, image_, method_map_item_,
+      base::BindRepeating(ReadTargetIndex<uint16_t>, image(), method_map_item_,
                           sizeof(dex::MethodIdItem));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode8(
@@ -1617,7 +1625,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode8(
         // Address is relative to the current instruction, which begins 1 unit
         // before |location|. This needs to be subtracted out. Also, store as
         // int32_t so |unsafe_delta - 1| won't underflow!
-        int32_t unsafe_delta = dis->image_.read<int8_t>(location);
+        int32_t unsafe_delta = dis->image().read<int8_t>(location);
         offset_t unsafe_target = static_cast<offset_t>(
             location + (unsafe_delta - 1) * kInstrUnitSize);
         // TODO(huangs): Check that |unsafe_target| stays within code item.
@@ -1625,7 +1633,8 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode8(
       },
       base::Unretained(this));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode16(
@@ -1647,7 +1656,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode16(
         // Address is relative to the current instruction, which begins 1 unit
         // before |location|. This needs to be subtracted out. Also, store as
         // int32_t so |unsafe_delta - 1| won't underflow!
-        int32_t unsafe_delta = dis->image_.read<int16_t>(location);
+        int32_t unsafe_delta = dis->image().read<int16_t>(location);
         offset_t unsafe_target = static_cast<offset_t>(
             location + (unsafe_delta - 1) * kInstrUnitSize);
         // TODO(huangs): Check that |unsafe_target| stays within code item.
@@ -1655,7 +1664,8 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode16(
       },
       base::Unretained(this));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode32(
@@ -1679,7 +1689,7 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode32(
         // Address is relative to the current instruction, which begins 1 unit
         // before |location|. This needs to be subtracted out. Use int64_t to
         // avoid underflow and overflow.
-        int64_t unsafe_delta = dis->image_.read<int32_t>(location);
+        int64_t unsafe_delta = dis->image().read<int32_t>(location);
         int64_t unsafe_target = location + (unsafe_delta - 1) * kInstrUnitSize;
 
         // TODO(huangs): Check that |unsafe_target| stays within code item.
@@ -1691,7 +1701,8 @@ std::unique_ptr<ReferenceReader> DisassemblerDex::MakeReadCodeToRelCode32(
       },
       base::Unretained(this));
   return std::make_unique<InstructionReferenceReader>(
-      image_, lo, hi, code_item_offsets_, std::move(filter), std::move(mapper));
+      image(), lo, hi, code_item_offsets_, std::move(filter),
+      std::move(mapper));
 }
 
 std::unique_ptr<ReferenceWriter> DisassemblerDex::MakeWriteStringId16(
@@ -1838,13 +1849,13 @@ std::unique_ptr<ReferenceWriter> DisassemblerDex::MakeWriteAbs32(
 }
 
 bool DisassemblerDex::Parse(ConstBufferView image) {
-  image_ = image;
+  set_image(image);
   return ParseHeader();
 }
 
 bool DisassemblerDex::ParseHeader() {
   ReadDexHeaderResults results;
-  if (!ReadDexHeader(image_, &results)) {
+  if (!ReadDexHeader(image(), &results)) {
     return false;
   }
 
@@ -1853,7 +1864,7 @@ bool DisassemblerDex::ParseHeader() {
   BufferSource source = results.source;
 
   // DEX header contains file size, so use it to resize |image_| right away.
-  image_.shrink(header_->file_size);
+  shrink_image(header_->file_size);
 
   // Read map list. This is not a fixed-size array, so instead of reading
   // MapList directly, read |MapList::size| first, then visit elements in
@@ -1861,7 +1872,7 @@ bool DisassemblerDex::ParseHeader() {
   static_assert(
       offsetof(dex::MapList, list) == sizeof(decltype(dex::MapList::size)),
       "MapList size error.");
-  source = BufferSource(image_, header_->map_off);
+  source = BufferSource(image(), header_->map_off);
   decltype(dex::MapList::size) list_size = 0;
   if (!source.GetValue(&list_size) || list_size > dex::kMaxItemListSize) {
     return false;
@@ -1877,7 +1888,7 @@ bool DisassemblerDex::ParseHeader() {
     // Reject unreasonably large |item.size|.
     size_t item_size = GetItemBaseSize(item.type);
     // Confusing name: |item.size| is actually the number of items.
-    if (!image_.covers_array(item.offset, item.size, item_size)) {
+    if (!image().covers_array(item.offset, item.size, item_size)) {
       return false;
     }
     if (!map_item_map_.insert(std::make_pair(item.type, &item)).second) {
@@ -1943,23 +1954,23 @@ bool DisassemblerDex::ParseHeader() {
   // code items blocks. Any failure would indicate invalid DEX. Success
   // indicates that no structural problem is found. However, contained
   // references data read from parsed items still require validation.
-  if (!(ParseItemOffsets(image_, type_list_map_item_, sizeof(dex::TypeItem),
+  if (!(ParseItemOffsets(image(), type_list_map_item_, sizeof(dex::TypeItem),
                          &type_list_offsets_) &&
-        ParseItemOffsets(image_, annotation_set_ref_list_map_item_,
+        ParseItemOffsets(image(), annotation_set_ref_list_map_item_,
                          sizeof(dex::AnnotationSetRefItem),
                          &annotation_set_ref_list_offsets_) &&
-        ParseItemOffsets(image_, annotation_set_map_item_,
+        ParseItemOffsets(image(), annotation_set_map_item_,
                          sizeof(dex::AnnotationOffItem),
                          &annotation_set_offsets_) &&
         ParseAnnotationsDirectoryItems(
-            image_, annotations_directory_map_item_,
+            image(), annotations_directory_map_item_,
             &annotations_directory_item_offsets_,
             &annotations_directory_item_field_annotation_offsets_,
             &annotations_directory_item_method_annotation_offsets_,
             &annotations_directory_item_parameter_annotation_offsets_))) {
     return false;
   }
-  CodeItemParser code_item_parser(image_);
+  CodeItemParser code_item_parser(image());
   if (!code_item_parser.Init(code_map_item_)) {
     return false;
   }

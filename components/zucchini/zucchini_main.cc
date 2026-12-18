@@ -49,7 +49,7 @@ int main(int argc, const char* argv[]) {
   InitLogging();
   InitErrorHandling(command_line);
   zucchini::status::Code status =
-      RunZucchiniCommand(command_line, std::cout, std::cerr);
+      zucchini::RunZucchiniCommand(command_line, std::cout, std::cerr);
   if (!(status == zucchini::status::kStatusSuccess ||
         status == zucchini::status::kStatusInvalidParam)) {
     std::cerr << "Failed with code " << static_cast<int>(status) << std::endl;

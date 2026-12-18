@@ -34,6 +34,8 @@
 #include <psapi.h>
 #endif
 
+namespace zucchini {
+
 namespace {
 
 /******** Command ********/
@@ -225,8 +227,7 @@ bool CheckAndGetFilePathParams(const base::CommandLine& command_line,
 
 // Prints main Zucchini usage text.
 void PrintUsage(std::ostream& err) {
-  err << "Version: " << zucchini::kMajorVersion << "."
-      << zucchini::kMinorVersion << std::endl;
+  err << "Version: " << kMajorVersion << "." << kMinorVersion << std::endl;
   err << "Usage:" << std::endl;
   for (const Command& command : kCommands) {
     err << "  zucchini " << command.usage << std::endl;
@@ -237,9 +238,9 @@ void PrintUsage(std::ostream& err) {
 
 /******** Exported Functions ********/
 
-zucchini::status::Code RunZucchiniCommand(const base::CommandLine& command_line,
-                                          std::ostream& out,
-                                          std::ostream& err) {
+status::Code RunZucchiniCommand(const base::CommandLine& command_line,
+                                std::ostream& out,
+                                std::ostream& err) {
   // Look for a command with name that matches input.
   const Command* command_use = nullptr;
   for (const Command& command : kCommands) {
@@ -256,13 +257,13 @@ zucchini::status::Code RunZucchiniCommand(const base::CommandLine& command_line,
   if (!command_use) {
     err << "Must have exactly one of:" << std::endl;
     err << "  [";
-    zucchini::PrefixSep sep(", ");
+    PrefixSep sep(", ");
     for (const Command& command : kCommands) {
       err << sep << "-" << command.name;
     }
     err << "]" << std::endl;
     PrintUsage(err);
-    return zucchini::status::kStatusInvalidParam;
+    return status::kStatusInvalidParam;
   }
 
   // Try to parse filename arguments. On failure, print usage and quit.
@@ -270,10 +271,12 @@ zucchini::status::Code RunZucchiniCommand(const base::CommandLine& command_line,
   if (!CheckAndGetFilePathParams(command_line, command_use->num_args, &paths)) {
     err << command_use->usage << std::endl;
     PrintUsage(err);
-    return zucchini::status::kStatusInvalidParam;
+    return status::kStatusInvalidParam;
   }
 
   ScopedResourceUsageTracker resource_usage_tracker;
   return command_use->command_function(
       {raw_ref(command_line), raw_ref(paths), raw_ref(out), raw_ref(err)});
 }
+
+}  // namespace zucchini

@@ -22,6 +22,7 @@ class TestReferenceReader : public ReferenceReader {
   TestReferenceReader& operator=(const TestReferenceReader&) = delete;
   ~TestReferenceReader() override;
 
+  // ReferenceReader:
   std::optional<Reference> GetNext() override;
 
  private:

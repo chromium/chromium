@@ -19,7 +19,8 @@ namespace zucchini {
 namespace {
 
 constexpr uint32_t kNoLabel = 0;
-}
+
+}  // namespace
 
 TargetsAffinity::TargetsAffinity() = default;
 TargetsAffinity::~TargetsAffinity() = default;

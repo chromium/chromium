@@ -34,6 +34,7 @@ class DisassemblerNoOp : public Disassembler {
  private:
   friend Disassembler;
 
+  // Disassembler:
   bool Parse(ConstBufferView image) override;
 };
 

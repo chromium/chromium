@@ -187,6 +187,7 @@ class DisassemblerElf : public Disassembler {
 
   DisassemblerElf();
 
+  // Disassembler:
   bool Parse(ConstBufferView image) override;
 
   // Returns the supported Elf_Ehdr::e_machine enum.
@@ -219,6 +220,18 @@ class DisassemblerElf : public Disassembler {
   void ParseAndStoreAbs32();
   void ParseAndStoreRel32();
 
+  bool has_parsed_section_headers() const {
+    return has_parsed_section_headers_;
+  }
+  const std::vector<raw_ptr<const typename Traits::Elf_Shdr>>& exec_headers()
+      const {
+    return exec_headers_;
+  }
+  const std::deque<offset_t>& abs32_locations() const {
+    return abs32_locations_;
+  }
+
+ private:
   // Main ELF header.
   raw_ptr<const typename Traits::Elf_Ehdr> header_ = nullptr;
 
@@ -322,6 +335,7 @@ class DisassemblerElfArm : public DisassemblerElf<TraitsT> {
   // Requires ParseAndStoreInterestingSectionHeaders() to have been called.
   bool IsTargetOffsetInExecSection(offset_t offset) const;
 
+ private:
   // Sorted file offsets of rel32 locations for each rel32 address type.
   std::array<std::deque<offset_t>, Traits::Rel32Translator::kNumAddrType>
       rel32_locations_table_;
