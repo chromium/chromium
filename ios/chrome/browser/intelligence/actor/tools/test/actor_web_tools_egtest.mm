@@ -1151,7 +1151,8 @@ void AssertKeyboardStaysHidden() {
   // `scrollViewProxy.zoomScale`, and WKWebView reports that same scroll view
   // zoom scale as the main frame's page scale. They can differ only during a
   // zoom gesture or animation, and this test does not zoom. The tolerance
-  // covers the truncation to whole points and the float precision of the scale.
+  // covers outward rounding (floor on min edges, ceil on max edges) to whole
+  // points and the float precision of the scale.
   const optimization_guide::proto::BoundingRect& iframeBox =
       iframeResult.node->content_attributes().geometry().visible_bounding_box();
   GREYAssertTrue(iframeBox.width() > 0 && iframeBox.height() > 0,
@@ -1177,7 +1178,7 @@ void AssertKeyboardStaysHidden() {
           .GetIfDouble();
   GREYAssertTrue(zoomScale.has_value() && *zoomScale > 0,
                  @"Expected a positive `window.visualViewport.scale`.");
-  constexpr double kBoxTolerance = 1;
+  constexpr double kBoxTolerance = 2;
   const std::pair<int, int> infoAndNodeValues[] = {
       {infoBox.x(), iframeBox.x()},
       {infoBox.y(), iframeBox.y()},

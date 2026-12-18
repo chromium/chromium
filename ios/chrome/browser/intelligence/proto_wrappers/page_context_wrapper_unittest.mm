@@ -15,6 +15,7 @@
 #import <string_view>
 #import <vector>
 
+#import "base/apple/scoped_cftyperef.h"
 #import "base/base64.h"
 #import "base/containers/extend.h"
 #import "base/containers/span.h"
@@ -179,6 +180,103 @@ const char kMainPagePath[] = "/main.html";
 std::string EncodeScreenshot(UIImage* image) {
   return base::SysNSStringToUTF8(
       [UIImagePNGRepresentation(image) base64EncodedStringWithOptions:0]);
+}
+
+// Decodes the base64 PNG `tab_screenshot` of `page_context`, or nil on failure.
+UIImage* DecodeTabScreenshot(
+    const optimization_guide::proto::PageContext& page_context) {
+  std::string decoded;
+  if (!base::Base64Decode(page_context.tab_screenshot(), &decoded)) {
+    return nil;
+  }
+
+  return [UIImage imageWithData:[NSData dataWithBytes:decoded.data()
+                                               length:decoded.size()]];
+}
+
+// Returns the RGBA8 pixel bytes of `image`. Assumes `image.CGImage` is
+// non-null.
+std::vector<uint8_t> GetRgbaBytes(UIImage* image) {
+  CGImageRef cg_image = image.CGImage;
+  const size_t width = CGImageGetWidth(cg_image);
+  const size_t height = CGImageGetHeight(cg_image);
+  std::vector<uint8_t> bytes(width * height * 4);
+  base::apple::ScopedCFTypeRef<CGColorSpaceRef> color_space(
+      CGColorSpaceCreateDeviceRGB());
+  base::apple::ScopedCFTypeRef<CGContextRef> context(CGBitmapContextCreate(
+      bytes.data(), width, height, 8, width * 4, color_space.get(),
+      static_cast<uint32_t>(kCGImageAlphaPremultipliedLast) |
+          static_cast<uint32_t>(kCGBitmapByteOrder32Big)));
+  CGContextDrawImage(context.get(), CGRectMake(0, 0, width, height), cg_image);
+
+  return bytes;
+}
+
+// Returns the number of pixels in `image` matching `(r, g, b)` within
+// `tolerance`. Assumes `image.CGImage` is non-null.
+size_t CountPixelsMatchingRgb(UIImage* image,
+                              int r,
+                              int g,
+                              int b,
+                              int tolerance = 16) {
+  std::vector<uint8_t> bytes = GetRgbaBytes(image);
+  size_t count = 0;
+  for (size_t i = 0; i < bytes.size(); i += 4) {
+    const bool matches_rgb = std::abs(int{bytes[i]} - r) <= tolerance &&
+                             std::abs(int{bytes[i + 1]} - g) <= tolerance &&
+                             std::abs(int{bytes[i + 2]} - b) <= tolerance;
+    if (matches_rgb) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+// Appends a redacted password form-control node with `visible_bounding_box`
+// `(x, y, width, height)` to `apc`'s root node. Assumes `apc` is non-null.
+void AddRedactedPasswordNode(
+    optimization_guide::proto::AnnotatedPageContent* apc,
+    int32_t x,
+    int32_t y,
+    int32_t width,
+    int32_t height) {
+  optimization_guide::proto::ContentNode* node =
+      apc->mutable_root_node()->add_children_nodes();
+  optimization_guide::proto::ContentAttributes* attrs =
+      node->mutable_content_attributes();
+  attrs->set_attribute_type(
+      optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL);
+  attrs->mutable_form_control_data()->set_redaction_decision(
+      optimization_guide::proto::REDACTION_DECISION_REDACTED_HAS_BEEN_PASSWORD);
+  optimization_guide::proto::BoundingRect* box =
+      attrs->mutable_geometry()->mutable_visible_bounding_box();
+  box->set_x(x);
+  box->set_y(y);
+  box->set_width(width);
+  box->set_height(height);
+}
+
+// Expects `actual` to equal `(x, y, width, height)` scaled fail-closed by
+// `zoom_scale` (`floor` on min edges, `ceil` on max edges).
+void ExpectFailClosedScaledBoundingRect(
+    const optimization_guide::proto::BoundingRect& actual,
+    int32_t x,
+    int32_t y,
+    int32_t width,
+    int32_t height,
+    CGFloat zoom_scale) {
+  const double scale{zoom_scale};
+  const int32_t min_x = base::saturated_cast<int32_t>(std::floor(x * scale));
+  const int32_t min_y = base::saturated_cast<int32_t>(std::floor(y * scale));
+  const int32_t max_x =
+      base::saturated_cast<int32_t>(std::ceil((x + width) * scale));
+  const int32_t max_y =
+      base::saturated_cast<int32_t>(std::ceil((y + height) * scale));
+  EXPECT_EQ(actual.x(), min_x);
+  EXPECT_EQ(actual.y(), min_y);
+  EXPECT_EQ(actual.width(), max_x - min_x);
+  EXPECT_EQ(actual.height(), max_y - min_y);
 }
 
 // Secret text shown on the victim page in cross-navigation tests.
@@ -10718,11 +10816,12 @@ TEST_F(PageContextWrapperTest, ImageRedaction_EmptyArray) {
   EXPECT_GT(screenshot_data.length(), 0u);
 }
 
-// Tests that screenshot encoding ignores non-finite or non-positive `zoomScale`
-// values and saturates overflowing `screenshot_size` and zoomed `iframe_info`
-// bounding boxes to `int32` bounds.
+// Tests that screenshot encoding drops the image when `iframe_info` bounds are
+// present under non-finite or non-positive `zoomScale`, and saturates
+// overflowing `screenshot_size` and zoomed `iframe_info` bounding boxes to
+// `int32` bounds under valid scales.
 TEST_F(PageContextWrapperTest,
-       ScreenshotIframeInfoZoomScalingSaturatesAndIgnoresNonFiniteScale) {
+       ScreenshotIframeInfoZoomScalingSaturatesAndDropsInvalidScale) {
   FakeCRWWebViewProxy* fake_proxy = [[FakeCRWWebViewProxy alloc] init];
   FakeCRWWebViewScrollViewProxy* fake_scroll_proxy =
       [[FakeCRWWebViewScrollViewProxy alloc] init];
@@ -10755,13 +10854,17 @@ TEST_F(PageContextWrapperTest,
                                 CGFloat{0.0}, CGFloat{-2.0}}) {
     fake_scroll_proxy.testZoomScale = invalid_scale;
     [wrapper encodeImageAndSetTabScreenshotForTesting:oversized_point_image];
-    EXPECT_EQ(screenshot_info->screenshot_size().width(), 2147483647);
-    EXPECT_EQ(screenshot_info->screenshot_size().height(), 2147483647);
+    EXPECT_FALSE([wrapper pageContextForTesting]->has_tab_screenshot());
     EXPECT_EQ(box->x(), 1500000000);
     EXPECT_EQ(box->y(), -1500000000);
     EXPECT_EQ(box->width(), 1200000000);
     EXPECT_EQ(box->height(), 100);
   }
+
+  fake_scroll_proxy.testZoomScale = 1.0;
+  [wrapper encodeImageAndSetTabScreenshotForTesting:oversized_point_image];
+  EXPECT_EQ(screenshot_info->screenshot_size().width(), 2147483647);
+  EXPECT_EQ(screenshot_info->screenshot_size().height(), 2147483647);
 
   fake_scroll_proxy.testZoomScale = 2.0;
   [wrapper encodeImageAndSetTabScreenshotForTesting:test_image];
@@ -11852,14 +11955,11 @@ TEST_F(
           .screenshot_info();
   ASSERT_EQ(screenshot_info.iframe_info_size(), 2);
 
-  // `PageContextWrapper` scales `iframe_info` boxes by the web view zoom scale
-  // to match the tab screenshot. This page has no viewport tag, so it renders
-  // below 1x in the 100x100 web view.
+  // `PageContextWrapper` scales `iframe_info` boxes fail-closed by the web view
+  // zoom scale to match the tab screenshot. This page has no viewport tag, so
+  // it renders below 1x in the 100x100 web view.
   const CGFloat zoom_scale =
       web_state()->GetWebViewProxy().scrollViewProxy.zoomScale;
-  auto scaled = [zoom_scale](int value) {
-    return base::saturated_cast<int32_t>(value * zoom_scale);
-  };
 
   // The inline same-origin iframe is listed first. It takes its url from its
   // own document and its origin from the main frame. Its visible box is its
@@ -11875,19 +11975,14 @@ TEST_F(
   const optimization_guide::proto::BoundingRect& same_origin_box =
       same_origin_info.bounding_box();
   EXPECT_TRUE(same_origin_box.is_screenshot_relative());
-  EXPECT_EQ(same_origin_box.x(), scaled(20));
-  EXPECT_EQ(same_origin_box.y(), 0);
-  EXPECT_EQ(same_origin_box.width(), scaled(70));
-  EXPECT_EQ(same_origin_box.height(), scaled(40));
+  ExpectFailClosedScaledBoundingRect(same_origin_box, 20, 0, 70, 40,
+                                     zoom_scale);
 
   // The same-origin iframe's outer box origin (20, -20) offsets the nested
   // frame at local (5, 30).
   const optimization_guide::proto::BoundingRect& box =
       screenshot_info.iframe_info(1).bounding_box();
-  EXPECT_EQ(box.x(), scaled(25));
-  EXPECT_EQ(box.y(), scaled(10));
-  EXPECT_EQ(box.width(), scaled(40));
-  EXPECT_EQ(box.height(), scaled(20));
+  ExpectFailClosedScaledBoundingRect(box, 25, 10, 40, 20, zoom_scale);
 }
 
 // Tests that disabling `kPageContextScreenshotIframeInfoForAllFrames` lists
@@ -11926,20 +12021,14 @@ TEST_F(PageContextWrapperTest,
 
   // The same-origin iframe's outer box origin (20, 10) offsets the nested frame
   // at local (5, 30).
-  // `PageContextWrapper` scales `iframe_info` boxes by the web view zoom scale
-  // to match the tab screenshot. This page has no viewport tag, so it renders
-  // below 1x in the 100x100 web view.
+  // `PageContextWrapper` scales `iframe_info` boxes fail-closed by the web view
+  // zoom scale to match the tab screenshot. This page has no viewport tag, so
+  // it renders below 1x in the 100x100 web view.
   const CGFloat zoom_scale =
       web_state()->GetWebViewProxy().scrollViewProxy.zoomScale;
-  auto scaled = [zoom_scale](int value) {
-    return base::saturated_cast<int32_t>(value * zoom_scale);
-  };
   const optimization_guide::proto::BoundingRect& box =
       screenshot_info.iframe_info(0).bounding_box();
-  EXPECT_EQ(box.x(), scaled(25));
-  EXPECT_EQ(box.y(), scaled(40));
-  EXPECT_EQ(box.width(), scaled(40));
-  EXPECT_EQ(box.height(), scaled(20));
+  ExpectFailClosedScaledBoundingRect(box, 25, 40, 40, 20, zoom_scale);
 }
 
 // Tests that, like desktop, `screenshot_info` is sent only with a tab
@@ -12902,4 +12991,198 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_FALSE(response.has_value());
   EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that `screenshot_info.iframe_info` bounding boxes scale fail-closed
+// (`floor` on min edges, `ceil` on max edges, zeroed when non-positive) under
+// fractional zoom.
+TEST_F(PageContextWrapperTest, ScreenshotScalesIframeBoundsFailClosed) {
+  FakeCRWWebViewProxy* fake_proxy = [[FakeCRWWebViewProxy alloc] init];
+  FakeCRWWebViewScrollViewProxy* fake_scroll_proxy =
+      [[FakeCRWWebViewScrollViewProxy alloc] init];
+  fake_scroll_proxy.testZoomScale = 1.6;
+  fake_proxy.scrollViewProxy = fake_scroll_proxy;
+  fake_web_state()->SetWebViewProxy(
+      static_cast<id<CRWWebViewProxy>>(fake_proxy));
+
+  PageContextWrapper* wrapper =
+      [[PageContextWrapper alloc] initWithWebState:fake_web_state()
+                                completionCallback:base::DoNothing()];
+  optimization_guide::proto::ScreenshotInfo* screenshot_info =
+      [wrapper pageContextForTesting]
+          ->mutable_annotated_page_content()
+          ->mutable_gemini_in_chrome_page_metadata()
+          ->mutable_screenshot_info();
+  optimization_guide::proto::BoundingRect* box =
+      screenshot_info->add_iframe_info()->mutable_bounding_box();
+  box->set_x(11);
+  box->set_y(-3);
+  box->set_width(51);
+  box->set_height(31);
+  optimization_guide::proto::BoundingRect* non_positive_box =
+      screenshot_info->add_iframe_info()->mutable_bounding_box();
+  non_positive_box->set_x(6);
+  non_positive_box->set_y(-3);
+  non_positive_box->set_width(-5);
+  non_positive_box->set_height(20);
+
+  [wrapper
+      encodeImageAndSetTabScreenshotForTesting:CreateTestImage(
+                                                   CGSizeMake(320, 320), 1.0)];
+
+  EXPECT_EQ(screenshot_info->screenshot_size().width(), 320);
+  EXPECT_EQ(screenshot_info->screenshot_size().height(), 320);
+  EXPECT_EQ(box->x(), 17);
+  EXPECT_EQ(box->y(), -5);
+  EXPECT_EQ(box->width(), 83);
+  EXPECT_EQ(box->height(), 50);
+  EXPECT_EQ(non_positive_box->x(), 9);
+  EXPECT_EQ(non_positive_box->y(), -5);
+  EXPECT_EQ(non_positive_box->width(), 0);
+  EXPECT_EQ(non_positive_box->height(), 0);
+
+  fake_scroll_proxy.testZoomScale = 1.0;
+  non_positive_box->set_width(0);
+  non_positive_box->set_height(20);
+  [wrapper
+      encodeImageAndSetTabScreenshotForTesting:CreateTestImage(
+                                                   CGSizeMake(320, 320), 1.0)];
+  fake_web_state()->SetWebViewProxy(nil);
+
+  EXPECT_EQ(box->x(), 17);
+  EXPECT_EQ(box->y(), -5);
+  EXPECT_EQ(box->width(), 83);
+  EXPECT_EQ(box->height(), 50);
+  EXPECT_EQ(non_positive_box->x(), 9);
+  EXPECT_EQ(non_positive_box->y(), -5);
+  EXPECT_EQ(non_positive_box->width(), 0);
+  EXPECT_EQ(non_positive_box->height(), 0);
+}
+
+// Tests that under fractional foreground pinch-zoom (`1.8x`) and pan, the
+// 1 CSS px redaction outset masks sub-pixel main-frame and same-origin iframe
+// password fields without leaving unredacted edge pixels.
+TEST_F(PageContextWrapperViewportGeometryTest,
+       SnapshotRedactsSubpixelIframePasswordWhenPinchZoomed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPageContextScreenshotPasswordRedaction);
+  page_helper_->StartAllServers();
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head><meta name='viewport' "
+      @"content='width=device-width, initial-scale=1'></head><body "
+      @"style='margin:0;height:100vh;background:#eeeeee'>"
+      @"<input id='pw_visible' type='password' value='Bar' style='position:"
+      @"absolute;left:60px;top:240px;width:140px;height:44px;border:0;"
+      @"padding:0;appearance:none;-webkit-appearance:none;border-radius:0;"
+      @"background:#ffff00;color:#ffff00'>"
+      @"<iframe id='pw_iframe' style='position:absolute;left:60.2px;"
+      @"top:296.2px;width:140px;height:44px;border:0;margin:0;padding:0' "
+      @"srcdoc=\"<!DOCTYPE html><html><body style='margin:0'><input "
+      @"type='password' value='Baz' style='position:absolute;left:0;top:0;"
+      @"width:140px;height:44px;border:0;padding:0;appearance:none;"
+      @"-webkit-appearance:none;border-radius:0;background:#ffff00;"
+      @"color:#ffff00'></body></html>\"></iframe>"
+      @"<div id='marker' style='position:absolute;left:60px;top:360px;"
+      @"width:60px;height:60px;background:#0000ff'></div></body></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  web::WebFramesManager* frames_manager =
+      web_state()->GetWebFramesManager(web::ContentWorld::kIsolatedWorld);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return frames_manager->GetAllWebFrames().size() == 2;
+      }));
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return IsShowingMobileLayout() &&
+               std::fabs(EvaluateNumber("window.visualViewport.scale") -
+                         kMobileLayoutZoomScale) <= kZoomScaleTolerance;
+      }));
+
+  ASSERT_NO_FATAL_FAILURE(ZoomPageToScale(1.8, CGPointMake(71, 359)));
+
+  PageContextWrapperCallbackResponse response =
+      ExtractActionablePageContext(/*include_snapshot=*/true);
+
+  ASSERT_TRUE(response.has_value());
+  UIImage* snapshot = DecodeTabScreenshot(*response.value());
+  ASSERT_TRUE(snapshot);
+  EXPECT_EQ(CountPixelsMatchingRgb(snapshot, 0xFF, 0xFF, 0x00), 0u);
+  EXPECT_GT(CountPixelsMatchingRgb(snapshot, 0x00, 0x00, 0x00), 0u);
+  EXPECT_GT(CountPixelsMatchingRgb(snapshot, 0x00, 0x00, 0xFF), 0u);
+}
+
+// Tests that screenshot capture drops the image instead of returning an
+// unredacted screenshot when redaction or iframe bounds require scaling and the
+// scroll view `zoomScale` is non-positive or non-finite.
+TEST_F(PageContextWrapperTest,
+       ScreenshotDropsImageWhenRedactionZoomScaleIsUnusable) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPageContextScreenshotPasswordRedaction);
+
+  FakeCRWWebViewProxy* fake_proxy = [[FakeCRWWebViewProxy alloc] init];
+  FakeCRWWebViewScrollViewProxy* fake_scroll_proxy =
+      [[FakeCRWWebViewScrollViewProxy alloc] init];
+  fake_proxy.scrollViewProxy = fake_scroll_proxy;
+  fake_web_state()->SetWebViewProxy(
+      static_cast<id<CRWWebViewProxy>>(fake_proxy));
+  fake_web_state()->WasShown();
+  fake_web_state()->SetCanTakeSnapshot(true);
+  fake_web_state()->SetSnapshot(UIImageWithSizeAndSolidColor(
+      {100, 100}, [UIColor colorWithRed:0.0 green:0.0 blue:1.0 alpha:1.0]));
+
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder().Build();
+  constexpr CGFloat kNaN = std::numeric_limits<CGFloat>::quiet_NaN();
+  constexpr CGFloat kInf = std::numeric_limits<CGFloat>::infinity();
+
+  for (CGFloat bad_scale : {CGFloat{0.0}, CGFloat{-1.0}, kNaN, kInf}) {
+    fake_scroll_proxy.testZoomScale = bad_scale;
+
+    PageContextWrapperCallbackResponse password_response =
+        RunPageContextWrapperWithConfig(
+            fake_web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetSnapshot = YES;
+              [wrapper grafterForTesting].set_has_sensitive_fields_to_redact(
+                  true);
+              AddRedactedPasswordNode([wrapper pageContextForTesting]
+                                          ->mutable_annotated_page_content(),
+                                      10, 10, 40, 20);
+            });
+    ASSERT_FALSE(password_response.has_value());
+    EXPECT_EQ(password_response.error(),
+              PageContextWrapperError::kScreenshotError);
+
+    PageContextWrapperCallbackResponse iframe_response =
+        RunPageContextWrapperWithConfig(
+            fake_web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetSnapshot = YES;
+              optimization_guide::proto::BoundingRect* box =
+                  [wrapper pageContextForTesting]
+                      ->mutable_annotated_page_content()
+                      ->mutable_gemini_in_chrome_page_metadata()
+                      ->mutable_screenshot_info()
+                      ->add_iframe_info()
+                      ->mutable_bounding_box();
+              box->set_x(10);
+              box->set_y(10);
+              box->set_width(40);
+              box->set_height(20);
+            });
+    ASSERT_FALSE(iframe_response.has_value());
+    EXPECT_EQ(iframe_response.error(),
+              PageContextWrapperError::kScreenshotError);
+  }
+
+  // Without redaction or iframe bounds, an unrealized scroll view scale (`0.0`)
+  // still encodes the screenshot.
+  fake_scroll_proxy.testZoomScale = 0.0;
+  PageContextWrapperCallbackResponse unredacted_response =
+      RunPageContextWrapperWithConfig(fake_web_state(), config,
+                                      ^(PageContextWrapper* wrapper) {
+                                        wrapper.shouldGetSnapshot = YES;
+                                      });
+  fake_web_state()->SetWebViewProxy(nil);
+  ASSERT_TRUE(unredacted_response.has_value());
+  EXPECT_TRUE(unredacted_response.value()->has_tab_screenshot());
 }

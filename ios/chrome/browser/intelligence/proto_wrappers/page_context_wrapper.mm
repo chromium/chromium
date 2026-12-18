@@ -158,6 +158,38 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   return item ? item->GetUniqueID() : 0;
 }
 
+// CSS-pixel outset applied to screenshot redaction boxes before scaling so
+// fractional-zoom viewport snapping and integer box rounding cannot leave a
+// sensitive field edge unredacted.
+constexpr CGFloat kRedactionBoxOutsetCssPx = 1.0;
+
+// Scales `box` by `zoom_scale` using `floor` on minimum edges and `ceil` on
+// maximum edges, zeroing both dimensions if either is non-positive. Assumes
+// `box` is non-null and `zoom_scale` is finite and positive.
+void ScaleIframeBoundingBoxFailClosed(
+    optimization_guide::proto::BoundingRect* box,
+    CGFloat zoom_scale) {
+  const double scale{zoom_scale};
+  const double x = base::strict_cast<double>(box->x());
+  const double y = base::strict_cast<double>(box->y());
+  const double min_x = std::floor(x * scale);
+  const double min_y = std::floor(y * scale);
+  box->set_x(base::saturated_cast<int32_t>(min_x));
+  box->set_y(base::saturated_cast<int32_t>(min_y));
+  if (box->width() <= 0 || box->height() <= 0) {
+    box->set_width(0);
+    box->set_height(0);
+    return;
+  }
+
+  const double max_x =
+      std::ceil((x + base::strict_cast<double>(box->width())) * scale);
+  const double max_y =
+      std::ceil((y + base::strict_cast<double>(box->height())) * scale);
+  box->set_width(base::saturated_cast<int32_t>(max_x - min_x));
+  box->set_height(base::saturated_cast<int32_t>(max_y - min_y));
+}
+
 }  // namespace
 
 @implementation PageContextWrapper {
@@ -1052,6 +1084,16 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   }
 }
 
+// Clears pending screenshot state and records a screenshot task failure without
+// populating `tab_screenshot`.
+- (void)dropRawScreenshot {
+  _universalBoundingBoxesForRedaction.clear();
+  _rawScreenshotImage = nil;
+  [_pageContextMetrics
+      executionFinishedForTask:PageContextTask::kScreenshot
+          withCompletionStatus:PageContextCompletionStatus::kFailure];
+}
+
 // Applies form-control redactions to `image`, updates `screenshot_info`, and
 // encodes the screenshot (using the config's screenshot format) into
 // `_pageContext`. Assumes `image` is non-nil.
@@ -1068,12 +1110,30 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   CRWWebViewScrollViewProxy* scrollViewProxy =
       _webState ? _webState->GetWebViewProxy().scrollViewProxy : nil;
   if (scrollViewProxy) {
-    const CGFloat proxyZoomScale = scrollViewProxy.zoomScale;
-    const BOOL isValidZoomScale =
-        std::isfinite(proxyZoomScale) && proxyZoomScale > 0;
-    if (isValidZoomScale) {
-      zoomScale = proxyZoomScale;
+    zoomScale = scrollViewProxy.zoomScale;
+  }
+
+  const BOOL hasValidZoomScale = std::isfinite(zoomScale) && zoomScale > 0;
+  _universalBoundingBoxesForRedaction.clear();
+
+  for (const auto& entry : _grafter.universal_bounding_boxes_for_redaction()) {
+    if (![self shouldRedactDecisionForScreenshot:entry.decision]) {
+      continue;
     }
+    if (!hasValidZoomScale) {
+      [self dropRawScreenshot];
+      return;
+    }
+    if (entry.visible_box.size.width <= 0 ||
+        entry.visible_box.size.height <= 0) {
+      continue;
+    }
+    const CGRect outsetBox =
+        CGRectInset(entry.visible_box, -kRedactionBoxOutsetCssPx,
+                    -kRedactionBoxOutsetCssPx);
+    _universalBoundingBoxesForRedaction.push_back(CGRectMake(
+        outsetBox.origin.x * zoomScale, outsetBox.origin.y * zoomScale,
+        outsetBox.size.width * zoomScale, outsetBox.size.height * zoomScale));
   }
 
   const BOOL hasScreenshotInfo = _pageContext &&
@@ -1086,37 +1146,26 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
         _pageContext->mutable_annotated_page_content()
             ->mutable_gemini_in_chrome_page_metadata()
             ->mutable_screenshot_info();
+    const BOOL hasIframeBoxes = !screenshotInfo->iframe_info().empty();
+    if (hasIframeBoxes && !hasValidZoomScale) {
+      [self dropRawScreenshot];
+      return;
+    }
+
     // Centralize screenshot_size to match the captured screenshot image size.
     screenshotInfo->mutable_screenshot_size()->set_width(
         base::saturated_cast<int32_t>(image.size.width));
     screenshotInfo->mutable_screenshot_size()->set_height(
         base::saturated_cast<int32_t>(image.size.height));
 
-    // Scale iframe bounding boxes by zoomScale to align with the screenshot
-    // image.
-    if (zoomScale != 1.0) {
+    // Scale iframe bounding boxes fail-closed by zoomScale to align with the
+    // screenshot image.
+    if (hasIframeBoxes) {
       for (optimization_guide::proto::IframeInfo& info :
            *screenshotInfo->mutable_iframe_info()) {
-        optimization_guide::proto::BoundingRect* box =
-            info.mutable_bounding_box();
-        box->set_x(base::saturated_cast<int32_t>(box->x() * zoomScale));
-        box->set_y(base::saturated_cast<int32_t>(box->y() * zoomScale));
-        box->set_width(base::saturated_cast<int32_t>(box->width() * zoomScale));
-        box->set_height(
-            base::saturated_cast<int32_t>(box->height() * zoomScale));
+        ScaleIframeBoundingBoxFailClosed(info.mutable_bounding_box(),
+                                         zoomScale);
       }
-    }
-  }
-
-  _universalBoundingBoxesForRedaction.clear();
-
-  for (const auto& entry : _grafter.universal_bounding_boxes_for_redaction()) {
-    if ([self shouldRedactDecisionForScreenshot:entry.decision]) {
-      _universalBoundingBoxesForRedaction.push_back(
-          CGRectMake(entry.visible_box.origin.x * zoomScale,
-                     entry.visible_box.origin.y * zoomScale,
-                     entry.visible_box.size.width * zoomScale,
-                     entry.visible_box.size.height * zoomScale));
     }
   }
 
@@ -1149,9 +1198,7 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
       break;
   }
   if (!imageData) {
-    [_pageContextMetrics
-        executionFinishedForTask:PageContextTask::kScreenshot
-            withCompletionStatus:PageContextCompletionStatus::kFailure];
+    [self dropRawScreenshot];
     DLOG(WARNING) << "Failed to encode the screenshot.";
     return;
   }
