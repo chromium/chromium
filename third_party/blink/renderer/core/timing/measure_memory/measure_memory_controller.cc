@@ -116,9 +116,11 @@ void StartMemoryMeasurement(WorkerGlobalScope* worker,
       worker->IsServiceWorkerGlobalScope()
           ? WebMemoryAttribution::Scope::kServiceWorker
           : WebMemoryAttribution::Scope::kSharedWorker;
-  LocalWebMemoryMeasurer::StartMeasurement(worker->GetIsolate(), mode,
-                                           controller, attribution_scope,
-                                           worker->Url().GetString());
+  LocalWebMemoryMeasurer::StartMeasurement(
+      worker->GetIsolate(), mode,
+      BindOnce(&MeasureMemoryController::MeasurementComplete,
+               WrapPersistent(controller)),
+      attribution_scope, worker->Url().GetString());
 }
 
 }  // anonymous namespace

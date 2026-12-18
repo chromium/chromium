@@ -136,6 +136,7 @@ blink_core_tests_timing = [
   "coarsened_interval_helpers_test.cc",
   "event_timing/event_timing_test.cc",
   "interaction_effects_monitor_test.cc",
+  "measure_memory/local_web_memory_measurer_test.cc",
   "memory_info_test.cc",
   "performance_timeline_entry_id_generator_test.cc",
   "performance_mark_test.cc",

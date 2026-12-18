@@ -9,7 +9,8 @@
 
 #include "base/byte_size.h"
 #include "base/check.h"
-#include "third_party/blink/renderer/core/timing/measure_memory/measure_memory_controller.h"
+#include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -39,23 +40,23 @@ v8::MeasureMemoryExecution ToV8MeasureMemoryExecution(
 void LocalWebMemoryMeasurer::StartMeasurement(
     v8::Isolate* isolate,
     WebMemoryMeasurement::Mode mode,
-    MeasureMemoryController* controller,
+    ResultCallback callback,
     WebMemoryAttribution::Scope attribution_scope,
     String attribution_url) {
   // We cannot use std::make_unique here because the constructor is private.
   auto delegate =
       std::unique_ptr<LocalWebMemoryMeasurer>(new LocalWebMemoryMeasurer(
-          controller, attribution_scope, attribution_url));
+          std::move(callback), attribution_scope, std::move(attribution_url)));
   isolate->MeasureMemory(std::move(delegate), ToV8MeasureMemoryExecution(mode));
 }
 
 LocalWebMemoryMeasurer::LocalWebMemoryMeasurer(
-    MeasureMemoryController* controller,
+    ResultCallback callback,
     WebMemoryAttribution::Scope attribution_scope,
     String attribution_url)
-    : controller_(controller),
+    : callback_(std::move(callback)),
       attribution_scope_(attribution_scope),
-      attribution_url_(attribution_url) {}
+      attribution_url_(std::move(attribution_url)) {}
 
 LocalWebMemoryMeasurer::~LocalWebMemoryMeasurer() = default;
 
@@ -65,10 +66,10 @@ bool LocalWebMemoryMeasurer::ShouldMeasure(v8::Local<v8::Context> context) {
 
 void LocalWebMemoryMeasurer::MeasurementComplete(
     v8::MeasureMemoryDelegate::Result result) {
-  DCHECK_LE(result.contexts.size(), 1u);
-  DCHECK_LE(result.sizes_in_bytes.size(), 1u);
-  // The isolate has only one context, so all memory of the isolate can be
-  // attributed to that context.
+  CHECK_EQ(result.contexts.size(), result.sizes_in_bytes.size(),
+           base::NotFatalUntil::M167);
+  // All contexts in the worker isolate belong to this worker, so all memory of
+  // the isolate can be attributed to it.
   base::ByteSize bytes(result.unattributed_size_in_bytes);
   for (size_t size : result.sizes_in_bytes) {
     bytes += base::ByteSize(size);
@@ -83,7 +84,7 @@ void LocalWebMemoryMeasurer::MeasurementComplete(
   measurement->breakdown.push_back(std::move(breakdown));
   measurement->blink_memory = base::ByteSize(0);
   measurement->shared_memory = base::ByteSize(0);
-  controller_->MeasurementComplete(std::move(measurement));
+  std::move(callback_).Run(std::move(measurement));
 }
 
 }  // namespace blink
