@@ -365,11 +365,6 @@ bool FullscreenIsSupported(const Document& document) {
     return false;
   }
 
-  // Fullscreen is not supported in always-on-top popups.
-  if (frame->GetPage() && frame->GetPage()->AlwaysOnTopPopup()) {
-    return false;
-  }
-
   // Fullscreen is supported if there is no previously-established user
   // preference, security risk, or platform limitation.
   return !document.GetSettings() ||

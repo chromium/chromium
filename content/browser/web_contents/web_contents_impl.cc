@@ -4362,10 +4362,6 @@ const blink::web_pref::WebPreferences WebContentsImpl::ComputeWebPreferences(
       external_popup_menus_forbid_counter_ != 0;
 #endif  // BUILDFLAG(IS_MAC) && BUILDFLAG(USE_EXTERNAL_POPUP_MENU)
 
-  if (GetIsAlwaysOnTopPopup()) {
-    prefs.fullscreen_supported = false;
-  }
-
   GetContentClient()->browser()->OverrideWebPreferences(
       this, *main_frame->GetSiteInstance(), &prefs);
   return prefs;
@@ -5216,7 +5212,7 @@ bool WebContentsImpl::CanEnterFullscreenMode(
   // the screen, or that it was downstream from a WebContents when UI was
   // blocked. Therefore, disqualify it from fullscreen if it or any upstream
   // WebContents has an active blocker.
-  return delegate_ && !GetIsAlwaysOnTopPopup() &&
+  return delegate_ &&
          std::ranges::all_of(GetAllOpeningWebContents(this),
                              [](auto opener) {
                                return opener->fullscreen_blocker_count_ == 0;

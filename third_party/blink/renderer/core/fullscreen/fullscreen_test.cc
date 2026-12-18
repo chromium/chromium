@@ -13,7 +13,6 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
-#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
@@ -86,38 +85,6 @@ TEST_F(FullscreenTest, MoveTargetToIframeInPopoverBeforetoggle) {
   ASSERT_NE(host, nullptr);
   ASSERT_NE(target->GetLayoutObject(), nullptr);
   EXPECT_EQ(target->GetLayoutObject()->Parent(), host->GetLayoutObject());
-}
-
-// Regression test for crbug.com/546631275: fullscreen must be disallowed in
-// always-on-top popups and their subframes.
-TEST_F(FullscreenTest, DisallowedInAlwaysOnTopPopupAndSubframe) {
-  SimRequest main_resource("https://example.com/", "text/html");
-  SimRequest iframe_resource("https://example.com/iframe.html", "text/html");
-  LoadURL("https://example.com/");
-  main_resource.Complete(R"HTML(
-    <!doctype html>
-    <iframe id="iframe" allow="fullscreen"
-            src="https://example.com/iframe.html"></iframe>
-  )HTML");
-  iframe_resource.Complete("<!doctype html><div>child</div>");
-  Compositor().BeginFrame();
-
-  Document& main_doc = GetDocument();
-  auto* iframe = DynamicTo<HTMLIFrameElement>(GetElementById("iframe"));
-  ASSERT_NE(iframe, nullptr);
-  Document* iframe_doc = iframe->contentDocument();
-  ASSERT_NE(iframe_doc, nullptr);
-
-  EXPECT_TRUE(Fullscreen::FullscreenEnabled(main_doc));
-  EXPECT_TRUE(Fullscreen::FullscreenEnabled(*iframe_doc));
-
-  main_doc.GetPage()->SetAlwaysOnTopPopup(true);
-  EXPECT_FALSE(Fullscreen::FullscreenEnabled(main_doc));
-  EXPECT_FALSE(Fullscreen::FullscreenEnabled(*iframe_doc));
-
-  main_doc.GetPage()->SetAlwaysOnTopPopup(false);
-  EXPECT_TRUE(Fullscreen::FullscreenEnabled(main_doc));
-  EXPECT_TRUE(Fullscreen::FullscreenEnabled(*iframe_doc));
 }
 
 }  // namespace blink
