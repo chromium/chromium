@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
 #include "mojo/public/cpp/bindings/deserialization_error.h"
@@ -538,6 +539,10 @@ struct BLINK_COMMON_EXPORT
   static ::blink::mojom::Manifest_TextDirection dir(
       const ::blink::Manifest& manifest) {
     return manifest.dir();
+  }
+  static const std::optional<base::i18n::LanguageTag>& lang(
+      const ::blink::Manifest& manifest) {
+    return manifest.lang();
   }
   static const std::optional<std::u16string>& name(
       const ::blink::Manifest& manifest) {

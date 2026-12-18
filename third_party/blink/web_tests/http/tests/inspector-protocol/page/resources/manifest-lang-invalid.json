@@ -1,0 +1,5 @@
+{
+  "name": "Lang invalid test",
+  "start_url": "/",
+  "lang": "invalid-lang-!!!"
+}

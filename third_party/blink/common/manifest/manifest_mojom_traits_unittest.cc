@@ -33,6 +33,7 @@ Manifest CreateFullManifest() {
 
   builder.SetManifestUrl(GURL("https://example.com/app/manifest.json"));
   builder.SetDir(mojom::Manifest_TextDirection::kLTR);
+  builder.SetLang(base::i18n::GetKnownLanguageTag("fr-FR"));
   builder.SetName(u"Test App Name");
   builder.SetShortName(u"Test App");
   builder.SetDescription(u"A complete test app description.");

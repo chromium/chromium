@@ -304,6 +304,7 @@ TEST_F(ManifestParserTest, ValidNoContentParses) {
   EXPECT_FALSE(IsManifestEmpty(manifest));
   EXPECT_TRUE(HasDefaultValuesWithUrls(manifest, DefaultDocumentUrl(), KURL()));
   EXPECT_EQ(manifest->dir, mojom::blink::Manifest::TextDirection::kAuto);
+  EXPECT_FALSE(manifest->lang.has_value());
   EXPECT_TRUE(manifest->name.IsNull());
   EXPECT_TRUE(manifest->short_name.IsNull());
   EXPECT_EQ(manifest->start_url, DefaultDocumentUrl());
@@ -454,6 +455,61 @@ TEST_F(ManifestParserTest, DirParseRules) {
     EXPECT_EQ(manifest->dir, TextDirection::kAuto);
     EXPECT_EQ(1u, GetErrorCount());
     EXPECT_EQ("unknown 'dir' value ignored.", errors()[0]);
+  }
+}
+
+TEST_F(ManifestParserTest, LangParseRules) {
+  // Smoke test.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "en-US" })");
+    EXPECT_EQ(manifest->lang, base::i18n::GetKnownLanguageTag("en-US"));
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Primary language subtag only.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "en" })");
+    EXPECT_EQ(manifest->lang, base::i18n::GetKnownLanguageTag("en"));
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Trim whitespaces.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "  es-ES  " })");
+    EXPECT_EQ(manifest->lang, base::i18n::GetKnownLanguageTag("es-ES"));
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Canonicalizes language tag case.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "EN-us" })");
+    EXPECT_EQ(manifest->lang, base::i18n::GetKnownLanguageTag("en-US"));
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Empty or whitespace-only string is treated as absent.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "   " })");
+    EXPECT_FALSE(manifest->lang.has_value());
+    EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Don't parse if lang isn't a string.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": {} })");
+    EXPECT_FALSE(manifest->lang.has_value());
+    ASSERT_EQ(1u, GetErrorCount());
+    EXPECT_EQ("property 'lang' ignored, type string expected.", errors()[0]);
+  }
+
+  // Ignore invalid language tag.
+  {
+    auto& manifest = ParseManifest(R"({ "lang": "invalid-lang-!!!" })");
+    EXPECT_FALSE(manifest->lang.has_value());
+    ASSERT_EQ(1u, GetErrorCount());
+    EXPECT_EQ(
+        "property 'lang' ignored, invalid language tag 'invalid-lang-!!!'.",
+        errors()[0]);
   }
 }
 
@@ -7271,23 +7327,32 @@ TEST_F(ManifestParserTest, NameLocalizedParseRules) {
     EXPECT_EQ(0u, GetErrorCount());
   }
 
-  // Manifest-level lang fallback is validated.
+  // Invalid manifest-level lang is ignored and not inherited by localized
+  // entries.
   {
     auto& manifest = ParseManifest(R"({
       "lang": "invalid-lang-!!!",
       "name_localized": {
-        "en": "Should be ignored",
+        "en": "No Fallback Lang",
         "es": {
           "value": "Uses Valid Lang",
           "lang": "es-ES"
         }
       }
     })");
+    EXPECT_FALSE(manifest->lang.has_value());
     EXPECT_FALSE(
         (!manifest->name_localized || manifest->name_localized->empty()));
-    EXPECT_EQ(manifest->name_localized->size(), 1u);
-    EXPECT_FALSE(manifest->name_localized->Contains(
+    EXPECT_EQ(manifest->name_localized->size(), 2u);
+    EXPECT_TRUE(manifest->name_localized->Contains(
         base::i18n::GetKnownLanguageTag("en")));
+    EXPECT_EQ(
+        manifest->name_localized->find(base::i18n::GetKnownLanguageTag("en"))
+            ->value->value,
+        "No Fallback Lang");
+    EXPECT_TRUE(
+        manifest->name_localized->find(base::i18n::GetKnownLanguageTag("en"))
+            ->value->lang.empty());
     EXPECT_TRUE(manifest->name_localized->Contains(
         base::i18n::GetKnownLanguageTag("es")));
     EXPECT_EQ(
@@ -7301,8 +7366,7 @@ TEST_F(ManifestParserTest, NameLocalizedParseRules) {
     EXPECT_EQ(1u, GetErrorCount());
     EXPECT_EQ(
         errors()[0],
-        "property 'name_localized' entry for 'en' ignored, invalid language "
-        "tag 'invalid-lang-!!!'.");
+        "property 'lang' ignored, invalid language tag 'invalid-lang-!!!'.");
   }
 
   // Don't parse if name_localized isn't an object.

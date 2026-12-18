@@ -45,6 +45,10 @@ struct Manifest {
 
   TextDirection dir;
 
+  // Null if the member is absent from the manifest, is not a string, is
+  // empty/whitespace-only, or cannot be parsed as a language tag.
+  mojo_base.mojom.LanguageTag? lang;
+
   mojo_base.mojom.String16? name;
 
   mojo_base.mojom.String16? short_name;

@@ -15,6 +15,7 @@
 
 #include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
@@ -385,7 +386,9 @@ void GotManifest(std::optional<std::string> manifest_id,
     manifest.SetIcons(convert_icons(input_manifest->icons()));
   }
   manifest.SetId(input_manifest->id().possibly_invalid_spec());
-  // TODO(crbug.com/331214986): Fill the WebAppManifest.lang.
+  if (const auto& lang = input_manifest->lang()) {
+    manifest.SetLang(std::string(lang->tag_string()));
+  }
   if (input_manifest->launch_handler()) {
     manifest.SetLaunchHandler(
         Page::LaunchHandler::Create()

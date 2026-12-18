@@ -476,6 +476,9 @@ StructTraits<blink::mojom::ManifestDataView, ::blink::Manifest>::Read(
   if (!data.ReadDir(&manifest_data->dir)) {
     return base::unexpected(mojo::DeserializationError());
   }
+  if (!data.ReadLang(&manifest_data->lang)) {
+    return base::unexpected(mojo::DeserializationError());
+  }
   if (!data.ReadName(&manifest_data->name)) {
     return base::unexpected(mojo::DeserializationError());
   }

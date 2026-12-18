@@ -4,6 +4,7 @@
 
 #include "third_party/blink/public/common/manifest/manifest.h"
 
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -11,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "mojo/public/cpp/bindings/default_construct_tag.h"
@@ -250,7 +252,7 @@ bool Manifest::operator==(const Manifest& other) const {
   auto AsTuple = [](const Data& d) {
     return std::tie(
         d.id, d.start_url, d.scope, d.display, d.display_override,
-        d.manifest_url, d.dir, d.name, d.short_name, d.description,
+        d.manifest_url, d.dir, d.lang, d.name, d.short_name, d.description,
         d.has_custom_id, d.has_valid_specified_start_url, d.orientation,
         d.icons, d.screenshots, d.shortcuts, d.share_target, d.file_handlers,
         d.protocol_handlers, d.scope_extensions, d.lock_screen, d.note_taking,
@@ -360,6 +362,12 @@ Manifest::Builder& Manifest::Builder::SetManifestUrl(GURL manifest_url) {
 Manifest::Builder& Manifest::Builder::SetDir(
     mojom::Manifest_TextDirection dir) {
   data().dir = dir;
+  return *this;
+}
+
+Manifest::Builder& Manifest::Builder::SetLang(
+    std::optional<base::i18n::LanguageTag> lang) {
+  data().lang = std::move(lang);
   return *this;
 }
 

@@ -1,0 +1,23 @@
+Tests that Page.getAppManifest returns the lang field.
+
+Valid lang:
+Manifest errors: [
+]
+Lang: en-US
+
+Missing lang:
+Manifest errors: [
+]
+Lang: undefined
+
+Invalid lang:
+Manifest errors: [
+    [0] : {
+        column : 0
+        critical : 0
+        line : 0
+        message : property 'lang' ignored, invalid language tag 'invalid-lang-!!!'.
+    }
+]
+Lang: undefined
+

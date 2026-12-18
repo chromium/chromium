@@ -399,11 +399,14 @@ class BLINK_COMMON_EXPORT Manifest {
   // Guaranteed never to be opaque.
   const url::Origin& GetOrigin() const LIFETIME_BOUND { return data().origin; }
 
-  // Const accessors for all 40 fields of blink.mojom.Manifest.
+  // Const accessors for all 41 fields of blink.mojom.Manifest.
   const GURL& manifest_url() const LIFETIME_BOUND {
     return data().manifest_url;
   }
   mojom::Manifest_TextDirection dir() const { return data().dir; }
+  const std::optional<base::i18n::LanguageTag>& lang() const LIFETIME_BOUND {
+    return data().lang;
+  }
   const std::optional<std::u16string>& name() const LIFETIME_BOUND {
     return data().name;
   }
@@ -546,6 +549,7 @@ class BLINK_COMMON_EXPORT Manifest {
     // LINT.IfChange(ManifestFields)
     GURL manifest_url;
     mojom::Manifest_TextDirection dir = mojom::Manifest_TextDirection::kAuto;
+    std::optional<base::i18n::LanguageTag> lang;
     std::optional<std::u16string> name;
     std::optional<std::u16string> short_name;
     std::optional<std::u16string> description;
@@ -655,6 +659,7 @@ class BLINK_COMMON_EXPORT Manifest::Builder {
 
   Builder& SetManifestUrl(GURL manifest_url);
   Builder& SetDir(mojom::Manifest_TextDirection dir);
+  Builder& SetLang(std::optional<base::i18n::LanguageTag> lang);
   Builder& SetName(std::optional<std::u16string> name);
   Builder& SetShortName(std::optional<std::u16string> short_name);
   Builder& SetDescription(std::optional<std::u16string> description);

@@ -197,6 +197,13 @@ class MODULES_EXPORT ManifestParser {
   // Returns the parsed TextDirection.
   mojom::blink::Manifest::TextDirection ParseDir(const JSONObject* object);
 
+  // Parses the 'lang' field of the manifest, as defined in:
+  //
+  // https://w3c.github.io/manifest/#lang-member
+  //
+  // Returns the parsed LanguageTag if valid, or std::nullopt otherwise.
+  std::optional<base::i18n::LanguageTag> ParseLang(const JSONObject* object);
+
   // Parses the 'id' field of the manifest.
   std::pair<KURL, ParseIdResultType> ParseId(const JSONObject* object,
                                              const KURL& start_url);
