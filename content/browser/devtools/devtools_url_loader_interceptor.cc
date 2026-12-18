@@ -1550,11 +1550,18 @@ void InterceptionJob::ApplyModificationsToRequest(
   // visible redirect they can mock a response with a 302.
   if (modifications->modified_url.has_value()) {
     CHECK_EQ(url_chain_.back(), request->url, base::NotFatalUntil::M159);
+    const GURL original_url = request->url;
     const GURL new_url(modifications->modified_url.value());
-    const url::Origin original_origin = url::Origin::Create(request->url);
+    const url::Origin original_origin = url::Origin::Create(original_url);
     const url::Origin new_origin = url::Origin::Create(new_url);
     request->url = new_url;
     url_chain_.back() = new_url;
+    if (global_req_id_.child_id && !global_req_id_.child_id.is_browser() &&
+        request->devtools_request_id.has_value() && original_url != new_url) {
+      protocol::NetworkHandler::RecordUrlOverride(
+          ToChildProcessId(global_req_id_.child_id.renderer_process_id()),
+          *request->devtools_request_id, original_url, new_url);
+    }
 
     // A direct origin comparison is used instead of
     // `net::SchemefulSite::IsSameSite`. `IsSameSite` considers different ports

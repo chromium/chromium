@@ -297,6 +297,16 @@ class NetworkHandler : public DevToolsDomainHandler,
   // Clears browser-recorded worker main script metadata. Called when the last
   // root DevToolsSession closes.
   CONTENT_EXPORT static void ClearWorkerMainScriptRecords();
+
+  // Records that a browser-side Fetch.continueRequest command overrode the URL
+  // of `request_id` in `process_id` from `original_url` to `overridden_url`.
+  // Allows response record lookup to match the overridden load while the
+  // renderer still reports `original_url`.
+  CONTENT_EXPORT static void RecordUrlOverride(ChildProcessId process_id,
+                                               const std::string& request_id,
+                                               const GURL& original_url,
+                                               const GURL& overridden_url);
+
   // Handles `record` as a record that the network service sent for the
   // response of `request_id` from `url` to the renderer process `process_id`.
   CONTENT_EXPORT static void OnResponseRecordForTesting(

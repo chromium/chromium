@@ -2106,5 +2106,60 @@ TEST_F(NetworkHandlerRendererReportTest,
   handler().SetRenderer(old_pid.GetUnsafeValue(), main_test_rfh());
 }
 
+// When Fetch.continueRequest overrides a request URL in the browser process,
+// the renderer still reports the original URL, and the handler resolves the
+// response record via the recorded URL override alias.
+TEST_F(NetworkHandlerRendererReportTest,
+       FetchUrlOverrideMatchesOverriddenResponseRecord) {
+  const GURL original_url("https://a.test/original");
+  const GURL overridden_url("http://b.test:8000/modified");
+  NetworkHandler::RecordUrlOverride(main_test_rfh()->GetProcess()->GetID(),
+                                    "req-override", original_url,
+                                    overridden_url);
+
+  auto record = network::mojom::DevToolsResponseRecord::New();
+  record->remote_endpoint = net::IPEndPoint(net::IPAddress(127, 0, 0, 1), 8000);
+  record->http_version = net::HttpVersion(1, 1);
+  AddRecord("req-override", overridden_url.spec(), *record);
+
+  Report(MakeResponseReceived("req-override",
+                              MakeRendererResponse(original_url.spec())));
+
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(original_url.spec(), result->FindStr("url"));
+  EXPECT_EQ("unknown", result->FindStr("securityState"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+  EXPECT_EQ("127.0.0.1", result->FindStr("remoteIPAddress"));
+  EXPECT_EQ(8000, result->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", result->FindStr("protocol"));
+
+  // Reverse cross-scheme override (http:// -> https:// with ssl_info): keeps
+  // connection metadata from the overridden load, computes securityState from
+  // the reported non-cryptographic URL, and omits securityDetails to match
+  // Blink's SetSecurityStyleAndDetails().
+  const GURL http_original_url("http://127.0.0.1/original");
+  const GURL https_overridden_url("https://b.test/modified");
+  NetworkHandler::RecordUrlOverride(main_test_rfh()->GetProcess()->GetID(),
+                                    "req-override-http-to-https",
+                                    http_original_url, https_overridden_url);
+  AddRecord("req-override-http-to-https", https_overridden_url.spec(),
+            *MakeRecord());
+  Report(MakeResponseReceived("req-override-http-to-https",
+                              MakeRendererResponse(http_original_url.spec())));
+
+  base::DictValue reverse_event = TakeOneEvent();
+  const base::DictValue* reverse_result =
+      reverse_event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(reverse_result);
+  EXPECT_EQ(http_original_url.spec(), reverse_result->FindStr("url"));
+  EXPECT_EQ("secure", reverse_result->FindStr("securityState"));
+  EXPECT_FALSE(reverse_result->contains("securityDetails"));
+  EXPECT_EQ("1.2.3.4", reverse_result->FindStr("remoteIPAddress"));
+  EXPECT_EQ(443, reverse_result->FindInt("remotePort"));
+  EXPECT_EQ("h2", reverse_result->FindStr("protocol"));
+}
+
 }  // namespace
 }  // namespace content::protocol

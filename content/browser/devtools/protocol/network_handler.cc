@@ -1385,6 +1385,16 @@ class DevToolsResponseRecordRegistry
 
   void ClearWorkerMainScriptRecords() { worker_main_script_records_.Clear(); }
 
+  void AddUrlOverride(ChildProcessId process_id,
+                      const std::string& request_id,
+                      const GURL& original_url,
+                      const GURL& overridden_url) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (auto* store = GetStore(process_id)) {
+      store->AddUrlAlias(request_id, original_url, overridden_url);
+    }
+  }
+
   // network::mojom::DevToolsResponseRecordSink:
   void OnResponseRecord(
       network::RendererProcessId process_id,
@@ -1701,6 +1711,15 @@ void NetworkHandler::RecordWorkerMainScriptResponse(
 // static
 void NetworkHandler::ClearWorkerMainScriptRecords() {
   DevToolsResponseRecordRegistry::GetInstance().ClearWorkerMainScriptRecords();
+}
+
+// static
+void NetworkHandler::RecordUrlOverride(ChildProcessId process_id,
+                                       const std::string& request_id,
+                                       const GURL& original_url,
+                                       const GURL& overridden_url) {
+  DevToolsResponseRecordRegistry::GetInstance().AddUrlOverride(
+      process_id, request_id, original_url, overridden_url);
 }
 
 // static

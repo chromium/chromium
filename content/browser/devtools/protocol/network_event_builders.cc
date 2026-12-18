@@ -1115,7 +1115,7 @@ std::unique_ptr<Network::Response> BuildResponseFromRenderer(
       result->SetAlternateProtocolUsage(
           AlternateProtocolUsageToString(record->alternate_protocol_usage));
     }
-    if (record->ssl_info) {
+    if (response.url.SchemeIsCryptographic() && record->ssl_info) {
       result->SetSecurityDetails(BuildSecurityDetails(*record->ssl_info));
     }
   } else if (!response.url.SchemeIsHTTPOrHTTPS()) {

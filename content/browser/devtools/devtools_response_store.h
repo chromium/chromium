@@ -44,7 +44,8 @@ namespace content {
 // renderer is not trusted, so its report has no connection or security data.
 // The browser process copies that data from this store. A report gets a record
 // only when the network service added a record with the same request id and
-// the same URL.
+// the same URL, or when the browser process recorded a URL alias (for example
+// for Fetch.continueRequest) from the reported URL to the loaded URL.
 //
 // The key of a record is the request id and the response URL without the
 // fragment. A redirect chain has one request id, and each URL of the chain
@@ -105,6 +106,15 @@ class CONTENT_EXPORT DevToolsResponseStore {
   // for invalid keys.
   void RecordMissedLookup(std::string_view request_id, const GURL& url);
 
+  // Records that `alias_url` was overridden to `target_url` in the browser
+  // process (for example by Fetch.continueRequest). Find() follows chained
+  // aliases (up to a bounded hop count) when looking up `(request_id,
+  // alias_url)`. Ignores self-aliases and clears any stale record for
+  // `(request_id, alias_url)`.
+  void AddUrlAlias(std::string_view request_id,
+                   const GURL& alias_url,
+                   const GURL& target_url);
+
   // Returns the record of the response of `request_id` from `url`, or null
   // when the store has none. The comparison ignores the fragment of the URL.
   // Returns null when Add() does not keep a record for `request_id` and
@@ -129,6 +139,7 @@ class CONTENT_EXPORT DevToolsResponseStore {
 
   base::HashingLRUCache<Key, Record> records_;
   base::HashingLRUCacheSet<Key> missed_lookups_;
+  base::HashingLRUCache<Key, UrlDigest> url_aliases_;
 };
 
 }  // namespace content

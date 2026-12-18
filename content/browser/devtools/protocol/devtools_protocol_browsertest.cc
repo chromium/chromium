@@ -10862,4 +10862,70 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsProtocolTest,
             DevToolsAgentHost::GetForId(worklet_token.ToString()));
 }
 
+class DevToolsProtocolNetworkEventsInBrowserTest : public DevToolsProtocolTest {
+ public:
+  DevToolsProtocolNetworkEventsInBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verifies end-to-end that Fetch.continueRequest URL override in
+// InterceptionJob::ApplyModificationsToRequest() records a URL alias so
+// Network.responseReceived keeps connection metadata from the overridden load.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolNetworkEventsInBrowserTest,
+                       FetchContinueRequestUrlOverridePreservesMetadata) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL page_url = embedded_test_server()->GetURL("/empty.html");
+  const GURL original_url =
+      embedded_test_server()->GetURL("/empty.html?override-original");
+  const GURL overridden_url = embedded_test_server()->GetURL("/title1.html");
+
+  EXPECT_TRUE(NavigateToURL(shell(), page_url));
+  Attach();
+  SendCommandSync("Network.enable");
+
+  base::ListValue patterns;
+  base::DictValue pattern;
+  pattern.Set("urlPattern", "*override-original*");
+  patterns.Append(std::move(pattern));
+  base::DictValue fetch_enable_params;
+  fetch_enable_params.Set("patterns", std::move(patterns));
+  SendCommandSync("Fetch.enable", std::move(fetch_enable_params));
+
+  ExecuteScriptAsync(shell()->web_contents(),
+                     JsReplace("fetch($1);", original_url));
+
+  base::DictValue paused = WaitForNotification("Fetch.requestPaused", true);
+  const std::string* fetch_request_id = paused.FindString("requestId");
+  const std::string* network_id = paused.FindString("networkId");
+  ASSERT_TRUE(fetch_request_id);
+  ASSERT_TRUE(network_id);
+
+  base::DictValue continue_params;
+  continue_params.Set("requestId", *fetch_request_id);
+  continue_params.Set("url", overridden_url.spec());
+  SendCommandAsync("Fetch.continueRequest", std::move(continue_params));
+
+  base::DictValue response_event = WaitForMatchingNotification(
+      "Network.responseReceived",
+      base::BindRepeating(
+          [](const std::string& expected_id, const base::DictValue& params) {
+            const std::string* id = params.FindString("requestId");
+            return id && *id == expected_id;
+          },
+          *network_id));
+  const base::DictValue* response = response_event.FindDict("response");
+  ASSERT_TRUE(response);
+  EXPECT_THAT(response->FindString("url"), Pointee(original_url.spec()));
+  EXPECT_THAT(response->FindString("remoteIPAddress"),
+              Pointee(std::string("127.0.0.1")));
+  EXPECT_EQ(embedded_test_server()->port(), response->FindInt("remotePort"));
+  EXPECT_THAT(response->FindString("protocol"),
+              Pointee(std::string("http/1.1")));
+}
+
 }  // namespace content

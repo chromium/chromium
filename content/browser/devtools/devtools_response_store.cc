@@ -38,7 +38,9 @@ DevToolsResponseStore::Record& DevToolsResponseStore::Record::operator=(
 DevToolsResponseStore::Record::~Record() = default;
 
 DevToolsResponseStore::DevToolsResponseStore(size_t max_size)
-    : records_(max_size), missed_lookups_(kMaxMissedLookups) {}
+    : records_(max_size),
+      missed_lookups_(kMaxMissedLookups),
+      url_aliases_(max_size) {}
 
 DevToolsResponseStore::~DevToolsResponseStore() = default;
 
@@ -56,6 +58,14 @@ bool DevToolsResponseStore::Add(std::string_view request_id,
       matched_missed_lookup = true;
     }
   }
+  // A fresh record for this URL supersedes any earlier URL alias for it (for
+  // example when an overridden URL later redirects back to the original URL).
+  if (!url_aliases_.empty()) {
+    if (auto alias_it = url_aliases_.Peek(key);
+        alias_it != url_aliases_.end()) {
+      url_aliases_.Erase(alias_it);
+    }
+  }
   records_.Put(std::move(key), std::move(record));
   return matched_missed_lookup;
 }
@@ -69,15 +79,51 @@ void DevToolsResponseStore::RecordMissedLookup(std::string_view request_id,
   missed_lookups_.Put(std::move(key));
 }
 
+void DevToolsResponseStore::AddUrlAlias(std::string_view request_id,
+                                        const GURL& alias_url,
+                                        const GURL& target_url) {
+  if (!IsValidKey(request_id, alias_url) || !target_url.is_valid()) {
+    return;
+  }
+  const UrlDigest alias_digest = DigestUrlWithoutRef(alias_url);
+  const UrlDigest target_digest = DigestUrlWithoutRef(target_url);
+  if (alias_digest == target_digest) {
+    return;
+  }
+  Key key(std::string(request_id), alias_digest);
+  // Clear any older record for `alias_url` so a same-URL redirect loop that
+  // overrides the second load resolves to `target_url` rather than the stale
+  // first record.
+  if (auto record_it = records_.Peek(key); record_it != records_.end()) {
+    records_.Erase(record_it);
+  }
+  url_aliases_.Put(std::move(key), target_digest);
+}
+
 const DevToolsResponseStore::Record* DevToolsResponseStore::Find(
     std::string_view request_id,
     const GURL& url) {
   if (!IsValidKey(request_id, url)) {
     return nullptr;
   }
-  auto it =
-      records_.Get(Key(std::string(request_id), DigestUrlWithoutRef(url)));
-  return it == records_.end() ? nullptr : &it->second;
+  // Follow chained URL aliases (for example stacked DevTools sessions) up to a
+  // bounded hop count so cycles terminate safely.
+  constexpr int kMaxAliasHops = 8;
+  Key key(std::string(request_id), DigestUrlWithoutRef(url));
+  for (int hop = 0; hop <= kMaxAliasHops; ++hop) {
+    if (auto it = records_.Get(key); it != records_.end()) {
+      return &it->second;
+    }
+    if (hop == kMaxAliasHops || url_aliases_.empty()) {
+      return nullptr;
+    }
+    auto alias_it = url_aliases_.Get(key);
+    if (alias_it == url_aliases_.end()) {
+      return nullptr;
+    }
+    key.second = alias_it->second;
+  }
+  return nullptr;
 }
 
 // static
@@ -92,6 +138,7 @@ DevToolsResponseStore::UrlDigest DevToolsResponseStore::DigestUrlWithoutRef(
 void DevToolsResponseStore::Clear() {
   records_.Clear();
   missed_lookups_.Clear();
+  url_aliases_.Clear();
 }
 
 }  // namespace content

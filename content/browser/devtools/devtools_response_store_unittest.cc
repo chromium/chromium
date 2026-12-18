@@ -218,10 +218,14 @@ TEST(DevToolsResponseStoreTest, Clear) {
   DevToolsResponseStore store;
   store.Add("1", GURL("https://a.test/1"), MakeRecord());
   store.RecordMissedLookup("2", GURL("https://a.test/2"));
+  store.AddUrlAlias("1", GURL("https://a.test/orig"), GURL("https://a.test/1"));
   store.Clear();
   EXPECT_EQ(0u, store.size());
   EXPECT_FALSE(store.Find("1", GURL("https://a.test/1")));
   EXPECT_FALSE(store.Add("2", GURL("https://a.test/2"), MakeRecord()));
+  // Re-adding the target record must not match via the cleared alias.
+  store.Add("1", GURL("https://a.test/1"), MakeRecord());
+  EXPECT_FALSE(store.Find("1", GURL("https://a.test/orig")));
 }
 
 TEST(DevToolsResponseStoreTest, AddDetectsLateRecordAfterMissedLookup) {
@@ -253,6 +257,78 @@ TEST(DevToolsResponseStoreTest, MissedLookupsAreBounded) {
   EXPECT_TRUE(
       store.Add(base::NumberToString(DevToolsResponseStore::kMaxMissedLookups),
                 GURL("https://a.test/item"), MakeRecord()));
+}
+
+TEST(DevToolsResponseStoreTest, UrlAliasFindsOverriddenRecord) {
+  DevToolsResponseStore store;
+  DevToolsResponseStore::Record record = MakeRecord();
+  record.protocol = "http/1.1";
+  store.AddUrlAlias("1", GURL("https://a.test/original#frag"),
+                    GURL("http://b.test/overridden"));
+  store.Add("1", GURL("http://b.test/overridden"), std::move(record));
+
+  const DevToolsResponseStore::Record* found =
+      store.Find("1", GURL("https://a.test/original"));
+  ASSERT_TRUE(found);
+  EXPECT_EQ("http/1.1", found->protocol);
+  // A different request ID does not inherit the alias.
+  EXPECT_FALSE(store.Find("2", GURL("https://a.test/original")));
+}
+
+TEST(DevToolsResponseStoreTest, UrlAliasFollowsChainAndIgnoresSelfAndCycles) {
+  DevToolsResponseStore store;
+  // Self-alias (ignoring fragment) is ignored and does not erase an existing
+  // record for the same URL.
+  store.Add("1", GURL("https://a.test/same"), MakeRecord());
+  store.AddUrlAlias("1", GURL("https://a.test/same#a"),
+                    GURL("https://a.test/same#b"));
+  EXPECT_TRUE(store.Find("1", GURL("https://a.test/same")));
+
+  // Chained aliases A -> B -> C resolve to C's record.
+  DevToolsResponseStore::Record record = MakeRecord();
+  record.protocol = "h3";
+  store.AddUrlAlias("1", GURL("https://a.test/a"), GURL("https://b.test/b"));
+  store.AddUrlAlias("1", GURL("https://b.test/b"), GURL("https://c.test/c"));
+  store.Add("1", GURL("https://c.test/c"), std::move(record));
+
+  const DevToolsResponseStore::Record* found =
+      store.Find("1", GURL("https://a.test/a"));
+  ASSERT_TRUE(found);
+  EXPECT_EQ("h3", found->protocol);
+
+  // Alias cycle terminates cleanly without hanging.
+  store.AddUrlAlias("2", GURL("https://a.test/x"), GURL("https://a.test/y"));
+  store.AddUrlAlias("2", GURL("https://a.test/y"), GURL("https://a.test/x"));
+  EXPECT_FALSE(store.Find("2", GURL("https://a.test/x")));
+}
+
+TEST(DevToolsResponseStoreTest, UrlAliasAndRecordClearStaleEntriesOnWrite) {
+  DevToolsResponseStore store;
+  // Same-URL redirect loop: A loads first, then a second load of A is
+  // overridden to B. Find(A) returns B's record rather than the stale A record.
+  DevToolsResponseStore::Record stale = MakeRecord();
+  stale.protocol = "h2";
+  store.Add("1", GURL("https://a.test/loop"), std::move(stale));
+
+  store.AddUrlAlias("1", GURL("https://a.test/loop"),
+                    GURL("http://b.test/overridden"));
+  DevToolsResponseStore::Record overridden = MakeRecord();
+  overridden.protocol = "http/1.1";
+  store.Add("1", GURL("http://b.test/overridden"), std::move(overridden));
+
+  const DevToolsResponseStore::Record* found =
+      store.Find("1", GURL("https://a.test/loop"));
+  ASSERT_TRUE(found);
+  EXPECT_EQ("http/1.1", found->protocol);
+
+  // Reverse case: A is overridden to B, then B redirects back to A and loads A.
+  // The fresh record for A supersedes the earlier alias.
+  DevToolsResponseStore::Record fresh = MakeRecord();
+  fresh.protocol = "h3";
+  store.Add("1", GURL("https://a.test/loop"), std::move(fresh));
+  found = store.Find("1", GURL("https://a.test/loop"));
+  ASSERT_TRUE(found);
+  EXPECT_EQ("h3", found->protocol);
 }
 
 }  // namespace content
