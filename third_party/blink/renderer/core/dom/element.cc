@@ -113,6 +113,7 @@
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_stats.h"
 #include "third_party/blink/renderer/core/css/scroll_target_group_scope.h"
+#include "third_party/blink/renderer/core/css/selector_checker.h"
 #include "third_party/blink/renderer/core/css/selector_query.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_containment_scope.h"
@@ -2271,7 +2272,19 @@ void Element::HandleFocusEventsForInterestFor(FocusEvent* focus_event) {
   }
   const AtomicString& type = focus_event->type();
   if (type == event_type_names::kFocusin) {
-    HandleInterestForHoverOrFocus(InterestSource::kFocus);
+    bool is_focus_visible = true;
+    if (RuntimeEnabledFeatures::InterestForFocusVisibleOnlyEnabled()) {
+      const Element* focused_element =
+          focus_event->RawTarget()
+              ? DynamicTo<Element>(focus_event->RawTarget()->ToNode())
+              : nullptr;
+      is_focus_visible =
+          focused_element &&
+          SelectorChecker::MatchesFocusVisiblePseudoClass(*focused_element);
+    }
+    HandleInterestForHoverOrFocus(is_focus_visible
+                                      ? InterestSource::kFocus
+                                      : InterestSource::kFocusNonVisible);
   } else if (type == event_type_names::kFocusout) {
     HandleInterestForHoverOrFocus(InterestSource::kBlur);
   }
@@ -13820,6 +13833,15 @@ void Element::ScheduleInterestChangesIfNeeded(InterestSource source) {
           upstream_data->ActiveInterestTarget() == this &&
           upstream_invoker->GetInvokerData()->GetInterestState() !=
               InterestState::kNoInterest));
+  if (source == InterestSource::kFocusNonVisible) {
+    if (invoker_data) [[unlikely]] {
+      invoker_data->SetSuppressNextFocusInterest(false);
+    }
+    for (Member<Element> upstream : AllSourceInterestInvokers(*this)) {
+      upstream->GetInvokerData()->CancelInterestLostTask();
+    }
+    return;
+  }
   if (source == InterestSource::kHover || source == InterestSource::kFocus) {
     bool suppress_focus_interest = false;
     if (invoker_data) [[unlikely]] {

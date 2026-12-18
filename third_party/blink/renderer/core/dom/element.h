@@ -1538,6 +1538,7 @@ class CORE_EXPORT Element : public ContainerNode {
     kHover,
     kDeHover,
     kFocus,
+    kFocusNonVisible,
     kBlur,
   };
   // For `InterestSource::kDeHover`, `newly_hovered_node` is the node that is

@@ -4488,6 +4488,12 @@
       status: "stable",
     },
     {
+      // Kill switch for requiring :focus-visible to show interest on focus.
+      // See crbug.com/595923873.
+      name: "InterestForFocusVisibleOnly",
+      status: "stable",
+    },
+    {
       // Kill switch for several `interestfor` behavior changes that align with
       // the spec PR (https://github.com/whatwg/html/pull/11006).
       name: "InterestForSpecAlignment",
