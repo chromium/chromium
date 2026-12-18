@@ -2,7 +2,7 @@ Name: Anonymous Tokens
 Short Name: anonymous_tokens
 URL: https://github.com/google/anonymous-tokens
 Version: N/A
-Revision: f8fbe2a44649772208bb630844b7309ea699cb66
+Revision: c20ce910f14bb50f290adc1dc8be11c479710d41
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE
