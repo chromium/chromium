@@ -23034,6 +23034,7 @@
     "WebRTC-RustOpenH264Encoding": [
         {
             "platforms": [
+                "chromeos",
                 "linux",
                 "mac",
                 "windows"
