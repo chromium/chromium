@@ -537,6 +537,24 @@ chromium-metrics-reviews@google.com.
   <summary>Records which Lighthouse mode was used to audit the page.</summary>
 </histogram>
 
+<histogram name="DevTools.NetworkEventsInBrowser.ResponseRecordLookup"
+    enum="DevToolsNetworkEventsInBrowserResponseRecordLookup"
+    expires_after="2027-06-01">
+  <owner>alexrudenko@chromium.org</owner>
+  <owner>dsv@chromium.org</owner>
+  <summary>
+    Records the outcome of looking up a network-service DevToolsResponseRecord
+    for a renderer-reported HTTP/HTTPS response when
+    kDevToolsNetworkEventsInBrowser is enabled. Hit and Miss are recorded on
+    each lookup in NetworkHandler (excluding Blink memory cache hits,
+    browser-fetched worker main script fallback hits, and service worker
+    responses); LateRecordArrived is recorded when a DevToolsResponseRecord
+    arrives on DevToolsResponseRecordSink after a renderer report already missed
+    for the same request ID and URL. The ratio LateRecordArrived / (Hit +
+    LateRecordArrived) measures the cross-pipe race rate.
+  </summary>
+</histogram>
+
 <histogram name="DevTools.NetworkPanelResponsePreviewOpened"
     enum="DevToolsMediaType" expires_after="M170">
   <owner>bmeurer@google.com</owner>

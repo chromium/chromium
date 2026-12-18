@@ -1379,7 +1379,11 @@ class DevToolsResponseRecordRegistry
     trusted_record.connection_reused = record->connection_reused;
     trusted_record.connection_id = record->connection_id;
     trusted_record.alternate_protocol_usage = record->alternate_protocol_usage;
-    store_it->second.Add(devtools_request_id, url, std::move(trusted_record));
+    if (store_it->second.Add(devtools_request_id, url,
+                             std::move(trusted_record))) {
+      RecordResponseRecordLookupOutcome(
+          DevToolsResponseRecordLookupOutcome::kLateRecordArrived);
+    }
   }
 
   void OnNetworkServiceProcessGoneForTesting() {

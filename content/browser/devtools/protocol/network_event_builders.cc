@@ -16,6 +16,7 @@
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/i18n/icu_string_conversions.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -997,23 +998,53 @@ std::unique_ptr<Network::Request> BuildRequestFromRenderer(
   return result;
 }
 
+void RecordResponseRecordLookupOutcome(
+    DevToolsResponseRecordLookupOutcome outcome) {
+  base::UmaHistogramEnumeration(
+      "DevTools.NetworkEventsInBrowser.ResponseRecordLookup", outcome);
+}
+
 const DevToolsResponseStore::Record* FindResponseRecord(
     DevToolsResponseStore* response_records,
     DevToolsResponseStore* fallback_response_records,
     const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response) {
   // When the memory cache served the response, use the record of the request
-  // that loaded it.
+  // that loaded it. Skip UMA recording because memory cache hits do not start
+  // a network-service load and cannot race on DevToolsResponseRecordSink.
+  if (response.original_request_id) {
+    return response_records ? response_records->Find(
+                                  *response.original_request_id, response.url)
+                            : nullptr;
+  }
+  const DevToolsResponseStore::Record* record = nullptr;
   if (response_records) {
-    if (const auto* record = response_records->Find(
-            response.original_request_id.value_or(request_id), response.url)) {
-      return record;
+    record = response_records->Find(request_id, response.url);
+  }
+  if (!record && fallback_response_records) {
+    if (const auto* fallback =
+            fallback_response_records->Find(request_id, response.url)) {
+      // Browser-fetched worker main script fallback records do not arrive on
+      // DevToolsResponseRecordSink, so exclude them from race UMA.
+      return fallback;
     }
   }
-  if (fallback_response_records && !response.original_request_id) {
-    return fallback_response_records->Find(request_id, response.url);
+  // Skip service worker responses (for example respondWith() or static routing
+  // fetch-event/cache winners): they do not come from a network-service load
+  // for this request ID, and a losing racing network load must not record a
+  // false-positive kLateRecordArrived.
+  if (response_records && response.url.SchemeIsHTTPOrHTTPS() &&
+      !response.service_worker_response_source.has_value()) {
+    if (record) {
+      RecordResponseRecordLookupOutcome(
+          DevToolsResponseRecordLookupOutcome::kHit);
+    } else {
+      RecordResponseRecordLookupOutcome(
+          DevToolsResponseRecordLookupOutcome::kMiss);
+      response_records->RecordMissedLookup(request_id, response.url);
+    }
   }
-  return nullptr;
+  return record;
 }
 
 std::unique_ptr<Network::Response> BuildResponseFromRenderer(

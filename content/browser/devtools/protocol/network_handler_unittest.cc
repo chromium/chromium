@@ -18,11 +18,13 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
+#include "content/browser/devtools/protocol/network_event_builders.h"
 #include "content/browser/devtools/protocol/runtime.h"
 #include "content/browser/devtools/worklet_devtools_agent_host.h"
 #include "content/browser/storage_partition_impl.h"
@@ -1967,6 +1969,68 @@ TEST_F(NetworkHandlerRendererReportTest,
   EXPECT_FALSE(result->contains("securityDetails"));
   EXPECT_FALSE(result->contains("remoteIPAddress"));
   EXPECT_FALSE(result->contains("protocol"));
+}
+
+// Records UMA outcomes for response record lookups, including late records
+// that arrive after a renderer report already missed.
+TEST_F(NetworkHandlerRendererReportTest, ResponseRecordLookupUma) {
+  base::HistogramTester histograms;
+  constexpr char kHistogram[] =
+      "DevTools.NetworkEventsInBrowser.ResponseRecordLookup";
+
+  // Hit: record arrives before the renderer report.
+  AddRecord("1", "https://a.test/hit", *MakeRecord());
+  Report(MakeResponseReceived("1", MakeRendererResponse("https://a.test/hit")));
+  TakeOneEvent();
+
+  // Miss followed by a late record: measures the cross-pipe race.
+  Report(
+      MakeResponseReceived("2", MakeRendererResponse("https://a.test/race")));
+  TakeOneEvent();
+  AddRecord("2", "https://a.test/race", *MakeRecord());
+
+  // Miss with no record ever arriving (e.g. synthetic response).
+  Report(MakeResponseReceived(
+      "3", MakeRendererResponse("https://a.test/miss-only")));
+  TakeOneEvent();
+
+  // Non-HTTP(S) responses do not emit samples.
+  Report(MakeResponseReceived("4", MakeRendererResponse("data:text/plain,hi")));
+  TakeOneEvent();
+
+  // Memory cache hits (original_request_id set) do not emit samples.
+  auto cached_response = MakeRendererResponse("https://a.test/hit");
+  cached_response->original_request_id = "1";
+  Report(MakeResponseReceived("5", std::move(cached_response)));
+  TakeOneEvent();
+
+  // Browser-fetched worker main script fallback hits do not emit samples.
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  head->alpn_negotiated_protocol = "http/1.1";
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/worker.js"), *head);
+  Report(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/worker.js")));
+  TakeOneEvent();
+
+  // Service worker responses do not emit samples or record missed lookups
+  // (even if a losing racing network load later delivers a record).
+  auto sw_response = MakeRendererResponse("https://a.test/sw-handled");
+  sw_response->service_worker_response_source =
+      network::mojom::FetchResponseSource::kCacheStorage;
+  Report(MakeResponseReceived("6", std::move(sw_response)));
+  TakeOneEvent();
+  AddRecord("6", "https://a.test/sw-handled", *MakeRecord());
+
+  histograms.ExpectBucketCount(kHistogram,
+                               DevToolsResponseRecordLookupOutcome::kHit, 1);
+  histograms.ExpectBucketCount(kHistogram,
+                               DevToolsResponseRecordLookupOutcome::kMiss, 2);
+  histograms.ExpectBucketCount(
+      kHistogram, DevToolsResponseRecordLookupOutcome::kLateRecordArrived, 1);
+  histograms.ExpectTotalCount(kHistogram, 4);
 }
 
 }  // namespace

@@ -63,6 +63,9 @@ class CONTENT_EXPORT DevToolsResponseStore {
   // The store does not keep a record with a longer request id. A request id
   // is a process id and a counter, or a token.
   static constexpr size_t kMaxRequestIdLength = 256;
+  // Maximum number of recent missed lookups tracked to detect records that
+  // arrive after their renderer report (cross-pipe race).
+  static constexpr size_t kMaxMissedLookups = kDefaultMaxSize;
 
   struct CONTENT_EXPORT Record {
     Record();
@@ -90,10 +93,17 @@ class CONTENT_EXPORT DevToolsResponseStore {
 
   // Keeps `record` for the response of `request_id` from `url`. The key
   // ignores the fragment of the URL. A second call with the same id and the
-  // same URL replaces the record. Does nothing when `request_id` is empty or
-  // longer than kMaxRequestIdLength, or when `url` is not valid.
-  // `request_id` and `url` are not trusted.
-  void Add(std::string_view request_id, const GURL& url, Record record);
+  // same URL replaces the record. Does nothing and returns false when
+  // `request_id` is empty or longer than kMaxRequestIdLength, or when `url` is
+  // not valid. Returns true when this record matches a prior
+  // RecordMissedLookup() for the same key (and removes that missed-lookup
+  // entry). `request_id` and `url` are not trusted.
+  bool Add(std::string_view request_id, const GURL& url, Record record);
+
+  // Records a missed Find() for `request_id` and `url` so a subsequent Add()
+  // for the same key can detect a late-arriving network record. Does nothing
+  // for invalid keys.
+  void RecordMissedLookup(std::string_view request_id, const GURL& url);
 
   // Returns the record of the response of `request_id` from `url`, or null
   // when the store has none. The comparison ignores the fragment of the URL.
@@ -118,6 +128,7 @@ class CONTENT_EXPORT DevToolsResponseStore {
   static UrlDigest DigestUrlWithoutRef(const GURL& url);
 
   base::HashingLRUCache<Key, Record> records_;
+  base::HashingLRUCacheSet<Key> missed_lookups_;
 };
 
 }  // namespace content

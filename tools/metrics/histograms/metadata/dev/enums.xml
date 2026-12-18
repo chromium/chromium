@@ -1657,6 +1657,16 @@ Called by update_protocol_commands_enum.py.-->
   <int value="37" label="text/javascript+eval"/>
 </enum>
 
+<!-- LINT.IfChange(DevToolsNetworkEventsInBrowserResponseRecordLookup) -->
+
+<enum name="DevToolsNetworkEventsInBrowserResponseRecordLookup">
+  <int value="0" label="Hit"/>
+  <int value="1" label="Miss"/>
+  <int value="2" label="LateRecordArrived"/>
+</enum>
+
+<!-- LINT.ThenChange(//content/browser/devtools/protocol/network_event_builders.h:DevToolsNetworkEventsInBrowserResponseRecordLookup) -->
+
 <enum name="DevToolsOpenedByAction">
   <int value="1" label="Main menu or main shortcut"/>
   <int value="2" label="Console tab shortcut"/>

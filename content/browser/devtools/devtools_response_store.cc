@@ -38,18 +38,35 @@ DevToolsResponseStore::Record& DevToolsResponseStore::Record::operator=(
 DevToolsResponseStore::Record::~Record() = default;
 
 DevToolsResponseStore::DevToolsResponseStore(size_t max_size)
-    : records_(max_size) {}
+    : records_(max_size), missed_lookups_(kMaxMissedLookups) {}
 
 DevToolsResponseStore::~DevToolsResponseStore() = default;
 
-void DevToolsResponseStore::Add(std::string_view request_id,
+bool DevToolsResponseStore::Add(std::string_view request_id,
                                 const GURL& url,
                                 Record record) {
+  if (!IsValidKey(request_id, url)) {
+    return false;
+  }
+  Key key(std::string(request_id), DigestUrlWithoutRef(url));
+  bool matched_missed_lookup = false;
+  if (!missed_lookups_.empty()) {
+    if (auto it = missed_lookups_.Peek(key); it != missed_lookups_.end()) {
+      missed_lookups_.Erase(it);
+      matched_missed_lookup = true;
+    }
+  }
+  records_.Put(std::move(key), std::move(record));
+  return matched_missed_lookup;
+}
+
+void DevToolsResponseStore::RecordMissedLookup(std::string_view request_id,
+                                               const GURL& url) {
   if (!IsValidKey(request_id, url)) {
     return;
   }
   Key key(std::string(request_id), DigestUrlWithoutRef(url));
-  records_.Put(std::move(key), std::move(record));
+  missed_lookups_.Put(std::move(key));
 }
 
 const DevToolsResponseStore::Record* DevToolsResponseStore::Find(
@@ -74,6 +91,7 @@ DevToolsResponseStore::UrlDigest DevToolsResponseStore::DigestUrlWithoutRef(
 
 void DevToolsResponseStore::Clear() {
   records_.Clear();
+  missed_lookups_.Clear();
 }
 
 }  // namespace content

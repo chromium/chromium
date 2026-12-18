@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/strings/string_number_conversions.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/cert/cert_status_flags.h"
@@ -216,9 +217,42 @@ TEST(DevToolsResponseStoreTest, RemovesLeastRecentlyUsedRecord) {
 TEST(DevToolsResponseStoreTest, Clear) {
   DevToolsResponseStore store;
   store.Add("1", GURL("https://a.test/1"), MakeRecord());
+  store.RecordMissedLookup("2", GURL("https://a.test/2"));
   store.Clear();
   EXPECT_EQ(0u, store.size());
   EXPECT_FALSE(store.Find("1", GURL("https://a.test/1")));
+  EXPECT_FALSE(store.Add("2", GURL("https://a.test/2"), MakeRecord()));
+}
+
+TEST(DevToolsResponseStoreTest, AddDetectsLateRecordAfterMissedLookup) {
+  DevToolsResponseStore store;
+  // Adding without a prior missed lookup returns false.
+  EXPECT_FALSE(store.Add("1", GURL("https://a.test/1"), MakeRecord()));
+
+  // Recording a missed lookup causes the next matching Add() to return true
+  // once (ignoring URL fragments), and clears the missed-lookup entry.
+  store.RecordMissedLookup("2", GURL("https://a.test/2#reported"));
+  EXPECT_TRUE(store.Add("2", GURL("https://a.test/2#stored"), MakeRecord()));
+  EXPECT_FALSE(store.Add("2", GURL("https://a.test/2"), MakeRecord()));
+
+  // A different URL or request id does not match.
+  store.RecordMissedLookup("3", GURL("https://a.test/3"));
+  EXPECT_FALSE(store.Add("3", GURL("https://a.test/other"), MakeRecord()));
+  EXPECT_FALSE(store.Add("4", GURL("https://a.test/3"), MakeRecord()));
+  EXPECT_TRUE(store.Add("3", GURL("https://a.test/3"), MakeRecord()));
+}
+
+TEST(DevToolsResponseStoreTest, MissedLookupsAreBounded) {
+  DevToolsResponseStore store;
+  for (size_t i = 0; i <= DevToolsResponseStore::kMaxMissedLookups; ++i) {
+    store.RecordMissedLookup(base::NumberToString(i),
+                             GURL("https://a.test/item"));
+  }
+  // Entry 0 was evicted; the newest entry is still tracked.
+  EXPECT_FALSE(store.Add("0", GURL("https://a.test/item"), MakeRecord()));
+  EXPECT_TRUE(
+      store.Add(base::NumberToString(DevToolsResponseStore::kMaxMissedLookups),
+                GURL("https://a.test/item"), MakeRecord()));
 }
 
 }  // namespace content

@@ -126,6 +126,26 @@ std::unique_ptr<Network::Initiator> BuildInitiatorFromRenderer(
 std::unique_ptr<Network::Request> BuildRequestFromRenderer(
     const blink::mojom::DevToolsRendererRequest& request);
 
+// Outcome of looking up a network-service DevToolsResponseRecord for a
+// renderer-reported HTTP/HTTPS response, used to measure how often the
+// renderer report arrives before its record (Condition 1 in
+// network_events_in_browser.md).
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(DevToolsNetworkEventsInBrowserResponseRecordLookup)
+enum class DevToolsResponseRecordLookupOutcome {
+  kHit = 0,
+  kMiss = 1,
+  kLateRecordArrived = 2,
+  kMaxValue = kLateRecordArrived,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/dev/enums.xml:DevToolsNetworkEventsInBrowserResponseRecordLookup)
+
+void RecordResponseRecordLookupOutcome(
+    DevToolsResponseRecordLookupOutcome outcome);
+
 // Returns the record of the response of a renderer report, or null.
 // `request_id` is the id of the report. The store returns a record only when
 // its URL is equal to the URL of the response. When `response_records` has no
