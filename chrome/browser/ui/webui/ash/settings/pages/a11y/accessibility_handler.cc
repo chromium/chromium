@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/webui/ash/settings/pages/a11y/accessibility_handler.h"
 
 #include <set>
-#include <string_view>
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/chrome_webui_url_constants.h"
@@ -14,6 +13,8 @@
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/language_tag_list_helper.h"
 #include "base/i18n/tag_converters.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_split.h"
@@ -28,7 +29,6 @@
 #include "chromeos/components/kiosk/kiosk_utils.h"
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/language/core/browser/pref_names.h"
-#include "components/language/core/common/locale_util.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
 #include "extensions/browser/extension_registry.h"
@@ -248,20 +248,18 @@ void AccessibilityHandler::MaybeAddDictationLocales() {
           input_method_ids);
 
   // Get enabled preferred UI languages.
-  std::string preferred_languages =
-      profile_->GetPrefs()->GetString(language::prefs::kPreferredLanguages);
-  std::vector<std::string_view> enabled_languages =
-      base::SplitStringPiece(preferred_languages, ",", base::TRIM_WHITESPACE,
-                             base::SPLIT_WANT_NONEMPTY);
+  const std::vector<base::i18n::LanguageTag> enabled_languages =
+      base::i18n::GetLanguageTagListFromString(profile_->GetPrefs()->GetString(
+          language::prefs::kPreferredLanguages));
 
-  // Combine these into one set for recommending Dication languages.
-  std::set<std::string_view> ui_languages;
-  ui_languages.insert(application_locale.language_subtag());
-  for (const auto& ime_language : ime_languages) {
-    ui_languages.insert(ime_language.language_subtag());
+  // Combine these into one set for recommending Dictation languages.
+  std::set<base::i18n::LanguageTag> ui_languages;
+  ui_languages.insert(application_locale.WithLanguageSubtagOnly());
+  for (const base::i18n::LanguageTag& ime_language : ime_languages) {
+    ui_languages.insert(ime_language.WithLanguageSubtagOnly());
   }
-  for (auto& enabled_language : enabled_languages) {
-    ui_languages.insert(language::SplitIntoMainAndTail(enabled_language).first);
+  for (const base::i18n::LanguageTag& enabled_language : enabled_languages) {
+    ui_languages.insert(enabled_language.WithLanguageSubtagOnly());
   }
 
   base::ListValue locales_list;
@@ -276,7 +274,8 @@ void AccessibilityHandler::MaybeAddDictationLocales() {
 
     // We can recommend languages that match the current application
     // locale, IME languages or enabled preferred languages.
-    bool is_recommended = ui_languages.contains(locale.first.language_subtag());
+    bool is_recommended =
+        ui_languages.contains(locale.first.WithLanguageSubtagOnly());
 
     option.Set("recommended", is_recommended);
     locales_list.Append(std::move(option));
