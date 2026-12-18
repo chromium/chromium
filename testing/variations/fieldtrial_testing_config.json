@@ -22218,27 +22218,6 @@
             ]
         }
     ],
-    "V8Turbolev": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "V8Flag_turbolev"
-                    ]
-                }
-            ]
-        }
-    ],
     "V8WasmRevectorize": [
         {
             "platforms": [
