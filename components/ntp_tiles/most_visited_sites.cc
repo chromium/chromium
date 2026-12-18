@@ -52,7 +52,7 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 #include "components/ntp_tiles/enterprise/enterprise_shortcuts_pref_names.h"
 #include "components/ntp_tiles/enterprise/enterprise_shortcuts_store.h"
 #endif
@@ -732,10 +732,8 @@ NTPTilesVector MostVisitedSites::GetEnterpriseShortcutTiles() {
     tile.title = shortcut.title;
     tile.url = shortcut.url;
     tile.source = TileSource::ENTERPRISE_SHORTCUTS;
-#if !BUILDFLAG(IS_ANDROID)
     tile.allow_user_edit = shortcut.allow_user_edit;
     tile.allow_user_delete = shortcut.allow_user_delete;
-#endif  // !BUILDFLAG(IS_ANDROID)
     new_tiles.push_back(std::move(tile));
   }
   return new_tiles;
@@ -1012,7 +1010,7 @@ bool MostVisitedSites::IsNtpTileFromPreinstalledApp(GURL url) {
 // static
 bool MostVisitedSites::HasEnterpriseShortcuts(const PrefService& prefs) {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   return EnterpriseShortcutsStore::HasPolicyLinks(prefs);
 #else
   return false;
@@ -1024,7 +1022,7 @@ void MostVisitedSites::AddEnterpriseShortcutsObserver(
     PrefChangeRegistrar& registrar,
     const base::RepeatingClosure& callback) {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   registrar.Add(prefs::kEnterpriseShortcutsPolicyList, callback);
 #endif
 }

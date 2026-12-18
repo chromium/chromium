@@ -82,6 +82,14 @@ TEST_F(ChromeMostVisitedSitesFactoryTest, OffTheRecordReturnsNull) {
   EXPECT_EQ(nullptr, ChromeMostVisitedSitesFactory::NewForProfile(otr_profile));
 }
 
+TEST_F(ChromeMostVisitedSitesFactoryTest, CreatesEnterpriseShortcutsSource) {
+  std::unique_ptr<ntp_tiles::MostVisitedSites> most_visited_sites =
+      ChromeMostVisitedSitesFactory::NewForProfile(profile());
+  ASSERT_NE(nullptr, most_visited_sites);
+  EXPECT_TRUE(most_visited_sites->DoesSourceExist(
+      ntp_tiles::TileSource::ENTERPRISE_SHORTCUTS));
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeMostVisitedSitesFactoryTest,
        DesktopAndroid_WebUiNtp3PDSEEnabled_GoogleDSE_CreatesPopularSites) {

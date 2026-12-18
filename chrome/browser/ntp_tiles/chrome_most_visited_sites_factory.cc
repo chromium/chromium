@@ -47,9 +47,12 @@ bool ShouldCreatePopularSites(Profile* profile) {
   return false;
 #endif
 }
+
+// Also returns true on desktop Android, because the WebUI NTP there shares this
+// factory with the native NTP.
 bool ShouldCreateEnterpriseShortcutsManager() {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   return true;
 #else
   return false;

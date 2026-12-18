@@ -156,7 +156,7 @@ MostVisitedURL MakeMostVisitedURL(const std::u16string& title,
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 EnterpriseShortcut MakeEnterpriseShortcut(const std::u16string& title,
                                           const std::string& url,
                                           bool allow_user_edit = false,
@@ -171,7 +171,7 @@ EnterpriseShortcut MakeEnterpriseShortcut(const std::u16string& title,
   return shortcut;
 }
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_CHROMEOS)
+        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 
 class MockTopSites : public TopSites {
  public:
@@ -471,7 +471,7 @@ TEST(MostVisitedSitesStaticHelpersTest, AddCustomLinksObserverWatchesScope) {
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 TEST(MostVisitedSitesStaticHelpersTest, HasEnterpriseShortcuts) {
   sync_preferences::TestingPrefServiceSyncable pref_service;
   pref_service.registry()->RegisterListPref(
@@ -2147,7 +2147,7 @@ TEST_F(MostVisitedSitesWithCustomLinksTest, ShouldHonorMaxNumNonCustomLinks) {
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
+    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 class MostVisitedSitesWithEnterpriseShortcutsTest
     : public MostVisitedSitesTest {
  public:
@@ -2516,8 +2516,12 @@ TEST_F(MostVisitedSitesWithEnterpriseShortcutsTest,
   EXPECT_CALL(mock_observer_, OnURLsAvailable(_, _))
       .WillRepeatedly(SaveArg<1>(&sections));
 
+  // Uses 3 slots so that 1 top site + 2 popular sites fit on every platform.
+  // Desktop's GetMaxNumSites() adds +1 for its "Add shortcut" tile, but
+  // Android's doesn't, so 2 would only leave room for 2 tiles there.
+  // Enterprise shortcuts don't count toward this limit.
   most_visited_sites_->AddMostVisitedURLsObserver(&mock_observer_,
-                                                  /*max_num_sites=*/2);
+                                                  /*max_num_sites=*/3);
   most_visited_sites_->EnableTileTypes(
       MostVisitedSites::EnableTileTypesOptions()
           .with_enterprise_shortcuts(true)
@@ -2570,7 +2574,7 @@ TEST_F(MostVisitedSitesWithEnterpriseShortcutsTest,
 }
 
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_CHROMEOS)
+        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 
 // This a test for MostVisitedSites::MergeTiles(...) method, and thus has the
 // same scope as the method itself. This tests merging popular sites with

@@ -142,12 +142,19 @@ static_library("ntp_tiles") {
     deps += [ "//components/supervised_user/core/browser" ]
   }
 
-  if (is_linux || is_win || is_mac || is_chromeos) {
+  if (is_linux || is_win || is_mac || is_chromeos || is_android) {
     sources += [
       "enterprise/enterprise_shortcuts_manager_impl.cc",
       "enterprise/enterprise_shortcuts_manager_impl.h",
       "enterprise/enterprise_shortcuts_store.cc",
       "enterprise/enterprise_shortcuts_store.h",
+    ]
+  }
+
+  # TODO(crbug.com/582326931): Merge into the block above once Android is added
+  # to NTPShortcuts.yaml.
+  if (is_linux || is_win || is_mac || is_chromeos) {
+    sources += [
       "enterprise/ntp_shortcuts_policy_handler.cc",
       "enterprise/ntp_shortcuts_policy_handler.h",
     ]
@@ -204,12 +211,17 @@ source_set("unit_tests") {
     deps += [ "//components/supervised_user/core/browser" ]
   }
 
-  if (is_linux || is_win || is_mac || is_chromeos) {
+  if (is_linux || is_win || is_mac || is_chromeos || is_android) {
     sources += [
       "enterprise/enterprise_shortcuts_manager_impl_unittest.cc",
       "enterprise/enterprise_shortcuts_store_unittest.cc",
-      "enterprise/ntp_shortcuts_policy_handler_unittest.cc",
     ]
+  }
+
+  # TODO(crbug.com/582326931): Merge into the block above once Android is added
+  # to NTPShortcuts.yaml.
+  if (is_linux || is_win || is_mac || is_chromeos) {
+    sources += [ "enterprise/ntp_shortcuts_policy_handler_unittest.cc" ]
     deps += [ "//components/policy/core/browser:test_support" ]
 
     # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
