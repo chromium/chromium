@@ -7,9 +7,13 @@
 #include <algorithm>
 #include <vector>
 
+#include "base/check_op.h"
 #include "components/zucchini/algorithm.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
+#include "components/zucchini/reference_set.h"
+#include "components/zucchini/target_pool.h"
 
 namespace zucchini {
 

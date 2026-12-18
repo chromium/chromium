@@ -4,9 +4,11 @@
 
 #include "components/zucchini/reloc_win32.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 #include <vector>
 

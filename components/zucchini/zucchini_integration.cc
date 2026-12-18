@@ -4,12 +4,9 @@
 
 #include "components/zucchini/zucchini_integration.h"
 
-#include <stdint.h>
-
 #include <optional>
 #include <utility>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"

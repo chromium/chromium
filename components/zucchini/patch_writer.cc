@@ -4,14 +4,22 @@
 
 #include "components/zucchini/patch_writer.h"
 
-#include <algorithm>
+#include <stddef.h>
+#include <stdint.h>
+
 #include <iterator>
 #include <utility>
+#include <vector>
 
+#include "base/check_op.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
+#include "components/zucchini/buffer_sink.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/crc32.h"
 #include "components/zucchini/element_detection.h"
+#include "components/zucchini/image_utils.h"
+#include "components/zucchini/patch_utils.h"
 #include "components/zucchini/version_info.h"
 
 namespace zucchini {

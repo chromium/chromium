@@ -5,11 +5,14 @@
 #ifndef COMPONENTS_ZUCCHINI_ZUCCHINI_INTEGRATION_H_
 #define COMPONENTS_ZUCCHINI_ZUCCHINI_INTEGRATION_H_
 
-#include "base/files/file.h"
-#include "base/files/file_path.h"
 #include "components/zucchini/zucchini.h"
 
 // Zucchini integration interface to wrap core Zucchini library with file I/O.
+
+namespace base {
+class File;
+class FilePath;
+}  // namespace base
 
 namespace zucchini {
 

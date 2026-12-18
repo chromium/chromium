@@ -6,6 +6,7 @@
 #define COMPONENTS_ZUCCHINI_REL32_FINDER_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <deque>
 

@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
@@ -27,7 +26,6 @@
 #include "base/strings/stringprintf.h"
 #include "components/zucchini/abs32_utils.h"
 #include "components/zucchini/address_translator.h"
-#include "components/zucchini/algorithm.h"
 #include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"

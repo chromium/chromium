@@ -4,13 +4,18 @@
 
 #include "components/zucchini/disassembler_ztf.h"
 
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <iterator>
 #include <limits>
-#include <numeric>
+#include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "base/check_op.h"
@@ -18,11 +23,12 @@
 #include "base/memory/raw_ref.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
-#include "components/zucchini/algorithm.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
+#include "components/zucchini/type_ztf.h"
 
 namespace zucchini {
 

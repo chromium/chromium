@@ -4,6 +4,9 @@
 
 #include "components/zucchini/arm_utils.h"
 
+#include <stdint.h>
+
+#include "components/zucchini/address_translator.h"
 #include "components/zucchini/algorithm.h"
 
 namespace zucchini {

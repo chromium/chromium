@@ -5,6 +5,13 @@
 
 #include "components/zucchini/test_disassembler.h"
 
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/test_reference_reader.h"
 
 namespace zucchini {

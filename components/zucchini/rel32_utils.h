@@ -5,10 +5,12 @@
 #ifndef COMPONENTS_ZUCCHINI_REL32_UTILS_H_
 #define COMPONENTS_ZUCCHINI_REL32_UTILS_H_
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <algorithm>
 #include <array>
 #include <deque>
-#include <memory>
 #include <optional>
 
 #include "base/compiler_specific.h"

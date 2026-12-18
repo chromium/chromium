@@ -5,9 +5,11 @@
 #include "components/zucchini/element_detection.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
 #include <utility>
 

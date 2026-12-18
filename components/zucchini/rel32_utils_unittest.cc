@@ -12,9 +12,11 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/test/gtest_util.h"
 #include "components/zucchini/address_translator.h"
 #include "components/zucchini/arm_utils.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

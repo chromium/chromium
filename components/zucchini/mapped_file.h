@@ -6,7 +6,6 @@
 #define COMPONENTS_ZUCCHINI_MAPPED_FILE_H_
 
 #include <stddef.h>
-#include <stdint.h>
 
 #include <string>
 

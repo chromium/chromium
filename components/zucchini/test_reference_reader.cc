@@ -4,6 +4,11 @@
 
 #include "components/zucchini/test_reference_reader.h"
 
+#include <optional>
+#include <vector>
+
+#include "components/zucchini/image_utils.h"
+
 namespace zucchini {
 
 TestReferenceReader::TestReferenceReader(const std::vector<Reference>& refs)

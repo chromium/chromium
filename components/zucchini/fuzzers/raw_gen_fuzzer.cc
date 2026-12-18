@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <iostream>
 #include <memory>
 
+#include "base/check_op.h"
 #include "base/containers/heap_array.h"
 #include "base/environment.h"
 #include "base/logging.h"
@@ -14,7 +16,7 @@
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/fuzzers/file_pair.pb.h"
 #include "components/zucchini/patch_writer.h"
-#include "components/zucchini/zucchini_gen.h"
+#include "components/zucchini/zucchini.h"
 #include "testing/libfuzzer/proto/lpm_interface.h"
 
 namespace {

@@ -4,14 +4,20 @@
 
 #include "components/zucchini/binary_data_histogram.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 
 #include "base/check_op.h"
+#include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/format_macros.h"
 #include "base/strings/stringprintf.h"
+#include "components/zucchini/buffer_view.h"
 
 namespace zucchini {
 

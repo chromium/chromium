@@ -12,6 +12,9 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "components/zucchini/image_index.h"
+#include "components/zucchini/image_utils.h"
+#include "components/zucchini/reference_set.h"
 
 namespace zucchini {
 

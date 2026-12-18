@@ -7,10 +7,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
+#include "components/zucchini/image_utils.h"
 
 namespace {
 

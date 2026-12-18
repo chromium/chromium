@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_ZUCCHINI_VERSION_INFO_H_
 #define COMPONENTS_ZUCCHINI_VERSION_INFO_H_
 
+#include <stdint.h>
+
 // This file serves as a stable location for main Zucchini version constants,
 // whose names and types should also be stable. These allow external tools to
 // determine Zucchini version at compile time by inclusion or parsing.

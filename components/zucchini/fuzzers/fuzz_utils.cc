@@ -4,11 +4,16 @@
 
 #include "components/zucchini/fuzzers/fuzz_utils.h"
 
+#include <stdint.h>
+
 #include <map>
 #include <memory>
+#include <optional>
 #include <vector>
 
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 

@@ -6,15 +6,17 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <algorithm>
-#include <cstring>
 #include <deque>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/encoded_view.h"
 #include "components/zucchini/image_index.h"
 #include "components/zucchini/image_utils.h"
@@ -43,7 +45,7 @@ ImageIndex MakeImageIndexForTesting(const char* a,
                           {kReferenceSize, TypeTag(2), PoolTag(1)}, {});
 
   ImageIndex image_index(
-      ConstBufferView(reinterpret_cast<const uint8_t*>(a), std::strlen(a)));
+      ConstBufferView(reinterpret_cast<const uint8_t*>(a), strlen(a)));
 
   EXPECT_TRUE(image_index.Initialize(&disasm));
   return image_index;

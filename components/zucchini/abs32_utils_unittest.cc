@@ -9,10 +9,11 @@
 
 #include <algorithm>
 #include <deque>
-#include <string>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/address_translator.h"
 #include "components/zucchini/buffer_view.h"

@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <iterator>
 
-#include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "components/zucchini/buffer_view.h"

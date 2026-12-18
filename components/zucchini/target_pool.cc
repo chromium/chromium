@@ -8,11 +8,13 @@
 #include <deque>
 #include <iterator>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/equivalence_map.h"
 #include "components/zucchini/image_utils.h"
+#include "components/zucchini/patch_reader.h"
 
 namespace zucchini {
 

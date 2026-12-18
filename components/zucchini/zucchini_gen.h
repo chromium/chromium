@@ -5,11 +5,12 @@
 #ifndef COMPONENTS_ZUCCHINI_ZUCCHINI_GEN_H_
 #define COMPONENTS_ZUCCHINI_ZUCCHINI_GEN_H_
 
+#include <map>
+#include <memory>
 #include <vector>
 
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
-#include "components/zucchini/zucchini.h"
 
 namespace zucchini {
 

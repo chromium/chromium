@@ -4,6 +4,8 @@
 
 #include "components/zucchini/targets_affinity.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <deque>
 #include <vector>

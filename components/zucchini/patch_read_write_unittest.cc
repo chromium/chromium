@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "components/zucchini/buffer_sink.h"
+#include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"

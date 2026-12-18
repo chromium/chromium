@@ -4,12 +4,14 @@
 
 #include <iostream>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/logging/logging_settings.h"
 #include "base/process/memory.h"
 #include "build/build_config.h"
 #include "components/zucchini/main_utils.h"
+#include "components/zucchini/zucchini.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "base/win/process_startup_helper.h"

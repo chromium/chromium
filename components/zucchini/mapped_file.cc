@@ -4,9 +4,14 @@
 
 #include "components/zucchini/mapped_file.h"
 
+#include <stddef.h>
+
 #include <utility>
 
+#include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/memory_mapped_file.h"
 #include "build/build_config.h"
 
 namespace zucchini {

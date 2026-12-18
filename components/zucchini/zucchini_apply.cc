@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
@@ -17,10 +18,10 @@
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/element_detection.h"
 #include "components/zucchini/equivalence_map.h"
-#include "components/zucchini/image_index.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/patch_reader.h"
 #include "components/zucchini/patch_utils.h"
+#include "components/zucchini/target_pool.h"
 #include "components/zucchini/zucchini.h"
 
 namespace zucchini {

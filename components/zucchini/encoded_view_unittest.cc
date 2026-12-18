@@ -4,6 +4,9 @@
 
 #include "components/zucchini/encoded_view.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <iterator>
 #include <numeric>
 #include <vector>

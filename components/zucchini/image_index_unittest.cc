@@ -4,7 +4,7 @@
 
 #include "components/zucchini/image_index.h"
 
-#include <stddef.h>
+#include <stdint.h>
 
 #include <numeric>
 #include <vector>

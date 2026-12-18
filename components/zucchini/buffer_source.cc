@@ -4,10 +4,15 @@
 
 #include "components/zucchini/buffer_source.h"
 
-#include <algorithm>
+#include <stdint.h>
 
+#include <algorithm>
+#include <initializer_list>
+
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "components/zucchini/algorithm.h"
+#include "components/zucchini/buffer_view.h"
 
 namespace zucchini {
 

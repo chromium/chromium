@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #include <algorithm>
-#include <iterator>
 #include <string>
 #include <tuple>
 #include <vector>

@@ -5,15 +5,17 @@
 #ifndef COMPONENTS_ZUCCHINI_IO_UTILS_H_
 #define COMPONENTS_ZUCCHINI_IO_UTILS_H_
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <array>
-#include <cstdint>
+#include <ios>
 #include <istream>
 #include <ostream>
 #include <sstream>
 #include <string>
 #include <string_view>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/string_util.h"

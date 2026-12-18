@@ -4,10 +4,15 @@
 
 #include "components/zucchini/rel32_utils.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <deque>
+#include <optional>
+#include <ostream>
 
 #include "base/check_op.h"
+#include "base/logging.h"
 #include "components/zucchini/address_translator.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"

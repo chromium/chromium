@@ -4,7 +4,12 @@
 
 #include "components/zucchini/disassembler.h"
 
+#include <memory>
+#include <optional>
+
 #include "base/check_op.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 

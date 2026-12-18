@@ -7,6 +7,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <utility>
+#include <vector>
+
 #include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "components/zucchini/buffer_view.h"
