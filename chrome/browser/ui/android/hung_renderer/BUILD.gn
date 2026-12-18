@@ -39,6 +39,25 @@ source_set("tab_tracker") {
   ]
 }
 
+source_set("hung_renderer") {
+  sources = [
+    "hung_renderer_dialog_android.cc",
+    "hung_renderer_dialog_android.h",
+  ]
+  public_deps = [
+    ":bridge",
+    ":tab_tracker",
+    "//base",
+    "//content/public/browser",
+  ]
+  deps = [
+    "//chrome/app:generated_resources",
+    "//chrome/browser/flags:flags_android",
+    "//content/public/common",
+    "//ui/base",
+  ]
+}
+
 android_library("java") {
   srcjar_deps = [ ":jni_headers" ]
   sources = [

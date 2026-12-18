@@ -2957,7 +2957,7 @@ source_set("browser") {
       "//chrome/browser/ui/android/ai_overlay_dialog:jni_headers",
       "//chrome/browser/ui/android/hats",
       "//chrome/browser/ui/android/hats:impl",
-      "//chrome/browser/ui/android/hung_renderer:bridge",
+      "//chrome/browser/ui/android/hung_renderer",
       "//chrome/browser/ui/android/interaction",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/android/tab_model:impl",
