@@ -196,7 +196,7 @@ message PageContext {
 
 // The page content represented as a tree of semantic chunks and (in the
 // future) annotated with additional information about the page.
-// Next ID: 11
+// Next ID: 12
 message AnnotatedPageContent {
   // The version of the proto. Each time a backwards incompatible change is made
   // to the proto, the version should be incremented.
@@ -251,6 +251,14 @@ message AnnotatedPageContent {
     deprecated = true,
     features = { field_presence: EXPLICIT }
   ];
+
+  // When true, `TextInfo.text_content` across this tree already reflects
+  // layout-rendered whitespace (collapsed inline whitespace, inter-element
+  // `" "` separators, `<br>` as `"\n"`, and preserved whitespace where CSS
+  // requires it), so downstream consumers can trust whitespace instead of
+  // stripping and guessing spaces. Left unset (default false) on legacy clients
+  // or when rendered-whitespace extraction is disabled.
+  bool emits_rendered_whitespace = 11 [features = { field_presence: EXPLICIT }];
 }
 
 // The ContentNode tree is a sparse representation of the DOM tree for a web
