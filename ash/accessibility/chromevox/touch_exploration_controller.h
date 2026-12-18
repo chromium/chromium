@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "ash/ash_export.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -210,6 +211,13 @@ class ASH_EXPORT TouchExplorationController
   // Updates |lift_activation_bounds_|. See |lift_activation_bounds_| for more
   // information.
   void SetLiftActivationBounds(const gfx::Rect& bounds);
+
+  // Returns true while RewriteEvent() is processing a touch event.
+  bool is_rewriting_event() const { return in_rewrite_event_; }
+
+  // Defers teardown until the outermost touch RewriteEvent() finishes.
+  // Replaces any previously deferred callback; `callback` must be non-null.
+  void DeferTeardown(base::OnceClosure callback);
 
  private:
   friend class TouchExplorationControllerTestApi;
@@ -557,6 +565,9 @@ class ASH_EXPORT TouchExplorationController
 
   // The maximum touch points seen in the current gesture.
   size_t max_gesture_touch_points_ = 0;
+
+  bool in_rewrite_event_ = false;
+  base::OnceClosure deferred_teardown_callback_;
 
   static constexpr std::string_view kName = "TouchExplorationController";
 
