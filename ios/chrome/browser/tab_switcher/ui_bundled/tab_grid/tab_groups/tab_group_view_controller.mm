@@ -327,21 +327,32 @@ UIButton* TopToolbarButton(Symbol symbol,
   _container.layer.cornerRadius = kContainerCornerRadius;
   _container.layer.masksToBounds = YES;
 
+  UILayoutGuide* safeArea = self.view.safeAreaLayoutGuide;
   _narrowWidthConstraints = @[
-    [self.view.trailingAnchor constraintEqualToAnchor:_container.trailingAnchor
-                                             constant:kContainerMargin],
-    [self.view.leadingAnchor constraintEqualToAnchor:_container.leadingAnchor
-                                            constant:-kContainerMargin],
+    [safeArea.trailingAnchor constraintEqualToAnchor:_container.trailingAnchor
+                                            constant:kContainerMargin],
+    [safeArea.leadingAnchor constraintEqualToAnchor:_container.leadingAnchor
+                                           constant:-kContainerMargin],
   ];
+  // Preserve the proportional width relative to the full view (so symmetric
+  // insets like landscape iPhone don't shrink the card), while capping and
+  // centering it within the horizontal safe area and keeping a long group
+  // title from expanding the card past its preferred width.
+  NSLayoutConstraint* preferredLargeWidth =
+      [_container.widthAnchor constraintEqualToAnchor:self.view.widthAnchor
+                                           multiplier:kContainerMultiplier];
+  preferredLargeWidth.priority = UILayoutPriorityRequired - 1;
   _largeWidthConstraints = @[
-    [_container.widthAnchor constraintEqualToAnchor:self.view.widthAnchor
-                                         multiplier:kContainerMultiplier],
+    preferredLargeWidth,
+    [_container.widthAnchor
+        constraintLessThanOrEqualToAnchor:safeArea.widthAnchor
+                                 constant:-2 * kContainerMargin],
+    [safeArea.centerXAnchor constraintEqualToAnchor:_container.centerXAnchor],
   ];
 
   [self updateContainerConstraints];
 
   [NSLayoutConstraint activateConstraints:@[
-    [self.view.centerXAnchor constraintEqualToAnchor:_container.centerXAnchor],
     [self.view.centerYAnchor constraintEqualToAnchor:_container.centerYAnchor],
     [_container.heightAnchor constraintEqualToAnchor:self.view.heightAnchor
                                           multiplier:kContainerMultiplier],

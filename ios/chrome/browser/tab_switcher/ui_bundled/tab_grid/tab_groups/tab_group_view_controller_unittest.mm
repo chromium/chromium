@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_view_controller.h"
 
+#import <UIKit/UIKit.h>
+
+#import <algorithm>
 #import <memory>
 #import <optional>
 #import <set>
@@ -15,11 +18,14 @@
 #import "ios/chrome/browser/saved_tab_groups/ui/tab_group_removal_type.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/tab_group_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_removal_commands.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/web_state_id.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -129,6 +135,20 @@ using tab_groups::SharingState;
 
 namespace {
 
+// Tolerance when comparing laid-out coordinates, to absorb pixel rounding.
+constexpr CGFloat kLayoutTolerance = 0.5;
+// Horizontal margin between the safe area and the container in narrow layouts,
+// and minimum margin when capping large layouts. Mirrors `kContainerMargin`.
+constexpr CGFloat kContainerMargin = 12;
+// Preferred width multiplier relative to the root view in non-narrow layouts.
+// Mirrors `kContainerMultiplier`.
+constexpr CGFloat kContainerMultiplier = 0.75;
+// Width of an asymmetric horizontal safe area inset (e.g. vertical bar column).
+constexpr CGFloat kColumnInset = 84;
+// Symmetric horizontal safe area inset typical of a notched iPhone in
+// landscape.
+constexpr CGFloat kSymmetricLandscapeInset = 59;
+
 class TabGroupViewControllerTest : public PlatformTest {
  protected:
   TabGroupViewControllerTest()
@@ -144,6 +164,40 @@ class TabGroupViewControllerTest : public PlatformTest {
                    tabGroup:tab_group_.get()]) {
     // The title is set by the mediator before the view loads in production.
     [view_controller_ setGroupTitle:@"Group"];
+  }
+
+  void TearDown() override {
+    if (scoped_window_) {
+      scoped_window_->Get().rootViewController = nil;
+      scoped_window_.reset();
+    }
+    PlatformTest::TearDown();
+  }
+
+  // Hosts `view_controller_` in a key window and lays it out at `size` with the
+  // given size classes and `additionalSafeAreaInsets`.
+  void LayOutInWindow(CGSize size,
+                      UIUserInterfaceSizeClass horizontal_size_class,
+                      UIUserInterfaceSizeClass vertical_size_class,
+                      UIEdgeInsets additional_insets) {
+    if (!scoped_window_) {
+      scoped_window_.emplace();
+      scoped_window_->Get().rootViewController = view_controller_;
+    }
+    view_controller_.traitOverrides.horizontalSizeClass = horizontal_size_class;
+    view_controller_.traitOverrides.verticalSizeClass = vertical_size_class;
+    view_controller_.additionalSafeAreaInsets = additional_insets;
+    UIView* view = view_controller_.view;
+    view.frame = CGRectMake(0, 0, size.width, size.height);
+    [view_controller_ updateTraitsIfNeeded];
+    [view setNeedsLayout];
+    [view layoutIfNeeded];
+  }
+
+  // Returns `subview`'s frame converted into `view_controller_.view`'s
+  // coordinates.
+  CGRect FrameInRootView(UIView* subview) {
+    return [subview convertRect:subview.bounds toView:view_controller_.view];
   }
 
   // Returns the overflow menu button of the loaded view.
@@ -178,6 +232,7 @@ class TabGroupViewControllerTest : public PlatformTest {
   FakeTabGroupRemovalHandler* removal_handler_ =
       [[FakeTabGroupRemovalHandler alloc] init];
   TabGroupViewController* view_controller_;
+  std::optional<ScopedKeyWindow> scoped_window_;
 };
 
 // Tests that tapping the title of the group requests its edition.
@@ -247,6 +302,104 @@ TEST_F(TabGroupViewControllerTest, DeleteSharedRequestsGroupAction) {
   TriggerMenuAction(IDS_IOS_CONTENT_CONTEXT_DELETESHAREDGROUP);
 
   ExpectSingleRequest(TabGroupRemovalType::kDeleteShared);
+}
+
+// Tests that in a narrow layout, the container and top toolbar controls stay
+// within the horizontal safe area whether the inset is on the right or left.
+TEST_F(TabGroupViewControllerTest, NarrowLayoutStaysWithinHorizontalSafeArea) {
+  LayOutInWindow(CGSizeMake(466, 678), UIUserInterfaceSizeClassCompact,
+                 UIUserInterfaceSizeClassRegular,
+                 UIEdgeInsetsMake(0, 0, 0, kColumnInset));
+  UIView* root_view = view_controller_.view;
+  ASSERT_GE(root_view.safeAreaInsets.right, kColumnInset);
+  CGRect safe_area = root_view.safeAreaLayoutGuide.layoutFrame;
+  CGRect grid_frame = FrameInRootView(view_controller_.gridViewController.view);
+  EXPECT_NEAR(CGRectGetMinX(grid_frame),
+              CGRectGetMinX(safe_area) + kContainerMargin, kLayoutTolerance);
+  EXPECT_NEAR(CGRectGetMaxX(grid_frame),
+              CGRectGetMaxX(safe_area) - kContainerMargin, kLayoutTolerance);
+
+  UIButton* menu_button = MenuButton();
+  UIButton* close_button = chrome_test_util::FindViewById<UIButton>(
+      root_view, kTabGroupCloseButtonIdentifier);
+  ASSERT_TRUE(menu_button);
+  ASSERT_TRUE(close_button);
+  EXPECT_LE(CGRectGetMaxX(FrameInRootView(menu_button)),
+            CGRectGetMaxX(safe_area) + kLayoutTolerance);
+  EXPECT_LE(CGRectGetMaxX(FrameInRootView(close_button)),
+            CGRectGetMaxX(safe_area) + kLayoutTolerance);
+
+  LayOutInWindow(CGSizeMake(466, 678), UIUserInterfaceSizeClassCompact,
+                 UIUserInterfaceSizeClassRegular,
+                 UIEdgeInsetsMake(0, kColumnInset, 0, 0));
+  ASSERT_GE(root_view.safeAreaInsets.left, kColumnInset);
+  safe_area = root_view.safeAreaLayoutGuide.layoutFrame;
+  grid_frame = FrameInRootView(view_controller_.gridViewController.view);
+  EXPECT_NEAR(CGRectGetMinX(grid_frame),
+              CGRectGetMinX(safe_area) + kContainerMargin, kLayoutTolerance);
+  EXPECT_NEAR(CGRectGetMaxX(grid_frame),
+              CGRectGetMaxX(safe_area) - kContainerMargin, kLayoutTolerance);
+
+  UILabel* title_label = chrome_test_util::FindViewById<UILabel>(
+      root_view, kTabGroupViewTitleIdentifier);
+  ASSERT_TRUE(title_label);
+  EXPECT_GE(CGRectGetMinX(FrameInRootView(title_label)),
+            CGRectGetMinX(safe_area) - kLayoutTolerance);
+}
+
+// Tests that in a non-narrow layout, the container keeps its proportional width
+// relative to the full view (even with symmetric insets and a long title) and
+// centers horizontally within the safe area.
+TEST_F(TabGroupViewControllerTest,
+       LargeLayoutCentersInSafeAreaAndPreservesPreferredWidth) {
+  [view_controller_ setGroupTitle:[@"Very long tab group title "
+                                      stringByPaddingToLength:200
+                                                   withString:@"word "
+                                              startingAtIndex:0]];
+
+  LayOutInWindow(CGSizeMake(1000, 440), UIUserInterfaceSizeClassCompact,
+                 UIUserInterfaceSizeClassCompact,
+                 UIEdgeInsetsMake(0, kSymmetricLandscapeInset, 0,
+                                  kSymmetricLandscapeInset));
+  UIView* root_view = view_controller_.view;
+  CGRect safe_area = root_view.safeAreaLayoutGuide.layoutFrame;
+  CGFloat preferred_width =
+      CGRectGetWidth(root_view.bounds) * kContainerMultiplier;
+  ASSERT_LE(preferred_width, CGRectGetWidth(safe_area) - 2 * kContainerMargin);
+  CGRect grid_frame = FrameInRootView(view_controller_.gridViewController.view);
+  EXPECT_NEAR(CGRectGetWidth(grid_frame), preferred_width, kLayoutTolerance);
+  EXPECT_NEAR(CGRectGetMidX(grid_frame), CGRectGetMidX(safe_area),
+              kLayoutTolerance);
+
+  LayOutInWindow(CGSizeMake(678, 466), UIUserInterfaceSizeClassCompact,
+                 UIUserInterfaceSizeClassCompact,
+                 UIEdgeInsetsMake(0, kColumnInset, 0, 0));
+  ASSERT_GE(root_view.safeAreaInsets.left, kColumnInset);
+  safe_area = root_view.safeAreaLayoutGuide.layoutFrame;
+  preferred_width = CGRectGetWidth(root_view.bounds) * kContainerMultiplier;
+  CGFloat expected_width = std::min(
+      preferred_width, CGRectGetWidth(safe_area) - 2 * kContainerMargin);
+  grid_frame = FrameInRootView(view_controller_.gridViewController.view);
+  EXPECT_NEAR(CGRectGetWidth(grid_frame), expected_width, kLayoutTolerance);
+  EXPECT_NEAR(CGRectGetMidX(grid_frame), CGRectGetMidX(safe_area),
+              kLayoutTolerance);
+}
+
+// Tests that in a non-narrow layout whose safe area is narrower than the
+// preferred proportional width, the container caps its width to the safe area.
+TEST_F(TabGroupViewControllerTest, LargeLayoutCapsWidthToSafeArea) {
+  LayOutInWindow(CGSizeMake(400, 300), UIUserInterfaceSizeClassCompact,
+                 UIUserInterfaceSizeClassCompact,
+                 UIEdgeInsetsMake(0, kColumnInset, 0, 0));
+  UIView* root_view = view_controller_.view;
+  CGRect safe_area = root_view.safeAreaLayoutGuide.layoutFrame;
+  ASSERT_GT(CGRectGetWidth(root_view.bounds) * kContainerMultiplier,
+            CGRectGetWidth(safe_area) - 2 * kContainerMargin);
+  CGRect grid_frame = FrameInRootView(view_controller_.gridViewController.view);
+  EXPECT_NEAR(CGRectGetMinX(grid_frame),
+              CGRectGetMinX(safe_area) + kContainerMargin, kLayoutTolerance);
+  EXPECT_NEAR(CGRectGetMaxX(grid_frame),
+              CGRectGetMaxX(safe_area) - kContainerMargin, kLayoutTolerance);
 }
 
 }  // namespace
