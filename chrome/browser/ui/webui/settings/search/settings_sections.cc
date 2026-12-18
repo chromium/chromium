@@ -24,6 +24,7 @@
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/webui/settings/search/default_browser_section.h"
+#include "chrome/browser/ui/webui/settings/search/system_section.h"
 #endif
 
 namespace settings_search {
@@ -49,6 +50,9 @@ std::vector<std::unique_ptr<SettingsSection>> CreateSettingsSections(
   sections.push_back(std::make_unique<SearchEngineSection>(registry, profile));
   sections.push_back(std::make_unique<SecuritySection>(registry, profile));
   sections.push_back(std::make_unique<SiteSettingsSection>(registry, profile));
+#if !BUILDFLAG(IS_CHROMEOS)
+  sections.push_back(std::make_unique<SystemSection>(registry, profile));
+#endif
   return sections;
 }
 

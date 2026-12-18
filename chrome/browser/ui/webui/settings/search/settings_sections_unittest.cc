@@ -95,6 +95,12 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kSiteSettings))));
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(
+      registry.GetItems(),
+      Contains(Pointee(Property(&SettingsSearchItem::id,
+                                mojom::SettingId::kHardwareAcceleration))));
+#endif
 
   sections.clear();
   performance_manager_env.TearDown();

@@ -93,8 +93,11 @@ source_set("search") {
     sources += [
       "default_browser_section.cc",
       "default_browser_section.h",
+      "system_section.cc",
+      "system_section.h",
     ]
     deps += [
+      "//chrome/browser:browser_features",
       "//chrome/browser:browser_process",
       "//chrome/browser/enterprise",
       "//chrome/browser/net",
@@ -235,13 +238,20 @@ source_set("unit_tests") {
       "//components/user_manager",
     ]
   } else {
-    sources += [ "default_browser_section_unittest.cc" ]
-    deps += [ "//components/prefs:test_support" ]
+    sources += [
+      "default_browser_section_unittest.cc",
+      "system_section_unittest.cc",
+    ]
+    deps += [
+      "//chrome/browser:browser_features",
+      "//components/prefs:test_support",
+    ]
   }
 
   if (is_win) {
     deps += [
       "//chrome/browser/startup",
+      "//chrome/install_static/test:test_support",
       "//device/fido",
       "//device/fido/public",
     ]
