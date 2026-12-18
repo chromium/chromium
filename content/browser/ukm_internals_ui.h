@@ -17,6 +17,9 @@ class UkmInternalsUI;
 class UkmInternalsUIConfig : public DefaultInternalWebUIConfig<UkmInternalsUI> {
  public:
   UkmInternalsUIConfig() : DefaultInternalWebUIConfig(kChromeUIUkmHost) {}
+
+  // WebUIConfig:
+  bool IsWebUIEnabled(BrowserContext* browser_context) override;
 };
 
 // Handles serving the chrome://ukm HTML and JS.

@@ -17,6 +17,7 @@
 #include "components/grit/ukm_resources_map.h"
 #include "components/ukm/debug/ukm_debug_data_extractor.h"
 #include "components/ukm/ukm_service.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/web_contents.h"
@@ -110,6 +111,10 @@ void UkmMessageHandler::RegisterMessages() {
 }
 
 }  // namespace
+
+bool UkmInternalsUIConfig::IsWebUIEnabled(BrowserContext* browser_context) {
+  return browser_context && !browser_context->IsOffTheRecord();
+}
 
 // Changes to this class should be in sync with its iOS equivalent
 // ios/chrome/browser/webui/ui_bundled/ukm_internals_ui.mm

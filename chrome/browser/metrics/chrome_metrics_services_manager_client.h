@@ -68,6 +68,10 @@ class ChromeMetricsServicesManagerClient
   // eligible for sampling.
   static bool GetSamplingRatePerMille(int* rate);
 
+  // Returns true if any off-the-record session (Incognito or Guest) is
+  // currently active.
+  static bool IsOffTheRecordSessionActiveImpl();
+
   // metrics_services_manager::MetricsServicesManagerClient:
   std::unique_ptr<variations::VariationsService> CreateVariationsService()
       override;

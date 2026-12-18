@@ -19,6 +19,9 @@ class MetricsInternalsUIConfig
   MetricsInternalsUIConfig()
       : DefaultWebUIConfig(content::kChromeUIScheme,
                            chrome::kChromeUIMetricsInternalsHost) {}
+
+  // content::WebUIConfig:
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
 // LINT.IfChange(metrics_internals_ui)

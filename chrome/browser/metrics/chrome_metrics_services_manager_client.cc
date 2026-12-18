@@ -333,7 +333,8 @@ ChromeMetricsServicesManagerClient::GetEnabledStateProvider() {
   return *enabled_state_provider_;
 }
 
-bool ChromeMetricsServicesManagerClient::IsOffTheRecordSessionActive() {
+// static
+bool ChromeMetricsServicesManagerClient::IsOffTheRecordSessionActiveImpl() {
 #if BUILDFLAG(IS_ANDROID)
   // This differs from TabModelList::IsOffTheRecordSessionActive in that it
   // does not ignore TabModels that have no open tabs, because it may be checked
@@ -354,6 +355,10 @@ bool ChromeMetricsServicesManagerClient::IsOffTheRecordSessionActive() {
 #else
   return ::IsOffTheRecordSessionActive();
 #endif
+}
+
+bool ChromeMetricsServicesManagerClient::IsOffTheRecordSessionActive() {
+  return IsOffTheRecordSessionActiveImpl();
 }
 
 #if BUILDFLAG(IS_WIN)

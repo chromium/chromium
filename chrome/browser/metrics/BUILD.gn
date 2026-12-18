@@ -879,6 +879,7 @@ if (!is_android) {
       "//chrome/browser/unified_consent",
       "//chrome/test/base:testing_browser_process",
       "//chrome/test/base:tracing",
+      "//components/metrics/debug",
       "//components/metrics/demographics",
       "//components/metrics/demographics:test_support",
       "//components/metrics/structured",
@@ -887,6 +888,7 @@ if (!is_android) {
       "//components/policy/core/browser",
       "//components/policy/core/common",
       "//components/policy/core/common:test_support",
+      "//components/ukm/debug:util",
       "//components/variations",
       "//components/webui/chrome_urls",
       "//components/webui/flags",
@@ -897,6 +899,13 @@ if (!is_android) {
       "//testing/gmock",
       "//testing/gtest",
     ]
+
+    if (!is_chromeos) {
+      deps += [
+        "//chrome/browser:browser_features",
+        "//chrome/test/base:profile_lifecycle_test_utils",
+      ]
+    }
 
     if (is_chromeos) {
       sources += [

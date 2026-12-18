@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/metrics/chrome_metrics_services_manager_client.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "components/metrics/enabled_state_provider.h"
 #include "components/metrics/metrics_service.h"
@@ -15,8 +18,13 @@
 #include "components/ukm/ukm_reporting_service.h"
 #include "components/ukm/ukm_service.h"
 #include "components/ukm/ukm_test_helper.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/page_type.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/test_utils.h"
 #include "services/metrics/public/cpp/test_recording_helper.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
@@ -117,3 +125,42 @@ IN_PROC_BROWSER_TEST_F(MetricsInternalsUIBrowserTest, FieldTrials) {
 IN_PROC_BROWSER_TEST_F(MetricsInternalsUIBrowserTest, PrivateMetrics) {
   RunTest("metrics_internals/private_metrics_test.js", "mocha.run()");
 }
+
+namespace {
+
+void ExpectUrlBlocked(BrowserWindowInterface* browser, const GURL& url) {
+  content::WebContents* web_contents =
+      browser->GetActiveTabInterface()->GetContents();
+  // Reset to about:blank so fragment URLs perform a fresh navigation rather
+  // than a same-document update on the previous error page.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser, GURL("about:blank")));
+  (void)ui_test_utils::NavigateToURL(browser, url);
+  content::NavigationEntry* entry =
+      web_contents->GetController().GetLastCommittedEntry();
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(content::PAGE_TYPE_ERROR, entry->GetPageType()) << url;
+  EXPECT_FALSE(web_contents->GetWebUI()) << url;
+}
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_F(MetricsInternalsUIBrowserTest, BlockedInIncognito) {
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(incognito_browser);
+  for (const GURL& url : {
+           content::GetWebUIURL(chrome::kChromeUIMetricsInternalsHost),
+           GURL("chrome://metrics-internals/structured"),
+           GURL("chrome://metrics-internals#field-trials"),
+       }) {
+    ExpectUrlBlocked(incognito_browser, url);
+  }
+}
+
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(MetricsInternalsUIBrowserTest, BlockedInGuest) {
+  BrowserWindowInterface* guest_browser = CreateGuestBrowser();
+  ASSERT_TRUE(guest_browser);
+  ExpectUrlBlocked(guest_browser,
+                   content::GetWebUIURL(chrome::kChromeUIMetricsInternalsHost));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)

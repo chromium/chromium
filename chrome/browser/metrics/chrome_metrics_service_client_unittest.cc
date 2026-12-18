@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
 
 #include "base/containers/span.h"
@@ -65,9 +66,11 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
 #include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "components/user_manager/scoped_user_manager.h"
 #elif BUILDFLAG(IS_WIN)
 #include "base/win/windows_version.h"
 #include "chrome/browser/metrics/system_pdh_metrics_provider_win.h"
@@ -655,4 +658,68 @@ TEST_F(ChromeMetricsServiceClientTest,
                                   testing::ElementsAreArray(
                                       base::as_byte_span(test_environment))));
   client->OnEnvironmentUpdate(&test_environment);
+}
+
+TEST_F(ChromeMetricsServiceClientTest, IsMetricsDebugDataAllowed) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  metrics::DesktopSessionDurationTracker::Initialize();
+#endif
+
+  std::unique_ptr<ChromeMetricsServiceClient> client =
+      TestChromeMetricsServiceClient::Create(metrics_state_manager_.get(),
+                                             synthetic_trial_registry_.get());
+#if BUILDFLAG(IS_CHROMEOS)
+  // Fail closed on ChromeOS when `UserManager` is uninitialized.
+  EXPECT_FALSE(client->IsMetricsDebugDataAllowed());
+  user_manager::ScopedUserManager scoped_user_manager(
+      std::make_unique<ash::FakeChromeUserManager>());
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  EXPECT_TRUE(client->IsMetricsDebugDataAllowed());
+
+  TestingProfile* profile = profile_manager_.CreateTestingProfile("p1");
+  EXPECT_TRUE(client->IsMetricsDebugDataAllowed());
+
+#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+  // System profiles (used by the Profile Picker, including their OTR profile)
+  // do not suppress metrics debug data.
+  TestingProfile* system_profile = profile_manager_.CreateSystemProfile();
+  ASSERT_TRUE(system_profile);
+  Profile* system_otr_profile =
+      system_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(system_otr_profile);
+  EXPECT_TRUE(system_profile->HasPrimaryOTRProfile());
+  EXPECT_TRUE(client->IsMetricsDebugDataAllowed());
+  system_profile->DestroyOffTheRecordProfile(system_otr_profile);
+#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+
+  // A regular profile's primary OTR (Incognito) profile suppresses metrics
+  // debug data until destroyed.
+  Profile* otr_profile =
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  ASSERT_TRUE(otr_profile);
+  EXPECT_FALSE(client->IsMetricsDebugDataAllowed());
+  profile->DestroyOffTheRecordProfile(otr_profile);
+  EXPECT_TRUE(client->IsMetricsDebugDataAllowed());
+
+  // An idle loaded Guest profile (retained on Desktop after Guest windows
+  // close) does not suppress metrics debug data; active Guest browser windows
+  // are covered by `IsOffTheRecordSessionActiveImpl()` and tested in
+  // `UkmBrowserTest`.
+  TestingProfile* guest_profile = profile_manager_.CreateGuestProfile();
+  ASSERT_TRUE(guest_profile);
+  EXPECT_TRUE(guest_profile->HasPrimaryOTRProfile());
+  EXPECT_TRUE(client->IsMetricsDebugDataAllowed());
+
+  // Loading a second regular user profile suppresses metrics debug data for the
+  // remainder of the session, even after the second profile is unloaded.
+  profile_manager_.CreateTestingProfile("p2");
+  EXPECT_FALSE(client->IsMetricsDebugDataAllowed());
+  profile_manager_.DeleteTestingProfile("p2");
+  EXPECT_FALSE(client->IsMetricsDebugDataAllowed());
+
+  client.reset();
+  profile_manager_.DeleteAllTestingProfiles();
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  metrics::DesktopSessionDurationTracker::CleanupForTesting();
+#endif
 }

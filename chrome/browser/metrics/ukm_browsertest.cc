@@ -6,15 +6,19 @@
 #include <optional>
 #include <string>
 
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
@@ -55,7 +59,11 @@
 #include "components/version_info/version_info.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/browsing_data_remover.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/common/page_type.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -80,6 +88,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/metrics/debug/metrics_internals_utils.h"  // nogncheck
+#include "components/ukm/debug/ukm_debug_data_extractor.h"     // nogncheck
 #else
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -92,13 +102,14 @@
 #include "chrome/test/base/android/android_browser_test.h"
 #include "components/metrics/metrics_features.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
-#include "content/public/browser/web_contents.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/browser_features.h"  // nogncheck
 #include "chrome/browser/ui/profiles/profile_picker.h"
 #include "chrome/browser/ui/profiles/profile_ui_test_utils.h"
+#include "chrome/test/base/profile_destruction_waiter.h"  // nogncheck
 #endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -281,6 +292,77 @@ class UkmBrowserTestBase : public SyncTest {
     const ukm::SourceId source_id = ukm::ConvertToSourceId(
         observer.navigation_id(), ukm::SourceIdType::NAVIGATION_ID);
     return ukm_test_helper->GetSource(source_id);
+  }
+
+  void ExpectUkmDebugDataRedacted(ukm::UkmService* ukm_service) {
+    EXPECT_FALSE(ukm_service->IsDebugDataAllowed());
+    EXPECT_TRUE(GetUkmSummary(ukm_service).empty());
+    const base::Value debug_data =
+        ukm::debug::UkmDebugDataExtractor::GetStructuredData(ukm_service);
+    ASSERT_TRUE(debug_data.is_dict());
+    EXPECT_EQ(debug_data.GetDict().FindBool("state"), false);
+    EXPECT_EQ(debug_data.GetDict().FindStr("client_id"), "0");
+    EXPECT_EQ(debug_data.GetDict().FindInt("session_id"), 0);
+    ASSERT_TRUE(debug_data.GetDict().FindList("sources"));
+    EXPECT_TRUE(debug_data.GetDict().FindList("sources")->empty());
+  }
+
+  void VerifyDebugDataDisallowedForOtrBrowser(
+      base::FunctionRef<BrowserWindowInterface*(Profile*)> create_otr_browser) {
+    ukm::UkmService* ukm_service = GetUkmService();
+    ukm::UkmTestHelper ukm_test_helper(ukm_service);
+    test::MetricsConsentOverride metrics_consent(true);
+
+    Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
+    std::unique_ptr<SyncServiceImplHarness> harness =
+        EnableSyncForProfile(profile);
+
+    BrowserWindowInterface* regular_browser = CreateBrowser(profile);
+    EXPECT_TRUE(ukm_test_helper.IsRecordingEnabled());
+    EXPECT_TRUE(ukm_service->IsDebugDataAllowed());
+    uint64_t original_client_id = ukm_test_helper.GetClientId();
+    EXPECT_NE(0U, original_client_id);
+
+    // Record a navigation source in the regular profile before opening the
+    // off-the-record browser.
+    ukm::UkmSource* pre_otr_source =
+        NavigateAndGetSource(embedded_test_server()->GetURL("/title1.html"),
+                             regular_browser, &ukm_test_helper);
+    ASSERT_TRUE(pre_otr_source);
+    const ukm::SourceId pre_otr_source_id = pre_otr_source->id();
+
+    BrowserWindowInterface* otr_browser = create_otr_browser(profile);
+    EXPECT_FALSE(ukm_test_helper.IsRecordingEnabled());
+    // Pre-OTR sources remain in memory so entries recorded after OTR closes
+    // retain their source references, while debug UIs redact all UKM data.
+    EXPECT_TRUE(ukm_test_helper.GetSource(pre_otr_source_id));
+    ExpectUkmDebugDataRedacted(ukm_service);
+
+    // Even when internal debug pages are enabled, chrome://ukm is blocked in
+    // off-the-record profiles.
+    g_browser_process->local_state()->SetBoolean(
+        chrome_urls::kInternalOnlyUisEnabled, true);
+    content::WebContents* otr_contents =
+        otr_browser->GetTabStripModel()->GetActiveWebContents();
+    (void)ui_test_utils::NavigateToURL(
+        otr_browser, content::GetWebUIURL(content::kChromeUIUkmHost));
+    content::NavigationEntry* entry =
+        otr_contents->GetController().GetLastCommittedEntry();
+    ASSERT_TRUE(entry);
+    EXPECT_EQ(content::PAGE_TYPE_ERROR, entry->GetPageType());
+    EXPECT_FALSE(otr_contents->GetWebUI());
+
+    // Closing the off-the-record browser restores UKM recording and debug data
+    // without resetting the client ID. Wait for asynchronous
+    // `OTRProfileDestroyer` teardown on Incognito profiles (no-op for Guest).
+    CloseBrowserSynchronously(otr_browser);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !profile->HasPrimaryOTRProfile(); }));
+    EXPECT_TRUE(ukm_test_helper.IsRecordingEnabled());
+    EXPECT_TRUE(ukm_service->IsDebugDataAllowed());
+    EXPECT_EQ(original_client_id, ukm_test_helper.GetClientId());
+
+    CloseBrowserSynchronously(regular_browser);
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -594,6 +676,86 @@ IN_PROC_BROWSER_TEST_F(UkmBrowserTest, RegularPlusGuestCheck) {
   EXPECT_EQ(original_client_id, ukm_test_helper.GetClientId());
 
   CloseBrowserSynchronously(regular_browser);
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+
+#if !BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(UkmBrowserTest, DebugDataDisallowedInIncognito) {
+  VerifyDebugDataDisallowedForOtrBrowser([this](Profile* profile) {
+    return CreateIncognitoBrowser(
+        profile->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  });
+}
+#else
+IN_PROC_BROWSER_TEST_F(UkmBrowserTest, DebugDataDisallowedInIncognito) {
+  ukm::UkmService* ukm_service = GetUkmService();
+  ukm::UkmTestHelper ukm_test_helper(ukm_service);
+  test::MetricsConsentOverride metrics_consent(true);
+
+  Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
+  std::unique_ptr<SyncServiceImplHarness> harness =
+      EnableSyncForProfile(profile);
+
+  PlatformBrowser regular_browser = CreatePlatformBrowser(profile);
+  EXPECT_TRUE(ukm_test_helper.IsRecordingEnabled());
+  EXPECT_TRUE(ukm_service->IsDebugDataAllowed());
+
+  Profile* incognito_profile =
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  PlatformBrowser incognito_browser =
+      CreateIncognitoPlatformBrowser(incognito_profile);
+  EXPECT_FALSE(ukm_test_helper.IsRecordingEnabled());
+  EXPECT_FALSE(ukm_service->IsDebugDataAllowed());
+
+  ClosePlatformBrowser(incognito_browser);
+  profile->DestroyOffTheRecordProfile(incognito_profile);
+  EXPECT_TRUE(ukm_test_helper.IsRecordingEnabled());
+  EXPECT_TRUE(ukm_service->IsDebugDataAllowed());
+
+  ClosePlatformBrowser(regular_browser);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(UkmBrowserTest, DebugDataDisallowedInGuest) {
+  VerifyDebugDataDisallowedForOtrBrowser(
+      [this](Profile*) { return InProcessBrowserTest::CreateGuestBrowser(); });
+}
+
+IN_PROC_BROWSER_TEST_F(UkmBrowserTest,
+                       DebugDataDisallowedForMultipleRegularProfiles) {
+  ukm::UkmService* ukm_service = GetUkmService();
+  test::MetricsConsentOverride metrics_consent(true);
+
+  Profile* profile1 = ProfileManager::GetLastUsedProfileIfLoaded();
+  std::unique_ptr<SyncServiceImplHarness> harness =
+      EnableSyncForProfile(profile1);
+
+  BrowserWindowInterface* browser1 = CreateBrowser(profile1);
+  EXPECT_TRUE(ukm_service->IsDebugDataAllowed());
+  EXPECT_FALSE(GetUkmSummary(ukm_service).empty());
+
+  Profile* profile2 = CreateNonSyncProfile();
+  const base::FilePath profile2_path = profile2->GetPath();
+  std::optional<ProfileDestructionWaiter> destruction_waiter;
+  if (base::FeatureList::IsEnabled(features::kDestroyProfileOnBrowserClose)) {
+    destruction_waiter.emplace(profile2);
+  }
+  BrowserWindowInterface* browser2 = CreateBrowser(profile2);
+  ExpectUkmDebugDataRedacted(ukm_service);
+
+  // Closing the second profile's browser (which unloads the profile when
+  // `kDestroyProfileOnBrowserClose` is enabled) keeps UKM debug data
+  // disallowed for the remainder of the session.
+  CloseBrowserSynchronously(browser2);
+  if (destruction_waiter.has_value()) {
+    destruction_waiter->Wait();
+    EXPECT_FALSE(
+        g_browser_process->profile_manager()->GetProfileByPath(profile2_path));
+  }
+  EXPECT_FALSE(ukm_service->IsDebugDataAllowed());
+
+  CloseBrowserSynchronously(browser1);
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 

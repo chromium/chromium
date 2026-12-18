@@ -8,10 +8,12 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "base/callback_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -141,8 +143,8 @@ class ChromeMetricsServiceClient
   bool ShouldResetUkmClientIdOnClonedInstall() override;
   base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
       base::OnceClosure callback) override;
-#if BUILDFLAG(IS_CHROMEOS)
   bool IsMetricsDebugDataAllowed() const override;
+#if BUILDFLAG(IS_CHROMEOS)
   bool ShouldUploadMetricsForUserId(const uint64_t user_id) override;
   void InitPerUserMetrics() override;
   void UpdateCurrentUserMetricsChoice(bool user_choice) override;
@@ -350,6 +352,14 @@ class ChromeMetricsServiceClient
 
   base::ScopedMultiSourceObservation<Profile, ProfileObserver>
       profile_observations_{this};
+
+  // Tracks the first regular user profile path observed during this session
+  // and whether a second distinct regular profile has been loaded. Sticky for
+  // the browser session so unloading a profile under
+  // `kDestroyProfileOnBrowserClose` cannot re-expose its residual metrics debug
+  // data to another profile.
+  std::optional<base::FilePath> first_regular_profile_path_;
+  bool has_seen_multiple_regular_profiles_ = false;
 
   base::WeakPtrFactory<ChromeMetricsServiceClient> weak_ptr_factory_{this};
 };

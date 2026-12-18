@@ -323,6 +323,12 @@ void MetricsServicesManager::UpdateUkmService() {
   } else {
     ukm->DisableRecording();
     ukm->DisableReporting();
+    // Do not purge in-memory UKM recordings when an off-the-record session
+    // becomes active: doing so drops pre-OTR recordings and causes entries
+    // recorded after off-the-record sessions close to lose references to
+    // previously recorded sources. Debug exposure is instead prevented by
+    // gating chrome://ukm, chrome://metrics-internals, and
+    // `IsDebugDataAllowed()`.
   }
 }
 

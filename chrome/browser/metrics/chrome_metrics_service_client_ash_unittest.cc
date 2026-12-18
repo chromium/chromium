@@ -805,3 +805,18 @@ TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics, PurgeOnUserSwitch) {
   EXPECT_FALSE(metrics_service->IsDebugDataAllowed());
   EXPECT_FALSE(structured_metrics_service->IsDebugDataAllowed());
 }
+
+TEST_P(ChromeMetricsServiceClientTestIgnoredForAppMetrics,
+       DebugDataDisallowedInGuest) {
+  sync_preferences::TestingPrefServiceSyncable prefs;
+  auto chrome_metrics_service_client = Init(prefs);
+
+  EXPECT_TRUE(chrome_metrics_service_client->IsMetricsDebugDataAllowed());
+  EXPECT_TRUE(GetUkmService()->IsDebugDataAllowed());
+
+  const user_manager::User* guest_user = test_user_manager_->AddGuestUser();
+  test_user_manager_->LoginUser(guest_user->GetAccountId(),
+                                /*set_profile_created_flag=*/false);
+  EXPECT_FALSE(chrome_metrics_service_client->IsMetricsDebugDataAllowed());
+  EXPECT_FALSE(GetUkmService()->IsDebugDataAllowed());
+}

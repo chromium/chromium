@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/ui/webui/metrics_internals/field_trials_handler.h"
 #include "chrome/browser/ui/webui/metrics_internals/metrics_internals_access.h"
 #include "chrome/browser/ui/webui/metrics_internals/metrics_internals_features.h"
@@ -24,6 +25,12 @@
 #if BUILDFLAG(STRUCTURED_METRICS_DEBUG_ENABLED)
 #include "chrome/browser/ui/webui/metrics_internals/structured_metrics_internals_handler.h"
 #endif
+
+bool MetricsInternalsUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  return profile && profiles::IsRegularUserProfile(profile);
+}
 
 // LINT.IfChange(metrics_internals_ui)
 
