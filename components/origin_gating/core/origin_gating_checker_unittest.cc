@@ -2045,5 +2045,117 @@ TEST_F(OriginGatingCheckerTest,
   EXPECT_FALSE(future.IsReady());
 }
 
+TEST_F(OriginGatingCheckerTest,
+       AsyncCustomPredicate_SynchronousCallbackDoesNotReenter) {
+  bool context_alive = false;
+  bool in_custom1 = false;
+  bool custom2_called = false;
+
+  CustomPredicate custom1(base::BindLambdaForTesting(
+                              [&](GatingDecisionContext*, const GateableEvent&,
+                                  base::OnceCallback<void(Decision)> callback) {
+                                in_custom1 = true;
+                                std::move(callback).Run(Decision::kNoDecision);
+                                EXPECT_FALSE(custom2_called);
+                                EXPECT_TRUE(context_alive);
+                                in_custom1 = false;
+                              }),
+                          TestCustomPredicate::kCustom1);
+  CustomPredicate custom2(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            EXPECT_FALSE(in_custom1);
+                            custom2_called = true;
+                            return Decision::kAllowed;
+                          }),
+                          TestCustomPredicate::kCustom2);
+
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {
+              {custom1, GateableEventSet::All()},
+              {custom2, GateableEventSet::All()},
+          },
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(
+          *checker, std::make_unique<LifetimeContext>(&context_alive),
+          GateableEvent(NavigationResponseEvent{
+              .source = GURL("https://example.com"),
+              .destination = GURL("https://destination.com")})),
+      GatingDecisionIs(/*is_allowed*/ true, TestCustomPredicate::kCustom2));
+  EXPECT_TRUE(custom2_called);
+}
+
+TEST_F(OriginGatingCheckerTest,
+       DelegateCallbacks_SynchronousInvocationDoesNotReenter) {
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {
+              {DecisionSource::kEnterprisePolicy, GateableEventSet::All()},
+              {DecisionSource::kCacheWithoutUserConfirmation,
+               GateableEventSet::All()},
+          },
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  bool context_alive = false;
+  bool in_delegate_call = false;
+  bool does_require_confirmation_called = false;
+  bool on_no_verdict_called = false;
+
+  EXPECT_CALL(delegate_, EvaluateEnterprisePolicy(_, _))
+      .WillOnce(
+          [&](const GURL&,
+              OriginGatingChecker::Delegate::EvaluateEnterprisePolicyCallback
+                  callback) {
+            EXPECT_FALSE(in_delegate_call);
+            in_delegate_call = true;
+            std::move(callback).Run(
+                {.decision = Decision::kNoDecision, .bypass_cache = false});
+            EXPECT_FALSE(does_require_confirmation_called);
+            in_delegate_call = false;
+          });
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation(_, _, _))
+      .WillOnce([&](GatingDecisionContext*, const GateableEvent&,
+                    OriginGatingChecker::Delegate::
+                        DoesOriginRequireUserConfirmationCallback callback) {
+        EXPECT_FALSE(in_delegate_call);
+        in_delegate_call = true;
+        does_require_confirmation_called = true;
+        std::move(callback).Run(/*requires_user_confirmation=*/false);
+        EXPECT_FALSE(on_no_verdict_called);
+        EXPECT_TRUE(context_alive);
+        in_delegate_call = false;
+      });
+  EXPECT_CALL(delegate_,
+              OnNoVerdict(_, _, /*requires_user_confirmation=*/false, _))
+      .WillOnce(
+          [&](GatingDecisionContext*, const GateableEvent&, bool,
+              base::OnceCallback<void(
+                  OriginGatingChecker::Delegate::NoVerdictResult)> callback) {
+            EXPECT_FALSE(in_delegate_call);
+            in_delegate_call = true;
+            on_no_verdict_called = true;
+            std::move(callback).Run(
+                {.is_allowed = true, .did_prompt_user = true});
+            EXPECT_EQ(checker->GetCacheSizeMetrics().confirmed_list_size, 0u);
+            EXPECT_TRUE(context_alive);
+            in_delegate_call = false;
+          });
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(
+          *checker, std::make_unique<LifetimeContext>(&context_alive),
+          GateableEvent(NavigationResponseEvent{
+              .source = GURL("https://example.com"),
+              .destination = GURL("https://destination.com")})),
+      GatingDecisionIs(/*is_allowed*/ true, DecisionSource::kNoVerdict));
+  EXPECT_TRUE(does_require_confirmation_called);
+  EXPECT_TRUE(on_no_verdict_called);
+  EXPECT_EQ(checker->GetCacheSizeMetrics().confirmed_list_size, 1u);
+}
+
 }  // namespace
 }  // namespace origin_gating

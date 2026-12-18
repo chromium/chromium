@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/notreached.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/types/expected_macros.h"
@@ -246,9 +247,10 @@ void OriginGatingChecker::EvaluatePredicates(
             state.requires_user_confirmation.value();
         delegate_->OnNoVerdict(
             raw_context, event, requires_user_confirmation,
-            base::BindOnce(&OriginGatingChecker::OnNoVerdictAnswer,
-                           weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                           std::move(state), std::move(callback)));
+            base::BindPostTaskToCurrentDefault(base::BindOnce(
+                &OriginGatingChecker::OnNoVerdictAnswer,
+                weak_ptr_factory_.GetWeakPtr(), std::move(context),
+                std::move(state), std::move(callback))));
       });
 }
 
@@ -287,12 +289,12 @@ std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
       CHECK(delegate_);
       GURL destination = state.event.destination();
       delegate_->EvaluateEnterprisePolicy(
-          destination,
-          base::BindOnce(&OriginGatingChecker::OnEnterprisePolicyVerdict,
-                         weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                         current_and_rest.subspan(1U),
-                         DecisionAttribution(decision_source), std::move(state),
-                         std::move(callback)));
+          destination, base::BindPostTaskToCurrentDefault(base::BindOnce(
+                           &OriginGatingChecker::OnEnterprisePolicyVerdict,
+                           weak_ptr_factory_.GetWeakPtr(), std::move(context),
+                           current_and_rest.subspan(1U),
+                           DecisionAttribution(decision_source),
+                           std::move(state), std::move(callback))));
       return std::nullopt;
     }
     case DecisionSource::kForbidNonLocalhostIpAddress:
@@ -334,12 +336,12 @@ std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
                 GateableEvent event = state.event;
                 predicate.Run(
                     raw_context, event,
-                    base::BindOnce(
+                    base::BindPostTaskToCurrentDefault(base::BindOnce(
                         &OriginGatingChecker::OnEvaluatedAsyncPredicate,
                         weak_ptr_factory_.GetWeakPtr(), std::move(context),
                         current_and_rest.subspan(1U),
                         MakeAttribution(custom_predicate), std::move(state),
-                        std::move(callback)));
+                        std::move(callback))));
                 return std::nullopt;
               },
           [&](const CustomPredicate::SyncPredicate& predicate)
@@ -432,10 +434,10 @@ void OriginGatingChecker::RunActionOrGetUserConfirmationInfo(
   GateableEvent event = state.event;
   delegate_->DoesOriginRequireUserConfirmation(
       raw_context, event,
-      base::BindOnce(&OriginGatingChecker::OnUserConfirmationRequiredAnswer,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                     pending_predicates, std::move(state),
-                     std::move(callback)));
+      base::BindPostTaskToCurrentDefault(base::BindOnce(
+          &OriginGatingChecker::OnUserConfirmationRequiredAnswer,
+          weak_ptr_factory_.GetWeakPtr(), std::move(context),
+          pending_predicates, std::move(state), std::move(callback))));
 }
 
 Decision OriginGatingChecker::IsCachedWithUserConfirmation(
