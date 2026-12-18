@@ -654,7 +654,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
         initWithContainerClassDescription:tab_class_desc
                        containerSpecifier:nil
-                                      key:@"URL"];
+                                      key:kURLProperty];
     url_spec.containerIsObjectBeingTested = YES;
     NSSpecifierTest* test = [[NSSpecifierTest alloc]
         initWithObjectSpecifier:url_spec

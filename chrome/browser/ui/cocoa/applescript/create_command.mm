@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
@@ -61,9 +62,9 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
   // property has the name "profile".
 
   NSDictionary* key_dictionary = base::apple::ObjCCast<NSDictionary>(
-      command.evaluatedArguments[@"KeyDictionary"]);
-  ProfileAppleScript* profile =
-      base::apple::ObjCCast<ProfileAppleScript>(key_dictionary[@"profile"]);
+      command.evaluatedArguments[kKeyDictionaryArgument]);
+  ProfileAppleScript* profile = base::apple::ObjCCast<ProfileAppleScript>(
+      key_dictionary[kProfileProperty]);
   if (profile) {
     return profile;
   }
@@ -111,7 +112,7 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
   // fail and poison NSScriptExecutionContext's error state.
   NSPositionalSpecifier* location =
       base::apple::ObjCCast<NSPositionalSpecifier>(
-          command.evaluatedArguments[@"Location"]);
+          command.evaluatedArguments[kLocationArgument]);
   if (location) {
     NSString* profile_class_name =
         NSStringFromClass([ProfileAppleScript class]);

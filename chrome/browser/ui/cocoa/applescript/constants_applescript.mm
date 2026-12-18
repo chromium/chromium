@@ -16,6 +16,10 @@ NSString* const kTabsProperty = @"tabs";
 
 NSString* const kActiveTabProperty = @"activeTab";
 
+NSString* const kModeProperty = @"mode";
+
+NSString* const kProfileProperty = @"profile";
+
 NSString* const kURLProperty = @"URL";
 
 NSString* const kMutedProperty = @"muted";
@@ -29,6 +33,12 @@ NSString* const kBookmarkItemsProperty = @"bookmarkItems";
 NSString* const kNormalWindowMode = @"normal";
 
 NSString* const kIncognitoWindowMode = @"incognito";
+
+NSString* const kKeyDictionaryArgument = @"KeyDictionary";
+
+NSString* const kLocationArgument = @"Location";
+
+NSString* const kObjectClassArgument = @"ObjectClass";
 
 NSString* const kToLocationArgument = @"ToLocation";
 

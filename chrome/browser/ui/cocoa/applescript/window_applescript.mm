@@ -86,7 +86,9 @@ Profile* GetLoadedProfileForProfileAppleScript(ProfileAppleScript* profile) {
 - (instancetype)init {
   // Check which mode to open a new window.
   NSScriptCommand* command = AppleScript::GetCurrentScriptCommand();
-  NSString* mode = command.evaluatedArguments[@"KeyDictionary"][@"mode"];
+  NSString* mode =
+      command.evaluatedArguments[AppleScript::kKeyDictionaryArgument]
+                                [AppleScript::kModeProperty];
 
   ProfileAppleScript* specifiedProfile =
       AppleScript::ProfileForCreateCommand(command);
@@ -117,10 +119,10 @@ Profile* GetLoadedProfileForProfileAppleScript(ProfileAppleScript* profile) {
     return nil;
   }
   // Set mode and profile to nil, to ensure that they are not set once more.
-  id keyDict = command.evaluatedArguments[@"KeyDictionary"];
+  id keyDict = command.evaluatedArguments[AppleScript::kKeyDictionaryArgument];
   if ([keyDict isKindOfClass:[NSMutableDictionary class]]) {
-    [keyDict setValue:nil forKey:@"mode"];
-    [keyDict setValue:nil forKey:@"profile"];
+    [keyDict setValue:nil forKey:AppleScript::kModeProperty];
+    [keyDict setValue:nil forKey:AppleScript::kProfileProperty];
   }
 
   return [self initWithProfile:profile];

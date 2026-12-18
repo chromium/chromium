@@ -120,7 +120,7 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
 
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
         initWithCommandDescription:command_desc];
-    command.arguments = @{@"ObjectClass" : @(cWindow)};
+    command.arguments = @{kObjectClassArgument : @(cWindow)};
     command.fakeAppleEvent = apple_event;
 
     id result = nil;
@@ -156,13 +156,13 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
     ProfileAppleScript* unloaded_as1 = [[ProfileAppleScript alloc]
         initWithProfilePathForTesting:unloaded_path1];
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];
-    key_dict[@"profile"] = unloaded_as1;
+    key_dict[kProfileProperty] = unloaded_as1;
 
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
         initWithCommandDescription:command_desc];
     command.arguments = @{
-      @"ObjectClass" : @(cWindow),
-      @"KeyDictionary" : key_dict,
+      kObjectClassArgument : @(cWindow),
+      kKeyDictionaryArgument : key_dict,
     };
     base::RunLoop run_loop;
     [command setOnResume:run_loop.QuitClosure()];
@@ -216,14 +216,14 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
     [apple_event setAttributeDescriptor:subject_desc forKeyword:keySubjectAttr];
 
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];
-    key_dict[@"mode"] = AppleScript::kIncognitoWindowMode;
+    key_dict[kModeProperty] = AppleScript::kIncognitoWindowMode;
 
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
         initWithCommandDescription:command_desc];
     command.fakeAppleEvent = apple_event;
     command.arguments = @{
-      @"ObjectClass" : @(cWindow),
-      @"KeyDictionary" : key_dict,
+      kObjectClassArgument : @(cWindow),
+      kKeyDictionaryArgument : key_dict,
     };
     base::RunLoop run_loop;
     [command setOnResume:run_loop.QuitClosure()];
@@ -285,8 +285,8 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
         initWithCommandDescription:command_desc];
     command.arguments = @{
-      @"ObjectClass" : @(cWindow),
-      @"Location" : location,
+      kObjectClassArgument : @(cWindow),
+      kLocationArgument : location,
     };
     base::RunLoop run_loop;
     [command setOnResume:run_loop.QuitClosure()];
@@ -325,13 +325,13 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
         initWithProfilePathForTesting:non_existent_path];
 
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];
-    key_dict[@"profile"] = invalid_profile;
+    key_dict[kProfileProperty] = invalid_profile;
 
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
         initWithCommandDescription:command_desc];
     command.arguments = @{
-      @"ObjectClass" : @(cWindow),
-      @"KeyDictionary" : key_dict,
+      kObjectClassArgument : @(cWindow),
+      kKeyDictionaryArgument : key_dict,
     };
 
     id result = nil;

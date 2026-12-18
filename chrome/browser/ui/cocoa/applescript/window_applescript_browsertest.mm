@@ -284,8 +284,9 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, CreationWithSpecificProfile) {
   // Test: Create window with profile property set to ProfileAppleScript.
   {
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];
-    key_dict[@"profile"] = work_profile_as;
-    fake_script_command.fakeEvaluatedArguments = @{@"KeyDictionary" : key_dict};
+    key_dict[kProfileProperty] = work_profile_as;
+    fake_script_command.fakeEvaluatedArguments =
+        @{kKeyDictionaryArgument : key_dict};
     fake_script_command.fakeEvaluatedReceivers = nil;
     fake_script_command.scriptErrorNumber = 0;
 
@@ -302,8 +303,9 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, CreationWithSpecificProfile) {
   // (simulating `tell profile "Work" to make new window`).
   {
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];
-    key_dict[@"mode"] = AppleScript::kIncognitoWindowMode;
-    fake_script_command.fakeEvaluatedArguments = @{@"KeyDictionary" : key_dict};
+    key_dict[kModeProperty] = AppleScript::kIncognitoWindowMode;
+    fake_script_command.fakeEvaluatedArguments =
+        @{kKeyDictionaryArgument : key_dict};
     fake_script_command.fakeEvaluatedReceivers = work_profile_as;
     fake_script_command.scriptErrorNumber = 0;
 
@@ -364,8 +366,8 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, InsertWindowAtIndex) {
                                       objectSpecifier:nil_specifier];
 
   command.arguments = @{
-    @"Location" : end_specifier,
-    @"ObjectClass" : @(cWindow),
+    kLocationArgument : end_specifier,
+    kObjectClassArgument : @(cWindow),
   };
 
   NSScriptObjectSpecifier* windowA_specifier;

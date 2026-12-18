@@ -24,6 +24,12 @@ extern NSString* const kTabsProperty;
 // Property to access a window's active tab.
 extern NSString* const kActiveTabProperty;
 
+// Property to access a window's mode.
+extern NSString* const kModeProperty;
+
+// Property to access a window's profile.
+extern NSString* const kProfileProperty;
+
 // Property to access a tab's or bookmark item's URL.
 extern NSString* const kURLProperty;
 
@@ -47,6 +53,15 @@ extern NSString* const kIncognitoWindowMode;
 
 // Apple Event class code for a tab.
 inline constexpr FourCharCode kTabClassCode = 'CrTb';
+
+// Command argument key for `with properties` records (`make`).
+extern NSString* const kKeyDictionaryArgument;
+
+// Command argument key for `at` insertion locations (`make`).
+extern NSString* const kLocationArgument;
+
+// Command argument key for `new` / `each` object classes (`make`, `count`).
+extern NSString* const kObjectClassArgument;
 
 // Command argument key for `to` insertion locations (`move`, `duplicate`).
 extern NSString* const kToLocationArgument;

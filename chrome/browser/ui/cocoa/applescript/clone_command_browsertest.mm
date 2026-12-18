@@ -861,7 +861,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
   ASSERT_TRUE(clone_desc);
   NSScriptClassDescription* window_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'cwin'];
+          classDescriptionWithAppleEventCode:cWindow];
   ASSERT_TRUE(window_class_desc);
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
