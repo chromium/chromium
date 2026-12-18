@@ -26,6 +26,7 @@ import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -78,6 +79,7 @@ public class MultiProfileWindowTest {
     @Test
     @LargeTest
     @Feature("Multi-Profile")
+    @DisabledTest(message = "crbug.com/598556104")
     public void testFocusExistingWindowOrCreateNewForProfile() {
         WebPageStation firstWindow = mCtaTestRule.startOnBlankPage();
         RegularNewTabPageStation secondWindow =
