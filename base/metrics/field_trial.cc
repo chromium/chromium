@@ -991,45 +991,75 @@ size_t FieldTrialList::GetRandomizedFieldTrialCount() {
   return global_->num_registered_randomized_trials_;
 }
 
-// static
-bool FieldTrialList::GetParamsFromSharedMemory(FieldTrial* field_trial,
-                                               FieldTrialParams* params) {
-  DCHECK(global_);
+const internal::FieldTrialEntry*
+FieldTrialList::GetFieldTrialEntryFromSharedMemoryWhileLocked(
+    const FieldTrial& field_trial) const {
   // If the field trial allocator is not set up yet, then there are several
   // cases:
   //   - We are in the browser process and the allocator has not been set up
   //   yet. If we got here, then we couldn't find the params in
-  //   FieldTrialParamAssociator, so it's definitely not here. Return false.
+  //   FieldTrialParamAssociator, so it's definitely not here. Return nullptr.
   //   - Using shared memory for field trials is not enabled. If we got here,
-  //   then there's nothing in shared memory. Return false.
+  //   then there's nothing in shared memory. Return nullptr.
   //   - We are in the child process and the allocator has not been set up yet.
   //   If this is the case, then you are calling this too early. The field trial
   //   allocator should get set up very early in the lifecycle. Try to see if
   //   you can call it after it's been set up.
-  AutoLock auto_lock(global_->lock_);
-  if (!global_->field_trial_allocator_) {
-    return false;
+  if (!field_trial_allocator_) {
+    return nullptr;
   }
 
   // If ref_ isn't set, then the field trial data can't be in shared memory.
-  if (!field_trial->ref_) {
-    return false;
+  if (!field_trial.ref_) {
+    return nullptr;
   }
 
   size_t allocated_size = 0;
   const internal::FieldTrialEntry* entry =
-      global_->field_trial_allocator_->GetAsObject<internal::FieldTrialEntry>(
-          field_trial->ref_, &allocated_size);
+      field_trial_allocator_->GetAsObject<internal::FieldTrialEntry>(
+          field_trial.ref_, &allocated_size);
   CHECK(entry);
 
   base::CheckedNumeric<uint64_t> actual_size =
       sizeof(internal::FieldTrialEntry);
   actual_size += entry->pickle_size;
   if (!actual_size.IsValid() || allocated_size < actual_size.ValueOrDie()) {
+    return nullptr;
+  }
+
+  return entry;
+}
+
+// static
+bool FieldTrialList::GetParamsFromSharedMemory(
+    PassKey<FieldTrialParamAssociator>,
+    const FieldTrial& field_trial,
+    FieldTrialParams* params) {
+  CHECK(global_);
+  AutoLock auto_lock(global_->lock_);
+  const internal::FieldTrialEntry* entry =
+      global_->GetFieldTrialEntryFromSharedMemoryWhileLocked(field_trial);
+  if (!entry) {
     return false;
   }
 
   return entry->GetParams(params);
+}
+
+// static
+std::optional<std::string> FieldTrialList::GetParamValueFromSharedMemory(
+    PassKey<FieldTrialParamAssociator>,
+    const FieldTrial& field_trial,
+    std::string_view param_name) {
+  CHECK(global_);
+  AutoLock auto_lock(global_->lock_);
+  const internal::FieldTrialEntry* entry =
+      global_->GetFieldTrialEntryFromSharedMemoryWhileLocked(field_trial);
+  if (!entry) {
+    return std::nullopt;
+  }
+
+  return entry->GetParamValue(param_name);
 }
 
 // static

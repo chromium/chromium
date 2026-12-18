@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/map_util.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
@@ -30,6 +31,23 @@
 namespace base {
 
 namespace {
+
+// Returns the active RuntimeFieldTrialInfo override for `feature`, or nullptr
+// if `feature` is not runtime-mutable or has no active runtime override.
+const RuntimeFieldTrialInfo* GetRuntimeFieldTrialOverrideInfo(
+    const Feature& feature) {
+  if (!feature.IsRuntimeMutable()) {
+    return nullptr;
+  }
+  FeatureList* feature_list = FeatureList::GetInstance();
+  if (!feature_list) {
+    return nullptr;
+  }
+  std::optional<const RuntimeFieldTrialInfo*> override_info =
+      feature_list->GetAssociatedRuntimeFieldTrialOverrideInfoByFeatureName(
+          feature.name);
+  return override_info.value_or(nullptr);
+}
 
 void LogInvalidValue(const Feature& feature,
                      const char* type,
@@ -202,20 +220,13 @@ bool GetFieldTrialParamsByFeature(const Feature& feature,
     return false;
   }
 
-  if (feature.IsRuntimeMutable()) {
-    auto* feature_list = FeatureList::GetInstance();
-    if (feature_list) {
-      auto override_info =
-          feature_list->GetAssociatedRuntimeFieldTrialOverrideInfoByFeatureName(
-              feature.name);
-      if (override_info.has_value() && override_info.value()) {
-        if (override_info.value()->params().empty()) {
-          return false;
-        }
-        *params = override_info.value()->params();
-        return true;
-      }
+  if (const RuntimeFieldTrialInfo* override_info =
+          GetRuntimeFieldTrialOverrideInfo(feature)) {
+    if (override_info->params().empty()) {
+      return false;
     }
+    *params = override_info->params();
+    return true;
   }
 
   FieldTrial* trial = FeatureList::GetFieldTrial(feature);
@@ -225,41 +236,37 @@ bool GetFieldTrialParamsByFeature(const Feature& feature,
 
 std::string GetFieldTrialParamValue(const std::string& trial_name,
                                     const std::string& param_name) {
-  FieldTrialParams params;
-  if (GetFieldTrialParams(trial_name, &params)) {
-    auto it = params.find(param_name);
-    if (it != params.end()) {
-      return it->second;
-    }
-  }
-  return std::string();
+  FieldTrial* trial = FieldTrialList::Find(trial_name);
+  return FieldTrialParamAssociator::GetInstance()
+      ->GetFieldTrialParamValue(trial, param_name)
+      .value_or(std::string());
 }
 
 std::string GetFieldTrialParamValueByFeature(const Feature& feature,
                                              const std::string& param_name) {
-  FieldTrialParams params;
-  if (GetFieldTrialParamsByFeature(feature, &params)) {
-    auto it = params.find(param_name);
-    if (it != params.end()) {
-      return it->second;
-    }
-  }
-  return std::string();
+  return GetFieldTrialParamByFeatureAsString(feature, param_name,
+                                             std::string());
 }
 
 std::string GetFieldTrialParamByFeatureAsString(
     const Feature& feature,
     const std::string& param_name,
     const std::string& default_value) {
-  FieldTrialParams params;
-  if (!GetFieldTrialParamsByFeature(feature, &params)) {
+  if (!FeatureList::IsEnabled(feature)) {
     return default_value;
   }
-  auto it = params.find(param_name);
-  if (it == params.end()) {
-    return default_value;
+
+  if (const RuntimeFieldTrialInfo* override_info =
+          GetRuntimeFieldTrialOverrideInfo(feature)) {
+    const std::string* value =
+        base::FindOrNull(override_info->params(), param_name);
+    return value ? *value : default_value;
   }
-  return it->second;
+
+  FieldTrial* trial = FeatureList::GetFieldTrial(feature);
+  return FieldTrialParamAssociator::GetInstance()
+      ->GetFieldTrialParamValue(trial, param_name)
+      .value_or(default_value);
 }
 
 int GetFieldTrialParamByFeatureAsInt(const Feature& feature,

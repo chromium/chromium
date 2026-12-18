@@ -4127,6 +4127,7 @@ test("base_unittests") {
     "message_loop/work_id_provider_unittest.cc",
     "metrics/bucket_ranges_unittest.cc",
     "metrics/crc32_unittest.cc",
+    "metrics/field_trial_param_associator_unittest.cc",
     "metrics/field_trial_params_unittest.cc",
     "metrics/field_trial_unittest.cc",
     "metrics/histogram_base_unittest.cc",

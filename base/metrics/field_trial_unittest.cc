@@ -5,10 +5,12 @@
 #include "base/metrics/field_trial.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <atomic>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -24,6 +26,7 @@
 #include "base/metrics/field_trial_entry.h"
 #include "base/metrics/field_trial_list_including_low_anonymity.h"
 #include "base/metrics/field_trial_param_associator.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/pickle.h"
 #include "base/rand_util.h"
@@ -1249,6 +1252,9 @@ TEST_F(FieldTrialListTest, ClearParamsFromSharedMemory) {
     FieldTrialParams new_params;
     GetFieldTrialParams(trial_name, &new_params);
     EXPECT_EQ(0U, new_params.size());
+    EXPECT_EQ(std::nullopt,
+              FieldTrialParamAssociator::GetInstance()->GetFieldTrialParamValue(
+                  trial, "key1"));
 
     // Now duplicate the handle so we can easily check that the trial is still
     // in shared memory via AllStatesToString.
@@ -1325,6 +1331,12 @@ TEST_F(FieldTrialListTest, DumpAndFetchFromSharedMemory) {
   EXPECT_EQ(2u, shm_params.size());
   EXPECT_EQ("value1", shm_params["key1"]);
   EXPECT_EQ("value2", shm_params["key2"]);
+  EXPECT_EQ(std::optional<std::string>("value1"),
+            entry1->GetParamValue("key1"));
+  EXPECT_EQ(std::optional<std::string>("value2"),
+            entry1->GetParamValue("key2"));
+  EXPECT_EQ(std::nullopt, entry1->GetParamValue("missing"));
+  EXPECT_EQ(std::nullopt, entry2->GetParamValue("key1"));
 
   ASSERT_TRUE(entry2->GetState(shm_trial_name, shm_group_name, override_type));
   EXPECT_EQ("Trial2", shm_trial_name);
@@ -1675,13 +1687,279 @@ TEST_F(FieldTrialListTest, GetParamsFromSharedMemory_Overflow) {
       allocator->GetAsObject<internal::FieldTrialEntry>(ref);
   ASSERT_TRUE(entry);
 
+  auto* associator = FieldTrialParamAssociator::GetInstance();
+  FieldTrialParams params;
+  // Non-wrapping size exceeding the allocated block must be rejected.
+  entry->pickle_size = 4 << 10;
+  EXPECT_FALSE(associator->GetFieldTrialParams(trial.get(), &params));
+  EXPECT_EQ(std::nullopt,
+            associator->GetFieldTrialParamValue(trial.get(), "x"));
+
+  // Size exceeding UINT32_MAX (relevant for 32-bit size_t conversion).
+  entry->pickle_size = uint64_t{1} << 32;
+  EXPECT_FALSE(associator->GetFieldTrialParams(trial.get(), &params));
+  EXPECT_EQ(std::nullopt,
+            associator->GetFieldTrialParamValue(trial.get(), "x"));
+
   // Set pickle_size to a value that will overflow when added to
   // sizeof(FieldTrialEntry).
   entry->pickle_size = std::numeric_limits<uint64_t>::max() - 8;
 
-  FieldTrialParams params;
   // This should return false and not crash.
-  EXPECT_FALSE(FieldTrialList::GetParamsFromSharedMemory(trial.get(), &params));
+  EXPECT_FALSE(associator->GetFieldTrialParams(trial.get(), &params));
+  EXPECT_EQ(std::nullopt,
+            associator->GetFieldTrialParamValue(trial.get(), "x"));
+}
+
+TEST_F(FieldTrialListTest, FieldTrialParamValueFromSharedMemoryInChildProcess) {
+  base::ReadOnlySharedMemoryRegion shm_region;
+  {
+    test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+    auto* associator = FieldTrialParamAssociator::GetInstance();
+
+    FieldTrial* trial = FieldTrialList::CreateFieldTrial("Trial1", "Group1");
+    ASSERT_TRUE(trial);
+    ASSERT_TRUE(associator->AssociateFieldTrialParams(
+        "Trial1", "Group1",
+        {{"key1", "value1"}, {"empty_key", ""}, {"key2", "value2"}}));
+
+    FieldTrial* empty_trial =
+        FieldTrialList::CreateFieldTrial("TrialEmpty", "Group1");
+    ASSERT_TRUE(empty_trial);
+    ASSERT_TRUE(
+        associator->AssociateFieldTrialParams("TrialEmpty", "Group1", {}));
+
+    // Keep an inactive trial in shared memory to verify child activation.
+    scoped_refptr<FieldTrial> inactive_trial =
+        CreateFieldTrial("TrialInactive", 100, "Group1");
+    ASSERT_TRUE(inactive_trial);
+    ASSERT_TRUE(associator->AssociateFieldTrialParams("TrialInactive", "Group1",
+                                                      {{"k", "7"}}));
+
+    FieldTrialList::InstantiateFieldTrialAllocatorIfNeeded();
+
+    shm_region = FieldTrialList::DuplicateFieldTrialSharedMemoryForTesting();
+    ASSERT_TRUE(shm_region.IsValid());
+
+    // Clearing only cached params forces single-param lookups to fall back to
+    // shared memory.
+    associator->ClearAllCachedParamsForTesting();
+    FieldTrialParams cached;
+    EXPECT_FALSE(associator->GetFieldTrialParamsWithoutFallback(
+        "Trial1", "Group1", &cached));
+    EXPECT_EQ(std::optional<std::string>("value1"),
+              associator->GetFieldTrialParamValue(trial, "key1"));
+    EXPECT_EQ(std::optional<std::string>(""),
+              associator->GetFieldTrialParamValue(trial, "empty_key"));
+    EXPECT_EQ(std::nullopt,
+              associator->GetFieldTrialParamValue(trial, "missing"));
+    EXPECT_EQ(std::nullopt,
+              associator->GetFieldTrialParamValue(empty_trial, "key1"));
+    EXPECT_FALSE(FieldTrialList::IsTrialActive("TrialInactive"));
+  }
+
+  // Simulate a child process mapping the read-only shared memory segment with
+  // no locally cached entries in FieldTrialParamAssociator.
+  test::ScopedFeatureList child_scoped_feature_list;
+  child_scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+  FieldTrialParamAssociator::GetInstance()->ClearAllCachedParamsForTesting();
+
+  base::ReadOnlySharedMemoryMapping shm_mapping = shm_region.Map();
+  ASSERT_TRUE(shm_mapping.IsValid());
+  ASSERT_TRUE(FieldTrialList::CreateTrialsFromSharedMemoryMapping(
+      std::move(shm_mapping)));
+
+  FieldTrialParams cached;
+  EXPECT_FALSE(
+      FieldTrialParamAssociator::GetInstance()
+          ->GetFieldTrialParamsWithoutFallback("Trial1", "Group1", &cached));
+  EXPECT_EQ("value1", GetFieldTrialParamValue("Trial1", "key1"));
+  EXPECT_EQ("", GetFieldTrialParamValue("Trial1", "empty_key"));
+  EXPECT_EQ("value2", GetFieldTrialParamValue("Trial1", "key2"));
+  EXPECT_EQ("", GetFieldTrialParamValue("Trial1", "missing"));
+  EXPECT_EQ("", GetFieldTrialParamValue("TrialEmpty", "key1"));
+
+  // Reading a param for an unactivated trial activates it in the child.
+  ASSERT_FALSE(FieldTrialList::IsTrialActive("TrialInactive"));
+  EXPECT_EQ("7", GetFieldTrialParamValue("TrialInactive", "k"));
+  EXPECT_TRUE(FieldTrialList::IsTrialActive("TrialInactive"));
+
+  static BASE_FEATURE(kChildSharedMemoryParamFeature,
+                      FEATURE_DISABLED_BY_DEFAULT);
+  FieldTrial* child_trial = FieldTrialList::Find("Trial1");
+  ASSERT_TRUE(child_trial);
+  auto feature_list = std::make_unique<FeatureList>();
+  feature_list->RegisterFieldTrialOverride(kChildSharedMemoryParamFeature.name,
+                                           FeatureList::OVERRIDE_ENABLE_FEATURE,
+                                           child_trial);
+  // Replace the active FeatureList directly under `child_scoped_feature_list`
+  // rather than using a nested ScopedFeatureList: at teardown,
+  // `child_scoped_feature_list` destroys the active FeatureList first, then
+  // destroys the read-only child FieldTrialList before calling
+  // ClearAllParamsForTesting(), and finally restores the saved original
+  // FeatureList and FieldTrialList.
+  FeatureList::ClearInstanceForTesting();
+  FeatureList::SetInstance(std::move(feature_list));
+
+  EXPECT_EQ("value1", GetFieldTrialParamByFeatureAsString(
+                          kChildSharedMemoryParamFeature, "key1", "default"));
+  EXPECT_EQ("", GetFieldTrialParamByFeatureAsString(
+                    kChildSharedMemoryParamFeature, "empty_key", "default"));
+  EXPECT_EQ("default",
+            GetFieldTrialParamByFeatureAsString(kChildSharedMemoryParamFeature,
+                                                "missing", "default"));
+}
+
+TEST_F(FieldTrialListTest,
+       FieldTrialParamValue_CacheHitDoesNotFallbackToSharedMemory) {
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+  auto* associator = FieldTrialParamAssociator::GetInstance();
+
+  scoped_refptr<FieldTrial> trial_cached =
+      CreateFieldTrial("TrialCached", 100, "Group1");
+  ASSERT_TRUE(associator->AssociateFieldTrialParams("TrialCached", "Group1",
+                                                    {{"shm_key", "from_shm"}}));
+
+  scoped_refptr<FieldTrial> trial_empty =
+      CreateFieldTrial("TrialCachedEmpty", 100, "Group1");
+  ASSERT_TRUE(associator->AssociateFieldTrialParams(
+      "TrialCachedEmpty", "Group1", {{"shm_key", "from_shm"}}));
+
+  // Persist both trials' parameters to shared memory while still inactive.
+  FieldTrialList::InstantiateFieldTrialAllocatorIfNeeded();
+
+  // Clear only the local cache, then re-associate different cached entries.
+  associator->ClearAllCachedParamsForTesting();
+  ASSERT_TRUE(associator->AssociateFieldTrialParams(
+      "TrialCached", "Group1", {{"cached_key", "from_cache"}}));
+  ASSERT_TRUE(
+      associator->AssociateFieldTrialParams("TrialCachedEmpty", "Group1", {}));
+
+  // Missing keys on cached (trial, group) entries must not fall back to shared
+  // memory.
+  EXPECT_EQ(
+      std::optional<std::string>("from_cache"),
+      associator->GetFieldTrialParamValue(trial_cached.get(), "cached_key"));
+  EXPECT_EQ(std::nullopt,
+            associator->GetFieldTrialParamValue(trial_cached.get(), "shm_key"));
+  EXPECT_EQ(std::nullopt,
+            associator->GetFieldTrialParamValue(trial_empty.get(), "shm_key"));
+}
+
+TEST_F(FieldTrialTest, FieldTrialParamEntry_EdgeCasesAndMalformedPickles) {
+  LocalPersistentMemoryAllocator allocator(16 << 10, 0, "");
+  auto make_entry = [&](span<const uint8_t> pickled_bytes) {
+    const size_t total_size =
+        sizeof(internal::FieldTrialEntry) + pickled_bytes.size();
+    internal::FieldTrialEntry* entry =
+        allocator.New<internal::FieldTrialEntry>(total_size);
+    CHECK(entry);
+    entry->activated.store(0, std::memory_order_relaxed);
+    entry->pickle_size = pickled_bytes.size();
+    entry->GetPickledDataAsSpan().copy_from(pickled_bytes);
+    return entry;
+  };
+  auto make_base_pickle = [] {
+    Pickle pickle;
+    pickle.WriteString("Trial");
+    pickle.WriteString("Group");
+    pickle.WriteInt(static_cast<int>(FieldTrial::OverrideType::kNone));
+    pickle.WriteString("k1");
+    pickle.WriteString("v1");
+    return pickle;
+  };
+  auto expect_malformed = [&](span<const uint8_t> bytes,
+                              std::string_view extra_key = {}) {
+    const internal::FieldTrialEntry* entry = make_entry(bytes);
+    FieldTrialParams params;
+    EXPECT_FALSE(entry->GetParams(&params));
+    EXPECT_TRUE(params.empty());
+    EXPECT_EQ(std::nullopt, entry->GetParamValue("k1"));
+    EXPECT_EQ(std::nullopt, entry->GetParamValue(extra_key));
+  };
+
+  // Valid empty key, empty value, and duplicate keys (last-write-wins).
+  {
+    Pickle pickle;
+    pickle.WriteString("Trial");
+    pickle.WriteString("Group");
+    pickle.WriteInt(static_cast<int>(FieldTrial::OverrideType::kNone));
+    pickle.WriteString("");
+    pickle.WriteString("empty_key_val");
+    pickle.WriteString("dup");
+    pickle.WriteString("first");
+    pickle.WriteString("dup");
+    pickle.WriteString("second");
+    pickle.WriteString("to_empty");
+    pickle.WriteString("initial");
+    pickle.WriteString("to_empty");
+    pickle.WriteString("");
+
+    const internal::FieldTrialEntry* entry = make_entry(pickle.AsBytes());
+    FieldTrialParams params;
+    EXPECT_TRUE(entry->GetParams(&params));
+    EXPECT_EQ("empty_key_val", params[""]);
+    EXPECT_EQ("second", params["dup"]);
+    EXPECT_EQ("", params["to_empty"]);
+    EXPECT_EQ(std::optional<std::string>("empty_key_val"),
+              entry->GetParamValue(""));
+    EXPECT_EQ(std::optional<std::string>("second"),
+              entry->GetParamValue("dup"));
+    EXPECT_EQ(std::optional<std::string>(""), entry->GetParamValue("to_empty"));
+    EXPECT_EQ(std::nullopt, entry->GetParamValue("missing"));
+  }
+
+  // Dangling non-empty key without a value.
+  {
+    Pickle pickle = make_base_pickle();
+    pickle.WriteString("dangling_key");
+    expect_malformed(pickle.AsBytes(), "dangling_key");
+  }
+
+  // Dangling empty key without a value.
+  {
+    Pickle pickle = make_base_pickle();
+    pickle.WriteString("");
+    expect_malformed(pickle.AsBytes(), "");
+  }
+
+  // Truncated key record (oversized string length claiming unread bytes).
+  {
+    Pickle pickle = make_base_pickle();
+    pickle.WriteInt(1000);
+    expect_malformed(pickle.AsBytes());
+  }
+
+  // Truncated value record after an empty key (negative length prefix).
+  {
+    Pickle pickle = make_base_pickle();
+    pickle.WriteString("");
+    pickle.WriteInt(-1);
+    expect_malformed(pickle.AsBytes(), "");
+  }
+
+  // Empty pickle (pickle_size == 0) and header missing `override_type`.
+  expect_malformed({});
+  {
+    Pickle partial_header;
+    partial_header.WriteString("Trial");
+    partial_header.WriteString("Group");
+    expect_malformed(partial_header.AsBytes());
+  }
+
+  // Out-of-range `override_type` values must be rejected.
+  for (int invalid_override_type :
+       {-1, static_cast<int>(FieldTrial::OverrideType::kMaxValue) + 1}) {
+    Pickle pickle;
+    pickle.WriteString("Trial");
+    pickle.WriteString("Group");
+    pickle.WriteInt(invalid_override_type);
+    pickle.WriteString("k1");
+    pickle.WriteString("v1");
+    expect_malformed(pickle.AsBytes());
+  }
 }
 
 TEST_F(FieldTrialTest, TestAllParamsToString) {

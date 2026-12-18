@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -79,27 +80,18 @@ struct BASE_EXPORT FieldTrialEntry {
                 FieldTrial::OverrideType& override_type) const;
 
   // Calling this is only valid when the entry is initialized as well. Reads
-  // the parameters following the trial and group name and stores them as
-  // key-value mappings in |params|.
+  // the parameters following the trial and group name, replacing `*params`
+  // with the parsed key-value mappings on success. On failure, returns false
+  // and leaves `*params` untouched.
   bool GetParams(FieldTrialParams* params) const;
 
+  // Calling this is only valid when the entry is initialized. Reads the
+  // parameters following the trial and group name and returns the value for
+  // `param_name`, or std::nullopt if the parameter is absent or the pickled
+  // parameter data is malformed.
+  std::optional<std::string> GetParamValue(std::string_view param_name) const;
+
  private:
-  // Returns an iterator over the data containing names and params.
-  PickleIterator GetPickleIterator() const;
-
-  // Takes the iterator and writes out the first two items into |trial_name|
-  // and |group_name|.
-  bool ReadStringPair(PickleIterator* iter,
-                      std::string_view* trial_name,
-                      std::string_view* group_name) const;
-
-  // Reads the field trial header, which includes the name of the trial and
-  // group, and the override_type enum.
-  bool ReadHeader(PickleIterator& iter,
-                  std::string_view& trial_name,
-                  std::string_view& group_name,
-                  FieldTrial::OverrideType& override_type) const;
-
   // Return a pointer to the data area immediately following the entry.
   uint8_t* GetPickledDataPtr() {
     return UNSAFE_TODO(reinterpret_cast<uint8_t*>(this + 1));

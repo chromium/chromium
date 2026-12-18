@@ -74,6 +74,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -99,6 +100,10 @@ namespace base {
 
 class FeatureList;
 
+namespace internal {
+struct FieldTrialEntry;
+}  // namespace internal
+
 namespace test {
 class ScopedFeatureList;
 }  // namespace test
@@ -106,6 +111,7 @@ class ScopedFeatureList;
 class CompareActiveGroupToFieldTrialMatcher;
 class CommandLine;
 class FieldTrialList;
+class FieldTrialParamAssociator;
 struct LaunchOptions;
 
 #if BUILDFLAG(USE_BLINK)
@@ -666,11 +672,19 @@ class BASE_EXPORT FieldTrialList {
   // total.
   static size_t GetRandomizedFieldTrialCount();
 
-  // Gets the parameters for |field_trial| from shared memory and stores them in
-  // |params|. This is only exposed for use by FieldTrialParamAssociator and
-  // shouldn't be used by anything else.
-  static bool GetParamsFromSharedMemory(FieldTrial* field_trial,
+  // Gets the parameters for `field_trial` from shared memory and stores them in
+  // `params`.
+  static bool GetParamsFromSharedMemory(PassKey<FieldTrialParamAssociator>,
+                                        const FieldTrial& field_trial,
                                         FieldTrialParams* params);
+
+  // Gets the value of `param_name` for `field_trial` from shared memory, or
+  // std::nullopt if the parameter is absent, shared memory is unavailable, or
+  // the shared-memory entry is malformed or invalid.
+  static std::optional<std::string> GetParamValueFromSharedMemory(
+      PassKey<FieldTrialParamAssociator>,
+      const FieldTrial& field_trial,
+      std::string_view param_name);
 
   // Clears all the params in the allocator.
   static void ClearParamsFromSharedMemoryForTesting();
@@ -733,6 +747,11 @@ class BASE_EXPORT FieldTrialList {
                            GetActiveFieldTrialGroups_RuntimeOverrides);
   FRIEND_TEST_ALL_PREFIXES(FieldTrialListTest,
                            GetParamsFromSharedMemory_Overflow);
+  FRIEND_TEST_ALL_PREFIXES(FieldTrialListTest,
+                           FieldTrialParamValueFromSharedMemoryInChildProcess);
+  FRIEND_TEST_ALL_PREFIXES(
+      FieldTrialListTest,
+      FieldTrialParamValue_CacheHitDoesNotFallbackToSharedMemory);
   FRIEND_TEST_ALL_PREFIXES(TestFeatureVisitor, FeatureHasParams);
 
   // Required so that |FieldTrialListIncludingLowAnonymity| can expose APIs from
@@ -802,6 +821,12 @@ class BASE_EXPORT FieldTrialList {
   // Helper function should be called only while holding lock_.
   FieldTrial* PreLockedFind(std::string_view name)
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Returns the validated FieldTrialEntry for `field_trial` from shared memory,
+  // or nullptr if unavailable or invalid.
+  const internal::FieldTrialEntry*
+  GetFieldTrialEntryFromSharedMemoryWhileLocked(
+      const FieldTrial& field_trial) const EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Register() stores a pointer to the given trial in a global map.
   // This method also AddRef's the indicated trial.

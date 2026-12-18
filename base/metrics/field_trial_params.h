@@ -345,9 +345,10 @@ BASE_EXPORT std::string GetFieldTrialParamValueByFeature(
     const base::Feature& feature,
     const std::string& param_name);
 
-// Same as GetFieldTrialParamValueByFeature(). But internally relies on
-// GetFieldTrialParamsByFeature to handle empty values in the map, and returns
-// |default_value| only if |param_name| is not found in the map.
+// Same as GetFieldTrialParamValueByFeature(), except it distinguishes an empty
+// parameter value from an absent parameter and returns `default_value` only if
+// the feature is disabled, has no associated field trial or runtime override,
+// or `param_name` is not present.
 BASE_EXPORT std::string GetFieldTrialParamByFeatureAsString(
     const base::Feature& feature,
     const std::string& param_name,

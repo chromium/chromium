@@ -4,10 +4,57 @@
 
 #include "base/metrics/field_trial_entry.h"
 
-#include "base/containers/span.h"
-#include "base/numerics/safe_conversions.h"
+#include <utility>
+
+#include "base/pickle.h"
 
 namespace base::internal {
+
+namespace {
+
+bool ReadStringPair(PickleIterator* iter,
+                    std::string_view* first,
+                    std::string_view* second) {
+  return iter->ReadStringPiece(first) && iter->ReadStringPiece(second);
+}
+
+bool ReadHeader(PickleIterator& iter,
+                std::string_view& trial_name,
+                std::string_view& group_name,
+                FieldTrial::OverrideType& override_type) {
+  int raw_override_type;
+  if (!ReadStringPair(&iter, &trial_name, &group_name) ||
+      !iter.ReadInt(&raw_override_type) || raw_override_type < 0 ||
+      raw_override_type >
+          static_cast<int>(FieldTrial::OverrideType::kMaxValue)) {
+    return false;
+  }
+  override_type = static_cast<FieldTrial::OverrideType>(raw_override_type);
+  return true;
+}
+
+template <typename Callback>
+bool ForEachParam(const FieldTrialEntry& entry, Callback&& callback) {
+  PickleIterator iter = PickleIterator::WithData(entry.GetPickledDataAsSpan());
+  std::string_view tmp_string;
+  FieldTrial::OverrideType tmp_override_type;
+  // Skip reading trial and group name, and override_type.
+  if (!ReadHeader(iter, tmp_string, tmp_string, tmp_override_type)) {
+    return false;
+  }
+
+  while (!iter.ReachedEnd()) {
+    std::string_view key;
+    std::string_view value;
+    if (!ReadStringPair(&iter, &key, &value)) {
+      return false;
+    }
+    callback(key, value);
+  }
+  return true;
+}
+
+}  // namespace
 
 // static
 std::vector<const FieldTrialEntry*>
@@ -25,63 +72,37 @@ FieldTrialEntry::GetAllFieldTrialsFromPersistentAllocator(
 bool FieldTrialEntry::GetState(std::string_view& trial_name,
                                std::string_view& group_name,
                                FieldTrial::OverrideType& override_type) const {
-  PickleIterator iter = GetPickleIterator();
+  PickleIterator iter = PickleIterator::WithData(GetPickledDataAsSpan());
   return ReadHeader(iter, trial_name, group_name, override_type);
 }
 
 bool FieldTrialEntry::GetParams(FieldTrialParams* params) const {
-  PickleIterator iter = GetPickleIterator();
-  std::string_view tmp_string;
-  FieldTrial::OverrideType tmp_override_type;
-  // Skip reading trial and group name, and override_type.
-  if (!ReadHeader(iter, tmp_string, tmp_string, tmp_override_type)) {
+  FieldTrialParams parsed_params;
+  if (!ForEachParam(*this, [&parsed_params](std::string_view key,
+                                            std::string_view value) {
+        parsed_params[std::string(key)] = std::string(value);
+      })) {
     return false;
   }
-
-  while (true) {
-    std::string_view key;
-    std::string_view value;
-    if (!ReadStringPair(&iter, &key, &value)) {
-      return key.empty();  // Non-empty is bad: got one of a pair.
-    }
-    (*params)[std::string(key)] = std::string(value);
-  }
-}
-
-PickleIterator FieldTrialEntry::GetPickleIterator() const {
-  return PickleIterator::WithData(
-      // TODO(crbug.com/40284755): FieldTrialEntry should be constructed with a
-      // span over the pickle memory.
-      UNSAFE_TODO(
-          span(GetPickledDataPtr(), checked_cast<size_t>(pickle_size))));
-}
-
-bool FieldTrialEntry::ReadHeader(
-    PickleIterator& iter,
-    std::string_view& trial_name,
-    std::string_view& group_name,
-    FieldTrial::OverrideType& override_type) const {
-  int raw_override_type;
-  if (!ReadStringPair(&iter, &trial_name, &group_name) ||
-      !iter.ReadInt(&raw_override_type) || raw_override_type < 0 ||
-      raw_override_type >
-          static_cast<int>(FieldTrial::OverrideType::kMaxValue)) {
-    return false;
-  }
-  override_type = static_cast<FieldTrial::OverrideType>(raw_override_type);
+  *params = std::move(parsed_params);
   return true;
 }
 
-bool FieldTrialEntry::ReadStringPair(PickleIterator* iter,
-                                     std::string_view* trial_name,
-                                     std::string_view* group_name) const {
-  if (!iter->ReadStringPiece(trial_name)) {
-    return false;
+std::optional<std::string> FieldTrialEntry::GetParamValue(
+    std::string_view param_name) const {
+  std::optional<std::string_view> matched_value;
+  // Scan to the end so duplicate keys use last-write-wins semantics and
+  // trailing malformed/odd entries are rejected, matching GetParams().
+  if (!ForEachParam(*this,
+                    [&](std::string_view key, std::string_view value) {
+                      if (key == param_name) {
+                        matched_value = value;
+                      }
+                    }) ||
+      !matched_value.has_value()) {
+    return std::nullopt;
   }
-  if (!iter->ReadStringPiece(group_name)) {
-    return false;
-  }
-  return true;
+  return std::string(*matched_value);
 }
 
 }  // namespace base::internal

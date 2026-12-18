@@ -235,6 +235,8 @@ TEST_F(FieldTrialParamsTest, GetFieldTrialParamValueByFeature_Disable) {
                          trial.get());
 
   EXPECT_EQ(std::string(), GetFieldTrialParamValueByFeature(kFeature, "x"));
+  EXPECT_EQ("default",
+            GetFieldTrialParamByFeatureAsString(kFeature, "x", "default"));
 }
 
 TEST_F(FieldTrialParamsTest, FeatureParamString) {
@@ -267,6 +269,9 @@ TEST_F(FieldTrialParamsTest, FeatureParamString) {
   EXPECT_EQ("", d.Get());         // empty
   EXPECT_EQ("default", e.Get());  // not registered
   EXPECT_EQ("", f.Get());         // not registered
+  EXPECT_EQ("", GetFieldTrialParamByFeatureAsString(kFeature, "a", "default"));
+  EXPECT_EQ("default",
+            GetFieldTrialParamByFeatureAsString(kFeature, "e", "default"));
 }
 
 TEST_F(FieldTrialParamsTest, FeatureParamString_Disable) {
@@ -860,5 +865,74 @@ TEST_F(FieldTrialParamsTest,
   histogram_tester.ExpectUniqueSample(
       "Variations.FieldTriamParamsLogInvalidValue",
       static_cast<int>(HashFieldTrialName("StudyTestFeatureRuntime")), 1);
+}
+
+TEST_F(FieldTrialParamsTest,
+       GetFieldTrialParamByFeatureAsString_RuntimeMutableOverrides) {
+  const std::string kTrialName =
+      "GetFieldTrialParamByFeatureAsString_RuntimeMutableOverrides";
+  ASSERT_TRUE(AssociateFieldTrialParams(
+      kTrialName, "A",
+      {{"x", "startup_x"}, {"only_startup", "from_startup"}, {"i", "1"}}));
+  scoped_refptr<base::FieldTrial> startup_trial =
+      base::FieldTrialList::CreateFieldTrial(kTrialName, "A");
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  {
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->EnableRuntimeMutability(
+        kTestFeatureRuntime,
+        base::FeatureList::OnRuntimeMutableFeatureStateChangedCallback());
+    feature_list->RegisterFieldTrialOverride(
+        kTestFeatureRuntime.name, base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+        startup_trial.get());
+    scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+  }
+
+  static const FeatureParam<std::string> kParamX{&kTestFeatureRuntime, "x",
+                                                 "default_x"};
+  static const FeatureParam<std::string> kParamEmpty{&kTestFeatureRuntime,
+                                                     "empty", "default_empty"};
+  static const FeatureParam<std::string> kParamOnlyStartup{
+      &kTestFeatureRuntime, "only_startup", "default_startup"};
+
+  // Before runtime mutation, lookups use the startup trial's params.
+  EXPECT_EQ("startup_x", kParamX.Get());
+  EXPECT_EQ("from_startup", kParamOnlyStartup.Get());
+
+  // Apply non-empty runtime override containing present and present-but-empty
+  // values, omitting `only_startup`.
+  scoped_feature_list.MutateRuntimeMutableFeature(
+      kTestFeatureRuntime, /*enabled=*/true,
+      {{"x", "override_x"}, {"empty", ""}, {"i", "42"}});
+
+  EXPECT_EQ("override_x",
+            GetFieldTrialParamValueByFeature(kTestFeatureRuntime, "x"));
+  EXPECT_EQ("override_x", kParamX.Get());
+  EXPECT_EQ("", GetFieldTrialParamByFeatureAsString(kTestFeatureRuntime,
+                                                    "empty", "default"));
+  EXPECT_EQ("", kParamEmpty.Get());
+  EXPECT_EQ(42, GetFieldTrialParamByFeatureAsInt(kTestFeatureRuntime, "i", 0));
+
+  // Missing keys must not fall through to the overridden startup trial.
+  EXPECT_EQ("", GetFieldTrialParamValueByFeature(kTestFeatureRuntime,
+                                                 "only_startup"));
+  EXPECT_EQ("default_startup", kParamOnlyStartup.Get());
+  EXPECT_EQ("default", GetFieldTrialParamByFeatureAsString(
+                           kTestFeatureRuntime, "missing", "default"));
+
+  // Active runtime override with empty params must return defaults without
+  // falling through to the startup trial.
+  scoped_feature_list.MutateRuntimeMutableFeature(
+      kTestFeatureRuntime, /*enabled=*/true, /*params=*/{});
+  EXPECT_EQ("default_x", kParamX.Get());
+  EXPECT_EQ("default_startup", kParamOnlyStartup.Get());
+  EXPECT_EQ(5, GetFieldTrialParamByFeatureAsInt(kTestFeatureRuntime, "i", 5));
+
+  // Mutate to disabled: must return empty/default without falling back.
+  scoped_feature_list.MutateRuntimeMutableFeature(
+      kTestFeatureRuntime, /*enabled=*/false, /*params=*/{});
+  EXPECT_EQ("", GetFieldTrialParamValueByFeature(kTestFeatureRuntime, "x"));
+  EXPECT_EQ("default_x", kParamX.Get());
 }
 }  // namespace base
