@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/policy/model/browser_management_service.h"
 #import "ios/chrome/browser/policy/model/browser_management_service_factory.h"
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
+#import "ios/chrome/browser/safe_browsing/model/client_side_detection/intelligent_scan_delegate/client_side_detection_intelligent_scan_delegate_factory.h"
 #import "ios/chrome/browser/safe_browsing/model/user_population_helper.h"
 #import "ios/chrome/browser/safe_browsing/model/verdict_cache_manager_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -64,6 +65,7 @@ ChromeEnterpriseRealTimeUrlLookupServiceFactory::
   // SyncServiceFactory dependency through GetUserPopulationForProfile.
   DependsOn(SyncServiceFactory::GetInstance());
   DependsOn(policy::BrowserManagementServiceFactory::GetInstance());
+  DependsOn(ClientSideDetectionIntelligentScanDelegateFactory::GetInstance());
 }
 
 std::unique_ptr<KeyedService>
@@ -105,7 +107,7 @@ ChromeEnterpriseRealTimeUrlLookupServiceFactory::BuildServiceInstanceFor(
           IdentityManagerFactory::GetForProfile(profile)),
       base::BindRepeating(&IsProfileAffiliated, base::Unretained(&profile)),
       IsCommandLineSwitchEnabled(),
-      /*intelligent_scan_delegate=*/nullptr,
+      ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(profile),
       // iOS doesn't support referrer chains yet.
       /*network_context_getter=*/base::NullCallback(),
       // iOS doesn't support extension or CDP actor attribution.
