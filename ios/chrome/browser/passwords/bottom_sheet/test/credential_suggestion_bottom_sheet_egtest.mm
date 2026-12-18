@@ -51,6 +51,8 @@ using chrome_test_util::NavigationBarEditButton;
 using chrome_test_util::WebViewMatcher;
 using password_manager_test_utils::DeleteCredential;
 using password_manager_test_utils::kDefaultUserDisplayName;
+using password_manager_test_utils::kDefaultUserId;
+using password_manager_test_utils::kDefaultUsername;
 using password_manager_test_utils::SaveExamplePasskeyToStore;
 
 static constexpr char kFormUsernameId1[] = "un";
@@ -434,8 +436,7 @@ void VerifyManualFillShowsSignInActionButton(
 
 // Returns the GURL for the simple modal passkey login page.
 - (GURL)modalPasskeyLoginPageURL {
-  return self.testServer->GetURL(kLocalhost,
-                                 "/simple_login_form_empty_passkey_modal.html");
+  return self.testServer->GetURL(kLocalhost, "/navigator_credentials_get.html");
 }
 
 // Loads simple page on localhost.
@@ -490,7 +491,7 @@ void VerifyManualFillShowsSignInActionButton(
     [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
     _hasSignedInForTest = YES;
   }
-  [ChromeEarlGrey waitForWebStateContainingText:"Login form."];
+  [ChromeEarlGrey waitForWebStateContainingText:"Credential Get Test Page"];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:WebViewMatcher()];
 }
 
@@ -735,12 +736,16 @@ void VerifyManualFillShowsSignInActionButton(
 
 // Tests using a passkey from the bottom sheet in a modal login context.
 - (void)testOpenCredentialBottomSheetAndUsePasskeyOnModalLogin {
-  SaveExamplePasskeyToStore(/*rpId=*/base::SysUTF8ToNSString(kLocalhost));
+  [IOSChromePasskeyClientAppInterface
+      addPasskeyForRPID:base::SysUTF8ToNSString(kLocalhost)
+                 userID:kDefaultUserId
+               username:kDefaultUsername
+        userDisplayName:kDefaultUserDisplayName];
 
   [self loadModalPasskeyLoginPage];
 
   [[EarlGrey selectElementWithMatcher:WebViewMatcher()]
-      performAction:chrome_test_util::TapWebElementWithId("submit_button")];
+      performAction:chrome_test_util::TapWebElementWithId("get-passkey-btn")];
 
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:grey_accessibilityID(
@@ -753,8 +758,9 @@ void VerifyManualFillShowsSignInActionButton(
       waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
                                                  kDefaultUserDisplayName)];
 
-  // TODO(crbug.com/460486744): See if there's a way to validate that the
-  // passkey usage was successful.
+  [ChromeEarlGrey waitForJavaScriptCondition:
+                      @"document.getElementById('result').innerText === "
+                      @"'Assertion Success'"];
 }
 
 // This test will allow us to know if we're using a coherent browser state to

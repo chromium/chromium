@@ -12,6 +12,14 @@
 // Sets up a fake PasskeyKeychainProviderBridge for testing.
 + (void)setUpFakePasskeyKeychainProviderBridge;
 
+// Generates a passkey for `RPID`, `userID`, `username`, and `userDisplayName`,
+// encrypted with the fake keychain provider's test key, and saves it to the
+// passkey store.
++ (void)addPasskeyForRPID:(NSString*)RPID
+                   userID:(NSString*)userID
+                 username:(NSString*)username
+          userDisplayName:(NSString*)userDisplayName;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_WEBAUTHN_TEST_IOS_CHROME_PASSKEY_CLIENT_APP_INTERFACE_H_
