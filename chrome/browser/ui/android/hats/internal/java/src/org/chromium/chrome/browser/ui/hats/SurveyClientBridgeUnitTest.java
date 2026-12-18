@@ -24,6 +24,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -46,7 +47,7 @@ public class SurveyClientBridgeUnitTest {
     private static final String TEST_TRIGGER = "trigger";
     private static final String SUPPLIED_TRIGGER_ID = "SomeOtherSurveyTriggerId";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     LifecycleDispatcherActivity mActivity;
     @Mock SurveyClientFactory mFactory;

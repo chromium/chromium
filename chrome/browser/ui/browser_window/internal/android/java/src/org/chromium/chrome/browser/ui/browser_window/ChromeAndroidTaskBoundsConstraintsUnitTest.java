@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -36,7 +37,7 @@ public class ChromeAndroidTaskBoundsConstraintsUnitTest {
 
     private static final float TEST_DIP_SCALE = 2.0f;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private DisplayAndroid mMockDisplayAndroid;
     @Mock private WindowManager mMockWindowManager;
@@ -47,11 +48,11 @@ public class ChromeAndroidTaskBoundsConstraintsUnitTest {
                 mMockWindowManager,
                 DEFAULT_FULL_SCREEN_BOUNDS_IN_PX,
                 DEFAULT_MAX_TAPPABLE_INSETS_IN_PX);
-        when(mMockDisplayAndroid.getDipScale()).thenReturn(TEST_DIP_SCALE);
     }
 
     @Test
     public void apply_clampsInputBoundsThatAreTooLarge() {
+        when(mMockDisplayAndroid.getDipScale()).thenReturn(TEST_DIP_SCALE);
         // Arrange: create a Rect that's larger than the maximized size.
         Rect inputBoundsInPx = new Rect(DEFAULT_MAXIMIZED_WINDOW_BOUNDS_IN_PX);
         inputBoundsInPx.offset(/* dx= */ 0, /* dy= */ 10);
@@ -67,6 +68,7 @@ public class ChromeAndroidTaskBoundsConstraintsUnitTest {
 
     @Test
     public void apply_clampsInputBoundsThatAreTooSmall() {
+        when(mMockDisplayAndroid.getDipScale()).thenReturn(TEST_DIP_SCALE);
         // Arrange: create a Rect that's smaller than the smallest size.
         int minSizeInPx =
                 DisplayUtil.dpToPx(

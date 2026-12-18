@@ -26,6 +26,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -42,7 +43,9 @@ import java.util.HashMap;
 public class GlobalBrowserCollectionPlatformDelegateUnitTest {
     private static final long DELEGATE_PTR = 78787878L;
 
-    @Rule public final MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public final FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
 
     @Mock private GlobalBrowserCollectionPlatformDelegate.Natives mNativeMock;
@@ -54,8 +57,6 @@ public class GlobalBrowserCollectionPlatformDelegateUnitTest {
     @Before
     public void setUp() {
         GlobalBrowserCollectionPlatformDelegateJni.setInstanceForTesting(mNativeMock);
-
-        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
     }
 
     @After
@@ -78,6 +79,7 @@ public class GlobalBrowserCollectionPlatformDelegateUnitTest {
 
     @Test
     public void testExistingTask() {
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
         // Arrange: Create a new task.
         int taskId = 1;
         var activityScopedObjects =
@@ -174,6 +176,7 @@ public class GlobalBrowserCollectionPlatformDelegateUnitTest {
 
     @Test
     public void testTaskAddedAndRemoved() {
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
         mDelegate = new GlobalBrowserCollectionPlatformDelegate(DELEGATE_PTR);
         verify(mNativeMock, never()).onBrowserCreated(anyLong(), anyLong());
 
@@ -196,6 +199,7 @@ public class GlobalBrowserCollectionPlatformDelegateUnitTest {
 
     @Test
     public void testTaskAddedWithActiveWindow() {
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
         mDelegate = new GlobalBrowserCollectionPlatformDelegate(DELEGATE_PTR);
 
         // Create an activity scoped objects whose task has an already active window.

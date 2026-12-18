@@ -8,7 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -41,7 +42,7 @@ import java.util.function.Consumer;
 /** Unit tests for {@link ModalDialogDisclaimerHost}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ModalDialogDisclaimerHostUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private Consumer<@DismissalCause Integer> mDialogDismissedCallback;
@@ -53,7 +54,8 @@ public class ModalDialogDisclaimerHostUnitTest {
     @Before
     public void setUp() {
         mHost = new ModalDialogDisclaimerHost(mModalDialogManager, mView, mDialogDismissedCallback);
-        doAnswer(
+        lenient()
+                .doAnswer(
                         invocation -> {
                             PropertyModel model = invocation.getArgument(0);
                             int cause = invocation.getArgument(1);

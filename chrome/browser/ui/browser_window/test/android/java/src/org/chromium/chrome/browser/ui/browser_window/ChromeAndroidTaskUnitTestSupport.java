@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
@@ -492,12 +493,13 @@ public final class ChromeAndroidTaskUnitTestSupport {
         // Even when we have a dedicated window per-profile both TabModels will still exist;
         // however, one will always be empty.
         var mockIncognitoTabModel = mock(IncognitoTabModel.class);
-        when(mockTabModelSelector.getModel(true)).thenReturn(mockIncognitoTabModel);
-        when(mockTabModelSelector.getModels())
+        lenient().when(mockTabModelSelector.getModel(true)).thenReturn(mockIncognitoTabModel);
+        lenient()
+                .when(mockTabModelSelector.getModels())
                 .thenReturn(List.of(mockTabModel, mockIncognitoTabModel));
 
         // Initially there is no incognito profile until an incognito tab is created.
-        when(mockIncognitoTabModel.getProfile()).thenReturn(null);
+        lenient().when(mockIncognitoTabModel.getProfile()).thenReturn(null);
 
         var mockDesktopWindowStateManager = mock(DesktopWindowStateManager.class);
 
@@ -532,7 +534,7 @@ public final class ChromeAndroidTaskUnitTestSupport {
                         mockActivityManager,
                         mockActivityLifecycleDispatcher);
 
-        when(mockDisplay.getDipScale()).thenReturn(1.0f);
+        lenient().when(mockDisplay.getDipScale()).thenReturn(1.0f);
 
         when(mockActivityWindowAndroid.getActivity()).thenReturn(new WeakReference<>(fakeActivity));
         when(mockActivityWindowAndroid.getDisplay()).thenReturn(mockDisplay);
@@ -750,9 +752,10 @@ public final class ChromeAndroidTaskUnitTestSupport {
         // Config system bars behavior.
         var mockWindow = activityWindowAndroidMocks.mMockWindow;
         var mockWindowInsetsController = mock(WindowInsetsController.class);
-        when(mockWindowInsetsController.getSystemBarsBehavior())
+        lenient()
+                .when(mockWindowInsetsController.getSystemBarsBehavior())
                 .thenReturn(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
-        when(mockWindow.getInsetsController()).thenReturn(mockWindowInsetsController);
+        lenient().when(mockWindow.getInsetsController()).thenReturn(mockWindowInsetsController);
 
         setDecorViewBounds(activityWindowAndroidMocks, currentWindowBoundsInPx);
         mockCurrentWindowMetrics(mockWindowManager, currentWindowBoundsInPx);

@@ -41,6 +41,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.ServiceLoaderUtil;
@@ -50,7 +51,8 @@ import org.chromium.chrome.browser.signin.services.SubscriptionTierBrandingDeleg
 /** Unit tests for {@link AiTierPillDrawable}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AiTierPillDrawableUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private SubscriptionTierBrandingDelegate mBrandingDelegate;
     @Mock private Canvas mCanvas;
