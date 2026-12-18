@@ -215,7 +215,7 @@ public class SettingsActivityTest {
                 });
 
         // The root settings title should be unambiguous, i.e. only rendered once.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
     }
 
     /** Regression test for https://crbug.com/548848118. */
@@ -342,7 +342,7 @@ public class SettingsActivityTest {
                     "Recreated settings fragment should still not be shown in tab",
                     SettingsHostUtil.isShownInTab(recreated.getMainFragment()));
             waitForView(
-                    withText(R.string.prefs_privacy_security),
+                    withText(R.string.search_engine_settings),
                     isDescendantOfA(withId(R.id.preferences_header)));
         } finally {
             ThreadUtils.runOnUiThreadBlocking(
@@ -419,7 +419,7 @@ public class SettingsActivityTest {
      */
     private void assertRootSettingsShown(SettingsActivity activity) {
         waitForView(
-                withText(R.string.prefs_privacy_security),
+                withText(R.string.search_engine_settings),
                 isDescendantOfA(withId(R.id.preferences_header)));
 
         boolean rootShown =

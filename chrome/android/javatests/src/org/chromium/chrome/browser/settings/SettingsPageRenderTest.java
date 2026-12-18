@@ -29,7 +29,6 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -48,8 +47,6 @@ import java.io.IOException;
 @Batch(PER_CLASS)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
-// The goldens show the legacy main settings layout.
-@DisableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
 public class SettingsPageRenderTest {
     private static final int RENDER_TEST_REVISION = 4;
     private static final String RENDER_TEST_DESCRIPTION =

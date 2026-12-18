@@ -298,11 +298,7 @@ public class MainSettingsFragmentTest {
     /** Test for the "Account" section. */
     @Test
     @SmallTest
-    // Checks the legacy layout's section headers and top-level rows.
-    @DisableFeatures({
-        ChromeFeatureList.ANDROID_BOTTOM_BAR,
-        ChromeFeatureList.SETTINGS_IA_REORGANIZATION
-    })
+    @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testStartup() {
         startSettings();
 
@@ -1176,8 +1172,6 @@ public class MainSettingsFragmentTest {
     @Test
     @LargeTest
     @Feature({"RenderTest"})
-    // The golden shows the legacy layout of the whole page.
-    @DisableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
     public void testRenderOnIdentityErrorForSignedInUsers() throws IOException {
         FakeSyncServiceImpl fakeSyncService =
                 ThreadUtils.runOnUiThreadBlocking(

@@ -202,7 +202,7 @@ public class SettingsPageTest {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
         // Verify the settings page loads by checking for a top-level preference item.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Click on a setting in the column on the left (e.g., Privacy and security).
         // Check the descendent because multi-column settings contains two recycler views.
@@ -361,16 +361,16 @@ public class SettingsPageTest {
     public void testThemeSwitchRestoresSettingsPageAndDetailFragment() {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
-        // Verify MainSettings header fragment is displayed by checking for Privacy and security,
-        // which is near the top in every main settings layout.
-        waitForView(withText(R.string.prefs_privacy_security));
+        // Verify MainSettings header fragment is displayed by checking for Search engine
+        // preference.
+        waitForView(withText(R.string.search_engine_settings));
 
         // Click on "Search engine" in MainSettings header pane to open SearchEngineSettings detail
         // fragment.
         var matcher =
                 allOf(
                         withId(R.id.recycler_view),
-                        hasDescendant(withText(R.string.prefs_privacy_security)));
+                        hasDescendant(withText(R.string.search_engine_settings)));
         waitForView(matcher)
                 .performViewAction(
                         scrollTo(hasDescendant(withText(R.string.search_engine_settings))));
@@ -384,7 +384,7 @@ public class SettingsPageTest {
 
         // 2. Verify MainSettings header pane is restored. In single-column mode the detail pane
         // covers it.
-        waitForHeaderPaneWithDetailOpen(R.string.search_engine_settings);
+        waitForHeaderPaneWithDetailOpen();
 
         // 3. Verify SearchEngineSettings detail pane fragment is restored and displayed.
         waitForView(withText("Microsoft Bing"));
@@ -394,11 +394,8 @@ public class SettingsPageTest {
      * Waits for MainSettings to be restored in the header pane while a detail page is open.
      * Two-column mode shows the header pane beside the detail page. Single-column mode hides the
      * header pane under the detail page.
-     *
-     * @param openedRowTitle The title of the header row that opened the detail page. The restored
-     *     header pane keeps its scroll position, so that row is on screen in every layout.
      */
-    private void waitForHeaderPaneWithDetailOpen(@StringRes int openedRowTitle) {
+    private void waitForHeaderPaneWithDetailOpen() {
         AtomicBoolean isTwoColumn = new AtomicBoolean();
         CriteriaHelper.pollUiThread(
                 () -> {
@@ -421,10 +418,7 @@ public class SettingsPageTest {
                     Criteria.checkThat(header.getVisibility(), is(expected));
                 });
         if (isTwoColumn.get()) {
-            waitForView(
-                    allOf(
-                            isDescendantOfA(withId(R.id.preferences_header)),
-                            withText(openedRowTitle)));
+            waitForView(withText(R.string.prefs_privacy_security));
         }
     }
 
@@ -451,13 +445,13 @@ public class SettingsPageTest {
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     public void testThemeSwitchWithTabReparentingRestoresDetailFragment() {
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Open the SearchEngineSettings detail fragment.
         var matcher =
                 allOf(
                         withId(R.id.recycler_view),
-                        hasDescendant(withText(R.string.prefs_privacy_security)));
+                        hasDescendant(withText(R.string.search_engine_settings)));
         waitForView(matcher)
                 .performViewAction(
                         scrollTo(hasDescendant(withText(R.string.search_engine_settings))));
@@ -469,7 +463,7 @@ public class SettingsPageTest {
 
         // Verify the header pane and the SearchEngineSettings detail fragment are restored.
         waitForView(withId(R.id.action_bar));
-        waitForHeaderPaneWithDetailOpen(R.string.search_engine_settings);
+        waitForHeaderPaneWithDetailOpen();
         waitForView(withText("Microsoft Bing"));
     }
 
@@ -503,7 +497,7 @@ public class SettingsPageTest {
         int light = org.chromium.chrome.browser.night_mode.R.id.light;
         try {
             mActivityTestRule.loadUrl("chrome-native://settings/");
-            waitForView(withText(R.string.prefs_privacy_security));
+            waitForView(withText(R.string.search_engine_settings));
 
             // Search for "Appearance", open it from the results, then open Theme.
             waitForView(withId(R.id.search_box)).click();
@@ -614,12 +608,12 @@ public class SettingsPageTest {
         // where settings was loaded so we can switch back to it below.
         mActivityTestRule.loadUrl("chrome-native://settings/");
         int firstSettingsTab = getCurrentTabIndex();
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         var matcher =
                 allOf(
                         withId(R.id.recycler_view),
-                        hasDescendant(withText(R.string.prefs_privacy_security)));
+                        hasDescendant(withText(R.string.search_engine_settings)));
         waitForView(matcher)
                 .performViewAction(
                         scrollTo(hasDescendant(withText(R.string.search_engine_settings))));
@@ -656,7 +650,7 @@ public class SettingsPageTest {
         var matcher =
                 allOf(
                         withId(R.id.recycler_view),
-                        hasDescendant(withText(R.string.prefs_privacy_security)));
+                        hasDescendant(withText(R.string.search_engine_settings)));
         waitForView(matcher)
                 .performViewAction(scrollTo(hasDescendant(withText(R.string.prefs_accessibility))));
         waitForView(withText(R.string.prefs_accessibility)).click();
@@ -690,7 +684,7 @@ public class SettingsPageTest {
         int autofillTitle = R.string.autofill_and_passwords_settings_title;
 
         // Verify the settings page loads by checking for a top-level preference item.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(searchEngineTitle));
 
         // Multi-column settings has multiple RecyclerViews. Disambiguate the header
         // RecyclerView by its parent layout rather than using hasDescendant(...), because
@@ -737,7 +731,7 @@ public class SettingsPageTest {
 
         int searchEngineTitle = R.string.search_engine_settings;
         int notificationsTitle = R.string.prefs_notifications;
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(searchEngineTitle));
 
         var headerRecyclerViewMatcher =
                 allOf(withId(R.id.recycler_view), isDescendantOfA(withId(R.id.preferences_header)));
@@ -976,7 +970,7 @@ public class SettingsPageTest {
      */
     private void assertRootSettingsShown() {
         waitForView(
-                withText(R.string.prefs_privacy_security),
+                withText(R.string.search_engine_settings),
                 isDescendantOfA(withId(R.id.preferences_header)));
 
         boolean rootShown =
@@ -1032,7 +1026,7 @@ public class SettingsPageTest {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
         // Wait for settings page to load.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Skip test if portrait mode happens to be wide enough for two-column mode.
         var isSingleColumn =
@@ -1061,10 +1055,10 @@ public class SettingsPageTest {
         clickSearchBackArrow();
 
         // Verify that in two-column mode, the search box is visible and the detail pane is
-        // not blank (shows the initial detail fragment, e.g. Privacy and security in header and
-        // default "Google services" detail fragment).
+        // not blank (shows the initial detail fragment, e.g. search engine settings in header
+        // and default "Google services" detail fragment).
         waitForView(withId(R.id.search_box));
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
         waitForView(withText(R.string.allow_chrome_signin_title));
     }
 
@@ -1079,7 +1073,7 @@ public class SettingsPageTest {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
         // Wait for settings page to load.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Ensure landscape (two-column mode).
         ensureActivityOrientation(Configuration.ORIENTATION_LANDSCAPE);
@@ -1126,7 +1120,7 @@ public class SettingsPageTest {
         ensureActivityOrientation(Configuration.ORIENTATION_LANDSCAPE);
         mActivityTestRule.loadUrl("chrome-native://settings/");
         int settingsTab = getCurrentTabIndex();
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
         ensureTwoColumnMode();
 
         // Search for "Theme" and open the result.
@@ -1177,7 +1171,7 @@ public class SettingsPageTest {
         FeatureOverrides.enable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
         mActivityTestRule.loadUrl("chrome-native://settings/");
         int settingsTabIndex = getCurrentTabIndex();
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
         Tab settingsTab = mActivityTestRule.getActivityTab();
         SettingsHostFragment hostFragment =
                 ThreadUtils.runOnUiThreadBlocking(
@@ -1201,7 +1195,7 @@ public class SettingsPageTest {
 
         // Showing the tab again unfreezes it into a new page.
         ChromeTriggers.selectTabProgrammatically(mActivityTestRule.getActivity(), settingsTabIndex);
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
     }
 
     /**
@@ -1268,7 +1262,7 @@ public class SettingsPageTest {
 
         // Load settings.
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Capture search_box screen bounds.
         Rect searchBoxBounds = getViewScreenBounds(R.id.search_box);
@@ -1715,7 +1709,7 @@ public class SettingsPageTest {
     public void testThemeSwitchWithSelectLanguageFragment() {
         // Open Settings and wait for it to finish loading.
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Navigate to Language settings in the header pane.
         var headerRecyclerViewMatcher =
@@ -1751,7 +1745,7 @@ public class SettingsPageTest {
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     public void testSearchBoxAlignmentInSingleColumn_narrowScreen() {
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Resize container to narrow width (500px <= 632dp threshold) to force single-column mode.
         int narrowWidth = 500;
@@ -1861,7 +1855,7 @@ public class SettingsPageTest {
         assumeTwoColumnScreenWidth();
 
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
         ensureTwoColumnMode();
 
         // Resize container to narrow width (500px <= 632dp threshold) to force single-column mode.
@@ -1907,7 +1901,7 @@ public class SettingsPageTest {
     public void testDensityChangeKeepsSettingsInTab() {
         mFinishActivity = true;
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         Configuration originalConfig =
                 new Configuration(
@@ -1968,7 +1962,7 @@ public class SettingsPageTest {
     public void testFoldKeepsSettingsInTab() {
         mFinishActivity = true;
         mActivityTestRule.loadUrl("chrome-native://settings/");
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         Configuration originalConfig =
                 new Configuration(
@@ -2001,7 +1995,7 @@ public class SettingsPageTest {
 
             // Verify settings content and search box remain visible and interactive.
             waitForView(withId(R.id.search_box));
-            waitForView(withText(R.string.prefs_privacy_security));
+            waitForView(withText(R.string.search_engine_settings));
         } finally {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
@@ -2029,7 +2023,7 @@ public class SettingsPageTest {
         mActivityTestRule.loadUrl("chrome://settings/");
 
         // Verify the settings page is loaded in the tab.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         SettingsHostFragment hostFragment =
                 waitForSettingsPageInTab("Tab should host a SettingsPage on phone.");

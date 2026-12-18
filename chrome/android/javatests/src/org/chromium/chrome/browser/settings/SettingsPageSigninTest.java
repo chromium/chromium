@@ -135,7 +135,7 @@ public class SettingsPageSigninTest {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
         // Wait for settings page to load.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Skip test if portrait mode happens to be wide enough for two-column mode.
         Assume.assumeTrue("Test requires single-column mode in portrait.", isSingleColumn());
@@ -205,7 +205,7 @@ public class SettingsPageSigninTest {
         mActivityTestRule.loadUrl("chrome-native://settings/");
 
         // Wait for settings page to load.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
 
         // Skip test if portrait mode happens to be wide enough for two-column mode.
         Assume.assumeTrue("Test requires single-column mode in portrait.", isSingleColumn());
@@ -247,7 +247,7 @@ public class SettingsPageSigninTest {
 
         // Verify MainSettings header pane is visible, SignInPreference updated to the signed-out
         // state, and Account settings is not displayed.
-        waitForView(withText(R.string.prefs_privacy_security));
+        waitForView(withText(R.string.search_engine_settings));
         waitForView(
                         allOf(
                                 withId(R.id.recycler_view),
