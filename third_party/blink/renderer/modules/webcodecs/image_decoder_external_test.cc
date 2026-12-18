@@ -1239,8 +1239,10 @@ TEST_F(ImageDecoderTest, DecodeRotatedJpeg) {
   auto image = image_source->GetSourceImageForCanvas(&status, gfx::SizeF());
   ASSERT_TRUE(image);
   EXPECT_EQ(status, kNormalSourceImageStatus);
-  EXPECT_EQ(image->Size(), gfx::Size(82, 1281));
-  EXPECT_EQ(image->SizeAsFloat(kRespectImageOrientation), gfx::SizeF(1281, 82));
+  // The image isn't rotated. It is tagged with the orientation, so it has the
+  // display size when the orientation is respected.
+  EXPECT_EQ(image->Size(), gfx::Size(1281, 82));
+  EXPECT_EQ(image->SizeAsFloat(kRespectImageOrientation), gfx::SizeF(82, 1281));
 }
 
 TEST_F(ImageDecoderTest, CallbacksDeferredWhileFrozenOrPaused) {

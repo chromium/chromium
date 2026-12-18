@@ -1654,8 +1654,17 @@ scoped_refptr<StaticBitmapImage> VideoFrame::CreateImageFromVideoFrame(
       VideoFrameAcceleratedSnapshotPoolCache::From(*execution_context);
 
   if (!ShouldCreateAcceleratedImages(GetRasterContextProvider().get())) {
+    // Tag the image with the frame orientation instead of drawing it rotated.
+    // The size must use the same behavior so that it isn't transposed for 90
+    // and 270 degree rotations.
+    constexpr auto kOrientationBehavior =
+        VideoOrientationBehavior::kTagOrientation;
     return CreateUnacceleratedImageFromVideoFrame(
-        frame, CreateSnapshotProviderInfoForVideoFrame(*frame));
+        frame,
+        CreateSnapshotProviderInfoForVideoFrame(
+            *frame, /*scaled_size=*/std::nullopt,
+            VideoColorSpaceInterpretation::kPreserve, kOrientationBehavior),
+        /*video_renderer=*/nullptr, kOrientationBehavior);
   }
 
   auto* snapshot_pool = pool_cache.GetOrCreatePool(*frame);
