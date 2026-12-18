@@ -8878,6 +8878,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DISMISSED_TOAST" desc="Toast message shown on the New Tab Page after dismissing the onboarding banner.">
         Promo dismissed
       </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESETS_IPH_BODY" desc="Body text of the in-product help bubble pointing to the Presets button on the New Tab Page for users who already have widgets.">
+        Switch your layout with presets
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESETS_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Screen reader text for the in-product help bubble pointing to the Presets button on the New Tab Page for users who already have widgets. 'Productivity' and 'Classic' are names of built-in widget presets.">
+        Switch your layout with presets. To pick a preset, like Productivity or Classic, use the Presets button at the top of the New Tab page.
+      </message>
 
       <message name="IDS_NTP_WIDGET_PLATFORM_BROWSE_WIDGETS_TITLE" desc="Title shown on the empty-state Browse Widgets card on the New Tab Page when no widgets are enabled.">
         Make this page yours

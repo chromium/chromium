@@ -9,18 +9,18 @@ import type {PresetChipElement, PresetItem} from './preset_chip.js';
 export function getHtml(this: PresetChipElement) {
   return html`
 <!--_html_template_start_-->
+<button id="presetButton" class="preset-chip" type="button"
+    ?hidden="${this.presets.length === 0}" aria-expanded="${this.menuOpen_}"
+    aria-haspopup="menu" aria-controls="presetsMenu"
+    aria-label="${this.getChipAriaLabel_()}" @click="${this.onChipClick_}">
+  <cr-icon class="leading-icon" icon="ntp-preset-chip:grid-view"
+      aria-hidden="true">
+  </cr-icon>
+  <span class="preset-label">${this.getActivePresetLabel_()}</span>
+  <cr-icon class="dropdown-icon" icon="cr:arrow-drop-down" aria-hidden="true">
+  </cr-icon>
+</button>
 ${this.presets.length > 0 ? html`
-  <button id="presetButton" class="preset-chip" type="button"
-      aria-expanded="${this.menuOpen_}" aria-haspopup="menu"
-      aria-controls="presetsMenu" aria-label="${this.getChipAriaLabel_()}"
-      @click="${this.onChipClick_}">
-    <cr-icon class="leading-icon" icon="ntp-preset-chip:grid-view"
-        aria-hidden="true">
-    </cr-icon>
-    <span class="preset-label">${this.getActivePresetLabel_()}</span>
-    <cr-icon class="dropdown-icon" icon="cr:arrow-drop-down" aria-hidden="true">
-    </cr-icon>
-  </button>
   <cr-action-menu id="presetsMenu" @close="${this.onMenuClose_}">
     ${this.presets.map((item: PresetItem) => html`
       <button class="dropdown-item preset-row" type="button"

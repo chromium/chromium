@@ -947,6 +947,21 @@ void MaybeRegisterChromeFeaturePromos(
                        "Attempts to trigger when user is on NTP to promote "
                        "customization.")));
 
+  // kIPHDesktopNtpWidgetPresetsFeature:
+  registry.RegisterFeature(std::move(
+      FeaturePromoSpecification::CreateForToastPromo(
+          feature_engagement::kIPHDesktopNtpWidgetPresetsFeature,
+          NewTabPageUI::kWidgetPresetsChipElementId,
+          IDS_NTP_WIDGET_PLATFORM_PRESETS_IPH_BODY,
+          IDS_NTP_WIDGET_PLATFORM_PRESETS_IPH_SCREENREADER,
+          FeaturePromoSpecification::AcceleratorInfo())
+          .SetBubbleArrow(HelpBubbleArrow::kTopLeft)
+          .SetInAnyContext(true)
+          .SetMetadata(
+              162, "jilinyang@google.com",
+              "Triggered on the NTP when a user already has widgets enabled "
+              "on the default preset to point to the Presets button.")));
+
   // kIPHDesktopRealboxContextualSearchFeature:
   registry.RegisterFeature(std::move(
       FeaturePromoSpecification::CreateForToastPromo(

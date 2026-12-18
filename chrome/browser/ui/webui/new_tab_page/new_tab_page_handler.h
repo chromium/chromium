@@ -52,6 +52,10 @@ class MicrosoftAuthService;
 class NTPUserDataLogger;
 class NewTabPageFeaturePromoHelper;
 
+namespace base {
+struct Feature;
+}  // namespace base
+
 namespace content {
 class WebContents;
 }  // namespace content
@@ -252,7 +256,19 @@ class NewTabPageHandler : public new_tab_page::mojom::PageHandler,
 
 // TODO(b/502297163): Implement for Android.
 #if !BUILDFLAG(IS_ANDROID)
-  void TryShowRealboxContextualMenuIPH(ui::TrackedElement* element);
+  // Returns whether `element` is a WebUI tracked element owned by
+  // `web_contents_`. Returns false when `element` is null.
+  bool IsElementInWebContents(const ui::TrackedElement* element) const;
+  // Attempts to show `iph_feature` when `element` belongs to `web_contents_`.
+  // No-op when `element` is null.
+  void TryShowTrackedElementIPH(const base::Feature& iph_feature,
+                                ui::TrackedElement* element);
+  // Attempts to show the widget presets IPH for `element` when eligible. No-op
+  // when `element` is null.
+  void TryShowWidgetPresetsIPH(ui::TrackedElement* element);
+  // Records feature usage and closes the widget presets IPH when `element` is
+  // activated in `web_contents_`. No-op when `element` is null.
+  void OnWidgetPresetsChipActivated(ui::TrackedElement* element);
 #endif
 
   // Synchronizes Microsoft module enablement with their current authentication
@@ -305,6 +321,11 @@ class NewTabPageHandler : public new_tab_page::mojom::PageHandler,
   base::CallbackListSubscription browser_window_changed_subscription_;
   // Triggered when the searchbox's contextual menu entrypoint is displayed.
   base::CallbackListSubscription searchbox_shown_subscription_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Triggered when the widget presets chip is displayed or activated.
+  base::CallbackListSubscription widget_presets_chip_shown_subscription_;
+  base::CallbackListSubscription widget_presets_chip_activated_subscription_;
+#endif
 #if BUILDFLAG(IS_ANDROID)
   // Caches the last Theme sent to `page_` to suppress duplicate `SetTheme()`
   // IPCs when a theme or OS change triggers both `OnColorProviderChanged()` and

@@ -10,6 +10,7 @@ import './icons.html.js';
 import {AnchorAlignment} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -127,6 +128,7 @@ export class PresetChipElement extends PresetChipElementBase {
       this.menuOpen_ = false;
       return;
     }
+    TrackedElementManager.getInstance().notifyElementActivated(button);
     const rect = button.getBoundingClientRect();
     menu.showAt(button, {
       anchorAlignmentX: AnchorAlignment.AFTER_START,

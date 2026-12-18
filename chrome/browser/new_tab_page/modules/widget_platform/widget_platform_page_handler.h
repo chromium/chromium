@@ -73,6 +73,14 @@ bool IsFocusModeEnabled(const PrefService* pref_service);
 // `pref_service` is null).
 void SetFocusModeEnabled(PrefService* pref_service, bool enabled);
 
+// Returns whether the user is eligible for the NTP widget presets IPH:
+// widget platform is enabled, Focus Mode is off, the onboarding banner has
+// never been shown, and `classic` is active with at least one enabled eligible
+// widget. Returns false when `pref_service` is null.
+bool IsEligibleForWidgetPresetsIPH(
+    const PrefService* pref_service,
+    const std::vector<ntp::ModuleIdDetail>& module_id_details);
+
 }  // namespace ntp
 
 // Handles Mojo requests for NTP widget platform layout, presets (backed by
@@ -90,7 +98,9 @@ class WidgetPlatformPageHandler
   // legacy NTP module IDs and is invoked lazily only when initializing the
   // `classic` preset for the first time. Pass false for
   // `end_preview_on_update` to keep an active preview open on
-  // `UpdateWidgetPlatformState()`.
+  // `UpdateWidgetPlatformState()`. When non-null, `on_active_preset_changed`
+  // runs only when `SetActiveWidgetPreset()` changes the active preset through
+  // this handler.
   WidgetPlatformPageHandler(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler,
@@ -98,7 +108,8 @@ class WidgetPlatformPageHandler
       PrefService* pref_service,
       const std::vector<ntp::ModuleIdDetail>& module_id_details,
       LegacyModuleIdsGetter legacy_module_ids_getter,
-      bool end_preview_on_update = true);
+      bool end_preview_on_update = true,
+      base::RepeatingClosure on_active_preset_changed = {});
 
   WidgetPlatformPageHandler(const WidgetPlatformPageHandler&) = delete;
   WidgetPlatformPageHandler& operator=(const WidgetPlatformPageHandler&) =
@@ -138,6 +149,7 @@ class WidgetPlatformPageHandler
   base::flat_map<std::string, int> eligible_module_name_ids_;
   LegacyModuleIdsGetter legacy_module_ids_getter_;
   const bool end_preview_on_update_;
+  base::RepeatingClosure on_active_preset_changed_;
   // Last details pushed to `page_`; `std::nullopt` until
   // `UpdatePresetDetails()` is called, gating and deduplicating re-pushes.
   std::optional<std::vector<ntp::widget_platform::mojom::PresetDetailsPtr>>

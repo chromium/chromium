@@ -239,6 +239,8 @@ chromium-metrics-reviews@google.com.
       summary="Customize Chrome Auto Open"/>
   <variant name="IPH_DesktopCustomizeChromeExperiment"
       summary="customizing new tab page"/>
+  <variant name="IPH_DesktopNtpWidgetPresets"
+      summary="Desktop NTP widget presets"/>
   <variant name="IPH_DesktopPwaInstall" summary="desktop PWA install icon"/>
   <variant name="IPH_DesktopPWAsLinkCapturingLaunch"
       summary="PWA launch due to link capturing being enabled"/>

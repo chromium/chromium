@@ -2480,4 +2480,136 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ(GetSavedPresetLayout(ntp::kProductivityWidgetPresetId), nullptr);
 }
 
+TEST_F(WidgetPlatformPageHandlerTest, IsEligibleForWidgetPresetsIPH) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+  {
+    base::ListValue layout;
+    layout.Append(MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId));
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, std::move(layout)));
+  }
+
+  // Eligible baseline: enabled eligible widget on `classic`, no prior banner
+  // impressions, Focus Mode off.
+  EXPECT_TRUE(ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+
+  // Focus Mode suppresses the IPH.
+  prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  EXPECT_FALSE(ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+  prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, false);
+
+  // Prior onboarding banner impression suppresses the IPH.
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount, 1);
+  EXPECT_FALSE(ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount, 0);
+
+  // Managed enterprise policy disabling widget platform suppresses the IPH.
+  prefs_.SetManagedPref(prefs::kNtpModulesVisible, base::Value(false));
+  EXPECT_FALSE(ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+  prefs_.RemoveManagedPref(prefs::kNtpModulesVisible);
+
+  // Uninitialized presets dict suppresses the IPH.
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, base::DictValue());
+  EXPECT_FALSE(ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+
+  // Non-`classic` active preset suppresses the IPH.
+  {
+    base::ListValue layout;
+    layout.Append(MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId));
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kProductivityWidgetPresetId,
+                        ntp::kProductivityWidgetPresetId, std::move(layout)));
+    EXPECT_FALSE(
+        ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+  }
+
+  // Disabled or ineligible widgets do not satisfy widget eligibility.
+  {
+    base::ListValue layout;
+    layout.Append(MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1,
+                                  /*enabled=*/false));
+    layout.Append(MakeLayoutEntry("ineligible_legacy_module"));
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, std::move(layout)));
+    EXPECT_FALSE(
+        ntp::IsEligibleForWidgetPresetsIPH(&prefs_, module_id_details_));
+  }
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       OnActivePresetChangedCallbackRunsOnlyOnActivePresetChangeViaHandler) {
+  int change_count = 0;
+  testing::StrictMock<MockPage> observed_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> observed_remote;
+  WidgetPlatformPageHandler observed_handler(
+      observed_remote.BindNewPipeAndPassReceiver(),
+      observed_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter(), /*end_preview_on_update=*/false,
+      base::BindRepeating([](int* count) { ++(*count); }, &change_count));
+
+  // Invalid preset IDs are ignored and do not run the callback.
+  observed_handler.SetActiveWidgetPreset("unknown", /*previewing=*/false);
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  EXPECT_EQ(change_count, 0);
+
+  // Initializing `classic` via `UpdateWidgetPlatformState()` does not run the
+  // callback.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(observed_page, SetWidgetPlatformState(_)).Times(1);
+  observed_handler.UpdateWidgetPlatformState();
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&observed_page);
+  EXPECT_EQ(change_count, 0);
+
+  // Selecting the already-active preset with the same `previewing` flag is a
+  // no-op.
+  observed_handler.SetActiveWidgetPreset(ntp::kClassicWidgetPresetId,
+                                         /*previewing=*/false);
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  EXPECT_EQ(change_count, 0);
+
+  // Toggling `previewing` without changing the active preset updates the pref
+  // but does not run the callback.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(observed_page, SetWidgetPlatformState(_)).Times(1);
+  observed_handler.SetActiveWidgetPreset(ntp::kClassicWidgetPresetId,
+                                         /*previewing=*/true);
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&observed_page);
+  EXPECT_EQ(change_count, 0);
+
+  // Switching to a different preset through this handler runs the callback.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(observed_page, SetWidgetPlatformState(_)).Times(1);
+  observed_handler.SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId,
+                                         /*previewing=*/false);
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&observed_page);
+  EXPECT_EQ(change_count, 1);
+
+  // Switching the active preset through another handler does not run this
+  // handler's callback.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(observed_page, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId,
+                                  /*previewing=*/false);
+  mock_page_->FlushForTesting();
+  observed_page.FlushForTesting();
+  EXPECT_EQ(change_count, 1);
+}
+
 }  // namespace

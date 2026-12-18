@@ -7,7 +7,7 @@ import type {ActionChipClickDetail, BrowseWidgetsElement, ComposeboxFuseboxActio
 import {ActionChipsRetrievalState, ComposeboxProxyImpl, ModuleRegistry, NtpComposeboxElement, WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import {ActionChipsHandlerRemote, actionChipsProxyFactory, IconType, InputSource, QueryActionOverride, SearchboxOverride} from 'chrome://new-tab-page/new_tab_page.js';
 import type {ActionChipsPageRemote, CustomizeButtonsDocumentRemote, FuseboxAction, TabInfo} from 'chrome://new-tab-page/new_tab_page.js';
-import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {$$, BackgroundManager, browserCommandProxyFactory, CONTEXTUAL_ENTRYPOINT_ELEMENT_ID, CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID, CustomizeButtonsHandlerRemote, customizeButtonsProxyFactory, CustomizeChromeSection, CustomizeDialogPage, GlifAnimationState, newTabPageProxyFactory, NtpCustomizeChromeEntryPoint, NtpElement, SearchboxBrowserProxy, SidePanelOpenTrigger, VoiceAction, WIDGET_PRESETS_CHIP_ELEMENT_ID, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import type {AppElement, Doodle, NtpSearchboxElement, PageRemote, PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {BrowserPromoType, NtpBackgroundImageSource, ntpPromoProxyFactory, PageHandlerRemote, ShowNtpPromosResult, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
@@ -7102,7 +7102,9 @@ suite('NewTabPageAppTest', () => {
           const presetChip = app.shadowRoot.querySelector('ntp-preset-chip');
           assertTrue(!!presetChip);
           assertFalse(presetChip.hasAttribute('show-background-image'));
-          assertFalse(!!presetChip.shadowRoot.querySelector('#presetButton'));
+          assertTrue(
+              presetChip.shadowRoot.querySelector<HTMLElement>(
+                  '#presetButton')!.hidden);
           assertEquals(
               1,
               widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
@@ -7126,6 +7128,30 @@ suite('NewTabPageAppTest', () => {
           const presetChip = app.shadowRoot.querySelector('ntp-preset-chip');
           assertTrue(!!presetChip);
           assertTrue(presetChip.hasAttribute('show-background-image'));
+        });
+
+    test(
+        'preset chip help bubble anchor unregisters when searchbox scrim ' +
+            'toggles',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            ntpRealboxNextEnabled: true,
+          });
+          await recreateApp();
+
+          assertTrue(app.canShowHelpBubble(WIDGET_PRESETS_CHIP_ELEMENT_ID));
+
+          const searchboxContainer =
+              app.shadowRoot.querySelector('#searchboxContainer');
+          assertTrue(!!searchboxContainer);
+          searchboxContainer.dispatchEvent(new FocusEvent('focusin'));
+          await microtasksFinished();
+          assertFalse(app.canShowHelpBubble(WIDGET_PRESETS_CHIP_ELEMENT_ID));
+
+          searchboxContainer.dispatchEvent(new FocusEvent('focusout'));
+          await microtasksFinished();
+          assertTrue(app.canShowHelpBubble(WIDGET_PRESETS_CHIP_ELEMENT_ID));
         });
 
     test(

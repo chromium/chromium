@@ -88,6 +88,7 @@ class NewTabPageUI : public ui::MojoWebUIController,
   ~NewTabPageUI() override;
 
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kRealboxContextualEntrypointElementId);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kWidgetPresetsChipElementId);
 
   static scoped_refptr<base::RefCountedMemory> GetFaviconResourceBytes(
       ui::ResourceScaleFactor scale_factor);

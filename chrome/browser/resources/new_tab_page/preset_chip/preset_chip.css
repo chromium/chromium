@@ -152,6 +152,11 @@
   background-color: var(--color-new-tab-page-control-background-hovered);
 }
 
+/* Avoid shrinking the injected help bubble to the narrow host width. */
+help-bubble {
+  width: max-content;
+}
+
 @media (forced-colors: active) {
   .preset-chip,
   :host([show-background-image]) .preset-chip {

@@ -7,10 +7,14 @@ import 'chrome://new-tab-page/lazy_load.js';
 import type {PresetChipElement} from 'chrome://new-tab-page/lazy_load.js';
 import {WidgetPlatformProxy} from 'chrome://new-tab-page/lazy_load.js';
 import type {PresetDetails, WidgetPlatformPageRemote} from 'chrome://new-tab-page/new_tab_page.js';
-import {WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
+import {WIDGET_PRESETS_CHIP_ELEMENT_ID, WidgetPlatformPageHandlerRemote, widgetPlatformProxyFactory} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
+import {TrackedElementProxyImpl} from 'chrome://resources/js/tracked_element/tracked_element_proxy.js';
+import {TrackedElementHandlerRemote, TrackedElementManagerCallbackRouter} from 'chrome://resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
+import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import type {TestMock} from 'chrome://webui-test/test_mock.js';
+import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from '../test_support.js';
@@ -37,6 +41,8 @@ suite('NewTabPagePresetChipTest', () => {
   let presetChip: PresetChipElement;
   let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
   let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
+  let trackedElementHandler: TestMock<TrackedElementHandlerRemote>&
+      TrackedElementHandlerRemote;
 
   async function pushState(activePresetId: string|null, previewing = false) {
     widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
@@ -57,6 +63,11 @@ suite('NewTabPagePresetChipTest', () => {
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    trackedElementHandler = TestMock.fromClass(TrackedElementHandlerRemote);
+    TrackedElementProxyImpl.setInstance({
+      callbackRouter: new TrackedElementManagerCallbackRouter(),
+      getHandler: () => trackedElementHandler,
+    });
     widgetPlatformHandler =
         installMock(WidgetPlatformPageHandlerRemote, mock => {
           const {instance, remote} =
@@ -105,14 +116,14 @@ suite('NewTabPagePresetChipTest', () => {
             1, widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
         assertEquals(
             1, widgetPlatformHandler.getCallCount('updatePresetDetails'));
-        assertEquals(null, getPresetButton());
+        assertTrue(getPresetButton()!.hidden);
 
-        // State arrives before details, so the chip has no presets to show
-        // until details arrive.
+        // State arrives before details, so the chip stays hidden until details
+        // arrive.
         await pushState('classic');
         assertEquals('classic', presetChip.activePresetId);
         assertDeepEquals([], presetChip.presets);
-        assertEquals(null, getPresetButton());
+        assertTrue(getPresetButton()!.hidden);
 
         await pushPresetDetails([
           createPresetDetails('classic', 'Classic preset'),
@@ -153,19 +164,20 @@ suite('NewTabPagePresetChipTest', () => {
       });
 
   test(
-      'does not render button or menu when presets list is empty', async () => {
+      'hides button and does not render menu when presets list is empty',
+      async () => {
         await pushPresetDetails([]);
         await pushState(null);
 
-        assertEquals(null, getPresetButton());
+        assertTrue(getPresetButton()!.hidden);
         assertEquals(null, getPresetsMenu());
 
-        // Restoring presets renders the button again with closed state.
+        // Restoring presets shows the button again with closed state.
         await pushPresetDetails(TEST_PRESET_DETAILS);
         await pushState('classic');
 
-        const button = getPresetButton();
-        assertTrue(!!button);
+        const button = getPresetButton()!;
+        assertFalse(button.hidden);
         assertEquals('false', button.getAttribute('aria-expanded'));
       });
 
@@ -415,5 +427,18 @@ suite('NewTabPagePresetChipTest', () => {
     await microtasksFinished();
 
     assertEquals(0, menu.querySelectorAll('.preset-edited').length);
+  });
+
+  test('clicking chip notifies tracked-element activation', async () => {
+    const button = getPresetButton()!;
+    TrackedElementManager.getInstance().startTracking(
+        button, WIDGET_PRESETS_CHIP_ELEMENT_ID);
+
+    button.click();
+    await microtasksFinished();
+
+    const activatedId: TrackedElementIdentifier =
+        await trackedElementHandler.whenCalled('trackedElementActivated');
+    assertEquals(WIDGET_PRESETS_CHIP_ELEMENT_ID, activatedId.nativeIdentifier);
   });
 });

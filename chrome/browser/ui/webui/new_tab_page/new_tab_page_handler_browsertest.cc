@@ -5,13 +5,24 @@
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page_handler.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/metrics/statistics_recorder.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/new_tab_page/feature_promo_helper/new_tab_page_feature_promo_helper.h"
+#include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
 #include "chrome/browser/search_provider_logos/logo_service_factory.h"
@@ -20,8 +31,10 @@
 #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
 #include "chrome/browser/ui/search/ntp_user_data_logger.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons_handler.h"
+#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_test_utils.h"
@@ -29,9 +42,11 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/user_education/common/user_education_data.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -41,6 +56,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/webui/resources/cr_components/most_visited/most_visited.mojom.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
@@ -50,8 +66,21 @@
 
 namespace {
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewTabPageElementId);
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCustomizeChromeElementId);
+DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kWidgetPresetsIphHiddenEvent);
 const WebContentsInteractionTestUtil::DeepQuery kCustomizeChromeIPH{
     "ntp-app", "ntp-customize-buttons", "help-bubble"};
+const WebContentsInteractionTestUtil::DeepQuery kWidgetPresetsIPH{
+    "ntp-app", "ntp-preset-chip", "help-bubble"};
+const WebContentsInteractionTestUtil::DeepQuery kPresetChipButton{
+    "ntp-app", "ntp-preset-chip", "#presetButton"};
+const WebContentsInteractionTestUtil::DeepQuery kPresetChipProductivityRow{
+    "ntp-app", "ntp-preset-chip",
+    ".preset-row[data-preset-id=\"productivity\"]"};
+const WebContentsInteractionTestUtil::DeepQuery
+    kCustomizeChromeProductivityPreset{
+        "customize-chrome-app", "customize-chrome-presets",
+        ".option[data-preset-id=\"productivity\"]"};
 }  // namespace
 
 class MockPage : public new_tab_page::mojom::Page {
@@ -110,11 +139,19 @@ class NewTabPageHandlerBaseBrowserTest : public InProcessBrowserTest {
         LogoServiceFactory::GetForProfile(profile()),
         /*sync_service=*/nullptr,
         /*segmentation_platform_service=*/nullptr, web_contents(),
-        /*module_id_details=*/nullptr);
+        &module_id_details_);
     testing::Mock::VerifyAndClearExpectations(mock_page());
   }
 
+  void OpenNewTabPageInForeground() {
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  }
+
  private:
+  std::vector<ntp::ModuleIdDetail> module_id_details_;
   std::unique_ptr<NewTabPageHandler> handler_;
   testing::NiceMock<MockPage> mock_page_;
 };
@@ -132,13 +169,6 @@ class NewTabPageHandlerCustomizeChromeAutoOpenBrowserTest
     auto* controller = customize_chrome::SidePanelController::Get(
         chrome_test_utils::GetActiveTab(this)->GetUnownedUserDataHost());
     return controller->IsCustomizeChromeEntryShowing();
-  }
-
-  void OpenNewTabPageInForeground() {
-    ui_test_utils::NavigateToURLWithDisposition(
-        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
-        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
   }
 
   base::HistogramTester histogram_tester_;
@@ -196,6 +226,167 @@ IN_PROC_BROWSER_TEST_F(NewTabPageHandlerCustomizeChromeAutoOpenBrowserTest,
           kCustomizeChromeClosedExplicitlyByUser,
       1);
   histogram_tester_.ExpectTotalCount("SidePanel.OpenTrigger", 0);
+}
+
+class NewTabPageHandlerWidgetPresetsIphBrowserTest
+    : public InteractiveFeaturePromoTestMixin<
+          NewTabPageHandlerBaseBrowserTest> {
+ public:
+  NewTabPageHandlerWidgetPresetsIphBrowserTest()
+      : InteractiveFeaturePromoTestMixin(UseDefaultTrackerAllowingPromos(
+            {feature_engagement::kIPHDesktopNtpWidgetPresetsFeature})) {}
+
+ protected:
+  void SeedClassicPresetWithWidget() {
+    base::ListValue layout;
+    layout.Append(
+        base::DictValue()
+            .Set(ntp::kWidgetIdKey, ntp_modules::kGoogleCalendarModuleId)
+            .Set(ntp::kWidgetColSpanKey, 1)
+            .Set(ntp::kWidgetRowSpanKey, 1)
+            .Set(ntp::kWidgetEnabledKey, true));
+    profile()->GetPrefs()->SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        base::DictValue()
+            .Set(ntp::kWidgetPlatformActivePresetIdKey,
+                 ntp::kClassicWidgetPresetId)
+            .Set(ntp::kWidgetPlatformPreviewingKey, false)
+            .Set(ntp::kWidgetPlatformPresetsKey,
+                 base::DictValue().Set(
+                     ntp::kClassicWidgetPresetId,
+                     base::DictValue().Set(ntp::kWidgetPresetLayoutKey,
+                                           std::move(layout)))));
+  }
+
+  void WaitForActivePresetId(std::string_view expected_preset_id) {
+    auto is_expected = [&]() {
+      return profile()
+                 ->GetPrefs()
+                 ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+                 .FindStr(ntp::kWidgetPlatformActivePresetIdKey) ==
+             expected_preset_id;
+    };
+    if (is_expected()) {
+      return;
+    }
+    base::RunLoop run_loop;
+    PrefChangeRegistrar registrar;
+    registrar.Init(profile()->GetPrefs());
+    registrar.Add(ntp_prefs::kNtpWidgetPlatformPresets,
+                  base::BindLambdaForTesting([&]() {
+                    if (is_expected()) {
+                      run_loop.Quit();
+                    }
+                  }));
+    run_loop.Run();
+  }
+
+  static StateChange WidgetPresetsIphHidden() {
+    StateChange iph_hidden;
+    iph_hidden.type = StateChange::Type::kDoesNotExist;
+    iph_hidden.where = kWidgetPresetsIPH;
+    iph_hidden.event = kWidgetPresetsIphHiddenEvent;
+    return iph_hidden;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      ntp_features::kNtpWidgetPlatform};
+};
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandlerWidgetPresetsIphBrowserTest,
+                       ShowsAndClosesOnPresetChipClick) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  SeedClassicPresetWithWidget();
+  OpenNewTabPageInForeground();
+  RunTestSequence(
+      InstrumentTab(kNewTabPageElementId),
+      InAnyContext(WaitForShow(NewTabPageUI::kWidgetPresetsChipElementId)),
+      WaitForElementVisible(kNewTabPageElementId, kWidgetPresetsIPH),
+      CheckPromoRequested(
+          feature_engagement::kIPHDesktopNtpWidgetPresetsFeature),
+      ClickElement(kNewTabPageElementId, kPresetChipButton),
+      WaitForStateChange(kNewTabPageElementId, WidgetPresetsIphHidden()),
+      CheckPromoActive(feature_engagement::kIPHDesktopNtpWidgetPresetsFeature,
+                       false),
+      WaitForElementVisible(kNewTabPageElementId, kPresetChipProductivityRow),
+      ClickElement(kNewTabPageElementId, kPresetChipProductivityRow));
+  WaitForActivePresetId(ntp::kProductivityWidgetPresetId);
+  histogram_tester.ExpectUniqueSample(
+      "UserEducation.MessageAction.IPH_DesktopNtpWidgetPresets",
+      user_education::FeaturePromoClosedReason::kFeatureEngaged, 1);
+  EXPECT_EQ(1,
+            user_action_tester.GetActionCount(
+                "InProductHelp.NotifyUsedEvent.IPH_DesktopNtpWidgetPresets"));
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandlerWidgetPresetsIphBrowserTest,
+                       DoesNotShowWhenOnboardingBannerAlreadyShown) {
+  SeedClassicPresetWithWidget();
+  profile()->GetPrefs()->SetInteger(
+      ntp_prefs::kNtpWidgetOnboardingImpressionCount, 1);
+  OpenNewTabPageInForeground();
+  RunTestSequence(
+      InstrumentTab(kNewTabPageElementId),
+      InAnyContext(WaitForShow(NewTabPageUI::kWidgetPresetsChipElementId)),
+      CheckPromoRequested(
+          feature_engagement::kIPHDesktopNtpWidgetPresetsFeature, false),
+      EnsureNotPresent(kNewTabPageElementId, kWidgetPresetsIPH));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    NewTabPageHandlerWidgetPresetsIphBrowserTest,
+    ClosesAndRecordsUsageOnceWhenPresetSwitchedInCustomizeChrome) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  SeedClassicPresetWithWidget();
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
+  // Open an extra background NTP tab to ensure switching presets in Customize
+  // Chrome records usage once regardless of how many NTP tabs are open.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+
+  SidePanelUI::From(browser())->DisableAnimationsForTesting();
+  SidePanelUI::From(browser())->SetNoDelaysForTesting(true);
+
+  RunTestSequence(
+      InstrumentTab(kNewTabPageElementId), Do([this]() {
+        auto* controller = customize_chrome::SidePanelController::Get(
+            chrome_test_utils::GetActiveTab(this)->GetUnownedUserDataHost());
+        ASSERT_TRUE(controller);
+        ASSERT_TRUE(controller->IsCustomizeChromeEntryAvailable());
+        controller->OpenSidePanel(SidePanelOpenTrigger::kAppMenu, std::nullopt);
+      }),
+      WaitForShow(kCustomizeChromeSidePanelWebViewElementId),
+      InstrumentNonTabWebView(kCustomizeChromeElementId,
+                              kCustomizeChromeSidePanelWebViewElementId),
+      NavigateWebContents(kNewTabPageElementId,
+                          chrome::ChromeUINewTabPageURLAsGURL()),
+      InAnyContext(WaitForShow(NewTabPageUI::kWidgetPresetsChipElementId)),
+      WaitForElementVisible(kNewTabPageElementId, kWidgetPresetsIPH),
+      CheckPromoRequested(
+          feature_engagement::kIPHDesktopNtpWidgetPresetsFeature),
+      WaitForJsResultAt(kCustomizeChromeElementId,
+                        kCustomizeChromeProductivityPreset, "el => !!el"),
+      ScrollIntoView(kCustomizeChromeElementId,
+                     kCustomizeChromeProductivityPreset),
+      WaitForElementVisible(kCustomizeChromeElementId,
+                            kCustomizeChromeProductivityPreset),
+      ClickElement(kCustomizeChromeElementId,
+                   kCustomizeChromeProductivityPreset),
+      WaitForStateChange(kNewTabPageElementId, WidgetPresetsIphHidden()),
+      CheckPromoActive(feature_engagement::kIPHDesktopNtpWidgetPresetsFeature,
+                       false));
+  histogram_tester.ExpectUniqueSample(
+      "UserEducation.MessageAction.IPH_DesktopNtpWidgetPresets",
+      user_education::FeaturePromoClosedReason::kFeatureEngaged, 1);
+  EXPECT_EQ(1,
+            user_action_tester.GetActionCount(
+                "InProductHelp.NotifyUsedEvent.IPH_DesktopNtpWidgetPresets"));
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageHandlerBaseBrowserTest,

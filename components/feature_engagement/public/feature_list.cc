@@ -282,6 +282,7 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHDelightDinoBookmarkFeature,
     &kIPHDesktopCustomizeChromeAutoOpenFeature,
     &kIPHDesktopCustomizeChromeExperimentFeature,
+    &kIPHDesktopNtpWidgetPresetsFeature,
     &kIPHDesktopPwaInstallFeature,
     &kIPHDesktopRealboxContextualSearchFeature,
     &kIPHDesktopSharedHighlightingFeature,

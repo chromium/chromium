@@ -80,6 +80,9 @@ BASE_FEATURE(kIPHDesktopCustomizeChromeExperimentFeature,
 BASE_FEATURE(kIPHDesktopCustomizeChromeAutoOpenFeature,
              "IPH_DesktopCustomizeChromeAutoOpen",
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kIPHDesktopNtpWidgetPresetsFeature,
+             "IPH_DesktopNtpWidgetPresets",
+             base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kIPHDesktopRealboxContextualSearchFeature,
              "IPH_DesktopRealboxContextualSearchFeature",
              base::FEATURE_ENABLED_BY_DEFAULT);

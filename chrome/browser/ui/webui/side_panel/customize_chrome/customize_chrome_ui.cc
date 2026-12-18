@@ -9,6 +9,7 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/rand_util.h"
 #include "chrome/browser/bad_message.h"
 #include "chrome/browser/image_fetcher/image_decoder_impl.h"
@@ -54,11 +55,13 @@
 #include "ui/native_theme/native_theme.h"
 #else
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #include "chrome/browser/ui/webui/customize_toolbar/customize_toolbar_handler.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/wallpaper_search/wallpaper_search_handler.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/wallpaper_search/wallpaper_search_string_map.h"
 #include "chrome/browser/ui/webui/theme_handler.h"
+#include "components/feature_engagement/public/feature_constants.h"
 #endif
 
 namespace {
@@ -585,6 +588,20 @@ void CustomizeChromeUI::CreatePageHandler(
     mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
     mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
         pending_page_handler) {
+  base::RepeatingClosure on_active_preset_changed;
+#if !BUILDFLAG(IS_ANDROID)
+  on_active_preset_changed = base::BindRepeating(
+      [](content::WebContents* web_contents) {
+        if (auto* user_education =
+                BrowserUserEducationInterface::MaybeGetForWebUiContents(
+                    web_contents)) {
+          user_education->NotifyFeaturePromoFeatureUsed(
+              feature_engagement::kIPHDesktopNtpWidgetPresetsFeature,
+              FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
+        }
+      },
+      base::Unretained(web_contents_));
+#endif
   // Opening Customize Chrome should not end an open NTP's active preview.
   widget_platform_page_handler_ = std::make_unique<WidgetPlatformPageHandler>(
       std::move(pending_page_handler), std::move(pending_page),
@@ -595,7 +612,7 @@ void CustomizeChromeUI::CreatePageHandler(
                                             profile);
           },
           base::Unretained(profile_)),
-      /*end_preview_on_update=*/false);
+      /*end_preview_on_update=*/false, std::move(on_active_preset_changed));
 }
 
 #if !BUILDFLAG(IS_ANDROID)

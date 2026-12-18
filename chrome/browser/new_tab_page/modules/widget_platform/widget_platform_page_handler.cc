@@ -389,6 +389,33 @@ void SetFocusModeEnabled(PrefService* pref_service, bool enabled) {
   pref_service->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, enabled);
 }
 
+bool IsEligibleForWidgetPresetsIPH(
+    const PrefService* pref_service,
+    const std::vector<ntp::ModuleIdDetail>& module_id_details) {
+  if (!IsWidgetPlatformEnabled(pref_service) ||
+      IsFocusModeEnabled(pref_service)) {
+    return false;
+  }
+  if (pref_service->GetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount) >
+      0) {
+    return false;
+  }
+  const base::DictValue& root =
+      pref_service->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const std::optional<std::string> active_preset_id =
+      GetStoredActivePresetId(root);
+  if (!active_preset_id.has_value() ||
+      *active_preset_id != ntp::kClassicWidgetPresetId) {
+    return false;
+  }
+  const std::set<std::string> enabled_ids =
+      GetEnabledWidgetModuleIds(pref_service);
+  return std::ranges::any_of(module_id_details,
+                             [&](const ntp::ModuleIdDetail& detail) {
+                               return enabled_ids.contains(detail.id_);
+                             });
+}
+
 }  // namespace ntp
 
 WidgetPlatformPageHandler::WidgetPlatformPageHandler(
@@ -398,10 +425,12 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
     PrefService* pref_service,
     const std::vector<ntp::ModuleIdDetail>& module_id_details,
     LegacyModuleIdsGetter legacy_module_ids_getter,
-    bool end_preview_on_update)
+    bool end_preview_on_update,
+    base::RepeatingClosure on_active_preset_changed)
     : pref_service_(pref_service),
       legacy_module_ids_getter_(std::move(legacy_module_ids_getter)),
       end_preview_on_update_(end_preview_on_update),
+      on_active_preset_changed_(std::move(on_active_preset_changed)),
       page_(std::move(pending_page)),
       receiver_(this, std::move(pending_page_handler)) {
   CHECK(pref_service_);
@@ -553,8 +582,9 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   const std::string* stored_active_id =
       current.FindString(ntp::kWidgetPlatformActivePresetIdKey);
-  if (stored_active_id && *stored_active_id == preset_id &&
-      IsPreviewing(current) == previewing) {
+  const bool preset_changed =
+      !stored_active_id || *stored_active_id != preset_id;
+  if (!preset_changed && IsPreviewing(current) == previewing) {
     return;
   }
 
@@ -566,6 +596,9 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
     root.Set(ntp::kWidgetPlatformOnboardingPresetSelectedKey, true);
   }
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
+  if (preset_changed && on_active_preset_changed_) {
+    on_active_preset_changed_.Run();
+  }
 }
 
 void WidgetPlatformPageHandler::UpdatePresetDetails() {

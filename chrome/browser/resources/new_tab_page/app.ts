@@ -136,6 +136,8 @@ export const CUSTOMIZE_CHROME_BUTTON_ELEMENT_ID =
     'CustomizeButtonsHandler::kCustomizeChromeButtonElementId';
 export const CONTEXTUAL_ENTRYPOINT_ELEMENT_ID =
     'NewTabPageUI::kRealboxContextualEntrypointElementId';
+export const WIDGET_PRESETS_CHIP_ELEMENT_ID =
+    'NewTabPageUI::kWidgetPresetsChipElementId';
 
 // The minimum width for the realbox to show its secondary side.
 // 900px ~= 561px (max value for --ntp-search-box-width) * 1.5 + some margin.
@@ -883,6 +885,19 @@ export class AppElement extends AppElementBase {
 
     if (changedPrivateProperties.has('isFooterVisible_') && this.lazyRender_) {
       this.maybeRegisterCustomizeButtonHelpBubble_();
+    }
+
+    // Unregister while the searchbox scrim is shown so `#scrim` does not cover
+    // the help bubble when `#presetChip` drops to `z-index: 0`.
+    if (this.lazyRender_ && this.widgetPlatformEnabled_ &&
+        (changedPrivateProperties.has('lazyRender_') ||
+         changedPrivateProperties.has('showScrim_'))) {
+      if (this.showScrim_) {
+        this.unregisterHelpBubble(WIDGET_PRESETS_CHIP_ELEMENT_ID);
+      } else {
+        this.registerHelpBubble(
+            WIDGET_PRESETS_CHIP_ELEMENT_ID, ['#presetChip', '#presetButton']);
+      }
     }
 
     if (changedPrivateProperties.has('logoColor_')) {
