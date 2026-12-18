@@ -2110,6 +2110,7 @@ public class AwContentsTest extends AwParameterizedTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
+    @SkipMutations(reason = "This test depends on AwSettings.setTextZoom() not being called.")
     public void testAdoptUpdatesSystemFontScale() throws Throwable {
         mActivityTestRule.startBrowserProcess();
         TestAwContentsClient client = new TestAwContentsClient();
