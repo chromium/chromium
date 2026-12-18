@@ -27,8 +27,19 @@ void LanguageDetectionObserver::Init(
   web_contents_ = web_contents;
   on_english_detected_callback_ = std::move(on_english_detected);
   fallback_callback_ = std::move(on_fallback);
+
+  // Only tabs have a `ChromeTranslateClient`. For other `WebContents` (e.g.
+  // the Contextual Tasks side panel) the page language cannot be determined.
+  ChromeTranslateClient* translate_client = chrome_translate_client();
+  if (!translate_client) {
+    VLOG(1) << "[PermissionsAIv4] LanguageDetectionObserver::Init "
+               "no translate client";
+    std::move(fallback_callback_).Run();
+    return;
+  }
+
   std::string_view source_language =
-      chrome_translate_client()->GetLanguageState().source_language();
+      translate_client->GetLanguageState().source_language();
 
   if (source_language.starts_with("en")) {
     VLOG(1) << "[PermissionsAIv4] LanguageDetectionObserver::Init "
@@ -39,9 +50,7 @@ void LanguageDetectionObserver::Init(
   } else if (source_language.empty()) {
     VLOG(1) << "[PermissionsAIv4] LanguageDetectionObserver::Init "
                "start language detection";
-    chrome_translate_client()
-        ->GetTranslateDriver()
-        ->AddLanguageDetectionObserver(this);
+    translate_client->GetTranslateDriver()->AddLanguageDetectionObserver(this);
     // We start a timer here, in case language detection takes more than
     // |kLanguageDetectionTimeout| seconds. It will call the fallback callback
     // if the language detection doesn't converge during the timeout interval.
@@ -67,10 +76,12 @@ ChromeTranslateClient* LanguageDetectionObserver::chrome_translate_client() {
 }
 
 void LanguageDetectionObserver::RemoveAsObserver() {
-  if (web_contents_) {
-    chrome_translate_client()
-        ->GetTranslateDriver()
-        ->RemoveLanguageDetectionObserver(this);
+  if (!web_contents_) {
+    return;
+  }
+  if (ChromeTranslateClient* translate_client = chrome_translate_client()) {
+    translate_client->GetTranslateDriver()->RemoveLanguageDetectionObserver(
+        this);
   }
 }
 

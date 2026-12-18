@@ -34,9 +34,11 @@
 #include "components/permissions/permissions_client.h"
 #include "components/permissions/request_type.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "ui/views/widget/widget.h"
 #include "url/origin.h"
 
 namespace {
@@ -215,7 +217,20 @@ bool CanCurrentRequestUseModalUI(
   }
   tabs::TabInterface* tab =
       tabs::TabInterface::MaybeGetFromContents(web_contents);
-  return tab && tab->CanShowModalUI();
+  if (tab) {
+    return tab->CanShowModalUI();
+  }
+  // Secondary UI surfaces with their own location bar (such as the Contextual
+  // Tasks side panel hosting web origins directly) do not have a
+  // `TabInterface`. Allow modal permission prompts when the `WebContents` is
+  // visible and attached to a browser window.
+  return ::location_bar::LocationBarOverrideData::FromWebContents(
+             web_contents) &&
+         GetBrowser(web_contents) != nullptr &&
+         web_contents->GetVisibility() == content::Visibility::VISIBLE &&
+         !web_contents->GetContainerBounds().IsEmpty() &&
+         views::Widget::GetTopLevelWidgetForNativeView(
+             web_contents->GetContentNativeView()) != nullptr;
 }
 
 std::unique_ptr<permissions::PermissionPrompt> CreatePwaPrompt(

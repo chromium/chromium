@@ -138,8 +138,12 @@ EmbeddedPermissionPromptContentScrimView::CreateScrimWidget(
   if (!top_level_widget) {
     return nullptr;
   }
+  const gfx::Rect scrim_bounds = GetScrimBounds(*web_contents);
+  if (scrim_bounds.IsEmpty()) {
+    return nullptr;
+  }
   params.parent = top_level_widget->GetNativeView();
-  params.bounds = GetScrimBounds(*web_contents);
+  params.bounds = scrim_bounds;
   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
   params.accept_events = true;
   // The scrim should not be activatable to prevent it from stealing
