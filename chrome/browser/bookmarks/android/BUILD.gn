@@ -365,12 +365,15 @@ android_library("test_support_java") {
 
 robolectric_library("junit") {
   resources_package = "org.chromium.chrome.browser.bookmarks"
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
 
   sources = [
     "junit/src/org/chromium/chrome/browser/bookmarks/AddToBookmarksToolbarButtonControllerUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BasicBookmarkQueryHandlerUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkAddNewFolderCoordinatorTest.java",
+    "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkAllTabsHandlerUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkBridgeUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkDesktopDialogHeaderTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkDesktopNavigationMediatorUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkDesktopPopupMetricsUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkEditMetricsUnitTest.java",
@@ -384,6 +387,8 @@ robolectric_library("junit") {
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerOpenerTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkManagerViewBinderTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkModelListTestUtil.java",
+    "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkOpenerImplUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkPageUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkPaneUnitTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkPopupCoordinatorTest.java",
     "junit/src/org/chromium/chrome/browser/bookmarks/BookmarkPopupMediatorTest.java",

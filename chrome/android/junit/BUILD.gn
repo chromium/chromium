@@ -633,18 +633,9 @@ if (is_android) {
   }
 
   robolectric_library(
-      "chrome_junit_tests_org.chromium.chrome.browser.bookmarks") {
-    sources = [
-      "src/org/chromium/chrome/browser/bookmarks/BookmarkAllTabsHandlerUnitTest.java",
-      "src/org/chromium/chrome/browser/bookmarks/BookmarkDesktopDialogHeaderTest.java",
-      "src/org/chromium/chrome/browser/bookmarks/BookmarkOpenerImplUnitTest.java",
-      "src/org/chromium/chrome/browser/bookmarks/BookmarkPageUnitTest.java",
-      "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProxyTest.java",
-    ]
-    deps = [
-      ":chrome_junit_tests_helper",
-      "//chrome/browser/ui/android/edge_to_edge:factory_java",
-    ]
+      "chrome_junit_tests_org.chromium.chrome.browser.bookmarkswidget") {
+    sources = [ "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProxyTest.java" ]
+    deps = [ ":chrome_junit_tests_helper" ]
   }
 
   robolectric_library(
