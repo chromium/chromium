@@ -42,9 +42,8 @@ export function getHtml(this: LensSearchboxElement) {
   </cr-searchbox-input>
   <cr-searchbox-dropdown id="matches" part="searchbox-dropdown"
       exportparts="dropdown-content" role="listbox" .result="${this.result}"
-      selected-match-index="${this.selectedMatchIndex}"
-      @selected-match-index-changed="${this.onSelectedMatchIndexChanged}"
-      @match-focusin="${this.onMatchFocusin}"
+      .selection="${this.selection}"
+      @selection-changed="${this.onSelectionChanged}"
       @match-click="${this.onMatchClick}" ?hidden="${!this.dropdownIsVisible}">
   </cr-searchbox-dropdown>
 </div>

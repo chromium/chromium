@@ -18,7 +18,7 @@ import {assert} from '//resources/js/assert.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import type {AutocompleteMatch, PageHandlerInterface} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {PageHandlerInterface} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 
 import {getCss} from './lens_searchbox.css.js';
 import {getHtml} from './lens_searchbox.html.js';
@@ -52,12 +52,6 @@ export class LensSearchboxElement extends LensSearchboxElementBase implements
   override get showContextEntrypoint(): boolean {
     return false;
   }
-
-  override get virtualFocusEnabled(): boolean {
-    return loadTimeData.valueExists('lensOverlayVirtualFocusNavigation') &&
-        loadTimeData.getBoolean('lensOverlayVirtualFocusNavigation');
-  }
-
 
   static override get styles() {
     return getCss();
@@ -138,11 +132,6 @@ export class LensSearchboxElement extends LensSearchboxElementBase implements
 
     if (changedPrivateProperties.has('thumbnailUrl_')) {
       this.showThumbnail = !!this.thumbnailUrl_;
-    }
-    if (changedPrivateProperties.has('result') ||
-        changedPrivateProperties.has('selection') ||
-        changedPrivateProperties.has('selectedMatchIndex')) {
-      this.selectedMatch = this.computeSelectedMatch_();
     }
   }
 
@@ -238,9 +227,11 @@ export class LensSearchboxElement extends LensSearchboxElementBase implements
               inputValue, /*preventInlineAutocomplete=*/ false,
               /*isOnFocus=*/ !inputValue);
           e.preventDefault();
+          return;
         } else if (e.key === 'Tab' && !e.shiftKey) {
           this.focusInput();
           e.preventDefault();
+          return;
         } else if (
             this.dropdownIsVisible &&
             (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -259,6 +250,7 @@ export class LensSearchboxElement extends LensSearchboxElementBase implements
         // being focused.
         thumbnail?.focus();
         e.preventDefault();
+        return;
       }
     }
     await super.handleKeyNavigation(e);
@@ -269,13 +261,6 @@ export class LensSearchboxElement extends LensSearchboxElementBase implements
     this.queryAutocomplete(
         input, /*preventInlineAutocomplete=*/ false,
         /*isOnFocus=*/ !input);
-  }
-
-  private computeSelectedMatch_(): AutocompleteMatch|null {
-    if (!this.result || !this.result.matches) {
-      return null;
-    }
-    return this.result.matches[this.matchIndex] || null;
   }
 
   //============================================================================

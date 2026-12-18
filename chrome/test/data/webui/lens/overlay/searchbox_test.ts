@@ -520,12 +520,7 @@ suite('SearchboxThumbnails', () => {
   });
 
   test('VirtualFocusGettersAndSelectionTest', async () => {
-    loadTimeData.overrideValues({
-      lensOverlayVirtualFocusNavigation: true,
-    });
-
     const searchbox = lensOverlayElement.$.searchbox;
-    assertTrue(searchbox.virtualFocusEnabled);
     assertFalse(searchbox.isAimButtonVisible);
     assertFalse(searchbox.showContextEntrypoint);
 
@@ -549,6 +544,84 @@ suite('SearchboxThumbnails', () => {
 
     assertEquals(1, searchbox.matchIndex);
     assertEquals(matches[1], searchbox.selectedMatch);
+  });
+
+  test('thumbnail keyboard navigation with visible dropdown', async () => {
+    testSearchboxProxy.callbackRouterRemote.setThumbnail(
+        'foo.png', /*isDeletable=*/ true);
+    await testSearchboxProxy.callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    const thumbnail =
+        lensSearchbox.shadowRoot.querySelector('cr-searchbox-thumbnail');
+    assertTrue(thumbnail !== null, 'thumbnail should exist');
+
+    lensSearchbox.$.input.focus();
+    const matches = [
+      createSearchMatch({fillIntoEdit: 'match 1'}),
+      createSearchMatch({fillIntoEdit: 'match 2'}),
+    ];
+    await lensSearchbox.onAutocompleteResultChanged(createAutocompleteResult({
+      queryId: lensSearchbox.activeQueryId,
+      matches: matches,
+    }));
+    lensSearchbox.setSelection({
+      line: 1,
+      state: SelectionLineState.kNormal,
+      actionIndex: 0,
+    });
+    await microtasksFinished();
+    assertTrue(lensSearchbox.dropdownIsVisible, 'dropdown should be visible');
+
+    // Shift+Tab from cursor 0 focuses the thumbnail instead of stepping virtual
+    // focus backward and pulling focus back to the input.
+    const shiftTabEvent = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    lensSearchbox.$.input.inputElement.dispatchEvent(shiftTabEvent);
+    await microtasksFinished();
+    assertTrue(shiftTabEvent.defaultPrevented);
+    assertEquals(
+        thumbnail, getDeepActiveElement(), 'thumbnail should keep focus');
+    assertEquals(1, lensSearchbox.selection.line);
+
+    // Tab from the focused thumbnail returns focus to the input without
+    // advancing the dropdown selection.
+    const tabEvent = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    thumbnail.dispatchEvent(tabEvent);
+    await microtasksFinished();
+    assertTrue(tabEvent.defaultPrevented);
+    assertEquals(
+        lensSearchbox.$.input.inputElement, getDeepActiveElement(),
+        'input should be focused');
+    assertEquals(1, lensSearchbox.selection.line);
+
+    // Enter on the focused thumbnail removes it without navigating to the
+    // selected match.
+    thumbnail.focus();
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    thumbnail.dispatchEvent(enterEvent);
+    await microtasksFinished();
+    assertTrue(enterEvent.defaultPrevented);
+    assertNull(
+        lensSearchbox.shadowRoot.querySelector('cr-searchbox-thumbnail'));
+    assertEquals(
+        1, testSearchboxProxy.handler.getCallCount('onThumbnailRemoved'));
+    assertEquals(
+        0, testSearchboxProxy.handler.getCallCount('openAutocompleteMatch'));
   });
 });
 
