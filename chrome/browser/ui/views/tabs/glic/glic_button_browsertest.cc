@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/test/run_until.h"
@@ -81,6 +82,18 @@
 
 namespace glic {
 namespace {
+
+// Returns the agent buttons of type `T` in `container`.
+template <typename T>
+std::vector<T*> GetAgentButtons(views::View* container) {
+  std::vector<T*> buttons;
+  for (views::View* child : container->children()) {
+    if (auto* button = views::AsViewClass<T>(child)) {
+      buttons.push_back(button);
+    }
+  }
+  return buttons;
+}
 
 class GlicButtonTest : public InProcessBrowserTest {
  public:
@@ -821,9 +834,11 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
 
   // Tab strip agent buttons match TabStripGlicButton's shape, vertical
   // alignment, and background color.
-  ASSERT_EQ(2u, tabstrip_container->children().size());
-  auto* tabstrip_agent_a = views::AsViewClass<agents::AgentTabStripButton>(
-      tabstrip_container->children()[0]);
+  ASSERT_EQ(
+      2u,
+      GetAgentButtons<agents::AgentTabStripButton>(tabstrip_container).size());
+  auto* tabstrip_agent_a =
+      GetAgentButtons<agents::AgentTabStripButton>(tabstrip_container)[0];
   ASSERT_TRUE(tabstrip_agent_a);
   EXPECT_EQ(tabstrip_agent_a->GetContentsBounds().size(),
             glic_btn->GetContentsBounds().size());
@@ -868,8 +883,8 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
   EXPECT_FALSE(toolbar_container->bounds().IsEmpty());
   EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
             toolbar_container);
-  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
-      toolbar_container->children()[0]);
+  auto* toolbar_agent_a =
+      GetAgentButtons<agents::AgentToolbarButton>(toolbar_container)[0];
   ASSERT_TRUE(toolbar_agent_a);
   EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
   EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
@@ -917,10 +932,10 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
 
   button_provider->GetAgentToolbarButtonsContainer()
       ->SetActiveSidePanelExtensionId(kAgentIdA);
-  auto* tabstrip_agent_a = views::AsViewClass<agents::AgentTabStripButton>(
-      tabstrip_container->children()[0]);
-  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
-      toolbar_container->children()[0]);
+  auto* tabstrip_agent_a =
+      GetAgentButtons<agents::AgentTabStripButton>(tabstrip_container)[0];
+  auto* toolbar_agent_a =
+      GetAgentButtons<agents::AgentToolbarButton>(toolbar_container)[0];
   ASSERT_TRUE(tabstrip_agent_a);
   ASSERT_TRUE(toolbar_agent_a);
   ASSERT_TRUE(toolbar_agent_a->is_side_panel_active());

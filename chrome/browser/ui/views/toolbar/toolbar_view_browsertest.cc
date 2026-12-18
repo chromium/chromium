@@ -750,6 +750,18 @@ agents::AgentToolbarButtonsContainer* GetAgentButtons(
   return GetToolbar(browser)->agent_buttons_container_for_testing();
 }
 
+// Returns the agent buttons in `container`.
+std::vector<agents::AgentToolbarButton*> GetAgentToolbarButtons(
+    agents::AgentToolbarButtonsContainer* container) {
+  std::vector<agents::AgentToolbarButton*> buttons;
+  for (views::View* child : container->children()) {
+    if (auto* button = views::AsViewClass<agents::AgentToolbarButton>(child)) {
+      buttons.push_back(button);
+    }
+  }
+  return buttons;
+}
+
 }  // namespace
 
 class ToolbarViewAgentsTest : public InProcessBrowserTest {
@@ -796,7 +808,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
   ASSERT_TRUE(container);
   ASSERT_TRUE(toolbar->location_bar_view());
-  EXPECT_EQ(2u, container->children().size());
+  EXPECT_EQ(2u, GetAgentToolbarButtons(container).size());
   EXPECT_TRUE(container->GetVisible());
   EXPECT_FALSE(container->bounds().IsEmpty());
 
@@ -835,9 +847,9 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, IsPositionInWindowCaption) {
   ToolbarView* toolbar = GetToolbar(browser);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
   ASSERT_TRUE(container);
-  ASSERT_EQ(2u, container->children().size());
-  const views::View* first = container->children()[0];
-  const views::View* second = container->children()[1];
+  ASSERT_EQ(2u, GetAgentToolbarButtons(container).size());
+  const views::View* first = GetAgentToolbarButtons(container)[0];
+  const views::View* second = GetAgentToolbarButtons(container)[1];
   ASSERT_FALSE(first->bounds().IsEmpty());
 
   // An agent button is an interactive control, not caption.
@@ -886,8 +898,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, HidesAgentButtonsWhenNarrow) {
 
   // Hiding the agent buttons closes an open flyout, so it never anchors to an
   // invisible button.
-  container->ShowFlyout(
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]));
+  container->ShowFlyout(GetAgentToolbarButtons(container)[0]);
   EXPECT_TRUE(container->flyout_for_testing().IsShowing());
   toolbar->SetSize(gfx::Size(min_width, height));
   EXPECT_FALSE(is_visible());
@@ -901,11 +912,11 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, HidesAgentButtonsWhenNarrow) {
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, OpenWindowPicksUpAgents) {
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  EXPECT_TRUE(container->children().empty());
+  EXPECT_TRUE(GetAgentToolbarButtons(container).empty());
   EXPECT_FALSE(container->GetVisible());
 
   SetTwoAgents();
-  EXPECT_EQ(2u, container->children().size());
+  EXPECT_EQ(2u, GetAgentToolbarButtons(container).size());
   EXPECT_TRUE(container->GetVisible());
   EXPECT_FALSE(container->bounds().IsEmpty());
 }
@@ -915,14 +926,13 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   SetTwoAgents();
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  container->ShowFlyout(
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]));
+  container->ShowFlyout(GetAgentToolbarButtons(container)[0]);
   ASSERT_TRUE(container->flyout_for_testing().IsShowing());
 
   std::vector<agents::Agent> agents;
   agents.push_back(MakeAgent(kAgentIdB, u"Agent B"));
   agent_service()->SetAgentsForTesting(std::move(agents));
-  EXPECT_EQ(1u, container->children().size());
+  EXPECT_EQ(1u, GetAgentToolbarButtons(container).size());
   EXPECT_FALSE(container->flyout_for_testing().IsShowing());
 }
 
@@ -931,7 +941,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   SetTwoAgents();
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  views::View* button = container->children()[0];
+  views::View* button = GetAgentToolbarButtons(container)[0];
   container->ShowFlyout(views::AsViewClass<agents::AgentToolbarButton>(button));
   ASSERT_TRUE(container->flyout_for_testing().IsShowing());
 
@@ -940,7 +950,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   agents[0].icon =
       ui::ImageModel::FromImageSkia(gfx::test::CreateImageSkia(32));
   agent_service()->SetAgentsForTesting(std::move(agents));
-  EXPECT_EQ(button, container->children()[0]);
+  EXPECT_EQ(button, GetAgentToolbarButtons(container)[0]);
   EXPECT_TRUE(container->flyout_for_testing().IsShowing());
 }
 
@@ -960,10 +970,9 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  ASSERT_EQ(2u, container->children().size());
+  ASSERT_EQ(2u, GetAgentToolbarButtons(container).size());
 
-  container->ShowFlyout(
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]));
+  container->ShowFlyout(GetAgentToolbarButtons(container)[0]);
   EXPECT_TRUE(container->flyout_for_testing().IsShowing());
   EXPECT_EQ(agents::Agent::Status::kIdle,
             service->GetAgent(kAgentIdA)->GetStatus());
@@ -976,10 +985,9 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   ASSERT_TRUE(service);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  ASSERT_EQ(2u, container->children().size());
+  ASSERT_EQ(2u, GetAgentToolbarButtons(container).size());
 
-  auto* button =
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]);
+  auto* button = GetAgentToolbarButtons(container)[0];
   ASSERT_TRUE(button);
   EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
   EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
@@ -1080,8 +1088,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   SetTwoAgents();
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
-  auto* button =
-      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]);
+  auto* button = GetAgentToolbarButtons(container)[0];
   ASSERT_TRUE(button);
 
   // Opening via hover shows a non-persistent hover flyout.

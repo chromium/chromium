@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 
+#include <vector>
+
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
@@ -57,6 +59,18 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   }
 
   views::View* anchor() { return browser_view()->GetViewByID(VIEW_ID_TOOLBAR); }
+
+  // Returns the agent buttons in `container`.
+  std::vector<AgentToolbarButton*> GetAgentButtons(
+      AgentToolbarButtonsContainer* container) {
+    std::vector<AgentToolbarButton*> buttons;
+    for (views::View* child : container->children()) {
+      if (auto* button = views::AsViewClass<AgentToolbarButton>(child)) {
+        buttons.push_back(button);
+      }
+    }
+    return buttons;
+  }
 
   views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
     WebUIBubbleManager* manager = controller.bubble_manager_for_testing();
@@ -197,9 +211,8 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
       browser_view()->toolbar()->agent_buttons_container_for_testing();
   ASSERT_TRUE(container);
   ASSERT_TRUE(container->GetVisible());
-  ASSERT_EQ(1u, container->children().size());
-  auto* button =
-      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  ASSERT_EQ(1u, GetAgentButtons(container).size());
+  auto* button = GetAgentButtons(container)[0];
   ASSERT_TRUE(button);
 
   AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
@@ -258,11 +271,9 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   AgentToolbarButtonsContainer* container =
       browser_view()->toolbar()->agent_buttons_container_for_testing();
   ASSERT_TRUE(container);
-  ASSERT_EQ(2u, container->children().size());
-  auto* button_a =
-      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
-  auto* button_b =
-      views::AsViewClass<AgentToolbarButton>(container->children()[1]);
+  ASSERT_EQ(2u, GetAgentButtons(container).size());
+  auto* button_a = GetAgentButtons(container)[0];
+  auto* button_b = GetAgentButtons(container)[1];
   ASSERT_TRUE(button_a);
   ASSERT_TRUE(button_b);
 
@@ -328,8 +339,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
       browser_view()->toolbar()->agent_buttons_container_for_testing();
   ASSERT_TRUE(container);
   ASSERT_TRUE(container->GetVisible());
-  auto* button =
-      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  auto* button = GetAgentButtons(container)[0];
   ASSERT_TRUE(button);
 
   AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
@@ -402,8 +412,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
       browser_view()->toolbar()->agent_buttons_container_for_testing();
   ASSERT_TRUE(container);
   ASSERT_TRUE(container->GetVisible());
-  auto* button =
-      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  auto* button = GetAgentButtons(container)[0];
   ASSERT_TRUE(button);
 
   AgentFlyoutBubbleController& flyout = container->flyout_for_testing();

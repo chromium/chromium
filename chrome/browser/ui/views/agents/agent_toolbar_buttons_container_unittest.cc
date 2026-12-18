@@ -113,9 +113,21 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
     return container;
   }
 
+  // Returns the container's agent buttons of type `T`.
+  template <typename T = AgentToolbarButton>
+  std::vector<T*> GetButtons(AgentToolbarButtonsContainer* container) {
+    std::vector<T*> buttons;
+    for (views::View* child : container->children()) {
+      if (auto* button = views::AsViewClass<T>(child)) {
+        buttons.push_back(button);
+      }
+    }
+    return buttons;
+  }
+
   AgentToolbarButton* GetButton(AgentToolbarButtonsContainer* container,
                                 size_t index) {
-    return static_cast<AgentToolbarButton*>(container->children()[index]);
+    return GetButtons(container)[index];
   }
 
   std::unique_ptr<TestingProfile> profile_;
@@ -127,7 +139,7 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
 TEST_F(AgentToolbarButtonsContainerTest, CreatesOneButtonPerAgent) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
 
-  ASSERT_EQ(2u, container->children().size());
+  ASSERT_EQ(2u, GetButtons(container).size());
   AgentToolbarButton* button_a = GetButton(container, 0);
   AgentToolbarButton* button_b = GetButton(container, 1);
   EXPECT_EQ(kExtensionIdA, button_a->extension_id());
@@ -141,7 +153,7 @@ TEST_F(AgentToolbarButtonsContainerTest, CreatesOneButtonPerAgent) {
 TEST_F(AgentToolbarButtonsContainerTest, NoAgents) {
   service_->SetAgentsForTesting({});
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  EXPECT_TRUE(container->children().empty());
+  EXPECT_TRUE(GetButtons(container).empty());
   EXPECT_FALSE(container->GetVisible());
 }
 
@@ -163,19 +175,19 @@ TEST_F(AgentToolbarButtonsContainerTest, SetsIcons) {
 
 TEST_F(AgentToolbarButtonsContainerTest, AddsAndRemovesButtonsWithAgents) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  ASSERT_EQ(2u, container->children().size());
+  ASSERT_EQ(2u, GetButtons(container).size());
   EXPECT_TRUE(container->GetVisible());
 
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdB);
   agents.back().title = u"Agent B";
   service_->SetAgentsForTesting(std::move(agents));
-  ASSERT_EQ(1u, container->children().size());
+  ASSERT_EQ(1u, GetButtons(container).size());
   EXPECT_TRUE(container->GetVisible());
   EXPECT_EQ(kExtensionIdB, GetButton(container, 0)->extension_id());
 
   service_->SetAgentsForTesting({});
-  EXPECT_TRUE(container->children().empty());
+  EXPECT_TRUE(GetButtons(container).empty());
   EXPECT_FALSE(container->GetVisible());
 }
 
@@ -186,7 +198,7 @@ TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {
   std::vector<Agent> agents = service_->agents();
   agents[0].title = u"Renamed";
   service_->SetAgentsForTesting(std::move(agents));
-  ASSERT_EQ(2u, container->children().size());
+  ASSERT_EQ(2u, GetButtons(container).size());
   EXPECT_EQ(button_a, GetButton(container, 0));
   EXPECT_EQ(u"Renamed", button_a->GetTooltipText());
   EXPECT_EQ(u"Renamed", button_a->GetViewAccessibility().GetCachedName());
@@ -400,7 +412,7 @@ TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
   agents.back().title = u"Agent B";
   service_->SetAgentsForTesting(std::move(agents));
 
-  ASSERT_EQ(1u, container->children().size());
+  ASSERT_EQ(1u, GetButtons(container).size());
   EXPECT_EQ(kExtensionIdB, GetButton(container, 0)->extension_id());
   EXPECT_TRUE(GetButton(container, 0)->is_side_panel_active());
 }
@@ -689,7 +701,7 @@ TEST_F(AgentToolbarButtonsContainerTest, SetCanShowHidesAndRestoresContainer) {
   agents.emplace_back(kExtensionIdA);
   agents.back().title = u"Agent A";
   service_->SetAgentsForTesting(std::move(agents));
-  EXPECT_EQ(1u, container->children().size());
+  EXPECT_EQ(1u, GetButtons(container).size());
   EXPECT_FALSE(container->GetVisible());
 
   container->SetCanShow(true);
@@ -707,11 +719,9 @@ TEST_F(AgentToolbarButtonsContainerTest,
   container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
   widget_->LayoutRootViewIfNecessary();
 
-  ASSERT_EQ(2u, container->children().size());
-  auto* button_a =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
-  auto* button_b =
-      views::AsViewClass<AgentTabStripButton>(container->children()[1]);
+  ASSERT_EQ(2u, GetButtons<AgentTabStripButton>(container).size());
+  auto* button_a = GetButtons<AgentTabStripButton>(container)[0];
+  auto* button_b = GetButtons<AgentTabStripButton>(container)[1];
   ASSERT_TRUE(button_a);
   ASSERT_TRUE(button_b);
 
@@ -746,9 +756,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
   agents.back().title = u"Agent A";
   service_->SetAgentsForTesting(std::move(agents));
 
-  ASSERT_EQ(1u, container->children().size());
-  auto* button =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_EQ(1u, GetButtons<AgentTabStripButton>(container).size());
+  auto* button = GetButtons<AgentTabStripButton>(container)[0];
   ASSERT_TRUE(button);
   EXPECT_EQ(gfx::Insets::VH(6, 0), button->GetInsets());
 }
@@ -794,8 +803,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
   auto paint_as_active_lock = widget_->LockPaintAsActive();
-  auto* button =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button = GetButtons<AgentTabStripButton>(container)[0];
   ASSERT_TRUE(button);
   ASSERT_TRUE(fake_theme_service);
 
@@ -824,8 +832,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
-  auto* button_a =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button_a = GetButtons<AgentTabStripButton>(container)[0];
   ASSERT_TRUE(button_a);
 
   // Even under the default kOpenFlyout left-click action, clicking an active
@@ -894,10 +901,8 @@ TEST_F(AgentToolbarButtonsContainerTest,
        TabStripStyleUpdateButtonBordersResetsSpacingOnEmptyInsets) {
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
-  auto* button_a =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
-  auto* button_b =
-      views::AsViewClass<AgentTabStripButton>(container->children()[1]);
+  auto* button_a = GetButtons<AgentTabStripButton>(container)[0];
+  auto* button_b = GetButtons<AgentTabStripButton>(container)[1];
   ASSERT_TRUE(button_a);
   ASSERT_TRUE(button_b);
 
@@ -932,8 +937,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
   container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
   widget_->LayoutRootViewIfNecessary();
 
-  auto* button_a =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button_a = GetButtons<AgentTabStripButton>(container)[0];
   ASSERT_TRUE(button_a);
   views::View* overlay = button_a->StatusOverlayForTesting();
   ASSERT_TRUE(overlay);
@@ -1039,8 +1043,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
-  auto* button =
-      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button = GetButtons<AgentTabStripButton>(container)[0];
   ASSERT_TRUE(button);
   views::View* overlay = button->StatusOverlayForTesting();
   ASSERT_TRUE(overlay);

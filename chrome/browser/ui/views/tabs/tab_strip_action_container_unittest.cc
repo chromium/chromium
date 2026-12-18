@@ -176,6 +176,18 @@ class SecondaryButtonAnimationStepper {
   raw_ptr<glic::TabStripGlicActorTaskIcon> secondary_button_;
   scoped_refptr<gfx::AnimationContainer> anim_container_;
 };
+
+// Returns the agent tab strip buttons in `container`.
+std::vector<agents::AgentTabStripButton*> GetAgentButtons(
+    views::View* container) {
+  std::vector<agents::AgentTabStripButton*> buttons;
+  for (views::View* child : container->children()) {
+    if (auto* button = views::AsViewClass<agents::AgentTabStripButton>(child)) {
+      buttons.push_back(button);
+    }
+  }
+  return buttons;
+}
 }  // namespace
 
 class TabStripActionContainerTest : public ChromeViewsTestBase {
@@ -2399,7 +2411,7 @@ TEST_F(TabStripActionContainerAgentsTest,
   widget->LayoutRootViewIfNecessary();
   EXPECT_TRUE(glic_button->GetVisible());
   EXPECT_TRUE(agent_container->GetVisible());
-  ASSERT_EQ(2u, agent_container->children().size());
+  ASSERT_EQ(2u, GetAgentButtons(agent_container).size());
 
   const std::optional<size_t> agent_index =
       container->GetIndexOf(agent_container);
@@ -2412,8 +2424,8 @@ TEST_F(TabStripActionContainerAgentsTest,
     EXPECT_FALSE(container->children()[i]->GetVisible());
   }
 
-  auto* agent_button = views::AsViewClass<agents::AgentTabStripButton>(
-      agent_container->children()[0]);
+  agents::AgentTabStripButton* agent_button =
+      GetAgentButtons(agent_container)[0];
   ASSERT_TRUE(agent_button);
   EXPECT_EQ(agent_button->GetContentsBounds().size(),
             glic_button->GetContentsBounds().size());
