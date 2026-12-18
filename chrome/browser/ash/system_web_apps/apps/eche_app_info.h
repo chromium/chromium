@@ -18,7 +18,6 @@ class EcheSystemAppDelegate : public ash::SystemWebAppDelegate {
 
   // ash::SystemWebAppDelegate overrides:
   std::unique_ptr<web_app::WebAppInstallInfo> GetWebAppInfo() const override;
-  bool ShouldCaptureNavigations() const override;
   bool ShouldShowInLauncher() const override;
   bool ShouldShowInSearchAndShelf() const override;
   bool ShouldAllowResize() const override;

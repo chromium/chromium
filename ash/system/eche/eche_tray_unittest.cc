@@ -19,6 +19,7 @@
 #include "ash/system/tray/tray_bubble_wrapper.h"
 #include "ash/system/tray/tray_utils.h"
 #include "ash/test/ash_test_base.h"
+#include "ash/test/test_ash_web_view.h"
 #include "ash/test/test_ash_web_view_factory.h"
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
@@ -231,6 +232,9 @@ TEST_F(EcheTrayTest, EcheTrayShowBubbleAndTapTwice) {
                   ->get_web_view_for_test()
                   ->GetInitiallyFocusedView()
                   ->HasFocus());
+  EXPECT_TRUE(static_cast<TestAshWebView*>(eche_tray()->get_web_view_for_test())
+                  ->init_params_for_testing()
+                  .allow_eche_app);
 
   // Verify that by tapping the eche tray button, the button will become
   // inactive and the eche tray bubble will be closed.

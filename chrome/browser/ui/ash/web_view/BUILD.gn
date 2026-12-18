@@ -14,6 +14,7 @@ static_library("web_view") {
 
   deps = [
     "//ash/public/cpp",
+    "//ash/webui/eche_app_ui:navigation_throttle",
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles:profile_manager",
@@ -38,12 +39,16 @@ source_set("browser_tests") {
   deps = [
     ":web_view",
     "//ash/public/cpp",
+    "//ash/webui/eche_app_ui:navigation_throttle",
     "//base",
+    "//chrome/browser/ui/browser_window",
     "//chrome/test:test_support",
     "//content/public/browser",
     "//content/test:test_support",
+    "//net",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/views",
+    "//url",
   ]
 }

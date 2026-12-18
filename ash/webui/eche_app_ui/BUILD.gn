@@ -122,8 +122,6 @@ static_library("eche_app_ui") {
     "launch_app_helper.h",
     "untrusted_eche_app_ui.cc",
     "untrusted_eche_app_ui.h",
-    "url_constants.cc",
-    "url_constants.h",
   ]
 
   deps = [
@@ -171,9 +169,28 @@ static_library("eche_app_ui") {
     "//ui/message_center/public/cpp",
     "//ui/views/controls/webview",
     "//ui/webui",
+    "//url",
   ]
 
-  public_deps = [ ":system_info_provider" ]
+  public_deps = [
+    ":navigation_throttle",
+    ":system_info_provider",
+  ]
+}
+
+source_set("navigation_throttle") {
+  sources = [
+    "eche_app_navigation_throttle.cc",
+    "eche_app_navigation_throttle.h",
+    "url_constants.cc",
+    "url_constants.h",
+  ]
+
+  deps = [
+    "//content/public/browser",
+    "//content/public/common",
+    "//url",
+  ]
 }
 
 static_library("test_support") {

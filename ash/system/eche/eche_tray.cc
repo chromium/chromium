@@ -177,6 +177,7 @@ std::unique_ptr<views::Button> CreateButton(
 std::unique_ptr<AshWebView> CreateWebview() {
   AshWebView::InitParams params;
   params.can_record_media = true;
+  params.allow_eche_app = true;
   return AshWebViewFactory::Get()->Create(params);
 }
 

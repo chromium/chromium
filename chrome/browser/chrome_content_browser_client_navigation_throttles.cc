@@ -113,6 +113,7 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/webui/eche_app_ui/eche_app_navigation_throttle.h"
 #include "chrome/browser/apps/app_service/app_install/app_install_navigation_throttle.h"
 #include "chrome/browser/apps/intent_helper/chromeos_disabled_apps_throttle.h"
 #include "chrome/browser/apps/link_capturing/chromeos_reimpl_navigation_capturing_throttle.h"
@@ -359,6 +360,7 @@ void CreateAndAddChromeThrottlesForNavigation(
   }
 
   apps::ChromeOsDisabledAppsThrottle::MaybeCreateAndAdd(registry);
+  ash::eche_app::EcheAppNavigationThrottle::MaybeCreateAndAdd(registry);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   Profile* profile =

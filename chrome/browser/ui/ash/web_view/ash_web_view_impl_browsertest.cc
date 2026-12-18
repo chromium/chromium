@@ -9,6 +9,7 @@
 
 #include "ash/public/cpp/ash_web_view.h"
 #include "ash/public/cpp/ash_web_view_factory.h"
+#include "ash/webui/eche_app_ui/url_constants.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
@@ -20,8 +21,10 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
+#include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -29,6 +32,8 @@
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -359,4 +364,70 @@ IN_PROC_BROWSER_TEST_F(AshWebViewImplBrowserTest, ShouldOpenNewWindow) {
   // tab.
   EXPECT_EQ(destination_url,
             browser()->GetActiveTabInterface()->GetContents()->GetVisibleURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AshWebViewImplBrowserTest, AllowsEcheAppWhenFlagSet) {
+  auto widget = CreateWidget();
+  AshWebView::InitParams init_params;
+  init_params.allow_eche_app = true;
+
+  AshWebView* web_view =
+      widget->SetContentsView(AshWebViewFactory::Get()->Create(init_params));
+  AshWebViewImpl* web_view_impl = static_cast<AshWebViewImpl*>(web_view);
+
+  const GURL eche_url(ash::eche_app::kChromeUIEcheAppURL);
+  web_view->Navigate(eche_url);
+  EXPECT_DID_STOP_LOADING(web_view);
+
+  EXPECT_FALSE(web_view->IsErrorDocument());
+  EXPECT_EQ(eche_url, web_view_impl->web_contents()->GetLastCommittedURL());
+
+  content::RenderFrameHost* guest_frame = content::ChildFrameAt(
+      web_view_impl->web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(guest_frame);
+  EXPECT_FALSE(guest_frame->IsErrorDocument());
+  EXPECT_EQ(guest_frame->GetLastCommittedOrigin(),
+            url::Origin::Create(GURL(ash::eche_app::kChromeUIEcheAppGuestURL)));
+}
+
+IN_PROC_BROWSER_TEST_F(AshWebViewImplBrowserTest, BlocksEcheAppByDefault) {
+  auto widget = CreateWidget();
+  AshWebView* web_view = widget->SetContentsView(
+      AshWebViewFactory::Get()->Create(AshWebView::InitParams()));
+  AshWebViewImpl* web_view_impl = static_cast<AshWebViewImpl*>(web_view);
+
+  content::TestNavigationObserver navigation_observer(
+      web_view_impl->web_contents());
+  web_view->Navigate(GURL(ash::eche_app::kChromeUIEcheAppURL));
+  navigation_observer.Wait();
+
+  EXPECT_FALSE(navigation_observer.last_navigation_succeeded());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT,
+            navigation_observer.last_net_error_code());
+  EXPECT_TRUE(web_view->IsErrorDocument());
+}
+
+IN_PROC_BROWSER_TEST_F(AshWebViewImplBrowserTest, BlocksEcheAppInBrowserTab) {
+  ASSERT_TRUE(browser());
+  content::WebContents* tab_contents =
+      browser()->GetActiveTabInterface()->GetContents();
+
+  {
+    content::TestNavigationObserver navigation_observer(tab_contents);
+    EXPECT_FALSE(content::NavigateToURL(
+        tab_contents, GURL(ash::eche_app::kChromeUIEcheAppURL)));
+    EXPECT_FALSE(navigation_observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT,
+              navigation_observer.last_net_error_code());
+  }
+
+  {
+    content::TestNavigationObserver navigation_observer(tab_contents);
+    EXPECT_FALSE(content::NavigateToURL(
+        tab_contents,
+        GURL("chrome-untrusted://eche-app/untrusted_index.html")));
+    EXPECT_FALSE(navigation_observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT,
+              navigation_observer.last_net_error_code());
+  }
 }

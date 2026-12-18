@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "ash/constants/ash_features.h"
+#include "ash/webui/eche_app_ui/eche_app_navigation_throttle.h"
 #include "ash/webui/eche_app_ui/url_constants.h"
 #include "ash/webui/web_applications/test/sandboxed_web_ui_test_base.h"
 #include "base/strings/stringprintf.h"
@@ -44,6 +45,7 @@ class EcheAppUIBrowserTest : public WebUIMochaBrowserTest {
                    const GURL& url = GURL(ash::eche_app::kChromeUIEcheAppURL)) {
     content::WebContents* web_contents =
         chrome_test_utils::GetActiveWebContents(this);
+    EcheAppNavigationThrottle::AllowWebContents(web_contents);
     ASSERT_TRUE(content::NavigateToURL(web_contents, url));
     ASSERT_TRUE(RunMochaTestCase(web_contents, test_case));
   }
@@ -105,6 +107,7 @@ IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest,
                        UntrustedGuestBlocksExternalConnect) {
   content::WebContents* web_contents =
       chrome_test_utils::GetActiveWebContents(this);
+  EcheAppNavigationThrottle::AllowWebContents(web_contents);
   ASSERT_TRUE(content::NavigateToURL(web_contents,
                                      GURL(ash::eche_app::kChromeUIEcheAppURL)));
 

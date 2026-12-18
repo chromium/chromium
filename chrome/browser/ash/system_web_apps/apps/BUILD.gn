@@ -285,6 +285,7 @@ source_set("browser_tests") {
     "//content/public/browser",
     "//content/test:test_support",
     "//extensions:test_support",
+    "//net",
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",

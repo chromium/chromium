@@ -77,6 +77,10 @@ class ASH_PUBLIC_EXPORT AshWebView : public views::View {
     // URL to open when AshWebView contents are activated but the widget is not
     // activatable. Empty GURLs will trigger default parent behavior.
     GURL activation_url;
+
+    // If enabled, the embedded WebContents is permitted to navigate to
+    // chrome://eche-app and chrome-untrusted://eche-app.
+    bool allow_eche_app = false;
   };
 
   // An observer which receives AshWebView events.

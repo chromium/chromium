@@ -6,6 +6,7 @@
 
 #include "ash/public/cpp/new_window_delegate.h"
 #include "ash/public/cpp/window_properties.h"
+#include "ash/webui/eche_app_ui/eche_app_navigation_throttle.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/ash/new_window/chrome_new_window_client.h"
@@ -312,6 +313,11 @@ void AshWebViewImpl::InitWebContents(Profile* profile) {
 
   if (params_.fix_zoom_level_to_one) {
     FixZoomLevelToOne(web_contents_->GetPrimaryMainFrame());
+  }
+
+  if (params_.allow_eche_app) {
+    ash::eche_app::EcheAppNavigationThrottle::AllowWebContents(
+        web_contents_.get());
   }
 }
 

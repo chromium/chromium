@@ -48,10 +48,6 @@ EcheSystemAppDelegate::GetWebAppInfo() const {
   return info;
 }
 
-bool EcheSystemAppDelegate::ShouldCaptureNavigations() const {
-  return true;
-}
-
 bool EcheSystemAppDelegate::ShouldShowInLauncher() const {
   return false;
 }
