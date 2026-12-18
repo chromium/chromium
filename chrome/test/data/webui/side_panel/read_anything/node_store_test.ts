@@ -143,6 +143,17 @@ suite('NodeStore', () => {
     assertEquals(undefined, nodeStore.getBlockAncestor(inline));
   });
 
+  test('clearDomNodes clears ancestors', () => {
+    const child = document.createTextNode('Outgunned, outmanned');
+    const parent = document.createElement('span');
+    nodeStore.setAncestor(child, parent, 5);
+    assertEquals(parent, nodeStore.getAncestor(child)?.node);
+
+    nodeStore.clearDomNodes();
+
+    assertEquals(undefined, nodeStore.getAncestor(child));
+  });
+
   test('replaceDomNode', () => {
     const parent = document.createElement('p');
     const parentId = 308;
