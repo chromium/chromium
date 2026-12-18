@@ -20,6 +20,8 @@ import java.lang.reflect.InvocationHandler;
 public interface WebSurfaceBoundaryInterface {
     void setWebContent(@Nullable /* WebContentBoundaryInterface */ InvocationHandler webContent);
 
+    void setAsyncScrollingEnabled(boolean enabled);
+
     void draw(Canvas canvas);
 
     void setSize(int width, int height);

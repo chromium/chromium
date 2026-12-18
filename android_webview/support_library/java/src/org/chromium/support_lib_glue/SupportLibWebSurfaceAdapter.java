@@ -50,6 +50,18 @@ class SupportLibWebSurfaceAdapter implements WebSurfaceBoundaryInterface {
     }
 
     @Override
+    public void setAsyncScrollingEnabled(boolean enabled) {
+        try (TraceEvent event =
+                TraceEvent.scoped(
+                        "WebView.APICall.AndroidX.WebCompose."
+                                + "WEB_SURFACE_SET_ASYNC_SCROLLING_ENABLED")) {
+            WebApiCallLogger.recordWebComposeApiCall(
+                    WebComposeApiCall.WEB_SURFACE_SET_ASYNC_SCROLLING_ENABLED);
+            mWebSurface.setAsyncScrollingEnabled(enabled);
+        }
+    }
+
+    @Override
     public void draw(Canvas canvas) {
         // Metrics logging is intentionally omitted on this high-frequency rendering path.
         mWebSurface.draw(canvas);

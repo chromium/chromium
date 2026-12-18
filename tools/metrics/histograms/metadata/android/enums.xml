@@ -917,6 +917,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="WebProviderFactory.createWebSurface"/>
   <int value="1" label="WebSurface.setWebContent"/>
   <int value="2" label="WebSurface.destroy"/>
+  <int value="3" label="WebSurface.setAsyncScrollingEnabled"/>
 </enum>
 
 <!-- LINT.ThenChange(/android_webview/support_library/java/src/org/chromium/support_lib_glue/WebApiCallLogger.java:WebComposeApiCall) -->

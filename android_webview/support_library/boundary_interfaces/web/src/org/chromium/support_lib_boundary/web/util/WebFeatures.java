@@ -34,6 +34,9 @@ public final class WebFeatures {
     // WebFeature.WEB_SURFACE
     public static final String WEB_SURFACE = "WEB_SURFACE_V2";
 
+    // WebSurface.setAsyncScrollingEnabled
+    public static final String WEB_SURFACE_ASYNC_SCROLLING = "WEB_SURFACE_ASYNC_SCROLLING";
+
     /**
      * Check if this is a debuggable build of Android. Note: we copy ApkInfo's method because we
      * cannot depend on the base-layer here (this folder is mirrored into Android).

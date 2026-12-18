@@ -57,6 +57,7 @@ import java.lang.annotation.RetentionPolicy;
         WebComposeApiCall.CREATE_WEB_SURFACE,
         WebComposeApiCall.WEB_SURFACE_SET_WEB_CONTENT,
         WebComposeApiCall.WEB_SURFACE_DESTROY,
+        WebComposeApiCall.WEB_SURFACE_SET_ASYNC_SCROLLING_ENABLED,
         // Add new constants above. The final constant should have a trailing comma for cleaner
         // diffs.
         WebComposeApiCall.COUNT, // Added to suppress WrongConstant in #recordWebComposeApiCall.
@@ -66,8 +67,9 @@ import java.lang.annotation.RetentionPolicy;
         int CREATE_WEB_SURFACE = 0;
         int WEB_SURFACE_SET_WEB_CONTENT = 1;
         int WEB_SURFACE_DESTROY = 2;
+        int WEB_SURFACE_SET_ASYNC_SCROLLING_ENABLED = 3;
         // Remember to update AndroidXWebComposeApiCall in enums.xml when adding new values here.
-        int COUNT = 3;
+        int COUNT = 4;
     }
 
     // LINT.ThenChange(/tools/metrics/histograms/metadata/android/enums.xml:AndroidXWebComposeApiCall)
