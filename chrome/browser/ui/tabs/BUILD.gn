@@ -215,7 +215,6 @@ if (!is_android) {
 
   source_set("tab_group") {
     sources = [
-      "tab_group_attention_indicator.h",
       "tab_group_data.h",
       "tab_group_deletion_dialog_controller.h",
       "tab_group_desktop.h",
@@ -240,7 +239,6 @@ if (!is_android) {
 
   source_set("tab_group_impl") {
     sources = [
-      "tab_group_attention_indicator.cc",
       "tab_group_data.cc",
       "tab_group_deletion_dialog_controller.cc",
       "tab_group_desktop.cc",

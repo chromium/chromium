@@ -14,8 +14,6 @@
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
-#include "base/scoped_observation.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
@@ -52,7 +50,6 @@ struct TabGroupData {
   TabGroupData(TabGroupData&&);
   TabGroupData& operator=(TabGroupData&&);
 
-  bool needs_attention = false;
   bool is_sharing_group = false;
   ui::ImageModel agent_icon;
   std::vector<TabGroupTabData> tab_data;
@@ -65,10 +62,10 @@ struct TabGroupData {
 
 // Caches various data about a tab group and notifies subscribers when any of
 // the data property updates.
-class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
+class TabGroupDataObserver {
  public:
   explicit TabGroupDataObserver(TabGroup* group);
-  ~TabGroupDataObserver() override;
+  ~TabGroupDataObserver();
 
   // Notifies subscribers when the data needed for group hover cards has
   // updated.
@@ -76,9 +73,6 @@ class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
       base::RepeatingClosure callback);
 
   const TabGroupData& tab_group_data() const { return tab_group_data_; }
-
-  // TabGroupAttentionIndicator::Observer:
-  void OnAttentionStateChanged() override;
 
  private:
   class AgentIconObserver;
@@ -99,9 +93,6 @@ class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
   std::unique_ptr<AgentIconObserver> agent_icon_observer_;
   base::RepeatingClosureList tab_group_data_changed_callback_list_;
   TabGroupData tab_group_data_;
-  base::ScopedObservation<TabGroupAttentionIndicator,
-                          TabGroupAttentionIndicator::Observer>
-      attention_indicator_observation_{this};
   base::CallbackListSubscription group_changed_subscription_;
   base::CallbackListSubscription visual_data_subscription_;
 };

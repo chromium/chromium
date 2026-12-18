@@ -27,10 +27,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
-#include "chrome/browser/ui/tabs/tab_group_features.h"
 #include "chrome/browser/ui/tabs/tab_group_strings.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
@@ -185,8 +182,6 @@ TabGroupHeader::TabGroupHeader(TabSlotController& tab_slot_controller,
       title_(title_chip_->AddChildView(std::make_unique<views::Label>())),
       sync_icon_(
           title_chip_->AddChildView(std::make_unique<views::ImageView>())),
-      attention_indicator_(
-          title_chip_->AddChildView(std::make_unique<views::ImageView>())),
       group_style_(style),
       tab_style_(TabStyle::Get()),
       group_title_(u""),
@@ -256,8 +251,6 @@ void TabGroupHeader::Init(const tab_groups::TabGroupId& group) {
   title_chip_observation_.Observe(title_chip_);
 
   SetProperty(views::kElementIdentifierKey, kTabGroupHeaderElementId);
-  attention_indicator_->SetProperty(views::kElementIdentifierKey,
-                                    kTabGroupHeaderAttentionIndicatorElementId);
 
   SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
 
@@ -624,7 +617,6 @@ void TabGroupHeader::VisualsChanged() {
 
   UpdateTitleView();
   UpdateSyncIconView();
-  UpdateAttentionIndicatorView();
   if (group_title_.empty()) {
     CreateHeaderWithoutTitle();
   } else {
@@ -649,18 +641,6 @@ void TabGroupHeader::VisualsChanged() {
 
 int TabGroupHeader::GetCollapsedHeaderWidth() const {
   return GetTabSizeInfo().standard_width;
-}
-
-bool TabGroupHeader::ShouldShowAttentionIndicator() const {
-  // Attention should only be shown if the group is collapsed.
-  TabGroup* tab_group = tab_slot_controller_->GetTabGroup(group().value());
-  if (!tab_group || tab_group->IsEmpty()) {
-    return false;
-  }
-
-  return is_collapsed_ && tab_group->GetTabGroupFeatures()
-                              ->attention_indicator()
-                              ->GetHasAttention();
 }
 
 bool TabGroupHeader::IsGroupFocused() const {
@@ -843,22 +823,6 @@ void TabGroupHeader::UpdateSyncIconView() {
       fg_color, icon_size));
 }
 
-void TabGroupHeader::UpdateAttentionIndicatorView() {
-  const bool supports_attention_indicator = SupportsDataSharing();
-  if (!supports_attention_indicator) {
-    attention_indicator_->SetVisible(false);
-    return;
-  }
-
-  const bool should_show_attention_indicator = ShouldShowAttentionIndicator();
-  attention_indicator_->SetVisible(should_show_attention_indicator);
-  if (should_show_attention_indicator) {
-    attention_indicator_->SetImage(ui::ImageModel::FromVectorIcon(
-        kDefaultTouchFaviconMaskCustomIcon, GetForegroundColor(),
-        group_style_->GetAttentionIndicatorWidth()));
-  }
-}
-
 void TabGroupHeader::UpdateIsCollapsed() {
   if (is_collapsed_) {
     GetViewAccessibility().SetIsCollapsed();
@@ -889,38 +853,13 @@ void TabGroupHeader::CreateHeaderWithoutTitle() {
   const int sync_icon_width = group_style_->GetSyncIconWidth();
 
   if (should_show_header_icon_) {
-    const bool should_show_attention_indicator = ShouldShowAttentionIndicator();
-    if (should_show_attention_indicator) {
-      const gfx::Insets title_chip_insets = TabGroupStyle::GetHeaderInsets(
-          TabStripOrientation::kHorizontal, is_focused);
-      const int title_chip_vertical_inset = 0;
-      gfx::Rect title_chip_bounds = title_chip_->GetLocalBounds();
-      const int attention_indicator_width =
-          group_style_->GetAttentionIndicatorWidth();
-
-      // The total width of the title chip includes the horizontal
-      // insets, the sync icon, and the attention indicator + its padding.
-      title_chip_bounds.set_width(sync_icon_width + attention_indicator_width +
-                                  kSyncIconPaddingFromLabel +
-                                  title_chip_insets.width());
-      title_chip_->SetBoundsRect(title_chip_bounds);
-
-      sync_icon_->SetBounds(title_chip_insets.left(), title_chip_vertical_inset,
-                            sync_icon_width, chip_height);
-
-      attention_indicator_->SetBounds(
-          sync_icon_->bounds().right() + kSyncIconPaddingFromLabel,
-          title_chip_vertical_inset, attention_indicator_width, chip_height);
-    } else {
-      // The `sync_icon` by itself should be centered in the title chip.
-      gfx::Rect sync_icon_bounds = title_chip_->GetLocalBounds();
-      sync_icon_bounds.ClampToCenteredSize(
-          gfx::Size(sync_icon_width, sync_icon_width));
-      sync_icon_->SetBoundsRect(sync_icon_bounds);
-    }
+    // The `sync_icon` by itself should be centered in the title chip.
+    gfx::Rect sync_icon_bounds = title_chip_->GetLocalBounds();
+    sync_icon_bounds.ClampToCenteredSize(
+        gfx::Size(sync_icon_width, sync_icon_width));
+    sync_icon_->SetBoundsRect(sync_icon_bounds);
   } else {
     sync_icon_->SetBounds(0, 0, 0, 0);
-    attention_indicator_->SetBounds(0, 0, 0, 0);
   }
 }
 
@@ -929,23 +868,12 @@ void TabGroupHeader::CreateHeaderWithTitle() {
   // arithmetically and can be hard to understand. This should instead be done
   // by a layout manager.
   // Visual representation of tab group header:
-  //             [            Total Content Width           ]
-  // [Left Inset][Sync Icon][Padding][Group Title][Attention][Right Inset]
+  //             [      Total Content Width      ]
+  // [Left Inset][Sync Icon][Padding][Group Title][Right Inset]
   const int sync_icon_width =
       should_show_header_icon_ ? group_style_->GetSyncIconWidth() : 0;
   const int padding_between_label_sync_icon =
       should_show_header_icon_ ? kSyncIconPaddingFromLabel : 0;
-  // Only show attention indicator if header icon will show and
-  // attention indicator is enabled.
-  const bool should_show_attention_indicator =
-      should_show_header_icon_ && ShouldShowAttentionIndicator();
-  const int attention_indicator_width =
-      should_show_attention_indicator
-          ? group_style_->GetAttentionIndicatorWidth() +
-                kSyncIconPaddingFromLabel
-          : 0;
-  const int attention_indicator_padding =
-      should_show_attention_indicator ? kSyncIconPaddingFromLabel : 0;
 
   // The max width of the content should be half the standard tab width (not
   // counting overlap).
@@ -959,8 +887,7 @@ void TabGroupHeader::CreateHeaderWithTitle() {
 
   // Width of title chip should at least be the width of an empty title chip.
   const int total_content_width =
-      sync_icon_width + padding_between_label_sync_icon + text_width +
-      attention_indicator_width + attention_indicator_padding;
+      sync_icon_width + padding_between_label_sync_icon + text_width;
   const bool is_focused =
       is_ephemeral_ ||
       tab_slot_controller_->GetFocusedGroup() == group().value();
@@ -993,20 +920,12 @@ void TabGroupHeader::CreateHeaderWithTitle() {
     title_->SetBounds(title_chip_insets.left() + text_offset +
                           GetTitleVisualCenteringOffset(group_title_),
                       title_chip_vertical_inset, text_width, chip_height);
-    attention_indicator_->SetBounds(0, 0, 0, 0);
   } else {
     sync_icon_->SetBounds(start_of_sync_icon, title_chip_vertical_inset,
                           sync_icon_width, chip_height);
     title_->SetBounds(
         sync_icon_->bounds().right() + padding_between_label_sync_icon,
         title_chip_vertical_inset, text_width, chip_height);
-    if (should_show_attention_indicator) {
-      attention_indicator_->SetBounds(
-          title_->bounds().right() + kSyncIconPaddingFromLabel,
-          title_chip_vertical_inset, attention_indicator_width, chip_height);
-    } else {
-      attention_indicator_->SetBounds(0, 0, 0, 0);
-    }
   }
 }
 
@@ -1052,7 +971,6 @@ void TabGroupHeader::ApplyTabGroupData(
     }
     return;
   }
-  UpdateAttentionIndicatorView();
   UpdateAccessibleName();
 }
 

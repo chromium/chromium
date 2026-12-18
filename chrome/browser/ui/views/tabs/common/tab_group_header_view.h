@@ -144,9 +144,6 @@ class TabGroupHeaderView : public views::FlexLayoutView,
 
   views::LabelButton* editor_bubble_button() { return editor_bubble_button_; }
   views::ImageView* collapse_icon_for_testing() { return collapse_icon_; }
-  views::ImageView* attention_indicator_for_testing() {
-    return attention_indicator_;
-  }
   views::ImageView* sync_icon_for_testing() { return sync_icon_; }
   views::Label* title_label_for_testing() { return group_header_label_; }
   TabGroupEditorBubbleTracker* editor_bubble_tracker_for_testing() {
@@ -162,7 +159,6 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   void UpdateAccessibleName();
   void UpdateIsCollapsed();
   void UpdateLeadingIconLayout();
-  void UpdateAttentionState(bool needs_attention);
 
   gfx::Insets ApplyTitleVisualCenteringOffset(gfx::Insets insets) const;
   gfx::Insets GetTargetHeaderInsets() const;
@@ -179,7 +175,6 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   const raw_ref<Delegate> delegate_;
   const TabStripOrientation orientation_;
   tab_groups::TabGroupVisualData tab_group_visual_data_;
-  bool needs_attention_ = false;
   bool is_shared_ = false;
   ui::ImageModel agent_icon_;
   TabGroupFocusAnimationState focus_animation_state_;
@@ -188,9 +183,6 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   // agent-owned groups, otherwise the share/sync icon for shared groups).
   const raw_ptr<views::ImageView> sync_icon_ = nullptr;
   const raw_ptr<views::Label> group_header_label_ = nullptr;
-  // The circle indicator rendered after the title when a tab group needs
-  // attention.
-  const raw_ptr<views::ImageView> attention_indicator_ = nullptr;
   const raw_ptr<views::LabelButton> editor_bubble_button_ = nullptr;
   const raw_ptr<views::ImageView> collapse_icon_ = nullptr;
 

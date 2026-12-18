@@ -16,8 +16,6 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
-#include "chrome/browser/ui/tabs/tab_group_features.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -47,7 +45,6 @@
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "components/data_sharing/public/features.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -105,7 +102,6 @@ class TabGroupViewTestBase
       override {
     auto enabled =
         TabStripBrowserTestMixin<InProcessBrowserTest>::GetEnabledFeatures();
-    enabled.push_back({data_sharing::features::kDataSharingFeature, {}});
     enabled.push_back({features::kTabGroupsFocusing, {}});
     enabled.push_back({features::kNonGroupFocus, {}});
     return enabled;
@@ -456,38 +452,6 @@ IN_PROC_BROWSER_TEST_P(TabGroupViewTest, MousePressFalseWhileEditorBubbleOpen) {
 
   // Verify mouse press events return false while the editor dialog is visible.
   EXPECT_FALSE(tab_group_header->OnMousePressed(mouse_press_event));
-}
-
-IN_PROC_BROWSER_TEST_P(TabGroupViewTest, AttentionIndicator) {
-  tab_groups::TabGroupId group_id = CreateInactiveTabGroup();
-
-  TabCollectionNode* tab_node =
-      unpinned_collection_node()
-          ->GetChildNodeOfType(TabCollectionNode::Type::GROUP)
-          ->children()[0]
-          .get();
-  TabView* tab = views::AsViewClass<TabView>(tab_node->view());
-  // Verify the tab in the group is visible.
-  EXPECT_TRUE(tab->GetVisible());
-
-  // Collapse the tab group and verify the tab in the group is not visible.
-  ClickTabGroupHeaderToToggleCollapse();
-  EXPECT_TRUE(base::test::RunUntil([&]() { return !tab->GetVisible(); }));
-  // Set the attention indicator to true and verify its visibility.
-  browser()
-      ->GetTabStripModel()
-      ->group_model()
-      ->GetTabGroup(group_id)
-      ->GetTabGroupFeatures()
-      ->attention_indicator()
-      ->SetHasAttention(true);
-  TabGroupHeaderView* const tab_group_header =
-      views::AsViewClass<TabGroupHeaderView>(
-          BrowserElementsViews::From(browser())->GetView(
-              kTabGroupHeaderElementId));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return tab_group_header->attention_indicator_for_testing()->GetVisible();
-  }));
 }
 
 IN_PROC_BROWSER_TEST_P(TabGroupViewTest, ShiftGroupPrevious_PastSingleTab) {

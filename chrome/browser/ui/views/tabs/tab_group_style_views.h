@@ -57,9 +57,6 @@ class TabGroupStyleViews {
   // Returns the sync icon width.
   virtual float GetSyncIconWidth() const;
 
-  // Returns the attention indicator icon width.
-  virtual float GetAttentionIndicatorWidth() const;
-
   // Overlap between the tab group view and neighbor tab slot
   virtual int GetTabGroupViewOverlap() const;
 

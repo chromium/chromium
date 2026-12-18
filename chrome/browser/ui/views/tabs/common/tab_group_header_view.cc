@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/data_sharing/public/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -62,7 +61,6 @@
 namespace {
 constexpr int kIconSize = 16;
 constexpr int kFocusRingInset = 2;
-constexpr int kAttentionIndicatorWidth = 8;
 // The amount of padding between the label and any sync icon.
 constexpr int kSyncIconLabelPadding = 2;
 
@@ -195,7 +193,6 @@ TabGroupHeaderView::TabGroupHeaderView(
       sync_icon_(AddChildView(std::make_unique<views::ImageView>())),
       group_header_label_(
           AddChildView(std::make_unique<TabGroupHeaderLabel>())),
-      attention_indicator_(AddChildView(std::make_unique<views::ImageView>())),
       editor_bubble_button_(
           orientation == TabStripOrientation::kVertical
               ? AddChildView(std::make_unique<views::LabelButton>(
@@ -207,13 +204,10 @@ TabGroupHeaderView::TabGroupHeaderView(
                          : nullptr),
       editor_bubble_tracker_(state_controller) {
   SetProperty(views::kElementIdentifierKey, kTabGroupHeaderElementId);
-  attention_indicator_->SetProperty(views::kElementIdentifierKey,
-                                    kTabGroupHeaderAttentionIndicatorElementId);
   sync_icon_->SetCanProcessEventsWithinSubtree(false);
   sync_icon_->SetVisible(false);
   sync_icon_->SetImageSize(gfx::Size(kIconSize, kIconSize));
   group_header_label_->SetCanProcessEventsWithinSubtree(false);
-  attention_indicator_->SetCanProcessEventsWithinSubtree(false);
   if (collapse_icon_) {
     collapse_icon_->SetCanProcessEventsWithinSubtree(false);
   }
@@ -265,8 +259,6 @@ TabGroupHeaderView::TabGroupHeaderView(
 
   sync_icon_->SetProperty(views::kMarginsKey,
                           gfx::Insets::TLBR(0, 0, 0, kSyncIconLabelPadding));
-  attention_indicator_->SetProperty(
-      views::kMarginsKey, gfx::Insets::TLBR(0, kSyncIconLabelPadding, 0, 0));
 
   // Add accessibility and focus ring for the header.
   SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
@@ -306,13 +298,8 @@ gfx::Size TabGroupHeaderView::CalculatePreferredSize(
                                   (margins ? margins->width() : 0);
   }
 
-  int non_label_width = sync_icon_width_with_margin;
-  if (attention_indicator_ && attention_indicator_->GetVisible()) {
-    const auto* margins = attention_indicator_->GetProperty(views::kMarginsKey);
-    non_label_width += attention_indicator_->GetPreferredSize().width() +
-                       (margins ? margins->width() : 0);
-  }
-  non_label_width += GetTargetHeaderInsets().width();
+  int non_label_width =
+      sync_icon_width_with_margin + GetTargetHeaderInsets().width();
 
   int label_width =
       group_header_label_ ? group_header_label_->GetPreferredSize().width() : 0;
@@ -633,11 +620,6 @@ void TabGroupHeaderView::OnDataChanged(
   UpdateLeadingIconLayout();
   SetInteriorMargin(GetHeaderInsets());
   UpdateColors();
-  if (GetColorProvider()) {
-    UpdateAttentionState(
-        data_sharing::features::IsDataSharingFunctionalityEnabled() &&
-        tab_group_data.needs_attention);
-  }
 
   UpdateIsCollapsed();
   UpdateAccessibleName();
@@ -696,24 +678,6 @@ void TabGroupHeaderView::UpdateLeadingIconLayout() {
       sync_icon_->GetImageModel() != agent_icon_) {
     sync_icon_->SetImage(agent_icon_);
   }
-}
-
-void TabGroupHeaderView::UpdateAttentionState(bool needs_attention) {
-  if (needs_attention_ == needs_attention) {
-    return;
-  }
-  needs_attention_ = needs_attention;
-
-  if (tab_group_visual_data_.is_collapsed() && needs_attention_) {
-    attention_indicator_->SetVisible(true);
-    attention_indicator_->SetImage(ui::ImageModel::FromVectorIcon(
-        kDefaultTouchFaviconMaskCustomIcon, GetContentForegroundColor(),
-        kAttentionIndicatorWidth));
-  } else {
-    attention_indicator_->SetVisible(false);
-  }
-
-  UpdateAccessibleName();
 }
 
 void TabGroupHeaderView::UpdateAccessibleName() {
@@ -814,8 +778,7 @@ void TabGroupHeaderView::UpdateColors() {
   // Update label.
   group_header_label_->SetEnabledColor(content_color);
 
-  // Update leading icon (agent icon replaces the share icon when present) and
-  // attention indicator.
+  // Update leading icon (agent icon replaces the share icon when present).
   const bool show_agent_icon = HasAgentIcon();
   sync_icon_->SetVisible(show_agent_icon || is_shared_);
   if (show_agent_icon) {
@@ -832,14 +795,6 @@ void TabGroupHeaderView::UpdateColors() {
     if (sync_icon_->GetImageModel() != share_icon) {
       sync_icon_->SetImage(share_icon);
     }
-  }
-  if (tab_group_visual_data_.is_collapsed() && needs_attention_) {
-    attention_indicator_->SetVisible(true);
-    attention_indicator_->SetImage(ui::ImageModel::FromVectorIcon(
-        kDefaultTouchFaviconMaskCustomIcon, content_color,
-        kAttentionIndicatorWidth));
-  } else {
-    attention_indicator_->SetVisible(false);
   }
 
   // Update editor bubble button.
@@ -961,8 +916,7 @@ void TabGroupHeaderView::ShowEditorBubble() {
 gfx::Insets TabGroupHeaderView::ApplyTitleVisualCenteringOffset(
     gfx::Insets insets) const {
   if (orientation_ == TabStripOrientation::kHorizontal &&
-      (!sync_icon_ || !sync_icon_->GetVisible()) &&
-      (!attention_indicator_ || !attention_indicator_->GetVisible())) {
+      (!sync_icon_ || !sync_icon_->GetVisible())) {
     const int offset =
         GetTitleVisualCenteringOffset(tab_group_visual_data_.title());
     return gfx::Insets::TLBR(insets.top(), insets.left() + offset,

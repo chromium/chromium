@@ -11,10 +11,10 @@
 
 #include "base/check_op.h"
 #include "base/functional/callback_forward.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
-#include "chrome/browser/ui/tabs/tab_group_features.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
@@ -162,8 +162,6 @@ TabGroupDataObserver::TabGroupDataObserver(TabGroup* group)
   tab_group_data_.is_sharing_group = IsTabGroupShared();
   RefreshTabData();
   RefreshAgentIcon();
-  attention_indicator_observation_.Observe(
-      tab_group_->GetTabGroupFeatures()->attention_indicator());
 
   group_changed_subscription_ =
       tab_group_->RegisterOnGroupChanged(base::BindRepeating(
@@ -183,14 +181,6 @@ TabGroupDataObserver::RegisterTabGroupDataChangedCallback(
 
 void TabGroupDataObserver::OnVisualDataChanged() {
   tab_group_data_.visual_data = *tab_group_->visual_data();
-  tab_group_data_.is_sharing_group = IsTabGroupShared();
-  tab_group_data_changed_callback_list_.Notify();
-}
-
-void TabGroupDataObserver::OnAttentionStateChanged() {
-  tab_group_data_.needs_attention = tab_group_->GetTabGroupFeatures()
-                                        ->attention_indicator()
-                                        ->GetHasAttention();
   tab_group_data_.is_sharing_group = IsTabGroupShared();
   tab_group_data_changed_callback_list_.Notify();
 }

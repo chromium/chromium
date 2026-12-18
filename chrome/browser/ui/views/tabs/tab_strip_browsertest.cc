@@ -24,8 +24,6 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
-#include "chrome/browser/ui/tabs/tab_group_features.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -37,11 +35,9 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/data_sharing/public/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_id.h"
-#include "components/tabs/public/tab_group.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -53,7 +49,6 @@
 #include "ui/events/event_constants.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
-#include "ui/views/controls/image_view.h"
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/mock_activation_controller.h"
 #include "ui/views/test/views_test_utils.h"
@@ -1288,36 +1283,3 @@ IN_PROC_BROWSER_TEST_P(TabStripOnTaskBrowsertest,
 
 INSTANTIATE_TEST_SUITE_P(All, TabStripOnTaskBrowsertest, testing::Bool());
 #endif
-
-class TabStripSaveBrowsertest : public TabStripBrowsertest {
- public:
-  TabStripSaveBrowsertest() {
-    scoped_feature_list_.InitWithFeatures(
-        {data_sharing::features::kDataSharingFeature}, {});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(TabStripSaveBrowsertest, AttentionIndicatorIsShown) {
-  AppendTab();
-  AppendTab();
-
-  tab_groups::TabGroupId group = AddTabToNewGroup(1);
-  tab_strip()->ToggleTabGroupCollapsedState(group);
-  ASSERT_TRUE(tab_strip()->IsGroupCollapsed(group));
-
-  auto* group_header = tab_strip()->group_header(group);
-
-  TabGroup* tab_group =
-      browser()->GetTabStripModel()->group_model()->GetTabGroup(group);
-
-  TabGroupAttentionIndicator* attention_indicator =
-      tab_group->GetTabGroupFeatures()->attention_indicator();
-  attention_indicator->SetHasAttention(true);
-  EXPECT_TRUE(group_header->attention_indicator_->GetVisible());
-
-  attention_indicator->SetHasAttention(false);
-  EXPECT_FALSE(group_header->attention_indicator_->GetVisible());
-}

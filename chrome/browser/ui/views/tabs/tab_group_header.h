@@ -9,12 +9,10 @@
 #include <string_view>
 
 #include "base/callback_list.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_tracker.h"
@@ -121,9 +119,6 @@ class TabGroupHeader : public TabSlotView,
 
   int GetCollapsedHeaderWidth() const;
 
-  // Returns whether the attention indicator should be shown.
-  bool ShouldShowAttentionIndicator() const;
-
   bool IsGroupFocused() const;
   bool HasAgentIcon() const;
 
@@ -140,7 +135,6 @@ class TabGroupHeader : public TabSlotView,
 
  private:
   friend class TabGroupEditorBubbleViewDialogBrowserTest;
-  FRIEND_TEST_ALL_PREFIXES(TabStripSaveBrowsertest, AttentionIndicatorIsShown);
 
   // Returns the opacities of the separators painted by this header.
   TabStyle::SeparatorOpacities GetSeparatorOpacities() const;
@@ -167,7 +161,6 @@ class TabGroupHeader : public TabSlotView,
 
   void UpdateTitleView();
   void UpdateSyncIconView();
-  void UpdateAttentionIndicatorView();
   void UpdateIsCollapsed();
 
   // Creates a squircle (cross between a square and a circle).
@@ -202,10 +195,6 @@ class TabGroupHeader : public TabSlotView,
   // the tabstrip.
   const raw_ptr<views::ImageView> sync_icon_;
 
-  // The circle indicator rendered after the title when a tab group has
-  // needs_attention_ set to true.
-  const raw_ptr<views::ImageView> attention_indicator_;
-
   const raw_ref<const TabGroupStyleViews> group_style_;
   const raw_ptr<const TabStyle> tab_style_;
 
@@ -223,9 +212,6 @@ class TabGroupHeader : public TabSlotView,
   // changed in the model and we need to react to that.
   bool is_collapsed_;
 
-  // Determines whether the header UI should show the attention indicator needed
-  // for collaboration messaging.
-  bool needs_attention_ = false;
   bool is_ephemeral_ = false;
   bool is_title_chip_hovered_ = false;
   ui::ImageModel agent_icon_;

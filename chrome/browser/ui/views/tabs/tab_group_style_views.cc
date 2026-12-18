@@ -26,8 +26,6 @@ namespace {
 constexpr int kTitleAdjustmentForNonEmptyHeader = -2;
 // The width of the sync icon when a tab group is saved.
 constexpr int kSyncIconWidth = 16;
-// The width of the attention indicator icon for a shared tab group.
-constexpr int kAttentionIndicatorWidth = 8;
 
 }  // namespace
 
@@ -106,10 +104,6 @@ int TabGroupStyleViews::GetTitleAdjustmentToTabGroupHeaderDesiredWidth(
 
 float TabGroupStyleViews::GetSyncIconWidth() const {
   return kSyncIconWidth;
-}
-
-float TabGroupStyleViews::GetAttentionIndicatorWidth() const {
-  return kAttentionIndicatorWidth;
 }
 
 int TabGroupStyleViews::GetTabGroupViewOverlap() const {

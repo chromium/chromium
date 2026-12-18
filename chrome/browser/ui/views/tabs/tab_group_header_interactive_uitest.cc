@@ -6,9 +6,6 @@
 
 #include "base/test/bind.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/tabs/tab_group_attention_indicator.h"
-#include "chrome/browser/ui/tabs/tab_group_features.h"
-#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
@@ -19,9 +16,7 @@
 #include "chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "components/data_sharing/public/features.h"
 #include "components/tab_groups/tab_group_id.h"
-#include "components/tabs/public/tab_group.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/state_observer.h"
@@ -130,45 +125,6 @@ IN_PROC_BROWSER_TEST_F(TabGroupHeaderInteractiveUiTest,
                   FinishTabstripAnimations(),
                   MoveMouseTo(kTabGroupHeaderElementId), ClickMouse(action),
                   WaitForShow(kTabGroupEditorBubbleId));
-}
-
-class TabGroupHeaderAttentionIndicatorInteractiveUiTest
-    : public TabGroupHeaderInteractiveUiTest {
- public:
-  TabGroupHeaderAttentionIndicatorInteractiveUiTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        data_sharing::features::kDataSharingFeature);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// TODO(crbug.com/593165300): Flaky on Linux, Windows and ChromeOS. Also
-// disabled on Mac for crbug.com/547718513.
-IN_PROC_BROWSER_TEST_F(TabGroupHeaderAttentionIndicatorInteractiveUiTest,
-                       DISABLED_AttentionIndicator) {
-  tab_groups::TabGroupId group_id = CreateTabGroup({CreateTab()});
-
-  ui_controls::MouseButton action = ui_controls::MouseButton::LEFT;
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      PollView(kTabGroupCollapsedState, kTabGroupHeaderElementId,
-               [](const views::View* view) { return IsHeaderCollapsed(view); }),
-      // Click the group to collapse it.
-      MoveMouseTo(kTabGroupHeaderElementId), ClickMouse(action),
-      WaitForState(kTabGroupCollapsedState, true), Do([&]() {
-        // Set the attention indicator to true.
-        browser()
-            ->GetTabStripModel()
-            ->group_model()
-            ->GetTabGroup(group_id)
-            ->GetTabGroupFeatures()
-            ->attention_indicator()
-            ->SetHasAttention(true);
-      }),
-      WaitForShow(kTabGroupHeaderAttentionIndicatorElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(TabGroupHeaderInteractiveUiTest,

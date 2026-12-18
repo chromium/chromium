@@ -1662,6 +1662,7 @@ TEST_F(TabGroupHeaderViewTest,
 
   tab_groups::TabGroupVisualData visual_data(
       u"\U0001F60A", tab_groups::TabGroupColorId::kBlue, false);
+  delegate.default_tab_group_data_.visual_data = visual_data;
   auto header = std::make_unique<TabGroupHeaderView>(
       delegate, TabStripOrientation::kHorizontal, nullptr, &visual_data);
 
