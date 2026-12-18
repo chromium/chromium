@@ -650,12 +650,14 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
 - (void)applicationDidEnterBackground {
   _browserAgent->ClearForceFullscreen(PassKey(),
                                       ForceFullscreenFeature::kHideToolbars);
-  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                      kAppBackgrounded
                          animated:NO];
 }
 
 - (void)applicationWillEnterForeground {
-  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+  [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                      kAppForegrounded
                          animated:NO];
 }
 

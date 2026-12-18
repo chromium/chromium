@@ -958,6 +958,46 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                 @"Failed to release histogram tester.");
 }
 
+// Tests that backgrounding and foregrounding the app while in fullscreen exits
+// fullscreen and records `kAppBackgrounded` without double-counting on
+// foreground.
+- (void)testBackgroundAndForegroundExitsFullscreen {
+  _responses["/tallpage"] =
+      base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
+
+  const GURL URL = self.testServer->GetURL("/tallpage");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
+
+  [self backgroundAndForegroundApp];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* backgroundError = [MetricsAppInterface
+       expectCount:1
+         forBucket:static_cast<int>(
+                       FullscreenModeTransitionTrigger::kAppBackgrounded)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(backgroundError, @"Histogram error: %@", backgroundError);
+
+  NSError* foregroundError = [MetricsAppInterface
+       expectCount:0
+         forBucket:static_cast<int>(
+                       FullscreenModeTransitionTrigger::kAppForegrounded)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(foregroundError, @"Histogram error: %@", foregroundError);
+}
+
 // Tests that tapping on the collapsed primary toolbar exits force fullscreen
 // mode.
 - (void)testTapOnCollapsedToolbarExitsForceFullscreenMode {

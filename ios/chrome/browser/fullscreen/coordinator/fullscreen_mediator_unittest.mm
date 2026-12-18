@@ -1844,3 +1844,54 @@ TEST_F(FullscreenMediatorTest, DidFinishNavigationRecordsExitTrigger) {
   histogram_tester.ExpectTotalCount(
       kExitFullscreenModeTransitionTriggerHistogram, 5);
 }
+
+// Tests that backgrounding and foregrounding the app while in fullscreen
+// records `kAppBackgrounded` once and `kAppForegrounded` zero times.
+TEST_F(FullscreenMediatorTest,
+       BackgroundAndForegroundRecordsAppBackgroundedOnce) {
+  SetUpActiveWebStateWithScrollView();
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserInitiatedFinishedByCode
+                               animated:NO];
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  base::HistogramTester histogram_tester;
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kAppBackgrounded, 1);
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kAppBackgrounded, 1);
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kAppForegrounded, 0);
+}
+
+// Tests that foregrounding the app while in fullscreen exits fullscreen and
+// records `kAppForegrounded` once.
+TEST_F(FullscreenMediatorTest, ForegroundRecordsAppForegrounded) {
+  SetUpActiveWebStateWithScrollView();
+  [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                            kUserInitiatedFinishedByCode
+                               animated:NO];
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  base::HistogramTester histogram_tester;
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  histogram_tester.ExpectUniqueSample(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kAppForegrounded, 1);
+}
