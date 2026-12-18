@@ -8,6 +8,7 @@
 #include <map>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "components/webui/flags/pref_service_flags_storage.h"
 
 class PrefService;
@@ -80,6 +81,11 @@ class ReadOnlyFlagsStorage : public ::flags_ui::FlagsStorage {
 // in the code paths that restart the browser to apply a different set of flags.
 class FeatureFlagsUpdate {
  public:
+  // `profile_prefs` must be non-null, must outlive this `FeatureFlagsUpdate`,
+  // and must be the original profile's `PrefService` for the user whose flags
+  // are being updated (not an OTR profile's prefs). `UpdateSessionManager()`
+  // verifies that it matches the primary user's registered `PrefService` for
+  // non-Guest sessions.
   FeatureFlagsUpdate(const ::flags_ui::FlagsStorage& flags_storage,
                      PrefService* profile_prefs);
   ~FeatureFlagsUpdate();
@@ -89,13 +95,17 @@ class FeatureFlagsUpdate {
   bool DiffersFromCommandLine(base::CommandLine* cmdline,
                               std::set<std::string>* flags_difference);
 
-  // Updates session_manager with the flags configuration via D-Bus.
+  // Updates session_manager with the flags configuration via D-Bus. No-op
+  // unless the active session is the primary session and `profile_prefs_`
+  // matches the primary user's `PrefService` (exempting Guest sessions and
+  // single-user early login restarts before profile prefs are registered).
   void UpdateSessionManager();
 
  private:
   static void ApplyUserPolicyToFlags(PrefService* user_profile_prefs,
                                      std::set<std::string>* flags);
 
+  const raw_ref<const PrefService> profile_prefs_;
   std::set<std::string> flags_;
   std::map<std::string, std::string> origin_list_flags_;
 };

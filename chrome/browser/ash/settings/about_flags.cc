@@ -8,6 +8,7 @@
 
 #include "ash/constants/chrome_pref_names.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
@@ -24,6 +25,9 @@
 #include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_type.h"
 #include "components/webui/flags/flags_storage.h"
 #include "components/webui/flags/flags_ui_pref_names.h"
 #include "third_party/cros_system_api/switches/chrome_switches.h"
@@ -165,7 +169,8 @@ void ReadOnlyFlagsStorage::SetCustomizedFlags(
 
 FeatureFlagsUpdate::FeatureFlagsUpdate(
     const ::flags_ui::FlagsStorage& flags_storage,
-    PrefService* profile_prefs) {
+    PrefService* profile_prefs)
+    : profile_prefs_(CHECK_DEREF(profile_prefs)) {
   flags_ = flags_storage.GetFlags();
   ApplyUserPolicyToFlags(profile_prefs, &flags_);
 
@@ -217,6 +222,25 @@ void FeatureFlagsUpdate::UpdateSessionManager() {
   const session_manager::Session* active_session = manager->GetActiveSession();
   if (!active_session || active_session != manager->GetPrimarySession()) {
     return;
+  }
+
+  auto* user_manager = user_manager::UserManager::Get();
+  const user_manager::User& primary_user =
+      CHECK_DEREF(user_manager->GetPrimaryUser());
+  // Ensure the flags belong to the primary user's profile even when the
+  // primary desktop is active. Guest sessions are skipped because
+  // `ProfileUserManagerController` registers the OTR `PrefService` for Guest
+  // while callers pass the original profile's prefs. During early login
+  // restart (before the profile is registered on `UserManager`),
+  // `primary_prefs` is still null and only the primary user is logged in.
+  if (primary_user.GetType() != user_manager::UserType::kGuest) {
+    if (const PrefService* primary_prefs = primary_user.GetProfilePrefs()) {
+      if (&*profile_prefs_ != primary_prefs) {
+        return;
+      }
+    } else if (user_manager->GetLoggedInUsers().size() > 1) {
+      return;
+    }
   }
 
   SessionManagerClient::Get()->SetFeatureFlagsForUser(

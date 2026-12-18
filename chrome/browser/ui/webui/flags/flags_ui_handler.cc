@@ -15,10 +15,11 @@
 #include "components/webui/flags/flags_ui_constants.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/settings/about_flags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
-#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 bool ExtractKeyValue(const base::ListValue& args,
@@ -221,13 +222,17 @@ void FlagsUIHandler::HandleSetStringFlagMessage(const base::ListValue& args) {
 void FlagsUIHandler::HandleRestartBrowser(const base::ListValue& args) {
   CHECK(flags_storage_, base::NotFatalUntil::M162);
 #if BUILDFLAG(IS_CHROMEOS)
+  Profile* profile = Profile::FromWebUI(web_ui());
+  if (!ash::ProfileHelper::IsPrimaryProfile(profile)) {
+    return;
+  }
   // On Chrome OS be less intrusive and restart inside the user session after
   // we apply the newly selected flags.
   VLOG(1) << "Restarting to apply per-session flags...";
-  ash::about_flags::FeatureFlagsUpdate(*flags_storage_,
-                                       Profile::FromWebUI(web_ui())->GetPrefs())
+  ash::about_flags::FeatureFlagsUpdate(
+      *flags_storage_, profile->GetOriginalProfile()->GetPrefs())
       .UpdateSessionManager();
-#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
   chrome::AttemptRestart(chrome::RestartReason::kConfigurationChanged);
 }
 

@@ -107,6 +107,9 @@ specific_include_rules = {
   "proxy_auth_dialog_browsertest\\.cc": [
     "+chrome/common/chrome_switches.h",
   ],
+  "user_flags_login_browsertest\\.cc": [
+    "+chrome/browser/ui/webui/flags/flags_ui_handler.h",
+  ],
   "wizard_controller_browsertest\\.cc": [
     "+chrome/common/chrome_switches.h",
   ],
