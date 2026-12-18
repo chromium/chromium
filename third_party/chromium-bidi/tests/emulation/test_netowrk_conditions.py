@@ -12,6 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import sys
 from uuid import uuid4
 
 import pytest
@@ -124,6 +125,10 @@ def prepare_contexts(websocket, get_url):
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(
+    sys.platform == "darwin",
+    reason="https://crbug.com/598468720: Flaky on mac26-arm64-rel-tests",
+)
 async def test_network_conditions_offline_set_and_clear_per_context(
     websocket, context_id, another_context_id, prepare_contexts, assert_status
 ):
