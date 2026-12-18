@@ -236,5 +236,6 @@ generate_jni("jni_headers") {
   ]
   sources = [
     "android/java/src/org/chromium/chrome/browser/tabmodel/SplitTabData.java",
+    "android/java/src/org/chromium/chrome/browser/tabmodel/TabModel.java",
   ]
 }

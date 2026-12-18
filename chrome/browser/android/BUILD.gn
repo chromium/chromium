@@ -23,6 +23,7 @@ source_set("tabs_public") {
   public_deps = [
     "//base",
     "//chrome/browser/tab",
+    "//chrome/browser/tab:jni_headers",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/common:buildflags",
     "//components/favicon/core",

@@ -26,10 +26,6 @@ source_set("profiles") {
     "sql_init_error_message_ids.h",
   ]
 
-  if (is_android) {
-    public += [ "profile_key_android.h" ]
-  }
-
   public_deps = [
     ":profile",
     ":profile_manager",
@@ -37,6 +33,11 @@ source_set("profiles") {
     "//components/leveldb_proto",
     "//sql",
   ]
+
+  if (is_android) {
+    public += [ "profile_key_android.h" ]
+    public_deps += [ "//chrome/browser/profiles/android:jni_headers" ]
+  }
 }
 
 # This set of targets is currently logically homed in the profiles directory,
@@ -465,7 +466,7 @@ source_set("profile") {
     ]
   }
   if (is_android) {
-    deps += [ "//chrome/browser/profiles/android:jni_headers" ]
+    public_deps += [ "//chrome/browser/profiles/android:jni_headers" ]
   }
 }
 

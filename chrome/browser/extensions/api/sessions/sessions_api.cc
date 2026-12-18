@@ -452,8 +452,7 @@ void SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow(
   }
 
   // Look up the C++ side TabModel.
-  TabModel* model = jni_zero::FromJniType<TabModel*>(
-      base::android::AttachCurrentThread(), j_tab_model);
+  TabModel* model = TabModelJniBridge::FromJavaObject(j_tab_model);
   if (!model) {
     Respond(ArgumentList(GetRecentlyClosed::Results::Create(result_)));
     return;
@@ -777,8 +776,7 @@ void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
   }
 
   // Look up the C++ side TabModel.
-  TabModel* saved_tab_model = jni_zero::FromJniType<TabModel*>(
-      base::android::AttachCurrentThread(), j_tab_model);
+  TabModel* saved_tab_model = TabModelJniBridge::FromJavaObject(j_tab_model);
   if (!saved_tab_model) {
     // No tab model, so no window to restore.
     Respond(Error(kNoRecentlyClosedSessionsError));
@@ -817,8 +815,8 @@ void SessionsRestoreFunction::OnBrowserWindowCreated(
   CHECK(new_tab_list);
 
   // Look up the C++ side TabModel again.
-  TabModel* saved_tab_model = jni_zero::FromJniType<TabModel*>(
-      base::android::AttachCurrentThread(), global_ref_tab_model_);
+  TabModel* saved_tab_model =
+      TabModelJniBridge::FromJavaObject(global_ref_tab_model_);
   if (!saved_tab_model) {
     Respond(Error(kNoRecentlyClosedSessionsError));
     return;

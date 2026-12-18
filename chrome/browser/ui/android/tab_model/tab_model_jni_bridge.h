@@ -15,6 +15,7 @@
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "chrome/browser/flags/android/chrome_session_state.h"
+#include "chrome/browser/tabmodel/jni_headers/TabModel_shared_jni.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -225,17 +226,18 @@ class TabModelJniBridge : public TabModel {
 
 namespace jni_zero {
 template <>
-inline TabModel* FromJniType<TabModel*>(JNIEnv* env,
-                                        const JavaRef<jobject>& j_tab_model) {
-  return TabModelJniBridge::FromJavaObject(j_tab_model);
-}
+struct FromJniTrait<TabModel*, JTabModel> {
+  static TabModel* Convert(JavaRef<JTabModel> j_tab_model) {
+    return TabModelJniBridge::FromJavaObject(j_tab_model);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<TabModel>(
-    JNIEnv* env,
-    const TabModel& tab_model) {
-  return tab_model.GetJavaObject();
-}
+struct ToJniTrait<JTabModel, TabModel> {
+  static ScopedJavaLocalRef<JTabModel> Convert(const TabModel& tab_model) {
+    return tab_model.GetJavaObject();
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_UI_ANDROID_TAB_MODEL_TAB_MODEL_JNI_BRIDGE_H_

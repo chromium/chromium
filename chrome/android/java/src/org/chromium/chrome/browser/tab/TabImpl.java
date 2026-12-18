@@ -3529,7 +3529,7 @@ class TabImpl implements Tab {
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
         @JniType("TabAndroid*")
-        @Nullable TabImpl fromWebContents(
+        @Nullable Tab fromWebContents(
                 @JniType("content::WebContents*") @Nullable WebContents webContents);
 
         void init(TabImpl caller, @JniType("Profile*") Profile profile, int id);

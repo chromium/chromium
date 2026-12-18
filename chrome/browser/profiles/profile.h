@@ -22,6 +22,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/scoped_java_ref.h"
+#include "chrome/browser/profiles/android/jni_headers/Profile_shared_jni.h"
 #endif
 
 class ChromeZoomLevelPrefs;
@@ -627,16 +628,18 @@ std::ostream& operator<<(std::ostream& out,
 #if BUILDFLAG(IS_ANDROID)
 namespace jni_zero {
 template <>
-inline Profile* FromJniType<Profile*>(JNIEnv* env,
-                                      const JavaRef<jobject>& j_profile) {
-  return Profile::FromJavaObject(j_profile);
-}
+struct FromJniTrait<Profile*, JProfile> {
+  static Profile* Convert(JavaRef<JProfile> j_profile) {
+    return Profile::FromJavaObject(j_profile);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<Profile>(JNIEnv* env,
-                                                      const Profile& profile) {
-  return profile.GetJavaObject();
-}
+struct ToJniTrait<JProfile, Profile> {
+  static ScopedJavaLocalRef<JProfile> Convert(const Profile& profile) {
+    return profile.GetJavaObject();
+  }
+};
 }  // namespace jni_zero
 #endif  // BUILDFLAG(IS_ANDROID)
 #endif  // CHROME_BROWSER_PROFILES_PROFILE_H_

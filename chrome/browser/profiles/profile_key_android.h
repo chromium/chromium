@@ -9,6 +9,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/profiles/android/jni_headers/ProfileKey_shared_jni.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -38,21 +39,21 @@ class ProfileKeyAndroid {
 
 namespace jni_zero {
 template <>
-inline ProfileKey* FromJniType<ProfileKey*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_profile_key) {
-  return ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
-}
+struct FromJniTrait<ProfileKey*, JProfileKey> {
+  static ProfileKey* Convert(JavaRef<JProfileKey> j_profile_key) {
+    return ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<ProfileKey>(
-    JNIEnv* env,
-    ProfileKey* profile_key) {
-  if (!profile_key) {
-    return nullptr;
+struct ToJniTrait<JProfileKey, ProfileKey*> {
+  static ScopedJavaLocalRef<JProfileKey> Convert(ProfileKey* profile_key) {
+    if (!profile_key) {
+      return nullptr;
+    }
+    return profile_key->GetProfileKeyAndroid()->GetJavaObject();
   }
-  return profile_key->GetProfileKeyAndroid()->GetJavaObject();
-}
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_PROFILES_PROFILE_KEY_ANDROID_H_

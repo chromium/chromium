@@ -21,6 +21,7 @@
 #include "base/supports_user_data.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/android/tab_android_data_provider.h"
+#include "chrome/browser/tab/jni_headers/Tab_shared_jni.h"
 #include "chrome/browser/tab/tab_destroy_status.h"
 #include "chrome/browser/tab/web_contents_state.h"
 #include "components/sessions/core/session_id.h"
@@ -404,34 +405,25 @@ class TabAndroid : public tabs::TabInterface,
 
 namespace jni_zero {
 template <>
-inline TabAndroid* FromJniType<TabAndroid*>(JNIEnv* env,
-                                            const JavaRef<jobject>& j_object) {
-  return j_object.is_null() ? nullptr : TabAndroid::GetNativeTab(env, j_object);
-}
+struct FromJniTrait<TabAndroid*, JTab> {
+  static TabAndroid* Convert(JNIEnv* env, JavaRef<JTab> j_object) {
+    return j_object ? TabAndroid::GetNativeTab(env, j_object) : nullptr;
+  }
+};
+
 template <>
-inline tabs::TabInterface* FromJniType<tabs::TabInterface*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  return FromJniType<TabAndroid*>(env, j_object);
-}
+struct FromJniTrait<tabs::TabInterface*, JTab> {
+  static tabs::TabInterface* Convert(JavaRef<JTab> j_object) {
+    return FromJniType<TabAndroid*>(j_object);
+  }
+};
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<TabAndroid>(
-    JNIEnv* env,
-    const TabAndroid& tab) {
-  return tab.GetJavaObject();
-}
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<TabAndroid*>(
-    JNIEnv* env,
-    TabAndroid* const& tab) {
-  return tab ? tab->GetJavaObject() : nullptr;
-}
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<const TabAndroid*>(
-    JNIEnv* env,
-    const TabAndroid* const& tab) {
-  return tab ? tab->GetJavaObject() : nullptr;
-}
+struct ToJniTrait<JTab, TabAndroid> {
+  static ScopedJavaLocalRef<JTab> Convert(const TabAndroid& tab) {
+    return tab.GetJavaObject();
+  }
+};
 }  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_ANDROID_TAB_ANDROID_H_
