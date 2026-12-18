@@ -111,7 +111,6 @@ source_set("unit_tests") {
     "//components/sync_device_info/",
     "//components/sync_preferences:test_support",
     "//components/user_manager",
-    "//components/user_manager:test_support",
     "//components/variations:test_support",
     "//content/test:test_support",
     "//testing/gmock",

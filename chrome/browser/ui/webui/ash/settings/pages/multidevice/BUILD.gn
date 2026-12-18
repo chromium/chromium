@@ -94,6 +94,7 @@ source_set("unit_tests") {
     "//components/policy/core/common",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/session_manager/test:test_support",
     "//components/sync/base:features",
     "//components/user_manager",
     "//content/public/browser",

@@ -531,6 +531,85 @@ TEST_F(SessionControllerClientImplTest, UserPrefsChange) {
       session_controller.last_session_info()->should_lock_screen_automatically);
 }
 
+TEST_F(SessionControllerClientImplTest, CanLockScreenFollowsActiveUser) {
+  SessionControllerClientImpl client(
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state()),
+      TestingBrowserProcess::GetGlobal()->variations_service());
+  TestSessionController session_controller;
+  client.Init();
+
+  ASSERT_TRUE(RegisterUser(kTestUserId));
+  ASSERT_TRUE(RegisterUser(kOtherTestUserId));
+  TestingProfile* primary_profile = LogIn(kTestUserId);
+  TestingProfile* secondary_profile = LogIn(kOtherTestUserId);
+
+  PrefService* const primary_prefs = primary_profile->GetPrefs();
+  PrefService* const secondary_prefs = secondary_profile->GetPrefs();
+  primary_prefs->SetString(
+      user_manager::prefs::kMultiProfileUserBehaviorPref,
+      user_manager::MultiUserSignInPolicyToPrefValue(
+          user_manager::MultiUserSignInPolicy::kUnrestricted));
+  secondary_prefs->SetString(
+      user_manager::prefs::kMultiProfileUserBehaviorPref,
+      user_manager::MultiUserSignInPolicyToPrefValue(
+          user_manager::MultiUserSignInPolicy::kUnrestricted));
+
+  // Primary cannot lock, secondary can lock.
+  primary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, false);
+  secondary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, true);
+
+  session_manager().SwitchActiveSession(kTestUserId);
+  EXPECT_FALSE(session_controller.last_session_info()->can_lock_screen);
+  session_manager().SwitchActiveSession(kOtherTestUserId);
+  EXPECT_TRUE(session_controller.last_session_info()->can_lock_screen);
+  session_manager().SwitchActiveSession(kTestUserId);
+  EXPECT_FALSE(session_controller.last_session_info()->can_lock_screen);
+
+  // Primary can lock, secondary cannot lock.
+  primary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, true);
+  secondary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, false);
+  EXPECT_TRUE(session_controller.last_session_info()->can_lock_screen);
+
+  session_manager().SwitchActiveSession(kOtherTestUserId);
+  EXPECT_FALSE(session_controller.last_session_info()->can_lock_screen);
+  session_manager().SwitchActiveSession(kTestUserId);
+  EXPECT_TRUE(session_controller.last_session_info()->can_lock_screen);
+
+  // Under `kPrimaryOnly`, if the primary user cannot lock then no unlock user
+  // exists, so the secondary user cannot lock either.
+  primary_prefs->SetString(
+      user_manager::prefs::kMultiProfileUserBehaviorPref,
+      user_manager::MultiUserSignInPolicyToPrefValue(
+          user_manager::MultiUserSignInPolicy::kPrimaryOnly));
+  primary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, false);
+  secondary_prefs->SetBoolean(ash::prefs::kAllowScreenLock, true);
+
+  EXPECT_FALSE(session_controller.last_session_info()->can_lock_screen);
+  session_manager().SwitchActiveSession(kOtherTestUserId);
+  EXPECT_FALSE(session_controller.last_session_info()->can_lock_screen);
+}
+
+TEST_F(SessionControllerClientImplTest,
+       CanLockScreenUpdatesOnLoginUserProfilePrepared) {
+  SessionControllerClientImpl client(
+      CHECK_DEREF(TestingBrowserProcess::GetGlobal()->local_state()),
+      TestingBrowserProcess::GetGlobal()->variations_service());
+  TestSessionController session_controller;
+  client.Init();
+
+  ASSERT_TRUE(RegisterUser(kTestUserId));
+  session_manager().CreateSession(
+      kTestUserId, user_manager::TestHelper::GetFakeUsernameHash(kTestUserId),
+      /*new_user=*/false, /*has_active_session=*/false);
+  // Before the profile is prepared, profile prefs are unavailable so
+  // `can_lock_screen` is false.
+  ASSERT_FALSE(session_controller.last_session_info()->can_lock_screen);
+
+  CreateTestingProfile(kTestUserId);
+  session_manager().NotifyUserProfileLoaded(kTestUserId);
+  EXPECT_TRUE(session_controller.last_session_info()->can_lock_screen);
+}
+
 TEST_F(SessionControllerClientImplTest, SessionLengthLimit) {
   // Create an object to test and connect it to our test interface.
   SessionControllerClientImpl client(

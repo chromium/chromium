@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/ash/eche_app/eche_app_manager_factory.h"
+#include "chrome/browser/nearby_sharing/nearby_sharing_service_factory.h"
 #include "chrome/browser/ui/webui/ash/settings/search/search_tag_registry.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -22,6 +23,7 @@
 #include "chromeos/ash/services/multidevice_setup/public/cpp/fake_multidevice_setup_client.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/session_manager/test/user_session_test_environment.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -90,6 +92,10 @@ class MultiDeviceSectionTest : public testing::Test {
   // testing::Test:
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
+    // Clear any process-wide test override left by another fixture in the same
+    // batch (e.g. `MultideviceHandlerTest`).
+    NearbySharingServiceFactory::
+        SetIsNearbyShareSupportedForBrowserContextForTesting(false);
     pref_service_.registry()->RegisterBooleanPref(prefs::kEnableAutoScreenLock,
                                                   false);
     pref_service_.registry()->RegisterIntegerPref(
@@ -140,6 +146,8 @@ class MultiDeviceSectionTest : public testing::Test {
 
  private:
   content::BrowserTaskEnvironment task_environment_;
+  test::UserSessionTestEnvironment user_session_test_environment_{
+      TestingBrowserProcess::GetGlobal()->local_state()};
   base::test::ScopedFeatureList scoped_feature_list_;
   TestingProfileManager profile_manager_;
   TestingPrefServiceSimple pref_service_;

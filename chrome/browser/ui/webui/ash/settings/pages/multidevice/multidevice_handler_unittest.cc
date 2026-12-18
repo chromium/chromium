@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/nearby_sharing/common/nearby_share_prefs.h"
 #include "chrome/browser/nearby_sharing/nearby_sharing_service_factory.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/components/multidevice/remote_device_test_util.h"
 #include "chromeos/ash/components/phonehub/fake_browser_tabs_model_provider.h"
@@ -35,6 +36,7 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/session_manager/test/user_session_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/user_manager/user.h"
@@ -799,6 +801,8 @@ class MultideviceHandlerTest : public testing::Test {
   }
 
   content::BrowserTaskEnvironment task_environment_;
+  test::UserSessionTestEnvironment user_session_test_environment_{
+      TestingBrowserProcess::GetGlobal()->local_state()};
   TestingProfile test_profile_;
   std::unique_ptr<TestingPrefServiceSimple> prefs_;
   std::unique_ptr<content::WebContents> test_web_contents_;

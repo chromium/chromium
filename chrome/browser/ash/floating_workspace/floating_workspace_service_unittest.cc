@@ -76,10 +76,7 @@
 #include "components/sync/service/sync_service_utils.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
-#include "components/user_manager/fake_user_manager.h"
-#include "components/user_manager/scoped_user_manager.h"
-#include "components/user_manager/test_helper.h"
-#include "components/user_manager/user_type.h"
+#include "components/user_manager/user_manager.h"
 #include "components/variations/service/test_variations_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/scoped_web_ui_controller_factory_registration.h"
@@ -209,10 +206,6 @@ class FloatingWorkspaceServiceTest : public testing::Test {
 
   ui::UserActivityDetector* user_activity_detector() {
     return ui::UserActivityDetector::Get();
-  }
-
-  user_manager::FakeUserManager* fake_user_manager() const {
-    return fake_user_manager_.Get();
   }
 
   MockDesksClient* mock_desks_client() { return mock_desks_client_.get(); }
@@ -346,6 +339,13 @@ class FloatingWorkspaceServiceTest : public testing::Test {
     EXPECT_TRUE(WaitForStartupDialogToClose());
   }
 
+  virtual std::vector<LoginInfo> GetInitialUsers() const {
+    std::vector<LoginInfo> users;
+    users.push_back({.account_id = AccountId::FromUserEmailGaiaId(kTestAccount,
+                                                                  kFakeGaia)});
+    return users;
+  }
+
   void SetUp() override {
     // Needed for `SessionControllerClientImpl`.
     PrefService* local_state =
@@ -366,22 +366,15 @@ class FloatingWorkspaceServiceTest : public testing::Test {
     chromeos::PowerManagerClient::InitializeFake();
     cros_settings_test_helper_ =
         std::make_unique<ScopedCrosSettingsTestHelper>();
+    account_id_ = AccountId::FromUserEmailGaiaId(kTestAccount, kFakeGaia);
     ash_test_helper_.SetUp(
-        {.users = ash::AshTestHelper::InitParams::DefaultUsers(),
+        {.users = GetInitialUsers(),
          .local_state = TestingBrowserProcess::GetGlobal()->local_state()});
     profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
     ASSERT_TRUE(profile_manager_->SetUp());
     base::ScopedTempDir temp_dir;
     ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
-    fake_user_manager_.Reset(std::make_unique<user_manager::FakeUserManager>(
-        TestingBrowserProcess::GetGlobal()->local_state()));
-    account_id_ = AccountId::FromUserEmailGaiaId(kTestAccount, kFakeGaia);
-    fake_user_manager()->AddGaiaUser(account_id_,
-                                     user_manager::UserType::kRegular);
-    fake_user_manager()->UserLoggedIn(
-        account_id_,
-        user_manager::TestHelper::GetFakeUsernameHash(account_id_));
     CoreAccountInfo account_info;
     account_info.email = kTestAccount;
     account_info.gaia = GaiaId("gaia");
@@ -407,7 +400,8 @@ class FloatingWorkspaceServiceTest : public testing::Test {
     prefs_ptr->SetManagedPref(chromeos::prefs::kFloatingWorkspaceV2Enabled,
                               base::Value(true));
     // TODO(crbug.com/40225390): Use ProfileUserManagerController.
-    fake_user_manager()->OnUserProfileCreated(account_id_, prefs_ptr);
+    user_manager::UserManager::Get()->OnUserProfileCreated(account_id_,
+                                                           prefs_ptr);
     fake_desk_sync_service_ =
         std::make_unique<desks_storage::FakeDeskSyncService>(
             /*skip_engine_connection=*/true);
@@ -437,11 +431,10 @@ class FloatingWorkspaceServiceTest : public testing::Test {
     if (floating_workspace_service) {
       floating_workspace_service->ShutDownServicesAndObservers();
     }
-    fake_user_manager()->OnUserProfileWillBeDestroyed(account_id_);
+    mock_desks_client_ = nullptr;
+    user_manager::UserManager::Get()->OnUserProfileWillBeDestroyed(account_id_);
     profile_ = nullptr;
     profile_manager_ = nullptr;
-    mock_desks_client_ = nullptr;
-    fake_user_manager_.Reset();
     ash_test_helper_.TearDown();
     cros_settings_test_helper_.reset();
     chromeos::PowerManagerClient::Shutdown();
@@ -468,8 +461,6 @@ class FloatingWorkspaceServiceTest : public testing::Test {
   AshTestHelper ash_test_helper_;
   std::unique_ptr<TestingProfileManager> profile_manager_;
   std::unique_ptr<MockDesksClient> mock_desks_client_;
-  user_manager::TypedScopedUserManager<user_manager::FakeUserManager>
-      fake_user_manager_;
   ash::SessionTerminationManager session_termination_manager_;
   std::unique_ptr<content::ScopedWebUIConfigRegistration> scoped_fws_ui_config_;
 
@@ -1650,6 +1641,15 @@ class FloatingWorkspaceServiceMultiUserTest
     task_environment().RunUntilIdle();
   }
 
+  std::vector<LoginInfo> GetInitialUsers() const override {
+    std::vector<LoginInfo> users =
+        FloatingWorkspaceServiceTest::GetInitialUsers();
+    users.push_back({.account_id = AccountId::FromUserEmailGaiaId(kTestAccount2,
+                                                                  kFakeGaia2),
+                     .initial_login = false});
+    return users;
+  }
+
   void SetUp() override {
     FloatingWorkspaceServiceTest::SetUp();
     EXPECT_TRUE(temp_dir2_.CreateUniqueTempDir());
@@ -1661,11 +1661,7 @@ class FloatingWorkspaceServiceMultiUserTest
         /*avatar_id=*/0, TestingProfile::TestingFactories());
 
     account_id2_ = AccountId::FromUserEmailGaiaId(kTestAccount2, kFakeGaia2);
-    fake_user_manager()->AddGaiaUser(account_id2_,
-                                     user_manager::UserType::kRegular);
-    fake_user_manager()->UserLoggedIn(
-        account_id2_,
-        user_manager::TestHelper::GetFakeUsernameHash(account_id2_));
+    ash_test_helper()->LogIn(account_id2_);
     CoreAccountInfo account_info;
     account_info.email = kTestAccount2;
     account_info.gaia = GaiaId("gaia2");
@@ -1703,6 +1699,7 @@ class FloatingWorkspaceServiceMultiUserTest
 TEST_F(FloatingWorkspaceServiceMultiUserTest, TwoUserLoggedInAndCaptureStops) {
   PopulateAppsCache();
   PopulateAppsCache2();
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   CreateFloatingWorkspaceServiceForTesting(profile());
   CreateFloatingWorkspaceServiceForTesting(profile2());
   FloatingWorkspaceService* floating_workspace_service =
@@ -1720,7 +1717,6 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest, TwoUserLoggedInAndCaptureStops) {
       syncer::SyncService::DataTypeDownloadStatus::kUpToDate);
   test_sync_service2()->FireStateChanged();
 
-  fake_user_manager()->SwitchActiveUser(account_id());
   // Capture a desk template and upload to current account.
   const std::string template_name = "floating_workspace_captured_template";
   const base::Time creation_time = base::Time::Now();
@@ -1743,7 +1739,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest, TwoUserLoggedInAndCaptureStops) {
       MakeTestFloatingWorkspaceDeskTemplate(template_name2, creation_time2);
   mock_desks_client()->SetCapturedDeskTemplate(
       std::move(floating_workspace_template2));
-  fake_user_manager()->SwitchActiveUser(account_id2());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id2());
   floating_workspace_service->OnActiveUserSessionChanged(account_id2());
   task_environment().RunUntilIdle();
   task_environment().FastForwardBy(ash::kFwsPeriodicJobInterval +
@@ -1760,7 +1756,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
        TwoUserLoggedInAndUploadsToCorrectAccount) {
   PopulateAppsCache();
   PopulateAppsCache2();
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   CreateFloatingWorkspaceServiceForTesting(profile());
   CreateFloatingWorkspaceServiceForTesting(profile2());
   FloatingWorkspaceService* floating_workspace_service =
@@ -1799,7 +1795,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
   SkipOnFirstSyncCallback();
   PopulateAppsCache();
   PopulateAppsCache2();
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   const std::string template_name = "floating_workspace_template";
   base::RunLoop loop;
   fake_desk_sync_service()->GetDeskModel()->AddOrUpdateEntry(
@@ -1825,7 +1821,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
   EXPECT_FALSE(mock_desks_client()->restored_desk_template());
 
   // Switch to secondary user before first sync finishes for primary user.
-  fake_user_manager()->SwitchActiveUser(account_id2());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id2());
   floating_workspace_service->OnActiveUserSessionChanged(account_id2());
   floating_workspace_service2->OnActiveUserSessionChanged(account_id2());
 
@@ -1846,7 +1842,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
   SkipOnFirstSyncCallback();
   PopulateAppsCache();
   PopulateAppsCache2();
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   const std::string template_name = "floating_workspace_template";
   base::RunLoop loop;
   fake_desk_sync_service()->GetDeskModel()->AddOrUpdateEntry(
@@ -1872,7 +1868,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
   EXPECT_FALSE(mock_desks_client()->restored_desk_template());
 
   // Switch to secondary user before first sync finishes for primary user.
-  fake_user_manager()->SwitchActiveUser(account_id2());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id2());
   floating_workspace_service->OnActiveUserSessionChanged(account_id2());
   floating_workspace_service2->OnActiveUserSessionChanged(account_id2());
 
@@ -1885,7 +1881,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
   EXPECT_FALSE(mock_desks_client()->restored_desk_template());
 
   // Switch back to primary user.
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   floating_workspace_service->OnActiveUserSessionChanged(account_id());
   floating_workspace_service2->OnActiveUserSessionChanged(account_id());
 
@@ -1904,7 +1900,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
        ObserverStateChangesOnUserSwitchAndShutdown) {
   PopulateAppsCache();
   PopulateAppsCache2();
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   CreateFloatingWorkspaceServiceForTesting(profile());
   CreateFloatingWorkspaceServiceForTesting(profile2());
   FloatingWorkspaceService* floating_workspace_service =
@@ -1921,14 +1917,14 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
 
   // 2. When active user switches to secondary user, IsObservingForTesting()
   //    becomes false, while IsObservingSessionForTesting() remains true.
-  fake_user_manager()->SwitchActiveUser(account_id2());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id2());
   floating_workspace_service->OnActiveUserSessionChanged(account_id2());
   floating_workspace_service2->OnActiveUserSessionChanged(account_id2());
   EXPECT_FALSE(floating_workspace_service->IsObservingForTesting());
   EXPECT_TRUE(floating_workspace_service->IsObservingSessionForTesting());
 
   // 3. When switching back to primary user, both are true again.
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   floating_workspace_service->OnActiveUserSessionChanged(account_id());
   floating_workspace_service2->OnActiveUserSessionChanged(account_id());
   EXPECT_TRUE(floating_workspace_service->IsObservingForTesting());
@@ -1945,7 +1941,7 @@ TEST_F(FloatingWorkspaceServiceMultiUserTest,
        ShellDestroyingResetsObservations) {
   PopulateAppsCache();
   PopulateAppsCache2();
-  fake_user_manager()->SwitchActiveUser(account_id());
+  session_manager::SessionManager::Get()->SwitchActiveSession(account_id());
   CreateFloatingWorkspaceServiceForTesting(profile());
   CreateFloatingWorkspaceServiceForTesting(profile2());
   FloatingWorkspaceService* floating_workspace_service =
