@@ -74,6 +74,14 @@ class CORE_EXPORT RemoteFrame final : public Frame,
 
   // Frame overrides:
   void Trace(Visitor*) const override;
+  // Navigates a frame hosted in another renderer process (e.g., an OOPIF
+  // setting `top.location` or `<a target=_top>`, or an opener/openee
+  // navigating the other window cross-process) by sending
+  // `RemoteFrameHost::OpenURL` to the browser process. Unlike local-frame
+  // navigations, `FrameLoader::StartNavigation()` is never run on the target
+  // renderer. Does not support policies like
+  // `kNavigationPolicyNewForegroundTab`; those must be handled via local
+  // frames.
   void Navigate(FrameLoadRequest&, WebFrameLoadType) override;
   const RemoteSecurityContext* GetSecurityContext() const override;
   bool DetachDocument() override;

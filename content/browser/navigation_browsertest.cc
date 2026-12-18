@@ -10236,4 +10236,94 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(observer.has_user_gesture_at_finish());
 }
 
+// Verifies that navigating a remote main frame (e.g. an OOPIF setting
+// `top.location`) synchronously consumes transient user activation, matching
+// `FrameLoader::StartNavigation()` for local main frames so a subsequent
+// `window.open()` in the same turn cannot reuse the activation.
+IN_PROC_BROWSER_TEST_F(
+    NavigationBrowserTest,
+    RemoteMainFrameNavigationConsumesTransientUserActivation) {
+  if (!AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+  GURL main_url = embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)");
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  RenderFrameHostImpl* main_rfh = web_contents()->GetPrimaryMainFrame();
+  ASSERT_EQ(1u, main_frame()->child_count());
+  RenderFrameHostImpl* child_rfh =
+      main_frame()->child_at(0)->current_frame_host();
+  ASSERT_NE(main_rfh->GetProcess(), child_rfh->GetProcess());
+
+  GURL target_url = embedded_test_server()->GetURL("c.com", "/title1.html");
+  TestNavigationManager navigation_manager(web_contents(), target_url);
+
+  // `EvalJs` grants transient user activation by default. Verify that
+  // `top.location = ...` synchronously consumes it while still propagating user
+  // activation to the resulting navigation.
+  base::Value result = EvalJs(child_rfh, JsReplace(R"(
+    (() => {
+      const before = navigator.userActivation.isActive;
+      top.location = $1;
+      const after = navigator.userActivation.isActive;
+      return {before, after};
+    })();
+  )",
+                                                   target_url))
+                           .TakeValue();
+  EXPECT_EQ(true, result.GetDict().FindBool("before"));
+  EXPECT_EQ(false, result.GetDict().FindBool("after"));
+
+  ASSERT_TRUE(navigation_manager.WaitForRequestStart());
+  EXPECT_TRUE(navigation_manager.GetNavigationHandle()
+                  ->StartedWithTransientActivation());
+  ASSERT_TRUE(navigation_manager.WaitForNavigationFinished());
+  EXPECT_TRUE(navigation_manager.was_successful());
+  EXPECT_EQ(target_url, web_contents()->GetLastCommittedURL());
+}
+
+// Verifies that navigating a cross-process opener (`opener.location = ...`)
+// does not consume transient user activation in the initiating popup's page,
+// matching same-process `FrameLoader::StartNavigation()` behavior.
+IN_PROC_BROWSER_TEST_F(
+    NavigationBrowserTest,
+    CrossProcessOpenerNavigationDoesNotConsumeInitiatorActivation) {
+  if (!AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+  GURL opener_url = embedded_test_server()->GetURL("a.com", "/title1.html");
+  ASSERT_TRUE(NavigateToURL(shell(), opener_url));
+
+  GURL popup_url = embedded_test_server()->GetURL("b.com", "/title1.html");
+  Shell* popup_shell = OpenPopup(shell(), popup_url, "popup");
+  ASSERT_TRUE(popup_shell);
+
+  RenderFrameHostImpl* opener_rfh = web_contents()->GetPrimaryMainFrame();
+  RenderFrameHostImpl* popup_rfh =
+      static_cast<WebContentsImpl*>(popup_shell->web_contents())
+          ->GetPrimaryMainFrame();
+  ASSERT_NE(opener_rfh->GetProcess(), popup_rfh->GetProcess());
+
+  GURL target_url = embedded_test_server()->GetURL("c.com", "/title1.html");
+  TestNavigationManager navigation_manager(web_contents(), target_url);
+
+  base::Value result = EvalJs(popup_rfh, JsReplace(R"(
+    (() => {
+      const before = navigator.userActivation.isActive;
+      opener.location = $1;
+      const after = navigator.userActivation.isActive;
+      return {before, after};
+    })();
+  )",
+                                                   target_url))
+                           .TakeValue();
+  EXPECT_EQ(true, result.GetDict().FindBool("before"));
+  EXPECT_EQ(true, result.GetDict().FindBool("after"));
+
+  ASSERT_TRUE(navigation_manager.WaitForNavigationFinished());
+  EXPECT_TRUE(navigation_manager.was_successful());
+  EXPECT_EQ(target_url, web_contents()->GetLastCommittedURL());
+}
+
 }  // namespace content

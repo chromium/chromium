@@ -87,6 +87,11 @@ namespace blink {
 
 namespace {
 
+// Killswitch for consuming transient user activation when navigating a remote
+// main frame.
+BASE_FEATURE(kConsumeUserActivationOnRemoteMainFrameNavigation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Maintain a global (statically-allocated) hash map indexed by the the result
 // of hashing the |frame_token| passed on creation of a RemoteFrame object.
 using RemoteFramesByTokenMap = HeapHashMap<uint64_t, WeakMember<RemoteFrame>>;
@@ -182,9 +187,6 @@ void RemoteFrame::Trace(Visitor* visitor) const {
 
 void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
                            WebFrameLoadType frame_load_type) {
-  // RemoteFrame::Navigate doesn't support policies like
-  // kNavigationPolicyNewForegroundTab - such policies need to be handled via
-  // local frames.
   DCHECK_EQ(kNavigationPolicyCurrentTab, frame_request.GetNavigationPolicy());
 
   if (HTMLFrameOwnerElement* element = DeprecatedLocalOwner())
@@ -342,6 +344,17 @@ void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
           frame_request.JavascriptWorld())
           ? network::mojom::CSPDisposition::DO_NOT_CHECK
           : network::mojom::CSPDisposition::CHECK;
+
+  // Match FrameLoader::StartNavigation() by consuming transient user activation
+  // when navigating the initiating frame's own top-level frame so an OOPIF
+  // cannot both navigate `top` and open a popup from the same gesture. Limit to
+  // the same frame tree so cross-page navigations (e.g. `opener.location`) do
+  // not consume the initiator's own page activation.
+  if (window->GetFrame() && &window->GetFrame()->Tree().Top() == this &&
+      base::FeatureList::IsEnabled(
+          kConsumeUserActivationOnRemoteMainFrameNavigation)) {
+    LocalFrame::ConsumeTransientUserActivation(window->GetFrame());
+  }
 
   GetRemoteFrameHostRemote().OpenURL(std::move(params));
 }
