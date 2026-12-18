@@ -8,8 +8,11 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <string>
 #include <utility>
+#include <variant>
 
+#include "base/containers/circular_deque.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
@@ -48,6 +51,7 @@
 #include "components/sync/base/collaboration_id.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace tab_groups {
 namespace {
@@ -403,9 +407,7 @@ void TabGroupSyncServiceImpl::AddGroup(SavedTabGroup group) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (!is_initialized_) {
     VLOG(2) << __func__ << " Invoked before init";
-    pending_actions_.emplace_back(
-        base::BindOnce(&TabGroupSyncServiceImpl::AddGroup,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(group)));
+    pending_actions_.emplace_back(PendingAddGroup{std::move(group)});
     return;
   }
 
@@ -438,6 +440,12 @@ void TabGroupSyncServiceImpl::AddGroup(SavedTabGroup group) {
 
 void TabGroupSyncServiceImpl::RemoveGroup(const LocalTabGroupID& local_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (!is_initialized_) {
+    VLOG(2) << __func__ << " Invoked before init";
+    CancelPendingActionsForLocalGroup(local_id);
+    return;
+  }
+
   VLOG(2) << __func__;
 
   auto* group = model_->Get(local_id);
@@ -453,6 +461,12 @@ void TabGroupSyncServiceImpl::RemoveGroup(const LocalTabGroupID& local_id) {
 
 void TabGroupSyncServiceImpl::RemoveGroup(const base::Uuid& sync_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (!is_initialized_) {
+    VLOG(2) << __func__ << " Invoked before init";
+    CancelPendingActionsForSyncGroup(sync_id);
+    return;
+  }
+
   VLOG(2) << __func__;
   // TODO(shaktisahu): Provide LogEvent API to work with sync ID.
   LogTabGroupEvent(logger_, "RemoveGroup", sync_id,
@@ -1030,9 +1044,8 @@ void TabGroupSyncServiceImpl::UpdateLocalTabGroupMapping(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (!is_initialized_) {
     VLOG(2) << __func__ << " Invoked before init";
-    pending_actions_.emplace_back(base::BindOnce(
-        &TabGroupSyncServiceImpl::UpdateLocalTabGroupMapping,
-        weak_ptr_factory_.GetWeakPtr(), sync_id, local_id, opening_source));
+    pending_actions_.emplace_back(
+        PendingUpdateLocalTabGroupMapping{sync_id, local_id, opening_source});
     return;
   }
 
@@ -1057,6 +1070,20 @@ void TabGroupSyncServiceImpl::RemoveLocalTabGroupMapping(
     const LocalTabGroupID& local_id,
     ClosingSource closing_source) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (!is_initialized_) {
+    VLOG(2) << __func__ << " Invoked before init";
+    // Before initialization, `model_` has not loaded persisted entries yet and
+    // Desktop does not persist `local_group_id` in `DataTypeStore` (while
+    // mobile reconciles local groups via `StartupHelper` during
+    // `InitializeTabGroupSync()`). Intentionally skip
+    // `AddLocallyClosedGroupIdToPref()` and cancel matching pending actions in
+    // place rather than queuing a removal that could unmap a closed-and-
+    // reopened group.
+    RemoveDeletedGroupIdFromPref(local_id);
+    CancelPendingActionsForLocalGroup(local_id);
+    return;
+  }
+
   VLOG(2) << __func__;
   RemoveDeletedGroupIdFromPref(local_id);
 
@@ -1100,9 +1127,8 @@ void TabGroupSyncServiceImpl::ConnectLocalTabGroup(
   CHECK(coordinator_);
   if (!is_initialized_) {
     VLOG(2) << __func__ << " Invoked before init";
-    pending_actions_.emplace_back(base::BindOnce(
-        &TabGroupSyncServiceImpl::ConnectLocalTabGroup,
-        weak_ptr_factory_.GetWeakPtr(), sync_id, local_id, opening_source));
+    pending_actions_.emplace_back(
+        PendingConnectLocalTabGroup{sync_id, local_id, opening_source});
     return;
   }
 
@@ -1608,8 +1634,12 @@ void TabGroupSyncServiceImpl::AddDeletedGroupIdToPref(
 void TabGroupSyncServiceImpl::RemoveDeletedGroupIdFromPref(
     const LocalTabGroupID& local_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  const std::string key = LocalTabGroupIDToString(local_id);
+  if (!pref_service_->GetDict(prefs::kDeletedTabGroupIds).contains(key)) {
+    return;
+  }
   ScopedDictPrefUpdate update(pref_service_, prefs::kDeletedTabGroupIds);
-  update->Remove(LocalTabGroupIDToString(local_id));
+  update->Remove(key);
 }
 
 void TabGroupSyncServiceImpl::AddLocallyClosedGroupIdToPref(
@@ -1695,9 +1725,23 @@ void TabGroupSyncServiceImpl::NotifyServiceInitialized() {
   is_initialized_ = true;
 
   while (!pending_actions_.empty()) {
-    auto callback = std::move(pending_actions_.front());
+    PendingAction action = std::move(pending_actions_.front());
     pending_actions_.pop_front();
-    std::move(callback).Run();
+    std::visit(absl::Overload{
+                   [this](PendingAddGroup& pending) {
+                     AddGroup(std::move(pending.group));
+                   },
+                   [this](const PendingUpdateLocalTabGroupMapping& pending) {
+                     UpdateLocalTabGroupMapping(pending.sync_id,
+                                                pending.local_id,
+                                                pending.opening_source);
+                   },
+                   [this](const PendingConnectLocalTabGroup& pending) {
+                     ConnectLocalTabGroup(pending.sync_id, pending.local_id,
+                                          pending.opening_source);
+                   },
+               },
+               action);
   }
 
   for (auto& observer : observers_) {
@@ -2227,6 +2271,46 @@ void TabGroupSyncServiceImpl::RegisterPageEntityOptimizationTypeIfNeeded() {
         {optimization_guide::proto::PAGE_ENTITIES});
     page_entity_optimization_type_registered_ = true;
   }
+}
+
+void TabGroupSyncServiceImpl::CancelPendingActionsForLocalGroup(
+    const LocalTabGroupID& local_id) {
+  base::EraseIf(pending_actions_, [&local_id](const PendingAction& action) {
+    return std::visit(
+        absl::Overload{
+            [&local_id](const PendingAddGroup& pending) {
+              return pending.group.local_group_id() == local_id;
+            },
+            [&local_id](const PendingUpdateLocalTabGroupMapping& pending) {
+              return pending.local_id == local_id;
+            },
+            [&local_id](const PendingConnectLocalTabGroup& pending) {
+              return pending.local_id == local_id;
+            },
+        },
+        action);
+  });
+}
+
+void TabGroupSyncServiceImpl::CancelPendingActionsForSyncGroup(
+    const base::Uuid& sync_id) {
+  base::EraseIf(pending_actions_, [&sync_id](const PendingAction& action) {
+    return std::visit(
+        absl::Overload{
+            [&sync_id](const PendingAddGroup& pending) {
+              return pending.group.saved_guid() == sync_id;
+            },
+            [&sync_id](const PendingUpdateLocalTabGroupMapping& pending) {
+              return pending.sync_id == sync_id;
+            },
+            // Keep `PendingConnectLocalTabGroup` queued so post-init
+            // `ConnectLocalTabGroup()` can run its missing-group
+            // reconciliation (`coordinator_->OnTabGroupRemoved()`) when
+            // `sync_id` is absent from `model_`.
+            [](const PendingConnectLocalTabGroup&) { return false; },
+        },
+        action);
+  });
 }
 
 }  // namespace tab_groups

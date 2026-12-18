@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_action_context_desktop.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_delegate_desktop.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -140,9 +141,12 @@ class TabGroupSyncDelegateBrowserTest : public InProcessBrowserTest,
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
 
-    // `service_` is instantiated the first time GetForProfile() is called.
+    // `service_` is instantiated the first time `GetForProfile()` is called.
+    // Wait for asynchronous `DataTypeStore` initialization before running tests
+    // that assert on `model_` contents.
     TabGroupSyncService* service =
         TabGroupSyncServiceFactory::GetForProfile(browser()->GetProfile());
+    ASSERT_TRUE(WaitForTabGroupSyncServiceInitialized(service));
     service->AddObserver(this);
   }
 
@@ -1415,6 +1419,71 @@ IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
   EXPECT_THAT(dest_events,
               testing::ElementsAre(kPickUpEnteredViaSavedTabGroupEventId,
                                    kPickUpExitedQuickBounceEventId));
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       ClosingBrowserBeforeServiceInitCancelsPendingGroup) {
+  service_->SetIsInitializedForTesting(false);
+
+  BrowserWindowInterface* second_browser = CreateBrowser(GetProfile());
+  LocalTabGroupID group_id =
+      second_browser->GetTabStripModel()->AddToNewGroup({0});
+  EXPECT_FALSE(model_->Contains(group_id));
+
+  CloseBrowserSynchronously(second_browser);
+
+  // Initializing `service_` after `second_browser` closed should not crash or
+  // add the canceled pre-init group.
+  service_->SetIsInitializedForTesting(true);
+  EXPECT_FALSE(model_->Contains(group_id));
+  EXPECT_TRUE(service_->GetAllGroups().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       UngroupingBeforeServiceInitCancelsPendingGroup) {
+  service_->SetIsInitializedForTesting(false);
+
+  chrome::AddTabAt(browser(), GURL("https://google.com"), 1, false);
+  LocalTabGroupID group_id = browser()->GetTabStripModel()->AddToNewGroup({1});
+  browser()->GetTabStripModel()->RemoveFromGroup({1});
+
+  service_->SetIsInitializedForTesting(true);
+  EXPECT_FALSE(model_->Contains(group_id));
+  EXPECT_TRUE(service_->GetAllGroups().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabGroupSyncDelegateBrowserTest,
+    ClosingBrowserBeforeServiceInitCancelsPendingConnectLocalTabGroup) {
+  BrowserWindowInterface* second_browser = CreateBrowser(GetProfile());
+  LocalTabGroupID local_id =
+      second_browser->GetTabStripModel()->AddToNewGroup({0});
+  // Unsave `local_id` so it is an untracked local group, matching the state of
+  // a session-restored group before `ConnectLocalTabGroup()` runs.
+  service_->UnsaveGroup(local_id);
+  ASSERT_FALSE(service_->GetGroup(local_id));
+
+  SavedTabGroup saved_group(u"Title", TabGroupColorId::kBlue, {}, 0);
+  saved_group.AddTabLocally(SavedTabGroupTab(GURL("https://google.com"),
+                                             u"title", saved_group.saved_guid(),
+                                             /*position=*/0));
+  service_->AddGroup(saved_group);
+
+  service_->SetIsInitializedForTesting(false);
+  service_->ConnectLocalTabGroup(saved_group.saved_guid(), local_id,
+                                 OpeningSource::kConnectOnSessionRestore);
+  CloseBrowserSynchronously(second_browser);
+
+  // Initializing `service_` after `second_browser` closed should cancel the
+  // pending connection without crashing or marking `saved_group` locally
+  // closed.
+  service_->SetIsInitializedForTesting(true);
+  EXPECT_FALSE(model_->Contains(local_id));
+  std::optional<SavedTabGroup> retrieved_group =
+      service_->GetGroup(saved_group.saved_guid());
+  ASSERT_TRUE(retrieved_group.has_value());
+  EXPECT_EQ(std::nullopt, retrieved_group->local_group_id());
+  EXPECT_FALSE(service_->WasTabGroupClosedLocally(saved_group.saved_guid()));
 }
 
 }  // namespace

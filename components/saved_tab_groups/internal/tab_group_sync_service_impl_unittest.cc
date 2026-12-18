@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iterator>
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -619,6 +620,23 @@ TEST_F(TabGroupSyncServiceImplTest, RemoveGroupByLocalId) {
       "TabGroups.Sync.TabGroup.Removed.GroupCreateOrigin", 1u);
 }
 
+TEST_F(TabGroupSyncServiceImplTest, RemoveGroupByLocalId_BeforeInit) {
+  SavedTabGroup group_4(test::CreateTestSavedTabGroup());
+  LocalTabGroupID tab_group_id = test::GenerateRandomTabGroupID();
+  group_4.SetLocalGroupId(tab_group_id);
+
+  tab_group_sync_service_->SetIsInitializedForTesting(false);
+  tab_group_sync_service_->AddGroup(group_4);
+  tab_group_sync_service_->RemoveGroup(tab_group_id);
+
+  model_->LoadStoredEntries(/*groups=*/{}, /*tabs=*/{});
+  WaitForPostedTasks();
+
+  EXPECT_FALSE(model_->Contains(group_4.saved_guid()));
+  EXPECT_FALSE(model_->Contains(tab_group_id));
+  EXPECT_EQ(model_->Count(), 3);
+}
+
 TEST_F(TabGroupSyncServiceImplTest, RemoveGroupBySyncId) {
   // Remove the group and verify.
   tab_group_sync_service_->RemoveGroup(group_1_.saved_guid());
@@ -628,6 +646,35 @@ TEST_F(TabGroupSyncServiceImplTest, RemoveGroupBySyncId) {
   // Verify model internals.
   EXPECT_FALSE(model_->Contains(group_1_.saved_guid()));
   EXPECT_EQ(model_->Count(), 2);
+}
+
+TEST_F(TabGroupSyncServiceImplTest, RemoveGroupBySyncId_BeforeInit) {
+  SavedTabGroup pending_group(test::CreateTestSavedTabGroup());
+  LocalTabGroupID local_id = test::GenerateRandomTabGroupID();
+  pending_group.SetLocalGroupId(local_id);
+
+  tab_group_sync_service_->SetIsInitializedForTesting(false);
+  tab_group_sync_service_->AddGroup(pending_group);
+  tab_group_sync_service_->UpdateLocalTabGroupMapping(
+      pending_group.saved_guid(), local_id, OpeningSource::kUnknown);
+  tab_group_sync_service_->ConnectLocalTabGroup(
+      pending_group.saved_guid(), local_id,
+      OpeningSource::kConnectOnSessionRestore);
+  tab_group_sync_service_->RemoveGroup(pending_group.saved_guid());
+
+  // `PendingAddGroup` and `PendingUpdateLocalTabGroupMapping` are canceled,
+  // while `PendingConnectLocalTabGroup` remains queued so post-init
+  // reconciliation closes the orphaned local group via `OnTabGroupRemoved()`.
+  EXPECT_CALL(*coordinator_, ConnectLocalTabGroup(_, _)).Times(0);
+  EXPECT_CALL(*coordinator_, OnTabGroupRemoved(local_id, TriggerSource::REMOTE))
+      .Times(1);
+
+  model_->LoadStoredEntries(/*groups=*/{}, /*tabs=*/{});
+  WaitForPostedTasks();
+
+  EXPECT_FALSE(model_->Contains(pending_group.saved_guid()));
+  EXPECT_FALSE(model_->Contains(local_id));
+  EXPECT_EQ(model_->Count(), 3);
 }
 
 TEST_F(TabGroupSyncServiceImplTest, UpdateVisualData) {
@@ -748,6 +795,70 @@ TEST_F(TabGroupSyncServiceImplTest, RemoveLocalTabGroupMapping) {
   retrieved_group = tab_group_sync_service_->GetGroup(local_group_id_1_);
   EXPECT_FALSE(retrieved_group.has_value());
   // TODO
+}
+
+TEST_F(TabGroupSyncServiceImplTest,
+       RemoveLocalTabGroupMapping_BeforeInit_CancelsPendingAddGroup) {
+  SavedTabGroup group_4(test::CreateTestSavedTabGroup());
+  LocalTabGroupID tab_group_id = test::GenerateRandomTabGroupID();
+  group_4.SetLocalGroupId(tab_group_id);
+
+  tab_group_sync_service_->SetIsInitializedForTesting(false);
+  tab_group_sync_service_->AddGroup(group_4);
+  tab_group_sync_service_->RemoveLocalTabGroupMapping(
+      tab_group_id, ClosingSource::kCloseAllTabs);
+
+  model_->LoadStoredEntries(/*groups=*/{}, /*tabs=*/{});
+  WaitForPostedTasks();
+
+  EXPECT_FALSE(model_->Contains(group_4.saved_guid()));
+  EXPECT_FALSE(model_->Contains(tab_group_id));
+  EXPECT_EQ(model_->Count(), 3);
+}
+
+TEST_F(TabGroupSyncServiceImplTest,
+       RemoveLocalTabGroupMapping_BeforeInit_CancelsPendingConnect) {
+  LocalTabGroupID local_id = test::GenerateRandomTabGroupID();
+  tab_group_sync_service_->SetIsInitializedForTesting(false);
+
+  EXPECT_CALL(*coordinator_, ConnectLocalTabGroup(_, _)).Times(0);
+
+  tab_group_sync_service_->ConnectLocalTabGroup(
+      group_2_.saved_guid(), local_id, OpeningSource::kConnectOnSessionRestore);
+  tab_group_sync_service_->RemoveLocalTabGroupMapping(
+      local_id, ClosingSource::kCloseAllTabs);
+
+  model_->LoadStoredEntries(/*groups=*/{}, /*tabs=*/{});
+  WaitForPostedTasks();
+
+  auto retrieved_group =
+      tab_group_sync_service_->GetGroup(group_2_.saved_guid());
+  ASSERT_TRUE(retrieved_group.has_value());
+  EXPECT_EQ(retrieved_group->local_group_id(), std::nullopt);
+  EXPECT_FALSE(
+      tab_group_sync_service_->WasTabGroupClosedLocally(group_2_.saved_guid()));
+}
+
+TEST_F(TabGroupSyncServiceImplTest,
+       RemoveLocalTabGroupMapping_BeforeInit_CancelsPendingUpdateMapping) {
+  LocalTabGroupID local_id_4 = test::GenerateRandomTabGroupID();
+  ASSERT_FALSE(group_4_.local_group_id().has_value());
+
+  tab_group_sync_service_->SetIsInitializedForTesting(false);
+  tab_group_sync_service_->UpdateLocalTabGroupMapping(
+      group_4_.saved_guid(), local_id_4, OpeningSource::kUnknown);
+  tab_group_sync_service_->RemoveLocalTabGroupMapping(
+      local_id_4, ClosingSource::kCloseAllTabs);
+
+  model_->LoadStoredEntries(/*groups=*/{group_4_}, /*tabs=*/{});
+  WaitForPostedTasks();
+
+  auto retrieved_group =
+      tab_group_sync_service_->GetGroup(group_4_.saved_guid());
+  ASSERT_TRUE(retrieved_group.has_value());
+  EXPECT_EQ(retrieved_group->local_group_id(), std::nullopt);
+  EXPECT_FALSE(
+      tab_group_sync_service_->WasTabGroupClosedLocally(group_4_.saved_guid()));
 }
 
 TEST_F(TabGroupSyncServiceImplTest, AddUrl) {

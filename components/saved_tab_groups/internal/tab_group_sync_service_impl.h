@@ -11,6 +11,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
@@ -401,6 +402,29 @@ class TabGroupSyncServiceImpl : public TabGroupSyncService,
   // Register PageEntities optimization type if there is a shared tab group.
   void RegisterPageEntityOptimizationTypeIfNeeded();
 
+  // Cancels any pre-init pending actions associated with `local_id` or
+  // `sync_id` so groups closed or removed before initialization completes are
+  // not added or connected with stale local IDs.
+  void CancelPendingActionsForLocalGroup(const LocalTabGroupID& local_id);
+  void CancelPendingActionsForSyncGroup(const base::Uuid& sync_id);
+
+  struct PendingAddGroup {
+    SavedTabGroup group;
+  };
+  struct PendingUpdateLocalTabGroupMapping {
+    base::Uuid sync_id;
+    LocalTabGroupID local_id;
+    OpeningSource opening_source;
+  };
+  struct PendingConnectLocalTabGroup {
+    base::Uuid sync_id;
+    LocalTabGroupID local_id;
+    OpeningSource opening_source;
+  };
+  using PendingAction = std::variant<PendingAddGroup,
+                                     PendingUpdateLocalTabGroupMapping,
+                                     PendingConnectLocalTabGroup>;
+
   THREAD_CHECKER(thread_checker_);
 
   // The in-memory model representing the currently present saved tab groups.
@@ -483,12 +507,14 @@ class TabGroupSyncServiceImpl : public TabGroupSyncService,
   std::unordered_map<syncer::CollaborationId, std::u16string>
       titles_for_previously_existing_shared_tab_groups_;
 
-  // Keeps track of API calls received before the service is initialized.
-  // Once the initialization is complete, these callbacks are run in the order
-  // they were received. External observers are notified of init completion only
-  // after this step. Currently used only for UpdateLocalTabGroupMapping()
-  // calls.
-  base::circular_deque<base::OnceClosure> pending_actions_;
+  // Keeps track of API calls received before the service is initialized
+  // (`AddGroup()`, `UpdateLocalTabGroupMapping()`, and
+  // `ConnectLocalTabGroup()`). Once initialization is complete, these actions
+  // are run in the order they were received. External observers are notified of
+  // init completion only after this step. Actions for a local group that is
+  // closed or removed before initialization completes are canceled in place
+  // rather than queued as removals.
+  base::circular_deque<PendingAction> pending_actions_;
 
   // Keeps track of API calls received when not signed in. Unlike most other
   // methods of this class, these API calls cannot proceed without a signed in

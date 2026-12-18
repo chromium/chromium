@@ -93,6 +93,13 @@ void SavedTabGroupModelListener::OnTabGroupChanged(
   LocalTabGroupListener* listener =
       base::FindOrNull(local_tab_group_listeners_, change.group);
   if (!listener) {
+    if (change.type == TabGroupChange::kClosed &&
+        change.GetCloseChange()->reason() ==
+            TabGroupChange::TabGroupClosureReason::kGroupClosed) {
+      // If `change.group` was created or restored before `TabGroupSyncService`
+      // finished initializing, cancel any pending pre-init actions for it.
+      DisconnectLocalTabGroup(change.group, ClosingSource::kUnknown);
+    }
     return;
   }
 
