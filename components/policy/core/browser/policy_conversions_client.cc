@@ -4,6 +4,7 @@
 
 #include "components/policy/core/browser/policy_conversions_client.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -22,7 +23,7 @@
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_logger.h"
-#include "components/policy/core/common/policy_merger.h"
+#include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/policy/core/common/schema.h"
 #include "components/policy/core/common/schema_map.h"
@@ -49,22 +50,14 @@ const char* GetPolicySourceName(const PolicyMap::Entry& policy) {
                                  : kPolicySources[policy.source].name;
 }
 
-// Policies that have at least one source that could not be merged will still
-// be treated as conflicted policies while policies that had all of their
-// sources merged will not be considered conflicted anymore. Returns
-// `std::nullopt` if `policy` is not the result of merging.
+// Returns whether every source of the merged `policy` was merged into its
+// value, or `std::nullopt` if `policy` is not the result of merging.
 std::optional<bool> GetAllSourcesMerged(const PolicyMap::Entry& policy) {
   if (policy.source != POLICY_SOURCE_MERGED) {
     return std::nullopt;
   }
-  for (const auto& conflict : policy.conflicts) {
-    if (!PolicyMerger::EntriesCanBeMerged(
-            conflict.entry(), policy,
-            /*is_user_cloud_merging_enabled=*/false)) {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::all_of(policy.conflicts,
+                             &PolicyMap::EntryConflict::merged);
 }
 
 }  // namespace

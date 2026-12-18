@@ -159,6 +159,7 @@ PolicyMap::Entry PolicyMap::Entry::DeepCopy() const {
   for (const auto& conflict : conflicts) {
     copy.conflicts.emplace_back(conflict.conflict_type(),
                                 conflict.entry().DeepCopy());
+    copy.conflicts.back().SetMerged(conflict.merged());
   }
   return copy;
 }
@@ -230,11 +231,13 @@ void PolicyMap::Entry::ClearMessage(MessageType type, int message_id) {
 
 void PolicyMap::Entry::AddConflictingPolicy(Entry&& conflict) {
   // Move all of the newly conflicting Entry's conflicts into this Entry,
-  // recomputing each ConflictType against this Entry's value.
+  // recomputing each ConflictType against this Entry's value and marking each
+  // conflict as not merged into it.
   conflicts.reserve(conflicts.size() + conflict.conflicts.size() + 1);
   for (EntryConflict& nested_conflict : conflict.conflicts) {
     nested_conflict.SetConflictType(
         GetValueConflictType(*this, nested_conflict.entry()));
+    nested_conflict.SetMerged(false);
     conflicts.push_back(std::move(nested_conflict));
   }
 
@@ -331,6 +334,14 @@ void PolicyMap::EntryConflict::SetConflictType(ConflictType type) {
 
 PolicyMap::ConflictType PolicyMap::EntryConflict::conflict_type() const {
   return conflict_type_;
+}
+
+void PolicyMap::EntryConflict::SetMerged(bool merged) {
+  merged_ = merged;
+}
+
+bool PolicyMap::EntryConflict::merged() const {
+  return merged_;
 }
 
 const PolicyMap::Entry& PolicyMap::EntryConflict::entry() const {

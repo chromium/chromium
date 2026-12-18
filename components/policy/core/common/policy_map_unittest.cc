@@ -1038,7 +1038,8 @@ TEST_F(PolicyMapTest, MergeValuesListConflictTypes) {
   merger.SetAllowUserCloudPolicyMerging(true);
   policy_map.MergeValues({&merger});
 
-  // Clone the map to verify Entry::DeepCopy() preserves ConflictType::Merged.
+  // Clone the map to verify Entry::DeepCopy() preserves ConflictType::Merged
+  // and EntryConflict::merged().
   PolicyMap cloned_map = policy_map.Clone();
   for (const PolicyMap* map : {&policy_map, &cloned_map}) {
     const PolicyMap::Entry* merged_entry = map->Get(kTestPolicyName1);
@@ -1049,16 +1050,34 @@ TEST_F(PolicyMapTest, MergeValuesListConflictTypes) {
     ASSERT_EQ(merged_entry->conflicts.size(), 6u);
     EXPECT_EQ(merged_entry->conflicts[0].conflict_type(),
               PolicyMap::ConflictType::Supersede);
+    EXPECT_TRUE(merged_entry->conflicts[0].merged());
     EXPECT_EQ(merged_entry->conflicts[1].conflict_type(),
               PolicyMap::ConflictType::Merged);
+    EXPECT_TRUE(merged_entry->conflicts[1].merged());
     EXPECT_EQ(merged_entry->conflicts[2].conflict_type(),
               PolicyMap::ConflictType::Override);
+    EXPECT_FALSE(merged_entry->conflicts[2].merged());
     EXPECT_EQ(merged_entry->conflicts[3].conflict_type(),
               PolicyMap::ConflictType::Supersede);
+    EXPECT_FALSE(merged_entry->conflicts[3].merged());
     EXPECT_EQ(merged_entry->conflicts[4].conflict_type(),
               PolicyMap::ConflictType::Override);
+    EXPECT_FALSE(merged_entry->conflicts[4].merged());
     EXPECT_EQ(merged_entry->conflicts[5].conflict_type(),
               PolicyMap::ConflictType::Merged);
+    EXPECT_TRUE(merged_entry->conflicts[5].merged());
+  }
+
+  // When the merged entry becomes a conflict of another entry, none of the
+  // resulting conflicts are marked as merged.
+  PolicyMap::Entry other_entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
+                               POLICY_SOURCE_PLATFORM,
+                               base::Value(list_c.Clone()), nullptr);
+  other_entry.AddConflictingPolicy(
+      policy_map.Get(kTestPolicyName1)->DeepCopy());
+  ASSERT_EQ(other_entry.conflicts.size(), 7u);
+  for (const PolicyMap::EntryConflict& conflict : other_entry.conflicts) {
+    EXPECT_FALSE(conflict.merged());
   }
 }
 
@@ -1115,16 +1134,22 @@ TEST_F(PolicyMapTest, MergeValuesDictionaryConflictTypes) {
     ASSERT_EQ(merged_entry->conflicts.size(), 6u);
     EXPECT_EQ(merged_entry->conflicts[0].conflict_type(),
               PolicyMap::ConflictType::Supersede);
+    EXPECT_TRUE(merged_entry->conflicts[0].merged());
     EXPECT_EQ(merged_entry->conflicts[1].conflict_type(),
               PolicyMap::ConflictType::Merged);
+    EXPECT_TRUE(merged_entry->conflicts[1].merged());
     EXPECT_EQ(merged_entry->conflicts[2].conflict_type(),
               PolicyMap::ConflictType::Override);
+    EXPECT_FALSE(merged_entry->conflicts[2].merged());
     EXPECT_EQ(merged_entry->conflicts[3].conflict_type(),
               PolicyMap::ConflictType::Supersede);
+    EXPECT_FALSE(merged_entry->conflicts[3].merged());
     EXPECT_EQ(merged_entry->conflicts[4].conflict_type(),
               PolicyMap::ConflictType::Override);
+    EXPECT_FALSE(merged_entry->conflicts[4].merged());
     EXPECT_EQ(merged_entry->conflicts[5].conflict_type(),
               PolicyMap::ConflictType::Merged);
+    EXPECT_TRUE(merged_entry->conflicts[5].merged());
   }
 }
 

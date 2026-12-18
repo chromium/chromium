@@ -48,14 +48,13 @@ void FinalizeMergedEntry(PolicyMap::Entry* policy,
   const PolicyMap::Entry& primary_entry = policy->conflicts.back().entry();
   for (size_t i = 0; i < policy->conflicts.size(); ++i) {
     PolicyMap::EntryConflict& conflict = policy->conflicts[i];
-    if (conflict.conflict_type() == PolicyMap::ConflictType::Supersede) {
-      continue;
-    }
     const bool was_merged =
         (i + 1 == policy->conflicts.size()) ||
         PolicyMerger::EntriesCanBeMerged(conflict.entry(), primary_entry,
                                          allow_user_cloud_policy_merging);
-    if (was_merged) {
+    conflict.SetMerged(was_merged);
+    if (was_merged &&
+        conflict.conflict_type() != PolicyMap::ConflictType::Supersede) {
       conflict.SetConflictType(PolicyMap::ConflictType::Merged);
     }
   }

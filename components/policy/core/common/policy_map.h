@@ -187,11 +187,18 @@ class POLICY_EXPORT PolicyMap {
     void SetConflictType(ConflictType type);
     ConflictType conflict_type() const;
 
+    // Accessor methods for whether a `PolicyMerger` merged this conflict's
+    // value into the policy's value. Unlike `ConflictType::Merged`, this is
+    // also true for a merged conflict whose value equals the policy's value.
+    void SetMerged(bool merged);
+    bool merged() const;
+
     // Accessor method for entry.
     const Entry& entry() const;
 
    private:
     ConflictType conflict_type_;
+    bool merged_ = false;
     Entry entry_;
   };
 

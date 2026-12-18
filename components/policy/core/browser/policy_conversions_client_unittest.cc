@@ -540,7 +540,7 @@ TEST_F(PolicyConversionsClientTest,
 }
 
 TEST_F(PolicyConversionsClientTest, GetPolicyValuesMojo_AllSourcesMerged) {
-  // All conflicts can be merged into the merged value.
+  // All conflicts are marked as merged.
   PolicyMap::Entry merged(
       POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_MERGED,
       base::Value(base::ListValue().Append("a").Append("b")), nullptr);
@@ -550,8 +550,12 @@ TEST_F(PolicyConversionsClientTest, GetPolicyValuesMojo_AllSourcesMerged) {
   merged.AddConflictingPolicy(PolicyMap::Entry(
       POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
       base::Value(base::ListValue().Append("b")), nullptr));
+  for (PolicyMap::EntryConflict& conflict : merged.conflicts) {
+    conflict.SetMerged(true);
+  }
 
-  // One of the conflicts has a different level, so it can't be merged.
+  // One of the conflicts wasn't merged because of its level, so it isn't
+  // marked as merged.
   PolicyMap::Entry partially_merged(
       POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_MERGED,
       base::Value(base::ListValue().Append("a")), nullptr);
@@ -561,6 +565,7 @@ TEST_F(PolicyConversionsClientTest, GetPolicyValuesMojo_AllSourcesMerged) {
   partially_merged.AddConflictingPolicy(PolicyMap::Entry(
       POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
       base::Value(base::ListValue().Append("b")), nullptr));
+  partially_merged.conflicts[0].SetMerged(true);
 
   PolicyMap policy_map;
   policy_map.Set(kPolicyName1, std::move(merged));
@@ -578,6 +583,107 @@ TEST_F(PolicyConversionsClientTest, GetPolicyValuesMojo_AllSourcesMerged) {
             policies.at(kPolicyName2)->all_sources_merged);
   EXPECT_EQ(std::nullopt, policies.at(kPolicyName3)->all_sources_merged);
 }
+
+// A source that wasn't merged doesn't count as merged even though its value
+// equals the merged value.
+TEST_F(PolicyConversionsClientTest,
+       GetPolicyValuesMojo_AllSourcesMerged_UnmergedSupersededSource) {
+  PolicyMap::Entry entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("a").Append("b")), nullptr);
+  entry.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+      base::Value(base::ListValue().Append("a")), nullptr));
+  // Has a different level, so it isn't merged, but its value equals the merged
+  // value.
+  entry.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_RECOMMENDED, POLICY_SCOPE_MACHINE,
+      POLICY_SOURCE_COMMAND_LINE,
+      base::Value(base::ListValue().Append("a").Append("b")), nullptr));
+
+  PolicyMap policy_map;
+  policy_map.Set(kPolicyName1, std::move(entry));
+  PolicyListMerger merger({kPolicyName1});
+  policy_map.MergeValues({&merger});
+  StubPolicyConversionsClient client;
+
+  EXPECT_EQ(std::optional<bool>(false),
+            GetPolicyValuesMojo(client, policy_map, std::nullopt)
+                .at(kPolicyName1)
+                ->all_sources_merged);
+}
+
+class PolicyConversionsClientUserCloudMergeTest
+    : public PolicyConversionsClientTest,
+      public ::testing::WithParamInterface<bool> {};
+
+TEST_P(PolicyConversionsClientUserCloudMergeTest, AllSourcesMerged) {
+  const bool user_cloud_merging_allowed = GetParam();
+
+  // The machine cloud value wins. The platform value can always be merged into
+  // it, so the policy is merged either way.
+  PolicyMap::Entry machine_cloud_wins(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("a")), nullptr);
+  machine_cloud_wins.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("b")), nullptr));
+  machine_cloud_wins.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
+      base::Value(base::ListValue().Append("c")), nullptr));
+
+  // The user cloud value wins, as it does when
+  // CloudUserPolicyOverridesCloudMachinePolicy is enabled.
+  PolicyMap::Entry user_cloud_wins(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("b")), nullptr);
+  user_cloud_wins.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("a")), nullptr));
+
+  // Machine cloud and user cloud set the same value, so after merging both are
+  // marked `ConflictType::Supersede` rather than `ConflictType::Merged`.
+  PolicyMap::Entry same_value(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("x")), nullptr);
+  same_value.AddConflictingPolicy(PolicyMap::Entry(
+      POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+      base::Value(base::ListValue().Append("x")), nullptr));
+
+  PolicyMap policy_map;
+  policy_map.Set(kPolicyName1, std::move(machine_cloud_wins));
+  policy_map.Set(kPolicyName2, std::move(user_cloud_wins));
+  policy_map.Set(kPolicyName3, std::move(same_value));
+  PolicyListMerger merger({kPolicyName1, kPolicyName2, kPolicyName3});
+  merger.SetAllowUserCloudPolicyMerging(user_cloud_merging_allowed);
+  policy_map.MergeValues({&merger});
+  StubPolicyConversionsClient client;
+
+  base::flat_map<std::string, mojom::PolicyPtr> policies =
+      GetPolicyValuesMojo(client, policy_map, std::nullopt);
+  EXPECT_EQ(std::optional<bool>(user_cloud_merging_allowed),
+            policies.at(kPolicyName1)->all_sources_merged);
+  // Without user cloud merging, the user cloud value is the only other source
+  // in these policies, so they aren't merged at all.
+  const std::optional<bool> expected =
+      user_cloud_merging_allowed ? std::optional<bool>(true) : std::nullopt;
+  EXPECT_EQ(expected, policies.at(kPolicyName2)->all_sources_merged);
+  EXPECT_EQ(expected, policies.at(kPolicyName3)->all_sources_merged);
+
+  base::DictValue dict_policies =
+      GetPolicyValues(client, policy_map, std::nullopt);
+  EXPECT_EQ(std::optional<bool>(user_cloud_merging_allowed),
+            dict_policies.FindBoolByDottedPath(
+                base::StrCat({kPolicyName1, ".allSourcesMerged"})));
+  EXPECT_EQ(expected, dict_policies.FindBoolByDottedPath(
+                          base::StrCat({kPolicyName2, ".allSourcesMerged"})));
+  EXPECT_EQ(expected, dict_policies.FindBoolByDottedPath(
+                          base::StrCat({kPolicyName3, ".allSourcesMerged"})));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PolicyConversionsClientUserCloudMergeTest,
+                         ::testing::Bool());
 
 TEST_F(PolicyConversionsClientTest, GetPolicyValues_ConflictTypes) {
   PolicyMap::Entry entry(POLICY_LEVEL_MANDATORY, POLICY_SCOPE_MACHINE,
