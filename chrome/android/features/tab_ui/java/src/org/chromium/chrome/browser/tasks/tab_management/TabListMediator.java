@@ -1874,6 +1874,7 @@ public class TabListMediator implements TabListNotificationHandler {
                     new TabListGroupMenuCoordinator(
                             mOnTabGroupMenuItemClickedCallback,
                             this::isIncognitoBranded,
+                            this::isOffTheRecord,
                             tabGroupSyncService,
                             collaborationService,
                             mActivity);
@@ -2681,7 +2682,7 @@ public class TabListMediator implements TabListNotificationHandler {
         }
         if (mOriginalProfile == null
                 || !PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mOriginalProfile)
-                || isIncognitoBranded()) {
+                || isOffTheRecord()) {
             return;
         }
         assert mGridLayoutManager != null;
@@ -2714,7 +2715,7 @@ public class TabListMediator implements TabListNotificationHandler {
     @VisibleForTesting
     void recordPriceAnnotationsEnabledMetrics() {
         if (!mTabListConfig.supportsMessageCards
-                || isIncognitoBranded()
+                || isOffTheRecord()
                 || !mTabListConfig.supportsTabGroups
                 || mOriginalProfile == null
                 || !PriceTrackingFeatures.isPriceAnnotationsEligible(mOriginalProfile)) {

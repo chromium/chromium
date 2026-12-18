@@ -1226,7 +1226,7 @@ public class VerticalTabListCoordinator {
     private void handleNewTabButtonClick() {
         TabModel model = mTabModelSelector.getCurrentModel();
 
-        if (!model.isIncognitoBranded()) model.commitAllTabClosures();
+        if (!model.isOffTheRecord()) model.commitAllTabClosures();
         TabCreatorUtil.launchNtp(model.getTabCreator());
         RecordUserAction.record("MobileNewTabOpened.VerticalTabs");
     }

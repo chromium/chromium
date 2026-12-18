@@ -323,11 +323,11 @@ public class TabItemPickerCoordinator {
     private boolean isTabEligibleForPicker(@Nullable Tab tab) {
         if (tab == null) return false;
         if (FuseboxTabUtils.isTabEligibleForAttachment(tab)) return true;
-        if (mIncludeNtpTabs && !tab.isIncognitoBranded() && UrlUtilities.isNtpUrl(tab.getUrl())) {
+        if (mIncludeNtpTabs && !tab.isOffTheRecord() && UrlUtilities.isNtpUrl(tab.getUrl())) {
             return true;
         }
         // Local PDFs have a chrome-native:// URL, so they are not eligible above.
-        return mIncludePdfTabs && !tab.isIncognitoBranded() && isPdfTab(tab);
+        return mIncludePdfTabs && !tab.isOffTheRecord() && isPdfTab(tab);
     }
 
     /** Returns whether the given tab is displaying a native PDF page. */

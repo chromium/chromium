@@ -1501,32 +1501,41 @@ public class VerticalTabListCoordinatorUnitTest {
         verifyNoInteractions(mVerticalTabsActionDelegate);
     }
 
-    @Test
-    public void testNewTabButtonClick() {
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+    private void clickNewTabButtonAndVerify(boolean expectCommitAllTabClosures) {
         createCoordinator();
         ImageButton newTabButton = mCoordinator.getView().findViewById(R.id.new_tab_button);
         assertNotNull(newTabButton);
         UserActionTester userActionTester = new UserActionTester();
         newTabButton.performClick();
-        verify(mTabModel).commitAllTabClosures();
+        if (expectCommitAllTabClosures) {
+            verify(mTabModel).commitAllTabClosures();
+        } else {
+            verify(mTabModel, never()).commitAllTabClosures();
+        }
         verify(mTabCreator).launchNtp(TabLaunchType.FROM_CHROME_UI);
         assertTrue(userActionTester.getActions().contains("MobileNewTabOpened.VerticalTabs"));
         userActionTester.tearDown();
     }
 
     @Test
+    public void testNewTabButtonClick() {
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.isOffTheRecord()).thenReturn(false);
+        clickNewTabButtonAndVerify(/* expectCommitAllTabClosures= */ true);
+    }
+
+    @Test
     public void testNewTabButtonClick_Incognito() {
         when(mTabModel.isIncognitoBranded()).thenReturn(true);
-        createCoordinator();
-        ImageButton newTabButton = mCoordinator.getView().findViewById(R.id.new_tab_button);
-        assertNotNull(newTabButton);
-        UserActionTester userActionTester = new UserActionTester();
-        newTabButton.performClick();
-        verify(mTabModel, never()).commitAllTabClosures();
-        verify(mTabCreator).launchNtp(TabLaunchType.FROM_CHROME_UI);
-        assertTrue(userActionTester.getActions().contains("MobileNewTabOpened.VerticalTabs"));
-        userActionTester.tearDown();
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        clickNewTabButtonAndVerify(/* expectCommitAllTabClosures= */ false);
+    }
+
+    @Test
+    public void testNewTabButtonClick_OffTheRecord() {
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        clickNewTabButtonAndVerify(/* expectCommitAllTabClosures= */ false);
     }
 
     @Test

@@ -9858,7 +9858,7 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
-    public void testDataProvider_UpdateLayout_UsesProviderIncognito() {
+    public void testDataProvider_UpdateLayout_UsesProviderOffTheRecord() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
@@ -9878,8 +9878,8 @@ public class TabListMediatorUnitTest {
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
         mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
-        // Only the provider says incognito, so the price message isn't moved.
-        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        // Only the provider says off the record (non-incognito), so the price message isn't moved.
+        when(mTabListDataProvider.isOffTheRecord()).thenReturn(true);
 
         mMediator.updateLayout();
 
@@ -9887,16 +9887,16 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
-    public void testDataProvider_RecordPriceAnnotationsEnabledMetrics_UsesProviderIncognito() {
+    public void testDataProvider_RecordPriceAnnotationsEnabledMetrics_UsesProviderOffTheRecord() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        // Last recorded a day ago, so only incognito keeps it from recording now.
+        // Last recorded a day ago, so only off-the-record keeps it from recording now.
         mPricePrefs.setLong(
                 Pref.PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
                 System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1));
-        // Only the provider says incognito.
-        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        // Only the provider says off the record (non-incognito).
+        when(mTabListDataProvider.isOffTheRecord()).thenReturn(true);
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("Commerce.PriceDrop.AnnotationsEnabled")

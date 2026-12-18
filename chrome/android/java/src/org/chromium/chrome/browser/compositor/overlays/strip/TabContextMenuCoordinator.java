@@ -670,10 +670,13 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         List<Tab> tabs = TabModelUtils.getTabsById(ids, tabModel, /* allowClosing= */ false);
         assert !tabs.isEmpty() : "Empty tab list provided";
         boolean isIncognito = tabModel.isIncognitoBranded();
+        boolean isOffTheRecord = tabModel.isOffTheRecord();
         if (tabs.size() == 1) {
-            buildMenuActionItemsForSingleTab(itemList, anchorInfo, tabs, isIncognito);
+            buildMenuActionItemsForSingleTab(
+                    itemList, anchorInfo, tabs, isIncognito, isOffTheRecord);
         } else {
-            buildMenuActionItemsForMultipleTabs(itemList, anchorInfo, tabs, isIncognito);
+            buildMenuActionItemsForMultipleTabs(
+                    itemList, anchorInfo, tabs, isIncognito, isOffTheRecord);
         }
     }
 
@@ -717,7 +720,11 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     }
 
     private void buildMenuActionItemsForSingleTab(
-            ModelList itemList, AnchorInfo anchorInfo, List<Tab> tabs, boolean isIncognito) {
+            ModelList itemList,
+            AnchorInfo anchorInfo,
+            List<Tab> tabs,
+            boolean isIncognito,
+            boolean isOffTheRecord) {
         itemList.add(createNewTabDirectionalItem(isIncognito));
         itemList.add(createMoveToTabGroupItem(anchorInfo, tabs, isIncognito));
         if (TabGroupUtils.isAnyTabInGroup(tabs)) {
@@ -742,14 +749,14 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
-        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isIncognito) {
+        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
             itemList.add(createAddTabToReadingListItem(anchorInfo));
         }
-        if (!isIncognito && shouldShowSendTabToSelfMenuItem(tabs.get(0))) {
+        if (!isOffTheRecord && shouldShowSendTabToSelfMenuItem(tabs.get(0))) {
             itemList.add(createSendTabToSelfMenuItem());
             itemList.add(buildMenuDivider(isIncognito));
         }
-        appendGlicItems(itemList, tabs, isIncognito);
+        appendGlicItems(itemList, tabs, isOffTheRecord);
         addVerticalTabsItems(itemList, isIncognito);
         addExtensionItems(itemList, anchorInfo, isIncognito);
         itemList.add(createCloseItem(isIncognito));
@@ -762,7 +769,11 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     }
 
     private void buildMenuActionItemsForMultipleTabs(
-            ModelList itemList, AnchorInfo anchorInfo, List<Tab> tabs, boolean isIncognito) {
+            ModelList itemList,
+            AnchorInfo anchorInfo,
+            List<Tab> tabs,
+            boolean isIncognito,
+            boolean isOffTheRecord) {
         itemList.add(createNewTabDirectionalItem(isIncognito));
         itemList.add(createMoveToTabGroupItem(anchorInfo, tabs, isIncognito));
         if (TabGroupUtils.isAnyTabInGroup(tabs)) {
@@ -782,10 +793,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
-        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isIncognito) {
+        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
             itemList.add(createAddTabToReadingListItem(anchorInfo));
         }
-        appendGlicItems(itemList, tabs, isIncognito);
+        appendGlicItems(itemList, tabs, isOffTheRecord);
         addVerticalTabsItems(itemList, isIncognito);
         addExtensionItems(itemList, anchorInfo, isIncognito);
         itemList.add(createCloseItem(isIncognito));
@@ -841,10 +852,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
      *
      * @param itemList The menu model the Glic items are appended to.
      * @param tabs The tab(s) the context menu is acting on.
-     * @param isIncognito Whether the menu is being built for an incognito tab model.
+     * @param isOffTheRecord Whether the menu is being built for an off-the-record tab model.
      */
-    private void appendGlicItems(ModelList itemList, List<Tab> tabs, boolean isIncognito) {
-        if (isIncognito) return;
+    private void appendGlicItems(ModelList itemList, List<Tab> tabs, boolean isOffTheRecord) {
+        if (isOffTheRecord) return;
         Profile profile = getTabModel().getProfile();
         if (profile == null || !GlicContextMenuUtils.shouldShowGeminiOnTabStrip(profile)) {
             return;
@@ -857,7 +868,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         // divider, and never add a trailing one; the following group owns its
         // own separator, so this stays correct even if Glic ends the menu.
         if (!itemList.isEmpty() && itemList.get(itemList.size() - 1).type != ListItemType.DIVIDER) {
-            itemList.add(buildMenuDivider(isIncognito));
+            itemList.add(buildMenuDivider(/* isIncognito= */ false));
         }
 
         List<ListItem> submenuItems = new ArrayList<>();
@@ -878,7 +889,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         List<ConversationInfo> recentInstances =
                 glicService.getRecentlyActiveInstances(MAX_GLIC_RECENT_CONVERSATIONS);
         if (!recentInstances.isEmpty()) {
-            submenuItems.add(buildMenuDivider(isIncognito));
+            submenuItems.add(buildMenuDivider(/* isIncognito= */ false));
             for (ConversationInfo info : recentInstances) {
                 submenuItems.add(
                         buildGlicShareItem(
@@ -903,7 +914,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         itemList.add(
                 new ListItemBuilder()
                         .withTitle(shareTitle)
-                        .withIsIncognito(isIncognito)
+                        .withIsIncognito(false)
                         .withSubmenuItems(submenuItems)
                         .build());
 
@@ -912,7 +923,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                     new ListItemBuilder()
                             .withTitleRes(R.string.tab_cxmenu_glic_unshare)
                             .withMenuId(R.id.glic_unshare_menu_id)
-                            .withIsIncognito(isIncognito)
+                            .withIsIncognito(false)
                             .build());
         }
     }

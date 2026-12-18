@@ -384,7 +384,6 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     @Test
     @Feature("Tab Strip Group Context Menu")
     public void testListMenuItems_NonIncognitoOtr_FiltersRegularWindowsWithUnbrandedStyling() {
-        setUpCollaborationMocks();
         setUpCustomViewMocks();
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
@@ -401,12 +400,19 @@ public class TabGroupContextMenuCoordinatorUnitTest {
 
         verify(mMultiInstanceManager).getInstanceInfo(ACTIVE | OFF_THE_RECORD);
         verify(mMultiInstanceManager, never()).getInstanceInfo(ACTIVE | REGULAR);
-        assertEquals("Number of items in the list menu is incorrect", 8, modelList.size());
+        assertEquals("Number of items in the list menu is incorrect", 5, modelList.size());
         verifyNormalListItems(
-                modelList, 4, /* isIncognito= */ false, List.of(INCOGNITO_WINDOW_TITLE));
+                modelList, 3, /* isIncognito= */ false, List.of(INCOGNITO_WINDOW_TITLE));
+        for (int i = 0; i < modelList.size(); i++) {
+            if (modelList.get(i).model.containsKey(ListMenuItemProperties.MENU_ITEM_ID)) {
+                int menuItemId = modelList.get(i).model.get(ListMenuItemProperties.MENU_ITEM_ID);
+                assertNotEquals(R.id.share_group, menuItemId);
+                assertNotEquals(R.id.delete_tab_group, menuItemId);
+            }
+        }
         assertNotEquals(
                 R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
-                modelList.get(5).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+                modelList.get(4).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
     }
 
     @Test
@@ -447,6 +453,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         setUpCustomViewMocks();
         setUpCollaborationMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         // Build custom view first to setup menu view.
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
         mTabGroupContextMenuCoordinator.buildCustomView(mMenuView, /* isIncognito= */ false);

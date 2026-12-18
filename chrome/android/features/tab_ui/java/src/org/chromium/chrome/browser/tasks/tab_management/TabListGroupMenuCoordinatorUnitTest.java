@@ -83,6 +83,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     private View mView;
     private SavedTabGroup mSavedTabGroup;
     private boolean mIsIncognito;
+    private boolean mIsOffTheRecord;
 
     @Before
     public void setUp() {
@@ -106,6 +107,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
                         new TabListGroupMenuCoordinator(
                                 mOnItemClickedCallback,
                                 () -> mIsIncognito,
+                                () -> mIsOffTheRecord,
                                 mTabGroupSyncService,
                                 mCollaborationService,
                                 mActivity));
@@ -189,11 +191,32 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = true;
+        mIsOffTheRecord = true;
         mMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         assertListMenuItemsAre(modelList, menuIds);
+    }
+
+    @Test
+    public void testBuildMenuItems_nonIncognitoOffTheRecord() {
+        mIsIncognito = false;
+        mIsOffTheRecord = true;
+        when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
+        when(mServiceStatus.isAllowedToCreate()).thenReturn(true);
+        ModelList modelList = new ModelList();
+
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
+
+        assertListMenuItemsAre(
+                modelList, List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.ungroup_tab));
+        for (int i = 0; i < modelList.size(); i++) {
+            assertEquals(
+                    "Non-incognito OTR should use default non-incognito style",
+                    R.style.TextAppearance_BrowserUIListMenuItem,
+                    modelList.get(i).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+        }
     }
 
     @Test
@@ -230,6 +253,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = true;
+        mIsOffTheRecord = true;
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         // Incognito so is not synced so not deletable or shareable.
@@ -238,6 +262,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = false;
+        mIsOffTheRecord = false;
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
@@ -321,6 +346,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = true;
+        mIsOffTheRecord = true;
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         for (int i = 0; i < modelList.size(); i++) {

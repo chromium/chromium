@@ -434,6 +434,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
     @Override
     protected void buildMenuActionItems(ModelList itemList, TabGroupId id) {
         boolean isIncognito = getTabModel().isIncognitoBranded();
+        boolean isOffTheRecord = getTabModel().isOffTheRecord();
         @Nullable String collaborationId = getCollaborationIdOrNull(id);
         boolean hasCollaborationData =
                 TabShareUtils.isCollaborationIdValid(collaborationId)
@@ -461,7 +462,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                             .build());
         }
 
-        if (!isIncognito
+        if (!isOffTheRecord
                 && mCollaborationService != null
                 && mCollaborationService.getServiceStatus().isAllowedToCreate()
                 && !hasCollaborationData) {
@@ -485,7 +486,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             int groupTabCount = tabGroupMetadata.tabIdsToUrls.size();
             int activeInstanceCount =
                     MultiWindowUtils.getInstanceCount(
-                            getActiveInstanceTypeForProfileType(getTabModel().isOffTheRecord()));
+                            getActiveInstanceTypeForProfileType(isOffTheRecord));
             boolean currentWindowHasOtherTabs = totalTabCount > groupTabCount;
             // Support moving the tab group to another window only if there are tabs other than the
             // group tabs, or if there are other active instances to move the tab group to.
@@ -516,8 +517,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
         // Need to check list is non-empty before calling addAll; otherwise we get assertion error.
         if (!reorderItems.isEmpty()) itemList.addAll(reorderItems);
 
-        // Delete does not make sense for incognito since the tab group is not saved to sync.
-        if ((mTabGroupSyncService != null) && !isIncognito && !hasCollaborationData) {
+        // Delete does not make sense for off the record since the tab group is not saved to sync.
+        if ((mTabGroupSyncService != null) && !isOffTheRecord && !hasCollaborationData) {
             itemList.add(buildMenuDivider(isIncognito));
 
             itemList.add(

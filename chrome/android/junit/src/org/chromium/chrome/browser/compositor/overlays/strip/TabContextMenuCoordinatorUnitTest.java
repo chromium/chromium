@@ -4292,6 +4292,43 @@ public class TabContextMenuCoordinatorUnitTest {
     @Test
     @Feature("Tab Strip Context Menu")
     @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":show_gemini_on_tab_strip/true")
+    public void testNonIncognitoOtr_hidesReadingListSendTabToSelfAndGlicWithUnbrandedStyling() {
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        initializeCoordinatorForTesting(TabStripLayoutType.HORIZONTAL);
+        enableGlic();
+        addSingleTab();
+        mTabModel.addTab(
+                mTab2,
+                TabModel.INVALID_TAB_INDEX,
+                TabLaunchType.FROM_CHROME_UI,
+                TabCreationState.LIVE_IN_FOREGROUND);
+
+        for (AnchorInfo anchorInfo :
+                List.of(
+                        new AnchorInfo(TAB_ID, Collections.singletonList(TAB_ID)),
+                        new AnchorInfo(TAB_ID, List.of(TAB_ID, TAB_ID_2)))) {
+            var modelList = new ModelList();
+            mTabContextMenuCoordinator.configureMenuItemsForTesting(modelList, anchorInfo);
+
+            assertNull(
+                    "Reading List should be hidden in non-Incognito OTR",
+                    findItemByMenuId(modelList, R.id.add_tab_to_reading_list_menu_id));
+            assertNull(
+                    "Send Tab to Self should be hidden in non-Incognito OTR",
+                    findItemByMenuId(modelList, R.id.send_to_your_device_menu_id));
+            assertGlicShareAndUnshareAbsent(modelList, "in non-Incognito OTR");
+            ListItem closeItem = findItemByMenuId(modelList, R.id.close_tab);
+            assertNotNull(closeItem);
+            assertNotEquals(
+                    R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                    closeItem.model.get(TEXT_APPEARANCE_ID));
+        }
+    }
+
+    @Test
+    @Feature("Tab Strip Context Menu")
+    @EnableFeatures(ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU + ":show_gemini_on_tab_strip/true")
     public void testGlicShareItem_notShownWhenGlicNotReady() {
         // Flag is on and a service is available, but Glic is not ready for the profile.
         GlicEnabling.setEnabledForTesting(false);

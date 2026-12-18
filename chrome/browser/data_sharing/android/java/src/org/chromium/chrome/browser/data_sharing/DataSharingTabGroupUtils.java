@@ -89,8 +89,8 @@ public class DataSharingTabGroupUtils {
             TabModel tabModel, @Nullable List<Tab> tabsToRemove) {
         GroupsPendingDestroy destroyedGroups = new GroupsPendingDestroy();
 
-        // Collaborations are not possible in incognito branded mode.
-        if (tabsToRemove == null || tabsToRemove.isEmpty() || tabModel.isIncognitoBranded()) {
+        // Collaborations are not possible in off the record mode.
+        if (tabsToRemove == null || tabsToRemove.isEmpty() || tabModel.isOffTheRecord()) {
             return destroyedGroups;
         }
 
@@ -160,10 +160,8 @@ public class DataSharingTabGroupUtils {
      */
     public static List<Tab> createPlaceholderTabInGroups(
             TabModel tabModel, @Nullable List<LocalTabGroupId> localTabGroupIds) {
-        // This functionality is not supported in incognito mode.
-        if (localTabGroupIds == null
-                || localTabGroupIds.isEmpty()
-                || tabModel.isIncognitoBranded()) {
+        // This functionality is not supported in off the record mode.
+        if (localTabGroupIds == null || localTabGroupIds.isEmpty() || tabModel.isOffTheRecord()) {
             return Collections.emptyList();
         }
 

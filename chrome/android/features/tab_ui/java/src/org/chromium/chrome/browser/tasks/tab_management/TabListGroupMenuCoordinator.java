@@ -42,11 +42,13 @@ import java.util.function.BooleanSupplier;
 public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator {
     private final Activity mActivity;
     private final BooleanSupplier mIsIncognitoSupplier;
+    private final BooleanSupplier mIsOffTheRecordSupplier;
     private boolean mIsMenuFocusableUponCreation;
 
     /**
      * @param onItemClicked A callback for listening to clicks.
      * @param isIncognitoSupplier Supplies whether the tab list uses the incognito look.
+     * @param isOffTheRecordSupplier Supplies whether the tab list is off the record.
      * @param tabGroupSyncService Used to checking if a group is shared or synced.
      * @param collaborationService Used to fetch collaboration and group data.
      * @param activity The {@link Context} that the coordinator resides in.
@@ -54,6 +56,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
     public TabListGroupMenuCoordinator(
             OnItemClickedCallback<TabGroupId> onItemClicked,
             BooleanSupplier isIncognitoSupplier,
+            BooleanSupplier isOffTheRecordSupplier,
             @Nullable TabGroupSyncService tabGroupSyncService,
             CollaborationService collaborationService,
             Activity activity) {
@@ -68,6 +71,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                 activity);
         mActivity = activity;
         mIsIncognitoSupplier = isIncognitoSupplier;
+        mIsOffTheRecordSupplier = isOffTheRecordSupplier;
     }
 
     /**
@@ -163,6 +167,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                 TabShareUtils.isCollaborationIdValid(collaborationId)
                         && mCollaborationService.getServiceStatus().isAllowedToJoin();
         boolean isIncognito = mIsIncognitoSupplier.getAsBoolean();
+        boolean isOffTheRecord = mIsOffTheRecordSupplier.getAsBoolean();
 
         itemList.add(
                 buildListItem(
@@ -184,7 +189,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                             R.id.ungroup_tab,
                             R.drawable.ic_ungroup_tabs_24dp,
                             isIncognito));
-            if (!isIncognito && mCollaborationService.getServiceStatus().isAllowedToCreate()) {
+            if (!isOffTheRecord && mCollaborationService.getServiceStatus().isAllowedToCreate()) {
                 itemList.add(
                         buildListItem(
                                 R.string.share_tab_group_menu_item,
@@ -193,7 +198,7 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                                 /* isIncognito= */ false));
             }
         } else {
-            assert !isIncognito;
+            assert !isOffTheRecord;
             itemList.add(
                     buildListItem(
                             R.string.tab_grid_manage_button_text,
@@ -202,8 +207,8 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                             /* isIncognito= */ false));
         }
 
-        // Delete does not make sense for incognito since the tab group is not saved to sync.
-        if (mTabGroupSyncService != null && !isIncognito && !hasCollaborationData) {
+        // Delete does not make sense for off the record since the tab group is not saved to sync.
+        if (mTabGroupSyncService != null && !isOffTheRecord && !hasCollaborationData) {
 
             itemList.add(
                     buildListItem(

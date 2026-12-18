@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +68,7 @@ public class DataSharingTabGroupUtilsUnitTest {
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabCreator mTabCreator;
     @Mock private Tab mTab;
+    @Mock private TabModel mOtrTabModel;
 
     @Before
     public void setUp() {
@@ -119,6 +121,22 @@ public class DataSharingTabGroupUtilsUnitTest {
                 DataSharingTabGroupUtils.getSyncedGroupsDestroyedByTabRemoval(
                         tabModel, List.of(mTab));
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    public void testOffTheRecordTabModel_ReturnsEarlyBeforeProfileLookup() {
+        when(mOtrTabModel.isOffTheRecord()).thenReturn(true);
+
+        GroupsPendingDestroy destroyed =
+                DataSharingTabGroupUtils.getSyncedGroupsDestroyedByTabRemoval(
+                        mOtrTabModel, List.of(mTab));
+        assertTrue(destroyed.isEmpty());
+
+        List<Tab> placeholders =
+                DataSharingTabGroupUtils.createPlaceholderTabInGroups(
+                        mOtrTabModel, List.of(LOCAL_TAB_GROUP_ID_1));
+        assertTrue(placeholders.isEmpty());
+        verify(mOtrTabModel, never()).getProfile();
     }
 
     @Test

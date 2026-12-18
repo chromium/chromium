@@ -391,14 +391,14 @@ public class TabItemPickerCoordinatorUnitTest {
         provider.destroy();
     }
 
-    private Tab mockNativePageTab(int tabId, GURL url, boolean isPdf, boolean isIncognito) {
+    private Tab mockNativePageTab(int tabId, GURL url, boolean isPdf, boolean isOffTheRecord) {
         Tab tab = mockTabActiveState(tabId, true);
         NativePage nativePage = Mockito.mock(NativePage.class);
         when(nativePage.isPdf()).thenReturn(isPdf);
         when(tab.getUrl()).thenReturn(url);
         when(tab.isNativePage()).thenReturn(true);
         when(tab.getNativePage()).thenReturn(nativePage);
-        when(tab.isIncognitoBranded()).thenReturn(isIncognito);
+        when(tab.isOffTheRecord()).thenReturn(isOffTheRecord);
         return tab;
     }
 
@@ -457,15 +457,15 @@ public class TabItemPickerCoordinatorUnitTest {
     public void testOnCachedTabIdsRetrieved_LocalPdfTabIncludedWhenRequested() {
         Tab webTab = mockTabActiveState(1, true);
         Tab localPdfTab =
-                mockNativePageTab(2, LOCAL_PDF_URL, /* isPdf= */ true, /* isIncognito= */ false);
+                mockNativePageTab(2, LOCAL_PDF_URL, /* isPdf= */ true, /* isOffTheRecord= */ false);
         Tab ntpTab =
                 mockNativePageTab(
                         3,
                         JUnitTestGURLs.NTP_NATIVE_URL,
                         /* isPdf= */ false,
-                        /* isIncognito= */ false);
-        Tab incognitoPdfTab =
-                mockNativePageTab(4, LOCAL_PDF_URL, /* isPdf= */ true, /* isIncognito= */ true);
+                        /* isOffTheRecord= */ false);
+        Tab otrPdfTab =
+                mockNativePageTab(4, LOCAL_PDF_URL, /* isPdf= */ true, /* isOffTheRecord= */ true);
 
         List<Tab> shownTabs =
                 showPickerAndGetShownTabs(
@@ -474,7 +474,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* shouldShowSelectTabsIph= */ false,
                         /* preselectedTabIds= */ new ArrayList<>(),
                         mRegularTabModel,
-                        Arrays.asList(webTab, localPdfTab, ntpTab, incognitoPdfTab));
+                        Arrays.asList(webTab, localPdfTab, ntpTab, otrPdfTab));
 
         assertEquals(Arrays.asList(webTab, localPdfTab), shownTabs);
     }
@@ -483,7 +483,7 @@ public class TabItemPickerCoordinatorUnitTest {
     public void testOnCachedTabIdsRetrieved_LocalPdfTabExcludedByDefault() {
         Tab webTab = mockTabActiveState(1, true);
         Tab localPdfTab =
-                mockNativePageTab(2, LOCAL_PDF_URL, /* isPdf= */ true, /* isIncognito= */ false);
+                mockNativePageTab(2, LOCAL_PDF_URL, /* isPdf= */ true, /* isOffTheRecord= */ false);
 
         List<Tab> shownTabs =
                 showPickerAndGetShownTabs(
@@ -505,22 +505,22 @@ public class TabItemPickerCoordinatorUnitTest {
                         2,
                         JUnitTestGURLs.NTP_NATIVE_URL,
                         /* isPdf= */ false,
-                        /* isIncognito= */ false);
+                        /* isOffTheRecord= */ false);
         Tab chromeNtpTab =
                 mockNativePageTab(
-                        3, JUnitTestGURLs.NTP_URL, /* isPdf= */ false, /* isIncognito= */ false);
+                        3, JUnitTestGURLs.NTP_URL, /* isPdf= */ false, /* isOffTheRecord= */ false);
         Tab chromeAboutTab =
                 mockNativePageTab(
                         4,
                         JUnitTestGURLs.CHROME_ABOUT,
                         /* isPdf= */ false,
-                        /* isIncognito= */ false);
-        Tab incognitoNtpTab =
+                        /* isOffTheRecord= */ false);
+        Tab otrNtpTab =
                 mockNativePageTab(
                         5,
                         JUnitTestGURLs.NTP_NATIVE_URL,
                         /* isPdf= */ false,
-                        /* isIncognito= */ true);
+                        /* isOffTheRecord= */ true);
 
         List<Tab> shownTabs =
                 showPickerAndGetShownTabs(
@@ -530,11 +530,7 @@ public class TabItemPickerCoordinatorUnitTest {
                         /* preselectedTabIds= */ new ArrayList<>(),
                         mRegularTabModel,
                         Arrays.asList(
-                                webTab,
-                                nativeNtpTab,
-                                chromeNtpTab,
-                                chromeAboutTab,
-                                incognitoNtpTab));
+                                webTab, nativeNtpTab, chromeNtpTab, chromeAboutTab, otrNtpTab));
 
         assertEquals(Arrays.asList(webTab, nativeNtpTab, chromeNtpTab), shownTabs);
     }
@@ -547,10 +543,10 @@ public class TabItemPickerCoordinatorUnitTest {
                         2,
                         JUnitTestGURLs.NTP_NATIVE_URL,
                         /* isPdf= */ false,
-                        /* isIncognito= */ false);
+                        /* isOffTheRecord= */ false);
         Tab chromeNtpTab =
                 mockNativePageTab(
-                        3, JUnitTestGURLs.NTP_URL, /* isPdf= */ false, /* isIncognito= */ false);
+                        3, JUnitTestGURLs.NTP_URL, /* isPdf= */ false, /* isOffTheRecord= */ false);
 
         List<Tab> shownTabs =
                 showPickerAndGetShownTabs(
