@@ -20,10 +20,6 @@
 
 namespace flag_descriptions {
 
-inline constexpr char kAIHubNewBadgeName[] = "AI Hub New Badge";
-inline constexpr char kAIHubNewBadgeDescription[] =
-    "Enables showing a new badge on the AI Hub button in the toolbar.";
-
 inline constexpr char kAIOmniboxAskPlaceholderName[] =
     "AI Omnibox Ask Placeholder";
 inline constexpr char kAIOmniboxAskPlaceholderDescription[] =

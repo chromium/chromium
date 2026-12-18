@@ -174,7 +174,6 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHFollowWhileBrowsingFeature,
     &kIPHHomeCustomizationMenuFeature,
     &kIPHiOSActiveDaysTrackingFeature,
-    &kIPHiOSAIHubNewBadge,
     &kIPHiOSBackendPromoFeature,
     &kIPHiOSBackgroundNewBadge,
     &kIPHiOSBottomOmniboxFeature,

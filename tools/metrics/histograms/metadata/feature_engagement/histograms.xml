@@ -387,8 +387,6 @@ chromium-metrics-reviews@google.com.
       summary="Cooldown group for interruptive IPHs on Android."/>
   <variant name="IPH_iOSAddressPromoDesktop"
       summary="showing the iOS address promo on desktop"/>
-  <variant name="IPH_iOSAIHubNewBadge"
-      summary="AI Hub entrypoint on the omnibox"/>
   <variant name="IPH_iOSBackendPromoFeature"
       summary="showing a backend-driven promo on iOS"/>
   <variant name="IPH_iOSBackgroundNewBadge"

@@ -582,7 +582,6 @@ should be able to be added at any place in this file.
       summary="Cooldown group for interruptive IPHs on Android."/>
   <variant name="_iOSAddressPromoDesktop"
       summary="For iOSAddressPromoDesktop feature"/>
-  <variant name="_iOSAIHubNewBadge" summary="For AI Hub New Badge feature."/>
   <variant name="_iOSBackendPromoFeature"
       summary="For iOSBackendPromoFeature feature."/>
   <variant name="_iOSBackgroundNewBadge"
@@ -20026,18 +20025,6 @@ should be able to be added at any place in this file.
   <description>
     Reported when Addresses Settings UI was dismissed. iOS only.
   </description>
-</action>
-
-<action name="MobileAIHubIconTapped">
-  <owner>joemerramos@google.com</owner>
-  <owner>bling-alchemy@google.com</owner>
-  <description>Reported when the user taps the AI Hub icon.</description>
-</action>
-
-<action name="MobileAIHubNewBadgeTapped">
-  <owner>joemerramos@google.com</owner>
-  <owner>bling-alchemy@google.com</owner>
-  <description>Reported when the user taps the New Feature Badge</description>
 </action>
 
 <action name="MobileAIModeSearchPerformed">

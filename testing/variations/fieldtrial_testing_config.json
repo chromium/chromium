@@ -12536,7 +12536,6 @@
                 {
                     "name": "Enabled",
                     "enable_features": [
-                        "AIHubNewBadge",
                         "PageActionMenu"
                     ]
                 }

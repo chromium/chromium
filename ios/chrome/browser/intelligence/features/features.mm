@@ -401,11 +401,6 @@ bool IsGeminiPreciseLocationEnabled() {
   return base::FeatureList::IsEnabled(kGeminiPreciseLocation);
 }
 
-BASE_FEATURE(kAIHubNewBadge, base::FEATURE_DISABLED_BY_DEFAULT);
-bool IsAIHubNewBadgeEnabled() {
-  return IsPageActionMenuEnabled();
-}
-
 bool ShouldDeleteGeminiConsentPref() {
   return base::FeatureList::IsEnabled(kDeleteGeminiConsentPref);
 }

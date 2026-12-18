@@ -192,15 +192,12 @@ const char kIOSReaderModeUsed[] = "ios_reader_mode_used";
 const char kIOSReaderModeChipExpanded[] = "ios_reader_mode_chip_expanded";
 const char kIOSIPHBadgedReaderModeTriggered[] =
     "ios_iph_badged_reader_mode_triggered";
-const char kIOSAIHubNewBadgeTriggered[] = "ios_new_ai_hub_badge_triggered";
-const char kIOSAIHubNewBadgeUsed[] = "ios_new_ai_hub_badge_used";
 const char kIOSFullscreenPromosGroupTrigger[] =
     "fullscreen_promos_group_trigger";
 const char kIOSGeminiContextualCueChipTriggered[] =
     "ios_gemini_contextual_cue_chip_triggered";
 const char kIOSGeminiContextualCueChipUsed[] =
     "ios_gemini_contextual_cue_chip_used";
-const char kIOSGeminiEligiblity[] = "ios_gemini_eligiblity";
 const char kIOSIPHReaderModeOptionsUsed[] = "ios_iph_reader_mode_options_used";
 const char kIOSIPHReaderModeOptionsTriggered[] =
     "ios_iph_reader_mode_options_triggered";

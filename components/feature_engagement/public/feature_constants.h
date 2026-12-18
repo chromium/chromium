@@ -461,9 +461,6 @@ FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHiOSGeminiImageRemixFeature);
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHiOSBottomOmniboxFeature);
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHiOSGeminiExternalAppStoreEvent);
 
-// FET feature flag that enables AI Hub "New" badge.
-FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHiOSAIHubNewBadge);
-
 // FET feature flag that enables Gemini Live "New" badge.
 FEATURE_CONSTANTS_DECLARE_FEATURE(kIPHiOSGeminiLiveNewBadgeFeature);
 

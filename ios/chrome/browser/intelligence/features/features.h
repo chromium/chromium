@@ -76,10 +76,6 @@ BASE_DECLARE_FEATURE(kGeminiPreciseLocation);
 // Returns true if the precise location setting is enabled.
 bool IsGeminiPreciseLocationEnabled();
 
-// Feature flag to show the AI Hub new badge.
-BASE_DECLARE_FEATURE(kAIHubNewBadge);
-bool IsAIHubNewBadgeEnabled();
-
 // Whether the Gemini consent pref should be deleted on account change.
 bool ShouldDeleteGeminiConsentPref();
 

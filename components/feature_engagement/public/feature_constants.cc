@@ -1021,10 +1021,6 @@ BASE_FEATURE(kIPHiOSBackgroundNewBadge,
              "IPH_iOSBackgroundNewBadge",
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kIPHiOSAIHubNewBadge,
-             "IPH_iOSAIHubNewBadge",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kIPHiOSGeminiLiveNewBadgeFeature,
              "IPH_iOSGeminiLiveNewBadgeFeature",
              base::FEATURE_ENABLED_BY_DEFAULT);

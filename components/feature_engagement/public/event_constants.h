@@ -375,12 +375,6 @@ extern const char kIOSReaderModeChipExpanded[];
 // Event fired when the Reader Mode "What's new" badge is displayed.
 extern const char kIOSIPHBadgedReaderModeTriggered[];
 
-// Event fired when the AI Hub's "New" badge entrypoint is shown.
-extern const char kIOSAIHubNewBadgeTriggered[];
-
-// Event fired when the AI Hub's entry point is tapped.
-extern const char kIOSAIHubNewBadgeUsed[];
-
 // Event fired when a fullscreen promo is triggered, to manage group frequency.
 extern const char kIOSFullscreenPromosGroupTrigger[];
 
@@ -392,9 +386,6 @@ extern const char kIOSGeminiContextualCueChipUsed[];
 
 // Event fired when the Gemini Image Remix IPH is triggered.
 extern const char kIOSGeminiImageRemixIPHTrigger[];
-
-// Event fired when the user first became eligible for Ask Gemini.
-extern const char kIOSGeminiEligiblity[];
 
 // The user has tapped on the Reader Mode options in-product help.
 extern const char kIOSIPHReaderModeOptionsUsed[];

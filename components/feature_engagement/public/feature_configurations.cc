@@ -3578,44 +3578,6 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     return config;
   }
 
-  if (kIPHiOSAIHubNewBadge.name == feature->name) {
-    FeatureConfig config;
-    config.valid = true;
-    config.availability = kAlwaysAvailable;
-    config.session_rate = kNoRestrictions;
-
-    // This promo impacts/blocks the Gemini Image Remix IPH in the same session.
-    config.session_rate_impact.type = SessionRateImpact::Type::EXPLICIT;
-    config.session_rate_impact.affected_features.emplace();
-    config.session_rate_impact.affected_features->push_back(
-        kIPHiOSGeminiImageRemixFeature.name);
-
-    // This promo is blocked by the Gemini Image Remix IPH being shown at the
-    // same time.
-    config.blocked_by.type = BlockedBy::Type::EXPLICIT;
-    config.blocked_by.affected_features.emplace();
-    config.blocked_by.affected_features->push_back(
-        kIPHiOSGeminiImageRemixFeature.name);
-    config.blocking.type = Blocking::Type::NONE;
-
-    // Feature should show as long as the AI Hub was never used.
-    config.used =
-        EventConfig(events::kIOSAIHubNewBadgeUsed, Comparator(EQUAL, 0),
-                    /*window=*/kMaxWindowPeriod, /*storage=*/kMaxStoragePeriod);
-
-    // Should trigger no matter how many impressions there are.
-    config.trigger =
-        EventConfig(events::kIOSAIHubNewBadgeTriggered, kAlwaysTrue,
-                    kMaxStoragePeriod, kMaxStoragePeriod);
-
-    // This feature should show for 2 weeks after the client was first
-    // considered eligible for the AI Hub.
-    config.event_configs.insert(EventConfig(events::kIOSGeminiEligiblity,
-                                            Comparator(EQUAL, 1), /*window=*/14,
-                                            /*storage=*/kMaxStoragePeriod));
-    return config;
-  }
-
   if (kIPHiOSGeminiContextualCueChip.name == feature->name) {
     FeatureConfig config;
     config.valid = true;
