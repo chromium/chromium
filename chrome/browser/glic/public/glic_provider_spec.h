@@ -32,8 +32,13 @@ inline constexpr char kGeminiEnterpriseSettingsSectionId[] = "geminiEnterprise";
 // v1 client data storage items are migrated to it. Persisted; must not change.
 inline constexpr char kGeminiGuestUrlKey[] = "gemini.google.com";
 
-struct GeicProviderInitOptions {
-  std::optional<geic::GeicGuestUrl> guest_url;
+struct GlicProviderInitOptions {
+  // Validated Gemini Enterprise guest URL, set when latching to
+  // `GlicProvider::kGeminiEnterprise`.
+  std::optional<geic::GeicGuestUrl> geic_guest_url;
+  // Latched consumer Gemini guest URL preset, set when latching to
+  // `GlicProvider::kGemini` with a valid non-default preset selected.
+  std::optional<GURL> preset_guest_url;
   bool can_switch_between_gemini_providers = false;
 };
 
@@ -174,7 +179,7 @@ const GlicProviderSpec& GetGlicProviderSpec(Profile* profile);
 // Creates the per-profile `GlicProviderSpec` stored in `GlicProviderLatch`.
 std::unique_ptr<const GlicProviderSpec> CreateGlicProviderSpec(
     GlicProvider provider,
-    GeicProviderInitOptions geic_options);
+    GlicProviderInitOptions options);
 
 // Gemini Enterprise-specific provider configuration, exposed via
 // `GlicProviderSpec::GetGeicSpec()`.
@@ -244,9 +249,9 @@ class GlicProviderSpec {
   // profile, and unlatched profiles share a fallback spec.
   virtual const GlicFreStore& GetFreStore() const = 0;
   // Key for prefs that are kept per guest URL, e.g. the web client's client
-  // data storage. Gemini: the guest URL host, or `kGeminiGuestUrlKey` if it has
-  // none. Gemini Enterprise: the latched guest URL without query params that
-  // don't identify the GE instance (see `geic::GeicGuestUrl`).
+  // data storage. Gemini: the latched guest URL host, or `kGeminiGuestUrlKey`
+  // if it has none. Gemini Enterprise: the latched guest URL without query
+  // params that don't identify the GE instance (see `geic::GeicGuestUrl`).
   // Persisted; must not change.
   virtual std::string GetGuestUrlKey() const = 0;
   // Identifies this provider for detecting provider changes. Restricted by

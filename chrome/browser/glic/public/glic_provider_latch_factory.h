@@ -39,13 +39,13 @@ class GlicProviderLatchFactory : public ProfileKeyedServiceFactory {
   // factory would resolve. Must be called before `context`'s keyed services are
   // created, for example from a
   // `BrowserContextDependencyManager::RegisterCreateServicesCallbackForTesting`
-  // callback. Latches `geic_options` as is, without resolving the guest URL from
+  // callback. Latches `options` as is, without resolving the guest URL from
   // the command line, policy or Finch like the factory does. For Gemini
-  // Enterprise, `geic_options.guest_url` must be valid, since GE profiles are
+  // Enterprise, `options.geic_guest_url` must be valid, since GE profiles are
   // always latched with a valid guest URL.
   static void SetProviderForTesting(content::BrowserContext* context,
                                     GlicProvider provider,
-                                    GeicProviderInitOptions geic_options);
+                                    GlicProviderInitOptions options);
 
   // Returns the provider change that a relaunch would apply to `context`,
   // computed on each call from the latch and the live configuration. Returns

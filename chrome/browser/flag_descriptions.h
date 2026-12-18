@@ -2003,10 +2003,6 @@ inline constexpr char kGlicUseToolbarHeightSidePanelName[] =
 inline constexpr char kGlicUseToolbarHeightSidePanelDescription[] =
     "Enables Glic to use the toolbar height side panel instead of content "
     "height side panel when enabled to use side panel";
-inline constexpr char kGlicGuestUrlPresetsName[] = "Glic guest URL presets";
-inline constexpr char kGlicGuestUrlPresetsDescription[] =
-    "Overrides the Bluebird environment URL used for Glic with user-configured "
-    "values. Intended for manual testing only.";
 
 inline constexpr char kGlicCaaGuestErrorName[] = "Glic CAA Guest Error";
 inline constexpr char kGlicCaaGuestErrorDescription[] =

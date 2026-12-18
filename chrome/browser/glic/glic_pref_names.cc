@@ -175,6 +175,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterTimePref(prefs::kGlicWayfindingLastCueTime, base::Time());
   registry->RegisterBooleanPref(prefs::kGlicWayfindingCuesCountedWithoutUi,
                                 false);
+  registry->RegisterIntegerPref(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kDefault));
 #if BUILDFLAG(IS_ANDROID)
   registry->RegisterBooleanPref(prefs::kGlicLastCanActuateInBackground, false);
   registry->RegisterBooleanPref(prefs::kGlicCameraPermissionDialogDeclined,

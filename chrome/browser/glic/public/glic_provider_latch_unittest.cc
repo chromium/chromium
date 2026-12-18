@@ -13,6 +13,7 @@
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -32,6 +33,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_testing_helper.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
@@ -45,6 +47,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -55,7 +58,6 @@
 
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "components/policy/core/common/mock_policy_service.h"
-#include "content/public/test/browser_task_environment.h"
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
 
@@ -199,7 +201,7 @@ class GlicProviderLatchSetForTestingTest : public GlicProviderLatchTest {
             ->RegisterCreateServicesCallbackForTesting(
                 base::BindRepeating([](content::BrowserContext* context) {
                   GlicProviderLatchFactory::SetProviderForTesting(
-                      context, GlicProvider::kGemini, /*geic_options=*/{});
+                      context, GlicProvider::kGemini, /*options=*/{});
                 }));
     GlicProviderLatchTest::SetUp();
   }
@@ -630,8 +632,9 @@ geic::GeicGuestUrl MakeTestGeicGuestUrl(std::string_view spec) {
 }
 
 std::string GetGeminiEnterpriseGuestUrlKey(std::string_view guest_url) {
-  return CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise,
-                                {.guest_url = MakeTestGeicGuestUrl(guest_url)})
+  return CreateGlicProviderSpec(
+             GlicProvider::kGeminiEnterprise,
+             {.geic_guest_url = MakeTestGeicGuestUrl(guest_url)})
       ->GetGuestUrlKey();
 }
 
@@ -679,10 +682,10 @@ TEST(GlicProviderSpecTest, GetGeicSpec) {
   geic::GeicGuestUrl guest_url = MakeTestGeicGuestUrl(kGuestUrl);
   EXPECT_EQ(CreateGlicProviderSpec(GlicProvider::kGemini, {})->GetGeicSpec(),
             nullptr);
-  EXPECT_EQ(
-      CreateGlicProviderSpec(GlicProvider::kGemini, {.guest_url = guest_url})
-          ->GetGeicSpec(),
-      nullptr);
+  EXPECT_EQ(CreateGlicProviderSpec(GlicProvider::kGemini,
+                                   {.geic_guest_url = guest_url})
+                ->GetGeicSpec(),
+            nullptr);
 
   std::unique_ptr<const GlicProviderSpec> unset_geic_spec =
       CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
@@ -691,7 +694,7 @@ TEST(GlicProviderSpecTest, GetGeicSpec) {
   EXPECT_EQ(unset_geic_spec->GetGuestUrl(nullptr), GURL());
 
   std::unique_ptr<const GlicProviderSpec> geic_spec = CreateGlicProviderSpec(
-      GlicProvider::kGeminiEnterprise, {.guest_url = guest_url});
+      GlicProvider::kGeminiEnterprise, {.geic_guest_url = guest_url});
   ASSERT_NE(geic_spec->GetGeicSpec(), nullptr);
   ASSERT_NE(geic_spec->GetGeicSpec()->GetGeicGuestUrl(), nullptr);
   EXPECT_EQ(*geic_spec->GetGeicSpec()->GetGeicGuestUrl(), guest_url);
@@ -720,14 +723,87 @@ TEST(GlicProviderLatchDefaultTest, GeminiGuestUrlWithoutHostUsesFallbackKey) {
   EXPECT_EQ(GetGlicProviderSpec(nullptr).GetGuestUrlKey(), kGeminiGuestUrlKey);
 }
 
+// Consumer profiles latch their selected guest URL preset once at startup;
+// mid-session pref or local_state edits do not mutate the active guest URL or
+// key, and `--glic-guest-url` takes precedence over saved presets.
+TEST(GlicProviderLatchDefaultTest,
+     ConsumerGuestUrlPresetLatchesAtStartupAndYieldsToCommandLine) {
+  content::BrowserTaskEnvironment task_environment;
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  ASSERT_TRUE(local_state);
+  base::ScopedClosureRunner reset_local_state(base::BindOnce(
+      [](PrefService* prefs) {
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetAutopush);
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetStaging);
+      },
+      base::Unretained(local_state)));
+
+  local_state->SetString(prefs::kGlicGuestUrlPresetAutopush,
+                         "https://autopush.example.com/glic");
+  local_state->SetString(prefs::kGlicGuestUrlPresetStaging,
+                         "https://staging.example.com/glic");
+
+  auto build_profile_with_preset = [](prefs::GuestUrlPreset preset) {
+    auto prefs =
+        std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+    RegisterUserProfilePrefs(prefs->registry());
+    prefs->SetInteger(prefs::kGlicGuestUrlPresetType,
+                      std::to_underlying(preset));
+    TestingProfile::Builder builder;
+    builder.SetPrefService(std::move(prefs));
+    builder.AddTestingFactory(
+        GlicKeyedServiceFactory::GetInstance(),
+        BrowserContextKeyedServiceFactory::TestingFactory());
+    return builder.Build();
+  };
+
+  std::unique_ptr<TestingProfile> autopush_profile =
+      build_profile_with_preset(prefs::GuestUrlPreset::kAutopush);
+  std::unique_ptr<TestingProfile> default_profile =
+      build_profile_with_preset(prefs::GuestUrlPreset::kDefault);
+
+  // Per-profile latching: `autopush_profile` uses Autopush while
+  // `default_profile` uses the default guest URL.
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get()).GetGuestUrlKey(),
+            "autopush.example.com");
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get())
+                .GetUnlocalizedGuestUrl(/*profile=*/nullptr),
+            GURL("https://autopush.example.com/glic"));
+  EXPECT_NE(GetGlicProviderSpec(default_profile.get()).GetGuestUrlKey(),
+            "autopush.example.com");
+
+  // Mutating profile prefs or local_state after startup does not alter the
+  // latched guest URL or key.
+  autopush_profile->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kStaging));
+  local_state->SetString(prefs::kGlicGuestUrlPresetAutopush,
+                         "https://mutated.example.com/glic");
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get()).GetGuestUrlKey(),
+            "autopush.example.com");
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get())
+                .GetUnlocalizedGuestUrl(/*profile=*/nullptr),
+            GURL("https://autopush.example.com/glic"));
+
+  // `--glic-guest-url` overrides any latched preset URL.
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      ::switches::kGlicGuestURL, "https://cli.example.com/glic");
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get()).GetGuestUrlKey(),
+            "cli.example.com");
+  EXPECT_EQ(GetGlicProviderSpec(autopush_profile.get())
+                .GetUnlocalizedGuestUrl(/*profile=*/nullptr),
+            GURL("https://cli.example.com/glic"));
+}
+
 // Only the consumer web client ever ran in the webview.
 TEST(GlicProviderSpecTest, MigratesWebviewLocalStorage) {
   EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGemini, {})
                   ->MigratesWebviewLocalStorage());
-  EXPECT_FALSE(
-      CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise,
-                             {.guest_url = MakeTestGeicGuestUrl(kGuestUrl)})
-          ->MigratesWebviewLocalStorage());
+  EXPECT_FALSE(CreateGlicProviderSpec(
+                   GlicProvider::kGeminiEnterprise,
+                   {.geic_guest_url = MakeTestGeicGuestUrl(kGuestUrl)})
+                   ->MigratesWebviewLocalStorage());
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \

@@ -84,6 +84,25 @@ GlicMarketingAutoOpenFeatureParams::~GlicMarketingAutoOpenFeatureParams() =
 
 namespace {
 
+GURL GetBaseGeminiGuestUrl(const std::optional<GURL>& latched_preset_url) {
+  auto* command_line = base::CommandLine::ForCurrentProcess();
+  GURL url;
+  if (command_line->HasSwitch(::switches::kGlicGuestURL)) {
+    url = GURL(command_line->GetSwitchValueASCII(::switches::kGlicGuestURL));
+  } else if (latched_preset_url.has_value() && latched_preset_url->is_valid() &&
+             latched_preset_url->SchemeIsHTTPOrHTTPS()) {
+    url = *latched_preset_url;
+  } else {
+    url = GURL(features::kGlicGuestURL.Get());
+  }
+
+  if (url.is_empty()) {
+    LOG(ERROR) << "No glic guest url";
+    return GURL();
+  }
+  return url;
+}
+
 GURL MaybeAppendAuthUser(const GURL& guest_url, Profile* profile) {
   if (!profile) {
     return guest_url;
@@ -126,9 +145,10 @@ GURL MaybeAppendAuthUser(const GURL& guest_url, Profile* profile) {
 
 class GeminiGlicProviderSpec final : public GlicProviderSpec {
  public:
-  explicit GeminiGlicProviderSpec(GeicProviderInitOptions options = {})
+  explicit GeminiGlicProviderSpec(GlicProviderInitOptions options = {})
       : can_switch_between_gemini_providers_(
-            options.can_switch_between_gemini_providers) {}
+            options.can_switch_between_gemini_providers),
+        preset_guest_url_(std::move(options.preset_guest_url)) {}
 
   ~GeminiGlicProviderSpec() override = default;
 
@@ -157,18 +177,9 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   bool IsActuationSupported() const override { return true; }
 
   GURL GetUnlocalizedGuestUrl(Profile* profile) const override {
-    auto* command_line = base::CommandLine::ForCurrentProcess();
-    bool has_glic_guest_url =
-        command_line->HasSwitch(::switches::kGlicGuestURL);
-    GURL url =
-        GURL(has_glic_guest_url
-                 ? command_line->GetSwitchValueASCII(::switches::kGlicGuestURL)
-                 : features::kGlicGuestURL.Get());
-    url = MaybeApplyPresetGuestUrl(std::move(url));
-
+    GURL url = GetBaseGeminiGuestUrl(preset_guest_url_);
     if (url.is_empty()) {
-      LOG(ERROR) << "No glic guest url";
-      return GURL();
+      return url;
     }
 
     return MaybeAppendAuthUser(url, profile);
@@ -194,7 +205,12 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   const GlicFreStore& GetFreStore() const override { return *fre_store_; }
 
   std::string GetGuestUrlKey() const override {
-    GURL guest_url = GetGuestUrl(/*profile=*/nullptr);
+    // Only the host is needed, so resolve the base URL without calling
+    // `MaybeAppendAuthUser()`. `GetGuestUrlKey()` is called during
+    // `GlicKeyedService` construction, when `IdentityManager` cookie-jar
+    // lookups (which require initialized ChromeOS `NetworkHandler`) must not be
+    // triggered.
+    GURL guest_url = GetBaseGeminiGuestUrl(preset_guest_url_);
 
     // Only an invalid guest URL flag or preset has no host. The web client
     // can't load then, so nothing is stored under the fallback.
@@ -321,9 +337,8 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
                base::FeatureList::IsEnabled(omnibox::kDrivePickerV2Scope);
 #endif
       case GlicFeature::kGuestUrlPresetControls:
-        // Always supported, so presets can be set in chrome://glic/internals
-        // before `features::kGlicGuestUrlPresets` is enabled.
-        // `MaybeApplyPresetGuestUrl()` checks the flag.
+        // Always supported for consumer Gemini; `GlicProviderLatchFactory`
+        // latches the selected preset from profile prefs at startup.
         return true;
       case GlicFeature::kWakeTransportSession:
         return base::FeatureList::IsEnabled(
@@ -474,14 +489,15 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
 
  private:
   const bool can_switch_between_gemini_providers_;
+  const std::optional<GURL> preset_guest_url_;
   const std::unique_ptr<GlicFreStore> fre_store_ = CreateGeminiFreStore();
 };
 
 class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
                                                public GeicSpec {
  public:
-  explicit GeminiEnterpriseGlicProviderSpec(GeicProviderInitOptions options)
-      : guest_url_(std::move(options.guest_url)),
+  explicit GeminiEnterpriseGlicProviderSpec(GlicProviderInitOptions options)
+      : guest_url_(std::move(options.geic_guest_url)),
         can_switch_between_gemini_providers_(
             options.can_switch_between_gemini_providers) {}
 
@@ -792,13 +808,13 @@ const GlicProviderSpec& GetGlicProviderSpec(Profile* profile) {
 
 std::unique_ptr<const GlicProviderSpec> CreateGlicProviderSpec(
     GlicProvider provider,
-    GeicProviderInitOptions geic_options) {
+    GlicProviderInitOptions options) {
   switch (provider) {
     case GlicProvider::kGemini:
-      return std::make_unique<GeminiGlicProviderSpec>(std::move(geic_options));
+      return std::make_unique<GeminiGlicProviderSpec>(std::move(options));
     case GlicProvider::kGeminiEnterprise:
       return std::make_unique<GeminiEnterpriseGlicProviderSpec>(
-          std::move(geic_options));
+          std::move(options));
   }
 }
 
