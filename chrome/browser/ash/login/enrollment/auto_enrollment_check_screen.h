@@ -62,6 +62,11 @@ class AutoEnrollmentCheckScreen : public BaseScreen,
     auto_enrollment_controller_ = auto_enrollment_controller;
   }
 
+  const base::RepeatingCallback<void(Result result)>&
+  exit_callback_for_testing() const {
+    return exit_callback_;
+  }
+
   void set_exit_callback_for_testing(
       const base::RepeatingCallback<void(Result result)>& callback) {
     exit_callback_ = callback;

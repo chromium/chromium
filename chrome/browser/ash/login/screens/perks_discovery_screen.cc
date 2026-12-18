@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/webui/ash/login/perks_discovery_screen_handler.h"
 #include "chromeos/ash/components/growth/campaigns_manager.h"
 #include "chromeos/ash/components/growth/campaigns_model.h"
+#include "components/prefs/pref_service.h"
 #include "components/user_manager/user.h"
 
 namespace ash {

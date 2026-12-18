@@ -38,6 +38,10 @@ class DemoPreferencesScreen : public BaseScreen {
 
   ~DemoPreferencesScreen() override;
 
+  const ScreenExitCallback& exit_callback_for_testing() const {
+    return exit_callback_;
+  }
+
  protected:
   // BaseScreen:
   void ShowImpl() override;

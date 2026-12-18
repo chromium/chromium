@@ -35,6 +35,9 @@ class DemoSetupScreen : public BaseScreen {
   ~DemoSetupScreen() override;
 
   // Test utilities.
+  const ScreenExitCallback& exit_callback_for_testing() const {
+    return exit_callback_;
+  }
   void SetCurrentSetupStepForTest(
       const DemoSetupController::DemoSetupStep current_step);
 

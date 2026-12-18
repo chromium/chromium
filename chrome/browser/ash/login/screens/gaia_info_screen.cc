@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ash/login/screens/gaia_info_screen.h"
 
+#include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
 #include "chrome/browser/ui/webui/ash/login/gaia_info_screen_handler.h"

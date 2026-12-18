@@ -33,6 +33,7 @@
 #include "chrome/browser/browser_process_platform_part_ash.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/metrics/structured/test/structured_metrics_mixin.h"
+#include "chrome/browser/ui/ash/login/login_display_host.h"
 #include "chrome/test/base/fake_gaia_mixin.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"

@@ -17,33 +17,16 @@
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/login/demo_mode/demo_session.h"
-#include "chrome/browser/ash/login/enrollment/auto_enrollment_check_screen.h"
 #include "chrome/browser/ash/login/fjord_oobe/proto/fjord_oobe_state.pb.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
 #include "chrome/browser/ash/login/quickstart_controller.h"
 #include "chrome/browser/ash/login/screen_manager.h"
-#include "chrome/browser/ash/login/screens/ai_intro_screen.h"
-#include "chrome/browser/ash/login/screens/demo_preferences_screen.h"
-#include "chrome/browser/ash/login/screens/demo_setup_screen.h"
-#include "chrome/browser/ash/login/screens/family_link_notice_screen.h"
-#include "chrome/browser/ash/login/screens/fjord_image_selection_screen.h"
-#include "chrome/browser/ash/login/screens/gemini_intro_screen.h"
-#include "chrome/browser/ash/login/screens/gesture_navigation_screen.h"
-#include "chrome/browser/ash/login/screens/locale_switch_screen.h"
-#include "chrome/browser/ash/login/screens/marketing_opt_in_screen.h"
-#include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/recovery_eligibility_screen.h"
-#include "chrome/browser/ash/login/screens/packaged_license_screen.h"
-#include "chrome/browser/ash/login/screens/quick_start_screen.h"
-#include "chrome/browser/ash/login/screens/recommend_apps_screen.h"
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
-#include "chrome/browser/ash/login/screens/terms_of_service_screen.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_config.h"
 #include "chrome/browser/ui/webui/ash/login/oobe_ui.h"
 
 class ApplicationLocaleStorage;
 class PrefService;
-struct AccessibilityStatusEventDetails;
 
 namespace metrics {
 class MetricsService;
@@ -66,6 +49,7 @@ class SystemClock;
 class TimeZoneResolverManager;
 }  // namespace system
 
+struct AccessibilityStatusEventDetails;
 class BaseScreen;
 class ChoobeFlowController;
 class DemoSetupController;
@@ -76,6 +60,8 @@ class KioskApp;
 class SystemLocationProvider;
 class TimeZoneProvider;
 struct TimeZoneResponseData;
+class UserContext;
+class WizardContext;
 enum class CompletedPreLoginOobeFlowType;
 enum class CryptohomeRecoveryScreenResult;
 enum class EduCoexistenceLoginScreenResult;
@@ -131,9 +117,7 @@ class WizardController : public OobeUI::Observer {
 
   // Whether to skip any screens that may normally be shown after login
   // (registration, Terms of Service, user image selection).
-  bool skip_post_login_screens() {
-    return wizard_context_->skip_post_login_screens_for_tests;
-  }
+  bool skip_post_login_screens() const;
 
   // Whether to skip any prompts that may be normally shown during enrollment.
   static bool skip_enrollment_prompts_for_testing() {
@@ -196,9 +180,7 @@ class WizardController : public OobeUI::Observer {
   // Advances to login/update screen. Should be used in for testing only.
   void SkipToLoginForTesting();
 
-  OobeScreenId get_screen_after_managed_tos_for_testing() {
-    return wizard_context_->screen_after_managed_tos;
-  }
+  OobeScreenId get_screen_after_managed_tos_for_testing() const;
 
   // Returns current DemoSetupController if demo setup flow is in progress or
   // nullptr otherwise.
@@ -400,31 +382,18 @@ class WizardController : public OobeUI::Observer {
   // screen.
   bool CanNavigateTo(OobeScreenId screen_id);
 
-  // Shows default screen depending on device ownership.
-  void OnOwnershipStatusCheckDone(
-      DeviceSettingsService::OwnershipStatus status);
-
   // Shared actions to be performed on a screen exit.
   // `exit_reason` is the screen specific exit reason reported by the screen.
   void OnScreenExit(OobeScreenId screen, const std::string& exit_reason);
 
   // Exit handlers:
   void OnWrongHWIDScreenExit();
-  void OnQuickStartScreenExit(QuickStartScreen::Result result);
   void OnNetworkScreenExit(NetworkScreenResult result);
   void OnUpdateCompleted();
-  void OnAutoEnrollmentCheckScreenExit(
-      AutoEnrollmentCheckScreen::Result result);
   void OnEnrollmentScreenExit(EnrollmentScreenResult result);
   void OnEnrollmentDone();
   void OnEnableAdbSideloadingScreenExit();
   void OnEnableDebuggingScreenExit();
-  void OnDemoPreferencesScreenExit(DemoPreferencesScreen::Result result);
-  void OnDemoSetupScreenExit(DemoSetupScreen::Result result);
-  void OnLocaleSwitchScreenExit(LocaleSwitchScreen::Result result);
-  void OnRecoveryEligibilityScreenExit(
-      RecoveryEligibilityScreen::Result result);
-  void OnTermsOfServiceScreenExit(TermsOfServiceScreen::Result result);
   // Start of Local authentication setup sub-group
   // Authentication part
   void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreenResult result);
@@ -440,28 +409,18 @@ class WizardController : public OobeUI::Observer {
   void FinalizeAuthWithContext(std::unique_ptr<UserContext> user_context);
   void CompleteLogin();
   // End of Local authentication setup sub-group
-  void OnRecommendAppsScreenExit(RecommendAppsScreen::Result result);
   void OnRemoteActivityNotificationScreenExit();
   void OnAppDownloadingScreenExit();
-  void OnAiIntroScreenExit(AiIntroScreen::Result result);
-  void OnGeminiIntroScreenExit(GeminiIntroScreen::Result result);
 
-  void OnMultiDeviceSetupScreenExit(MultiDeviceSetupScreen::Result result);
-  void OnGestureNavigationScreenExit(GestureNavigationScreen::Result result);
-  void OnMarketingOptInScreenExit(MarketingOptInScreen::Result result);
   void OnResetScreenExit();
   void OnDeviceModificationCanceled();
   void OnManagementTransitionScreenExit();
   void OnUpdateRequiredScreenExit();
   void OnOobeFlowFinished();
-  void OnPackagedLicenseScreenExit(PackagedLicenseScreen::Result result);
-  void OnFamilyLinkNoticeScreenExit(FamilyLinkNoticeScreen::Result result);
   void OnSignInFatalErrorScreenExit();
   void OnEduCoexistenceLoginScreenExit(EduCoexistenceLoginScreenResult result);
   void OnOsInstallScreenExit();
   void OnAppLaunchSplashScreenExit();
-  void OnFjordImageSelectionScreenExit(
-      FjordImageSelectionScreen::Result result);
   void OnFjordImageDownloadScreenExit();
   void OnFjordImageDownloadCompleted(bool success,
                                      const std::string& error_message);
