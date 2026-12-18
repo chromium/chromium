@@ -15,6 +15,7 @@
 #include "base/threading/thread_checker.h"
 #include "build/build_config.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/platform/assistive_tech.h"
 
 namespace ui {
@@ -126,6 +127,15 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatform {
   // we need to ensure that we keep ATs aware of caret movement.
   bool IsCaretBrowsingEnabled();
   void SetCaretBrowsingState(bool enabled);
+
+  // Keeps track of the unique ID that can be used to retrieve the
+  // `ViewAccessibility` object that is handling the accessibility for the
+  // currently active autofill popup. This is used for communicating the live
+  // status of the autofill popup between web contents and Views. The assumption
+  // here is that only one autofill popup can exist at a time.
+  std::optional<AXNodeID> GetActivePopupAxUniqueId() const;
+  void SetActivePopupAxUniqueId(std::optional<AXNodeID> ax_unique_id);
+  void ClearActivePopupAxUniqueId();
 
 #if BUILDFLAG(IS_WIN)
   // Returns the product name, e.g. "Chrome".
@@ -262,6 +272,10 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatform {
 
   // Keeps track of whether caret browsing is enabled.
   bool caret_browsing_enabled_ GUARDED_BY_CONTEXT(thread_checker_) = false;
+
+  // Unique ID of the currently active autofill popup's accessibility node.
+  std::optional<AXNodeID> active_popup_ax_unique_id_
+      GUARDED_BY_CONTEXT(thread_checker_);
 
 #if BUILDFLAG(IS_WIN)
   bool screen_reader_honeypot_queried_ GUARDED_BY_CONTEXT(thread_checker_) =

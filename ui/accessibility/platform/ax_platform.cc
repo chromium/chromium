@@ -265,6 +265,31 @@ void AXPlatform::DetachFromThreadForTesting() {
   DETACH_FROM_THREAD(thread_checker_);
 }
 
+std::optional<AXNodeID> AXPlatform::GetActivePopupAxUniqueId() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return active_popup_ax_unique_id_;
+}
+
+void AXPlatform::SetActivePopupAxUniqueId(
+    std::optional<AXNodeID> ax_unique_id) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // When an instance of autofill popup hides, the caller of popup hide should
+  // make sure active_popup_ax_unique_id_ is cleared. The assumption is that
+  // there can only be one active autofill popup existing at a time. If on
+  // popup showing, we encounter active_popup_ax_unique_id_ is already set,
+  // this would indicate two autofill popups are showing at the same time or
+  // previous on popup hide call did not clear the variable, so we should fail
+  // via CHECK here.
+  CHECK(!active_popup_ax_unique_id_, base::NotFatalUntil::M163);
+
+  active_popup_ax_unique_id_ = ax_unique_id;
+}
+
+void AXPlatform::ClearActivePopupAxUniqueId() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  active_popup_ax_unique_id_ = std::nullopt;
+}
+
 #if BUILDFLAG(IS_WIN)
 void AXPlatform::RetrieveProductStringsIfNeeded() const {
   if (!product_strings_) {

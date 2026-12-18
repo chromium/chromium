@@ -57,8 +57,8 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/accessibility/ax_active_popup.h"
 #include "ui/accessibility/ax_tree_id.h"
+#include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/ax_platform_node.h"
 #include "ui/accessibility/platform/ax_platform_node_delegate.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -833,7 +833,7 @@ void AutofillPopupControllerImpl::FireControlsChangedEvent(bool is_show) {
   // Always clear the active popup ID on hide, even if subsequent accessibility
   // node lookups fail (e.g., during frame teardown or navigation).
   if (!is_show) {
-    ui::ClearActivePopupAxUniqueId();
+    ui::AXPlatform::GetInstance().ClearActivePopupAxUniqueId();
   }
 
   // In order to get the AXPlatformNode for the ax node id, we first need
@@ -872,7 +872,7 @@ void AutofillPopupControllerImpl::FireControlsChangedEvent(bool is_show) {
   // All the conditions are valid, raise the accessibility event and set global
   // popup ax unique id.
   if (is_show) {
-    ui::SetActivePopupAxUniqueId(popup_ax_id);
+    ui::AXPlatform::GetInstance().SetActivePopupAxUniqueId(popup_ax_id);
   }
 
   target_node->NotifyAccessibilityEvent(ax::mojom::Event::kControlsChanged);

@@ -38,11 +38,11 @@
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/accessibility/ax_active_popup.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/ax_tree_manager_map.h"
+#include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/ax_platform_node_base.h"
 #include "ui/accessibility/platform/ax_platform_node_delegate.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -1982,10 +1982,12 @@ TEST_F(AutofillPopupControllerImplTestAccessibility,
   // Manually fire the event for popup show since setting the test view results
   // in the fire controls changed event not being sent.
   client().suggestion_controller(manager()).FireControlsChangedEvent(true);
-  EXPECT_EQ(kAxUniqueId, ui::GetActivePopupAxUniqueId());
+  EXPECT_EQ(kAxUniqueId,
+            ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId());
 
   client().suggestion_controller(manager()).DoHide();
-  EXPECT_EQ(std::nullopt, ui::GetActivePopupAxUniqueId());
+  EXPECT_EQ(std::nullopt,
+            ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId());
 }
 
 // Test for attempting to fire controls changed event when ax tree manager
@@ -2000,7 +2002,8 @@ TEST_F(AutofillPopupControllerImplTestAccessibility,
   // Manually fire the event for popup show since setting the test view results
   // in the fire controls changed event not being sent.
   client().suggestion_controller(manager()).FireControlsChangedEvent(true);
-  EXPECT_EQ(std::nullopt, ui::GetActivePopupAxUniqueId());
+  EXPECT_EQ(std::nullopt,
+            ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId());
 }
 
 // Test for attempting to fire controls changed event when failing to retrieve
@@ -2015,7 +2018,8 @@ TEST_F(AutofillPopupControllerImplTestAccessibility,
   // Manually fire the event for popup show since setting the test view results
   // in the fire controls changed event not being sent.
   client().suggestion_controller(manager()).FireControlsChangedEvent(true);
-  EXPECT_EQ(std::nullopt, ui::GetActivePopupAxUniqueId());
+  EXPECT_EQ(std::nullopt,
+            ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId());
 }
 
 // Test for attempting to fire controls changed event on hide when ax tree
@@ -2025,14 +2029,16 @@ TEST_F(AutofillPopupControllerImplTestAccessibility,
        FireControlsChangedEventHideClearsActivePopupAxUniqueId) {
   ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
   client().suggestion_controller(manager()).FireControlsChangedEvent(true);
-  EXPECT_EQ(ui::GetActivePopupAxUniqueId(), kAxUniqueId);
+  EXPECT_EQ(ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId(),
+            kAxUniqueId);
 
   // Simulate failure to retrieve the target node on hide.
   EXPECT_CALL(mock_ax_platform_node_delegate_, GetFromTreeIDAndNodeID)
       .WillOnce(Return(nullptr));
 
   client().suggestion_controller(manager()).DoHide();
-  EXPECT_EQ(ui::GetActivePopupAxUniqueId(), std::nullopt);
+  EXPECT_EQ(ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId(),
+            std::nullopt);
 }
 
 // Test for attempting to fire controls changed event when focused tree ID is
@@ -2043,7 +2049,8 @@ TEST_F(AutofillPopupControllerImplTestAccessibility,
       ui::AXTreeIDUnknown();
   ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
   client().suggestion_controller(manager()).FireControlsChangedEvent(true);
-  EXPECT_EQ(ui::GetActivePopupAxUniqueId(), std::nullopt);
+  EXPECT_EQ(ui::AXPlatform::GetInstance().GetActivePopupAxUniqueId(),
+            std::nullopt);
 }
 #endif
 
