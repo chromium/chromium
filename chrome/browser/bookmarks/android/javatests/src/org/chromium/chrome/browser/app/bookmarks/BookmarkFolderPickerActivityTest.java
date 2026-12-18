@@ -102,7 +102,7 @@ public class BookmarkFolderPickerActivityTest {
                         mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                     });
 
-            BookmarkTestUtil.waitForBookmarkModelLoaded();
+            BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
                         mMobileFolderId = mBookmarkModel.getMobileFolderId();

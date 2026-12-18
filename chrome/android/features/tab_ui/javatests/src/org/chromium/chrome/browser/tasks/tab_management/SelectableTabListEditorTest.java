@@ -896,7 +896,7 @@ public class SelectableTabListEditorTest {
         mRobot.actionRobot.clickItemAtAdapterPosition(0);
         mRobot.actionRobot.clickToolbarActionView(bookmarkId);
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertTrue(
@@ -940,7 +940,7 @@ public class SelectableTabListEditorTest {
         mRobot.actionRobot.clickItemAtAdapterPosition(0).clickItemAtAdapterPosition(1);
         mRobot.actionRobot.clickToolbarActionView(bookmarkId);
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     for (Tab tab : tabs) {
@@ -1009,7 +1009,7 @@ public class SelectableTabListEditorTest {
 
         mRobot.actionRobot.clickToolbarActionView(bookmarkId);
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Snackbar currentSnackbar = mSnackbarManager.getCurrentSnackbarForTesting();

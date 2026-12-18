@@ -44,14 +44,16 @@ public class BookmarkBridgeTest {
     @Before
     public void setUp() {
         NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
-                    mBookmarkBridge = BookmarkBridge.getForProfile(profile);
-                    mBookmarkBridge.loadFakePartnerBookmarkShimForTesting();
-                });
+        Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Profile p = ProfileManager.getLastUsedRegularProfile();
+                            mBookmarkBridge = BookmarkBridge.getForProfile(p);
+                            mBookmarkBridge.loadFakePartnerBookmarkShimForTesting();
+                            return p;
+                        });
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(profile);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mMobileNode = mBookmarkBridge.getMobileFolderId();

@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.offlinepages.OfflinePageItem;
 import org.chromium.chrome.browser.offlinepages.OfflineTestUtil;
 import org.chromium.chrome.browser.partnerbookmarks.PartnerBookmarksShim;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -61,7 +62,7 @@ public class BookmarkTestUtil {
                 () -> {
                     bookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                 });
-        waitForBookmarkModelLoaded();
+        waitForBookmarkModelLoaded(bookmarkModel);
     }
 
     /** Opens the root folder in the bookmarks manager. */
@@ -69,7 +70,7 @@ public class BookmarkTestUtil {
             RecyclerView recyclerView,
             BookmarkDelegate bookmarkDelegate,
             BookmarkModel bookmarkModel) {
-        waitForBookmarkModelLoaded();
+        waitForBookmarkModelLoaded(bookmarkModel);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> bookmarkDelegate.openFolder(bookmarkModel.getRootFolderId()));
         RecyclerViewTestUtils.waitForStableRecyclerView(recyclerView);
@@ -128,15 +129,30 @@ public class BookmarkTestUtil {
      * Waits until the bookmark model is loaded, i.e. until {@link
      * BookmarkModel#isBookmarkModelLoaded()} is true.
      */
-    public static void waitForBookmarkModelLoaded() {
-        final BookmarkModel bookmarkModel =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return BookmarkModel.getForProfile(
-                                    ProfileManager.getLastUsedRegularProfile());
-                        });
-
+    public static void waitForBookmarkModelLoaded(BookmarkModel bookmarkModel) {
         CriteriaHelper.pollUiThread(bookmarkModel::isBookmarkModelLoaded);
+    }
+
+    /**
+     * Waits until the bookmark model for {@code profile} is loaded, i.e. until {@link
+     * BookmarkModel#isBookmarkModelLoaded()} is true.
+     */
+    public static void waitForBookmarkModelLoaded(Profile profile) {
+        final BookmarkModel bookmarkModel =
+                ThreadUtils.runOnUiThreadBlocking(() -> BookmarkModel.getForProfile(profile));
+        waitForBookmarkModelLoaded(bookmarkModel);
+    }
+
+    /**
+     * @deprecated Use {@link #waitForBookmarkModelLoaded(BookmarkModel)} or {@link
+     *     #waitForBookmarkModelLoaded(Profile)} instead.
+     */
+    // TODO(crbug.com/592158878): Remove once clank/ callers migrate.
+    @Deprecated
+    public static void waitForBookmarkModelLoaded() {
+        final Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
+        waitForBookmarkModelLoaded(profile);
     }
 
     /** Do not read partner bookmarks in setUp(), so that the lazy reading is covered. */
@@ -159,7 +175,8 @@ public class BookmarkTestUtil {
         } catch (TimeoutException ex) {
             throw new RuntimeException(ex);
         }
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(
+                activityTestRule.getProfile(/* incognito= */ false));
     }
 
     public static ViewInteraction getSearchBoxViewInteraction() {

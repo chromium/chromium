@@ -89,7 +89,7 @@ public class BookmarkTabletTest {
     }
 
     private void openBookmarkManager() throws InterruptedException {
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         String rootFolderId = "folder/0";
         mActivityTestRule.loadUrl(getOriginalNativeBookmarksUrl() + rootFolderId);
@@ -152,7 +152,7 @@ public class BookmarkTabletTest {
     @SmallTest
     public void testShowBookmarkManager() throws InterruptedException {
         BookmarkTestUtil.loadEmptyPartnerBookmarksForTesting(mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         CallbackHelper callbackHelper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(

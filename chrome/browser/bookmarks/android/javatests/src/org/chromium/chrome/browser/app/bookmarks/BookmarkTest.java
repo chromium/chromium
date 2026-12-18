@@ -280,7 +280,7 @@ public class BookmarkTest {
                 InstrumentationRegistry.getInstrumentation(),
                 mActivityTestRule.getActivity(),
                 R.id.bookmark_this_page_id);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         // All actions with BookmarkModel needs to run on UI thread.
         runOnUiThreadBlocking(
                 () -> {
@@ -323,7 +323,7 @@ public class BookmarkTest {
                 InstrumentationRegistry.getInstrumentation(),
                 mActivityTestRule.getActivity(),
                 R.id.bookmark_this_page_id);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         // All actions with BookmarkModel needs to run on UI thread.
         runOnUiThreadBlocking(
                 () -> {
@@ -390,7 +390,7 @@ public class BookmarkTest {
     @Restriction({DeviceFormFactor.PHONE})
     public void testShowBookmarkManager_Phone() throws InterruptedException {
         BookmarkTestUtil.loadEmptyPartnerBookmarksForTesting(mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         runOnUiThreadBlocking(
                 () -> {
@@ -412,7 +412,7 @@ public class BookmarkTest {
     @Restriction({DeviceFormFactor.ONLY_TABLET})
     public void testShowBookmarkManager_Tablet() throws Exception {
         BookmarkTestUtil.loadEmptyPartnerBookmarksForTesting(mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         int initialTabCount =
                 ThreadUtils.runOnUiThreadBlocking(
@@ -456,7 +456,7 @@ public class BookmarkTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testUnfoldMovesBookmarkActivityToTab() {
         BookmarkTestUtil.loadEmptyPartnerBookmarksForTesting(mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         Tab parentTab = mActivityTestRule.getActivityTab();
         int initialTabCount = runOnUiThreadBlocking(cta.getTabModelSelector()::getTotalTabCount);
@@ -506,7 +506,7 @@ public class BookmarkTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testUnfoldWithEditActivityDefersSwapUntilResumed() throws ExecutionException {
         BookmarkTestUtil.loadEmptyPartnerBookmarksForTesting(mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         BookmarkId bookmarkId = addBookmark(TEST_PAGE_TITLE_GOOGLE, mTestUrlA);
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         Tab parentTab = mActivityTestRule.getActivityTab();
@@ -569,7 +569,7 @@ public class BookmarkTest {
         openBookmarkManager();
         BookmarkTestUtil.openMobileBookmarks(mItemsContainer, mDelegate, mBookmarkModel);
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         assertEquals(BookmarkUiMode.FOLDER, mDelegate.getCurrentUiMode());
         assertEquals(
@@ -633,7 +633,7 @@ public class BookmarkTest {
     public void testEmptyBookmarkFolder() throws InterruptedException {
         openBookmarkManager();
         BookmarkTestUtil.openMobileBookmarks(mItemsContainer, mDelegate, mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         onView(withText("You'll find your bookmarks here")).check(matches(isDisplayed()));
     }
 
@@ -644,7 +644,7 @@ public class BookmarkTest {
     public void testEmptyReadingListFolder() throws InterruptedException {
         openBookmarkManager();
         BookmarkTestUtil.openReadingList(mItemsContainer, mDelegate, mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         onView(withText("You'll find your reading list here")).check(matches(isDisplayed()));
     }
 
@@ -655,7 +655,7 @@ public class BookmarkTest {
     public void testEmptySearch() throws InterruptedException {
         openBookmarkManager();
         BookmarkTestUtil.openMobileBookmarks(mItemsContainer, mDelegate, mBookmarkModel);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         onView(withText("You'll find your bookmarks here")).check(matches(isDisplayed()));
     }
 
@@ -1995,7 +1995,7 @@ public class BookmarkTest {
                 .getAllPriceTrackedBookmarks(any());
 
         openBookmarkManager();
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         runOnUiThreadBlocking(
                 () -> {
                     mDelegate.openFolder(mBookmarkModel.getRootFolderId());
@@ -2027,7 +2027,7 @@ public class BookmarkTest {
                     mBookmarkModel.setPowerBookmarkMeta(id, meta.build());
                 });
         openBookmarkManager();
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         onView(withText("Tracked products")).check(matches(not(isDisplayed())));
     }
 
@@ -2664,7 +2664,7 @@ public class BookmarkTest {
         DeviceInfo.setIsDesktopForTesting(true);
         try {
             openBookmarkManager();
-            BookmarkTestUtil.waitForBookmarkModelLoaded();
+            BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
             // Navigate to Mobile Bookmarks (top-level).
             ThreadUtils.runOnUiThreadBlocking(
@@ -2721,7 +2721,7 @@ public class BookmarkTest {
         DeviceInfo.setIsDesktopForTesting(true);
         try {
             openBookmarkManager();
-            BookmarkTestUtil.waitForBookmarkModelLoaded();
+            BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
             // Verify navigation panel is not displayed on narrow screens.
             View navigationPane =

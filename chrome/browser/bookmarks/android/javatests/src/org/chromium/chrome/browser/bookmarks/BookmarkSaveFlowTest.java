@@ -423,7 +423,7 @@ public class BookmarkSaveFlowTest {
     private void loadBookmarkModel() {
         // Do not read partner bookmarks in setUp(), so that the lazy reading is covered.
         BookmarkTestUtil.readPartnerBookmarks(mCtaTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
     }
 
     private BookmarkId addBookmark(final String title, final GURL url) throws ExecutionException {

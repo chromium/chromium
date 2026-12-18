@@ -100,10 +100,10 @@ public class BookmarkTestRule implements TestRule {
         mDelegate = mCoordinator.getBookmarkDelegateForTesting();
         mItemsContainer = mCoordinator.getRecyclerViewForTesting();
         // Load the bookmark model.
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkModel model = runOnUiThreadBlocking(chromeActivity::getBookmarkModelForTesting);
+        BookmarkTestUtil.waitForBookmarkModelLoaded(model);
         runOnUiThreadBlocking(
                 () -> {
-                    BookmarkModel model = chromeActivity.getBookmarkModelForTesting();
                     mRootFolder = model.getRootFolderId();
                     mDesktopFolder = model.getDesktopFolderId();
                     mMobileFolder = model.getMobileFolderId();

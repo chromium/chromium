@@ -1176,7 +1176,7 @@ public class SigninManagerImplTest {
 
     private BookmarkId addBookmark(String title, GURL url) {
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mBookmarkModel.addBookmark(

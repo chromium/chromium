@@ -75,7 +75,7 @@ public class BookmarkBatchUploadCardRenderTest {
                                     mActivityTestRule.getProfile(/* incognito= */ false));
                     mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                 });
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
     }
 
     @Test

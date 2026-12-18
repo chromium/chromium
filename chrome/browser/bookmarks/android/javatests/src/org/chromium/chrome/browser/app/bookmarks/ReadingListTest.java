@@ -149,7 +149,7 @@ public class ReadingListTest {
 
     private void openBookmarkManager() throws InterruptedException {
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
 
         if (mActivityTestRule.getActivity().isTablet()) {
             String rootFolderId = "folder/0";
@@ -206,7 +206,7 @@ public class ReadingListTest {
     private BookmarkId addReadingListBookmark(final String title, final GURL url)
             throws ExecutionException {
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         BookmarkId bookmarkId =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mBookmarkModel.addToDefaultReadingList(title, url));

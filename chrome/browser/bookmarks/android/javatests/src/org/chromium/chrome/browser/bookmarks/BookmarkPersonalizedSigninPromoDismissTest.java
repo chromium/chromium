@@ -95,7 +95,8 @@ public class BookmarkPersonalizedSigninPromoDismissTest {
                                                     .getWebContents()));
                     bookmarkModel.loadFakePartnerBookmarkShimForTesting();
                 });
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(
+                mCtaTestRule.getProfile(/* incognito= */ false));
     }
 
     @After

@@ -93,7 +93,7 @@ public class BookmarkEditDesktopTest {
                     mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                 });
 
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mMobileNode = mBookmarkModel.getMobileFolderId();

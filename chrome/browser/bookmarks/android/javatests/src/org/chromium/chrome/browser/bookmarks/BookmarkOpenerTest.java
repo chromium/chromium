@@ -325,7 +325,7 @@ public class BookmarkOpenerTest {
 
     private BookmarkId addMobileBookmark(final String title, GURL url) {
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mBookmarkModel.addBookmark(
@@ -334,7 +334,7 @@ public class BookmarkOpenerTest {
 
     private BookmarkId addReadingListBookmark(final String title, final GURL url) {
         BookmarkTestUtil.readPartnerBookmarks(mActivityTestRule.getActivityTestRule());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         BookmarkId bookmarkId =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mBookmarkModel.addToDefaultReadingList(title, url));

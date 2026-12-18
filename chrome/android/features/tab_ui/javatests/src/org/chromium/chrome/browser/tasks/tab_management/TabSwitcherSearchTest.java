@@ -461,7 +461,8 @@ public class TabSwitcherSearchTest {
                 mPage.openNewTabFast()
                         .loadWebPageProgrammatically(
                                 mTestServer.getURL("/chrome/test/data/android/navigate/one.html"));
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(
+                mCtaTestRule.getProfile(/* incognito= */ false));
 
         Tab tab = openPage.getTab();
         runOnUiThreadBlocking(

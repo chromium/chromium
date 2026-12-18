@@ -123,7 +123,8 @@ public class BookmarkPaneTest {
 
     private WebPageStation bookmarkPage(String url) {
         WebPageStation page = mStartingPage.loadWebPageProgrammatically(url);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(
+                mCtaTestRule.getProfile(/* incognito= */ false));
         Tab tab = page.getTab();
         runOnUiThreadBlocking(
                 () -> {
@@ -147,7 +148,8 @@ public class BookmarkPaneTest {
                                 isDescendantOfA(withId(R.id.pane_switcher)),
                                 withContentDescription(containsString("Bookmarks"))))
                 .perform(click());
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        BookmarkTestUtil.waitForBookmarkModelLoaded(
+                mCtaTestRule.getProfile(/* incognito= */ false));
     }
 
     // The search box is in the bookmark toolbar on phones and tablets and in a separate row with
