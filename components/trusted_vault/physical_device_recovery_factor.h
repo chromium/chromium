@@ -22,6 +22,32 @@
 
 namespace trusted_vault {
 
+class SecureBoxKeyPair;
+
+// Result of loading or generating the local physical device key pair.
+struct PhysicalDeviceKeyPairResult {
+  // `key_pair` must not be null.
+  PhysicalDeviceKeyPairResult(std::unique_ptr<SecureBoxKeyPair> key_pair,
+                              bool had_existing_key_pair);
+  PhysicalDeviceKeyPairResult(PhysicalDeviceKeyPairResult&&) noexcept;
+  PhysicalDeviceKeyPairResult& operator=(PhysicalDeviceKeyPairResult&&);
+  ~PhysicalDeviceKeyPairResult();
+
+  // The physical device key pair (always non-null unless moved from).
+  std::unique_ptr<SecureBoxKeyPair> key_pair;
+  // True iff a valid persisted key pair was loaded from storage; false if
+  // absent or corrupted and a new key pair was generated and persisted.
+  bool had_existing_key_pair = false;
+};
+
+// Loads the persisted physical device key pair for `gaia_id` from `storage`.
+// If absent or corrupted, generates a new key pair and persists it to `storage`
+// before returning. `storage` must not be null. The returned `key_pair` is
+// guaranteed non-null.
+PhysicalDeviceKeyPairResult GetOrCreatePhysicalDeviceKeyPair(
+    PhysicalDeviceStorage* storage,
+    const GaiaId& gaia_id);
+
 // This class represents the local physical device as recovery factor.
 // It stores required (private) keys on disk through the per-user
 // storage instances.

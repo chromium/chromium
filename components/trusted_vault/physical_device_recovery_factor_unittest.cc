@@ -1148,6 +1148,37 @@ TEST_F(PhysicalDeviceRecoveryFactorTest, ShouldCancelOngoingRegistrations) {
   EXPECT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kPasskeys));
 }
 
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       GetOrCreatePhysicalDeviceKeyPairGeneratesReusesAndRecoversCorrupted) {
+  // Absent in storage -> generates and persists a new key pair.
+  PhysicalDeviceKeyPairResult generated =
+      GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+  ASSERT_TRUE(generated.key_pair);
+  EXPECT_FALSE(generated.had_existing_key_pair);
+  const std::vector<uint8_t> generated_public_key =
+      generated.key_pair->public_key().ExportToBytes();
+
+  // Subsequent call loads and reuses the same persisted key pair.
+  PhysicalDeviceKeyPairResult reused =
+      GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+  ASSERT_TRUE(reused.key_pair);
+  EXPECT_TRUE(reused.had_existing_key_pair);
+  EXPECT_EQ(reused.key_pair->public_key().ExportToBytes(),
+            generated_public_key);
+
+  // Corrupted persisted bytes -> generates and persists a fresh key pair.
+  storage()->MutatePhysicalDeviceRecoveryFactorData(
+      account_info().gaia, [](PhysicalDeviceRecoveryFactorData& data) {
+        data.set_private_key_material("corrupted-bytes");
+      });
+  PhysicalDeviceKeyPairResult recovered =
+      GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+  ASSERT_TRUE(recovered.key_pair);
+  EXPECT_FALSE(recovered.had_existing_key_pair);
+  EXPECT_NE(recovered.key_pair->public_key().ExportToBytes(),
+            generated_public_key);
+}
+
 }  // namespace
 
 }  // namespace trusted_vault

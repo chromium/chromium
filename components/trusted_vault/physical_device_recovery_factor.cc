@@ -4,6 +4,9 @@
 
 #include "components/trusted_vault/physical_device_recovery_factor.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/task/bind_post_task.h"
 #include "components/trusted_vault/features.h"
@@ -45,6 +48,53 @@ TrustedVaultDownloadKeysStatusForUMA GetDownloadKeysStatusForUMAFromResponse(
 }
 
 }  // namespace
+
+PhysicalDeviceKeyPairResult::PhysicalDeviceKeyPairResult(
+    std::unique_ptr<SecureBoxKeyPair> key_pair,
+    bool had_existing_key_pair)
+    : key_pair(std::move(key_pair)),
+      had_existing_key_pair(had_existing_key_pair) {
+  CHECK(this->key_pair);
+}
+
+PhysicalDeviceKeyPairResult::PhysicalDeviceKeyPairResult(
+    PhysicalDeviceKeyPairResult&&) noexcept = default;
+
+PhysicalDeviceKeyPairResult& PhysicalDeviceKeyPairResult::operator=(
+    PhysicalDeviceKeyPairResult&&) = default;
+
+PhysicalDeviceKeyPairResult::~PhysicalDeviceKeyPairResult() = default;
+
+PhysicalDeviceKeyPairResult GetOrCreatePhysicalDeviceKeyPair(
+    PhysicalDeviceStorage* storage,
+    const GaiaId& gaia_id) {
+  CHECK(storage);
+  const PhysicalDeviceRecoveryFactorData physical_device_data =
+      storage->GetPhysicalDeviceRecoveryFactorData(gaia_id);
+  std::unique_ptr<SecureBoxKeyPair> key_pair;
+  if (!physical_device_data.private_key_material().empty()) {
+    key_pair = SecureBoxKeyPair::CreateByPrivateKeyImport(
+        /*private_key_bytes=*/ProtoStringToBytes(
+            physical_device_data.private_key_material()));
+  }
+
+  const bool had_existing_key_pair = key_pair != nullptr;
+  if (!key_pair) {
+    key_pair = SecureBoxKeyPair::GenerateRandom();
+    // It's possible that the device will be successfully registered on the
+    // server, but the client won't persist this state (for example response
+    // doesn't reach the client or the callback is cancelled). To avoid
+    // duplicated registrations, persist the device key before sending the
+    // request so future attempts reuse the same key.
+    storage->MutatePhysicalDeviceRecoveryFactorData(
+        gaia_id, [&](PhysicalDeviceRecoveryFactorData& data) {
+          AssignBytesToProtoString(key_pair->private_key().ExportToBytes(),
+                                   data.mutable_private_key_material());
+        });
+  }
+  return PhysicalDeviceKeyPairResult(std::move(key_pair),
+                                     had_existing_key_pair);
+}
 
 PhysicalDeviceRecoveryFactor::OngoingRecovery::OngoingRecovery(
     AttemptRecoveryCallback cb,
@@ -217,30 +267,8 @@ PhysicalDeviceRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
         kThrottledClientSide;
   }
 
-  const PhysicalDeviceRecoveryFactorData physical_device_data =
-      storage_->GetPhysicalDeviceRecoveryFactorData(primary_account_.gaia);
-  std::unique_ptr<SecureBoxKeyPair> key_pair;
-  if (!physical_device_data.private_key_material().empty()) {
-    key_pair = SecureBoxKeyPair::CreateByPrivateKeyImport(
-        /*private_key_bytes=*/ProtoStringToBytes(
-            physical_device_data.private_key_material()));
-  }
-
-  const bool had_generated_key_pair = key_pair != nullptr;
-
-  if (!key_pair) {
-    key_pair = SecureBoxKeyPair::GenerateRandom();
-    // It's possible that device will be successfully registered, but the
-    // client won't persist this state (for example response doesn't reach the
-    // client or registration callback is cancelled). To avoid duplicated
-    // registrations device key is stored before sending the registration
-    // request, so the same key will be used for future registration attempts.
-    storage_->MutatePhysicalDeviceRecoveryFactorData(
-        primary_account_.gaia, [&](PhysicalDeviceRecoveryFactorData& data) {
-          AssignBytesToProtoString(key_pair->private_key().ExportToBytes(),
-                                   data.mutable_private_key_material());
-        });
-  }
+  const PhysicalDeviceKeyPairResult key_pair_result =
+      GetOrCreatePhysicalDeviceKeyPair(storage_, primary_account_.gaia);
 
   // Cancel ongoing request before starting a new one.
   CancelOngoingRegistrations(security_domain_id);
@@ -258,12 +286,13 @@ PhysicalDeviceRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
     request = connection_->RegisterAuthenticationFactor(
         primary_account_, security_domain_id,
         GetTrustedVaultKeysWithVersions(vault_keys, last_vault_key_version),
-        key_pair->public_key(), LocalPhysicalDevice(),
+        key_pair_result.key_pair->public_key(), LocalPhysicalDevice(),
         base::BindOnce(&PhysicalDeviceRecoveryFactor::OnRegistered,
                        base::Unretained(this), security_domain_id, true));
   } else {
     request = connection_->RegisterLocalDeviceWithoutKeys(
-        primary_account_, security_domain_id, key_pair->public_key(),
+        primary_account_, security_domain_id,
+        key_pair_result.key_pair->public_key(),
         base::BindOnce(&PhysicalDeviceRecoveryFactor::OnRegistered,
                        base::Unretained(this), security_domain_id, false));
   }
@@ -272,7 +301,7 @@ PhysicalDeviceRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
       security_domain_id,
       OngoingRegistration(std::move(cb), std::move(request)));
 
-  return had_generated_key_pair
+  return key_pair_result.had_existing_key_pair
              ? TrustedVaultRecoveryFactorRegistrationStateForUMA::
                    kAttemptingRegistrationWithExistingKeyPair
              : TrustedVaultRecoveryFactorRegistrationStateForUMA::
