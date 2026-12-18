@@ -14,6 +14,8 @@ import org.chromium.build.annotations.NullMarked;
  */
 @NullMarked
 public abstract class WebauthnFeatures {
+    public static final String WEBAUTHN_ANDROID_ALLOW_NON_ES256_IN_FIDO2_API =
+            "WebAuthnAndroidAllowNonEs256InFido2Api";
     public static final String WEBAUTHN_ANDROID_CRED_MAN_FOR_DEV = "WebAuthnAndroidCredManForDev";
     public static final String WEBAUTHN_ANDROID_DISALLOW_INCOGNITO_CONDITIONAL_CREATE =
             "WebAuthnAndroidDisallowIncognitoConditionalCreate";

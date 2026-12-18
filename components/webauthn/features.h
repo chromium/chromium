@@ -13,6 +13,15 @@
 namespace webauthn::features {
 
 #if BUILDFLAG(IS_ANDROID)
+// Forward WebAuthn makeCredential requests that omit ES256 to Play Services
+// over Fido2Api instead of rejecting them locally.
+// Enabled by default in M162. When removing in or after M165, also drop the
+// NoSuchAlgorithmException throws/catch plumbing and
+// AuthenticatorStatus.ALGORITHM_UNSUPPORTED (keep
+// MakeCredentialOutcome::kAlgorithmNotSupported, which desktop still uses).
+COMPONENT_EXPORT(WEBAUTHN)
+BASE_DECLARE_FEATURE(kWebAuthnAndroidAllowNonEs256InFido2Api);
+
 // A development feature flag to control the CredMan mode.
 COMPONENT_EXPORT(WEBAUTHN)
 BASE_DECLARE_FEATURE(kWebAuthnAndroidCredManForDev);

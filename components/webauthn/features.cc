@@ -11,6 +11,9 @@
 namespace webauthn::features {
 
 #if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kWebAuthnAndroidAllowNonEs256InFido2Api,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Development flag. Not supposed to be enabled by default.
 BASE_FEATURE(kWebAuthnAndroidCredManForDev, base::FEATURE_DISABLED_BY_DEFAULT);
 

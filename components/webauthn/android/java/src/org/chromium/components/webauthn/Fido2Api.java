@@ -18,6 +18,8 @@ import android.os.ResultReceiver;
 import android.util.Base64;
 import android.util.Pair;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
@@ -298,8 +300,12 @@ public final class Fido2Api {
         b = writeHeader(5, parcel);
 
         boolean hasEcdsaP256 = false;
-        // TODO(agl): we shouldn't filter here but GMS Core requires that no
-        // unknown values be sent, defeating the point.
+        // Restrict legacy field 5 to ES256 because GmsCore's SafeParcelable CREATOR deserializes
+        // it before the constructor reads field 13 JSON, and PublicKeyCredentialParameters throws
+        // IllegalArgumentException for any COSE algorithm ID unknown to that GmsCore version.
+        // Emit ES256 when requested, or a 4-byte zero count otherwise (not omitted, so GmsCore
+        // decodes a non-null empty list if field 13 is ignored on older versions); field 13 carries
+        // the full, unfiltered pubKeyCredParams JSON, where GmsCore skips unrecognized algorithms.
         for (PublicKeyCredentialParameters param : options.publicKeyParameters) {
             if (param.algorithmIdentifier == ECDSA_COSE_IDENTIFIER
                     && param.type == PublicKeyCredentialType.PUBLIC_KEY) {
@@ -308,7 +314,11 @@ public final class Fido2Api {
             }
         }
 
-        if (!hasEcdsaP256 && options.publicKeyParameters.length != 0) {
+        if (!hasEcdsaP256
+                && options.publicKeyParameters.length != 0
+                && !WebauthnFeatureMap.getInstance()
+                        .isEnabled(
+                                WebauthnFeatures.WEBAUTHN_ANDROID_ALLOW_NON_ES256_IN_FIDO2_API)) {
             // The site only accepts algorithms that are not supported.
             throw new NoSuchAlgorithmException();
         }
@@ -876,7 +886,8 @@ public final class Fido2Api {
      * @param parcel the {@link Parcel} to read from.
      * @return a (tag, length) pair.
      */
-    private static Pair<Integer, Integer> readHeader(Parcel parcel) {
+    @VisibleForTesting
+    static Pair<Integer, Integer> readHeader(Parcel parcel) {
         int a = parcel.readInt();
         int tag = a & 0xffff;
         int length = (a >> 16) & 0xffff;

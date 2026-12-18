@@ -505,26 +505,6 @@ public class Fido2CredentialRequestTest {
 
     @Test
     @SmallTest
-    public void testMakeCredential_noEligibleParameters() {
-        PublicKeyCredentialCreationOptions customOptions = mCreationOptions;
-        PublicKeyCredentialParameters parameters = new PublicKeyCredentialParameters();
-        parameters.algorithmIdentifier = 1; // Not a valid algorithm identifier.
-        parameters.type = PublicKeyCredentialType.PUBLIC_KEY;
-        customOptions.publicKeyParameters = new PublicKeyCredentialParameters[] {parameters};
-
-        handleMakeCredentialRequestTestHelper(
-                customOptions, mBrowserOptions, mOrigin, mOrigin, /* paymentOptions= */ null);
-        mCallback.blockUntilCalled();
-        Assert.assertEquals(
-                mCallback.getStatus(), Integer.valueOf(AuthenticatorStatus.ALGORITHM_UNSUPPORTED));
-        Fido2ApiTestHelper.verifyRespondedBeforeTimeout(mStartTimeMs);
-        Assert.assertEquals(
-                mCallback.getOutcome(),
-                Integer.valueOf(MakeCredentialOutcome.ALGORITHM_NOT_SUPPORTED));
-    }
-
-    @Test
-    @SmallTest
     public void testMakeCredential_parametersContainEligibleAndNoneligible() {
         PublicKeyCredentialCreationOptions customOptions = mCreationOptions;
         PublicKeyCredentialParameters parameters = new PublicKeyCredentialParameters();

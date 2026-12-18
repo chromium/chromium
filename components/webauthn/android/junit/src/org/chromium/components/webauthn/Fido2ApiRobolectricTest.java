@@ -7,6 +7,7 @@ package org.chromium.components.webauthn;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.when;
 
 import static org.chromium.components.webauthn.AndroidApiCallMetrics.ApiCallEvent.CANCELLED;
 import static org.chromium.components.webauthn.AndroidApiCallMetrics.ApiCallEvent.FAILED;
@@ -26,6 +27,7 @@ import static org.chromium.components.webauthn.Fido2ApiCall.METHOD_LIST_PASSKEYS
 
 import android.app.PendingIntent;
 import android.os.Parcel;
+import android.util.Pair;
 
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Status;
@@ -39,8 +41,15 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.blink.mojom.PublicKeyCredentialCreationOptions;
+import org.chromium.blink.mojom.PublicKeyCredentialParameters;
+import org.chromium.blink.mojom.PublicKeyCredentialType;
 
+import java.nio.ByteBuffer;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,6 +105,35 @@ public class Fido2ApiRobolectricTest {
         assertThat(credentials).hasSize(1);
         assertThat(credentials.get(0).mIsDiscoverable).isFalse();
         assertThat(credentials.get(0).mCredentialId).isEqualTo(sCredentialId);
+    }
+
+    // Serializing only ES384 should write a non-null empty field 5 and keep field 13 unfiltered.
+    @Test
+    @EnableFeatures(WebauthnFeatures.WEBAUTHN_ANDROID_ALLOW_NON_ES256_IN_FIDO2_API)
+    public void testAppendMakeCredentialOptionsToParcel_onlyEs384_leavesField5Empty()
+            throws NoSuchAlgorithmException {
+        Pair<List<Integer>, String> parsed = serializeMakeCredentialOptions(-35);
+        assertThat(parsed.first).isNotNull();
+        assertThat(parsed.first).isEmpty();
+        assertThat(parsed.second)
+                .isEqualTo(Fido2ApiTestHelper.TEST_SERIALIZED_MAKE_CREDENTIAL_REQUEST_JSON);
+    }
+
+    // Serializing only ES384 should throw when the kill switch is disabled.
+    @Test
+    @DisableFeatures(WebauthnFeatures.WEBAUTHN_ANDROID_ALLOW_NON_ES256_IN_FIDO2_API)
+    public void testAppendMakeCredentialOptionsToParcel_onlyEs384_killswitchDisabled_throws() {
+        assertThrows(NoSuchAlgorithmException.class, () -> serializeMakeCredentialOptions(-35));
+    }
+
+    // Serializing ES384 and ES256 should write only ES256 to field 5 and keep field 13 unfiltered.
+    @Test
+    public void testAppendMakeCredentialOptionsToParcel_es384AndEs256_writesOnlyEs256ToField5()
+            throws NoSuchAlgorithmException {
+        Pair<List<Integer>, String> parsed = serializeMakeCredentialOptions(-35, -7);
+        assertThat(parsed.first).containsExactly(-7);
+        assertThat(parsed.second)
+                .isEqualTo(Fido2ApiTestHelper.TEST_SERIALIZED_MAKE_CREDENTIAL_REQUEST_JSON);
     }
 
     @Test
@@ -285,6 +323,66 @@ public class Fido2ApiRobolectricTest {
         writeLength(isDiscoverableStart, p);
 
         writeLength(objectStart, p);
+    }
+
+    private static Pair<List<Integer>, String> serializeMakeCredentialOptions(int... algorithms)
+            throws NoSuchAlgorithmException {
+        PublicKeyCredentialCreationOptions options =
+                Fido2ApiTestHelper.createDefaultMakeCredentialOptions();
+        options.publicKeyParameters = new PublicKeyCredentialParameters[algorithms.length];
+        for (int i = 0; i < algorithms.length; i++) {
+            PublicKeyCredentialParameters param = new PublicKeyCredentialParameters();
+            param.type = PublicKeyCredentialType.PUBLIC_KEY;
+            param.algorithmIdentifier = algorithms[i];
+            options.publicKeyParameters[i] = param;
+        }
+
+        // Snapshot before serialization to verify options reach createOptionsToJson unmodified.
+        ByteBuffer expectedOptions = options.serialize();
+        Fido2CredentialRequest.Natives jniMock = Mockito.mock(Fido2CredentialRequest.Natives.class);
+        when(jniMock.createOptionsToJson(expectedOptions))
+                .thenReturn(Fido2ApiTestHelper.TEST_SERIALIZED_MAKE_CREDENTIAL_REQUEST_JSON);
+        Fido2CredentialRequestJni.setInstanceForTesting(jniMock);
+
+        Parcel parcel = Parcel.obtain();
+        try {
+            Fido2Api.appendMakeCredentialOptionsToParcel(
+                    options, /* resultReceiver= */ null, parcel);
+            parcel.setDataPosition(0);
+            Pair<Integer, Integer> objectHeader = Fido2Api.readHeader(parcel);
+            int objectEnd = parcel.dataPosition() + objectHeader.second;
+            List<Integer> field5Algs = null;
+            String field13Json = null;
+            while (parcel.dataPosition() < objectEnd) {
+                Pair<Integer, Integer> field = Fido2Api.readHeader(parcel);
+                int fieldEnd = parcel.dataPosition() + field.second;
+                if (field.first == 5 && field.second > 0) {
+                    field5Algs = new ArrayList<>();
+                    int count = parcel.readInt();
+                    for (int i = 0; i < count; i++) {
+                        int entryLength = parcel.readInt();
+                        int entryEnd = parcel.dataPosition() + entryLength;
+                        Pair<Integer, Integer> entryHeader = Fido2Api.readHeader(parcel);
+                        int entryObjectEnd = parcel.dataPosition() + entryHeader.second;
+                        while (parcel.dataPosition() < entryObjectEnd) {
+                            Pair<Integer, Integer> param = Fido2Api.readHeader(parcel);
+                            int paramEnd = parcel.dataPosition() + param.second;
+                            if (param.first == 3) {
+                                field5Algs.add(parcel.readInt());
+                            }
+                            parcel.setDataPosition(paramEnd);
+                        }
+                        parcel.setDataPosition(entryEnd);
+                    }
+                } else if (field.first == 13) {
+                    field13Json = parcel.readString();
+                }
+                parcel.setDataPosition(fieldEnd);
+            }
+            return Pair.create(field5Algs, field13Json);
+        } finally {
+            parcel.recycle();
+        }
     }
 
     private static int writeHeader(int tag, Parcel parcel) {
