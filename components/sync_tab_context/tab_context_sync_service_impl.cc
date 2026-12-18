@@ -344,33 +344,31 @@ void TabContextSyncServiceImpl::GetContainerAccessToken(
     return;
   }
 
+  // If the encryption key is stored locally, always mint a fresh token, since
+  // a pre-minted `container_access_token` is short-lived and may already be
+  // expired. Do not fall back to it if fetching fails.
+  if (container_bridge_->GetStoredEncryptionKeyForContainer(container_id)) {
+    ephemeral_key_fetcher_->FetchEphemeralKey(
+        expected_gaia_id,
+        base::BindOnce(
+            &TabContextSyncServiceImpl::OnEphemeralKeyFetchedForAccessToken,
+            weak_ptr_factory_.GetWeakPtr(), container_id, expected_gaia_id,
+            std::move(cb)));
+    return;
+  }
+
   if (PendingEphemeralContainer* pending_container =
           FindPendingEphemeralContainer(container_id, expected_gaia_id)) {
     pending_container->QueueGetContainerAccessToken(std::move(cb));
     return;
   }
 
-  if (std::optional<std::string> stored_access_token =
-          container_bridge_->GetStoredPreMintedAccessTokenForContainer(
-              container_id)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(cb), std::move(stored_access_token)));
-    return;
-  }
-
-  if (!container_bridge_->GetStoredEncryptionKeyForContainer(container_id)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(cb), std::nullopt));
-    return;
-  }
-
-  ephemeral_key_fetcher_->FetchEphemeralKey(
-      expected_gaia_id,
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
       base::BindOnce(
-          &TabContextSyncServiceImpl::OnEphemeralKeyFetchedForAccessToken,
-          weak_ptr_factory_.GetWeakPtr(), container_id, expected_gaia_id,
-          std::move(cb)));
+          std::move(cb),
+          container_bridge_->GetStoredPreMintedAccessTokenForContainer(
+              container_id)));
 }
 
 void TabContextSyncServiceImpl::OnEphemeralKeyFetchedForAccessToken(

@@ -28,6 +28,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/sync_stop_metadata_fate.h"
 #include "components/sync/engine/commit_and_get_updates_types.h"
@@ -698,13 +699,21 @@ TEST_F(TabContextSyncServiceImplTest,
   ASSERT_TRUE(container_specifics.has_container_access_token());
   container_worker()->AckOnePendingCommit();
 
-  // `GetContainerAccessToken()` returns the pre-minted access token without
-  // issuing another fetch.
+  // Because the creator device still holds the encryption key locally,
+  // `GetContainerAccessToken()` mints a fresh token rather than returning the
+  // potentially expired pre-minted token, and does not fall back to it if the
+  // fetch fails.
+  ASSERT_EQ(fake_fetcher_->requested_gaia_ids().size(), 1u);
   fake_fetcher_->set_should_fail(true);
+  EXPECT_EQ(GetContainerAccessToken(*container_id), std::nullopt);
+  EXPECT_EQ(fake_fetcher_->requested_gaia_ids().size(), 2u);
+
+  fake_fetcher_->set_should_fail(false);
   const std::optional<std::string> token_string =
       GetContainerAccessToken(*container_id);
   ASSERT_TRUE(token_string.has_value());
-  EXPECT_EQ(*token_string, container_specifics.container_access_token());
+  EXPECT_EQ(fake_fetcher_->requested_gaia_ids().size(), 3u);
+  EXPECT_NE(*token_string, container_specifics.container_access_token());
   const std::optional<sync_pb::TabContextContainerAccessToken::Payload>
       payload = fake_fetcher_->DecryptPayload(*token_string);
   ASSERT_TRUE(payload.has_value());
@@ -740,6 +749,28 @@ TEST_F(TabContextSyncServiceImplTest,
 
   item_worker_->AckOnePendingCommit();
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kSucceeded);
+}
+
+TEST_F(TabContextSyncServiceImplTest,
+       ShouldReturnPreMintedTokenForRemoteEphemeralContainerWithoutKey) {
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !service_->GetTrackedGaiaId().empty(); }));
+
+  const ContainerId remote_container_id(base::Uuid::GenerateRandomV4());
+  constexpr char kPreMintedToken[] = "pre_minted_access_token";
+  sync_pb::EntitySpecifics specifics;
+  sync_pb::EncryptedTabContextContainerSpecifics* const container =
+      specifics.mutable_encrypted_tab_context_container();
+  container->set_uuid(remote_container_id.value().AsLowercaseString());
+  container->set_container_access_token(kPreMintedToken);
+  container_worker()->UpdateFromServer(
+      syncer::ClientTagHash::FromUnhashed(
+          syncer::ENCRYPTED_TAB_CONTEXT_CONTAINER, container->uuid()),
+      specifics);
+
+  fake_fetcher_->set_should_fail(true);
+  EXPECT_EQ(GetContainerAccessToken(remote_container_id), kPreMintedToken);
+  EXPECT_TRUE(fake_fetcher_->requested_gaia_ids().empty());
 }
 
 TEST_F(TabContextSyncServiceImplTest,
