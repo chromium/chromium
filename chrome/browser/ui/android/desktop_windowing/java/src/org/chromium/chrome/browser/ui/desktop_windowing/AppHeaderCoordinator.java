@@ -20,8 +20,6 @@ import android.view.WindowInsetsController;
 
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.graphics.Insets;
-import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Log;
 import org.chromium.base.ObserverList;
@@ -39,13 +37,12 @@ import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedObserver;
 import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowMetricsUtils.WindowingMode;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils.DesktopWindowHeuristicResult;
-import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
 import org.chromium.ui.insets.CaptionBarInsetsRectProvider;
 import org.chromium.ui.insets.InsetObserver;
-import org.chromium.ui.insets.InsetObserver.WindowInsetsConsumer;
+import org.chromium.ui.insets.InsetObserver.WindowInsetsConsumer.InsetConsumerSource;
 import org.chromium.ui.util.ColorUtils;
 import org.chromium.ui.util.TokenHolder;
 
@@ -61,8 +58,7 @@ import java.util.function.Supplier;
 public class AppHeaderCoordinator
         implements DesktopWindowStateManager,
                 TopResumedActivityChangedObserver,
-                SaveInstanceStateObserver,
-                WindowInsetsConsumer {
+                SaveInstanceStateObserver {
     @VisibleForTesting
     public static final String INSTANCE_STATE_KEY_IS_APP_IN_UNFOCUSED_DW =
             "is_app_in_unfocused_desktop_window";
@@ -92,8 +88,6 @@ public class AppHeaderCoordinator
     private @DesktopWindowHeuristicResult int mHeuristicResult =
             DesktopWindowHeuristicResult.UNKNOWN;
     private @WindowingMode int mWindowingMode = WindowingMode.UNKNOWN;
-    private int mKeyboardInset;
-    private int mNavBarInset;
     private @Nullable final Supplier<Integer> mWindowIdSupplier;
     private int mBackgroundColor = Color.TRANSPARENT;
     private int mScrimColor = Color.TRANSPARENT;
@@ -170,7 +164,6 @@ public class AppHeaderCoordinator
         // Set the insets consumers and trigger insets application for potential consumption after
         // the rect provider is ready, to populate initial values.
         mCaptionBarRectProvider.setConsumer(this::onInsetsRectsUpdated);
-        mInsetObserver.addInsetsConsumer(this, InsetConsumerSource.APP_HEADER_COORDINATOR_BOTTOM);
         insetObserver.retriggerOnApplyWindowInsets();
     }
 
@@ -178,7 +171,6 @@ public class AppHeaderCoordinator
     @Override
     public void destroy() {
         mCaptionBarRectProvider.destroy();
-        mInsetObserver.removeInsetsConsumer(this);
         mObservers.clear();
         mActivityLifecycleDispatcher.unregister(this);
     }
@@ -346,33 +338,6 @@ public class AppHeaderCoordinator
                 captionBarAppearance, APPEARANCE_LIGHT_CAPTION_BARS);
     }
 
-    /**
-     * Update the root-level content view's bottom padding to "resize" the content view and restrict
-     * showing bottom Chrome UI within these bounds in a desktop window, where E2E is active.
-     *
-     * @return {@code true} if a non-zero bottom padding is applied to the content view, {@code
-     *     false} otherwise.
-     */
-    // TODO (crbug/325506516): Remove this logic when E2E implementation handles this.
-    private boolean maybeUpdateRootViewBottomPadding() {
-        int rootViewBottomPadding = mRootView.getPaddingBottom();
-        // Pad the root view with IME bottom insets only if E2E is active.
-        int bottomInset =
-                !mEdgeToEdgeStateProvider.isEdgeToEdgeEnabled()
-                        ? 0
-                        : Math.max(mKeyboardInset, mNavBarInset);
-
-        // If the root view is padded as needed already, return early.
-        if (rootViewBottomPadding == bottomInset) return bottomInset != 0;
-
-        mRootView.setPadding(
-                mRootView.getPaddingLeft(),
-                mRootView.getPaddingTop(),
-                mRootView.getPaddingRight(),
-                bottomInset);
-        return bottomInset != 0;
-    }
-
     /** Set states for testing. */
     public void setStateForTesting(
             boolean isInDesktopWindow, AppHeaderState appHeaderState, boolean isFocused) {
@@ -402,29 +367,6 @@ public class AppHeaderCoordinator
             mEdgeToEdgeStateProvider.releaseEdgeToEdgeToken(mEdgeToEdgeToken);
             mEdgeToEdgeToken = TokenHolder.INVALID_TOKEN;
         }
-    }
-
-    // WindowInsetsConsumer implementation.
-
-    @Override
-    public WindowInsetsCompat onApplyWindowInsets(
-            View view, WindowInsetsCompat windowInsetsCompat) {
-        if (EdgeToEdgeUtils.isEdgeToEdgeTabletEnabled()
-                && mActivity != null
-                && EdgeToEdgeUtils.isBottomEdgeToEdgeSupportedOnTablet(mActivity)) {
-            return windowInsetsCompat;
-        }
-        mKeyboardInset = windowInsetsCompat.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-        mNavBarInset =
-                windowInsetsCompat.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-        boolean resizedRootView = maybeUpdateRootViewBottomPadding();
-        if (!resizedRootView) return windowInsetsCompat;
-
-        // Consume IME insets if the root view has been adjusted.
-        return new WindowInsetsCompat.Builder(windowInsetsCompat)
-                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
-                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
-                .build();
     }
 
     /* package */ NonNullObservableSupplier<Boolean> getTopResumedActivitySupplierForTesting() {
