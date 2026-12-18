@@ -93,23 +93,12 @@ void LogPrimaryAccountChangeMetrics(
       break;
   }
 
-  switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSync)) {
-    case PrimaryAccountChangeEvent::Type::kNone:
-      break;
-
-    case PrimaryAccountChangeEvent::Type::kSet:
-      DCHECK(event_details.GetSetPrimaryAccountAccessPoint().has_value());
-      profile_metrics_service->UmaHistogramEnumeration(
-          "Signin.SyncOptIn.Completed",
-          event_details.GetSetPrimaryAccountAccessPoint().value());
-      break;
-
-    case PrimaryAccountChangeEvent::Type::kCleared:
-      DCHECK(event_details.GetClearPrimaryAccountSource().has_value());
-      profile_metrics_service->UmaHistogramEnumeration(
-          "Signin.SyncTurnOff.Completed",
-          event_details.GetClearPrimaryAccountSource().value());
-      break;
+  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSync) ==
+      PrimaryAccountChangeEvent::Type::kCleared) {
+    DCHECK(event_details.GetClearPrimaryAccountSource().has_value());
+    profile_metrics_service->UmaHistogramEnumeration(
+        "Signin.SyncTurnOff.Completed",
+        event_details.GetClearPrimaryAccountSource().value());
   }
 }
 
@@ -847,26 +836,6 @@ void PrimaryAccountManager::SetExplicitBrowserSigninPrefs(
           .SetBookmarksExplicitBrowserSignin(current_gaia_id, true);
 #endif  //  BUILDFLAG(ENABLE_DICE_SUPPORT)
   }
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  // If the user turns on sync, disable account storage for bookmarks. This
-  // way the user does not get duplicate data if they turn off sync (and
-  // choose to preserve their data locally) and then sign in again.
-  // This is safe to remove with the deprecation of
-  // `signin::ConsentLevel::kSync`.
-  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSync) ==
-      signin::PrimaryAccountChangeEvent::Type::kSet) {
-    auto current_gaia_id = event_details.GetCurrentState().primary_account.gaia;
-    auto prefs = SigninPrefs(*client_->GetPrefs());
-
-    if (prefs.GetBookmarksExplicitBrowserSignin(current_gaia_id)) {
-      base::UmaHistogramBoolean(
-          "Signin.Bookmarks.SyncTurnedOnWithAccountStorageEnabled", true);
-    }
-
-    prefs.SetBookmarksExplicitBrowserSignin(current_gaia_id, false);
-  }
-#endif
 }
 
 void PrimaryAccountManager::FirePrimaryAccountChanged(

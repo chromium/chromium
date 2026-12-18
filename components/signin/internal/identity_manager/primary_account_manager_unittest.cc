@@ -59,7 +59,6 @@ using testing::ElementsAreArray;
 namespace {
 struct ExpectedAccessPoints {
   std::optional<AccessPoint> sign_in = std::nullopt;
-  std::optional<AccessPoint> sync_opt_in = std::nullopt;
   std::optional<ProfileSignout> sign_out = std::nullopt;
   std::optional<ProfileSignout> turn_off_sync = std::nullopt;
   std::optional<AccessPoint> account_switch_sign_in = std::nullopt;
@@ -134,10 +133,6 @@ class PrimaryAccountManagerTest : public testing::Test,
     EXPECT_THAT(histogram_tester_.GetAllSamples("Signin.SignIn.AccountSwitch"),
                 ElementsAreArray(ToBuckets<AccessPoint>(
                     {access_points.account_switch_sign_in})));
-
-    EXPECT_THAT(
-        histogram_tester_.GetAllSamples("Signin.SyncOptIn.Completed"),
-        ElementsAreArray(ToBuckets<AccessPoint>({access_points.sync_opt_in})));
 
     EXPECT_THAT(
         histogram_tester_.GetAllSamples("Signin.SignOut.Completed"),
@@ -251,8 +246,7 @@ TEST_F(PrimaryAccountManagerTest, SignOut) {
 #endif
   manager_->SetPrimaryAccountInfo(account_info.GetCoreAccountInfo(),
                                   ConsentLevel::kSync, AccessPoint::kStartPage);
-  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage});
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
 
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_EQ(1, num_successful_signouts_);
@@ -262,7 +256,6 @@ TEST_F(PrimaryAccountManagerTest, SignOut) {
   EXPECT_TRUE(manager_->GetPrimaryAccountId(ConsentLevel::kSync).empty());
   EXPECT_TRUE(manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).IsEmpty());
   CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage,
                       .sign_out = signin_metrics::ProfileSignout::kTest,
                       .turn_off_sync = signin_metrics::ProfileSignout::kTest});
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -452,15 +445,13 @@ TEST_F(PrimaryAccountManagerTest, SignOutRevoke) {
   manager_->SetPrimaryAccountInfo(
       account_tracker()->GetAccountInfo(main_account_id).GetCoreAccountInfo(),
       ConsentLevel::kSync, AccessPoint::kStartPage);
-  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage});
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
   EXPECT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSync));
   EXPECT_EQ(main_account_id,
             manager_->GetPrimaryAccountId(ConsentLevel::kSync));
 
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage,
                       .sign_out = signin_metrics::ProfileSignout::kTest,
                       .turn_off_sync = signin_metrics::ProfileSignout::kTest});
 
@@ -482,16 +473,14 @@ TEST_F(PrimaryAccountManagerTest, SignOutWhileProhibited) {
   manager_->SetPrimaryAccountInfo(
       account_tracker()->GetAccountInfo(main_account_id).GetCoreAccountInfo(),
       ConsentLevel::kSync, AccessPoint::kStartPage);
-  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage});
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
 
   signin_client()->set_is_clear_primary_account_allowed_for_testing(
       SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_EQ(0, num_successful_signouts_);
   EXPECT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage});
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
 
   signin_client()->set_is_clear_primary_account_allowed_for_testing(
       SigninClient::SignoutDecision::ALLOW);
@@ -499,7 +488,6 @@ TEST_F(PrimaryAccountManagerTest, SignOutWhileProhibited) {
   EXPECT_EQ(1, num_successful_signouts_);
   EXPECT_FALSE(manager_->HasPrimaryAccount(ConsentLevel::kSync));
   CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage,
                       .sign_out = signin_metrics::ProfileSignout::kTest,
                       .turn_off_sync = signin_metrics::ProfileSignout::kTest});
 }
@@ -605,14 +593,12 @@ TEST_F(PrimaryAccountManagerTest, RevokeSyncConsentAllowedSignoutProhibited) {
       account_tracker()->GetAccountInfo(main_account_id).GetCoreAccountInfo(),
       ConsentLevel::kSync, AccessPoint::kStartPage);
   EXPECT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage});
+  CheckSigninMetrics({.sign_in = AccessPoint::kStartPage});
 
   signin_client()->set_is_clear_primary_account_allowed_for_testing(
       SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED);
   manager_->RevokeSyncConsent(signin_metrics::ProfileSignout::kTest);
   CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage,
                       .turn_off_sync = signin_metrics::ProfileSignout::kTest});
 
   // Unconsented primary account not changed.
@@ -626,7 +612,6 @@ TEST_F(PrimaryAccountManagerTest, RevokeSyncConsentAllowedSignoutProhibited) {
   manager_->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_TRUE(manager_->HasPrimaryAccount(ConsentLevel::kSignin));
   CheckSigninMetrics({.sign_in = AccessPoint::kStartPage,
-                      .sync_opt_in = AccessPoint::kStartPage,
                       .turn_off_sync = signin_metrics::ProfileSignout::kTest});
 #endif
 }
@@ -677,8 +662,7 @@ TEST_F(PrimaryAccountManagerTest, SignIn) {
   EXPECT_EQ(account_id, manager_->GetPrimaryAccountId(ConsentLevel::kSync));
   EXPECT_EQ(manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin),
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 
   // The primary account info and metrics should be changed synchronously, only
   // the prefs commit should happen asynchronously and be verified after the
@@ -706,8 +690,7 @@ TEST_F(PrimaryAccountManagerTest,
   EXPECT_EQ("user@gmail.com",
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSync).email);
   EXPECT_EQ(account_id, manager_->GetPrimaryAccountId(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 
   manager_->SetPrimaryAccountInfo(
       account_tracker()->GetAccountInfo(account_id).GetCoreAccountInfo(),
@@ -717,8 +700,7 @@ TEST_F(PrimaryAccountManagerTest,
   EXPECT_EQ("user@gmail.com",
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSync).email);
   EXPECT_EQ(account_id, manager_->GetPrimaryAccountId(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -968,8 +950,7 @@ TEST_F(PrimaryAccountManagerTest, SetPrimaryAccountInfoWithSyncConsent) {
   EXPECT_EQ(user_prefs_.GetString(prefs::kGoogleServicesLastSyncingUsername),
             "user@gmail.com");
 #endif  // !BUILDFLAG(IS_IOS)
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 
   // The primary account info and metrics should be changed synchronously, only
   // the prefs commit should happen asynchronously and be verified after the
@@ -986,8 +967,7 @@ TEST_F(PrimaryAccountManagerTest, SetPrimaryAccountInfoWithSyncConsent) {
   EXPECT_EQ(account_info,
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin));
   EXPECT_EQ(account_info, manager_->GetPrimaryAccountInfo(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 
   // Change the email to another equivalent email. The account is updated but
   // observers are not notified.
@@ -1000,8 +980,7 @@ TEST_F(PrimaryAccountManagerTest, SetPrimaryAccountInfoWithSyncConsent) {
   EXPECT_EQ(account_info,
             manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin));
   EXPECT_EQ(account_info, manager_->GetPrimaryAccountInfo(ConsentLevel::kSync));
-  CheckSigninMetrics({.sign_in = AccessPoint::kSettings,
-                      .sync_opt_in = AccessPoint::kSettings});
+  CheckSigninMetrics({.sign_in = AccessPoint::kSettings});
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1304,11 +1283,6 @@ TEST_F(PrimaryAccountManagerTest, PerProfileMetricsSync) {
   manager_->SetPrimaryAccountInfo(account_info, ConsentLevel::kSync,
                                   AccessPoint::kStartPage);
 
-  histogram_tester_.ExpectUniqueSample("Signin.SyncOptIn.Completed",
-                                       AccessPoint::kStartPage, 1);
-  histogram_tester_.ExpectUniqueSample("Signin.SyncOptIn.Completed.Profile1",
-                                       AccessPoint::kStartPage, 1);
-
   manager_->ClearPrimaryAccount(ProfileSignout::kTest);
 
   histogram_tester_.ExpectUniqueSample("Signin.SyncTurnOff.Completed",
@@ -1330,15 +1304,6 @@ TEST_F(PrimaryAccountManagerTest, PerProfileMetricsSync) {
           .GetCoreAccountInfo();
   manager_->SetPrimaryAccountInfo(account_info2, ConsentLevel::kSync,
                                   AccessPoint::kStartPage);
-
-  // Does not impact already recorded `Profie1` metric. Non profile specific
-  // metric accumulates.
-  histogram_tester_.ExpectUniqueSample("Signin.SyncOptIn.Completed",
-                                       AccessPoint::kStartPage, 2);
-  histogram_tester_.ExpectUniqueSample("Signin.SyncOptIn.Completed.Profile1",
-                                       AccessPoint::kStartPage, 1);
-  histogram_tester_.ExpectUniqueSample("Signin.SyncOptIn.Completed.Profile2",
-                                       AccessPoint::kStartPage, 1);
 
   manager_->ClearPrimaryAccount(ProfileSignout::kTest);
 
@@ -1466,36 +1431,6 @@ TEST_F(PrimaryAccountManagerTest, ExplicitSigninBookmarksPref) {
 
   // Quickly verify that the pref is still true for `gaia_id`.
   EXPECT_TRUE(SigninPrefs(*prefs()).GetBookmarksExplicitBrowserSignin(gaia_id));
-}
-
-TEST_F(PrimaryAccountManagerTest,
-       ExplicitSigninBookmarksPref_ResetWhenSyncTurnedOn) {
-  CreatePrimaryAccountManager();
-  GaiaId gaia_id("account_id");
-  CoreAccountId account_id = AddToAccountTracker(gaia_id, "user@gmail.com");
-
-  ASSERT_FALSE(
-      SigninPrefs(*prefs()).GetBookmarksExplicitBrowserSignin(gaia_id));
-
-  manager_->SetPrimaryAccountInfo(
-      account_tracker()->GetAccountInfo(account_id).GetCoreAccountInfo(),
-      signin::ConsentLevel::kSignin,
-      signin_metrics::AccessPoint::kBookmarkBubble);
-
-  ASSERT_TRUE(SigninPrefs(*prefs()).GetBookmarksExplicitBrowserSignin(gaia_id));
-
-  // Turn on sync. This should disable account storage for
-  // bookmarks again.
-  manager_->SetPrimaryAccountInfo(
-      account_tracker()->GetAccountInfo(account_id).GetCoreAccountInfo(),
-      signin::ConsentLevel::kSync,
-      signin_metrics::AccessPoint::kChromeSigninInterceptBubble);
-
-  EXPECT_FALSE(
-      SigninPrefs(*prefs()).GetBookmarksExplicitBrowserSignin(gaia_id));
-  histogram_tester_.ExpectUniqueSample(
-      "Signin.Bookmarks.SyncTurnedOnWithAccountStorageEnabled",
-      /*sample=*/true, /*expected_bucket_count=*/1);
 }
 
 // Tests that for users already signed in `ExplicitSigninExtensionsPref` is not

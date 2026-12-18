@@ -1741,16 +1741,6 @@ prefs when the profile is loaded.  -->
   <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>
 
-<histogram name="Signin.Bookmarks.SyncTurnedOnWithAccountStorageEnabled"
-    enum="BooleanOccurred" expires_after="2027-05-02">
-  <owner>droger@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
-  <summary>
-    Records that sync was turned on while the user had account storage for
-    bookmarks enabled. The record happens when the user opts in to sync.
-  </summary>
-</histogram>
-
 <histogram
     name="Signin.BoundSessionCredentials.CookieRotationGenerateAssertionDuration"
     units="ms" expires_after="2027-05-02">
@@ -4946,9 +4936,8 @@ OAuth Multilogin call. -->
     Logs the original access point of each completed sign in.
     {SigninAccountStatus}
 
-    Note: See also more modern metrics such as Signin.SignIn.Completed and
-    Signin.SyncOptIn.Completed that provide similar insights (but exclude
-    reauth). More information about modernization can be found in
+    Note: See also Signin.SignIn.Completed which provides similar insights (but
+    excludes reauth). More information about modernization can be found in
     http://go/chrome-signin-metrics-revamp.
   </summary>
   <token key="SigninAccountStatus" variants="SigninAccountStatus">
@@ -5445,22 +5434,6 @@ kept as long as profile signout is possible -->
     consent, this is recorded each time that the account is changed and the
     buttons have to be redrawn.
   </summary>
-</histogram>
-
-<histogram name="Signin.SyncOptIn.Completed{Profile}" enum="SigninAccessPoint"
-    expires_after="2027-06-13">
-  <owner>bsazonov@chromium.org</owner>
-  <owner>dgn@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
-  <summary>
-    Records that the sync opt-in was completed by the user, and logs the
-    original access point associated with this event. This is recorded when the
-    user chooses to opt-in, whether they chose to proceed with the default
-    settings or to open the sync settings first.
-
-    {Profile}
-  </summary>
-  <token key="Profile" variants="ProfileIndex"/>
 </histogram>
 
 <histogram name="Signin.SyncOptIn.Offered" enum="SigninAccessPoint"
