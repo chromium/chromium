@@ -438,11 +438,13 @@ void ArcBluetoothBridge::DeviceChanged(BluetoothAdapter* adapter,
 void ArcBluetoothBridge::TrackPairingState(const BluetoothDevice* device) {
   const std::string addr = device->GetAddress();
 
-  // A device in pairing is in |devices_paired_by_arc_| from CreateBond() is
-  // called until at least pairing is finished (either succeed or fail), so we
-  // don't need to do anything here if the device is not in the list.
-  if (devices_paired_by_arc_.find(addr) == devices_paired_by_arc_.end())
+  // A device in pairing is in |devices_paired_without_gatt_| from CreateBond()
+  // is called until at least pairing is finished (either succeed or fail), so
+  // we don't need to do anything here if the device is not in the list.
+  if (devices_paired_without_gatt_.find(addr) ==
+      devices_paired_without_gatt_.end()) {
     return;
+  }
 
   const auto itr = devices_pairing_.find(addr);
   bool was_pairing = itr != devices_pairing_.end();
@@ -490,8 +492,9 @@ void ArcBluetoothBridge::DeviceAddressChanged(BluetoothAdapter* adapter,
   if (!(device->GetType() & device::BLUETOOTH_TRANSPORT_LE))
     return;
 
-  if (devices_paired_by_arc_.erase(old_address) == 1)
-    devices_paired_by_arc_.insert(new_address);
+  if (devices_paired_without_gatt_.erase(old_address) == 1) {
+    devices_paired_without_gatt_.insert(new_address);
+  }
 
   auto it = gatt_connections_.find(old_address);
   if (it == gatt_connections_.end())
@@ -1393,7 +1396,7 @@ void ArcBluetoothBridge::CreateBond(mojom::BluetoothAddressPtr addr,
     return;
   }
 
-  devices_paired_by_arc_.insert(addr_str);
+  devices_paired_without_gatt_.insert(addr_str);
 
   // BluetoothPairingDialog will automatically pair the device and handle all
   // the incoming pairing requests.
@@ -1492,7 +1495,7 @@ void ArcBluetoothBridge::OnGattConnect(
   GattConnection& conn = gatt_connections_[addr_str];
   conn.state = GattConnection::ConnectionState::CONNECTED;
   conn.connection = std::move(connection);
-  devices_paired_by_arc_.erase(addr_str);
+  devices_paired_without_gatt_.erase(addr_str);
   OnGattConnectStateChanged(std::move(addr), true);
 }
 
@@ -1537,9 +1540,9 @@ void ArcBluetoothBridge::ConnectLEDevice(
     return;
   }
 
-  bool need_hard_disconnect =
-      devices_paired_by_arc_.find(addr) != devices_paired_by_arc_.end() ||
-      !device->IsConnected();
+  bool need_hard_disconnect = devices_paired_without_gatt_.find(addr) !=
+                                  devices_paired_without_gatt_.end() ||
+                              !device->IsConnected();
 
   // Also pass disconnect callback in error case since it would be disconnected
   // anyway.
@@ -2469,7 +2472,7 @@ void ArcBluetoothBridge::OnPairedError(
 }
 
 void ArcBluetoothBridge::OnForgetDone(mojom::BluetoothAddressPtr addr) {
-  devices_paired_by_arc_.erase(addr->To<std::string>());
+  devices_paired_without_gatt_.erase(addr->To<std::string>());
   auto* bluetooth_instance = ARC_GET_INSTANCE_FOR_METHOD(
       arc_bridge_service_->bluetooth(), OnBondStateChanged);
   if (!bluetooth_instance)
@@ -2969,7 +2972,7 @@ void ArcBluetoothBridge::BluetoothArcConnectionObserver::OnConnectionClosed() {
   arc_bluetooth_bridge_->StopLEScan();
 
   // Cleanup for CreateBond().
-  for (const auto& addr : arc_bluetooth_bridge_->devices_paired_by_arc_) {
+  for (const auto& addr : arc_bluetooth_bridge_->devices_paired_without_gatt_) {
     BluetoothDevice* device =
         arc_bluetooth_bridge_->bluetooth_adapter_->GetDevice(addr);
     if (!device)
@@ -2980,7 +2983,7 @@ void ArcBluetoothBridge::BluetoothArcConnectionObserver::OnConnectionClosed() {
       device->CancelPairing();
     }
   }
-  arc_bluetooth_bridge_->devices_paired_by_arc_.clear();
+  arc_bluetooth_bridge_->devices_paired_without_gatt_.clear();
   arc_bluetooth_bridge_->devices_pairing_.clear();
 
   // Cleanup for GATT connections.

@@ -653,11 +653,11 @@ class ArcBluetoothBridge
   // need to manually close the links created by pair but not used by any GATT
   // connection when Android BT service goes down, otherwise these links will be
   // lingering.
-  std::set<std::string> devices_paired_by_arc_;
+  std::set<std::string> devices_paired_without_gatt_;
 
   // The devices that ARC has tried to pair by CreateBond() and is in pairing
-  // state. This should be a subset of |devices_paired_by_arc_|. We maintain
-  // this set to detect the pairing failure signal. Please refer to
+  // state. This should be a subset of |devices_paired_without_gatt_|. We
+  // maintain this set to detect the pairing failure signal. Please refer to
   // TrackPairingState() for more details.
   std::set<std::string> devices_pairing_;
 
