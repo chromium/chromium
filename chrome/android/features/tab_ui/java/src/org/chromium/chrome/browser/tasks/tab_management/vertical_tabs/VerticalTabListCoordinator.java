@@ -63,6 +63,7 @@ import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabFavicon;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.MultiThumbnailCardProvider;
@@ -778,7 +779,8 @@ public class VerticalTabListCoordinator {
                         pinnedTabsModelList,
                         mRecyclerView,
                         pinnedTabsRecyclerView,
-                        mTabItemHoverController);
+                        mTabItemHoverController,
+                        mDataProvider);
         mContainerView.setKeyEventListener(mKeyboardHandler);
 
         mTabModelSelectorObserver =
@@ -2002,7 +2004,7 @@ public class VerticalTabListCoordinator {
     }
 
     // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
-    private @Nullable Tab getTabById(int tabId) {
+    private @Nullable Tab getTabById(@TabId int tabId) {
         return mDataProvider != null
                 ? mDataProvider.getTabById(tabId)
                 : mTabModelSelector.getCurrentModel().getTabById(tabId);
@@ -2016,7 +2018,7 @@ public class VerticalTabListCoordinator {
     }
 
     // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
-    private @Nullable TabModel getTabModelForTabId(int tabId) {
+    private @Nullable TabModel getTabModelForTabId(@TabId int tabId) {
         return mDataProvider != null
                 ? mDataProvider.getTabModelForTabId(tabId)
                 : mTabModelSelector.getCurrentModel();

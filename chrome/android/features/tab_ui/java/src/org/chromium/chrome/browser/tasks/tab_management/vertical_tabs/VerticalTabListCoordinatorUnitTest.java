@@ -3078,6 +3078,20 @@ public class VerticalTabListCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testKeyboardHandler_SharesDataProvider() {
+        createCoordinator();
+        VerticalTabListItemTouchHelperCallback mainCallback =
+                mCoordinator.getMainTouchHelperCallbackForTesting();
+        VerticalTabKeyboardHandler keyboardHandler = mCoordinator.getKeyboardHandlerForTesting();
+        assertNotNull(mainCallback);
+        assertNotNull(keyboardHandler.getDataProviderForTesting());
+        assertSame(
+                mainCallback.getDataProviderForTesting(),
+                keyboardHandler.getDataProviderForTesting());
+    }
+
+    @Test
     public void testNonOriginatingDrag_ShadowTogglesOnEnterAndExit() {
         createCoordinator();
         ArgumentCaptor<TabSwitcherDragHandler.DragHandlerDelegate> delegateCaptor =

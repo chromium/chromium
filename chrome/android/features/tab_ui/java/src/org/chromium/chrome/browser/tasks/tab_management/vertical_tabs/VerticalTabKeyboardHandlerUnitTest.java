@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -34,12 +35,14 @@ import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabUngrouper;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -60,7 +63,11 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Mock private TabModelSelector mTabModelSelector;
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    @Mock private TabModel mCurrentTabModel;
+    @Mock private TabListDataProvider mDataProvider;
     @Mock private TabModel mTabModel;
     @Mock private TabUngrouper mTabUngrouper;
     @Mock private Tab mTab1;
@@ -95,7 +102,14 @@ public class VerticalTabKeyboardHandlerUnitTest {
         activity.setContentView(contentView);
         ShadowLooper.idleMainLooper();
 
-        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mCurrentTabModel);
+        when(mDataProvider.getTabModelForTabId(TAB_ID_1)).thenReturn(mTabModel);
+        when(mDataProvider.getTabModelForTabId(TAB_ID_2)).thenReturn(mTabModel);
+        when(mDataProvider.getTabModelForTabId(TAB_ID_3)).thenReturn(mTabModel);
+        when(mDataProvider.getTabModelForTabId(PINNED_TAB_ID_1)).thenReturn(mTabModel);
+        when(mDataProvider.getTabModelForTabId(PINNED_TAB_ID_2)).thenReturn(mTabModel);
+        when(mDataProvider.getTabModelForTabGroupId(GROUP_ID)).thenReturn(mTabModel);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTab1.getId()).thenReturn(TAB_ID_1);
         when(mTab2.getId()).thenReturn(TAB_ID_2);
@@ -120,14 +134,18 @@ public class VerticalTabKeyboardHandlerUnitTest {
         mModelList = new TabListModel();
         mPinnedTabsModelList = new TabListModel();
 
-        mHandler =
-                new VerticalTabKeyboardHandler(
-                        mTabModelSelector,
-                        mModelList,
-                        mPinnedTabsModelList,
-                        mRecyclerView,
-                        mPinnedTabsRecyclerView,
-                        mItemHoverController);
+        mHandler = createHandler(mDataProvider);
+    }
+
+    private VerticalTabKeyboardHandler createHandler(@Nullable TabListDataProvider dataProvider) {
+        return new VerticalTabKeyboardHandler(
+                mTabModelSelector,
+                mModelList,
+                mPinnedTabsModelList,
+                mRecyclerView,
+                mPinnedTabsRecyclerView,
+                mItemHoverController,
+                dataProvider);
     }
 
     @Test
@@ -142,6 +160,7 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
         verify(mTabModel).moveTab(TAB_ID_1, 1);
+        verifyNoInteractions(mCurrentTabModel);
     }
 
     @Test
@@ -190,6 +209,7 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
         verify(mTabModel).moveTab(PINNED_TAB_ID_1, 1);
+        verifyNoInteractions(mCurrentTabModel);
     }
 
     @Test
@@ -208,23 +228,12 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
     @Test
     public void testReorderKeyboardFocusedItem_TabGroupHeader() {
-        PropertyModel headerModel =
-                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, GROUP_ID)
-                        .build();
-        mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerModel));
-        PropertyModel tabModel2 =
-                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
-                        .with(TabProperties.TAB_ID, TAB_ID_2)
-                        .build();
-        mModelList.add(new ListItem(TabProperties.UiType.TAB, tabModel2));
-
-        focusItem(mRecyclerView, 0);
-
+        setupFocusedGroupHeader(GROUP_ID);
         when(mTabModel.getTabsInGroup(GROUP_ID)).thenReturn(List.of(mTab1));
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
         verify(mTabModel).moveGroupToIndex(GROUP_ID, 1);
+        verifyNoInteractions(mCurrentTabModel);
     }
 
     @Test
@@ -252,6 +261,7 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ true));
         verify(mTabUngrouper).ungroupTabs(List.of(mTab1), /* trailing= */ false, false);
+        verifyNoInteractions(mCurrentTabModel);
     }
 
     @Test
@@ -312,6 +322,60 @@ public class VerticalTabKeyboardHandlerUnitTest {
 
         assertTrue(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
         verify(mTabUngrouper).ungroupTabs(List.of(mTab2), /* trailing= */ true, false);
+    }
+
+    @Test
+    public void testReorderKeyboardFocusedItem_NullResolvedModel_ReturnsFalse() {
+        setupFocusedTab(
+                mRecyclerView,
+                mModelList,
+                TabProperties.UiType.TAB,
+                TAB_ID_1,
+                TAB_ID_2,
+                /* focusedPosition= */ 0);
+        when(mDataProvider.getTabModelForTabId(TAB_ID_1)).thenReturn(null);
+
+        assertFalse(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
+        verifyNoInteractions(mTabModel, mCurrentTabModel);
+    }
+
+    @Test
+    public void testReorderKeyboardFocusedItem_TabGroupHeader_NullGroupId_ReturnsFalse() {
+        setupFocusedGroupHeader(/* groupId= */ null);
+
+        assertFalse(mHandler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
+        verifyNoInteractions(mTabModel, mCurrentTabModel, mDataProvider);
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    @Test
+    public void testReorderKeyboardFocusedItem_Tab_WithoutDataProvider() {
+        VerticalTabKeyboardHandler handler = createHandler(/* dataProvider= */ null);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        setupFocusedTab(
+                mRecyclerView,
+                mModelList,
+                TabProperties.UiType.TAB,
+                TAB_ID_1,
+                TAB_ID_2,
+                /* focusedPosition= */ 0);
+
+        assertTrue(handler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
+        verify(mTabModel).moveTab(TAB_ID_1, 1);
+        verifyNoInteractions(mDataProvider);
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    @Test
+    public void testReorderKeyboardFocusedItem_TabGroupHeader_WithoutDataProvider() {
+        VerticalTabKeyboardHandler handler = createHandler(/* dataProvider= */ null);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        setupFocusedGroupHeader(GROUP_ID);
+        when(mTabModel.getTabsInGroup(GROUP_ID)).thenReturn(List.of(mTab1));
+
+        assertTrue(handler.reorderKeyboardFocusedItem(/* toPrevious= */ false));
+        verify(mTabModel).moveGroupToIndex(GROUP_ID, 1);
+        verifyNoInteractions(mDataProvider);
     }
 
     @Test
@@ -470,6 +534,22 @@ public class VerticalTabKeyboardHandlerUnitTest {
                         KeyEvent.META_CTRL_ON);
         assertFalse(mHandler.onKeyEvent(event));
         verify(mItemHoverController, never()).hideHoverCard();
+    }
+
+    private void setupFocusedGroupHeader(@Nullable TabGroupId groupId) {
+        PropertyModel.Builder headerBuilder =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID);
+        if (groupId != null) {
+            headerBuilder.with(TabProperties.TAB_GROUP_HEADER_ID, groupId);
+        }
+        mModelList.add(new ListItem(TabProperties.UiType.TAB_GROUP, headerBuilder.build()));
+        PropertyModel tabModel2 =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
+                        .with(TabProperties.TAB_ID, TAB_ID_2)
+                        .build();
+        mModelList.add(new ListItem(TabProperties.UiType.TAB, tabModel2));
+
+        focusItem(mRecyclerView, 0);
     }
 
     private void setupFocusedTab(
