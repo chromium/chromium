@@ -9,9 +9,7 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/permissions/permissions_client.h"
@@ -23,9 +21,8 @@
 #include "components/browsing_data/content/android/jni_headers/BrowsingDataModel_jni.h"
 
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 BrowsingDataModelShared::BrowsingDataModelShared(
     std::unique_ptr<BrowsingDataModel> model)
@@ -53,8 +50,8 @@ BrowsingDataModelAndroid::~BrowsingDataModelAndroid() = default;
 
 ScopedJavaLocalRef<jobject> BrowsingDataModelAndroid::GetBrowsingDataInfo(
     JNIEnv* env,
-    const JavaRef<jobject>& jbrowser_context_handle,
-    const JavaRef<jobject>& map,
+    JavaRef<jobject> jbrowser_context_handle,
+    JavaRef<jobject> map,
     bool fetch_important) {
   std::map<url::Origin, std::pair<uint64_t, uint64_t>> origin_to_data_map;
 

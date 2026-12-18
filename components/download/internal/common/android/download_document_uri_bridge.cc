@@ -7,7 +7,6 @@
 #include <string>
 
 #include "base/android/content_uri_utils.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/files/file.h"
@@ -18,6 +17,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/download/internal/common/jni_headers/DownloadDocumentUriBridge_jni.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace download {
 
@@ -27,7 +27,7 @@ bool DownloadDocumentUriBridge::IsDocumentUri(const base::FilePath& uri) {
     return false;
   }
   return Java_DownloadDocumentUriBridge_isDocumentUri(
-      base::android::AttachCurrentThread(), uri.value());
+      jni_zero::AttachCurrentThread(), uri.value());
 }
 
 // static
@@ -90,7 +90,7 @@ bool DownloadDocumentUriBridge::RenameDocumentUri(
     const base::FilePath& new_display_name) {
   DCHECK(document_uri.IsContentUri());
   return Java_DownloadDocumentUriBridge_renameDocumentUri(
-      base::android::AttachCurrentThread(), document_uri.value(),
+      jni_zero::AttachCurrentThread(), document_uri.value(),
       new_display_name.value());
 }
 

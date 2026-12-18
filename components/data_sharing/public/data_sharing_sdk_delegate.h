@@ -12,9 +12,7 @@
 #include "third_party/abseil-cpp/absl/status/status.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace data_sharing {
@@ -34,7 +32,7 @@ class DataSharingSDKDelegate {
 
 #if BUILDFLAG(IS_ANDROID)
   using CreateJavaDelegateCallback =
-      base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>()>;
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>()>;
 
   // Callback to create the java object. The java object is created only when
   // the sdk is used to avoid overhead of library loading.

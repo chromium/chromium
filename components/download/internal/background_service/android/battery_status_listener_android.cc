@@ -4,8 +4,8 @@
 
 #include "components/download/internal/background_service/android/battery_status_listener_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/download/internal/background_service/jni_headers/BatteryStatusListenerAndroid_jni.h"
@@ -22,7 +22,7 @@ int BatteryStatusListenerAndroid::GetBatteryPercentageInternal() {
   TRACE_EVENT0("download_service",
                "BatteryStatusListenerAndroid.GetBatteryPercentageInternal");
   return Java_BatteryStatusListenerAndroid_getBatteryPercentage(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 }  // namespace download

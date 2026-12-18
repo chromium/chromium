@@ -6,17 +6,16 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/uuid.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
 #include "components/saved_tab_groups/public/types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace tab_groups {
 namespace {
@@ -39,14 +38,14 @@ ScopedJavaLocalRef<jstring> UuidToJavaString(JNIEnv* env,
   return ConvertUTF8ToJavaString(env, uuid.AsLowercaseString());
 }
 
-base::Uuid JavaStringToUuid(JNIEnv* env, const JavaRef<jstring>& j_uuid) {
+base::Uuid JavaStringToUuid(JNIEnv* env, JavaRef<jstring> j_uuid) {
   return base::Uuid::ParseLowercase(ConvertJavaStringToUTF8(env, j_uuid));
 }
 
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(
     JNIEnv* env,
     const std::string& sync_group_id,
-    const JavaRef<jobject>& j_local_group_id) {
+    JavaRef<jobject> j_local_group_id) {
   if (j_local_group_id.is_null()) {
     return base::Uuid::ParseLowercase(sync_group_id);
   } else {

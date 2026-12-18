@@ -5,12 +5,8 @@
 #ifndef COMPONENTS_SAVED_TAB_GROUPS_PUBLIC_ANDROID_TAB_GROUP_SYNC_CONVERSIONS_BRIDGE_H_
 #define COMPONENTS_SAVED_TAB_GROUPS_PUBLIC_ANDROID_TAB_GROUP_SYNC_CONVERSIONS_BRIDGE_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tab_groups {
 
@@ -19,17 +15,18 @@ namespace tab_groups {
 class TabGroupSyncConversionsBridge {
  public:
   // Creates a Java SavedTabGroup from the given |group|.
-  static base::android::ScopedJavaLocalRef<jobject> CreateGroup(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateGroup(
       JNIEnv* env,
       const SavedTabGroup& group);
 
   // Converts a Java local tab group ID to its native representation.
-  static LocalTabGroupID FromJavaTabGroupId(JNIEnv* env,
-                                            const JavaRef<jobject>& j_group_id);
+  static LocalTabGroupID FromJavaTabGroupId(
+      JNIEnv* env,
+      jni_zero::JavaRef<jobject> j_group_id);
 
   // Converts a local tab group ID in native to Java. If the tab group ID isn't
   // present, null will be returned.
-  static ScopedJavaLocalRef<jobject> ToJavaTabGroupId(
+  static jni_zero::ScopedJavaLocalRef<jobject> ToJavaTabGroupId(
       JNIEnv* env,
       const std::optional<LocalTabGroupID>& group_id);
 
@@ -38,7 +35,7 @@ class TabGroupSyncConversionsBridge {
   static void FillNativeSavedTabGroup(
       JNIEnv* env,
       const int64_t native_saved_tab_group_ptr,
-      const JavaRef<jobject>& j_saved_tab_group);
+      jni_zero::JavaRef<jobject> j_saved_tab_group);
 
  private:
   TabGroupSyncConversionsBridge() = default;

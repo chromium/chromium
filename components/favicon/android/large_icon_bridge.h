@@ -7,11 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/favicon_base/favicon_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace favicon {
 
@@ -26,30 +26,28 @@ class LargeIconBridge {
   LargeIconBridge& operator=(const LargeIconBridge& bridge) = delete;
 
   void Destroy(JNIEnv* env);
-  bool GetLargeIconForURL(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_browser_context,
-      const base::android::JavaRef<jobject>& j_page_url,
-      int32_t min_source_size_px,
-      int32_t desired_source_size_px,
-      const base::android::JavaRef<jobject>& j_callback);
+  bool GetLargeIconForURL(JNIEnv* env,
+                          jni_zero::JavaRef<jobject> j_browser_context,
+                          jni_zero::JavaRef<jobject> j_page_url,
+                          int32_t min_source_size_px,
+                          int32_t desired_source_size_px,
+                          jni_zero::JavaRef<jobject> j_callback);
   void GetLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_browser_context,
-      const base::android::JavaRef<jobject>& j_page_url,
+      jni_zero::JavaRef<jobject> j_browser_context,
+      jni_zero::JavaRef<jobject> j_page_url,
       bool should_trim_page_url_path,
       int32_t j_network_annotation_hash_code,
-      const base::android::JavaRef<jobject>& j_callback);
-  void TouchIconFromGoogleServer(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_browser_context,
-      const base::android::JavaRef<jobject>& j_page_url);
+      jni_zero::JavaRef<jobject> j_callback);
+  void TouchIconFromGoogleServer(JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> j_browser_context,
+                                 jni_zero::JavaRef<jobject> j_page_url);
 
  private:
   virtual ~LargeIconBridge();
 
   void OnGoogleFaviconServerResponse(
-      const base::android::JavaRef<jobject>& j_callback,
+      jni_zero::JavaRef<jobject> j_callback,
       favicon_base::GoogleFaviconServerRequestStatus status) const;
 
   // TODO(crbug.com/41485636): Remove this when LargeIconService no longer

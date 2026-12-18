@@ -5,10 +5,10 @@
 #include "components/segmentation_platform/public/android/segmentation_platform_conversion_bridge.h"
 
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/segmentation_platform/public/prediction_options.h"
 #include "components/segmentation_platform/public/segment_selection_result.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/segmentation_platform/public/jni_headers/SegmentationPlatformConversionBridge_jni.h"
@@ -16,7 +16,7 @@
 namespace segmentation_platform {
 
 // static
-ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 SegmentationPlatformConversionBridge::CreateJavaSegmentSelectionResult(
     JNIEnv* env,
     const SegmentSelectionResult& result) {
@@ -29,7 +29,7 @@ SegmentationPlatformConversionBridge::CreateJavaSegmentSelectionResult(
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
     JNIEnv* env,
     const ClassificationResult& result) {

@@ -11,7 +11,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/offline_items_collection/core/jni_headers/OfflineItemVisualsBridge_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_items_collection {
 namespace android {
@@ -23,7 +23,7 @@ ScopedJavaLocalRef<jobject> OfflineItemVisualsBridge::CreateOfflineItemVisuals(
   if (!visuals)
     return nullptr;
 
-  base::android::ScopedJavaLocalRef<jobject> j_icon;
+  ScopedJavaLocalRef<jobject> j_icon;
 
   if (!visuals->icon.IsEmpty())
     j_icon = gfx::ConvertToJavaBitmap(*visuals->icon.ToSkBitmap());

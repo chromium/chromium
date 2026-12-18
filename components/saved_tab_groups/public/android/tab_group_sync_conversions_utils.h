@@ -7,13 +7,9 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/uuid.h"
 #include "components/saved_tab_groups/public/types.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tab_groups {
 
@@ -25,17 +21,17 @@ LocalTabID FromJavaTabId(int tab_id);
 int32_t ToJavaTabId(const std::optional<LocalTabID>& tab_id);
 
 // Converts a base::Uuid to a Java string.
-ScopedJavaLocalRef<jstring> UuidToJavaString(JNIEnv* env,
-                                             const base::Uuid& uuid);
+jni_zero::ScopedJavaLocalRef<jstring> UuidToJavaString(JNIEnv* env,
+                                                       const base::Uuid& uuid);
 
 // Converts a Java string to base::Uuid.
-base::Uuid JavaStringToUuid(JNIEnv* env, const JavaRef<jstring>& j_uuid);
+base::Uuid JavaStringToUuid(JNIEnv* env, jni_zero::JavaRef<jstring> j_uuid);
 
 // Converts a Java sync or local group ID to EitherGroupID.
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(
     JNIEnv* env,
     const std::string& sync_group_id,
-    const JavaRef<jobject>& j_local_group_id);
+    jni_zero::JavaRef<jobject> j_local_group_id);
 
 }  // namespace tab_groups
 

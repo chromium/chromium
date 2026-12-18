@@ -10,12 +10,12 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/browsing_data/content/browsing_data_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowsingDataModelShared
     : public base::RefCounted<BrowsingDataModelShared> {
@@ -41,7 +41,7 @@ class BrowsingDataModelShared
 
 class BrowsingDataModelAndroid {
  public:
-  static base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
       JNIEnv* env,
       scoped_refptr<BrowsingDataModelShared> shared);
 
@@ -52,10 +52,10 @@ class BrowsingDataModelAndroid {
   BrowsingDataModelAndroid(const BrowsingDataModelAndroid&) = delete;
   BrowsingDataModelAndroid& operator=(const BrowsingDataModelAndroid&) = delete;
 
-  base::android::ScopedJavaLocalRef<jobject> GetBrowsingDataInfo(
+  jni_zero::ScopedJavaLocalRef<jobject> GetBrowsingDataInfo(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jbrowser_context_handle,
-      const base::android::JavaRef<jobject>& map,
+      jni_zero::JavaRef<jobject> jbrowser_context_handle,
+      jni_zero::JavaRef<jobject> map,
       bool fetch_important);
 
   void RemoveBrowsingData(JNIEnv* env,

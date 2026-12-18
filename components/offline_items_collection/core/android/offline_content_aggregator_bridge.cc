@@ -21,12 +21,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/offline_items_collection/core/jni_headers/OfflineContentAggregatorBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_items_collection {
 
@@ -39,8 +39,8 @@ const char kOfflineContentAggregatorBridgeUserDataKey[] = "aggregator_bridge";
 
 static ContentId JNI_OfflineContentAggregatorBridge_CreateContentId(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id) {
   return ContentId(ConvertJavaStringToUTF8(env, j_namespace),
                    ConvertJavaStringToUTF8(env, j_id));
 }
@@ -82,7 +82,7 @@ void RenameItemCallback(ScopedJavaGlobalRef<jobject> j_callback,
 // chips, storage summary) and the availability check see only these.
 constexpr size_t kMaxItemsForJava = 1000;
 
-void RunGetAllItemsCallback(const base::android::JavaRef<jobject>& j_callback,
+void RunGetAllItemsCallback(JavaRef<jobject> j_callback,
                             const std::vector<OfflineItem>& items) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
@@ -91,7 +91,7 @@ void RunGetAllItemsCallback(const base::android::JavaRef<jobject>& j_callback,
           env, OfflineItemBridge::SelectItemsForJava(items, kMaxItemsForJava)));
 }
 
-void RunGetItemByIdCallback(const base::android::JavaRef<jobject>& j_callback,
+void RunGetItemByIdCallback(JavaRef<jobject> j_callback,
                             const std::optional<OfflineItem>& item) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
@@ -103,7 +103,7 @@ void RunGetItemByIdCallback(const base::android::JavaRef<jobject>& j_callback,
 }  // namespace
 
 // static
-base::android::ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<jobject>
 OfflineContentAggregatorBridge::GetBridgeForOfflineContentAggregator(
     OfflineContentAggregator* aggregator) {
   if (!aggregator->GetUserData(kOfflineContentAggregatorBridgeUserDataKey)) {
@@ -137,12 +137,11 @@ OfflineContentAggregatorBridge::~OfflineContentAggregatorBridge() {
                                                         java_ref_);
 }
 
-void OfflineContentAggregatorBridge::OpenItem(
-    JNIEnv* env,
-    int32_t launch_location,
-    bool j_open_in_incognito,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+void OfflineContentAggregatorBridge::OpenItem(JNIEnv* env,
+                                              int32_t launch_location,
+                                              bool j_open_in_incognito,
+                                              JavaRef<jstring> j_namespace,
+                                              JavaRef<jstring> j_id) {
   OpenParams open_params(static_cast<LaunchLocation>(launch_location));
   open_params.open_in_incognito = j_open_in_incognito;
   provider_->OpenItem(open_params,
@@ -150,75 +149,69 @@ void OfflineContentAggregatorBridge::OpenItem(
                           env, j_namespace, j_id));
 }
 
-void OfflineContentAggregatorBridge::RemoveItem(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+void OfflineContentAggregatorBridge::RemoveItem(JNIEnv* env,
+                                                JavaRef<jstring> j_namespace,
+                                                JavaRef<jstring> j_id) {
   provider_->RemoveItem(JNI_OfflineContentAggregatorBridge_CreateContentId(
       env, j_namespace, j_id));
 }
 
 void OfflineContentAggregatorBridge::CancelDownload(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id) {
   provider_->CancelDownload(JNI_OfflineContentAggregatorBridge_CreateContentId(
       env, j_namespace, j_id));
 }
 
-void OfflineContentAggregatorBridge::PauseDownload(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_guid) {
+void OfflineContentAggregatorBridge::PauseDownload(JNIEnv* env,
+                                                   JavaRef<jstring> j_namespace,
+                                                   JavaRef<jstring> j_guid) {
   provider_->PauseDownload(JNI_OfflineContentAggregatorBridge_CreateContentId(
       env, j_namespace, j_guid));
 }
 
 void OfflineContentAggregatorBridge::ResumeDownload(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id) {
   provider_->ResumeDownload(JNI_OfflineContentAggregatorBridge_CreateContentId(
       env, j_namespace, j_id));
 }
 
 void OfflineContentAggregatorBridge::ValidateDangerousDownload(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id) {
   provider_->ValidateDangerousDownload(
       JNI_OfflineContentAggregatorBridge_CreateContentId(env, j_namespace,
                                                          j_id));
 }
 
-void OfflineContentAggregatorBridge::GetItemById(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id,
-    const JavaRef<jobject>& jcallback) {
-  OfflineContentProvider::SingleItemCallback callback =
-      base::BindOnce(&RunGetItemByIdCallback,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback));
+void OfflineContentAggregatorBridge::GetItemById(JNIEnv* env,
+                                                 JavaRef<jstring> j_namespace,
+                                                 JavaRef<jstring> j_id,
+                                                 JavaRef<jobject> jcallback) {
+  OfflineContentProvider::SingleItemCallback callback = base::BindOnce(
+      &RunGetItemByIdCallback, ScopedJavaGlobalRef<jobject>(jcallback));
   provider_->GetItemById(JNI_OfflineContentAggregatorBridge_CreateContentId(
                              env, j_namespace, j_id),
                          std::move(callback));
 }
 
-void OfflineContentAggregatorBridge::GetAllItems(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcallback) {
-  OfflineContentProvider::MultipleItemCallback callback =
-      base::BindOnce(&RunGetAllItemsCallback,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback));
+void OfflineContentAggregatorBridge::GetAllItems(JNIEnv* env,
+                                                 JavaRef<jobject> jcallback) {
+  OfflineContentProvider::MultipleItemCallback callback = base::BindOnce(
+      &RunGetAllItemsCallback, ScopedJavaGlobalRef<jobject>(jcallback));
 
   provider_->GetAllItems(std::move(callback));
 }
 
 void OfflineContentAggregatorBridge::GetVisualsForItem(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id,
+    JavaRef<jobject> j_callback) {
   provider_->GetVisualsForItem(
       JNI_OfflineContentAggregatorBridge_CreateContentId(env, j_namespace,
                                                          j_id),
@@ -229,9 +222,9 @@ void OfflineContentAggregatorBridge::GetVisualsForItem(
 
 void OfflineContentAggregatorBridge::GetShareInfoForItem(
     JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jstring> j_namespace,
+    JavaRef<jstring> j_id,
+    JavaRef<jobject> j_callback) {
   provider_->GetShareInfoForItem(
       JNI_OfflineContentAggregatorBridge_CreateContentId(env, j_namespace,
                                                          j_id),
@@ -239,15 +232,13 @@ void OfflineContentAggregatorBridge::GetShareInfoForItem(
                      ScopedJavaGlobalRef<jobject>(env, j_callback)));
 }
 
-void OfflineContentAggregatorBridge::RenameItem(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_namespace,
-    const JavaRef<jstring>& j_id,
-    const JavaRef<jstring>& j_name,
-    const JavaRef<jobject>& j_callback) {
+void OfflineContentAggregatorBridge::RenameItem(JNIEnv* env,
+                                                JavaRef<jstring> j_namespace,
+                                                JavaRef<jstring> j_id,
+                                                JavaRef<jstring> j_name,
+                                                JavaRef<jobject> j_callback) {
   base::OnceCallback<void(RenameResult)> callback = base::BindOnce(
-      &RenameItemCallback,
-      base::android::ScopedJavaGlobalRef<jobject>(env, j_callback));
+      &RenameItemCallback, ScopedJavaGlobalRef<jobject>(env, j_callback));
 
   provider_->RenameItem(JNI_OfflineContentAggregatorBridge_CreateContentId(
                             env, j_namespace, j_id),

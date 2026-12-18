@@ -7,15 +7,12 @@
 #include <set>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_util.h"
 #include "components/download/internal/common/android/download_document_uri_bridge.h"
 #include "components/download/internal/common/jni_headers/DownloadCollectionBridge_jni.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace download {
 
@@ -37,7 +34,7 @@ base::FilePath DownloadCollectionBridge::CreateIntermediateUriForPublish(
     const std::string& mime_type) {
   std::string content_uri =
       Java_DownloadCollectionBridge_createIntermediateUriForPublish(
-          base::android::AttachCurrentThread(), file_name.value(), mime_type,
+          jni_zero::AttachCurrentThread(), file_name.value(), mime_type,
           original_url.spec(), referrer_url.spec());
   return base::FilePath(content_uri);
 }
@@ -49,7 +46,7 @@ bool DownloadCollectionBridge::ShouldPublishDownload(
     return true;
   }
   return Java_DownloadCollectionBridge_shouldPublishDownload(
-      base::android::AttachCurrentThread(), file_path.value());
+      jni_zero::AttachCurrentThread(), file_path.value());
 }
 
 // static
@@ -65,7 +62,7 @@ DownloadInterruptReason DownloadCollectionBridge::MoveFileToIntermediateUri(
   }
 
   bool success = Java_DownloadCollectionBridge_copyFileToIntermediateUri(
-      base::android::AttachCurrentThread(), source_path.value(),
+      jni_zero::AttachCurrentThread(), source_path.value(),
       destination_uri.value());
   base::DeleteFile(source_path);
   return success ? DOWNLOAD_INTERRUPT_REASON_NONE
@@ -80,7 +77,7 @@ void DownloadCollectionBridge::DeleteIntermediateUri(
     return;
   }
   Java_DownloadCollectionBridge_deleteIntermediateUri(
-      base::android::AttachCurrentThread(), intermediate_uri.value());
+      jni_zero::AttachCurrentThread(), intermediate_uri.value());
 }
 
 // static
@@ -90,7 +87,7 @@ base::FilePath DownloadCollectionBridge::PublishDownload(
     return DownloadDocumentUriBridge::PublishDownload(intermediate_uri);
   }
   std::string final_uri = Java_DownloadCollectionBridge_publishDownload(
-      base::android::AttachCurrentThread(), intermediate_uri.value());
+      jni_zero::AttachCurrentThread(), intermediate_uri.value());
   return base::FilePath(final_uri);
 }
 
@@ -101,7 +98,7 @@ base::File DownloadCollectionBridge::OpenIntermediateUri(
     return DownloadDocumentUriBridge::OpenDocumentUri(intermediate_uri);
   }
   int fd = Java_DownloadCollectionBridge_openIntermediateUri(
-      base::android::AttachCurrentThread(), intermediate_uri.value());
+      jni_zero::AttachCurrentThread(), intermediate_uri.value());
   if (fd < 0)
     return base::File();
   return base::File(fd);
@@ -114,7 +111,7 @@ bool DownloadCollectionBridge::FileNameExists(const base::FilePath& file_name) {
            g_existing_file_names->end();
   }
   return Java_DownloadCollectionBridge_fileNameExists(
-      base::android::AttachCurrentThread(), file_name.value());
+      jni_zero::AttachCurrentThread(), file_name.value());
 }
 
 // static
@@ -126,7 +123,7 @@ bool DownloadCollectionBridge::RenameDownloadUri(
                                                         new_display_name);
   }
   return Java_DownloadCollectionBridge_renameDownloadUri(
-      base::android::AttachCurrentThread(), download_uri.value(),
+      jni_zero::AttachCurrentThread(), download_uri.value(),
       new_display_name.value());
 }
 
@@ -134,7 +131,7 @@ bool DownloadCollectionBridge::RenameDownloadUri(
 base::FilePath DownloadCollectionBridge::GetDisplayName(
     const base::FilePath& download_uri) {
   std::string display_name = Java_DownloadCollectionBridge_getDisplayName(
-      base::android::AttachCurrentThread(), download_uri.value());
+      jni_zero::AttachCurrentThread(), download_uri.value());
   return base::FilePath(display_name);
 }
 

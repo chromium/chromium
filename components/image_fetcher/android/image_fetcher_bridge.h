@@ -12,19 +12,19 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "components/image_fetcher/core/image_fetcher.h"
 #include "components/image_fetcher/core/image_fetcher_service.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
 #include "components/image_fetcher/core/request_metadata.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 namespace image_fetcher {
 
 // Gates updating native ImageCache `last_used_time` metadata after Java disk
@@ -42,50 +42,49 @@ class ImageFetcherBridge {
 
   static ScopedJavaLocalRef<jstring> GetFilePath(
       JNIEnv* j_env,
-      const JavaRef<jobject>& j_simple_factory_key,
-      const JavaRef<jstring>& j_url);
+      JavaRef<jobject> j_simple_factory_key,
+      JavaRef<jstring> j_url);
 
   static void FetchImageData(JNIEnv* j_env,
-                             const JavaRef<jobject>& j_simple_factory_key,
+                             JavaRef<jobject> j_simple_factory_key,
                              const int32_t j_image_fetcher_config,
-                             const JavaRef<jstring>& j_url,
-                             const JavaRef<jstring>& j_client_name,
+                             JavaRef<jstring> j_url,
+                             JavaRef<jstring> j_client_name,
                              const int32_t j_traffic_annotation_hash,
                              const int32_t j_expiration_interval_mins,
                              const bool j_is_trusted_source,
                              const bool j_block_local_requests,
                              const bool j_bound_download_size,
-                             const JavaRef<jobject>& j_callback);
+                             JavaRef<jobject> j_callback);
 
   static void FetchImage(JNIEnv* j_env,
-                         const JavaRef<jobject>& j_simple_factory_key,
+                         JavaRef<jobject> j_simple_factory_key,
                          const int32_t j_image_fetcher_config,
-                         const JavaRef<jstring>& j_url,
-                         const JavaRef<jstring>& j_client_name,
+                         JavaRef<jstring> j_url,
+                         JavaRef<jstring> j_client_name,
                          const int32_t j_traffic_annotation_hash,
                          const int32_t j_frame_width,
                          const int32_t j_frame_height,
                          const int32_t j_expiration_interval_mins,
                          const bool j_block_local_requests,
                          const bool j_bound_download_size,
-                         const JavaRef<jobject>& j_callback);
+                         JavaRef<jobject> j_callback);
 
   static void ReportEvent(JNIEnv* j_env,
-                          const JavaRef<jstring>& j_client_name,
+                          JavaRef<jstring> j_client_name,
                           const int32_t j_event_id);
 
   static void ReportCacheHitTime(JNIEnv* j_env,
-                                 const JavaRef<jstring>& j_client_name,
+                                 JavaRef<jstring> j_client_name,
                                  const int64_t start_time_millis);
 
-  static void ReportTotalFetchTimeFromNative(
-      JNIEnv* j_env,
-      const JavaRef<jstring>& j_client_name,
-      const int64_t start_time_millis);
+  static void ReportTotalFetchTimeFromNative(JNIEnv* j_env,
+                                             JavaRef<jstring> j_client_name,
+                                             const int64_t start_time_millis);
 
   static void UpdateImageMetadata(JNIEnv* j_env,
-                                  const JavaRef<jobject>& j_simple_factory_key,
-                                  const JavaRef<jstring>& j_url);
+                                  JavaRef<jobject> j_simple_factory_key,
+                                  JavaRef<jstring> j_url);
 
   static std::optional<std::string> CanonicalizeUrlForCache(
       std::string_view url);
@@ -122,13 +121,13 @@ class ImageFetcherBridge {
 
   static ScopedJavaLocalRef<jobject> CreateJavaImageDataFetchResult(
       JNIEnv* j_env,
-      const JavaRef<jbyteArray>& j_image_data,
-      const JavaRef<jobject>& j_request_metadata);
+      JavaRef<jbyteArray> j_image_data,
+      JavaRef<jobject> j_request_metadata);
 
   static ScopedJavaLocalRef<jobject> CreateJavaImageFetchResult(
       JNIEnv* j_env,
-      const JavaRef<jobject>& j_bitmap,
-      const JavaRef<jobject>& j_request_metadata);
+      JavaRef<jobject> j_bitmap,
+      JavaRef<jobject> j_request_metadata);
 
   static void OnImageDataFetched(ScopedJavaGlobalRef<jobject> callback,
                                  ImageData image_data,

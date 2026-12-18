@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
@@ -20,12 +18,12 @@
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/saved_tab_groups/internal/native_j_unittests_jni_headers/TabGroupSyncServiceAndroidUnitTest_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
 using testing::_;
 using testing::Eq;
 using testing::Return;
@@ -90,9 +88,8 @@ class TabGroupSyncServiceAndroidTest : public testing::Test {
 
   MockTabGroupSyncService tab_group_sync_service_;
   std::unique_ptr<TabGroupSyncServiceAndroid> bridge_;
-  base::android::ScopedJavaLocalRef<JTabGroupSyncService> j_service_;
-  base::android::ScopedJavaGlobalRef<JTabGroupSyncServiceAndroidUnitTest>
-      j_test_;
+  jni_zero::ScopedJavaLocalRef<JTabGroupSyncService> j_service_;
+  jni_zero::ScopedJavaGlobalRef<JTabGroupSyncServiceAndroidUnitTest> j_test_;
   LocalTabGroupID test_tab_group_id_ = base::Token(4, 5);
   MockVersioningMessageController versioning_message_controller_;
 };

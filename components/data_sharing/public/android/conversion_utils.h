@@ -7,38 +7,38 @@
 
 #include <set>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/data_sharing/public/data_sharing_network_loader.h"
 #include "components/data_sharing/public/group_data.h"
-
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace data_sharing::conversion {
 
 // Creates an object of org.chromium.components.data_sharing.GroupMember.
-ScopedJavaLocalRef<jobject> CreateJavaGroupMember(JNIEnv* env,
-                                                  const GroupMember& member);
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaGroupMember(
+    JNIEnv* env,
+    const GroupMember& member);
 
 // Creates an object of org.chromium.components.data_sharing.GroupToken.
-ScopedJavaLocalRef<jobject> CreateJavaGroupToken(JNIEnv* env,
-                                                 const GroupToken& token);
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaGroupToken(
+    JNIEnv* env,
+    const GroupToken& token);
 
 // Creates an object of org.chromium.components.data_sharing.GroupData.
-ScopedJavaLocalRef<jobject> CreateJavaGroupData(JNIEnv* env,
-                                                const GroupData& group_data);
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaGroupData(
+    JNIEnv* env,
+    const GroupData& group_data);
 
-ScopedJavaLocalRef<jobjectArray> CreateGroupedDataArray(
+jni_zero::ScopedJavaLocalRef<jobjectArray> CreateGroupedDataArray(
     JNIEnv* env,
     const std::set<GroupData>& data);
 
 // Creates an object of
 // org.chromium.components.data_sharing.SharedTabGroupPreview.
-ScopedJavaLocalRef<jobject> CreateJavaSharedTabGroupPreview(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSharedTabGroupPreview(
     JNIEnv* env,
     const SharedTabGroupPreview& preview);
 
-ScopedJavaLocalRef<jobject> CreateDataSharingNetworkResult(
+jni_zero::ScopedJavaLocalRef<jobject> CreateDataSharingNetworkResult(
     JNIEnv* env,
     DataSharingNetworkLoader::LoadResult* response);
 

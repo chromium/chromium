@@ -5,10 +5,8 @@
 #ifndef COMPONENTS_SEGMENTATION_PLATFORM_PUBLIC_ANDROID_PREDICTION_OPTIONS_ANDROID_H_
 #define COMPONENTS_SEGMENTATION_PLATFORM_PUBLIC_ANDROID_PREDICTION_OPTIONS_ANDROID_H_
 
-#include "base/android/jni_android.h"
 #include "components/segmentation_platform/public/prediction_options.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace segmentation_platform {
 
@@ -16,7 +14,7 @@ class PredictionOptionsAndroid {
  public:
   static PredictionOptions ToNativePredictionOptions(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_prediction_options);
+      jni_zero::JavaRef<jobject> j_prediction_options);
 
   static void FromJavaParams(JNIEnv* env,
                              const int64_t target,

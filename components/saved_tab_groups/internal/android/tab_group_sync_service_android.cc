@@ -9,7 +9,6 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/saved_tab_groups/internal/android/versioning_message_controller_android.h"
@@ -18,18 +17,19 @@
 #include "components/saved_tab_groups/public/collaboration_finder.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/saved_tab_groups/internal/jni_headers/TabGroupSyncServiceImpl_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
 using base::android::RunBooleanCallbackAndroid;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace tab_groups {
 namespace {
@@ -59,7 +59,7 @@ TabGroupSyncServiceAndroid::TabGroupSyncServiceAndroid(
     TabGroupSyncService* tab_group_sync_service)
     : tab_group_sync_service_(tab_group_sync_service) {
   DCHECK(tab_group_sync_service_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   versioning_messaging_controller_android_ =
       std::make_unique<VersioningMessageControllerAndroid>(
           tab_group_sync_service_->GetVersioningMessageController());
@@ -69,7 +69,7 @@ TabGroupSyncServiceAndroid::TabGroupSyncServiceAndroid(
 }
 
 TabGroupSyncServiceAndroid::~TabGroupSyncServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_TabGroupSyncServiceImpl_clearNativePtr(env, java_obj_);
   tab_group_sync_service_->RemoveObserver(this);
 }
@@ -79,13 +79,13 @@ ScopedJavaLocalRef<jobject> TabGroupSyncServiceAndroid::GetJavaObject() {
 }
 
 void TabGroupSyncServiceAndroid::OnInitialized() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_TabGroupSyncServiceImpl_onInitialized(env, java_obj_);
 }
 
 void TabGroupSyncServiceAndroid::OnTabGroupAdded(const SavedTabGroup& group,
                                                  TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   auto j_group = TabGroupSyncConversionsBridge::CreateGroup(env, group);
   Java_TabGroupSyncServiceImpl_onTabGroupAdded(env, java_obj_, j_group,
                                                static_cast<int32_t>(source));
@@ -93,7 +93,7 @@ void TabGroupSyncServiceAndroid::OnTabGroupAdded(const SavedTabGroup& group,
 
 void TabGroupSyncServiceAndroid::OnTabGroupUpdated(const SavedTabGroup& group,
                                                    TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   auto j_group = TabGroupSyncConversionsBridge::CreateGroup(env, group);
   Java_TabGroupSyncServiceImpl_onTabGroupUpdated(env, java_obj_, j_group,
                                                  static_cast<int32_t>(source));
@@ -102,7 +102,7 @@ void TabGroupSyncServiceAndroid::OnTabGroupUpdated(const SavedTabGroup& group,
 void TabGroupSyncServiceAndroid::OnTabGroupRemoved(
     const LocalTabGroupID& local_id,
     TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   auto j_group_id =
       TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id);
   Java_TabGroupSyncServiceImpl_onTabGroupRemovedWithLocalId(
@@ -111,7 +111,7 @@ void TabGroupSyncServiceAndroid::OnTabGroupRemoved(
 
 void TabGroupSyncServiceAndroid::OnTabGroupRemoved(const base::Uuid& sync_id,
                                                    TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_TabGroupSyncServiceImpl_onTabGroupRemovedWithSyncId(
       env, java_obj_, UuidToJavaString(env, sync_id),
       static_cast<int32_t>(source));
@@ -120,7 +120,7 @@ void TabGroupSyncServiceAndroid::OnTabGroupRemoved(const base::Uuid& sync_id,
 void TabGroupSyncServiceAndroid::OnTabGroupLocalIdChanged(
     const base::Uuid& sync_id,
     const std::optional<LocalTabGroupID>& local_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   auto j_local_id =
       TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id);
   Java_TabGroupSyncServiceImpl_onTabGroupLocalIdChanged(

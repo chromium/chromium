@@ -22,8 +22,8 @@
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace tab_groups {
 namespace {
@@ -100,8 +100,8 @@ JNI_TabGroupSyncConversionsBridge_createGroup(JNIEnv* env,
 static void JNI_TabGroupSyncConversionsBridge_UpdateVisualData(
     JNIEnv* env,
     int64_t j_group_ptr,
-    const JavaRef<jobject>& j_group_id,
-    const JavaRef<jstring>& j_title,
+    JavaRef<jobject> j_group_id,
+    JavaRef<jstring> j_title,
     int32_t j_color) {
   // Set visuals on the given SavedTabGroup.
   SavedTabGroup* group = reinterpret_cast<SavedTabGroup*>(j_group_ptr);
@@ -117,12 +117,11 @@ static void JNI_TabGroupSyncConversionsBridge_UpdateVisualData(
 }
 
 // static
-static void JNI_TabGroupSyncConversionsBridge_AddTab(
-    JNIEnv* env,
-    int64_t j_group_ptr,
-    int32_t j_tab_id,
-    const JavaRef<jstring>& j_title,
-    const JavaRef<jobject>& j_url) {
+static void JNI_TabGroupSyncConversionsBridge_AddTab(JNIEnv* env,
+                                                     int64_t j_group_ptr,
+                                                     int32_t j_tab_id,
+                                                     JavaRef<jstring> j_title,
+                                                     JavaRef<jobject> j_url) {
   SavedTabGroup* group = reinterpret_cast<SavedTabGroup*>(j_group_ptr);
 
   // Add a tab to the given SavedTabGroup.
@@ -155,7 +154,7 @@ ScopedJavaLocalRef<jobject> TabGroupSyncConversionsBridge::CreateGroup(
 // static
 LocalTabGroupID TabGroupSyncConversionsBridge::FromJavaTabGroupId(
     JNIEnv* env,
-    const JavaRef<jobject>& j_group_id) {
+    JavaRef<jobject> j_group_id) {
   return Java_TabGroupSyncConversionsBridge_getNativeTabGroupId(env, j_group_id)
       .token();
 }
@@ -174,7 +173,7 @@ ScopedJavaLocalRef<jobject> TabGroupSyncConversionsBridge::ToJavaTabGroupId(
 void TabGroupSyncConversionsBridge::FillNativeSavedTabGroup(
     JNIEnv* env,
     const int64_t native_saved_tab_group_ptr,
-    const JavaRef<jobject>& j_saved_tab_group) {
+    JavaRef<jobject> j_saved_tab_group) {
   Java_TabGroupSyncConversionsBridge_toNativeSavedTabGroup(
       env, native_saved_tab_group_ptr, j_saved_tab_group);
 }

@@ -4,9 +4,9 @@
 
 #include "components/commerce/core/feature_utils.h"
 
-#include "base/android/jni_android.h"
 #include "components/commerce/core/android/shopping_service_android.h"
 #include "components/commerce/core/shopping_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/commerce/core/android/core_jni/CommerceFeatureUtils_jni.h"

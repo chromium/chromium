@@ -69,7 +69,7 @@ class COMPONENTS_DOWNLOAD_EXPORT InMemoryDownloadFile : public DownloadFile {
   scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
 
   // Reference to the Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   RateEstimator rate_estimator_;
 

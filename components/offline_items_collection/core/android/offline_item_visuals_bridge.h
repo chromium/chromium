@@ -5,9 +5,7 @@
 #ifndef COMPONENTS_OFFLINE_ITEMS_COLLECTION_CORE_ANDROID_OFFLINE_ITEM_VISUALS_BRIDGE_H_
 #define COMPONENTS_OFFLINE_ITEMS_COLLECTION_CORE_ANDROID_OFFLINE_ITEM_VISUALS_BRIDGE_H_
 
-
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace offline_items_collection {
 
@@ -20,7 +18,7 @@ namespace android {
 class OfflineItemVisualsBridge {
  public:
   // Creates a Java OfflineItemVisuals from |visuals|.
-  static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItemVisuals(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItemVisuals(
       JNIEnv* env,
       std::unique_ptr<OfflineItemVisuals> visuals);
 

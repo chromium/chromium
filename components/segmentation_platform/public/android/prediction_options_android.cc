@@ -17,7 +17,7 @@ namespace segmentation_platform {
 // static
 PredictionOptions PredictionOptionsAndroid::ToNativePredictionOptions(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_prediction_options) {
+    jni_zero::JavaRef<jobject> j_prediction_options) {
   PredictionOptions prediction_options;
   Java_PredictionOptions_fillNativePredictionOptions(
       env, j_prediction_options,

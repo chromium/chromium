@@ -9,28 +9,28 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "components/data_sharing/public/android/conversion_utils.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/data_sharing/internal/jni_headers/DataSharingNetworkLoaderImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 
 DataSharingNetworkLoaderAndroid::DataSharingNetworkLoaderAndroid(
     DataSharingNetworkLoader* data_sharing_network_loader)
     : data_sharing_network_loader_(data_sharing_network_loader) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(env, Java_DataSharingNetworkLoaderImpl_create(
                            env, reinterpret_cast<int64_t>(this)));
 }
@@ -42,10 +42,10 @@ DataSharingNetworkLoaderAndroid::~DataSharingNetworkLoaderAndroid() {
 
 void DataSharingNetworkLoaderAndroid::LoadUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_url,
-    const JavaRef<jbyteArray>& j_post_data,
+    JavaRef<jobject> j_url,
+    JavaRef<jbyteArray> j_post_data,
     int32_t j_data_sharing_request_type,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   if (!data_sharing_network_loader_) {
     OnResponseAvailable(ScopedJavaGlobalRef<jobject>(j_callback), nullptr);
     return;

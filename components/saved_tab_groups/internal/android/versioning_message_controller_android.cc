@@ -7,8 +7,10 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/saved_tab_groups/internal/jni_headers/VersioningMessageControllerImpl_jni.h"
 
 namespace tab_groups {
@@ -17,19 +19,19 @@ using MessageType = VersioningMessageController::MessageType;
 VersioningMessageControllerAndroid::VersioningMessageControllerAndroid(
     VersioningMessageController* versioning_message_controller)
     : versioning_message_controller_(versioning_message_controller) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(env, Java_VersioningMessageControllerImpl_create(
                            env, reinterpret_cast<int64_t>(this)));
 }
 
 VersioningMessageControllerAndroid::~VersioningMessageControllerAndroid() {
   Java_VersioningMessageControllerImpl_clearNativePtr(
-      base::android::AttachCurrentThread(), java_obj_);
+      jni_zero::AttachCurrentThread(), java_obj_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 VersioningMessageControllerAndroid::GetJavaObject(JNIEnv* env) {
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 bool VersioningMessageControllerAndroid::IsInitialized() {

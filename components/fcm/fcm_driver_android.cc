@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/fcm/fcm_message.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -18,14 +17,14 @@
 namespace fcm {
 FcmDriverAndroid::FcmDriverAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(Java_FcmBridge_create(env, jni_zero::MakeRaw(this)));
   Java_FcmBridge_fetchInstallationId(env, java_ref_);
 }
 
 FcmDriverAndroid::~FcmDriverAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FcmBridge_destroy(env, java_ref_);
 }
 

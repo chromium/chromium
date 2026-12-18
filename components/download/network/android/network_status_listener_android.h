@@ -6,9 +6,7 @@
 #define COMPONENTS_DOWNLOAD_NETWORK_ANDROID_NETWORK_STATUS_LISTENER_ANDROID_H_
 
 #include "components/download/network/network_status_listener.h"
-
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace download {
 
@@ -38,7 +36,7 @@ class NetworkStatusListenerAndroid : public NetworkStatusListener {
 
  private:
   // The Java side object owned by this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace download

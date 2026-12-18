@@ -5,11 +5,10 @@
 #ifndef COMPONENTS_SAVED_TAB_GROUPS_INTERNAL_ANDROID_VERSIONING_MESSAGE_CONTROLLER_ANDROID_H_
 #define COMPONENTS_SAVED_TAB_GROUPS_INTERNAL_ANDROID_VERSIONING_MESSAGE_CONTROLLER_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "components/saved_tab_groups/public/versioning_message_controller.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tab_groups {
 
@@ -21,7 +20,7 @@ class VersioningMessageControllerAndroid {
       VersioningMessageController* versioning_message_controller);
   ~VersioningMessageControllerAndroid();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
 
   bool IsInitialized();
   bool ShouldShowMessageUi(int32_t j_message_type);
@@ -33,7 +32,7 @@ class VersioningMessageControllerAndroid {
  private:
   // A reference to the Java counterpart of this class.  See
   // VersioningMessageControllerImpl.java.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // Not owned. This is safe because the JNI bridge is destroyed and the
   // native pointer in Java is cleared whenever native is destroyed. Hence there

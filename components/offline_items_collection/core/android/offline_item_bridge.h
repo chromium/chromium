@@ -8,11 +8,10 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "components/offline_items_collection/core/offline_item.h"
 #include "components/offline_items_collection/core/update_delta.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace offline_items_collection {
 namespace android {
@@ -22,15 +21,15 @@ namespace android {
 class OfflineItemBridge {
  public:
   // Creates a Java OfflineItem from |item|.
-  static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItem(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItem(
       JNIEnv* env,
       const OfflineItem& item);
 
   // Creates an Java ArrayList<OfflineItem> from |items|.
-  static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
       JNIEnv* env,
       const std::vector<OfflineItem>& items);
-  static base::android::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
       JNIEnv* env,
       base::span<const OfflineItem* const> items);
 
@@ -42,7 +41,7 @@ class OfflineItemBridge {
       size_t max_items);
 
   // Creates a Java UpdateDelta from |update_delta|.
-  static base::android::ScopedJavaLocalRef<jobject> CreateUpdateDelta(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateUpdateDelta(
       JNIEnv* env,
       const std::optional<UpdateDelta>& update_delta);
 

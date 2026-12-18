@@ -18,7 +18,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace syncer {
@@ -51,7 +51,7 @@ class CollaborationService : public KeyedService,
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type CollaborationService for the given
   // CollaborationService.
-  static base::android::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
       CollaborationService* collaboration_service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

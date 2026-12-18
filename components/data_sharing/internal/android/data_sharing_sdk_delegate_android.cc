@@ -9,7 +9,6 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/task/bind_post_task.h"
@@ -17,14 +16,13 @@
 #include "components/data_sharing/internal/android/data_sharing_network_loader_android.h"
 #include "components/data_sharing/internal/jni_headers/DataSharingSDKDelegateBridge_jni.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 
@@ -268,7 +266,7 @@ void DataSharingSDKDelegateAndroid::AddAccessToken(
 static void JNI_DataSharingSDKDelegateBridge_RunCreateGroupCallback(
     JNIEnv* env,
     int64_t callback,
-    const jni_zero::JavaRef<jbyteArray>& j_serlialized_proto,
+    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::CreateGroupCallback>
       callback_ptr(
@@ -287,7 +285,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunCreateGroupCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunReadGroupsCallback(
     JNIEnv* env,
     int64_t callback,
-    const jni_zero::JavaRef<jbyteArray>& j_serlialized_proto,
+    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::ReadGroupsCallback>
       callback_ptr(
@@ -319,7 +317,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunGetStatusCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunLookupGaiaIdByEmailCallback(
     JNIEnv* env,
     int64_t callback,
-    const jni_zero::JavaRef<jbyteArray>& j_serlialized_proto,
+    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::LookupGaiaIdByEmailCallback>
       callback_ptr(reinterpret_cast<
@@ -338,7 +336,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunLookupGaiaIdByEmailCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunAddAccessTokenCallback(
     JNIEnv* env,
     int64_t callback,
-    const jni_zero::JavaRef<jbyteArray>& j_serlialized_proto,
+    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::AddAccessTokenCallback>
       callback_ptr(reinterpret_cast<

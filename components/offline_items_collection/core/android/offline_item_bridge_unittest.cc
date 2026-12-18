@@ -6,14 +6,14 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/offline_items_collection/core/native_j_unittests_jni_headers/OfflineItemBridgeUnitTest_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 using JOfflineItem =
     org::chromium::components::offline_items_collection::JOfflineItem;
 

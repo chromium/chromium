@@ -7,9 +7,6 @@
 
 #include "components/download/internal/background_service/scheduler/battery_status_listener_impl.h"
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
-
 namespace download {
 
 // Backed by a Java class that holds helper functions to query battery status.

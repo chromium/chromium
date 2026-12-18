@@ -9,13 +9,13 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/id_map.h"
 #include "base/functional/callback.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
 #include "components/gcm_driver/instance_id/instance_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace instance_id {
 
@@ -74,7 +74,7 @@ class InstanceIDAndroid : public InstanceID {
   void DidDeleteID(JNIEnv* env, int32_t request_id, bool success);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   base::IDMap<std::unique_ptr<GetIDCallback>> get_id_callbacks_;
   base::IDMap<std::unique_ptr<GetCreationTimeCallback>>

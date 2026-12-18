@@ -11,7 +11,7 @@
 #include "components/offline_items_collection/core/jni_headers/OfflineItemShareInfoBridge_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_items_collection {
 namespace android {

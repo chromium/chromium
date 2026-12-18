@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_SEGMENTATION_PLATFORM_INTERNAL_ANDROID_EXECUTION_PROCESSING_CUSTOM_DEVICE_UTILS_H_
 #define COMPONENTS_SEGMENTATION_PLATFORM_INTERNAL_ANDROID_EXECUTION_PROCESSING_CUSTOM_DEVICE_UTILS_H_
 
-#include "base/android/jni_android.h"
-
 namespace segmentation_platform::processing {
 
 // A bridge class that forwards calls to Java class.

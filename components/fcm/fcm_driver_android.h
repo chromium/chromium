@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/sequence_checker.h"
 #include "components/fcm/fcm_driver.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace fcm {
 
@@ -37,7 +37,7 @@ class FcmDriverAndroid : public FcmDriver {
 
  private:
   SEQUENCE_CHECKER(sequence_checker_);
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace fcm

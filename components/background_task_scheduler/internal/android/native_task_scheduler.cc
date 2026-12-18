@@ -4,9 +4,9 @@
 
 #include "components/background_task_scheduler/internal/android/native_task_scheduler.h"
 
-#include "base/android/jni_android.h"
 #include "components/background_task_scheduler/internal/android/task_info_bridge.h"
 #include "components/background_task_scheduler/task_ids.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/background_task_scheduler/internal/jni_headers/NativeTaskScheduler_jni.h"
@@ -18,13 +18,13 @@ NativeTaskScheduler::NativeTaskScheduler() = default;
 NativeTaskScheduler::~NativeTaskScheduler() = default;
 
 bool NativeTaskScheduler::Schedule(const TaskInfo& task_info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_NativeTaskScheduler_schedule(
       env, TaskInfoBridge::CreateTaskInfo(env, task_info));
 }
 
 void NativeTaskScheduler::Cancel(TaskIds task_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NativeTaskScheduler_cancel(env, static_cast<int>(task_id));
 }
 

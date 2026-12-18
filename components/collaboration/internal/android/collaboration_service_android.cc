@@ -8,7 +8,6 @@
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/collaboration/internal/core_jni_headers/CollaborationServiceImpl_jni.h"
 #include "components/collaboration/public/android/conversion_utils.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
@@ -16,17 +15,18 @@
 #include "components/data_sharing/public/android/conversion_utils.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_bridge.h"
 #include "components/saved_tab_groups/public/android/tab_group_sync_conversions_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/collaboration/public/core_jni_headers/ServiceStatus_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using data_sharing::GroupData;
 using data_sharing::GroupId;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace collaboration {
 namespace {
@@ -58,13 +58,13 @@ CollaborationServiceAndroid::CollaborationServiceAndroid(
     CollaborationService* collaboration_service)
     : collaboration_service_(collaboration_service) {
   DCHECK(collaboration_service_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(env, CollaborationServiceImplJni::create(
                            env, reinterpret_cast<int64_t>(this)));
 }
 
 CollaborationServiceAndroid::~CollaborationServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   java_obj_->clearNativePtr(env);
 }
 
@@ -74,7 +74,7 @@ bool CollaborationServiceAndroid::IsEmptyService(JNIEnv* env) {
 
 void CollaborationServiceAndroid::StartJoinFlow(JNIEnv* env,
                                                 int64_t delegateNativePtr,
-                                                const JavaRef<jobject>& j_url) {
+                                                JavaRef<jobject> j_url) {
   collaboration_service_->StartJoinFlow(
       conversion::GetDelegateUniquePtrFromJava(delegateNativePtr),
       url::GURLAndroid::ToNativeGURL(env, j_url));
@@ -84,7 +84,7 @@ void CollaborationServiceAndroid::StartShareOrManageFlow(
     JNIEnv* env,
     int64_t delegateNativePtr,
     const std::string& sync_group_id,
-    const JavaRef<jobject>& j_local_group_id,
+    JavaRef<jobject> j_local_group_id,
     int32_t entry) {
   tab_groups::EitherGroupID either_id =
       tab_groups::JavaSyncOrLocalGroupIdToEitherGroupId(env, sync_group_id,
@@ -99,7 +99,7 @@ void CollaborationServiceAndroid::StartLeaveOrDeleteFlow(
     JNIEnv* env,
     int64_t delegateNativePtr,
     const std::string& sync_group_id,
-    const JavaRef<jobject>& j_local_group_id,
+    JavaRef<jobject> j_local_group_id,
     int32_t entry) {
   tab_groups::EitherGroupID either_id =
       tab_groups::JavaSyncOrLocalGroupIdToEitherGroupId(env, sync_group_id,
@@ -141,20 +141,18 @@ jni_zero::ScopedJavaLocalRef<jobject> CollaborationServiceAndroid::GetGroupData(
   return data_sharing::conversion::CreateJavaGroupData(env, data.value());
 }
 
-void CollaborationServiceAndroid::LeaveGroup(
-    JNIEnv* env,
-    const std::string& group_id,
-    const JavaRef<jobject>& j_callback) {
+void CollaborationServiceAndroid::LeaveGroup(JNIEnv* env,
+                                             const std::string& group_id,
+                                             JavaRef<jobject> j_callback) {
   collaboration_service_->LeaveGroup(
       GroupId(group_id),
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
                      ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
-void CollaborationServiceAndroid::DeleteGroup(
-    JNIEnv* env,
-    const std::string& group_id,
-    const JavaRef<jobject>& j_callback) {
+void CollaborationServiceAndroid::DeleteGroup(JNIEnv* env,
+                                              const std::string& group_id,
+                                              JavaRef<jobject> j_callback) {
   collaboration_service_->DeleteGroup(
       GroupId(group_id),
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
@@ -167,7 +165,7 @@ ScopedJavaLocalRef<jobject> CollaborationServiceAndroid::GetJavaObject() {
 
 void CollaborationServiceAndroid::OnServiceStatusChanged(
     const ServiceStatusUpdate& update) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
 
   auto j_old_status = ServiceStatusJni::createServiceStatus(
       env, static_cast<int>(update.old_status.signin_status),

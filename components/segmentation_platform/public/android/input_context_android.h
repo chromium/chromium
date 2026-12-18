@@ -8,11 +8,9 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/jni_android.h"
 #include "base/gtest_prod_util.h"
 #include "components/segmentation_platform/public/input_context.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace segmentation_platform {
 
@@ -22,27 +20,26 @@ class InputContextAndroid {
  public:
   static scoped_refptr<InputContext> ToNativeInputContext(
       JNIEnv* env,
-      base::android::JavaRef<jobject> j_input_context);
+      jni_zero::JavaRef<jobject> j_input_context);
 
-  static void FromJavaParams(
-      JNIEnv* env,
-      const int64_t target,
-      base::android::JavaRef<jobjectArray> jboolean_keys,
-      base::android::JavaRef<jbooleanArray> jboolean_values,
-      base::android::JavaRef<jobjectArray> jint_keys,
-      base::android::JavaRef<jintArray> jint_values,
-      base::android::JavaRef<jobjectArray> jfloat_keys,
-      base::android::JavaRef<jfloatArray> jfloat_values,
-      base::android::JavaRef<jobjectArray> jdouble_keys,
-      base::android::JavaRef<jdoubleArray> jdouble_values,
-      base::android::JavaRef<jobjectArray> jstring_keys,
-      base::android::JavaRef<jobjectArray> jstring_values,
-      base::android::JavaRef<jobjectArray> jtime_keys,
-      base::android::JavaRef<jlongArray> jtime_values,
-      base::android::JavaRef<jobjectArray> jint64_keys,
-      base::android::JavaRef<jlongArray> jint64_values,
-      base::android::JavaRef<jobjectArray> jurl_keys,
-      base::android::JavaRef<jobjectArray> jurl_values);
+  static void FromJavaParams(JNIEnv* env,
+                             const int64_t target,
+                             jni_zero::JavaRef<jobjectArray> jboolean_keys,
+                             jni_zero::JavaRef<jbooleanArray> jboolean_values,
+                             jni_zero::JavaRef<jobjectArray> jint_keys,
+                             jni_zero::JavaRef<jintArray> jint_values,
+                             jni_zero::JavaRef<jobjectArray> jfloat_keys,
+                             jni_zero::JavaRef<jfloatArray> jfloat_values,
+                             jni_zero::JavaRef<jobjectArray> jdouble_keys,
+                             jni_zero::JavaRef<jdoubleArray> jdouble_values,
+                             jni_zero::JavaRef<jobjectArray> jstring_keys,
+                             jni_zero::JavaRef<jobjectArray> jstring_values,
+                             jni_zero::JavaRef<jobjectArray> jtime_keys,
+                             jni_zero::JavaRef<jlongArray> jtime_values,
+                             jni_zero::JavaRef<jobjectArray> jint64_keys,
+                             jni_zero::JavaRef<jlongArray> jint64_values,
+                             jni_zero::JavaRef<jobjectArray> jurl_keys,
+                             jni_zero::JavaRef<jobjectArray> jurl_values);
 
  private:
   FRIEND_TEST_ALL_PREFIXES(InputContextAndroidTest, FromJavaParams);

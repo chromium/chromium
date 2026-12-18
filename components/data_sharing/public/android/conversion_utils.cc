@@ -4,14 +4,13 @@
 
 #include "components/data_sharing/public/android/conversion_utils.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/data_sharing/public/features.h"
 #include "components/data_sharing/public/group_data.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -23,11 +22,10 @@
 #include "components/data_sharing/public/jni_headers/SharedTabGroupPreview_jni.h"
 #include "components/data_sharing/public/jni_headers/TabPreview_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
 using base::android::ToTypedJavaArrayOfObjects;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing::conversion {
 

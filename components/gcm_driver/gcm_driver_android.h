@@ -11,13 +11,13 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/gcm_driver/gcm_driver.h"
 #include "components/gcm_driver/gcm_stats_recorder_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class FilePath;
@@ -92,7 +92,7 @@ class GCMDriverAndroid : public GCMDriver,
                                fcm::FcmDecryptionResult result) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   // Callback for SetGCMRecording.
   GCMStatisticsRecordingCallback gcm_statistics_recording_callback_;

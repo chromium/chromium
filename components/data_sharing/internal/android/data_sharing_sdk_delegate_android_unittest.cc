@@ -29,7 +29,7 @@ class DataSharingSDKDelegateAndroidTest : public testing::Test {
   ~DataSharingSDKDelegateAndroidTest() override = default;
 
   void SetUp() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     auto callback = base::BindOnce(
         &Java_DataSharingSDKDelegateAndroidTestSupport_createDelegateTestImpl,
         env);

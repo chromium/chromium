@@ -5,12 +5,11 @@
 #ifndef COMPONENTS_VISITED_URL_RANKING_INTERNAL_URL_GROUPING_ANDROID_GROUP_SUGGESTIONS_SERVICE_ANDROID_H_
 #define COMPONENTS_VISITED_URL_RANKING_INTERNAL_URL_GROUPING_ANDROID_GROUP_SUGGESTIONS_SERVICE_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/visited_url_ranking/public/jni_headers/UserResponseMetadata_shared_jni.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace visited_url_ranking {
 
@@ -25,7 +24,7 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
 
   void DidSelectTab(JNIEnv* env,
                     int tab_id,
-                    const jni_zero::JavaRef<jobject>& url,
+                    jni_zero::JavaRef<jobject> url,
                     int tab_selection_type,
                     int last_id);
 
@@ -39,23 +38,22 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
 
   void DidEnterTabSwitcher(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetCachedSuggestions(
-      JNIEnv* env,
-      int32_t window_id);
+  jni_zero::ScopedJavaLocalRef<jobject> GetCachedSuggestions(JNIEnv* env,
+                                                             int32_t window_id);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Returns the delegate that routes the events to Java delegates. The
   // returned object is of type:
   // org.chromium.components.visited_url_ranking.url_grouping.DelegateBridge.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaDelegateBridge();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaDelegateBridge();
 
  private:
   class SuggestionDelegateBridge;
 
   // A reference to the Java counterpart of this class. See
   // GroupSuggestionsServiceImpl.java.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // Not owned.
   raw_ptr<GroupSuggestionsService> group_suggestions_service_;

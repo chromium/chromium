@@ -4,7 +4,6 @@
 
 #include "components/data_sharing/internal/android/data_sharing_service_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -39,8 +38,8 @@ class TestJavaObserver {
   void OnObserverNotify(JNIEnv* env);
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> service_;
-  base::android::ScopedJavaLocalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaLocalRef<jobject> service_;
+  jni_zero::ScopedJavaLocalRef<jobject> java_obj_;
 
   base::OnceClosure callback_;
 };
@@ -52,8 +51,7 @@ class TestJavaObserver {
 
 namespace data_sharing {
 
-using ::base::android::AttachCurrentThread;
-using ::base::android::ScopedJavaLocalRef;
+using ::jni_zero::AttachCurrentThread;
 
 TestJavaObserver::TestJavaObserver(DataSharingService* service,
                                    base::OnceClosure callback)

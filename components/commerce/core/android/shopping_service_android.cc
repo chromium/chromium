@@ -9,11 +9,11 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "components/commerce/core/feature_utils.h"
 #include "components/commerce/core/subscriptions/commerce_subscription.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -23,7 +23,9 @@
 
 using base::android::ConvertUTF8ToJavaString;
 using base::android::RunBooleanCallbackAndroid;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace commerce {
 
@@ -81,23 +83,22 @@ ScopedJavaLocalRef<jobjectArray> ConvertToJavaDiscountInfos(
 
 ShoppingServiceAndroid::ShoppingServiceAndroid(ShoppingService* service)
     : shopping_service_(service), weak_ptr_factory_(this) {
-  java_ref_.Reset(Java_ShoppingService_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<int64_t>(this)));
+  java_ref_.Reset(Java_ShoppingService_create(jni_zero::AttachCurrentThread(),
+                                              reinterpret_cast<int64_t>(this)));
   scoped_subscriptions_observer_.Observe(shopping_service_);
 }
 
 ShoppingServiceAndroid::~ShoppingServiceAndroid() {
-  Java_ShoppingService_destroy(base::android::AttachCurrentThread(), java_ref_);
+  Java_ShoppingService_destroy(jni_zero::AttachCurrentThread(), java_ref_);
 }
 
 ShoppingService* ShoppingServiceAndroid::GetShoppingService() {
   return shopping_service_;
 }
 
-void ShoppingServiceAndroid::GetProductInfoForUrl(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_gurl,
-    const JavaRef<jobject>& j_callback) {
+void ShoppingServiceAndroid::GetProductInfoForUrl(JNIEnv* env,
+                                                  JavaRef<jobject> j_gurl,
+                                                  JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -109,9 +110,8 @@ void ShoppingServiceAndroid::GetProductInfoForUrl(
 }
 
 ScopedJavaLocalRef<jobject>
-ShoppingServiceAndroid::GetAvailableProductInfoForUrl(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_gurl) {
+ShoppingServiceAndroid::GetAvailableProductInfoForUrl(JNIEnv* env,
+                                                      JavaRef<jobject> j_gurl) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -140,7 +140,7 @@ void ShoppingServiceAndroid::HandleProductInfoCallback(
     const ScopedJavaGlobalRef<jobject>& callback,
     const GURL& url,
     const std::optional<const ProductInfo>& info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> info_java_object(nullptr);
   if (info.has_value()) {
     info_java_object = Java_ShoppingService_createProductInfo(
@@ -162,8 +162,8 @@ void ShoppingServiceAndroid::HandleProductInfoCallback(
 
 void ShoppingServiceAndroid::GetMerchantInfoForUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_gurl,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_gurl,
+    JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -178,7 +178,7 @@ void ShoppingServiceAndroid::HandleMerchantInfoCallback(
     const ScopedJavaGlobalRef<jobject>& callback,
     const GURL& url,
     std::optional<MerchantInfo> info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> info_java_object(nullptr);
   if (info.has_value()) {
     info_java_object = Java_ShoppingService_createMerchantInfo(
@@ -195,8 +195,8 @@ void ShoppingServiceAndroid::HandleMerchantInfoCallback(
 
 void ShoppingServiceAndroid::GetPriceInsightsInfoForUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_gurl,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_gurl,
+    JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -212,7 +212,7 @@ void ShoppingServiceAndroid::HandlePriceInsightsInfoCallback(
     const ScopedJavaGlobalRef<jobject>& callback,
     const GURL& url,
     const std::optional<PriceInsightsInfo>& info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> info_java_object(nullptr);
   if (info.has_value()) {
     ScopedJavaLocalRef<jobject> j_price_points = nullptr;
@@ -245,8 +245,8 @@ void ShoppingServiceAndroid::HandlePriceInsightsInfoCallback(
 
 void ShoppingServiceAndroid::GetDiscountInfoForUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_gurl,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_gurl,
+    JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -261,7 +261,7 @@ void ShoppingServiceAndroid::HandleDiscountInfoCallback(
     const ScopedJavaGlobalRef<jobject>& callback,
     const GURL& url,
     const std::vector<DiscountInfo> info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobjectArray> discount_info_array_obj =
       ConvertToJavaDiscountInfos(env, info);
   Java_ShoppingService_runDiscountInfoCallback(
@@ -271,8 +271,8 @@ void ShoppingServiceAndroid::HandleDiscountInfoCallback(
 
 void ShoppingServiceAndroid::GetAvailableDiscountInfoForUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_gurl,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_gurl,
+    JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -303,7 +303,7 @@ void ShoppingServiceAndroid::Subscribe(int32_t j_type,
                                        int64_t seen_price,
                                        const std::string& seen_country,
                                        const std::string& seen_locale,
-                                       const JavaRef<jobject>& j_callback) {
+                                       JavaRef<jobject> j_callback) {
   CHECK(!id.empty());
 
   auto user_seen_offer = std::make_optional<UserSeenOffer>(
@@ -326,7 +326,7 @@ void ShoppingServiceAndroid::Unsubscribe(int32_t j_type,
                                          int32_t j_id_type,
                                          int32_t j_management_type,
                                          const std::string& id,
-                                         const JavaRef<jobject>& j_callback) {
+                                         JavaRef<jobject> j_callback) {
   CHECK(!id.empty());
 
   CommerceSubscription sub(SubscriptionType(j_type), IdentifierType(j_id_type),
@@ -346,7 +346,7 @@ void ShoppingServiceAndroid::IsSubscribed(int32_t j_type,
                                           int32_t j_id_type,
                                           int32_t j_management_type,
                                           const std::string& id,
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   CHECK(!id.empty());
 
   CommerceSubscription sub(SubscriptionType(j_type), IdentifierType(j_id_type),
@@ -376,11 +376,11 @@ bool ShoppingServiceAndroid::IsSubscribedFromCache(int32_t j_type,
 }
 
 void ShoppingServiceAndroid::GetAllPriceTrackedBookmarks(
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   shopping_service_->GetAllPriceTrackedBookmarks(base::BindOnce(
       [](const ScopedJavaGlobalRef<jobject>& callback,
          std::vector<const bookmarks::BookmarkNode*> tracked_items) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         std::vector<int64_t> ids;
         for (const bookmarks::BookmarkNode* bookmark : tracked_items) {
           ids.push_back(bookmark->id());
@@ -393,14 +393,14 @@ void ShoppingServiceAndroid::GetAllPriceTrackedBookmarks(
 
 void ShoppingServiceAndroid::OnSubscribe(const CommerceSubscription& sub,
                                          bool succeeded) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ShoppingService_onSubscribe(env, java_ref_, ToJavaObject(env, sub),
                                    succeeded);
 }
 
 void ShoppingServiceAndroid::OnUnsubscribe(const CommerceSubscription& sub,
                                            bool succeeded) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ShoppingService_onUnsubscribe(env, java_ref_, ToJavaObject(env, sub),
                                      succeeded);
 }

@@ -6,8 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "components/favicon/content/large_icon_service_getter.h"
 #include "components/favicon/core/large_icon_service.h"
@@ -16,6 +14,7 @@
 #include "components/favicon_base/favicon_types.h"
 #include "content/public/browser/android/browser_context_handle.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -25,10 +24,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/favicon/android/jni_headers/LargeIconBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace favicon {
 
@@ -36,7 +35,7 @@ BASE_FEATURE(kDontCacheNullFavicons, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
-void OnLargeIconAvailable(const JavaRef<jobject>& j_callback,
+void OnLargeIconAvailable(JavaRef<jobject> j_callback,
                           favicon_base::LargeIconResult result) {
   // Convert the result to a Java Bitmap.
   ScopedJavaLocalRef<jobject> j_bitmap;
@@ -75,13 +74,12 @@ void LargeIconBridge::Destroy(JNIEnv* env) {
   delete this;
 }
 
-bool LargeIconBridge::GetLargeIconForURL(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_browser_context,
-    const JavaRef<jobject>& j_page_url,
-    int32_t min_source_size_px,
-    int32_t desired_source_size_px,
-    const JavaRef<jobject>& j_callback) {
+bool LargeIconBridge::GetLargeIconForURL(JNIEnv* env,
+                                         JavaRef<jobject> j_browser_context,
+                                         JavaRef<jobject> j_page_url,
+                                         int32_t min_source_size_px,
+                                         int32_t desired_source_size_px,
+                                         JavaRef<jobject> j_callback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context)
@@ -109,11 +107,11 @@ bool LargeIconBridge::GetLargeIconForURL(
 void LargeIconBridge::
     GetLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
         JNIEnv* env,
-        const base::android::JavaRef<jobject>& j_browser_context,
-        const base::android::JavaRef<jobject>& j_page_url,
+        JavaRef<jobject> j_browser_context,
+        JavaRef<jobject> j_page_url,
         bool should_trim_page_url_path,
         int32_t j_network_annotation_hash_code,
-        const base::android::JavaRef<jobject>& j_callback) {
+        JavaRef<jobject> j_callback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context) {
@@ -140,8 +138,8 @@ void LargeIconBridge::
 
 void LargeIconBridge::TouchIconFromGoogleServer(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_browser_context,
-    const base::android::JavaRef<jobject>& j_icon_url) {
+    JavaRef<jobject> j_browser_context,
+    JavaRef<jobject> j_icon_url) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context) {
@@ -158,7 +156,7 @@ void LargeIconBridge::TouchIconFromGoogleServer(
 }
 
 void LargeIconBridge::OnGoogleFaviconServerResponse(
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     favicon_base::GoogleFaviconServerRequestStatus status) const {
   JNIEnv* env = AttachCurrentThread();
   Java_GoogleFaviconServerCallback_onRequestComplete(env, j_callback,

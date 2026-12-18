@@ -26,7 +26,7 @@
 #include "components/page_content_annotations/content/producer.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace base {
@@ -170,7 +170,7 @@ class PageContentExtractionService : public KeyedService,
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object for the given service.
-  static base::android::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
       PageContentExtractionService* service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

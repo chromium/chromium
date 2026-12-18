@@ -8,9 +8,7 @@
 #include <string>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/notimplemented.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
@@ -24,17 +22,18 @@
 #include "components/data_sharing/public/logger.h"
 #include "components/data_sharing/public/logger_common.mojom.h"
 #include "components/data_sharing/public/logger_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/data_sharing/internal/jni_headers/DataSharingServiceImpl_jni.h"
 #include "components/data_sharing/internal/jni_headers/ObserverBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
 using base::android::RunObjectCallbackAndroid;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 namespace {
@@ -42,7 +41,7 @@ namespace {
 const char kDataSharingServiceBridgeKey[] = "data_sharing_service_bridge";
 
 void RunGroupDataOrFailureOutcomeCallback(
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     const DataSharingService::GroupDataOrFailureOutcome& result) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_result =
@@ -51,7 +50,7 @@ void RunGroupDataOrFailureOutcomeCallback(
 }
 
 void RunPeopleGroupActionOutcomeCallback(
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     DataSharingService::PeopleGroupActionOutcome result) {
   ScopedJavaLocalRef<jobject> j_result =
       DataSharingConversionBridge::CreatePeopleGroupActionOutcome(
@@ -60,7 +59,7 @@ void RunPeopleGroupActionOutcomeCallback(
 }
 
 void RunSharedDataPreviewOrFailureOutcomeCallback(
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     const DataSharingService::SharedDataPreviewOrFailureOutcome& result) {
   ScopedJavaLocalRef<jobject> j_result =
       DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
@@ -154,7 +153,7 @@ DataSharingServiceAndroid::DataSharingServiceAndroid(
       network_loader_(std::make_unique<DataSharingNetworkLoaderAndroid>(
           data_sharing_service->GetDataSharingNetworkLoader())) {
   DCHECK(data_sharing_service_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(env, Java_DataSharingServiceImpl_create(
                            env, reinterpret_cast<int64_t>(this)));
   observer_bridge_ =
@@ -162,12 +161,12 @@ DataSharingServiceAndroid::DataSharingServiceAndroid(
 }
 
 DataSharingServiceAndroid::~DataSharingServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_DataSharingServiceImpl_clearNativePtr(env, java_obj_);
 }
 
 void DataSharingServiceAndroid::ReadGroup(const std::string& group_id,
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   // TODO(crbug.com/382033539): migrate android implementation to use
   // synchronous ReadGroup().
   data_sharing_service_->ReadGroupDeprecated(
@@ -176,18 +175,16 @@ void DataSharingServiceAndroid::ReadGroup(const std::string& group_id,
                      ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
-void DataSharingServiceAndroid::CreateGroup(
-    const std::string& group_name,
-    const JavaRef<jobject>& j_callback) {
+void DataSharingServiceAndroid::CreateGroup(const std::string& group_name,
+                                            JavaRef<jobject> j_callback) {
   data_sharing_service_->CreateGroup(
       group_name, base::BindOnce(&RunGroupDataOrFailureOutcomeCallback,
                                  ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
-void DataSharingServiceAndroid::InviteMember(
-    const std::string& group_id,
-    const std::string& invitee_email,
-    const JavaRef<jobject>& j_callback) {
+void DataSharingServiceAndroid::InviteMember(const std::string& group_id,
+                                             const std::string& invitee_email,
+                                             JavaRef<jobject> j_callback) {
   data_sharing_service_->InviteMember(
       GroupId(group_id), invitee_email,
       base::BindOnce(&RunPeopleGroupActionOutcomeCallback,
@@ -196,17 +193,16 @@ void DataSharingServiceAndroid::InviteMember(
 
 void DataSharingServiceAndroid::AddMember(const std::string& group_id,
                                           const std::string& access_token,
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   data_sharing_service_->AddMember(
       GroupId(group_id), access_token,
       base::BindOnce(&RunPeopleGroupActionOutcomeCallback,
                      ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
-void DataSharingServiceAndroid::RemoveMember(
-    const std::string& group_id,
-    const std::string& member_email,
-    const JavaRef<jobject>& j_callback) {
+void DataSharingServiceAndroid::RemoveMember(const std::string& group_id,
+                                             const std::string& member_email,
+                                             JavaRef<jobject> j_callback) {
   data_sharing_service_->RemoveMember(
       GroupId(group_id), member_email,
       base::BindOnce(&RunPeopleGroupActionOutcomeCallback,
@@ -240,7 +236,7 @@ ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::GetDataSharingUrl(
 
 ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::ParseDataSharingUrl(
     JNIEnv* env,
-    const JavaRef<jobject>& j_url) {
+    JavaRef<jobject> j_url) {
   ParseUrlResult parse_result = DataSharingUtils::ParseDataSharingUrl(
       url::GURLAndroid::ToNativeGURL(env, j_url));
   return DataSharingConversionBridge::CreateParseUrlResult(env, parse_result);
@@ -248,7 +244,7 @@ ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::ParseDataSharingUrl(
 
 void DataSharingServiceAndroid::EnsureGroupVisibility(
     const std::string& group_id,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   data_sharing_service_->EnsureGroupVisibility(
       GroupId(group_id),
       base::BindOnce(&RunGroupDataOrFailureOutcomeCallback,
@@ -258,7 +254,7 @@ void DataSharingServiceAndroid::EnsureGroupVisibility(
 void DataSharingServiceAndroid::GetSharedEntitiesPreview(
     const std::string& group_id,
     const std::string& access_token,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   data_sharing_service_->GetSharedEntitiesPreview(
       GroupToken(GroupId(group_id), access_token),
       base::BindOnce(&RunSharedDataPreviewOrFailureOutcomeCallback,
@@ -281,7 +277,7 @@ ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::GetJavaObject() {
 }
 
 ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::GetJavaObserverBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   return Java_DataSharingServiceImpl_getObserverBridge(env, GetJavaObject());
 }
 

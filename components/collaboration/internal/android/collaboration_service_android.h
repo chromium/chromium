@@ -7,12 +7,11 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/collaboration/internal/core_jni_headers/CollaborationServiceImpl_shared_jni.h"
 #include "components/collaboration/public/collaboration_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace collaboration {
 
@@ -28,33 +27,31 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
   bool IsEmptyService(JNIEnv* env);
   void StartJoinFlow(JNIEnv* env,
                      int64_t delegate,
-                     const base::android::JavaRef<jobject>& j_url);
-  void StartShareOrManageFlow(
-      JNIEnv* env,
-      int64_t delegate,
-      const std::string& sync_group_id,
-      const base::android::JavaRef<jobject>& j_local_group_id,
-      int32_t entry);
-  void StartLeaveOrDeleteFlow(
-      JNIEnv* env,
-      int64_t delegate,
-      const std::string& sync_group_id,
-      const base::android::JavaRef<jobject>& j_local_group_id,
-      int32_t entry);
-  base::android::ScopedJavaLocalRef<jobject> GetServiceStatus(JNIEnv* env);
+                     jni_zero::JavaRef<jobject> j_url);
+  void StartShareOrManageFlow(JNIEnv* env,
+                              int64_t delegate,
+                              const std::string& sync_group_id,
+                              jni_zero::JavaRef<jobject> j_local_group_id,
+                              int32_t entry);
+  void StartLeaveOrDeleteFlow(JNIEnv* env,
+                              int64_t delegate,
+                              const std::string& sync_group_id,
+                              jni_zero::JavaRef<jobject> j_local_group_id,
+                              int32_t entry);
+  jni_zero::ScopedJavaLocalRef<jobject> GetServiceStatus(JNIEnv* env);
   int32_t GetCurrentUserRoleForGroup(JNIEnv* env, const std::string& group_id);
   jni_zero::ScopedJavaLocalRef<jobject> GetGroupData(
       JNIEnv* env,
       const std::string& group_id);
   void LeaveGroup(JNIEnv* env,
                   const std::string& group_id,
-                  const base::android::JavaRef<jobject>& j_callback);
+                  jni_zero::JavaRef<jobject> j_callback);
   void DeleteGroup(JNIEnv* env,
                    const std::string& group_id,
-                   const base::android::JavaRef<jobject>& j_callback);
+                   jni_zero::JavaRef<jobject> j_callback);
 
   // Returns the CollaborationServiceImpl java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // CollaborationService::Observer overrides.
   void OnServiceStatusChanged(const ServiceStatusUpdate& update) override;
@@ -62,7 +59,7 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
  private:
   // A reference to the Java counterpart of this class.  See
   // CollaborationServiceImpl.java.
-  base::android::ScopedJavaGlobalRef<JCollaborationServiceImpl> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JCollaborationServiceImpl> java_obj_;
 
   // Not owned.
   raw_ptr<CollaborationService> collaboration_service_;

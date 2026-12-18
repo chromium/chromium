@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_COLLABORATION_PUBLIC_ANDROID_CONVERSION_UTILS_H_
 #define COMPONENTS_COLLABORATION_PUBLIC_ANDROID_CONVERSION_UTILS_H_
 
-#include "base/android/jni_android.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
 #include "components/data_sharing/public/group_data.h"
 

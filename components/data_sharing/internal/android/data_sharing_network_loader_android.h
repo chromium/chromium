@@ -8,17 +8,16 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/data_sharing/public/data_sharing_network_loader.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 class DataSharingNetworkLoader;
@@ -32,10 +31,10 @@ class DataSharingNetworkLoaderAndroid {
   ~DataSharingNetworkLoaderAndroid();
 
   void LoadUrl(JNIEnv* env,
-               const JavaRef<jobject>& j_url,
-               const JavaRef<jbyteArray>& j_post_data,
+               JavaRef<jobject> j_url,
+               JavaRef<jbyteArray> j_post_data,
                int32_t j_network_annotation_hash_code,
-               const JavaRef<jobject>& j_callback);
+               JavaRef<jobject> j_callback);
 
   // Gets the java side object.
   ScopedJavaLocalRef<jobject> GetJavaObject();

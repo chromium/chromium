@@ -4,7 +4,6 @@
 
 #include "components/visited_url_ranking/internal/url_grouping/android/group_suggestions_service_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "components/prefs/testing_pref_service.h"
@@ -24,8 +23,8 @@ class TestJavaDelegate;
 
 namespace visited_url_ranking {
 
-using ::base::android::AttachCurrentThread;
-using ::base::android::ScopedJavaLocalRef;
+using ::jni_zero::AttachCurrentThread;
+using ::jni_zero::ScopedJavaLocalRef;
 
 // Java delegate for testing, counter part of TestServiceDelegate.
 // On each observation increments a counter.

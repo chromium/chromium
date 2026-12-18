@@ -10,17 +10,15 @@
 namespace bookmarks {
 namespace android {
 
-long JavaBookmarkIdGetId(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& obj) {
+long JavaBookmarkIdGetId(JNIEnv* env, jni_zero::JavaRef<jobject> obj) {
   return Java_BookmarkId_getId(env, obj);
 }
 
-int JavaBookmarkIdGetType(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& obj) {
+int JavaBookmarkIdGetType(JNIEnv* env, jni_zero::JavaRef<jobject> obj) {
   return Java_BookmarkId_getType(env, obj);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 JavaBookmarkIdCreateBookmarkId(JNIEnv* env, int64_t id, int32_t type) {
   return Java_BookmarkId_createBookmarkId(env, id, type);
 }

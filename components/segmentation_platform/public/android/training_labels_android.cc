@@ -16,7 +16,7 @@ namespace segmentation_platform {
 // static
 TrainingLabels TrainingLabelsAndroid::ToNativeTrainingLabels(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_training_labels) {
+    jni_zero::JavaRef<jobject> j_training_labels) {
   segmentation_platform::TrainingLabels training_labels;
   std::string output_metric_name =
       Java_TrainingLabels_getOutputMetricName(env, j_training_labels);

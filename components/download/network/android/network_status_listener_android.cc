@@ -4,8 +4,8 @@
 
 #include "components/download/network/android/network_status_listener_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/download/network/jni_headers/NetworkStatusListenerAndroid_jni.h"
@@ -38,7 +38,7 @@ void NetworkStatusListenerAndroid::Start(
   TRACE_EVENT0("download_service", "NetworkStatusListenerAndroid.Start");
 
   NetworkStatusListener::Start(observer);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(env, Java_NetworkStatusListenerAndroid_create(
                            env, reinterpret_cast<intptr_t>(this)));
 }
@@ -46,14 +46,14 @@ void NetworkStatusListenerAndroid::Start(
 void NetworkStatusListenerAndroid::Stop() {
   NetworkStatusListener::Stop();
   Java_NetworkStatusListenerAndroid_clearNativePtr(
-      base::android::AttachCurrentThread(), java_obj_);
+      jni_zero::AttachCurrentThread(), java_obj_);
 }
 
 net::NetworkChangeNotifier::ConnectionType
 NetworkStatusListenerAndroid::GetConnectionType() {
   int connection_type =
       Java_NetworkStatusListenerAndroid_getCurrentConnectionType(
-          base::android::AttachCurrentThread(), java_obj_);
+          jni_zero::AttachCurrentThread(), java_obj_);
   return static_cast<net::NetworkChangeNotifier::ConnectionType>(
       connection_type);
 }

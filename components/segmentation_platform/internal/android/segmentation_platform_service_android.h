@@ -9,16 +9,15 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/segmentation_platform/internal/jni_headers/SegmentationPlatformServiceImpl_shared_jni.h"
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace segmentation_platform {
 
@@ -32,13 +31,13 @@ class SegmentationPlatformServiceAndroid : public base::SupportsUserData::Data {
 
   void GetSelectedSegment(JNIEnv* env,
                           const std::string& segmentation_key,
-                          const JavaRef<jobject>& j_callback);
+                          JavaRef<jobject> j_callback);
 
   void GetClassificationResult(JNIEnv* env,
                                const std::string& segmentation_key,
-                               const JavaRef<jobject>& j_prediction_options,
-                               const JavaRef<jobject>& j_input_context,
-                               const JavaRef<jobject>& j_callback);
+                               JavaRef<jobject> j_prediction_options,
+                               JavaRef<jobject> j_input_context,
+                               JavaRef<jobject> j_callback);
 
   ScopedJavaLocalRef<jobject> GetCachedSegmentResult(
       JNIEnv* env,
@@ -46,14 +45,14 @@ class SegmentationPlatformServiceAndroid : public base::SupportsUserData::Data {
 
   void GetInputKeysForModel(JNIEnv* env,
                             const std::string& segmentation_key,
-                            const JavaRef<jobject>& j_callback);
+                            JavaRef<jobject> j_callback);
 
   void CollectTrainingData(JNIEnv* env,
                            int32_t j_segment_id,
                            int64_t j_request_id,
                            int64_t j_ukm_source_id,
-                           const JavaRef<jobject>& j_param,
-                           const JavaRef<jobject>& j_callback);
+                           JavaRef<jobject> j_param,
+                           JavaRef<jobject> j_callback);
 
   ScopedJavaLocalRef<jobject> GetJavaObject();
 

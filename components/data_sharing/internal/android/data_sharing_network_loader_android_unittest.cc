@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "components/data_sharing/public/data_sharing_network_loader.h"
 #include "components/data_sharing/test_support/mock_data_sharing_network_loader.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 using ::testing::_;
@@ -36,7 +36,7 @@ class DataSharingNetworkLoaderAndroidTest : public testing::Test {
 };
 
 TEST_F(DataSharingNetworkLoaderAndroidTest, LoadUrl) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   EXPECT_CALL(
       mock_network_loader_,

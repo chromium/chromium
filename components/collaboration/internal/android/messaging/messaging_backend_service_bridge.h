@@ -9,11 +9,11 @@
 #include <set>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/supports_user_data.h"
 #include "base/uuid.h"
 #include "components/collaboration/internal/android/messaging/conversion_utils.h"
 #include "components/collaboration/public/messaging/messaging_backend_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace collaboration::messaging::android {
 
@@ -28,7 +28,7 @@ class MessagingBackendServiceBridge
  public:
   // Returns the Java object that can be used as a Java proxy for the passed in
   // MessagingBackendService.
-  static base::android::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<jobject>
   GetBridgeForMessagingBackendService(MessagingBackendService* service);
 
   static std::unique_ptr<MessagingBackendServiceBridge> CreateForTest(
@@ -41,23 +41,23 @@ class MessagingBackendServiceBridge
   ~MessagingBackendServiceBridge() override;
 
   // Returns the companion Java object for this bridge.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Methods called from Java via JNI.
   bool IsInitialized(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetMessagesForTab(
+  jni_zero::ScopedJavaLocalRef<jobject> GetMessagesForTab(
       JNIEnv* env,
       int32_t j_local_tab_id,
       const std::optional<std::string>& sync_tab_id,
       int32_t j_type);
-  base::android::ScopedJavaLocalRef<jobject> GetMessagesForGroup(
+  jni_zero::ScopedJavaLocalRef<jobject> GetMessagesForGroup(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_local_group_id,
+      jni_zero::JavaRef<jobject> j_local_group_id,
       const std::optional<std::string>& sync_group_id,
       int32_t j_type);
-  base::android::ScopedJavaLocalRef<jobject> GetMessages(JNIEnv* env,
-                                                         int32_t j_type);
-  base::android::ScopedJavaLocalRef<jobject> GetActivityLog(
+  jni_zero::ScopedJavaLocalRef<jobject> GetMessages(JNIEnv* env,
+                                                    int32_t j_type);
+  jni_zero::ScopedJavaLocalRef<jobject> GetActivityLog(
       JNIEnv* env,
       const std::string& collaboration_id);
   void ClearDirtyTabMessagesForGroup(JNIEnv* env,
@@ -90,7 +90,7 @@ class MessagingBackendServiceBridge
 
   // A reference to the Java counterpart of this class.  See
   // MessagingBackendService.java.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace collaboration::messaging::android

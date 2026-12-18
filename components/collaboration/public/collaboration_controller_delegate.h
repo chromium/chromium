@@ -13,7 +13,7 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace collaboration {
@@ -248,7 +248,7 @@ class CollaborationControllerDelegate {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns the Java object of the CollaborationControllerDelegate.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

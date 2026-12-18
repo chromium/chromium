@@ -6,10 +6,8 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
 #include "base/types/strong_alias.h"
@@ -26,6 +24,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/collaboration/internal/messaging_native_j_unittests_jni_headers/MessagingBackendServiceBridgeUnitTestCompanion_jni.h"
@@ -55,7 +54,7 @@ std::vector<PersistentMessage> GetDefaultPersistentMessages() {
   return messages;
 }
 
-base::android::ScopedJavaLocalRef<jintArray>
+jni_zero::ScopedJavaLocalRef<jintArray>
 PersistentMessagesToCollaborationEventArray(
     JNIEnv* env,
     std::vector<collaboration::messaging::PersistentMessage> messages) {
@@ -81,7 +80,7 @@ class MessagingBackendServiceBridgeTest : public testing::Test {
     j_service_ = bridge_->GetJavaObject();
     j_companion_ =
         Java_MessagingBackendServiceBridgeUnitTestCompanion_Constructor(
-            base::android::AttachCurrentThread(), j_service_);
+            jni_zero::AttachCurrentThread(), j_service_);
   }
 
   void TearDown() override {
@@ -119,10 +118,8 @@ class MessagingBackendServiceBridgeTest : public testing::Test {
   // Member accessors.
   MessagingBackendServiceBridge* bridge() { return bridge_.get(); }
   MockMessagingBackendService& service() { return service_; }
-  base::android::ScopedJavaGlobalRef<jobject> j_service() { return j_service_; }
-  base::android::ScopedJavaGlobalRef<jobject> j_companion() {
-    return j_companion_;
-  }
+  jni_zero::ScopedJavaGlobalRef<jobject> j_service() { return j_service_; }
+  jni_zero::ScopedJavaGlobalRef<jobject> j_companion() { return j_companion_; }
   uint64_t success_callback_invocation_count() {
     return success_callback_invocation_count_;
   }
@@ -136,40 +133,40 @@ class MessagingBackendServiceBridgeTest : public testing::Test {
   uint64_t success_callback_invocation_count_ = 0;
   MockMessagingBackendService service_;
   std::unique_ptr<MessagingBackendServiceBridge> bridge_;
-  base::android::ScopedJavaGlobalRef<jobject> j_service_;
-  base::android::ScopedJavaGlobalRef<jobject> j_companion_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_service_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_companion_;
 };
 
 TEST_F(MessagingBackendServiceBridgeTest, TestInitializationStatus) {
   EXPECT_CALL(service(), IsInitialized).WillOnce(Return(false));
   EXPECT_FALSE(
       Java_MessagingBackendServiceBridgeUnitTestCompanion_isInitialized(
-          base::android::AttachCurrentThread(), j_companion()));
+          jni_zero::AttachCurrentThread(), j_companion()));
 
   EXPECT_CALL(service(), IsInitialized).WillOnce(Return(true));
   EXPECT_TRUE(Java_MessagingBackendServiceBridgeUnitTestCompanion_isInitialized(
-      base::android::AttachCurrentThread(), j_companion()));
+      jni_zero::AttachCurrentThread(), j_companion()));
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestPersistentMessageObservation) {
   // Add Java observer.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_addPersistentMessageObserver(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Verify Java observer is called on init.
   OnMessagingBackendServiceInitialized();
   Java_MessagingBackendServiceBridgeUnitTestCompanion_verifyOnInitializedCalled(
-      base::android::AttachCurrentThread(), j_companion(), 1);
+      jni_zero::AttachCurrentThread(), j_companion(), 1);
 
   // Remove Java observer.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_removePersistentMessageObserver(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Verify Java observer is not called again (since it should be removed), so
   // the total call count should still be 1.
   OnMessagingBackendServiceInitialized();
   Java_MessagingBackendServiceBridgeUnitTestCompanion_verifyOnInitializedCalled(
-      base::android::AttachCurrentThread(), j_companion(), 1);
+      jni_zero::AttachCurrentThread(), j_companion(), 1);
 }
 
 MessageAttribution CreateAttribution1() {
@@ -253,7 +250,7 @@ InstantMessage CreateInstantMessage() {
 TEST_F(MessagingBackendServiceBridgeTest, TestDisplayingInstantMessageSuccess) {
   // Set up the delegate for instant messages in Java.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_setInstantMessageDelegate(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Create and display an instant message.
   InstantMessage message = CreateInstantMessage();
@@ -261,11 +258,11 @@ TEST_F(MessagingBackendServiceBridgeTest, TestDisplayingInstantMessageSuccess) {
 
   // Ensure that the message was received on the Java side with correct data.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_verifyInstantMessage(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Verify that the callback has been invoked with the correct success value.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeInstantMessageSuccessCallback(
-      base::android::AttachCurrentThread(), j_companion(), /*success=*/true);
+      jni_zero::AttachCurrentThread(), j_companion(), /*success=*/true);
   EXPECT_EQ(1U, success_callback_invocation_count());
 }
 
@@ -273,7 +270,7 @@ TEST_F(MessagingBackendServiceBridgeTest,
        TestDisplayingAggregatedInstantMessageSuccess) {
   // Set up the delegate for instant messages in Java.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_setInstantMessageDelegate(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Create and display an instant message.
   InstantMessage message;
@@ -289,18 +286,18 @@ TEST_F(MessagingBackendServiceBridgeTest,
 
   // Ensure that the message was received on the Java side with correct data.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_verifyAggregatedInstantMessage(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Verify that the callback has been invoked with the correct success value.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeInstantMessageSuccessCallback(
-      base::android::AttachCurrentThread(), j_companion(), /*success=*/true);
+      jni_zero::AttachCurrentThread(), j_companion(), /*success=*/true);
   EXPECT_EQ(1U, success_callback_invocation_count());
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestDisplayingInstantMessageFailure) {
   // Set up the delegate for instant messages in Java.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_setInstantMessageDelegate(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Create and display an instant message.
   InstantMessage message = CreateInstantMessage();
@@ -308,16 +305,16 @@ TEST_F(MessagingBackendServiceBridgeTest, TestDisplayingInstantMessageFailure) {
 
   // Ensure that the message was received on the Java side with correct data.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_verifyInstantMessage(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 
   // Verify that the callback has been invoked with the correct success value.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeInstantMessageSuccessCallback(
-      base::android::AttachCurrentThread(), j_companion(), /*success=*/false);
+      jni_zero::AttachCurrentThread(), j_companion(), /*success=*/false);
   EXPECT_EQ(1U, success_callback_invocation_count());
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestHideInstantMessage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Set up the delegate for instant messages in Java.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_setInstantMessageDelegate(
       env, j_companion());
@@ -338,7 +335,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestHideInstantMessage) {
   std::vector<std::string> expected_ids_str_vector;
   expected_ids_str_vector.push_back(uuid1.AsLowercaseString());
   expected_ids_str_vector.push_back(uuid2.AsLowercaseString());
-  base::android::ScopedJavaLocalRef<jobjectArray> j_expected_ids =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> j_expected_ids =
       base::android::ToJavaArrayOfStrings(env, expected_ids_str_vector);
 
   // Verify on the Java side that hideInstantaneousMessage was called with the
@@ -356,7 +353,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessages) {
   EXPECT_CALL(service(), GetMessages(all_types)).WillOnce(Return(messages));
 
   // Verify that the order of messages stays the same.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeGetMessagesAndVerify(
       env, j_companion(), PersistentNotificationType::UNDEFINED,
       PersistentMessagesToCollaborationEventArray(env, messages));
@@ -373,7 +370,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessages) {
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_LocalID) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<PersistentMessage> messages = GetDefaultPersistentMessages();
 
   // First -- All types
@@ -409,13 +406,13 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_LocalID) {
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<PersistentMessage> messages = GetDefaultPersistentMessages();
 
   // First -- All types
   // Create a random sync tab group ID for this query.
   base::Uuid sync_tab_group_id = base::Uuid::GenerateRandomV4();
-  ScopedJavaLocalRef<jstring> j_sync_tab_group_id =
+  jni_zero::ScopedJavaLocalRef<jstring> j_sync_tab_group_id =
       base::android::ConvertUTF8ToJavaString(
           env, sync_tab_group_id.AsLowercaseString());
 
@@ -445,9 +442,9 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForGroup_SyncId) {
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestClearDirtyTabMessagesForGroup) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto collaboration_id = data_sharing::GroupId("collaboration1");
-  ScopedJavaLocalRef<jstring> j_collaboration_id =
+  jni_zero::ScopedJavaLocalRef<jstring> j_collaboration_id =
       base::android::ConvertUTF8ToJavaString(env, collaboration_id.value());
 
   // Invoke the method from Java. The call should arrive to the service.
@@ -455,11 +452,12 @@ TEST_F(MessagingBackendServiceBridgeTest, TestClearDirtyTabMessagesForGroup) {
       .Times(1);
 
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeClearDirtyTabMessagesForGroupAndVerify(
-      env, j_companion(), ScopedJavaLocalRef<jobject>(), j_collaboration_id);
+      env, j_companion(), jni_zero::ScopedJavaLocalRef<jobject>(),
+      j_collaboration_id);
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_LocalID) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<PersistentMessage> messages = GetDefaultPersistentMessages();
 
   // First -- All types
@@ -492,13 +490,13 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_LocalID) {
 }
 
 TEST_F(MessagingBackendServiceBridgeTest, TestGetMessagesForTab_SyncID) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<PersistentMessage> messages = GetDefaultPersistentMessages();
 
   // First -- All types
   // Create a random sync tab ID for this query.
   base::Uuid sync_tab_id = base::Uuid::GenerateRandomV4();
-  ScopedJavaLocalRef<jstring> j_sync_tab_id =
+  jni_zero::ScopedJavaLocalRef<jstring> j_sync_tab_id =
       base::android::ConvertUTF8ToJavaString(env,
                                              sync_tab_id.AsLowercaseString());
 
@@ -564,7 +562,7 @@ TEST_F(MessagingBackendServiceBridgeTest, TestGetActivityLog) {
 
   // Invoke GetActivityLog from Java and verify.
   Java_MessagingBackendServiceBridgeUnitTestCompanion_invokeGetActivityLogAndVerify(
-      base::android::AttachCurrentThread(), j_companion());
+      jni_zero::AttachCurrentThread(), j_companion());
 }
 
 }  // namespace collaboration::messaging::android

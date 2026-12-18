@@ -8,14 +8,13 @@
 #include <cstdint>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
 #include "components/segmentation_platform/public/input_context.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -28,56 +27,56 @@ class InputContextAndroidTest : public testing::Test {
 };
 
 TEST_F(InputContextAndroidTest, FromJavaParams) {
-  raw_ptr<JNIEnv> jni_env = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> jni_env = jni_zero::AttachCurrentThread();
 
   scoped_refptr<segmentation_platform::InputContext> native_input_context =
       base::MakeRefCounted<InputContext>();
   base::Time time = base::Time::Now();
 
   const GURL test_url = GURL("https://example.com");
-  const base::android::ScopedJavaLocalRef<jobject> java_gurl =
+  const jni_zero::ScopedJavaLocalRef<jobject> java_gurl =
       url::GURLAndroid::FromNativeGURL(jni_env, test_url);
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_bool_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_bool_keys =
       jni_zero::NewStringArray(jni_env, {"boolean_argument"});
-  base::android::ScopedJavaLocalRef<JArray<bool>> java_bool_values =
+  jni_zero::ScopedJavaLocalRef<JArray<bool>> java_bool_values =
       jni_zero::NewArray(jni_env, {true});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_int_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_int_keys =
       jni_zero::NewStringArray(jni_env,
                                {"int_argument", "negative_int", "large_int"});
-  base::android::ScopedJavaLocalRef<JArray<int32_t>> java_int_values =
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> java_int_values =
       jni_zero::NewArray(jni_env, {1234, -4, INT_MAX});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_float_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_float_keys =
       jni_zero::NewStringArray(jni_env, {"float_argument"});
-  base::android::ScopedJavaLocalRef<JArray<float>> java_float_values =
+  jni_zero::ScopedJavaLocalRef<JArray<float>> java_float_values =
       jni_zero::NewArray(jni_env, {13.37f});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_double_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_double_keys =
       jni_zero::NewStringArray(jni_env, {"double_argument"});
-  base::android::ScopedJavaLocalRef<JArray<double>> java_double_values =
+  jni_zero::ScopedJavaLocalRef<JArray<double>> java_double_values =
       jni_zero::NewArray(jni_env, {100.3});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_string_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_string_keys =
       jni_zero::NewStringArray(
           jni_env, {"string_argument", "second_string", "third_string"});
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_string_values =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_string_values =
       jni_zero::NewStringArray(jni_env, {"Hello, World!", "Foo", "bar"});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_time_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_time_keys =
       jni_zero::NewStringArray(jni_env, {"time_argument"});
-  base::android::ScopedJavaLocalRef<JArray<int64_t>> java_time_values =
+  jni_zero::ScopedJavaLocalRef<JArray<int64_t>> java_time_values =
       jni_zero::NewArray(jni_env, {time.InMillisecondsSinceUnixEpoch()});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_int64_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_int64_keys =
       jni_zero::NewStringArray(jni_env, {"int64_argument"});
-  base::android::ScopedJavaLocalRef<JArray<int64_t>> java_int64_values =
+  jni_zero::ScopedJavaLocalRef<JArray<int64_t>> java_int64_values =
       jni_zero::NewArray(jni_env, {static_cast<int64_t>(123456)});
 
-  base::android::ScopedJavaLocalRef<JArray<jstring>> java_url_keys =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_url_keys =
       jni_zero::NewStringArray(jni_env, {"url_argument"});
-  base::android::ScopedJavaLocalRef<JArray<jobject>> java_url_values =
+  jni_zero::ScopedJavaLocalRef<JArray<jobject>> java_url_values =
       jni_zero::NewObjectArray(jni_env, {java_gurl});
 
   segmentation_platform::InputContextAndroid::FromJavaParams(

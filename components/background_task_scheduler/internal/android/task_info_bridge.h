@@ -6,9 +6,7 @@
 #define COMPONENTS_BACKGROUND_TASK_SCHEDULER_INTERNAL_ANDROID_TASK_INFO_BRIDGE_H_
 
 #include "components/background_task_scheduler/task_info.h"
-
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace background_task {
 

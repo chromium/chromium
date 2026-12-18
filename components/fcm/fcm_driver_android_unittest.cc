@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/fcm/fcm_app_handler.h"
 #include "components/fcm/fcm_message.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace fcm {
 namespace {
@@ -73,7 +73,7 @@ TEST_F(FcmDriverAndroidTest, MAYBE_DispatchInstallationIdRefreshed) {
                             InstallationId("test_fid_123"))));
 
   driver.AddAppHandler("test_app", &handler_);
-  driver.OnInstallationIdRefreshed(base::android::AttachCurrentThread(),
+  driver.OnInstallationIdRefreshed(jni_zero::AttachCurrentThread(),
                                    "test_fid_123");
 }
 
@@ -83,7 +83,7 @@ TEST_F(FcmDriverAndroidTest, MAYBE_DispatchInstallationIdRefreshedEmpty) {
   EXPECT_CALL(handler_, OnInstallationIdRefreshed(Eq(std::nullopt)));
 
   driver.AddAppHandler("test_app", &handler_);
-  driver.OnInstallationIdRefreshed(base::android::AttachCurrentThread(), "");
+  driver.OnInstallationIdRefreshed(jni_zero::AttachCurrentThread(), "");
 }
 
 TEST_F(FcmDriverAndroidTest, MAYBE_DispatchMessageReceived) {
@@ -105,8 +105,8 @@ TEST_F(FcmDriverAndroidTest, MAYBE_DispatchMessageReceived) {
                                    Pair("key1", "val1"), Pair("key2", "val2"))),
           Field(&FcmMessage::raw_data, std::string("\x01\x02\x03\x04", 4)))));
 
-  driver.OnMessageReceived(base::android::AttachCurrentThread(), "msg_id_1",
-                           data, raw_data);
+  driver.OnMessageReceived(jni_zero::AttachCurrentThread(), "msg_id_1", data,
+                           raw_data);
 }
 
 TEST_F(FcmDriverAndroidTest, MAYBE_DispatchMessagesDeleted) {
@@ -116,7 +116,7 @@ TEST_F(FcmDriverAndroidTest, MAYBE_DispatchMessagesDeleted) {
 
   EXPECT_CALL(handler_, OnMessagesDeleted());
 
-  driver.OnMessagesDeleted(base::android::AttachCurrentThread());
+  driver.OnMessagesDeleted(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace

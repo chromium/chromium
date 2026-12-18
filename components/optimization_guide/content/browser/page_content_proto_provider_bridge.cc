@@ -6,26 +6,27 @@
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/optimization_guide/content/browser/android/jni_headers/PageContentProtoProviderBridge_jni.h"
 
-using ::base::android::ScopedJavaGlobalRef;
 using ::jni_zero::JavaRef;
+using ::jni_zero::ScopedJavaGlobalRef;
 
 namespace optimization_guide::android {
 
 static void JNI_PageContentProtoProviderBridge_GetAiPageContent(
     JNIEnv* env,
     content::WebContents* web_contents,
-    const jni_zero::JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   blink::mojom::AIPageContentOptionsPtr extraction_options =
       optimization_guide::DefaultAIPageContentOptions(
           /* on_critical_path =*/true);
   optimization_guide::GetAIPageContent(
       web_contents, std::move(extraction_options),
       base::BindOnce(
-          [](const JavaRef<jobject>& j_callback,
+          [](JavaRef<jobject> j_callback,
              optimization_guide::AIPageContentResultOrError result) -> void {
             if (!result.has_value()) {
               base::android::RunByteArrayCallbackAndroid(
