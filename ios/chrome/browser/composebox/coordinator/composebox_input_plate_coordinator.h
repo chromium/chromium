@@ -63,6 +63,9 @@ class Browser;
 // Updates the active tool mode of the composebox.
 - (void)setToolMode:(omnibox::ToolMode)toolMode;
 
+// Dismisses any active Voice Search plate presented from this composebox.
+- (void)stopVoiceSearch;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_COMPOSEBOX_COORDINATOR_COMPOSEBOX_INPUT_PLATE_COORDINATOR_H_

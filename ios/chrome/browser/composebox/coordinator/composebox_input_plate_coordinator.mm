@@ -11,6 +11,7 @@
 #import <set>
 
 #import "base/check.h"
+#import "base/check_is_test.h"
 #import "base/memory/raw_ptr.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/contextual_search/contextual_search_service.h"
@@ -27,6 +28,7 @@
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_cobrowse_omnibox_client.h"
+#import "ios/chrome/browser/composebox/coordinator/composebox_input_plate_coordinator+testing.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_plate_mediator.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_omnibox_client.h"
 #import "ios/chrome/browser/composebox/debugger/composebox_debugger_logger.h"
@@ -60,6 +62,7 @@
 #import "ios/chrome/browser/omnibox/coordinator/omnibox_coordinator.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_focus_delegate.h"
+#import "ios/chrome/browser/omnibox/ui/text_field_view_containing.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -170,8 +173,11 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   ChromeCoordinator* _voiceSearchCoordinator;
   /// The entrypoing from which the coordinator was invoked.
   ComposeboxEntrypoint _entrypoint;
-  /// Optional query inserted into the omnibox at start.
+  /// Pending query applied to the omnibox on focus.
   NSString* _query;
+  /// Whether `_query` should be applied via `-refineWithText:` instead of
+  /// `-insertTextToOmnibox:`.
+  BOOL _refinePendingQueryOnFocus;
   /// The URLLoader to pass to the mediator.
   __weak id<ComposeboxURLLoader> _URLLoader;
   /// Coordinator of the omnibox.
@@ -203,7 +209,9 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   self = [super initWithBaseViewController:baseViewController browser:browser];
   if (self) {
     _entrypoint = focusParams.entrypoint;
-    _query = focusParams.query;
+    _query = [focusParams.query copy];
+    _refinePendingQueryOnFocus =
+        (_entrypoint == ComposeboxEntrypoint::kVoiceSearch);
     _URLLoader = URLLoader;
     _theme = theme;
     // If there a shared metrics recorder, reuse it to maintain the same
@@ -249,6 +257,10 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 
 - (void)setToolMode:(omnibox::ToolMode)toolMode {
   [_mediator setToolMode:toolMode];
+}
+
+- (void)stopVoiceSearch {
+  [self stopVoiceSearchCoordinator];
 }
 
 #pragma mark - Properties
@@ -411,6 +423,8 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 
   _metricsRecorder.contextualSearchMetricsRecorder = nullptr;
 
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
   [self stopVoiceSearchCoordinator];
   _viewController.mutator = nil;
   _viewController = nil;
@@ -706,13 +720,9 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 #pragma mark - OmniboxFocusDelegate
 
 - (void)omniboxDidBecomeFirstResponder {
-  // When the omnibox is focused the first time, set the initial `_query` if
-  // there is one. This can be used by features like QR code scanner to write
-  // URLs in the omnibox.
-  if (_query) {
-    [_omniboxCoordinator insertTextToOmnibox:_query];
-    _query = nil;
-  }
+  // Apply any pending `_query` when the omnibox gains focus (for example, from
+  // QR code scanner or Voice Search Stop-to-Edit).
+  [self applyPendingQuery];
   [_mediator setOmniboxFocused:YES];
 }
 
@@ -728,6 +738,8 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 - (void)voiceSearchCoordinator:(ChromeCoordinator*)coordinator
              didRecognizeQuery:(NSString*)query {
   CHECK_EQ(coordinator, _voiceSearchCoordinator);
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
   [self stopVoiceSearchCoordinator];
   [_mediator sendVoiceSearchQuery:query];
 }
@@ -736,18 +748,32 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
         didRequestEditingQuery:(NSString*)query {
   CHECK_EQ(coordinator, _voiceSearchCoordinator);
   [self stopVoiceSearchCoordinator];
+  if (!query.length) {
+    _query = nil;
+    _refinePendingQueryOnFocus = NO;
+    [self focusComposebox];
+    return;
+  }
+  // Assign `_query` before focusing so synchronous
+  // `-omniboxDidBecomeFirstResponder` callbacks cannot consume a stale query.
+  _query = [query copy];
+  _refinePendingQueryOnFocus = YES;
   [self focusComposebox];
-  if ([_omniboxCoordinator isOmniboxFirstResponder]) {
-    [_omniboxCoordinator insertTextToOmnibox:query];
+  if (_query && [_omniboxCoordinator isOmniboxFirstResponder]) {
+    [self applyPendingQuery];
   }
 }
 
 - (void)voiceSearchCoordinatorDidFinish:(ChromeCoordinator*)coordinator {
   CHECK_EQ(coordinator, _voiceSearchCoordinator);
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
   [self stopVoiceSearchCoordinator];
 }
 
 - (void)voiceSearchCoordinatorDidRequestRetry:(ChromeCoordinator*)coordinator {
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
   if (!_viewController) {
     return;
   }
@@ -965,6 +991,31 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 
 #pragma mark - Private
 
+// Applies and clears any pending `_query` on the omnibox. Voice Search
+// Stop-to-Edit queries replace omnibox text via `-refineWithText:` and notify
+// VoiceOver; other callers (such as QR scanner) preserve the non-autocomplete
+// `-insertTextToOmnibox:` path.
+- (void)applyPendingQuery {
+  NSString* query = _query;
+  BOOL shouldRefine = _refinePendingQueryOnFocus;
+  _query = nil;
+  _refinePendingQueryOnFocus = NO;
+  if (!query.length) {
+    return;
+  }
+  if (shouldRefine) {
+    [_omniboxCoordinator refineWithText:query];
+    UIView<TextFieldViewContaining>* editView = _omniboxCoordinator.editView;
+    UIView* accessibilityTarget = editView.textFieldView ?: editView;
+    if (accessibilityTarget) {
+      UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,
+                                      accessibilityTarget);
+    }
+    return;
+  }
+  [_omniboxCoordinator insertTextToOmnibox:query];
+}
+
 // Starts a new Voice Search coordinator over the composebox, attributed to
 // `entryPoint`.
 - (void)startVoiceSearchCoordinatorFromEntryPoint:
@@ -1041,6 +1092,25 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   _menuCoordinator.inputPlateDelegate = self;
   _menuCoordinator.delegate = self;
   [_menuCoordinator start];
+}
+
+#pragma mark - Testing
+
+- (void)setOmniboxCoordinatorForTesting:
+    (OmniboxCoordinator*)omniboxCoordinator {
+  CHECK_IS_TEST();
+  _omniboxCoordinator = omniboxCoordinator;
+}
+
+- (void)setMediatorForTesting:(ComposeboxInputPlateMediator*)mediator {
+  CHECK_IS_TEST();
+  _mediator = mediator;
+}
+
+- (void)setVoiceSearchCoordinatorForTesting:
+    (ChromeCoordinator*)voiceSearchCoordinator {
+  CHECK_IS_TEST();
+  _voiceSearchCoordinator = voiceSearchCoordinator;
 }
 
 @end

@@ -36,6 +36,9 @@
 // Hides the menu managed by this composebox instance.
 - (void)hideComposeboxMenu;
 
+// Dismisses any active Voice Search plate presented from this composebox.
+- (void)stopVoiceSearch;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_COMPOSEBOX_COORDINATOR_COMPOSEBOX_COORDINATOR_H_

@@ -1808,6 +1808,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   // The composebox replaces the omnibox.
   if (dismissOmnibox) {
     [self hideComposebox];
+  } else if (IsVoiceSearchEvolutionPhase1Enabled()) {
+    [_composeboxCoordinator stopVoiceSearch];
   }
 
   BOOL dismissPresentedViewController =
@@ -1857,8 +1859,10 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
 - (void)stopVoiceSearch {
   if (IsVoiceSearchEvolutionPhase1Enabled()) {
-    // TODO(crbug.com/571184218): Stop spoken result playback.
+    // Phase 1 does not play spoken answers; dismiss any Voice Search plate
+    // presented by the browser or composebox.
     [self stopVoiceSearchCoordinator];
+    [_composeboxCoordinator stopVoiceSearch];
     return;
   }
 

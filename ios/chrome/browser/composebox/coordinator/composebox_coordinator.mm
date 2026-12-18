@@ -255,6 +255,10 @@
   [_aimComposeboxCoordinator hideComposeboxMenu];
 }
 
+- (void)stopVoiceSearch {
+  [_aimComposeboxCoordinator stopVoiceSearch];
+}
+
 - (BOOL)isPresented {
   return _viewController.presentingViewController != nil;
 }
