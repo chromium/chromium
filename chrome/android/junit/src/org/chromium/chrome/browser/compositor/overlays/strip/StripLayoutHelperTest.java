@@ -4290,6 +4290,7 @@ public class StripLayoutHelperTest {
                 "Notification bubbler should be cleared on strip teardown.",
                 groupTitle.getTabBubbler());
         verify(mMessagingBackendService).removePersistentMessageObserver(any());
+        verify(mDataSharingService).removeObserver(mSharingObserverCaptor.getValue());
     }
 
     @Test
@@ -4328,6 +4329,8 @@ public class StripLayoutHelperTest {
         assertEquals(0, mStripLayoutHelper.getStripLayoutViewsForTesting().length);
         assertNull(mStripLayoutHelper.findGroupTitle(TAB_GROUP_ID_1));
         verify(mMessagingBackendService).removePersistentMessageObserver(any());
+        verify(mDataSharingService).addObserver(mSharingObserverCaptor.capture());
+        verify(mDataSharingService).removeObserver(mSharingObserverCaptor.getValue());
     }
 
     @Test
@@ -4461,7 +4464,8 @@ public class StripLayoutHelperTest {
         assertTrue(groupTitle.getNotificationBubbleShown());
         assertTrue(stripTab.getNotificationBubbleShown());
 
-        // Group removed.
+        // Group removed after sync already cleared the group.
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(TAB_GROUP_ID_1))).thenReturn(null);
         mSharingObserverCaptor.getValue().onGroupRemoved(COLLABORATION_ID1);
 
         // Verify group unshared, avatar resources, and notification bubbles are cleared.
@@ -4474,6 +4478,45 @@ public class StripLayoutHelperTest {
                 stripTab.getNotificationBubbleShown());
         verify(mLayerTitleCache).updateTabBubble(tabId, /* showBubble= */ false);
         verify(mMessagingBackendService).removePersistentMessageObserver(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.DATA_SHARING)
+    public void testSharedGroupObserver_DestroyedWhenGroupRemovedFromStrip() {
+        createCollaborationGroup(
+                /* multipleCollaborators= */ true,
+                /* duringStripBuild= */ false,
+                /* start= */ 0,
+                /* end= */ 1,
+                TAB_GROUP_ID_1);
+
+        Tab tab = mModel.getTabAt(0);
+        when(mModel.isTabInTabGroup(eq(tab))).thenReturn(false);
+        when(tab.getTabGroupId()).thenReturn(null);
+        when(mModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(false);
+        mStripLayoutHelper.rebuildStripViews();
+
+        verify(mDataSharingService).removeObserver(mSharingObserverCaptor.getValue());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.DATA_SHARING)
+    public void testSharedGroupState_PreExistingGroupOnSetTabModelInitialized() {
+        when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
+        mStripLayoutHelper = createStripLayoutHelper(/* rtl= */ false, /* incognito= */ false);
+        mModel.addTab("Tab 0");
+        mModel.addTab("Tab 1");
+        mModel.setIndex(0);
+        groupTabs(0, 1, TAB_GROUP_ID_1);
+        SavedTabGroup savedTabGroup = setupTabGroupSync(TAB_GROUP_ID_1);
+        savedTabGroup.collaborationId = COLLABORATION_ID1;
+        mSharedGroupTestHelper.mockGetGroupData(COLLABORATION_ID1, GROUP_MEMBER1, GROUP_MEMBER2);
+
+        mStripLayoutHelper.setTabModel(mModel, mTabCreator, /* tabStateInitialized= */ true);
+        loadAvatarBitmap(2);
+        StripLayoutGroupTitle groupTitle = mStripLayoutHelper.findGroupTitle(TAB_GROUP_ID_1);
+        assertNotNull(groupTitle);
+        verifySharedGroupState(groupTitle, true);
     }
 
     @Test
@@ -4538,7 +4581,6 @@ public class StripLayoutHelperTest {
         // Mock 5 tabs.
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
         initializeTest(/* tabIndex= */ 3);
-        verify(mDataSharingService).addObserver(mSharingObserverCaptor.capture());
         resizeStrip(STRIP_WIDTH);
         if (multipleCollaborators) {
             mSharedGroupTestHelper.mockGetGroupData(
@@ -4559,6 +4601,7 @@ public class StripLayoutHelperTest {
             groupTabs(start, end, tabGroupId);
             savedTabGroup = setupTabGroupSync(tabGroupId);
         }
+        verify(mDataSharingService).addObserver(mSharingObserverCaptor.capture());
 
         // Verify group title is present.
         StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
