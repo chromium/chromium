@@ -304,11 +304,12 @@ class QuickAnswersBrowserTest : public QuickAnswersBrowserTestBase {
   base::TimeTicks fake_time_tick_;
 };
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
+using QuickAnswersMagicBoostOnBrowserTest = QuickAnswersBrowserTest;
+using QuickAnswersMagicBoostOffBrowserTest = QuickAnswersBrowserTest;
+
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOnBrowserTest,
                        MagicBoostConsentViewOnPendingDisclaimer) {
-  if (!IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is enabled.";
-  }
+  ASSERT_TRUE(IsMagicBoostEnabled());
 
   // Enable Magic Boost.
   chrome_test_utils::GetProfile(this)->GetPrefs()->SetBoolean(
@@ -357,11 +358,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
   EXPECT_TRUE(consent_view->GetVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOnBrowserTest,
                        QuickAnswersDisabledWhenHmrIsDisabled) {
-  if (!IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is enabled.";
-  }
+  ASSERT_TRUE(IsMagicBoostEnabled());
 
   // Simulate a user who has consented to GenAI features but has disabled the
   // HMR feature.
@@ -418,11 +417,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
       quick_answers_view_widget->GetNativeView()));
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOffBrowserTest,
                        UserConsentViewAboveNotification) {
-  if (IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is disabled.";
-  }
+  ASSERT_FALSE(IsMagicBoostEnabled());
 
   // User consent view is stored within the `ReadWriteCardsUiController`'s
   // widget.
@@ -465,10 +462,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
       user_consent_view_widget->GetNativeView()));
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, UserConsentViewImpressionCap) {
-  if (IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is disabled.";
-  }
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOffBrowserTest,
+                       UserConsentViewImpressionCap) {
+  ASSERT_FALSE(IsMagicBoostEnabled());
 
   FakeControllerTimeTick();
 
@@ -500,10 +496,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, UserConsentViewImpressionCap) {
   }
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, ClickAllowOnUserConsentView) {
-  if (IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is disabled.";
-  }
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOffBrowserTest,
+                       ClickAllowOnUserConsentView) {
+  ASSERT_FALSE(IsMagicBoostEnabled());
 
   // User consent view is stored within the `ReadWriteCardsUiController`'s
   // widget.
@@ -541,11 +536,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, ClickAllowOnUserConsentView) {
             controller()->GetQuickAnswersVisibility());
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest,
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOffBrowserTest,
                        ClickNoThanksOnUserConsentView) {
-  if (IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "This test only applies when Magic Boost is disabled.";
-  }
+  ASSERT_FALSE(IsMagicBoostEnabled());
 
   // User consent view is stored within the `ReadWriteCardsUiController`'s
   // widget.
@@ -661,10 +654,9 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, SpokenFeedback) {
             QuickAnswersVisibility::kClosed);
 }
 
-IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, SpokenFeedbackUserConsent) {
-  if (IsMagicBoostEnabled()) {
-    GTEST_SKIP() << "User consent is handled by Magic Boost if it's on.";
-  }
+IN_PROC_BROWSER_TEST_P(QuickAnswersMagicBoostOffBrowserTest,
+                       SpokenFeedbackUserConsent) {
+  ASSERT_FALSE(IsMagicBoostEnabled());
 
   ash::ChromeVoxTestUtils chromevox_test_utils;
   chromevox_test_utils.EnableChromeVox();
@@ -731,6 +723,16 @@ IN_PROC_BROWSER_TEST_P(QuickAnswersBrowserTest, SpokenFeedbackUserConsent) {
 INSTANTIATE_TEST_SUITE_P(All,
                          QuickAnswersBrowserTest,
                          testing::Bool(),
+                         &QuickAnswersBrowserTest::GetTestVariantName);
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         QuickAnswersMagicBoostOnBrowserTest,
+                         testing::Values(true),
+                         &QuickAnswersBrowserTest::GetTestVariantName);
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         QuickAnswersMagicBoostOffBrowserTest,
+                         testing::Values(false),
                          &QuickAnswersBrowserTest::GetTestVariantName);
 
 }  // namespace quick_answers
