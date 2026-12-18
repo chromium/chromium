@@ -16,20 +16,14 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "components/google/core/common/google_util.h"
-#include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/persistent_repeating_timer.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_auth_util.h"
@@ -47,8 +41,6 @@ constexpr int kRollingWindowDays = 28;
 static_assert(kRollingWindowDays > 0 &&
               kRollingWindowDays <= std::numeric_limits<int>::digits);
 constexpr uint32_t kMask28Days = (1u << kRollingWindowDays) - 1u;
-constexpr int kActiveDaysHistogramExclusiveMax = kRollingWindowDays + 1;
-constexpr base::TimeDelta kDailyMetricsInterval = base::Hours(24);
 // RFC 5321 maximum email address length, bounding untrusted `authuser=` values
 // before email canonicalization and cookie-jar comparison.
 constexpr size_t kMaxAuthuserEmailLength = 254;
@@ -300,19 +292,10 @@ GoogleWebUrlClassification ClassifyGoogleWebUrl(
 
 GoogleWebAccountAlignmentRecorder::GoogleWebAccountAlignmentRecorder(
     PrefService& pref_service,
-    IdentityManager& identity_manager,
-    AccountPreviewDataService* account_preview_data_service,
-    const metrics::ProfileMetricsService& profile_metrics_service,
-    base::RepeatingClosure before_emit_callback)
+    IdentityManager& identity_manager)
     : pref_service_(pref_service),
       signin_prefs_(pref_service),
-      identity_manager_(identity_manager),
-      account_preview_data_service_(account_preview_data_service),
-      profile_metrics_service_(profile_metrics_service),
-      before_emit_callback_(std::move(before_emit_callback)) {
-  identity_manager_observation_.Observe(&identity_manager_.get());
-  MaybeStartDailyMetricsTimer();
-}
+      identity_manager_(identity_manager) {}
 
 GoogleWebAccountAlignmentRecorder::~GoogleWebAccountAlignmentRecorder() =
     default;
@@ -320,8 +303,6 @@ GoogleWebAccountAlignmentRecorder::~GoogleWebAccountAlignmentRecorder() =
 // static
 void GoogleWebAccountAlignmentRecorder::RegisterProfilePrefs(
     PrefRegistrySimple* registry) {
-  registry->RegisterTimePref(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
-                             base::Time());
   registry->RegisterIntegerPref(
       prefs::kGoogleWebUnparameterizedActiveDaysBitmask, 0);
   registry->RegisterTimePref(prefs::kGoogleWebUnparameterizedLastActiveDay,
@@ -355,67 +336,6 @@ int GoogleWebAccountAlignmentRecorder::GetActiveDaysLast28Days(
 int GoogleWebAccountAlignmentRecorder::
     GetUnparameterizedNonSearchActiveDaysLast28Days() const {
   return GetUnparameterizedNonSearchActiveDaysLast28Days(base::Time::Now());
-}
-
-void GoogleWebAccountAlignmentRecorder::Shutdown() {
-  identity_manager_observation_.Reset();
-  account_preview_data_service_ = nullptr;
-  StopDailyMetricsTimer();
-}
-
-void GoogleWebAccountAlignmentRecorder::OnPrimaryAccountChanged(
-    const PrimaryAccountChangeEvent& event_details) {
-  switch (event_details.GetEventTypeFor(ConsentLevel::kSignin)) {
-    case PrimaryAccountChangeEvent::Type::kNone:
-      return;
-    case PrimaryAccountChangeEvent::Type::kSet:
-      weak_ptr_factory_.InvalidateWeakPtrs();
-      MaybeStartDailyMetricsTimer();
-      return;
-    case PrimaryAccountChangeEvent::Type::kCleared:
-      StopDailyMetricsTimer();
-      pref_service_->ClearPref(
-          prefs::kGoogleWebAccountAlignmentLastRecordedTime);
-      pref_service_->ClearPref(
-          prefs::kGoogleWebUnparameterizedActiveDaysBitmask);
-      pref_service_->ClearPref(prefs::kGoogleWebUnparameterizedLastActiveDay);
-      return;
-  }
-}
-
-void GoogleWebAccountAlignmentRecorder::OnRefreshTokensLoaded() {
-  MaybeStartDailyMetricsTimer();
-}
-
-void GoogleWebAccountAlignmentRecorder::OnIdentityManagerShutdown(
-    IdentityManager* identity_manager) {
-  Shutdown();
-}
-
-void GoogleWebAccountAlignmentRecorder::MaybeStartDailyMetricsTimer() {
-  if (daily_metrics_timer_ || !identity_manager_->AreRefreshTokensLoaded() ||
-      !identity_manager_->HasPrimaryAccount(ConsentLevel::kSignin)) {
-    return;
-  }
-  // On first run (no previous emission timestamp), seed the pref to now so the
-  // first emission waits 24 hours instead of firing synchronously at profile
-  // creation or sign-in before any tabs are visited.
-  if (pref_service_->GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
-          .is_null()) {
-    pref_service_->SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
-                           base::Time::Now());
-  }
-  daily_metrics_timer_ = std::make_unique<PersistentRepeatingTimer>(
-      &pref_service_.get(), prefs::kGoogleWebAccountAlignmentLastRecordedTime,
-      kDailyMetricsInterval,
-      base::BindRepeating(&GoogleWebAccountAlignmentRecorder::EmitDailyMetrics,
-                          base::Unretained(this)));
-  daily_metrics_timer_->Start();
-}
-
-void GoogleWebAccountAlignmentRecorder::StopDailyMetricsTimer() {
-  daily_metrics_timer_.reset();
-  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 int GoogleWebAccountAlignmentRecorder::GetActiveDaysLast28Days(
@@ -492,157 +412,6 @@ void GoogleWebAccountAlignmentRecorder::RecordUnparameterizedActiveDay(
                             static_cast<int>(updated->bitmask));
   pref_service_->SetTime(prefs::kGoogleWebUnparameterizedLastActiveDay,
                          updated->last_active_day);
-}
-
-GoogleWebAccountAlignmentRecorder::AlignmentSnapshot
-GoogleWebAccountAlignmentRecorder::BuildAlignmentSnapshot(
-    base::Time now,
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        switching_candidate) const {
-  CHECK(identity_manager_->AreRefreshTokensLoaded());
-  const CoreAccountInfo primary_account =
-      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
-  const GaiaId& primary_gaia_id = primary_account.gaia;
-  CHECK(!primary_gaia_id.empty());
-
-  GaiaId switching_candidate_gaia_id;
-  if (switching_candidate.has_value() &&
-      !switching_candidate->gaia_id.empty() &&
-      switching_candidate->gaia_id != primary_gaia_id) {
-    switching_candidate_gaia_id = switching_candidate->gaia_id;
-  }
-
-  AlignmentSnapshot snapshot;
-  snapshot.primary_active_days = GetActiveDaysLast28Days(primary_gaia_id, now);
-  if (!switching_candidate_gaia_id.empty()) {
-    snapshot.switching_candidate_active_days =
-        GetActiveDaysLast28Days(switching_candidate_gaia_id, now);
-  }
-  snapshot.unparameterized_non_search_active_days =
-      GetUnparameterizedNonSearchActiveDaysLast28Days(now);
-
-  // Scan refresh-token and cached valid signed-in cookie-jar accounts directly
-  // instead of calling `signin::GetAllGaiaIdsForKeyedPreferences()`, which
-  // `CHECK`s `AreAccountsFresh()` and would crash when startup daily emissions
-  // run before the cookie jar refreshes.
-  int max_other_active_days = 0;
-  auto update_max_other = [&](const GaiaId& gaia_id) {
-    if (gaia_id.empty() || gaia_id == primary_gaia_id ||
-        gaia_id == switching_candidate_gaia_id) {
-      return;
-    }
-    max_other_active_days =
-        std::max(max_other_active_days, GetActiveDaysLast28Days(gaia_id, now));
-  };
-  for (const CoreAccountInfo& account :
-       identity_manager_->GetAccountsWithRefreshTokens()) {
-    update_max_other(account.gaia);
-  }
-  for (const gaia::ListedAccount& account :
-       identity_manager_->GetCachedAccountsInCookieJar()
-           .GetValidSignedInAccounts()) {
-    update_max_other(account.gaia_id);
-  }
-
-  const int switching_candidate_days =
-      snapshot.switching_candidate_active_days.value_or(0);
-  const int max_active_days =
-      std::max({snapshot.primary_active_days, switching_candidate_days,
-                max_other_active_days});
-
-  // Break ties deterministically in favor of Primary > SwitchingCandidate >
-  // Other so ties default to Chrome's current primary account.
-  // TODO(crbug.com/595878992): Consider distinguishing clear dominance (e.g.
-  // 20 vs 0 active days) from close ties (e.g. 20 vs 19) if needed for
-  // switching decisions.
-  if (max_active_days == 0) {
-    snapshot.most_active_account = GoogleWebMostActiveAccount::kNoUsage;
-  } else if (snapshot.primary_active_days == max_active_days) {
-    snapshot.most_active_account = GoogleWebMostActiveAccount::kPrimaryAccount;
-  } else if (snapshot.switching_candidate_active_days.has_value() &&
-             switching_candidate_days == max_active_days) {
-    snapshot.most_active_account =
-        GoogleWebMostActiveAccount::kSwitchingCandidate;
-  } else {
-    snapshot.most_active_account = GoogleWebMostActiveAccount::kOtherAccount;
-  }
-
-  return snapshot;
-}
-
-void GoogleWebAccountAlignmentRecorder::EmitDailyMetrics() {
-  if (!identity_manager_->HasPrimaryAccount(ConsentLevel::kSignin)) {
-    return;
-  }
-
-  auto do_emit = base::BindOnce(
-      &GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission,
-      weak_ptr_factory_.GetWeakPtr());
-
-  if (account_preview_data_service_) {
-    // Wait for any in-flight `AccountPreviewDataService` batch refresh (such as
-    // a cold-startup 24h periodic refresh that clears the stored switching
-    // candidate pref while fetching) before recording daily histograms.
-    account_preview_data_service_->GetPreferredAccountForSwitchingWhenReady(
-        std::move(do_emit), kSwitchingCandidateFetchTimeout);
-    return;
-  }
-
-  // Post asynchronously to match `GetPreferredAccountForSwitchingWhenReady()`
-  // and avoid invoking `before_emit_callback_` synchronously during
-  // construction or inside `PersistentRepeatingTimer::OnTimerFired()`.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(do_emit), std::nullopt));
-}
-
-void GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission(
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        switching_candidate) {
-  if (!identity_manager_->HasPrimaryAccount(ConsentLevel::kSignin)) {
-    return;
-  }
-
-  if (before_emit_callback_) {
-    before_emit_callback_.Run();
-  }
-
-  const AlignmentSnapshot snapshot =
-      BuildAlignmentSnapshot(base::Time::Now(), std::move(switching_candidate));
-
-  // LINT.IfChange(GoogleWebAccountAlignmentHistograms)
-  profile_metrics_service_->UmaHistogramEnumeration(
-      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
-      snapshot.most_active_account);
-  profile_metrics_service_->UmaHistogramExactLinear(
-      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
-      snapshot.primary_active_days, kActiveDaysHistogramExclusiveMax);
-  profile_metrics_service_->UmaHistogramExactLinear(
-      "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-      "Last28Days",
-      snapshot.unparameterized_non_search_active_days,
-      kActiveDaysHistogramExclusiveMax);
-
-  if (snapshot.switching_candidate_active_days.has_value()) {
-    profile_metrics_service_->UmaHistogramEnumeration(
-        "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-        "WithSwitchingCandidate.Last28Days",
-        snapshot.most_active_account);
-    profile_metrics_service_->UmaHistogramExactLinear(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-        "WithSwitchingCandidate.Last28Days",
-        snapshot.primary_active_days, kActiveDaysHistogramExclusiveMax);
-    profile_metrics_service_->UmaHistogramExactLinear(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
-        "Last28Days",
-        *snapshot.switching_candidate_active_days,
-        kActiveDaysHistogramExclusiveMax);
-    profile_metrics_service_->UmaHistogramExactLinear(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-        "WithSwitchingCandidate.Last28Days",
-        snapshot.unparameterized_non_search_active_days,
-        kActiveDaysHistogramExclusiveMax);
-  }
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:GoogleWebAccountAlignmentHistograms)
 }
 
 }  // namespace signin

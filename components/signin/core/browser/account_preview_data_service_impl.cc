@@ -32,7 +32,6 @@
 #include "components/signin/core/browser/account_preview_heuristic.h"
 #include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/persistent_repeating_timer.h"
-#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -114,21 +113,6 @@ AccountPreviewMetricsRecorder::BlessedAccountStatus ComputeBlessedAccountStatus(
   return primary_gaia_id == preferred->gaia_id
              ? Status::kBlessedAccount
              : Status::kOtherAccountWithBlessedAvailable;
-}
-
-// Returns whether persisting the computed switching account preference to
-// profile prefs is enabled.
-bool IsSwitchingAccountStorageEnabled() {
-  if (base::FeatureList::IsEnabled(
-          switches::kEnableAccountPreviewSwitchingAccount)) {
-    return true;
-  }
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  return base::FeatureList::IsEnabled(
-      switches::kMeasureGoogleWebAccountAlignment);
-#else
-  return false;
-#endif
 }
 
 void RecordNonPeriodicFetchesUntilNextPeriodicRefresh(int count) {
@@ -389,8 +373,9 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSwitchingWhenReady(
         FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
   };
 
-  if (!IsSwitchingAccountStorageEnabled() || !identity_manager_ ||
-      !IsSigninAllowed()) {
+  if (!base::FeatureList::IsEnabled(
+          switches::kEnableAccountPreviewSwitchingAccount) ||
+      !identity_manager_ || !IsSigninAllowed()) {
     post_result(std::nullopt);
     return;
   }
@@ -1170,7 +1155,8 @@ AccountPreviewDataServiceImpl::ComputeAndStoreSwitchingAccount(
     base::span<const AccountPreviewHeuristicContext> contexts) {
   AccountSwitchingSelectionResult result =
       ComputeAccountSwitchingSelection(contexts);
-  if (IsSwitchingAccountStorageEnabled()) {
+  if (base::FeatureList::IsEnabled(
+          switches::kEnableAccountPreviewSwitchingAccount)) {
     WriteSwitchingAccountToPrefs(result.preference);
   }
   metrics_recorder_.RecordSwitchingHeuristicResult(result);

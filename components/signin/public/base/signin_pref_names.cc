@@ -148,11 +148,6 @@ const char kGoogleServicesSyncingUserMigrationType[] =
 const char kGoogleServicesUsernamePattern[] =
     "google.services.username_pattern";
 
-// Time pref storing the last time daily Google web account alignment metrics
-// were recorded by `GoogleWebAccountAlignmentRecorder`.
-const char kGoogleWebAccountAlignmentLastRecordedTime[] =
-    "signin.google_web_account_alignment.last_recorded_time";
-
 // Integer pref storing a 28-bit rolling active-day bitmask for unparameterized
 // non-Search Google domain URLs (used to measure signal coverage).
 const char kGoogleWebUnparameterizedActiveDaysBitmask[] =

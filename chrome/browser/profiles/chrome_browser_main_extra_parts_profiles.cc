@@ -553,7 +553,6 @@
 #include "chrome/browser/signin/account_switching_manager_factory.h"
 #include "chrome/browser/signin/dice_response_handler_factory.h"
 #include "chrome/browser/signin/dice_web_signin_interceptor_factory.h"
-#include "chrome/browser/signin/google_web_account_alignment_service_factory.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -1097,9 +1096,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   GlobalErrorServiceFactory::GetInstance();
 #endif
   GoogleGroupsManagerFactory::GetInstance();
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  GoogleWebAccountAlignmentServiceFactory::GetInstance();
-#endif
   GrammaticalGenderServiceFactory::GetInstance();
   HatsServiceFactory::GetInstance();
   HeavyAdServiceFactory::GetInstance();

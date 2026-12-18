@@ -897,17 +897,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/extensions/api/identity/identity_get_auth_token_error.h:GetAuthTokenResult) -->
 
-<!-- LINT.IfChange(GoogleWebMostActiveAccount) -->
-
-<enum name="GoogleWebMostActiveAccount">
-  <int value="0" label="NoUsage"/>
-  <int value="1" label="PrimaryAccount"/>
-  <int value="2" label="SwitchingCandidate"/>
-  <int value="3" label="OtherAccount"/>
-</enum>
-
-<!-- LINT.ThenChange(//components/signin/core/browser/google_web_account_alignment_recorder.h:GoogleWebMostActiveAccount) -->
-
 <enum name="IdentityConfirmationSnackbarDecision">
   <int value="0" label="Show"/>
   <int value="1" label="Don't show, no signed-in account"/>
