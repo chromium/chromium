@@ -9,16 +9,18 @@
 #import "base/logging.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/contextual_search/contextual_search_session_handle.h"
+#import "components/google/core/common/google_util.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "net/base/url_util.h"
 #import "url/gurl.h"
 
 namespace {
 
-// The base search URL used for fallback/debugging.
+// Search path and query used for fallback/debugging.
 // Note: `udm=50` (Unified Drilldown Mode) corresponds to the Modeless Filter
 // ID. Value 50 explicitly isolates the search into AI Mode (AIM).
-const char kBaseSearchURL[] = "https://www.google.com/search?udm=50";
+const char kSearchPath[] = "search";
+const char kAimModeQuery[] = "udm=50";
 
 // The query parameter key for the search query text.
 const char kSearchQueryKey[] = "q";
@@ -127,7 +129,14 @@ const char kGoogleSearchAppStateValue[] = "4";
 }
 
 + (instancetype)defaultContext {
-  return [[self alloc] initWithURL:GURL(kBaseSearchURL)];
+  GURL baseURL = google_util::CommandLineGoogleBaseURL();
+  if (!baseURL.is_valid()) {
+    baseURL = GURL(google_util::kGoogleHomepageURL);
+  }
+  GURL::Replacements replacements;
+  replacements.SetPathStr(kSearchPath);
+  replacements.SetQueryStr(kAimModeQuery);
+  return [[self alloc] initWithURL:baseURL.ReplaceComponents(replacements)];
 }
 
 + (instancetype)cobrowseContextWithSearchQuery:(NSString*)searchQuery {

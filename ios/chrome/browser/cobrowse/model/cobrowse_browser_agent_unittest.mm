@@ -5,9 +5,11 @@
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "components/contextual_search/pref_names.h"
+#import "components/google/core/common/google_switches.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/pref_service.h"
 #import "components/prefs/scoped_user_pref_update.h"
@@ -181,6 +183,38 @@ TEST_F(CobrowseBrowserAgentTest, RestoresContextFromPrefsWithoutQuery) {
   EXPECT_EQ(value, "my_turn_id");
   EXPECT_TRUE(net::GetValueForKeyInQuery(context.url, "mtid", &value));
   EXPECT_EQ(value, "my_server_id_123");
+}
+
+// Tests that `CobrowseBrowserAgent` respects `--google-base-url` when restoring
+// a persisted session from prefs so cold-start restores do not contact live
+// Google servers in tests.
+TEST_F(CobrowseBrowserAgentTest, RestoresContextUsingCommandLineGoogleBaseURL) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kGoogleBaseURL, "http://localhost:12345");
+
+  ScopedDictPrefUpdate update(personal_profile_->GetPrefs(),
+                              prefs::kCobrowseSessionActiveMap);
+  update->Set(
+      "test_session_id",
+      CreateSessionPrefDict("my_server_id_123", "my_turn_id_456", "my query"));
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+
+  EXPECT_TRUE(agent->IsSessionActive());
+
+  CobrowseContext* context = agent->GetCobrowseContext();
+  ASSERT_TRUE(context != nil);
+  const GURL& url = context.url;
+  EXPECT_EQ(url.scheme(), "http");
+  EXPECT_EQ(url.host(), "localhost");
+  EXPECT_EQ(url.port(), "12345");
+  EXPECT_EQ(url.path(), "/search");
+  EXPECT_NSEQ(context.searchQuery, @"my query");
+  EXPECT_NSEQ(context.serverID, @"my_server_id_123");
+  EXPECT_NSEQ(context.turnID, @"my_turn_id_456");
 }
 
 // Test that loading a conversation stores `q`, `mtid`, and `mstk` into prefs.

@@ -9,7 +9,9 @@
 #import <memory>
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_command_line.h"
 #import "components/contextual_search/mock_contextual_search_session_handle.h"
+#import "components/google/core/common/google_switches.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "net/base/url_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -94,6 +96,43 @@ TEST_F(CobrowseContextTest, CobrowseContextWithSearchQuery) {
   EXPECT_TRUE(net::GetValueForKeyInQuery(context.url, "gsas", &value));
   EXPECT_EQ(value, "4");
   EXPECT_TRUE(net::GetValueForKeyInQuery(context.url, "q", &value));
+  EXPECT_EQ(value, "test query");
+}
+
+// Tests that `defaultContext` and `cobrowseContextWithSearchQuery:` honor
+// `--google-base-url` when set on the command line.
+TEST_F(CobrowseContextTest, DefaultContextUsesCommandLineGoogleBaseURL) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kGoogleBaseURL, "http://localhost:12345");
+
+  CobrowseContext* default_context = [CobrowseContext defaultContext];
+  const GURL& default_url = default_context.url;
+  EXPECT_EQ(default_url.scheme(), "http");
+  EXPECT_EQ(default_url.host(), "localhost");
+  EXPECT_EQ(default_url.port(), "12345");
+  EXPECT_EQ(default_url.path(), "/search");
+  EXPECT_EQ(default_context.searchQuery, nil);
+
+  std::string value;
+  EXPECT_TRUE(net::GetValueForKeyInQuery(default_url, "udm", &value));
+  EXPECT_EQ(value, "50");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(default_url, "sourceid", &value));
+  EXPECT_EQ(value, "chrome-mobile");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(default_url, "gsas", &value));
+  EXPECT_EQ(value, "4");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(default_url, "csuir", &value));
+  EXPECT_EQ(value, "1");
+
+  CobrowseContext* query_context =
+      [CobrowseContext cobrowseContextWithSearchQuery:@"test query"];
+  const GURL& query_url = query_context.url;
+  EXPECT_EQ(query_url.scheme(), "http");
+  EXPECT_EQ(query_url.host(), "localhost");
+  EXPECT_EQ(query_url.port(), "12345");
+  EXPECT_EQ(query_url.path(), "/search");
+  EXPECT_NSEQ(query_context.searchQuery, @"test query");
+  EXPECT_TRUE(net::GetValueForKeyInQuery(query_url, "q", &value));
   EXPECT_EQ(value, "test query");
 }
 

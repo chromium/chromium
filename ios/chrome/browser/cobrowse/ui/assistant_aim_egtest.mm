@@ -6,6 +6,7 @@
 
 #import <string>
 #import <string_view>
+#import <vector>
 
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
@@ -525,7 +526,16 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 
 - (void)coldStartApp {
   [ChromeEarlGrey saveSessionImmediately];
+  [ChromeEarlGrey commitPendingUserPrefsWrite];
   AppLaunchConfiguration config = [self appConfigurationForTestCase];
+  net::test_server::EmbeddedTestServer* testServer = self.testServer;
+  if (testServer->Started()) {
+    std::erase_if(config.additional_args, [](const std::string& arg) {
+      return arg.starts_with("--google-base-url=");
+    });
+    config.additional_args.push_back(
+        "--google-base-url=" + testServer->GetURL("localhost", "/").spec());
+  }
   config.relaunch_policy = ForceRelaunchByCleanShutdown;
   [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
 }
@@ -1171,9 +1181,10 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 - (void)testUncommittedAimNavigationDoesNotUpdateCobrowseContext {
   // 1. Open a simulated AIM page and tap a link to start Co-browse with
   // `LegitimateQuery`.
-  [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"LegitimateQuery"]];
+  [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"LegitimateQuery"]
+              withTimeout:kWaitForNewWebContentTimeout];
   [ChromeEarlGrey waitForPageToFinishLoading];
-  [ChromeEarlGrey tapWebStateElementWithID:@"my_link"];
+  TapAimLink();
   [ChromeEarlGrey waitForMainTabCount:2];
 
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
@@ -1183,7 +1194,8 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   // 2. Open a separate non-AIM tab without an AIM opener and re-show the
   // assistant on it.
   [ChromeEarlGrey openNewTab];
-  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page1")];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page1")
+              withTimeout:kWaitForNewWebContentTimeout];
   [ChromeEarlGrey waitForWebStateContainingText:"Content page1"];
   [ChromeEarlGrey selectTabAtIndex:1];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
@@ -1211,14 +1223,12 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   // 4. Navigate to another non-AIM page (no AIM opener) to commit a clean page
   // state, then cold-start the app so a freshly created assistant sheet
   // restores its persisted context from prefs without a fixed delay.
-  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page2")];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL("/page2")
+              withTimeout:kWaitForNewWebContentTimeout];
   [ChromeEarlGrey waitForWebStateContainingText:"Content page2"];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
-  [ChromeEarlGrey saveSessionImmediately];
-  AppLaunchConfiguration config = [self appConfigurationForTestCase];
-  config.relaunch_policy = ForceRelaunchByKilling;
-  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
+  [self coldStartApp];
 
   // If the tab grid is showing, tap the active tab to display it.
   NSError* error = nil;
@@ -1232,7 +1242,8 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
         performAction:grey_tap()];
   }
 
-  [ChromeEarlGrey waitForWebStateContainingText:"Content page2"];
+  [ChromeEarlGrey waitForWebStateContainingText:"Content page2"
+                                        timeout:kWaitForNewWebContentTimeout];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityLabel(
                                                           @"LegitimateQuery")];
@@ -1347,7 +1358,8 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 - (void)testAssistantPersistsOnColdStart {
 
   // 1. Setup a specific context by navigating to a simulated AIM URL.
-  [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"persisted_query"]];
+  [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"persisted_query"]
+              withTimeout:kWaitForNewWebContentTimeout];
   [ChromeEarlGrey waitForPageToFinishLoading];
 
   // 2. Open cobrowse by tapping on a link in the fake aim page.

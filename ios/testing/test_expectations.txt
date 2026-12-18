@@ -654,9 +654,6 @@ crbug.com/596939584 [ Device ] SafeBrowsingTestCase/testBackForwardNavigationWit
 crbug.com/596939930 LanguageSettingsTestCase/testAddLanguage [ Pass Failure ]
 
 # Gardening suppression 2026-12-16
-crbug.com/597573847 AssistantAIMLandscapeTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
-crbug.com/597573847 AssistantAIMTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
-crbug.com/597573847 AssistantAIMBottomOmniboxTestCase/testUncommittedAimNavigationDoesNotUpdateCobrowseContext [ Pass Failure ]
 crbug.com/597746151 LanguageSettingsTestCase/testLanguageDetails [ Pass Failure ]
 crbug.com/587096482 PasswordCheckupTestCase/testPasswordCheckupDismissCompromisedPasswordWarning [ Pass Failure ]
 crbug.com/597745874 PasswordManagerEditAndDeleteTestCase/testSavedFormDeletionInDetailViewAfterEditingFields [ Pass Failure ]
