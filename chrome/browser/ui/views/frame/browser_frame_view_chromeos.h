@@ -105,6 +105,7 @@ class BrowserFrameViewChromeOS
   void OnWindowPropertyChanged(aura::Window* window,
                                const void* key,
                                intptr_t old) override;
+  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override;
 
   // ImmersiveModeController::Observer:
   void OnImmersiveFullscreenEntered() override;

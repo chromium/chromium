@@ -4,6 +4,7 @@
 
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -18,8 +19,12 @@
 #include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_init_state.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/navigator/browser_navigator.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/web_apps/web_app_link_capturing_test_utils.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
@@ -57,6 +62,9 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-shared.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -1095,6 +1103,59 @@ IN_PROC_BROWSER_TEST_F(IsolatedWebAppLinkCapturingDefaultBehaviorBrowserTest,
       new_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
   EXPECT_TRUE(new_contents->GetPrimaryMainFrame()->IsSandboxed(
       network::mojom::WebSandboxFlags::kOrigin));
+}
+
+IN_PROC_BROWSER_TEST_F(IsolatedWebAppLinkCapturingDefaultBehaviorBrowserTest,
+                       NonGestureCapturedIwaLaunchClearsFromUserGesture) {
+  const GURL destination_url = GetCapturableUrlWithQuery();
+  SetFakeOriginAssociationFetcherData(url::Origin::Create(destination_url),
+                                      GetBundleId());
+  InstallIsolatedWebApp(ManifestLaunchHandler_ClientMode::kNavigateNew);
+  ASSERT_THAT(
+      provider().registrar_unsafe().GetValidatedScopeExtensions(app_id()),
+      testing::ElementsAre(ScopeExtensionInfo::CreateForScope(
+          GetCapturableUrl(), /*has_origin_wildcard=*/false)));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL("/simple.html")));
+
+  // Direct non-gesture capture (`LaunchIsolatedWebAppInNewWindow()`).
+  {
+    ui_test_utils::BrowserCreatedObserver browser_observer;
+    auto new_contents = content::WebContents::Create(
+        content::WebContents::CreateParams(profile()));
+    chrome::AddWebContents(
+        browser(), GetBrowserTab(), std::move(new_contents), destination_url,
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        blink::mojom::WindowFeatures(),
+        NavigateParams::WindowAction::kShowWindow, /*user_gesture=*/false);
+    BrowserWindowInterface* app_browser = browser_observer.Wait();
+    provider().command_manager().AwaitAllCommandsCompleteForTesting();
+    ASSERT_TRUE(app_browser);
+    EXPECT_TRUE(AppBrowserController::IsForWebApp(app_browser, app_id()));
+    EXPECT_FALSE(
+        BrowserInitState::From(app_browser)->create_params().from_user_gesture);
+  }
+
+  // Redirect non-gesture capture
+  // (`ReparentIfPossibleOrInitiateIsolatedWebAppLaunch()`).
+  {
+    const GURL redirect_url = embedded_https_test_server().GetURL(
+        "/server-redirect?" + destination_url.spec());
+    ui_test_utils::BrowserCreatedObserver browser_observer;
+    NavigateParams params(browser(), redirect_url, ui::PAGE_TRANSITION_LINK);
+    params.source_contents = GetBrowserTab();
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.user_gesture = true;
+    params.original_user_gesture = false;
+    Navigate(&params);
+    BrowserWindowInterface* app_browser = browser_observer.Wait();
+    provider().command_manager().AwaitAllCommandsCompleteForTesting();
+    ASSERT_TRUE(app_browser);
+    EXPECT_TRUE(AppBrowserController::IsForWebApp(app_browser, app_id()));
+    EXPECT_FALSE(
+        BrowserInitState::From(app_browser)->create_params().from_user_gesture);
+  }
 }
 
 }  // namespace web_app

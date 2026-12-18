@@ -1442,7 +1442,10 @@ source_set("web_applications_browser_tests") {
   }
 
   if (!is_android) {
-    deps += [ "//chrome/browser/ui/views/frame:browser_view_header" ]
+    deps += [
+      "//chrome/browser/ui:browser_init_state",
+      "//chrome/browser/ui/views/frame:browser_view_header",
+    ]
   }
 }
 

@@ -15,6 +15,7 @@
 #include "ash/shell.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
+#include "ash/wm/window_util.h"
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
@@ -177,12 +178,23 @@ void MultiUserWindowManager::SetWindowOwner(aura::Window* window,
   window->AddObserver(this);
   ::wm::TransientWindowManager::GetOrCreate(window)->AddObserver(this);
 
-  // Check if this window was created due to a user interaction. If it was,
-  // transfer it to the current user.
-  const bool show_for_current_user =
-      window->GetProperty(aura::client::kCreatedByUserGesture);
-  if (show_for_current_user) {
-    window_entry->set_show_for_user(*current_account_id_);
+  // Only transfer a cross-user window created by a user gesture to the active
+  // user's desktop if the currently active window on that desktop already
+  // belongs to `account_id` (e.g. a popup opened from a teleported window).
+  // Otherwise a background user's window stays on its owner's desktop.
+  if (current_account_id_.has_value() && account_id != *current_account_id_ &&
+      window->GetProperty(aura::client::kCreatedByUserGesture)) {
+    if (aura::Window* active_window = window_util::GetActiveWindow()) {
+      aura::Window* owner_window =
+          GetOwningWindowInTransientChain(active_window);
+      if (!owner_window) {
+        owner_window = active_window;
+      }
+      if (GetWindowOwner(owner_window) == account_id &&
+          IsWindowOnDesktopOfUser(owner_window, *current_account_id_)) {
+        window_entry->set_show_for_user(*current_account_id_);
+      }
+    }
   }
 
   // Add all transient children to our set of windows. Note that the function

@@ -509,8 +509,7 @@ BrowserWindowInterface* WebAppLaunchProcess::CreateBrowserForLaunch() {
   if (params_->container == apps::LaunchContainer::kLaunchContainerTab) {
     return waap::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL,
-                                  &profile_.get(),
-                                  /*from_user_gesture=*/true),
+                                  &profile_.get(), params_->from_user_gesture),
         waap::NewWindowCreationSource::kLaunch);
   }
 
@@ -519,8 +518,7 @@ BrowserWindowInterface* WebAppLaunchProcess::CreateBrowserForLaunch() {
       /*is_popup=*/params_->disposition ==
           ui::mojom::WindowOpenDisposition::kNewPopup,
       /*trusted_source=*/true, /*window_bounds=*/gfx::Rect(),
-      /*profile=*/&profile_.get(),
-      /*user_gesture*/ true);
+      /*profile=*/&profile_.get(), params_->from_user_gesture);
 #if BUILDFLAG(IS_CHROMEOS)
   browser_params.restore_id = params_->restore_id;
 #endif

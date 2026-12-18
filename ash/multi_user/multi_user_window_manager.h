@@ -86,10 +86,11 @@ class ASH_EXPORT MultiUserWindowManager : public SessionObserver,
   [[nodiscard]] static base::AutoReset<bool> DisableForTesting();
 
   // Associates a window with a particular account. This may result in hiding
-  // |window|. This should *not* be called more than once with a different
-  // account. If |window| was created by a user gesture
-  // (aura::client::kCreatedByUserGesture), then the 'shown' account is set to
-  // the current account.
+  // `window`. This should *not* be called more than once with a different
+  // account. If `window` was created by a user gesture
+  // (`aura::client::kCreatedByUserGesture`) while the active window on the
+  // current user's desktop belongs to `account_id`, then the 'shown' account is
+  // set to the current account.
   void SetWindowOwner(aura::Window* window, const AccountId& account_id);
 
   // Shows a previously registered window for the specified account.

@@ -125,6 +125,9 @@ struct AppLaunchParams {
   // restore.
   bool omit_from_session_restore = false;
 
+  // Whether the launch was triggered by a user gesture.
+  bool from_user_gesture = true;
+
   // The origin of the initiator of the navigation, if any (e.g. when
   // launching an app from a link in the renderer context menu).
   std::optional<url::Origin> initiator_origin;

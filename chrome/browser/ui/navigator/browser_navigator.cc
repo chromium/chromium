@@ -99,6 +99,8 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "components/account_id/account_id.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
 #include "content/public/browser/global_routing_id.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -275,8 +277,9 @@ bool AdjustNavigateParamsForURL(NavigateParams* params) {
       return false;
     }
     params->disposition = ui::mojom::WindowOpenDisposition::kSingletonTab;
-    params->browser = GetOrCreateBrowser(
-        profile, params->user_gesture, params->should_trigger_session_restore);
+    params->browser =
+        GetOrCreateBrowser(profile, params->IsFromUserGesture(),
+                           params->should_trigger_session_restore);
     if (!params->browser) {
       return false;
     }
@@ -366,6 +369,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
   Profile* profile = params.initiating_profile;
   const bool should_trigger_session_restore =
       params.should_trigger_session_restore;
+  const bool from_user_gesture = params.IsFromUserGesture();
 
   switch (params.disposition) {
     case ui::mojom::WindowOpenDisposition::kSwitchToTab: {
@@ -382,7 +386,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
       }
       // Find a compatible window and re-execute this command in it. Otherwise
       // re-run with NEW_WINDOW.
-      return {GetOrCreateBrowser(profile, params.user_gesture,
+      return {GetOrCreateBrowser(profile, from_user_gesture,
                                  should_trigger_session_restore),
               -1};
     case ui::mojom::WindowOpenDisposition::kSingletonTab: {
@@ -415,7 +419,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
 
       // Find a compatible window and re-execute this command in it. Otherwise
       // re-run with NEW_WINDOW.
-      return {GetOrCreateBrowser(profile, params.user_gesture,
+      return {GetOrCreateBrowser(profile, from_user_gesture,
                                  should_trigger_session_restore),
               -1};
     case ui::mojom::WindowOpenDisposition::kNewPictureInPicture: {
@@ -437,7 +441,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
 
       auto browser_params =
           BrowserWindowCreateParams::CreateForPictureInPicture(
-              app_name, params.trusted_source, profile, params.user_gesture);
+              app_name, params.trusted_source, profile, from_user_gesture);
       DCHECK(params.contents_to_insert);
       auto pip_options =
           params.contents_to_insert->GetPictureInPictureOptions();
@@ -486,8 +490,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
         // `TYPE_APP_POPUP`), disallow maximize/fullscreen, and are omitted
         // from session restore.
         BrowserWindowCreateParams browser_params(
-            BrowserWindowInterface::TYPE_FLOATING, profile,
-            params.user_gesture);
+            BrowserWindowInterface::TYPE_FLOATING, profile, from_user_gesture);
         browser_params.app_name = app_name;
         browser_params.is_trusted_source = params.trusted_source;
         browser_params.initial_bounds = params.window_features.bounds;
@@ -501,7 +504,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
       }
       if (app_name.empty()) {
         BrowserWindowCreateParams browser_params(
-            BrowserWindowInterface::TYPE_POPUP, profile, params.user_gesture);
+            BrowserWindowInterface::TYPE_POPUP, profile, from_user_gesture);
         browser_params.is_trusted_source = params.trusted_source;
         browser_params.initial_bounds = params.window_features.bounds;
         browser_params.initial_origin_specified = GetOriginSpecified(params);
@@ -514,7 +517,7 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
       BrowserWindowCreateParams browser_params =
           BrowserWindowCreateParams::CreateForAppPopup(
               app_name, params.trusted_source, params.window_features.bounds,
-              profile, params.user_gesture);
+              profile, from_user_gesture);
       browser_params.initial_origin_specified = GetOriginSpecified(params);
       browser_params.should_trigger_session_restore =
           should_trigger_session_restore;
@@ -522,14 +525,14 @@ std::tuple<BrowserWindowInterface*, int> GetBrowserAndTabForDisposition(
     }
     case ui::mojom::WindowOpenDisposition::kNewWindow:
       // Make a new normal browser window.
-      return {CreateNormalBrowserForNavigation(profile, params.user_gesture,
+      return {CreateNormalBrowserForNavigation(profile, from_user_gesture,
                                                should_trigger_session_restore),
               -1};
     case ui::mojom::WindowOpenDisposition::kOffTheRecord:
       // Make or find an incognito window.
       return {GetOrCreateBrowser(
                   profile->GetPrimaryOTRProfile(/*create_if_needed=*/true),
-                  params.user_gesture, should_trigger_session_restore),
+                  from_user_gesture, should_trigger_session_restore),
               -1};
     // The following types result in no navigation.
     case ui::mojom::WindowOpenDisposition::kSaveToDisk:
@@ -554,7 +557,7 @@ void NormalizeDisposition(NavigateParams* params) {
     params->disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
   }
   if (params->disposition == ui::mojom::WindowOpenDisposition::kNewSplitView &&
-      (!params->user_gesture || !params->original_user_gesture)) {
+      !params->IsFromUserGesture()) {
     params->disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
   }
   if (params->browser && params->browser->GetProfile()->IsOffTheRecord() &&
@@ -1044,8 +1047,14 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
           params->browser->GetWindow()->GetNativeWindow();
       const AccountId& src_account_id =
           window_manager->GetUserPresentingWindow(src_window);
-      if (src_account_id !=
-          window_manager->GetUserPresentingWindow(new_window)) {
+      const auto* session_manager = session_manager::SessionManager::Get();
+      const auto* active_session =
+          session_manager ? session_manager->GetActiveSession() : nullptr;
+      // Only follow `source_browser` onto the active user's desktop so a
+      // background source window cannot trigger `SwitchActiveUser()`.
+      if (active_session && src_account_id == active_session->account_id() &&
+          src_account_id !=
+              window_manager->GetUserPresentingWindow(new_window)) {
         // Once the window gets presented, it should be shown on the same
         // desktop as the desktop of the creating browser. Note that this
         // command will not show the window if it wasn't shown yet by the

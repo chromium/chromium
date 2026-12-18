@@ -214,8 +214,6 @@ void BrowserFrameViewChromeOS::Init() {
 
   UpdateProfileIcons();
 
-  window_observation_.Observe(GetFrameWindow());
-
   if (apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(
           browser->GetProfile())) {
     app_registry_cache_observation_.Observe(
@@ -232,6 +230,7 @@ void BrowserFrameViewChromeOS::Init() {
 
   display_observer_.emplace(this);
   frame_header_ = CreateFrameHeader();
+  window_observation_.Observe(GetFrameWindow());
 
   // BrowserFrameViewChromeOS should not paint titles for Web Apps given that
   // client view (BrowserView) paints/manages the window title for Web Apps.
@@ -777,6 +776,13 @@ void BrowserFrameViewChromeOS::OnWindowPropertyChanged(aura::Window* window,
   }
 }
 
+void BrowserFrameViewChromeOS::OnWindowVisibilityChanged(aura::Window* window,
+                                                         bool visible) {
+  if (window == GetFrameWindow() && visible) {
+    UpdateProfileIcons();
+  }
+}
+
 void BrowserFrameViewChromeOS::OnImmersiveFullscreenEntered() {
   ResetWindowControls();
   auto* container = GetBrowserView()->top_container();
@@ -1009,10 +1015,6 @@ bool BrowserFrameViewChromeOS::GetShowProfileIndicatorIcon() const {
   // window.
   BrowserWindowInterface* browser = GetBrowserView()->browser();
   if (browser->GetProfile()->IsIncognitoProfile()) {
-    return false;
-  }
-
-  if (browser->GetType() == BrowserWindowInterface::Type::TYPE_POPUP) {
     return false;
   }
 

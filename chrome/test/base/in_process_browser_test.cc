@@ -155,6 +155,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_switches.h"
+#include "ash/multi_user/multi_user_window_manager.h"
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/shell.h"
 #include "base/system/sys_info.h"
@@ -170,6 +171,8 @@
 #include "components/ownership/owner_key_util.h"
 #include "components/ownership/owner_key_util_impl.h"
 #include "components/user_manager/user_names.h"
+#include "ui/aura/window.h"
+#include "ui/base/base_window.h"
 #include "ui/display/display_switches.h"
 #include "ui/events/test/event_generator.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -268,6 +271,27 @@ class TestOwnerKeyUtil : public ownership::OwnerKeyUtil {
       base::MakeRefCounted<ownership::MockOwnerKeyUtil>();
 };
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Multi-profile browser tests (such as `SyncTest`) create secondary ChromeOS
+// user sessions without switching the active user and expect test-created
+// user-gesture windows to appear on the active desktop.
+void MaybeShowTestBrowserForCurrentUser(BrowserWindowInterface* browser,
+                                        bool from_user_gesture) {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!browser || !from_user_gesture || !ash::Shell::HasInstance()) {
+    return;
+  }
+  auto* window_manager = ash::Shell::Get()->multi_user_window_manager();
+  if (!window_manager) {
+    return;
+  }
+  if (ui::BaseWindow* base_window = browser->GetWindow()) {
+    if (aura::Window* window = base_window->GetNativeWindow()) {
+      window_manager->ShowWindowForCurrentUser(window);
+    }
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 class ChromeBrowserMainExtraPartsBrowserProcessInjection
@@ -771,14 +795,27 @@ size_t InProcessBrowserTest::GetTestPreCount() {
 // static
 BrowserWindowInterface* InProcessBrowserTest::CreateBrowserWindowForTesting(
     BrowserWindowCreateParams create_params) {
-  return waap::CreateBrowserWindowAndRecordCreationSource(
-      std::move(create_params), waap::NewWindowCreationSource::kTest);
+  const bool from_user_gesture = create_params.from_user_gesture;
+  BrowserWindowInterface* browser =
+      waap::CreateBrowserWindowAndRecordCreationSource(
+          std::move(create_params), waap::NewWindowCreationSource::kTest);
+  MaybeShowTestBrowserForCurrentUser(browser, from_user_gesture);
+  return browser;
 }
 
 // static
 void InProcessBrowserTest::CreateBrowserWindowForTesting(
     BrowserWindowCreateParams create_params,
     base::OnceCallback<void(BrowserWindowInterface*)> callback) {
+  const bool from_user_gesture = create_params.from_user_gesture;
+  callback = base::BindOnce(
+      [](bool from_user_gesture,
+         base::OnceCallback<void(BrowserWindowInterface*)> inner_callback,
+         BrowserWindowInterface* browser) {
+        MaybeShowTestBrowserForCurrentUser(browser, from_user_gesture);
+        std::move(inner_callback).Run(browser);
+      },
+      from_user_gesture, std::move(callback));
   waap::CreateBrowserWindowAndRecordCreationSource(
       std::move(create_params), waap::NewWindowCreationSource::kTest,
       std::move(callback));

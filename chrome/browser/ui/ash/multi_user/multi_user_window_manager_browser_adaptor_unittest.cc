@@ -2010,4 +2010,79 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest, AccountIdChangesAfterSwitch) {
   EXPECT_EQ(kAccountIdB, multi_user_window_manager()->CurrentAccountId());
 }
 
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       InactiveUserGestureWindowDoesNotAutoTeleport) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(3);
+
+  SwitchActiveUser(kAccountIdA);
+  // With no active window on A's desktop, a window owned by B with
+  // `kCreatedByUserGesture` must remain hidden on B's desktop.
+  window(0)->SetProperty(aura::client::kCreatedByUserGesture, true);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdB);
+  EXPECT_EQ("H[b], S[], S[]", GetStatus());
+
+  // With A's own window active, a window owned by B with
+  // `kCreatedByUserGesture` must also remain hidden on B's desktop.
+  multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdA);
+  ::wm::ActivateWindow(window(1));
+  window(2)->SetProperty(aura::client::kCreatedByUserGesture, true);
+  multi_user_window_manager()->SetWindowOwner(window(2), kAccountIdB);
+  EXPECT_EQ("H[b], S[a], H[b]", GetStatus());
+}
+
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       GestureWindowFollowsOnlyActiveTeleportedOwner) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(6);
+
+  SwitchActiveUser(kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdB);
+
+  // Teleport B's window onto A's desktop, but keep A's window active.
+  ShowWindowForUserNoUserTransition(window(1), kAccountIdA);
+  ::wm::ActivateWindow(window(0));
+  EXPECT_EQ("S[a], S[b,a], S[], S[], S[], S[]", GetStatus());
+
+  // A new window owned by B must not teleport while A's window is active.
+  window(2)->SetProperty(aura::client::kCreatedByUserGesture, true);
+  multi_user_window_manager()->SetWindowOwner(window(2), kAccountIdB);
+  EXPECT_EQ("S[a], S[b,a], H[b], S[], S[], S[]", GetStatus());
+
+  // Activating B's teleported window allows a gesture-created window of B to
+  // appear on A's desktop.
+  ::wm::ActivateWindow(window(1));
+  window(3)->SetProperty(aura::client::kCreatedByUserGesture, true);
+  multi_user_window_manager()->SetWindowOwner(window(3), kAccountIdB);
+  EXPECT_EQ("S[a], S[b,a], H[b], S[b,a], S[], S[]", GetStatus());
+
+  // Activating an unowned transient child of B's teleported window also
+  // resolves B as the active window's owner via the transient chain.
+  ::wm::AddTransientChild(window(1), window(4));
+  ::wm::ActivateWindow(window(4));
+  window(5)->SetProperty(aura::client::kCreatedByUserGesture, true);
+  multi_user_window_manager()->SetWindowOwner(window(5), kAccountIdB);
+  EXPECT_EQ("S[a], S[b,a], H[b], S[b,a], S[], S[b,a]", GetStatus());
+  ::wm::RemoveTransientChild(window(1), window(4));
+}
+
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       NonGestureWindowFromActiveTeleportedOwnerStaysHidden) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(2);
+
+  SwitchActiveUser(kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdB);
+  ShowWindowForUserNoUserTransition(window(0), kAccountIdA);
+  ::wm::ActivateWindow(window(0));
+  ASSERT_EQ("S[b,a], S[]", GetStatus());
+
+  // Without `kCreatedByUserGesture`, a new window owned by B stays on B's
+  // desktop even when B's teleported window is active.
+  window(1)->SetProperty(aura::client::kCreatedByUserGesture, false);
+  multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdB);
+  EXPECT_EQ("S[b,a], H[b]", GetStatus());
+}
+
 }  // namespace ash

@@ -293,6 +293,14 @@ struct NavigateParams {
   // is fixed.
   bool original_user_gesture = true;
 
+  // Returns whether this navigation should be treated as initiated by a user
+  // gesture when creating browser windows, accounting for both `user_gesture`
+  // and `original_user_gesture` (which stays false when `user_gesture` is
+  // forced true after clearing the popup blocker).
+  bool IsFromUserGesture() const {
+    return user_gesture && original_user_gesture;
+  }
+
   // What to do with the path component of the URL for singleton navigations.
   enum PathBehavior {
     // Two URLs with differing paths are different.
