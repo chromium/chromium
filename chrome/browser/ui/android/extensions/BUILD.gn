@@ -98,7 +98,6 @@ android_library("java") {
     "//chrome/browser/tab:java",
     "//chrome/browser/ui/browser_window/public/android:browser_window_interface_java",
     "//chrome/browser/ui/browser_window/public/android:java",
-    "//components/browser_ui/widget/android:java",
     "//content/public/android:content_java",
     "//third_party/android_deps:material_design_java",
     "//ui/android:ui_full_java",
