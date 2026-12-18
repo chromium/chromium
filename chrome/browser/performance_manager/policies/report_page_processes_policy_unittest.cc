@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
 #include "chrome/browser/performance_manager/test_support/page_discarding_utils.h"
 #include "components/performance_manager/test_support/mock_graphs.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -304,6 +306,9 @@ TEST_F(ReportPageProcessesPolicyTest, TestZeroTabsIsReported) {
 }
 
 TEST_F(ReportPageProcessesPolicyTest, MarkedPagesAreNotReported) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kIgnoreDiscardAttemptMarker);
+
   constexpr base::ProcessId kProcessId1 = 1;
   constexpr base::ProcessId kProcessId2 = 2;
 

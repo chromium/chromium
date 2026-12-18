@@ -193,8 +193,21 @@ TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardAudiblePage) {
 TEST_F(DiscardEligibilityPolicyTest,
        TestCannotDiscardPageWithDiscardAttemptMarker) {
   DiscardEligibilityPolicy::AddDiscardAttemptMarker(page_node());
-  ExpectCanDiscardDisallowedAllReasons(page_node(),
-                                       CannotDiscardReason::kDiscardAttempted);
+
+  // When `kIgnoreDiscardAttemptMarker` is disabled, the marker disallows
+  // discarding.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kIgnoreDiscardAttemptMarker);
+    ExpectCanDiscardDisallowedAllReasons(
+        page_node(), CannotDiscardReason::kDiscardAttempted);
+  }
+
+  // When `kIgnoreDiscardAttemptMarker` is enabled, the marker is ignored.
+  {
+    base::test::ScopedFeatureList feature_list(kIgnoreDiscardAttemptMarker);
+    ExpectCanDiscardEligibleAllReasons(page_node());
+  }
 }
 
 #if !BUILDFLAG(IS_ANDROID)

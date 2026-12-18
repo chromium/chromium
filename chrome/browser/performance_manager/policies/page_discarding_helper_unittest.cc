@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
 #include "chrome/browser/performance_manager/policies/policy_features.h"
 #include "chrome/browser/performance_manager/test_support/page_discarding_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -278,25 +279,60 @@ TEST_F(PageDiscardingHelperTest, DiscardAPageSingleCandidate) {
                                         1);
 }
 
+// Verifies that DiscardAPage() returns no discard time when discarding the only
+// candidate fails, and that a subsequent attempt succeeds when
+// `kIgnoreDiscardAttemptMarker` is enabled or finds no candidate when disabled.
 TEST_F(PageDiscardingHelperTest, DiscardAPageSingleCandidateFails) {
-  EXPECT_CALL(*discarder(), DiscardPageNodeImpl(page_node()))
-      .WillOnce(Return(false));
-  PageDiscardingHelper::DiscardResult result =
-      PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
-          DiscardReason::URGENT);
-  EXPECT_FALSE(result.first_discard_time.has_value());
-  // On the first discard attempt, an attempt will be made to discard
-  // `page_node()`, which will render it uneligible for the next discard
-  // attempt.
-  histogram_tester()->ExpectBucketCount("Discarding.DiscardCandidatesCount", 1,
-                                        1);
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kIgnoreDiscardAttemptMarker);
+    base::HistogramTester histogram_tester;
 
-  result = PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
-      DiscardReason::URGENT);
-  EXPECT_FALSE(result.first_discard_time.has_value());
-  // No eligible candidate found.
-  histogram_tester()->ExpectBucketCount("Discarding.DiscardCandidatesCount", 0,
-                                        1);
+    // Simulate a failed discard attempt via the mock discarder returning false.
+    EXPECT_CALL(*discarder(), DiscardPageNodeImpl(page_node()))
+        .WillOnce(Return(false));
+    PageDiscardingHelper::DiscardResult result =
+        PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
+            DiscardReason::URGENT);
+    EXPECT_FALSE(result.first_discard_time.has_value());
+    histogram_tester.ExpectBucketCount("Discarding.DiscardCandidatesCount", 1,
+                                       1);
+
+    // With `kIgnoreDiscardAttemptMarker` disabled, the marker blocks a second
+    // attempt.
+    result = PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
+        DiscardReason::URGENT);
+    EXPECT_FALSE(result.first_discard_time.has_value());
+    histogram_tester.ExpectBucketCount("Discarding.DiscardCandidatesCount", 0,
+                                       1);
+    DiscardEligibilityPolicy::RemovesDiscardAttemptMarkerForTesting(
+        page_node());
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list(kIgnoreDiscardAttemptMarker);
+    base::HistogramTester histogram_tester;
+
+    // Simulate a failed discard attempt via the mock discarder returning false.
+    EXPECT_CALL(*discarder(), DiscardPageNodeImpl(page_node()))
+        .WillOnce(Return(false));
+    PageDiscardingHelper::DiscardResult result =
+        PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
+            DiscardReason::URGENT);
+    EXPECT_FALSE(result.first_discard_time.has_value());
+    histogram_tester.ExpectBucketCount("Discarding.DiscardCandidatesCount", 1,
+                                       1);
+
+    // With `kIgnoreDiscardAttemptMarker` enabled, a failed discard attempt does
+    // not prevent the page from being discarded on a subsequent attempt.
+    EXPECT_CALL(*discarder(), DiscardPageNodeImpl(page_node()))
+        .WillOnce(Return(true));
+    result = PageDiscardingHelper::GetFromGraph(graph())->DiscardAPage(
+        DiscardReason::URGENT);
+    EXPECT_TRUE(result.first_discard_time.has_value());
+    histogram_tester.ExpectBucketCount("Discarding.DiscardCandidatesCount", 1,
+                                       2);
+  }
 }
 
 TEST_F(PageDiscardingHelperTest, DiscardAPageTwoCandidates) {

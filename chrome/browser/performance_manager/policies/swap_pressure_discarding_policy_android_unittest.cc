@@ -631,12 +631,14 @@ TEST_F(SwapPressureDiscardingPolicyAndroidTest,
       "PerformanceManager.AndroidSwapPressure.DiscardedTabTimeInBackground", 1);
   EXPECT_TRUE(policy_->IsDeferredCheckTimerRunningForTesting());
 
-  // 2. When tab3 is discarded, simulate synchronous OnLoadingStateChanged()
-  //    (as WebContentsImpl::Discard() resets navigations) and synchronous
-  //    destruction of tab3's PageNode during ImmediatelyDiscardMultiplePages()
+  // 2. Allow tab1 to succeed on the follow-up check. When tab1 is discarded,
+  //    simulate synchronous OnLoadingStateChanged() (as
+  //    WebContentsImpl::Discard() resets navigations) and synchronous
+  //    destruction of tab1's PageNode during ImmediatelyDiscardMultiplePages()
   //    to verify no UAF occurs and no stale timer remains armed once live tabs
   //    reach min_tabs_to_keep.
-  const PageNode* tab3_raw = tab3.page_node.get();
+  fake_discarder_->Clear();
+  const PageNode* tab1_raw = tab1.page_node.get();
   fake_discarder_->SetOnDiscardCallback(
       base::BindRepeating(
           [](TabNodes* tab_to_destroy, const PageNode* discarded) {
@@ -648,8 +650,8 @@ TEST_F(SwapPressureDiscardingPolicyAndroidTest,
               tab_to_destroy->process_node.reset();
             }
           },
-          base::Unretained(&tab3)),
-      tab3_raw);
+          base::Unretained(&tab1)),
+      tab1_raw);
   task_env().FastForwardBy(base::Seconds(3));
   histograms.ExpectBucketCount(
       "PerformanceManager.AndroidSwapPressure.DiscardedTabCount", 1, 2);

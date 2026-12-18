@@ -27,9 +27,11 @@
 
 namespace performance_manager::policies {
 
-namespace {
+// TODO(https://crbug.com/365722775): Land https://crrev.com/c/8990651 to remove
+// DiscardAttemptMarker if no problems are found by March 2027.
+BASE_FEATURE(kIgnoreDiscardAttemptMarker, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kIgnoreDiscardAttemptMarker, base::FEATURE_DISABLED_BY_DEFAULT);
+namespace {
 
 // Not intended for launch.
 // This feature can be used during testing to ensure realistic priority

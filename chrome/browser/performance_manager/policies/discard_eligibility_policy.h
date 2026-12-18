@@ -8,6 +8,7 @@
 #include <map>
 
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -25,6 +26,8 @@ class URLMatcher;
 }  // namespace url_matcher
 
 namespace performance_manager::policies {
+
+BASE_DECLARE_FEATURE(kIgnoreDiscardAttemptMarker);
 
 namespace internal {
 // kNonVisiblePagesUrgentProtectionTime is encapsulated in CanDiscard(). This is
