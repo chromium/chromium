@@ -16,8 +16,6 @@ std::string_view GetStringNameForContextMemoryFeature(
   switch (feature) {
     case proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL:
       return "AmbientAutofill";
-    case proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY:
-      return "AtMemory";
     case proto::CONTEXT_MEMORY_FEATURE_UNSPECIFIED:
       return "Unspecified";
     case proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS:

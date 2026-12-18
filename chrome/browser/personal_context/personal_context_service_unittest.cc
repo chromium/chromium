@@ -327,12 +327,12 @@ TEST_F(PersonalContextServiceImplTest, ConcurrencyParallelRequestCancellation) {
 
   // Start Request 1
   personal_context_service_->FetchContext(
-      proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY, dummy_request, options,
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, dummy_request, options,
       future1.GetCallback());
 
   // Start Request 2 (should cancel Request 1 because parallel limit is 1)
   personal_context_service_->FetchContext(
-      proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY, dummy_request, options,
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, dummy_request, options,
       future2.GetCallback());
 
   FetchContextResult result1 = future1.Take();

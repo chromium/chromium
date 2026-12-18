@@ -67,7 +67,6 @@ size_t GetMaxParallelFeatureFetchers(proto::ContextMemoryFeature feature) {
       // Vault browsing, search, and status polls run concurrently with
       // long-running Ask calls.
       return 4;
-    case proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY:
     case proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS:
     case proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH:
     case proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME:
@@ -84,7 +83,6 @@ size_t GetMaxParallelFeatureFetchers(proto::ContextMemoryFeature feature) {
 size_t GetMaxParallelPiiFeatureFetchers(proto::ContextMemoryFeature feature) {
   switch (feature) {
     case proto::CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL:
-    case proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY:
     case proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS:
     case proto::CONTEXT_MEMORY_FEATURE_SMART_SEARCH:
     case proto::CONTEXT_MEMORY_FEATURE_KNOWLEDGE_VAULT:

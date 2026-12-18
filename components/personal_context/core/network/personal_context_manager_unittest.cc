@@ -305,11 +305,11 @@ TEST_F(PersonalContextManagerTest, MultipleParallelRequestsLimit) {
   SetAutomaticIssueOfAccessTokens();
 
   personal_context_manager()->FetchContext(
-      proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY, TestMessage(),
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
       /*timeout=*/std::nullopt, response_holder1.GetCallback());
 
   personal_context_manager()->FetchContext(
-      proto::CONTEXT_MEMORY_FEATURE_AT_MEMORY, TestMessage(),
+      proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS, TestMessage(),
       /*timeout=*/std::nullopt, response_holder2.GetCallback());
 
   test_url_loader_factory()->EraseResponse(
@@ -325,17 +325,17 @@ TEST_F(PersonalContextManagerTest, MultipleParallelRequestsLimit) {
   // The cancelled request should record a failure and client cancellation
   // error. The second (successful) request should record success.
   histogram_tester.ExpectTotalCount(
-      "PersonalContext.FetchContext.Result.AtMemory",
+      "PersonalContext.FetchContext.Result.AutoTodos",
       /*expected_count=*/2);
   histogram_tester.ExpectBucketCount(
-      "PersonalContext.FetchContext.Result.AtMemory", /*sample=*/false,
+      "PersonalContext.FetchContext.Result.AutoTodos", /*sample=*/false,
       /*expected_count=*/1);
   histogram_tester.ExpectBucketCount(
-      "PersonalContext.FetchContext.Result.AtMemory", /*sample=*/true,
+      "PersonalContext.FetchContext.Result.AutoTodos", /*sample=*/true,
       /*expected_count=*/1);
 
   histogram_tester.ExpectUniqueSample(
-      "PersonalContext.FetchContext.ErrorStatus.AtMemory",
+      "PersonalContext.FetchContext.ErrorStatus.AutoTodos",
       ContextMemoryError::ExecutionError::kCancelled,
       /*expected_bucket_count=*/1);
 }

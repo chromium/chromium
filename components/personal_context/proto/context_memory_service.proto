@@ -64,11 +64,10 @@ message MutateContextResponse {
 
 // Enum for features that are supported by the service.
 enum ContextMemoryFeature {
-  reserved 2;
+  reserved 2, 3;
 
   CONTEXT_MEMORY_FEATURE_UNSPECIFIED = 0;
   CONTEXT_MEMORY_FEATURE_AMBIENT_AUTOFILL = 1;
-  CONTEXT_MEMORY_FEATURE_AT_MEMORY = 3;
   CONTEXT_MEMORY_FEATURE_AUTO_TODOS = 4;
   CONTEXT_MEMORY_FEATURE_SMART_SEARCH = 5;
   CONTEXT_MEMORY_FEATURE_KNOWLEDGE_VAULT = 6;
