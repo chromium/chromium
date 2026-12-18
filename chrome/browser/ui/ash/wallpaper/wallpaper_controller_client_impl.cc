@@ -61,6 +61,7 @@
 #include "components/user_manager/user_manager.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "crypto/obsolete/sha1.h"
+#include "ui/aura/window.h"
 #include "ui/display/screen.h"
 #include "url/gurl.h"
 

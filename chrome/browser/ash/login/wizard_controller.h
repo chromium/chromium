@@ -8,29 +8,43 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "ash/public/cpp/login_accelerators.h"
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
-#include "base/scoped_observation.h"
-#include "chrome/browser/ash/login/demo_mode/demo_session.h"
 #include "chrome/browser/ash/login/fjord_oobe/proto/fjord_oobe_state.pb.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
-#include "chrome/browser/ash/login/quickstart_controller.h"
 #include "chrome/browser/ash/login/screen_manager.h"
-#include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_config.h"
-#include "chrome/browser/ui/webui/ash/login/oobe_ui.h"
 
 class ApplicationLocaleStorage;
 class PrefService;
 
+namespace base {
+class DictValue;
+class TimeDelta;
+}  // namespace base
+
+namespace component_updater {
+class ComponentManagerAsh;
+}  // namespace component_updater
+
 namespace metrics {
 class MetricsService;
 }  // namespace metrics
+
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
 
 namespace policy {
 class AutoEnrollmentController;
@@ -43,6 +57,10 @@ class MultiUserSignInPolicyController;
 }  // namespace user_manager
 
 namespace ash {
+
+namespace quick_start {
+class QuickStartController;
+}  // namespace quick_start
 
 namespace system {
 class SystemClock;
@@ -64,14 +82,16 @@ class UserContext;
 class WizardContext;
 enum class CompletedPreLoginOobeFlowType;
 enum class CryptohomeRecoveryScreenResult;
+enum class DemoModeConfig : int;
 enum class EduCoexistenceLoginScreenResult;
 enum class EnrollmentScreenResult;
 enum class KioskAppType;
 enum class NetworkScreenResult;
+enum class SignInFatalError;
 
 // Class that manages control flow between wizard screens. Wizard controller
 // interacts with screen controllers to move the user between screens.
-class WizardController : public OobeUI::Observer {
+class WizardController {
  public:
   class ScreenObserver : public base::CheckedObserver {
    public:
@@ -109,7 +129,7 @@ class WizardController : public OobeUI::Observer {
   WizardController(const WizardController&) = delete;
   WizardController& operator=(const WizardController&) = delete;
 
-  ~WizardController() override;
+  ~WizardController();
 
   // Returns the default wizard controller if it has been created. This is a
   // helper for LoginDisplayHost::default_host()->GetWizardController();
@@ -175,7 +195,7 @@ class WizardController : public OobeUI::Observer {
   // is explicitly set on DemoSetupController and going through demo settings
   // screens can be skipped.
   void SimulateDemoModeSetupForTesting(
-      std::optional<DemoSession::DemoModeConfig> demo_config = std::nullopt);
+      std::optional<DemoModeConfig> demo_config = std::nullopt);
 
   // Advances to login/update screen. Should be used in for testing only.
   void SkipToLoginForTesting();
@@ -231,7 +251,7 @@ class WizardController : public OobeUI::Observer {
       scoped_refptr<network::SharedURLLoaderFactory> factory);
 
   // Configure and show the signin fatal error screen.
-  void ShowSignInFatalErrorScreen(SignInFatalErrorScreen::Error error,
+  void ShowSignInFatalErrorScreen(SignInFatalError error,
                                   base::DictValue params);
 
   // Show Family Link notice screen.
@@ -260,10 +280,6 @@ class WizardController : public OobeUI::Observer {
 
   void AddObserver(ScreenObserver* obs);
   void RemoveObserver(ScreenObserver* obs);
-
-  // OobeUI::Observer
-  void OnCurrentScreenChanged(OobeScreenId, OobeScreenId) override {}
-  void OnDestroyingOobeUI() override;
 
   // Sets the current screen to nullptr so the next time WizardController
   // will be started it will call `Show()` on the first screen.
@@ -297,8 +313,9 @@ class WizardController : public OobeUI::Observer {
   friend class WizardControllerManagementTransitionOobeTest;
   friend class WizardControllerRemoteActivityNotificationTest;
 
-  // Private implementation details (such as screen exit handlers) that do not
-  // need to expose screen header dependencies in wizard_controller.h.
+  // Private implementation details (such as screen exit handlers and
+  // OobeUI::Observer) that do not need to expose heavy header dependencies in
+  // wizard_controller.h.
   class Impl;
 
   // Create BaseScreen instances. These are owned by `screen_manager_`.
@@ -520,10 +537,6 @@ class WizardController : public OobeUI::Observer {
   // `nullptr`.
   void ResetCurrentScreen();
 
-  // Aborts Quick Start if the flow is ongoing.
-  void MaybeAbortQuickStartFlow(
-      quick_start::QuickStartController::AbortFlowReason reason);
-
   // Tries to enable pre-choice metrics.
   void MaybeEnablePreChoiceMetrics();
 
@@ -594,8 +607,6 @@ class WizardController : public OobeUI::Observer {
   base::OnceClosure on_timezone_resolved_for_testing_;
 
   bool is_initialized_ = false;
-
-  base::ScopedObservation<OobeUI, OobeUI::Observer> oobe_ui_observation_{this};
 
   base::ObserverList<ScreenObserver> screen_observers_;
 

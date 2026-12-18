@@ -23,6 +23,7 @@
 #include "chromeos/ash/components/drivefs/drivefs_pinning_manager.h"
 #include "components/drive/drive_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/user_manager/user.h"
 #include "ui/base/text/bytes_formatting.h"
 
 namespace ash {

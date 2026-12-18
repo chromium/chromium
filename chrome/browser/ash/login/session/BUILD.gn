@@ -81,6 +81,7 @@ static_library("session") {
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/signin",
     "//chrome/browser/supervised_user",
+    "//chrome/browser/ui/ash/keyboard",
     "//chrome/browser/ui/startup",
     "//chrome/browser/ui/webui/ash/shimless_rma_dialog",
     "//chromeos/ash/components/account_manager",

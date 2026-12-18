@@ -37,11 +37,14 @@
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/syslog_logging.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_types.h"
 #include "chrome/browser/ash/app_mode/kiosk_controller.h"
@@ -278,6 +281,7 @@
 #include "chromeos/ash/services/rollback_network_config/public/mojom/rollback_network_config.mojom.h"
 #include "components/account_id/account_id.h"
 #include "components/application_locale_storage/application_locale_storage.h"
+#include "components/component_updater/ash/component_manager_ash.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -471,14 +475,21 @@ WizardController* WizardController::default_controller() {
 ///////////////////////////////////////////////////////////////////////////////
 // WizardController::Impl:
 
-class WizardController::Impl {
+class WizardController::Impl : public OobeUI::Observer {
  public:
   // `controller` must be non-null and must outlive `this`.
   explicit Impl(WizardController* controller)
       : controller_(CHECK_DEREF(controller)) {}
   Impl(const Impl&) = delete;
   Impl& operator=(const Impl&) = delete;
-  ~Impl() = default;
+  ~Impl() override = default;
+
+  void ObserveOobeUI(OobeUI* oobe_ui) { oobe_ui_observation_.Observe(oobe_ui); }
+  OobeUI* GetObservedOobeUI() { return oobe_ui_observation_.GetSource(); }
+
+  // OobeUI::Observer:
+  void OnCurrentScreenChanged(OobeScreenId, OobeScreenId) override {}
+  void OnDestroyingOobeUI() override;
 
   void OnDrivePinningScreenExit(DrivePinningScreen::Result result);
   void OnFingerprintSetupScreenExit(FingerprintSetupScreen::Result result);
@@ -553,10 +564,15 @@ class WizardController::Impl {
   void OnOwnershipStatusCheckDone(
       DeviceSettingsService::OwnershipStatus status);
 
+  // Aborts Quick Start if the flow is ongoing.
+  void MaybeAbortQuickStartFlow(
+      quick_start::QuickStartController::AbortFlowReason reason);
+
   base::WeakPtr<Impl> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
  private:
   const raw_ref<WizardController> controller_;
+  base::ScopedObservation<OobeUI, OobeUI::Observer> oobe_ui_observation_{this};
   base::WeakPtrFactory<Impl> weak_factory_{this};
 };
 
@@ -627,7 +643,7 @@ WizardController::WizardController(
     // OOBE UI can be recreated in case of CrossOriginOpenerPolicyByDefault.
     // TODO(crbug.com/40138102): Remove this logic after WebUI split is done,
     // as screens should work with late binding/early unbinding in that case.
-    oobe_ui_observation_.Observe(GetOobeUI());
+    impl_->ObserveOobeUI(GetOobeUI());
 
     MaybeEnablePreChoiceMetrics();
   }
@@ -638,12 +654,12 @@ WizardController::~WizardController() {
     obs.OnShutdown();
   }
 
-  // Use `OobeUI` reference in `oobe_ui_observation_` because the destructor
-  // could be called after `LoginDisplayHost` resets its reference to OobeUI.
-  // As a result,`GetOobeUI()` would return nullptr but the actual OobeUI
-  // instance might still be alive and could call us.
+  // Use `OobeUI` reference from `impl_->GetObservedOobeUI()` because the
+  // destructor could be called after `LoginDisplayHost` resets its reference to
+  // OobeUI. As a result, `GetOobeUI()` would return nullptr but the actual
+  // OobeUI instance might still be alive and could call us.
   // See http://crbug.com/384745864.
-  OobeUI* oobe_ui = oobe_ui_observation_.GetSource();
+  OobeUI* oobe_ui = impl_->GetObservedOobeUI();
   if (oobe_ui && oobe_ui->GetOobeScreensHandlerFactory()) {
     oobe_ui->GetOobeScreensHandlerFactory()->UnbindScreensHandlerFactory();
   }
@@ -733,16 +749,16 @@ void WizardController::Init(OobeScreenId first_screen) {
   AdvanceToScreenAfterHIDDetection(first_screen);
 }
 
-void WizardController::OnDestroyingOobeUI() {
-  previous_screens_.clear();
+void WizardController::Impl::OnDestroyingOobeUI() {
+  controller_->previous_screens_.clear();
 
   // Reset `current_screen_` to prevent its usage after OobeUI is gone.
-  ResetCurrentScreen();
+  controller_->ResetCurrentScreen();
 
   // Reset screens, they should not access handlers anymore.
   // TODO(https://crbug.com/1309022): This should probably be removed when all
   // the screen/handlers migrated to the new patterns.
-  screen_manager_->Shutdown();
+  controller_->screen_manager_->Shutdown();
   oobe_ui_observation_.Reset();
 }
 
@@ -1285,9 +1301,8 @@ void WizardController::Impl::OnOwnershipStatusCheckDone(
   }
 }
 
-void WizardController::ShowSignInFatalErrorScreen(
-    SignInFatalErrorScreen::Error error,
-    base::DictValue params) {
+void WizardController::ShowSignInFatalErrorScreen(SignInFatalError error,
+                                                  base::DictValue params) {
   GetScreen<SignInFatalErrorScreen>()->SetErrorState(error, std::move(params));
   AdvanceToScreen(SignInFatalErrorView::kScreenId);
 }
@@ -1364,8 +1379,8 @@ void WizardController::ShowEnterOldPasswordScreen() {
 }
 
 void WizardController::ShowEnrollmentScreen() {
-  MaybeAbortQuickStartFlow(quick_start::QuickStartController::AbortFlowReason::
-                               ENTERPRISE_ENROLLMENT);
+  impl_->MaybeAbortQuickStartFlow(quick_start::QuickStartController::
+                                      AbortFlowReason::ENTERPRISE_ENROLLMENT);
 
   // Update the enrollment configuration and start the screen.
   GetLoginDisplayHost()->GetOobeMetricsHelper()->RecordEnrollingUserType();
@@ -1650,7 +1665,7 @@ void WizardController::Impl::OnUserCreationScreenExit(
                             UserCreationScreen::GetResultString(result));
   switch (result) {
     case UserCreationScreen::Result::SIGNIN_SCHOOL:
-      controller_->MaybeAbortQuickStartFlow(
+      MaybeAbortQuickStartFlow(
           quick_start::QuickStartController::AbortFlowReason::SIGNIN_SCHOOL);
       [[fallthrough]];
     case UserCreationScreen::Result::SIGNIN_TRIAGE:
@@ -1676,7 +1691,7 @@ void WizardController::Impl::OnUserCreationScreenExit(
       controller_->AdvanceToScreen(GaiaView::kScreenId);
       break;
     case UserCreationScreen::Result::ADD_CHILD:
-      controller_->MaybeAbortQuickStartFlow(
+      MaybeAbortQuickStartFlow(
           quick_start::QuickStartController::AbortFlowReason::ADD_CHILD);
       if (features::IsOobeSoftwareUpdateEnabled()) {
         StartupUtils::SaveScreenAfterConsumerUpdate(
@@ -3943,7 +3958,7 @@ void WizardController::CreateChoobeFlowController() {
 }
 
 void WizardController::SimulateDemoModeSetupForTesting(
-    std::optional<DemoSession::DemoModeConfig> demo_config) {
+    std::optional<DemoModeConfig> demo_config) {
   if (!demo_setup_controller_) {
     demo_setup_controller_ = std::make_unique<DemoSetupController>(
         &local_state_.get(), shared_url_loader_factory_,
@@ -4241,10 +4256,10 @@ void WizardController::ResetCurrentScreen() {
   }
 }
 
-void WizardController::MaybeAbortQuickStartFlow(
+void WizardController::Impl::MaybeAbortQuickStartFlow(
     quick_start::QuickStartController::AbortFlowReason reason) {
-  if (wizard_context_->quick_start_setup_ongoing) {
-    quickstart_controller_->AbortFlow(reason);
+  if (controller_->wizard_context_->quick_start_setup_ongoing) {
+    controller_->quickstart_controller_->AbortFlow(reason);
   }
 }
 

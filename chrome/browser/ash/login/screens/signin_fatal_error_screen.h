@@ -19,20 +19,21 @@ namespace ash {
 
 class SignInFatalErrorView;
 
+// Sets the error information to be shown on the screen.
+enum class SignInFatalError {
+  kUnknown = 0,
+  kScrapedPasswordVerificationFailure = 1,
+  kInsecureContentBlocked = 2,
+  kMissingGaiaInfo = 3,
+  kOobeCompletionSkipped = 4,
+  kCustom = 5,
+};
+
 // Controller for the gaia fatal error screen.
 class SignInFatalErrorScreen : public BaseScreen {
  public:
   using TView = SignInFatalErrorView;
-
-  // Sets the error information to be shown on the screen
-  enum class Error {
-    kUnknown = 0,
-    kScrapedPasswordVerificationFailure = 1,
-    kInsecureContentBlocked = 2,
-    kMissingGaiaInfo = 3,
-    kOobeCompletionSkipped = 4,
-    kCustom = 5,
-  };
+  using Error = SignInFatalError;
 
   explicit SignInFatalErrorScreen(base::WeakPtr<SignInFatalErrorView> view,
                                   const base::RepeatingClosure& exit_callback);
