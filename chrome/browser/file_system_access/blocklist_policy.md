@@ -78,17 +78,54 @@ software once a user explicitly grants a site access to a directory.
 
 ### Widely Used Version-Control Metadata (Write Blocked, Read Allowed)
 
+Git's own documentation warns that "it is not safe to run Git commands in a
+`.git` directory (or the working tree that surrounds it) when that `.git`
+directory itself comes from an untrusted source"
+([git(1)](https://git-scm.com/docs/git#_security)). A site that can write into
+a repository is such an untrusted source, and the same risk applies to
+Mercurial and Jujutsu metadata. Chrome therefore blocks writes to these
+directories by default, and any writable path inside them is a deliberate
+compatibility exception that carries risk.
+
 - **Blocked directories**: `*/.git`, `*/.hg` (Mercurial), and `*/.jj` (Jujutsu)
   using `kBlockWrite`.
-  - For `.git`, Chrome carves out a narrow write allowlist for safe repository
-    data, ref, and index paths (`objects` excluding `objects/info`, `refs`,
-    `reftable`, `logs`, `HEAD`, `index`, `packed-refs`, etc.) so browser-based
-    Git clients such as `isomorphic-git` continue to work, while keeping
-    `.git` creation/gitfiles, `config`, `hooks`, `modules`, `commondir`, and
-    `worktrees` write-blocked.
-  - For `.hg` and `.jj`, all writes are blocked with no inner allowlist because
-    there is no mainstream browser-side client ecosystem writing directly into
-    those directories over FSA.
+  - All three directories use whole-directory default-deny rather than blocking
+    individual config or hook files. Each format also honors alternate configs,
+    requirement or backend selectors, and internal path pointers (such as `.git`
+    gitfiles, `commondir`, and `worktrees`; `.hg/hgrc-not-shared`,
+    `.hg/requires`, and `.hg/sharedpath`; and legacy
+    `.jj/workspace-config.toml`, `.jj/repo` workspace pointers, `git_target`,
+    and non-colocated `.jj/repo/store/git/`) that can redirect config, hook, or
+    store lookups
+    outside the metadata directory, or turn an ordinary folder into a
+    repository.
+  - For `.git`, Chrome accepts a narrow write allowlist for repository data
+    and state files (`objects` excluding `objects/info`, `refs`, `reftable`,
+    `logs`, `HEAD`, `index`, `packed-refs`, etc.) so browser-based Git clients
+    such as `isomorphic-git` continue to work (including in colocated Jujutsu
+    workspaces backed by `.git`). Everything else, including `config`, `hooks`,
+    `modules`, `commondir`, `worktrees`, and creating a new `.git`, stays
+    write-blocked. An allowlist is feasible for Git because its on-disk format
+    is standardized and stable: object and ref data live in their own subtrees,
+    and top-level state is updated through a small, fixed set of filenames and
+    `.lock`/`.new` staging files. It is still a compatibility trade-off rather
+    than a safety guarantee, so it is kept as small as possible and will be
+    revisited once Chrome has usage data on writes to each allowlisted path.
+  - For `.hg` and `.jj`, all writes are blocked with no inner allowlist.
+    Chrome only accepts the risk of an exception when real web apps need it
+    and it can be kept small and correct, and neither holds here:
+    - Jujutsu treats its internal storage format as unstable and changes it
+      between releases, so an allowlist would have to track every release.
+    - Mercurial's layout depends on which repository requirements and
+      extensions are enabled, so there is no single fixed set of safe paths.
+    - Both tools write temporary files next to sensitive control files (such
+      as `.hg/hgrc` and `.hg/requires`, or the backend `type` files in `.jj/`)
+      and then rename them into place. Allowing this safely would need new
+      filename-pattern and rename-destination rules beyond the fixed-name
+      matching used for `.git`.
+    - No browser-based client is known to write these directories through FSA,
+      so an allowlist would add maintenance cost and attack surface without
+      enabling any real use case.
 - **Rationale**: Version-control systems are content-agnostic tools commonly
   used for plain-text notes, documents, and assets as well as software. Routine,
   read-only inspection (`git status`, `hg status`, `jj log`, or shell prompt
