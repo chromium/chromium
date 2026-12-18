@@ -56,10 +56,13 @@ public class BrowserControlsStateCondition<ActivityT extends ChromeActivity> ext
                         .getAppBrowserControlsVisibilityDelegate()
                         .get();
 
-        return whetherEquals(mExpectedConstraints, currentConstraints, this::constraintsToString);
+        return whetherEquals(
+                mExpectedConstraints,
+                currentConstraints,
+                BrowserControlsStateCondition::constraintsToString);
     }
 
-    private String constraintsToString(@BrowserControlsState int constraints) {
+    public static String constraintsToString(@BrowserControlsState int constraints) {
         return switch (constraints) {
             case BrowserControlsState.SHOWN -> "SHOWN";
             case BrowserControlsState.HIDDEN -> "HIDDEN";
