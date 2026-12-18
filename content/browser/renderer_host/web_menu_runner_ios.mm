@@ -4,6 +4,9 @@
 
 #import "content/browser/renderer_host/web_menu_runner_ios.h"
 
+#include <optional>
+
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/sys_string_conversions.h"
 
 @interface UIContextMenuInteraction ()
@@ -20,8 +23,8 @@
   // The bounds of the select element from which the menu was triggered.
   CGRect _elementBounds;
 
-  // The index of the selected menu item.
-  size_t _selectedIndex;
+  // The external menu item index, or nullopt when no visible item is selected.
+  std::optional<size_t> _selectedIndex;
 
   // A flag set to YES if a menu item was chosen, or NO if the menu was
   // dismissed without selecting an item.
@@ -45,8 +48,11 @@
   if ((self = [super init])) {
     _delegate = delegate;
 
-    CHECK_GE(index, 0, base::NotFatalUntil::M152);
-    _selectedIndex = static_cast<size_t>(index);
+    // Blink sends -1 when the select has no selection or its selected option
+    // was excluded from the external menu (for example, by display:none).
+    if (index >= 0 && base::checked_cast<size_t>(index) < items.size()) {
+      _selectedIndex = base::checked_cast<size_t>(index);
+    }
 
     [self createMenu:items];
   }
@@ -122,7 +128,8 @@
   }
 
   if (_menuItemWasChosen) {
-    _delegate->OnMenuItemSelected(_selectedIndex);
+    _delegate->OnMenuItemSelected(
+        base::checked_cast<int>(_selectedIndex.value()));
   } else {
     _delegate->OnMenuCanceled();
   }
