@@ -836,8 +836,6 @@ bool Display::DrawAndSwap(const DrawAndSwapParams& params) {
         frame_interval_decider_->WrapAggregate(
             *surface_manager_, params.begin_frame_args.frame_time));
     gfx::Rect target_damage_bounding_rect;
-    if (output_surface_->capabilities().supports_target_damage)
-      target_damage_bounding_rect = renderer_->GetTargetDamageBoundingRect();
 
     // Ensure that the surfaces that were damaged by any delegated ink trail are
     // aggregated again so that the trail exists for a single frame.
@@ -1411,14 +1409,6 @@ void Display::DidReceivePresentationFeedback(
   TRACE_EVENT_INSTANT(
       "benchmark,viz," TRACE_DISABLED_BY_DEFAULT("display.framedisplayed"),
       "Display::FrameDisplayed", copy_feedback.timestamp);
-
-  if (renderer_->CompositeTimeTracingEnabled()) {
-    if (copy_feedback.ready_timestamp.is_null()) {
-      LOG(WARNING) << "Ready Timestamp unavailable";
-    } else {
-      renderer_->AddCompositeTimeTraces(copy_feedback.ready_timestamp);
-    }
-  }
 
   presentation_group_timing.OnPresent(copy_feedback);
   if (scheduler_) {

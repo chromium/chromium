@@ -4343,13 +4343,6 @@ bool SkiaRenderer::IsRenderPassResourceAllocated(
   return it != render_pass_backings_.end();
 }
 
-gfx::Size SkiaRenderer::GetRenderPassBackingPixelSize(
-    const AggregatedRenderPassId& render_pass_id) {
-  auto it = render_pass_backings_.find(render_pass_id);
-  CHECK(it != render_pass_backings_.end());
-  return it->second.size;
-}
-
 gfx::Rect SkiaRenderer::GetRenderPassBackingDrawnRect(
     const AggregatedRenderPassId& render_pass_id) const {
   if (auto it = render_pass_backings_.find(render_pass_id);

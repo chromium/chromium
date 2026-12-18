@@ -116,9 +116,6 @@ class VIZ_SERVICE_EXPORT OutputSurface {
     // the unified display on Chrome OS. All drawing is handled by the physical
     // displays so the unified display should skip that work.
     bool skips_draw = false;
-    // Whether OutputSurface::GetTargetDamageBoundingRect is implemented and
-    // will return a bounding rectangle of the target buffer invalidated area.
-    bool supports_target_damage = false;
     // This is copied over from gpu feature info since there is no easy way to
     // share that out of skia output surface.
     bool android_surface_control_feature_enabled = false;

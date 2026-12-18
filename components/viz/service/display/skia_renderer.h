@@ -101,8 +101,6 @@ class VIZ_SERVICE_EXPORT SkiaRenderer
       const RenderPassRequirements& requirements) override;
   bool IsRenderPassResourceAllocated(
       const AggregatedRenderPassId& render_pass_id) const override;
-  gfx::Size GetRenderPassBackingPixelSize(
-      const AggregatedRenderPassId& render_pass_id) override;
 
   void SetRenderPassBackingDrawnRect(
       const AggregatedRenderPassId& render_pass_id,

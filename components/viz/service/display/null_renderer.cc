@@ -40,11 +40,6 @@ bool NullRenderer::IsRenderPassResourceAllocated(
   return false;
 }
 
-gfx::Size NullRenderer::GetRenderPassBackingPixelSize(
-    const AggregatedRenderPassId& render_pass_id) {
-  return gfx::Size();
-}
-
 void NullRenderer::CopyDrawnRenderPass(
     const copy_output::RenderPassGeometry& geometry,
     std::unique_ptr<CopyOutputRequest> request) {}

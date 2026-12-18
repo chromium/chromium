@@ -157,10 +157,6 @@ void DirectRenderer::SetHasBackBuffers(bool has_back_buffers) {
   DidChangeHasBackBuffers();
 }
 
-void DirectRenderer::ReallocatedFrameBuffers() {
-  next_frame_needs_full_frame_redraw_ = true;
-}
-
 void DirectRenderer::Reshape(
     const OutputSurface::ReshapeParams& reshape_params) {
   output_surface_->Reshape(reshape_params);
@@ -358,10 +354,8 @@ void DirectRenderer::DrawFrame(
   reshape_params.alpha_type = root_render_pass->has_transparent_background
                                   ? RenderPassAlphaType::kPremul
                                   : RenderPassAlphaType::kOpaque;
-  if (next_frame_needs_full_frame_redraw_ ||
-      reshape_params != reshape_params_ ||
+  if (reshape_params != reshape_params_ ||
       display_transform != reshape_display_transform_) {
-    next_frame_needs_full_frame_redraw_ = false;
     reshape_params_ = reshape_params;
     reshape_display_transform_ = display_transform;
     Reshape(reshape_params);
@@ -483,10 +477,6 @@ void DirectRenderer::DrawFrame(
 gfx::Rect DirectRenderer::GetCurrentFramebufferDamage(
     const AggregatedRenderPassId& render_pass_id) const {
   return output_surface_->GetCurrentFramebufferDamage();
-}
-
-gfx::Rect DirectRenderer::GetTargetDamageBoundingRect() const {
-    return gfx::Rect();
 }
 
 gfx::Rect DirectRenderer::DeviceViewportRectInDrawSpace() const {
@@ -1302,12 +1292,6 @@ DelegatedInkPointRendererBase* DirectRenderer::GetDelegatedInkPointRenderer(
     bool create_if_necessary) {
   return nullptr;
 }
-
-bool DirectRenderer::CompositeTimeTracingEnabled() {
-  return false;
-}
-
-void DirectRenderer::AddCompositeTimeTraces(base::TimeTicks ready_timestamp) {}
 
 gfx::Rect DirectRenderer::GetDelegatedInkTrailDamageRect() {
   if (auto* ink_renderer =

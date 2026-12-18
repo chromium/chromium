@@ -80,7 +80,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   // Tells the renderer whether to retain or discard its compositing back
   // buffers.
   void SetHasBackBuffers(bool has_back_buffers);
-  void ReallocatedFrameBuffers();
   void DecideRenderPassAllocationsForFrame(
       const AggregatedRenderPassList& render_passes_in_draw_order,
       bool skip_root_render_pass_allocation);
@@ -96,11 +95,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   void SetIsPageFullscreen(bool is_page_fullscreen) {
     is_page_fullscreen_ = is_page_fullscreen;
   }
-
-  // The renderer might expand the damage (e.g: HW overlays were used,
-  // invalidation rects on previous buffers). This function returns a
-  // bounding rect of the area that might need to be recomposited.
-  gfx::Rect GetTargetDamageBoundingRect() const;
 
   virtual int GetCurrentAllocatedBuffers() const;
 
@@ -176,13 +170,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
       bool create_if_necessary);
   virtual void SetDelegatedInkMetadata(
       std::unique_ptr<gfx::DelegatedInkMetadata> metadata) {}
-
-  // Returns true if composite time tracing is enabled. This measures a detailed
-  // trace log for draw time spent per quad.
-  virtual bool CompositeTimeTracingEnabled();
-
-  // Puts the draw time wall in trace file relative to the |ready_timestamp|.
-  virtual void AddCompositeTimeTraces(base::TimeTicks ready_timestamp);
 
   // Returns the current frame buffer damage for a specific render pass.
   virtual gfx::Rect GetCurrentFramebufferDamage(
@@ -298,8 +285,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
       const RenderPassRequirements& requirements) = 0;
   virtual bool IsRenderPassResourceAllocated(
       const AggregatedRenderPassId& render_pass_id) const = 0;
-  virtual gfx::Size GetRenderPassBackingPixelSize(
-      const AggregatedRenderPassId& render_pass_id) = 0;
 
   virtual void SetScissorTestRect(const gfx::Rect& scissor_rect) = 0;
   // |render_pass_update_rect| is in render pass backing buffer space.
@@ -449,8 +434,6 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   // Time of most recent reshape that ended up with |device_viewport_size_| !=
   // |reshape_params->size|.
   base::TimeTicks last_viewport_resize_time_;
-
-  bool next_frame_needs_full_frame_redraw_ = false;
 
   // Cached values given to Reshape(). The `reshape_params_` is optional
   // to prevent use of uninitialized values. The size in these parameters

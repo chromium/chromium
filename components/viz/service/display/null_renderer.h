@@ -42,8 +42,6 @@ class VIZ_SERVICE_EXPORT NullRenderer : public DirectRenderer {
       const RenderPassRequirements& requirements) override {}
   bool IsRenderPassResourceAllocated(
       const AggregatedRenderPassId& render_pass_id) const override;
-  gfx::Size GetRenderPassBackingPixelSize(
-      const AggregatedRenderPassId& render_pass_id) override;
   void SetScissorTestRect(const gfx::Rect& scissor_rect) override {}
   void BeginDrawingRenderPass(const AggregatedRenderPass* render_pass,
                               bool needs_clear,

@@ -1252,12 +1252,6 @@ bool SoftwareRenderer::IsRenderPassResourceAllocated(
   return it != render_pass_bitmaps_.end();
 }
 
-gfx::Size SoftwareRenderer::GetRenderPassBackingPixelSize(
-    const AggregatedRenderPassId& render_pass_id) {
-  SkBitmap& bitmap = render_pass_bitmaps_.at(render_pass_id).bitmap;
-  return gfx::Size(bitmap.width(), bitmap.height());
-}
-
 void SoftwareRenderer::SetRenderPassBackingDrawnRect(
     const AggregatedRenderPassId& render_pass_id,
     const gfx::Rect& drawn_rect) {
