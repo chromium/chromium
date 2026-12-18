@@ -1242,6 +1242,16 @@ void AIManager::CreateLanguageModelInternal(
       return;
     }
   }
+  const blink::mojom::AILanguageModelThinkingEffort thinking_effort =
+      options->thinking_effort.value_or(
+          blink::mojom::AILanguageModelThinkingEffort::kNone);
+  if (thinking_effort != blink::mojom::AILanguageModelThinkingEffort::kNone) {
+    // TODO(crbug.com/546151578): Move above the
+    // `model_client->capabilities().HasAll()` check (and into
+    // `CanCreateLanguageModel()`) once manifests advertise
+    // `ON_DEVICE_MODEL_CAPABILITY_THINKING`.
+    params->capabilities.Put(on_device_model::CapabilityFlags::kThinking);
+  }
 
   mojo::PendingRemote<on_device_model::mojom::Session> session;
   model_client->solution().CreateSession(
@@ -1259,9 +1269,7 @@ void AIManager::CreateLanguageModelInternal(
     tools = std::move(options->tools.value());
   }
   model->Initialize(std::move(options->initial_prompts), std::move(tools),
-                    options->thinking_effort.value_or(
-                        blink::mojom::AILanguageModelThinkingEffort::kNone),
-                    HasThoughtType(options->expected_outputs),
+                    thinking_effort, HasThoughtType(options->expected_outputs),
                     std::move(client));
 
   context_bound_object_set_.AddContextBoundObject(std::move(model));

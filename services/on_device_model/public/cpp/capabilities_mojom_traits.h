@@ -23,18 +23,12 @@ struct COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP)
     return capabilities.Has(on_device_model::CapabilityFlags::kAudioInput);
   }
 
-  static bool Read(on_device_model::mojom::CapabilitiesDataView data,
-                   on_device_model::Capabilities* out) {
-    out->Clear();
-
-    if (data.image_input()) {
-      out->Put(on_device_model::CapabilityFlags::kImageInput);
-    }
-    if (data.audio_input()) {
-      out->Put(on_device_model::CapabilityFlags::kAudioInput);
-    }
-    return true;
+  static bool thinking(const on_device_model::Capabilities& capabilities) {
+    return capabilities.Has(on_device_model::CapabilityFlags::kThinking);
   }
+
+  static bool Read(on_device_model::mojom::CapabilitiesDataView data,
+                   on_device_model::Capabilities* out);
 };
 
 }  // namespace mojo

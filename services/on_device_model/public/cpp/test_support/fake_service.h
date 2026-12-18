@@ -70,6 +70,9 @@ struct FakeOnDeviceServiceSettings final {
   // Response constraints received by `FakeOnDeviceSession::Generate()`.
   std::vector<mojom::ResponseConstraintPtr> recorded_constraints;
 
+  // Session params received by `FakeOnDeviceModel::StartSession()`.
+  std::vector<mojom::SessionParamsPtr> recorded_session_params;
+
   std::optional<ServiceDisconnectReason> service_disconnect_reason;
 
   std::optional<ModelDisconnectReason> drop_connection_request;

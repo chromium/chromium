@@ -138,7 +138,11 @@ class OnDeviceInternalsToolsElement extends CrLitElement {
     };
   }
 
-  private capabilities_: Capabilities = {imageInput: false, audioInput: false};
+  private capabilities_: Capabilities = {
+    imageInput: false,
+    audioInput: false,
+    thinking: false,
+  };
   protected accessor contextExpanded_: boolean = false;
   protected accessor contextLength_: number = 0;
   protected accessor contextText_: string = '';
@@ -290,7 +294,11 @@ class OnDeviceInternalsToolsElement extends CrLitElement {
     this.imageFile_ = null;
     this.audioFile_ = null;
     this.model_ = null;
-    this.capabilities_ = {imageInput: false, audioInput: false};
+    this.capabilities_ = {
+      imageInput: false,
+      audioInput: false,
+      thinking: false,
+    };
     this.loadModelStart_ = new Date().getTime();
     const performanceHint = ModelPerformanceHint[(
         this.performanceHint_ as keyof typeof ModelPerformanceHint)];
@@ -302,7 +310,7 @@ class OnDeviceInternalsToolsElement extends CrLitElement {
       const loadedData = await this.proxy_.handler.loadPlatformModel(
           modelPath, newModel.$.bindNewPipeAndPassReceiver());
       result = loadedData.result;
-      capabilities = {imageInput: false, audioInput: false};
+      capabilities = {imageInput: false, audioInput: false, thinking: false};
     } else {
       const loadedData = await this.proxy_.handler.loadModel(
           modelPath, performanceHint,
@@ -358,6 +366,7 @@ class OnDeviceInternalsToolsElement extends CrLitElement {
       capabilities: {
         imageInput: this.imagesEnabled_(),
         audioInput: this.audioEnabled_(),
+        thinking: false,
       },
     });
     this.sessionTopK_ = this.topK_;

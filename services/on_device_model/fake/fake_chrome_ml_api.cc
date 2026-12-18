@@ -176,6 +176,16 @@ std::vector<FakeToolCallBatch> WrapBatches(
   return wrapped;
 }
 
+struct LastGenerateOptionsState {
+  base::Lock lock;
+  std::optional<CapturedGenerateOptions> options GUARDED_BY(lock);
+};
+
+LastGenerateOptionsState& GetLastGenerateOptionsState() {
+  static base::NoDestructor<LastGenerateOptionsState> state;
+  return *state;
+}
+
 }  // namespace
 
 void InitDawnProcs(const DawnProcTable& procs) {}
@@ -232,6 +242,7 @@ struct FakeSessionInstance {
   uint32_t top_k;
   float temperature;
   bool allow_speculative_decoding = false;
+  bool enable_thinking = false;
   // Whether tool declarations have been appended in a system prompt.
   bool has_tool_declarations = false;
   // Monotonically increasing suffix shared across session clones so
@@ -298,6 +309,7 @@ ChromeMLSession CreateSession(ChromeMLModel model,
     instance->temperature = descriptor->temperature;
     instance->allow_speculative_decoding =
         descriptor->allow_speculative_decoding;
+    instance->enable_thinking = descriptor->enable_thinking;
     if (descriptor->model_data) {
       instance->adaptation_file_id = descriptor->model_data->file_id;
       if (model_instance->backend_type == ml::ModelBackendType::kGpuBackend) {
@@ -327,6 +339,7 @@ ChromeMLSession CloneSession(ChromeMLSession session) {
       .top_k = instance->top_k,
       .temperature = instance->temperature,
       .allow_speculative_decoding = instance->allow_speculative_decoding,
+      .enable_thinking = instance->enable_thinking,
       .has_tool_declarations = instance->has_tool_declarations,
       .next_tool_call_id = instance->next_tool_call_id,
   });
@@ -449,7 +462,17 @@ bool SessionGenerate(ChromeMLSession session,
                 instance->model_instance->mtp_drafter_program_cache_data);
   }
 
-  if (options->enable_thinking) {
+  {
+    auto& state = GetLastGenerateOptionsState();
+    base::AutoLock auto_lock(state.lock);
+    state.options = CapturedGenerateOptions{
+        .session_enable_thinking = instance->enable_thinking,
+        .enable_thinking = options->enable_thinking,
+        .thinking_token_budget = options->thinking_token_budget,
+    };
+  }
+
+  if (instance->enable_thinking && options->enable_thinking) {
     std::string thought_str =
         "Thinking (budget=" +
         base::NumberToString(options->thinking_token_budget) + ")";
@@ -806,6 +829,18 @@ std::optional<CapturedAsrStreamOptions> GetLastAsrStreamOptionsForTesting() {
 
 void ResetLastAsrStreamOptionsForTesting() {
   auto& state = GetLastAsrStreamOptionsState();
+  base::AutoLock auto_lock(state.lock);
+  state.options.reset();
+}
+
+std::optional<CapturedGenerateOptions> GetLastGenerateOptionsForTesting() {
+  auto& state = GetLastGenerateOptionsState();
+  base::AutoLock auto_lock(state.lock);
+  return state.options;
+}
+
+void ResetLastGenerateOptionsForTesting() {
+  auto& state = GetLastGenerateOptionsState();
   base::AutoLock auto_lock(state.lock);
   state.options.reset();
 }

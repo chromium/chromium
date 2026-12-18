@@ -472,9 +472,17 @@ TEST_F(ManifestSolutionFactoryTest, PropagatesModelCapabilities) {
     *config.mutable_feature() = SimpleComposeConfig();
     return config;
   }();
+  auto thinking_solution_config = []() {
+    proto::SolutionConfig config;
+    config.add_capabilities(
+        proto::OnDeviceModelCapability::ON_DEVICE_MODEL_CAPABILITY_THINKING);
+    *config.mutable_feature() = SimpleComposeConfig();
+    return config;
+  }();
   ScenarioBuilder(fake_.component_state())
       .AddBaseModel("model_A")
       .AddUnsafeSolution("case_A", "model_A", solution_config)
+      .AddUnsafeSolution("case_B", "model_A", thinking_solution_config)
       .Finish();
   fake_.Startup();
 
@@ -495,18 +503,33 @@ TEST_F(ManifestSolutionFactoryTest, PropagatesModelCapabilities) {
   // No unavailable info because capability is supported.
   EXPECT_FALSE(future.Get());
 
-  // Verify that an unsupported capability (e.g., Audio) fails.
-  on_device_model::Capabilities audio_caps;
-  audio_caps.Put(on_device_model::CapabilityFlags::kAudioInput);
-  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> audio_future;
-  fake_.client().CheckAvailability("case_A", audio_caps,
-                                   audio_future.GetCallback());
+  // Verify that unsupported capabilities (Audio and Thinking) fail.
+  for (on_device_model::CapabilityFlags unsupported_cap :
+       {on_device_model::CapabilityFlags::kAudioInput,
+        on_device_model::CapabilityFlags::kThinking}) {
+    SCOPED_TRACE(static_cast<int>(unsupported_cap));
+    base::test::TestFuture<mojom::ModelUnavailableInfoPtr> unsupported_future;
+    fake_.client().CheckAvailability("case_A", {unsupported_cap},
+                                     unsupported_future.GetCallback());
+    EXPECT_EQ(unsupported_future.Get(),
+              mojom::ModelUnavailableInfo::New(
+                  mojom::ModelUnavailableReason::kNotSupported,
+                  mojom::ModelNotSupportedDetailedReason::
+                      kModelAdaptationNotAvailable));
+  }
 
-  EXPECT_EQ(audio_future.Get(),
-            mojom::ModelUnavailableInfo::New(
-                mojom::ModelUnavailableReason::kNotSupported,
-                mojom::ModelNotSupportedDetailedReason::
-                    kModelAdaptationNotAvailable));
+  // Verify that a solution advertising thinking supports kThinking.
+  auto& thinking_subscriber = fake_.client().GetSubscriber("case_B");
+  fake_.client().RequestAssetsFor("case_B");
+  base::test::TestFuture<base::WeakPtr<ModelClient>> thinking_client_future;
+  thinking_subscriber.WaitForClient(thinking_client_future.GetCallback());
+  ASSERT_TRUE(thinking_client_future.Take());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> thinking_future;
+  fake_.client().CheckAvailability(
+      "case_B", {on_device_model::CapabilityFlags::kThinking},
+      thinking_future.GetCallback());
+  EXPECT_FALSE(thinking_future.Get());
 }
 
 TEST_F(ManifestSolutionFactoryTest, IdleTimeoutOverride) {

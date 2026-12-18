@@ -1177,13 +1177,15 @@ AILanguageModel::AILanguageModel(
         << "Starting on-device session for LanguageModel with params: "
         << base::StringPrintf(
                "{max_tokens=%u, top_k=%u, temperature=%.2f, image_input=%d, "
-               "audio_input=%d}",
+               "audio_input=%d, thinking=%d}",
                session_params_->max_tokens, session_params_->top_k,
                session_params_->temperature,
                session_params_->capabilities.Has(
                    on_device_model::CapabilityFlags::kImageInput),
                session_params_->capabilities.Has(
-                   on_device_model::CapabilityFlags::kAudioInput));
+                   on_device_model::CapabilityFlags::kAudioInput),
+               session_params_->capabilities.Has(
+                   on_device_model::CapabilityFlags::kThinking));
   }
 }
 
@@ -1372,6 +1374,8 @@ AILanguageModel::GetLanguageModelInstanceInfo() {
         input_types.insert(
             blink::mojom::AILanguageModelPromptType::kToolResponse);
         output_types.insert(blink::mojom::AILanguageModelPromptType::kToolCall);
+        break;
+      case on_device_model::CapabilityFlags::kThinking:
         break;
     }
   }

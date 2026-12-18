@@ -152,6 +152,9 @@ struct ChromeMLAdaptationDescriptor {
 
   // Whether the session is allowed to use speculative decoding (MTP).
   bool allow_speculative_decoding = false;
+
+  // Whether thinking mode is enabled for this session.
+  bool enable_thinking = false;
 };
 
 // A status value included with each output chunk.
@@ -291,6 +294,8 @@ struct ChromeMLGenerateOptions {
   // How to return the generated tokens.
   const ChromeMLGenerateOutputFn* output_fn;
   // Whether thinking mode is enabled for this generation call.
+  // TODO(crbug.com/546151578): Remove once the internal backend reads
+  // `ChromeMLAdaptationDescriptor::enable_thinking` directly.
   bool enable_thinking = false;
   // Maximum number of thinking tokens allowed before closing the thought block.
   uint32_t thinking_token_budget = 0;
@@ -314,6 +319,8 @@ struct ChromeMLExecuteOptions {
   ChromeMLConstraint constraint;
 
   // Whether thinking mode is enabled for this execution call.
+  // TODO(crbug.com/546151578): Remove once the internal backend reads
+  // `ChromeMLAdaptationDescriptor::enable_thinking` directly.
   bool enable_thinking = false;
   // Maximum number of thinking tokens allowed before closing the thought block.
   uint32_t thinking_token_budget = 0;

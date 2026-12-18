@@ -120,6 +120,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionAccessor {
   // ASR streams created on this session.
   ChromeMLModel postprocessor_model_ = 0;
   ChromeMLSession session_ = 0;
+  bool enable_thinking_ = false;
   ChromeMLASRStream asr_stream_ = 0;
 };
 

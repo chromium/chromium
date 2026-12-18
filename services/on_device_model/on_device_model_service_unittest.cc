@@ -3697,23 +3697,104 @@ TEST_F(OnDeviceModelServiceTest, AsrStreamInitializationFailure) {
   EXPECT_THAT(response.responses(), ElementsAre("test"));
 }
 
-TEST_F(OnDeviceModelServiceTest, GenerateWithThinking) {
-  auto model = LoadModel();
+mojo::Remote<mojom::Session> StartSessionForThinkingTest(
+    mojom::OnDeviceModel& model,
+    mojom::SessionParamsPtr params,
+    mojom::AppendOptionsPtr input) {
   mojo::Remote<mojom::Session> session;
-  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
-  session->Append(MakeInput("solve"), {});
+  model.StartSession(session.BindNewPipeAndPassReceiver(), std::move(params));
+  session->Append(std::move(input), {});
+  return session;
+}
 
+uint32_t GenerateWithThinkingAndVerify(
+    mojo::Remote<mojom::Session>& session,
+    bool request_enable_thinking,
+    uint32_t request_budget,
+    fake_ml::CapturedGenerateOptions expected_captured,
+    const std::vector<std::string>& expected_thoughts) {
+  fake_ml::ResetLastGenerateOptionsForTesting();
   TestResponseHolder response;
   auto options = mojom::GenerateOptions::New();
-  options->enable_thinking = true;
-  options->thinking_token_budget = 512;
+  options->enable_thinking = request_enable_thinking;
+  options->thinking_token_budget = request_budget;
   session->Generate(std::move(options), response.BindRemote());
   response.WaitForCompletion();
 
-  EXPECT_THAT(response.thoughts(), ElementsAre("Thinking (budget=512)"));
+  EXPECT_TRUE(response.complete());
+  EXPECT_EQ(response.thoughts(), expected_thoughts);
   EXPECT_THAT(response.responses(), ElementsAre("solve"));
+  EXPECT_EQ(fake_ml::GetLastGenerateOptionsForTesting(), expected_captured);
+  return response.output_token_count();
+}
+
+TEST_F(OnDeviceModelServiceTest, GenerateWithThinking) {
+  auto model = LoadModel();
+  auto params = mojom::SessionParams::New();
+  params->capabilities.Put(CapabilityFlags::kThinking);
+  auto session = StartSessionForThinkingTest(*model, std::move(params),
+                                             MakeInput("solve"));
+
   // 1 visible text chunk + 1 EOS token; the thought chunk is excluded.
-  EXPECT_EQ(response.output_token_count(), 2u);
+  EXPECT_EQ(GenerateWithThinkingAndVerify(session,
+                                          /*request_enable_thinking=*/true,
+                                          /*request_budget=*/512u,
+                                          {.session_enable_thinking = true,
+                                           .enable_thinking = true,
+                                           .thinking_token_budget = 512u},
+                                          {"Thinking (budget=512)"}),
+            2u);
+}
+
+TEST_F(OnDeviceModelServiceTest, ClonePreservesThinking) {
+  auto model = LoadModel();
+  auto params = mojom::SessionParams::New();
+  params->capabilities.Put(CapabilityFlags::kThinking);
+  auto session = StartSessionForThinkingTest(*model, std::move(params),
+                                             MakeInput("solve"));
+
+  mojo::Remote<mojom::Session> cloned_session;
+  session->Clone(cloned_session.BindNewPipeAndPassReceiver());
+  GenerateWithThinkingAndVerify(cloned_session,
+                                /*request_enable_thinking=*/true,
+                                /*request_budget=*/256u,
+                                {.session_enable_thinking = true,
+                                 .enable_thinking = true,
+                                 .thinking_token_budget = 256u},
+                                {"Thinking (budget=256)"});
+}
+
+TEST_F(OnDeviceModelServiceTest, GenerateWithThinkingDisabledPerCall) {
+  auto model = LoadModel();
+  auto params = mojom::SessionParams::New();
+  params->capabilities.Put(CapabilityFlags::kThinking);
+  auto session = StartSessionForThinkingTest(*model, std::move(params),
+                                             MakeInput("solve"));
+
+  // Passing a non-zero budget with `enable_thinking=false` clears the budget
+  // in `SessionAccessor::GenerateInternal()` and emits no thoughts.
+  GenerateWithThinkingAndVerify(session, /*request_enable_thinking=*/false,
+                                /*request_budget=*/256u,
+                                {.session_enable_thinking = true,
+                                 .enable_thinking = false,
+                                 .thinking_token_budget = 0u},
+                                {});
+}
+
+TEST_F(OnDeviceModelServiceTest, GenerateWithoutThinkingCapabilityClamps) {
+  auto model = LoadModel();
+  for (bool use_null_params : {false, true}) {
+    SCOPED_TRACE(testing::Message() << "use_null_params=" << use_null_params);
+    auto session = StartSessionForThinkingTest(
+        *model, use_null_params ? nullptr : mojom::SessionParams::New(),
+        MakeInput("solve"));
+    GenerateWithThinkingAndVerify(session, /*request_enable_thinking=*/true,
+                                  /*request_budget=*/512u,
+                                  {.session_enable_thinking = false,
+                                   .enable_thinking = false,
+                                   .thinking_token_budget = 0u},
+                                  {});
+  }
 }
 
 TEST_F(OnDeviceModelServiceTest, AsrStreamSpeculativeDecodingDefaultDisabled) {

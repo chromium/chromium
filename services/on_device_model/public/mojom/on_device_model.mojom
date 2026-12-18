@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 //
-// Next MinVersion: 13
+// Next MinVersion: 14
 
 module on_device_model.mojom;
 
@@ -157,6 +157,10 @@ struct Capabilities {
 
   // Whether this model will handle InputPieces containing audio.
   bool audio_input = false;
+
+  // Whether thinking mode is supported by a model or enabled for a session.
+  [MinVersion=13]
+  bool thinking = false;
 };
 
 // Params to describe a new session.
@@ -305,12 +309,13 @@ struct GenerateOptions {
   [MinVersion=3]
   bool add_output_tokens_to_context = false;
 
-  // Whether thinking mode is enabled for this generation call.
+  // Whether thinking mode is enabled for this generation call. Ignored unless
+  // `SessionParams.capabilities.thinking` was enabled for the session.
   [MinVersion=9]
   bool enable_thinking = false;
 
   // The maximum number of thinking tokens allowed before forcing transition to
-  // the final response.
+  // the final response. Ignored when thinking is disabled.
   [MinVersion=9]
   uint32 thinking_token_budget = 0;
 };

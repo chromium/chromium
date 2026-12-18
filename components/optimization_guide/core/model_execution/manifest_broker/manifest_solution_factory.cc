@@ -270,6 +270,10 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
             ON_DEVICE_MODEL_CAPABILITY_AUDIO_INPUT:
           capabilities.Put(on_device_model::CapabilityFlags::kAudioInput);
           break;
+        case proto::OnDeviceModelCapability::
+            ON_DEVICE_MODEL_CAPABILITY_THINKING:
+          capabilities.Put(on_device_model::CapabilityFlags::kThinking);
+          break;
         default:
           break;
       }

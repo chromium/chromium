@@ -36,6 +36,8 @@ enum OnDeviceModelCapability {
   ON_DEVICE_MODEL_CAPABILITY_IMAGE_INPUT = 1;
   // The model supports taking audio input.
   ON_DEVICE_MODEL_CAPABILITY_AUDIO_INPUT = 2;
+  // The model supports thinking mode.
+  ON_DEVICE_MODEL_CAPABILITY_THINKING = 3;
 }
 
 message OnDeviceModelExecutionFeatureConfig {

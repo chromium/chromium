@@ -164,9 +164,8 @@ interface ModelBroker {
   // Checks whether a model solution is available for `use_case` with required
   // `capabilities` without triggering asset downloads. Returns null
   // `unavailable_info` when a session can be created immediately.
-  // Note: `on_device_model.mojom.Capabilities` currently only serializes
-  // `image_input` and `audio_input`; `kToolUse` is assumed supported when
-  // enabled in Blink (see crbug.com/422803232).
+  // Note: `kToolUse` is not yet serialized in `Capabilities`; it is assumed
+  // supported when enabled in Blink (see crbug.com/597498488).
   // A valid use case is either the string representation of an OnDeviceFeature
   // or a use case defined in the on-device model manifest. Invalid use cases
   // will be rejected via mojo::ReportBadMessage.

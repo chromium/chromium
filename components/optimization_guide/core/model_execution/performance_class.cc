@@ -523,6 +523,9 @@ PerformanceClassifier::GetPossibleOnDeviceCapabilities() const {
   if (SupportsAudioInput()) {
     capabilities.Put(on_device_model::CapabilityFlags::kAudioInput);
   }
+  if (IsDeviceCapable()) {
+    capabilities.Put(on_device_model::CapabilityFlags::kThinking);
+  }
   return capabilities;
 }
 
@@ -561,6 +564,9 @@ PerformanceClassifier::GetBrokerProperties() const {
   }
   if (capabilities.Has(on_device_model::CapabilityFlags::kToolUse)) {
     capabilities_strings.push_back("ToolUse");
+  }
+  if (capabilities.Has(on_device_model::CapabilityFlags::kThinking)) {
+    capabilities_strings.push_back("Thinking");
   }
   props.push_back(mojom::BrokerPropertyInfo::New(
       "Possible Capabilities", base::JoinString(capabilities_strings, ", ")));

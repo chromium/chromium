@@ -20,9 +20,11 @@ enum class CapabilityFlags {
   kAudioInput,
   // Model supports tool use (declarations, calls, and responses).
   kToolUse,
+  // Model supports thinking mode (reasoning channel and effort control).
+  kThinking,
 
   kMinValue = kImageInput,
-  kMaxValue = kToolUse,
+  kMaxValue = kThinking,
 };
 using Capabilities = base::EnumSet<CapabilityFlags>;
 

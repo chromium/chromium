@@ -353,6 +353,7 @@ void SessionAccessor::AsrAddAudioChunk(odmm::AudioDataPtr data) {
 void SessionAccessor::CloneFrom(SessionAccessor* other) {
   TRACE_EVENT("optimization_guide", "SessionAccessor::CloneFrom");
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  enable_thinking_ = other->enable_thinking_;
   session_ = chrome_ml_->CloneSession(other->session_);
 }
 
@@ -373,6 +374,8 @@ void SessionAccessor::CreateInternal(
     params->top_k = GetTopK(params->top_k);
     params->temperature = GetTemperature(params->temperature);
   }
+  enable_thinking_ =
+      params->capabilities.Has(on_device_model::CapabilityFlags::kThinking);
   ChromeMLAdaptationDescriptor descriptor = {
       .max_tokens = params->max_tokens,
       .top_k = params->top_k,
@@ -383,6 +386,7 @@ void SessionAccessor::CreateInternal(
           on_device_model::CapabilityFlags::kAudioInput),
       .allow_speculative_decoding = base::FeatureList::IsEnabled(
           on_device_model::features::kOnDeviceModelSpeculativeDecoding),
+      .enable_thinking = enable_thinking_,
   };
   VLOG(1) << __func__ << " starting session with: "
           << "max_tokens=" << descriptor.max_tokens << ", "
@@ -391,7 +395,8 @@ void SessionAccessor::CreateInternal(
           << "allow_speculative_decoding="
           << descriptor.allow_speculative_decoding << ", "
           << "enable_image_input=" << descriptor.enable_image_input << ", "
-          << "enable_audio_input=" << descriptor.enable_audio_input;
+          << "enable_audio_input=" << descriptor.enable_audio_input << ", "
+          << "enable_thinking=" << descriptor.enable_thinking;
   ChromeMLModelData data;
   std::string weights_path_str;
   if (adaptation_params) {
@@ -485,12 +490,15 @@ void SessionAccessor::GenerateInternal(
       return;
     }
   }
+  const bool enable_thinking =
+      enable_thinking_ && generate_options->enable_thinking;
   ChromeMLGenerateOptions options{
       .max_output_tokens = generate_options->max_output_tokens,
       .constraint = constraint,
       .output_fn = &output_fn,
-      .enable_thinking = generate_options->enable_thinking,
-      .thinking_token_budget = generate_options->thinking_token_budget,
+      .enable_thinking = enable_thinking,
+      .thinking_token_budget =
+          enable_thinking ? generate_options->thinking_token_budget : 0,
   };
   chrome_ml_->SessionGenerate(session_, &options, canceler->get());
 }

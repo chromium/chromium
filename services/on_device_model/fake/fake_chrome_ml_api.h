@@ -52,6 +52,16 @@ struct CapturedAsrStreamOptions {
   int32_t final_decoder_prefill_backoff = 0;
 };
 
+// Snapshot of the thinking fields passed to the most recent `SessionGenerate`
+// call, for test verification.
+struct CapturedGenerateOptions {
+  bool session_enable_thinking = false;
+  bool enable_thinking = false;
+  uint32_t thinking_token_budget = 0;
+
+  bool operator==(const CapturedGenerateOptions&) const = default;
+};
+
 COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)
 const ChromeMLAPI* GetFakeMlApi();
 
@@ -60,6 +70,12 @@ std::optional<CapturedAsrStreamOptions> GetLastAsrStreamOptionsForTesting();
 
 COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)
 void ResetLastAsrStreamOptionsForTesting();
+
+COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)
+std::optional<CapturedGenerateOptions> GetLastGenerateOptionsForTesting();
+
+COMPONENT_EXPORT(ON_DEVICE_MODEL_FAKE)
+void ResetLastGenerateOptionsForTesting();
 
 // TODO(crbug.com/540118700): Remove once the legacy engine has been removed and
 // all of these unittests use context_usage by default.

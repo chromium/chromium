@@ -370,7 +370,8 @@ void FakeOnDeviceSession::GenerateImpl(
     remote->OnResponse(std::move(chunk));
   }
 
-  if (options->enable_thinking) {
+  if (params_->capabilities.Has(CapabilityFlags::kThinking) &&
+      options->enable_thinking) {
     auto chunk = mojom::ResponseChunk::New();
     chunk->thought = "Thinking (budget=" +
                      base::NumberToString(options->thinking_token_budget) + ")";
@@ -501,6 +502,7 @@ void FakeOnDeviceModel::StartSession(
   if (!params) {
     params = mojom::SessionParams::New();
   }
+  settings_->recorded_session_params.push_back(params.Clone());
   AddSession(std::move(session), std::make_unique<FakeOnDeviceSession>(
                                      settings_, this, std::move(params)));
 }

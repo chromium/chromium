@@ -5552,6 +5552,59 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
                                     6);
 }
 
+TEST_F(AILanguageModelThinkingModeTest, SessionParamsThinkingCapabilityGating) {
+  SetTokenLimits(/*max_context_tokens=*/4096, /*max_output_tokens=*/4096);
+  const auto& recorded = fake_broker_->settings().recorded_session_params;
+
+  fake_broker_->settings().recorded_session_params.clear();
+  auto default_session = CreateSession();
+  ASSERT_EQ(recorded.size(), 1u);
+  EXPECT_FALSE(recorded[0]->capabilities.Has(
+      on_device_model::CapabilityFlags::kThinking));
+
+  fake_broker_->settings().recorded_session_params.clear();
+  auto none_session = CreateSession(
+      MakeThinkingOptions(ThinkingEffort::kNone, /*include_thoughts=*/false));
+  ASSERT_EQ(recorded.size(), 1u);
+  EXPECT_FALSE(recorded[0]->capabilities.Has(
+      on_device_model::CapabilityFlags::kThinking));
+
+  fake_broker_->settings().recorded_session_params.clear();
+  auto active_session = CreateSession(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/true));
+  ASSERT_EQ(recorded.size(), 1u);
+  EXPECT_TRUE(recorded[0]->capabilities.Has(
+      on_device_model::CapabilityFlags::kThinking));
+}
+
+TEST_F(AILanguageModelThinkingModeTest, ForkPreservesSessionThinking) {
+  SetTokenLimits(/*max_context_tokens=*/4096, /*max_output_tokens=*/4096);
+  auto session = CreateSession(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/true));
+
+  auto cloned = Fork(*session);
+  EXPECT_THAT(PromptAndGetThoughts(*cloned),
+              ElementsAre("Thinking (budget=512)"));
+}
+
+TEST_F(AILanguageModelThinkingModeTest,
+       ServiceCrashRecoveryPreservesSessionThinking) {
+  SetTokenLimits(/*max_context_tokens=*/4096, /*max_output_tokens=*/4096);
+  auto session = CreateSession(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/true));
+
+  const auto& recorded = fake_broker_->settings().recorded_session_params;
+  fake_broker_->settings().recorded_session_params.clear();
+  fake_broker_->launcher().CrashService();
+  task_environment()->RunUntilIdle();
+
+  EXPECT_THAT(PromptAndGetThoughts(*session),
+              ElementsAre("Thinking (budget=512)"));
+  ASSERT_EQ(recorded.size(), 1u);
+  EXPECT_TRUE(recorded[0]->capabilities.Has(
+      on_device_model::CapabilityFlags::kThinking));
+}
+
 TEST_F(AILanguageModelTest, RepetitionGuardDetectOnlyAndHaltTelemetry) {
   using Outcome = AILanguageModel::RepetitionGuardOutcome;
   using Result = optimization_guide::OnDeviceRequestTelemetryLogger::Result;

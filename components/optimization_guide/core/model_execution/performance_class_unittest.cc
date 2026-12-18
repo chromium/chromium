@@ -21,6 +21,7 @@
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/version_info/version_info.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/cpp/cpu.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/service_client.h"
@@ -212,6 +213,23 @@ TEST_F(PerformanceClassCapabilitiesTest,
   UpdatePerformanceClassPref(&prefs(), OnDeviceModelPerformanceClass::kHigh);
   UpdateVramPref(&prefs(), 5000);
   EXPECT_FALSE(classifier().SupportsAudioInput());
+}
+
+TEST_F(PerformanceClassCapabilitiesTest,
+       GetPossibleOnDeviceCapabilities_ThinkingCapableDevice) {
+  UpdatePerformanceClassPref(&prefs(), OnDeviceModelPerformanceClass::kHigh);
+  EXPECT_TRUE(classifier().GetPossibleOnDeviceCapabilities().Has(
+      on_device_model::CapabilityFlags::kThinking));
+}
+
+TEST_F(PerformanceClassCapabilitiesTest,
+       GetPossibleOnDeviceCapabilities_ThinkingIncapableDevice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      on_device_model::features::kOnDeviceModelCpuBackend);
+  UpdatePerformanceClassPref(&prefs(), OnDeviceModelPerformanceClass::kVeryLow);
+  EXPECT_FALSE(classifier().GetPossibleOnDeviceCapabilities().Has(
+      on_device_model::CapabilityFlags::kThinking));
 }
 
 class PerformanceClassifierTest : public testing::Test {
