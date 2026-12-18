@@ -9,12 +9,15 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_deref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/aggregated_journal_render_frame_binder.h"
 #include "chrome/browser/actor/javascript_dialog_interceptor.h"
 #include "chrome/browser/actor/tools/sensitive_data_taint.h"
@@ -169,6 +172,15 @@ void ExecuteJsToolHost::Invoke(DeprecatedToolCallback callback) {
     return;
   }
 
+  // Dismiss any pre-existing active or pending tab-modal JavaScript dialog only
+  // after target, TOCTOU, and taint checks pass so a prior dialog cannot block
+  // the renderer while this script runs, without disturbing dialogs for
+  // rejected invocations.
+  frame = DismissExistingDialogAndRevalidate(*frame, callback);
+  if (!frame) {
+    return;
+  }
+
   AggregatedJournalRenderFrameBinder::EnsureBound(journal(), *frame);
   tool_done_callback_ = std::move(callback);
 
@@ -188,9 +200,7 @@ void ExecuteJsToolHost::Invoke(DeprecatedToolCallback callback) {
       std::move(invocation), base::BindOnce(&ExecuteJsToolHost::OnToolInvoked,
                                             weak_ptr_factory_.GetWeakPtr()));
 
-  ActorSurface* actor_surface = actor_surface_handle_.Get();
-  CHECK(actor_surface);
-  Observe(actor_surface->GetWebContents());
+  Observe(content::WebContents::FromRenderFrameHost(frame));
   if (tabs::TabInterface* tab = actor_surface_handle_.GetTabHandle().Get()) {
     tab_will_detach_subscription_ = tab->RegisterWillDetach(
         base::BindRepeating(&ExecuteJsToolHost::OnTabWillBeRemoved,
@@ -279,6 +289,53 @@ void ExecuteJsToolHost::SanitizeResponse(mojom::ExecuteJsResponse& response) {
       }
     }
   }
+}
+
+content::RenderFrameHost* ExecuteJsToolHost::DismissExistingDialogAndRevalidate(
+    content::RenderFrameHost& initial_frame,
+    DeprecatedToolCallback& callback) {
+  // Closing a dialog runs callbacks synchronously, which may cancel and destroy
+  // `this`, replace or destroy the WebContents, swap out the primary main
+  // frame, or taint the document. Do not touch `initial_frame` after dismissal.
+  content::WebContents* target_web_contents =
+      content::WebContents::FromRenderFrameHost(&initial_frame);
+  CHECK(target_web_contents);
+  base::WeakPtr<ExecuteJsToolHost> weak_this = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      target_web_contents->GetWeakPtr();
+  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(
+      *target_web_contents);
+  if (!weak_this) {
+    // `CancelOngoingAct()` already cleared any buffered dialogs; do not clear
+    // again in case a new `execute_js` invocation started on the same contents.
+    return nullptr;
+  }
+  auto fail_after_dismiss = [&](mojom::ActionResultCode code,
+                                const std::string& message = "") {
+    if (weak_web_contents) {
+      JavaScriptDialogInterceptor::ClearInterceptedDialogs(*weak_web_contents);
+    }
+    // `PostErrorResult()` synchronously invokes `callback`, transitioning
+    // `ToolController` out of `kInvoking` and potentially destroying `this`.
+    PostErrorResult(std::move(callback), code, message);
+  };
+  if (!weak_web_contents ||
+      GetWebContentsIfSurfaceAlive(actor_surface_handle_.Get()) !=
+          weak_web_contents.get()) {
+    fail_after_dismiss(mojom::ActionResultCode::kTabWentAway);
+    return nullptr;
+  }
+  content::RenderFrameHost* frame = target_document_.AsRenderFrameHostIfValid();
+  if (!frame || !frame->IsInPrimaryMainFrame()) {
+    fail_after_dismiss(mojom::ActionResultCode::kFrameWentAway);
+    return nullptr;
+  }
+  if (CanScriptReachTaintedDocument(*frame)) {
+    fail_after_dismiss(mojom::ActionResultCode::kExecuteJsDocumentTainted,
+                       kDocumentTaintedMessage);
+    return nullptr;
+  }
+  return frame;
 }
 
 void ExecuteJsToolHost::OnToolInvoked(mojom::ActionResultPtr result) {

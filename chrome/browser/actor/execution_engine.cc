@@ -1403,6 +1403,19 @@ void ExecutionEngine::RemoveObserver(StateObserver* observer) {
 }
 
 void ExecutionEngine::DidUninterruptTask() {
+  if (task_->IsUnderActorControl() &&
+      javascript_dialog_interception_contents_ && tool_controller_ &&
+      tool_controller_->IsInvoking()) {
+    // Dismissing a dialog runs callbacks synchronously, which may cancel the
+    // ongoing act (e.g. via Stop() or Pause()) or re-interrupt the task.
+    base::WeakPtr<ExecutionEngine> weak_this = GetActSequenceWeakPtr();
+    JavaScriptDialogInterceptor::DismissExistingTabModalDialog(
+        *javascript_dialog_interception_contents_);
+    if (!weak_this || !task_->IsUnderActorControl() ||
+        task_->GetState() == ActorTask::State::kWaitingOnUser) {
+      return;
+    }
+  }
   if (pending_async_completions_ == 0 && deferred_finish_tool_invoke_) {
     std::move(deferred_finish_tool_invoke_).Run();
   }
@@ -1411,6 +1424,12 @@ void ExecutionEngine::DidUninterruptTask() {
 bool ExecutionEngine::TabsCanOpenNewWebContents() const {
   return state() == State::kToolInvoke && !is_settling_pending_observation_ &&
          GetInProgressToolRequest().RequiresOpeningWebContents();
+}
+
+bool ExecutionEngine::IsInterceptingJavaScriptDialogs(
+    const content::WebContents& web_contents) const {
+  return javascript_dialog_interception_contents_.get() == &web_contents &&
+         tool_controller_ && tool_controller_->IsInvoking();
 }
 
 base::WeakPtr<ExecutionEngine> ExecutionEngine::GetWeakPtr() {
@@ -1423,6 +1442,10 @@ void ExecutionEngine::CancelOngoingAct(mojom::ActionResultCode reason) {
   inter_action_delay_timer_.Stop();
   pending_async_completions_ = 0;
   is_settling_pending_observation_ = false;
+  if (base::WeakPtr<content::WebContents> dialog_contents =
+          std::exchange(javascript_dialog_interception_contents_, nullptr)) {
+    JavaScriptDialogInterceptor::ClearInterceptedDialogs(*dialog_contents);
+  }
   CHECK(tool_controller_);
   tool_controller_->Cancel();
 
@@ -1575,6 +1598,7 @@ void ExecutionEngine::ProcessNextFromDispatcher() {
   executing_request_.reset();
   ++executing_request_id_;
   external_tool_failure_reason_.reset();
+  javascript_dialog_interception_contents_.reset();
 
   ExecutionEngineDispatcher::NextAction next =
       CurrentDispatcher().GetNext(*this);
@@ -1901,18 +1925,25 @@ void ExecutionEngine::FinishedUiPreInvoke(mojom::ActionResultPtr result) {
         contents->GetPrimaryMainFrame()->GetNavigationId();
   }
 
-  // Discard any dialogs buffered between actions (for example while reflecting
-  // or during an earlier action that failed validation) so this action only
-  // reports dialogs fired during its own invocation.
+  // For requests that intercept JavaScript dialogs, discard any stale buffered
+  // dialogs and pin the target WebContents for this invocation. Interception is
+  // gated on `tool_controller_->IsInvoking()`, so failed target/TOCTOU checks
+  // never open the window and it closes synchronously when the tool finishes.
+  CHECK(!javascript_dialog_interception_contents_);
   if (content::WebContents* dialog_contents =
           GetWebContentsForDialogAttachment(current_action)) {
     JavaScriptDialogInterceptor::ClearInterceptedDialogs(*dialog_contents);
+    javascript_dialog_interception_contents_ = dialog_contents->GetWeakPtr();
   }
 
   SetState(State::kToolInvoke);
+  base::WeakPtr<ExecutionEngine> weak_this = GetActSequenceWeakPtr();
   tool_controller_->Invoke(base::BindOnce(&ExecutionEngine::FinishedToolInvoke,
                                           GetActSequenceWeakPtr()),
                            GetDeferredObservation());
+  if (!weak_this) {
+    return;
+  }
 
   if (tool_invoke_callback_for_testing_) {
     std::move(tool_invoke_callback_for_testing_).Run();
@@ -1930,7 +1961,7 @@ void ExecutionEngine::FinishedToolInvoke(ToolResult tool_result) {
   // so dialogs fired while waiting on the user are not attributed to the
   // already-finished tool.
   std::vector<InterceptedJavaScriptDialog> javascript_dialogs =
-      TakeInterceptedJavaScriptDialogs(GetInProgressToolRequest());
+      TakeInterceptedJavaScriptDialogs();
 
   if (tool_invoke_complete_callback_for_testing_) {
     std::move(tool_invoke_complete_callback_for_testing_).Run();
@@ -2624,6 +2655,9 @@ ActorSurface* ExecutionEngine::GetSurfaceForValidation(
 
 content::WebContents* ExecutionEngine::GetWebContentsForDialogAttachment(
     const ToolRequest& request) {
+  if (!request.InterceptsJavaScriptDialogs()) {
+    return nullptr;
+  }
   ActorSurfaceHandle surface_handle = request.GetActorSurfaceForValidation();
   if (surface_handle.is_null()) {
     surface_handle = task_->GetLastActuatedActorSurface();
@@ -2633,9 +2667,9 @@ content::WebContents* ExecutionEngine::GetWebContentsForDialogAttachment(
 }
 
 std::vector<InterceptedJavaScriptDialog>
-ExecutionEngine::TakeInterceptedJavaScriptDialogs(const ToolRequest& request) {
-  content::WebContents* web_contents =
-      GetWebContentsForDialogAttachment(request);
+ExecutionEngine::TakeInterceptedJavaScriptDialogs() {
+  base::WeakPtr<content::WebContents> web_contents =
+      std::exchange(javascript_dialog_interception_contents_, nullptr);
   if (!web_contents) {
     return {};
   }

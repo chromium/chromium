@@ -229,9 +229,13 @@ BASE_DECLARE_FEATURE(kActorExecuteJsTool);
 // blocked enterprise clients.
 BASE_DECLARE_FEATURE(kActorExecuteJsForEnterprise);
 // When enabled, JavaScript dialogs (`alert`, `confirm`, `prompt`) triggered on
-// WebContents controlled by an active actor task are intercepted and
-// auto-dismissed at the browser layer, and their type and message are recorded
-// on the action result.
+// the target WebContents during an `ExecuteJsTool` (`execute_js`) invocation
+// (while controlled by an active actor task) are intercepted and auto-dismissed
+// at the browser layer, and their type and message are recorded on the action
+// result. Pre-existing active or pending tab-modal dialogs on the target
+// WebContents are also dismissed (without being recorded) immediately before an
+// `execute_js` invocation runs or when a task interrupted mid-`execute_js` is
+// uninterrupted under actor control.
 BASE_DECLARE_FEATURE(kActorInterceptJavaScriptDialogs);
 
 // When enabled, the isolated world that `ExecuteJsTool` runs scripts in gets a

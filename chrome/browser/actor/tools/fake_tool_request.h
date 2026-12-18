@@ -35,12 +35,18 @@ class FakeToolRequest : public ToolRequest {
   void Apply(ToolRequestVisitorFunctor& f) const override;
   std::string_view Name() const override;
   ActorSurfaceHandle GetActorSurfaceHandle() const override;
+  bool InterceptsJavaScriptDialogs() const override;
+
+  void set_intercepts_javascript_dialogs(bool value) {
+    intercepts_javascript_dialogs_ = value;
+  }
 
  private:
   mutable base::OnceCallback<void(DeprecatedToolCallback)> on_invoke_;
   mutable base::OnceCallback<void(ToolResultCallback)> on_invoke_result_;
   mutable base::OnceClosure on_destroy_;
   ActorSurfaceHandle actor_surface_handle_;
+  bool intercepts_javascript_dialogs_ = false;
 };
 
 }  // namespace actor

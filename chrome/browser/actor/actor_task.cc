@@ -852,12 +852,11 @@ void ActorTask::Uninterrupt(std::optional<State> new_state) {
         // If the user navigated while interrupted with user control,
         // PrimaryPageChanged() detached `controlled_state` from its
         // WebContents. Resolve the current contents from the surface handle so
-        // any modal dialog opened on the post-navigation page is still
-        // dismissed.
+        // `controlled_state` can be re-attached and the post-navigation
+        // history entry recorded.
         contents = GetWebContentsIfSurfaceAlive(actor_surface_handle.Get());
       }
       if (contents) {
-        JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*contents);
         // Re-attach if the user's navigation detached `controlled_state`.
         if (!controlled_state->web_contents()) {
           DidContentsEnterActorControl(controlled_state.get(), contents);
@@ -1531,7 +1530,6 @@ void ActorTask::DidTabEnterActorControl(
   if (tab) {
     ObserveTabDiscard(*state, *tab);
   }
-  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*contents);
   DidContentsEnterActorControl(state, contents);
 
   RecomputeHasVisibleTab();

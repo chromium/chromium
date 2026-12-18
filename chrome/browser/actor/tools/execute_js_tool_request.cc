@@ -57,4 +57,8 @@ ToolRequest::CreateToolResult ExecuteJsToolRequest::CreateTool(
           MakeOkResult()};
 }
 
+bool ExecuteJsToolRequest::InterceptsJavaScriptDialogs() const {
+  return true;
+}
+
 }  // namespace actor

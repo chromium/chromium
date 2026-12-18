@@ -102,6 +102,10 @@ bool ToolRequest::RequiresOpeningWebContents() const {
   return false;
 }
 
+bool ToolRequest::InterceptsJavaScriptDialogs() const {
+  return false;
+}
+
 std::unique_ptr<ExecutionEngineDispatcher> ToolRequest::CreateDispatcher()
     const {
   return nullptr;

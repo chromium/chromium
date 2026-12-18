@@ -21,6 +21,7 @@
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_util.h"
+#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/aggregated_journal.h"
@@ -105,10 +106,23 @@ JavaScriptDialogInterceptor::~JavaScriptDialogInterceptor() = default;
 content::JavaScriptDialogManager*
 JavaScriptDialogInterceptor::MaybeGetForWebContents(
     content::WebContents* web_contents) {
-  // Check for an active actor task before querying the feature flag so regular
-  // non-actor Chrome dialogs do not prematurely activate the
-  // `kActorInterceptJavaScriptDialogs` Finch field trial.
-  if (!HaveActiveTaskForContents(web_contents)) {
+  // Check for an active actor task currently invoking a dialog-intercepting
+  // tool on `web_contents` before querying the feature flag so non-actor
+  // dialogs, idle/reflecting periods, sibling tabs, and other actor actions do
+  // not prematurely activate the `kActorInterceptJavaScriptDialogs` Finch field
+  // trial.
+  if (!web_contents) {
+    return nullptr;
+  }
+  ActorKeyedService* actor_service =
+      ActorKeyedService::Get(web_contents->GetBrowserContext());
+  if (!actor_service) {
+    return nullptr;
+  }
+  const ActorTask* task =
+      actor_service->GetActingActorTaskForWebContents(web_contents);
+  if (!task || !task->GetExecutionEngine().IsInterceptingJavaScriptDialogs(
+                   *web_contents)) {
     return nullptr;
   }
 
@@ -149,8 +163,8 @@ void JavaScriptDialogInterceptor::ClearInterceptedDialogs(
 void JavaScriptDialogInterceptor::DismissExistingTabModalDialog(
     content::WebContents& web_contents) {
   // Check whether a tab-modal or pending dialog actually exists before querying
-  // the feature flag so dialog-free actor tabs and headless surfaces do not
-  // prematurely activate `kActorInterceptJavaScriptDialogs`.
+  // the feature flag so dialog-free `execute_js` invocations and headless
+  // surfaces do not prematurely activate `kActorInterceptJavaScriptDialogs`.
   javascript_dialogs::TabModalDialogManager* tab_modal_manager =
       javascript_dialogs::TabModalDialogManager::FromWebContents(&web_contents);
   if (!tab_modal_manager || !tab_modal_manager->HasDialogOrPendingDialog() ||

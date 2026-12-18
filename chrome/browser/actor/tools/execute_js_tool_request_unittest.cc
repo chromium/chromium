@@ -5,16 +5,20 @@
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/tools/dry_run_tool_request_adapter.h"
+#include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/actor/core/actor_features.h"
@@ -44,6 +48,13 @@ TEST(ExecuteJsToolRequestTest, BuildToolRequest_ValidProto_ReturnsRequest) {
                        BuildToolRequest(actions));
   ASSERT_EQ(1u, requests.size());
   EXPECT_EQ(requests[0]->Name(), ExecuteJsToolRequest::kName);
+  EXPECT_TRUE(requests[0]->InterceptsJavaScriptDialogs());
+
+  DryRunToolRequestAdapter dry_run(std::move(requests[0]), "DryRunExecuteJs");
+  EXPECT_FALSE(dry_run.InterceptsJavaScriptDialogs());
+
+  WaitToolRequest wait_request(base::Seconds(1));
+  EXPECT_FALSE(wait_request.InterceptsJavaScriptDialogs());
 }
 
 TEST(ExecuteJsToolRequestTest, BuildToolRequest_FeatureDisabled_ReturnsError) {

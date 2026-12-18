@@ -38,6 +38,7 @@ class ExecuteJsToolRequest : public TabToolRequest {
   ToolRequest::CreateToolResult CreateTool(
       TaskId task_id,
       ToolDelegate& tool_delegate) const override;
+  bool InterceptsJavaScriptDialogs() const override;
 
  private:
   base::UnguessableToken target_document_id_;

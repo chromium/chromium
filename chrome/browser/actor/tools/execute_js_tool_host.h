@@ -65,6 +65,18 @@ class ExecuteJsToolHost : public Tool, content::WebContentsObserver {
   void DidStartNavigation(
       content::NavigationHandle* navigation_handle) override;
 
+  // Dismisses any pre-existing active or pending tab-modal JavaScript dialog
+  // on `initial_frame`'s WebContents, then re-validates that `this`, the
+  // target surface/WebContents, and the target primary main frame remain alive
+  // and untainted (closing a dialog runs callbacks synchronously). Returns the
+  // re-validated frame with `callback` untouched on success. Returns nullptr if
+  // `this` was synchronously destroyed (leaving `callback` untouched) or
+  // re-validation failed (consuming `callback` via `PostErrorResult()`, which
+  // may destroy `this`); callers must return immediately without touching
+  // `this`.
+  content::RenderFrameHost* DismissExistingDialogAndRevalidate(
+      content::RenderFrameHost& initial_frame,
+      DeprecatedToolCallback& callback);
   void OnToolInvoked(mojom::ActionResultPtr result);
   void OnDocumentTainted(content::RenderFrameHost& tainted_rfh);
   void PostErrorResult(DeprecatedToolCallback tool_callback,

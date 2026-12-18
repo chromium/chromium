@@ -65,4 +65,8 @@ ActorSurfaceHandle FakeToolRequest::GetActorSurfaceHandle() const {
   return actor_surface_handle_;
 }
 
+bool FakeToolRequest::InterceptsJavaScriptDialogs() const {
+  return intercepts_javascript_dialogs_;
+}
+
 }  // namespace actor

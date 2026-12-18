@@ -145,6 +145,14 @@ class ToolRequest {
   // is implemented.
   virtual bool RequiresOpeningWebContents() const;
 
+  // Returns true if JavaScript dialogs (`alert`, `confirm`, `prompt`) on the
+  // target WebContents should be intercepted and auto-dismissed while this tool
+  // is actively invoking (subject to `kActorInterceptJavaScriptDialogs`).
+  // Currently overridden only by `ExecuteJsToolRequest` in production, and
+  // intentionally not forwarded by `DryRunToolRequestAdapter` so dry runs
+  // remain side-effect-free.
+  virtual bool InterceptsJavaScriptDialogs() const;
+
  private:
   bool is_followup_ = false;
   bool skip_observation_delay_ = false;

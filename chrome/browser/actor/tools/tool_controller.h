@@ -96,6 +96,11 @@ class ToolController {
   // previously invoked tool.
   void ResetActiveTool();
 
+  // Returns true while the active tool has passed pre-invoke validation and is
+  // executing (between `Invoke()` entering `kInvoking` and transitioning to
+  // `kPostInvoke` or `kReady`).
+  bool IsInvoking() const { return state_ == State::kInvoking; }
+
   // Returns true if a previous deferred `Invoke()` left an unsettled
   // observation delayer. Only meaningful between tool invocations.
   bool HasPendingObservation() const;

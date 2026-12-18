@@ -104,9 +104,9 @@ enum class JavaScriptDialogType {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorJavaScriptDialogType)
 
 // Details of a JavaScript dialog (`window.alert`, `window.confirm`, or
-// `window.prompt`) intercepted and auto-dismissed at the browser layer while
-// an actor task is controlling a WebContents. Mirrors
-// ExecuteJsResult.JavaScriptDialog in actions_data.proto.
+// `window.prompt`) intercepted and auto-dismissed at the browser layer during
+// an `ExecuteJsTool` invocation on a WebContents controlled by an active actor
+// task. Mirrors ExecuteJsResult.JavaScriptDialog in actions_data.proto.
 struct InterceptedJavaScriptDialog {
   JavaScriptDialogType type = JavaScriptDialogType::kAlert;
   std::string dialog_message;
@@ -130,11 +130,11 @@ struct ToolResultWithLatencyInfo {
   // `tool_result.deprecated_action_result()->execute_js_response` is present.
   std::string tool_name;
   // JavaScript dialogs intercepted on the target WebContents during this
-  // action's execution (in chronological order, capped at
-  // `JavaScriptDialogInterceptor::kMaxInterceptedDialogs`). Populated for all
-  // actions, though `CopyExecuteJsResults()` currently only serializes dialogs
-  // for `ExecuteJsTool` actions into `ActionsResult.execute_js_results`.
-  // TODO(b/586645337): Export dialogs for non-ExecuteJs actions as well.
+  // action's invocation (in chronological order, capped at
+  // `JavaScriptDialogInterceptor::kMaxInterceptedDialogs`). Populated only for
+  // requests with `ToolRequest::InterceptsJavaScriptDialogs()` enabled
+  // (currently only `ExecuteJsTool`), and serialized by
+  // `CopyExecuteJsResults()` into `ActionsResult.execute_js_results`.
   std::vector<InterceptedJavaScriptDialog> javascript_dialogs;
 
   ToolResultWithLatencyInfo(
