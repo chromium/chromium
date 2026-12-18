@@ -18,7 +18,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace blink {
@@ -130,7 +130,7 @@ class CONTENT_EXPORT Page : public base::SupportsUserData {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns a reference to Page Java counterpart.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaPage() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaPage() = 0;
 #endif
 
  private:

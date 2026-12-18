@@ -9,13 +9,11 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "base/unguessable_token.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
 
@@ -35,16 +33,14 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   ~RenderFrameHostAndroid() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Methods called from Java
-  base::android::ScopedJavaLocalRef<jobject> GetLastCommittedURL(
-      JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetLastCommittedURL(JNIEnv* env) const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetLastCommittedOrigin(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetLastCommittedOrigin(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env);
 
   bool IsOutermostMainFrame(JNIEnv* env) const;
 
@@ -70,10 +66,9 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   bool IsRenderFrameLive(JNIEnv* env) const;
 
-  void GetInterfaceToRendererFrame(
-      JNIEnv* env,
-      base::android::JavaRef<jstring> interface_name,
-      int64_t message_pipe_handle) const;
+  void GetInterfaceToRendererFrame(JNIEnv* env,
+                                   jni_zero::JavaRef<jstring> interface_name,
+                                   int64_t message_pipe_handle) const;
 
   void TerminateRendererDueToBadMessage(JNIEnv* env, int32_t reason) const;
 
@@ -81,37 +76,36 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   void PerformGetAssertionWebAuthSecurityChecks(
       JNIEnv* env,
-      base::android::JavaRef<jstring>,
-      base::android::JavaRef<jobject>,
+      jni_zero::JavaRef<jstring>,
+      jni_zero::JavaRef<jobject>,
       bool is_payment_credential_get_assertion,
-      base::android::JavaRef<jobject> remote_desktop_client_override_origin,
-      base::android::JavaRef<jstring> app_id,
-      base::android::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<jobject> remote_desktop_client_override_origin,
+      jni_zero::JavaRef<jstring> app_id,
+      jni_zero::JavaRef<jobject> callback) const;
 
   void PerformMakeCredentialWebAuthSecurityChecks(
       JNIEnv* env,
-      base::android::JavaRef<jstring>,
-      base::android::JavaRef<jobject>,
+      jni_zero::JavaRef<jstring>,
+      jni_zero::JavaRef<jobject>,
       bool is_payment_credential_creation,
-      base::android::JavaRef<jobject> remote_desktop_client_override_origin,
-      base::android::JavaRef<jstring> app_id,
-      base::android::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<jobject> remote_desktop_client_override_origin,
+      jni_zero::JavaRef<jstring> app_id,
+      jni_zero::JavaRef<jobject> callback) const;
 
   void PerformReportWebAuthSecurityChecks(
       JNIEnv* env,
-      base::android::JavaRef<jstring>,
-      base::android::JavaRef<jobject>,
-      base::android::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<jstring>,
+      jni_zero::JavaRef<jobject>,
+      jni_zero::JavaRef<jobject> callback) const;
 
   int32_t GetLifecycleState(JNIEnv* env) const;
 
   void InsertVisualStateCallback(base::OnceCallback<void(bool)> callback);
 
-  void ExecuteJavaScriptInIsolatedWorld(
-      JNIEnv* env,
-      base::android::JavaRef<jstring> jstring,
-      int32_t jworldId,
-      base::android::JavaRef<jobject> jcallback);
+  void ExecuteJavaScriptInIsolatedWorld(JNIEnv* env,
+                                        jni_zero::JavaRef<jstring> jstring,
+                                        int32_t jworldId,
+                                        jni_zero::JavaRef<jobject> jcallback);
 
   bool HasHitTestDataForTesting(JNIEnv* env);
 
@@ -123,7 +117,7 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
  private:
   const raw_ptr<RenderFrameHostImpl> render_frame_host_;
-  JavaObjectWeakGlobalRef obj_;
+  jni_zero::ScopedJavaGlobalWeakRef obj_;
 };
 
 }  // namespace content

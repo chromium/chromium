@@ -16,7 +16,7 @@
 #include "third_party/blink/public/common/messaging/web_message_port.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_FUCHSIA) ||           \
@@ -53,11 +53,11 @@ class CONTENT_EXPORT MessagePortProvider {
   static void PostMessageToFrame(
       Page& page,
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& source_origin,
-      const base::android::JavaRef<jstring>& target_origin,
+      jni_zero::JavaRef<jstring> source_origin,
+      jni_zero::JavaRef<jstring> target_origin,
       /* org.chromium.content_public.browser.MessagePayload */
-      const base::android::JavaRef<jobject>& payload,
-      const base::android::JavaRef<jobjectArray>& ports);
+      jni_zero::JavaRef<jobject> payload,
+      jni_zero::JavaRef<jobjectArray> ports);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Fuchsia WebEngine always uses this version.

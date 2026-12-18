@@ -9,21 +9,21 @@
 #include <string>
 
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/blink/public/common/page_state/page_state_serialization.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_main_dex_jni/ResourceRequestBody_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace content {
 
 namespace {
 
-static base::android::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(
     JNIEnv* env,
     const network::ResourceRequestBody& body) {
@@ -33,11 +33,11 @@ JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(
 
 }  // namespace
 
-static base::android::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_ResourceRequestBody_CreateResourceRequestBodyFromBytes(
     JNIEnv* env,
-    const JavaRef<jbyteArray>& j_post_data) {
-  base::android::ScopedJavaLocalRef<jbyteArray> result;
+    JavaRef<jbyteArray> j_post_data) {
+  jni_zero::ScopedJavaLocalRef<jbyteArray> result;
   if (!j_post_data)
     return result;
 
@@ -50,29 +50,26 @@ JNI_ResourceRequestBody_CreateResourceRequestBodyFromBytes(
       env, static_cast<const network::ResourceRequestBody&>(*body));
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-ConvertResourceRequestBodyToJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertResourceRequestBodyToJavaObject(
     JNIEnv* env,
     const scoped_refptr<network::ResourceRequestBody>& body) {
   if (!body)
-    return base::android::ScopedJavaLocalRef<jobject>();
+    return jni_zero::ScopedJavaLocalRef<jobject>();
 
   // TODO(lukasza): Avoid repeatedly copying the bytes.
   // See also https://goo.gl/ITiLGI.
-  base::android::ScopedJavaLocalRef<jbyteArray> j_encoded =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_encoded =
       JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(env, *body);
 
   return Java_ResourceRequestBody_createFromEncodedNativeForm(env, j_encoded);
 }
 
 scoped_refptr<network::ResourceRequestBody>
-ExtractResourceRequestBodyFromJavaObject(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_body) {
+ExtractResourceRequestBodyFromJavaObject(JNIEnv* env, JavaRef<jobject> j_body) {
   if (!j_body)
     return nullptr;
 
-  base::android::ScopedJavaLocalRef<jbyteArray> j_encoded =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_encoded =
       Java_ResourceRequestBody_getEncodedNativeForm(env, j_body);
   if (j_encoded.is_null())
     return nullptr;

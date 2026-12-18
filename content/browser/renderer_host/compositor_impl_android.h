@@ -122,9 +122,9 @@ class CONTENT_EXPORT CompositorImpl : public Compositor,
   void SetRootWindow(gfx::NativeWindow root_window) override;
   void SetRootLayer(scoped_refptr<cc::slim::Layer> root) override;
   std::optional<gpu::SurfaceHandle> SetSurface(
-      const base::android::JavaRef<jobject>& surface,
+      jni_zero::JavaRef<jobject> surface,
       bool can_be_used_with_surface_control,
-      const base::android::JavaRef<jobject>& host_input_token) override;
+      jni_zero::JavaRef<jobject> host_input_token) override;
   void SetBackgroundColor(int color) override;
   void SetWindowBounds(const gfx::Size& size) override;
   const gfx::Size& GetWindowBounds() override;

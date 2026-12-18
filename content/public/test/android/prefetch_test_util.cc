@@ -5,11 +5,12 @@
 #include <optional>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "content/browser/preloading/prefetch/prefetch_container.h"
 #include "content/browser/preloading/prefetch/prefetch_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
+// Must come after headers that provide symbols used by @JniType.
 #include "content/public/test/android/content_test_jni/PrefetchTestUtil_jni.h"
 
 namespace content {
@@ -17,18 +18,18 @@ namespace content {
 static void JNI_PrefetchTestUtil_WaitUntilPrefetchResponseCompleted(
     JNIEnv* env,
     const GURL& url,
-    const base::android::JavaRef<jobject>& callback) {
+    jni_zero::JavaRef<jobject> callback) {
   PrefetchContainer::SetPrefetchResponseCompletedCallbackForTesting(
       base::BindRepeating(
           [](const GURL& url,
-             const base::android::ScopedJavaGlobalRef<jobject>& callback,
+             const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
              base::WeakPtr<PrefetchContainer> container) {
             PrefetchKey key{std::nullopt, url};
             if (key == container->key()) {
               jni_zero::RunRunnable(callback);
             }
           },
-          url, base::android::ScopedJavaGlobalRef<jobject>(callback)));
+          url, jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
 }
 
 }  // namespace content

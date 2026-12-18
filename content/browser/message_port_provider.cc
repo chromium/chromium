@@ -19,9 +19,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/android/app_web_message_port.h"
 #include "content/public/browser/android/message_payload.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 using blink::MessagePortChannel;
@@ -64,8 +64,7 @@ void PostMessageToFrameInternal(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-std::u16string ToString16(JNIEnv* env,
-                          const base::android::JavaRef<jstring>& s) {
+std::u16string ToString16(JNIEnv* env, jni_zero::JavaRef<jstring> s) {
   if (s.is_null())
     return std::u16string();
   return base::android::ConvertJavaStringToUTF16(env, s);
@@ -88,10 +87,10 @@ void MessagePortProvider::PostMessageToFrame(
 void MessagePortProvider::PostMessageToFrame(
     Page& page,
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& source_origin,
-    const base::android::JavaRef<jstring>& target_origin,
-    const base::android::JavaRef<jobject>& payload,
-    const base::android::JavaRef<jobjectArray>& ports) {
+    jni_zero::JavaRef<jstring> source_origin,
+    jni_zero::JavaRef<jstring> target_origin,
+    jni_zero::JavaRef<jobject> payload,
+    jni_zero::JavaRef<jobjectArray> ports) {
   std::optional<url::Origin> source;
   std::u16string serialized_source = ToString16(env, source_origin);
   if (!serialized_source.empty()) {
@@ -107,8 +106,7 @@ void MessagePortProvider::PostMessageToFrame(
   PostMessageToFrameInternal(
       page, source.has_value() ? &(*source) : nullptr,
       target.has_value() ? &(*target) : nullptr,
-      android::ConvertToWebMessagePayloadFromJava(
-          base::android::ScopedJavaLocalRef<jobject>(payload)),
+      android::ConvertToWebMessagePayloadFromJava(payload),
       android::AppWebMessagePort::Release(env, ports));
 }
 #endif

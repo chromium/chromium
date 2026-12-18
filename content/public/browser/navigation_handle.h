@@ -50,7 +50,7 @@
 #include "ui/base/page_transition_types.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class GURL;
@@ -897,7 +897,7 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns a reference to NavigationHandle Java counterpart.
-  virtual const base::android::JavaRef<jobject>& GetJavaNavigationHandle() = 0;
+  virtual const jni_zero::JavaRef<jobject>& GetJavaNavigationHandle() = 0;
 #endif
 
   // Returns the CommitDeferringCondition that is currently preventing this

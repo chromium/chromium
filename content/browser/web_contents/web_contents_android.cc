@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -41,6 +40,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/accessibility/ax_assistant_structure.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_tree_update.h"
@@ -58,16 +58,16 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/WebContentsImpl_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
 using base::android::ToJavaIntArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -75,7 +75,7 @@ namespace {
 
 void JavaScriptResultCallback(const ScopedJavaGlobalRef<jobject>& callback,
                               base::Value result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
   ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
   Java_WebContentsImpl_onEvaluateJavaScriptResult(env, j_json, callback);
@@ -85,7 +85,7 @@ void SmartClipCallback(const ScopedJavaGlobalRef<jobject>& callback,
                        const std::u16string& text,
                        const std::u16string& html,
                        const gfx::Rect& clip_rect) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
   ScopedJavaLocalRef<jstring> j_html = ConvertUTF16ToJavaString(env, html);
   Java_WebContentsImpl_onSmartClipDataExtracted(
@@ -174,7 +174,7 @@ void AddTreeLevelDataToViewStructure(JNIEnv* env,
 
 // static
 WebContents* WebContents::FromJavaWebContents(
-    const JavaRef<jobject>& jweb_contents_android) {
+    JavaRef<jobject> jweb_contents_android) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M165);
   if (jweb_contents_android.is_null())
     return NULL;
@@ -224,25 +224,23 @@ WebContentsAndroid::~WebContentsAndroid() {
   Java_WebContentsImpl_clearNativePtr(env, java_obj);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-WebContentsAndroid::GetJavaObject() {
+ScopedJavaLocalRef<jobject> WebContentsAndroid::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
   return Java_WebContentsImpl_getJavaObject(env, java_peer_id_);
 }
 
 void WebContentsAndroid::CaptureContentAsBitmapForTesting(
     JNIEnv* env,
-    base::android::JavaRef<jobject> jcallback) {
+    JavaRef<jobject> jcallback) {
   ui::GrabViewSnapshot(
       web_contents_->GetNativeView(), gfx::Rect(web_contents_->GetSize()),
-      base::BindOnce(
-          &WebContentsAndroid::OnFinishGetContentBitmapForTesting,
-          weak_factory_.GetWeakPtr(),
-          base::android::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+      base::BindOnce(&WebContentsAndroid::OnFinishGetContentBitmapForTesting,
+                     weak_factory_.GetWeakPtr(),
+                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
 }
 
 void WebContentsAndroid::OnFinishGetContentBitmapForTesting(
-    base::android::JavaRef<jobject> callback,
+    JavaRef<jobject> callback,
     gfx::Image snapshot) {
   const SkBitmap bitmap = snapshot.AsBitmap();
   CHECK(!bitmap.isNull());
@@ -274,14 +272,14 @@ void WebContentsAndroid::RemoveDestructionObserver(
 void WebContentsAndroid::ReportDanglingPtrToBrowserContext(
     JNIEnv* env,
     WebContents* web_contents) {
-  if (base::android::ScopedJavaLocalRef<jthrowable> java_creator =
+  if (ScopedJavaLocalRef<jthrowable> java_creator =
           web_contents->GetJavaCreatorLocation()) {
     Java_WebContentsImpl_reportDanglingPtrToBrowserContext(env, java_creator);
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-WebContentsAndroid::GetTopLevelNativeWindow(JNIEnv* env) {
+ScopedJavaLocalRef<jobject> WebContentsAndroid::GetTopLevelNativeWindow(
+    JNIEnv* env) {
   ui::WindowAndroid* window_android = web_contents_->GetTopLevelNativeWindow();
   if (!window_android)
     return nullptr;
@@ -678,7 +676,7 @@ void WebContentsAndroid::AXTreeSnapshotCallback(
     base::OnceClosure&& callback,
     ui::AXTreeUpdate& result) {
   if (!result.nodes.empty()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = AttachCurrentThread();
     std::unique_ptr<ui::AssistantTree> assistant_tree =
         ui::CreateAssistantTree(result);
     CreateJavaAXSnapshot(env, assistant_tree.get(),
@@ -729,7 +727,7 @@ void WebContentsAndroid::Discard(base::OnceClosure&& on_discarded) {
 
 void WebContentsAndroid::SetOverscrollRefreshHandler(
     JNIEnv* env,
-    base::android::JavaRef<jobject> overscroll_refresh_handler) {
+    JavaRef<jobject> overscroll_refresh_handler) {
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
   view->SetOverscrollRefreshHandler(
@@ -749,13 +747,12 @@ void WebContentsAndroid::SetStylusHandwritingEnabled(JNIEnv* env,
   web_contents_->SetStylusHandwritingEnabled(enabled);
 }
 
-int WebContentsAndroid::DownloadImage(
-    JNIEnv* env,
-    base::android::JavaRef<jobject> jurl,
-    bool is_fav_icon,
-    int32_t max_bitmap_size,
-    bool bypass_cache,
-    base::android::JavaRef<jobject> jcallback) {
+int WebContentsAndroid::DownloadImage(JNIEnv* env,
+                                      JavaRef<jobject> jurl,
+                                      bool is_fav_icon,
+                                      int32_t max_bitmap_size,
+                                      bool bypass_cache,
+                                      JavaRef<jobject> jcallback) {
   const gfx::Size preferred_size;
   return web_contents_->DownloadImage(
       url::GURLAndroid::ToNativeGURL(env, jurl), is_fav_icon, preferred_size,
@@ -778,8 +775,8 @@ bool WebContentsAndroid::IsPictureInPictureAllowedForFullscreenVideo(
   return web_contents_->IsPictureInPictureAllowedForFullscreenVideo();
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-WebContentsAndroid::GetFullscreenVideoSize(JNIEnv* env) {
+ScopedJavaLocalRef<jobject> WebContentsAndroid::GetFullscreenVideoSize(
+    JNIEnv* env) {
   if (!web_contents_->GetFullscreenVideoSize())
     return ScopedJavaLocalRef<jobject>();  // Return null.
 
@@ -816,7 +813,7 @@ void WebContentsAndroid::OnFinishDownloadImage(
     const GURL& url,
     const std::vector<SkBitmap>& bitmaps,
     const std::vector<gfx::Size>& sizes) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> jbitmaps =
       Java_WebContentsImpl_createBitmapList(env);
   ScopedJavaLocalRef<jobject> jsizes =
@@ -960,7 +957,7 @@ void WebContentsAndroid::SetSupportsDraggableRegions(
 
 void WebContentsAndroid::UpdateOffsetTagDefinitions(
     JNIEnv* env,
-    base::android::JavaRef<jobject> jtag_definitions) {
+    JavaRef<jobject> jtag_definitions) {
   ui::BrowserControlsOffsetTagDefinitions tag_definitions =
       ui::FromJavaBrowserControlsOffsetTagDefinitions(env, jtag_definitions);
   if (!offset_tag_mediator_) {

@@ -12,8 +12,7 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace content {
@@ -34,7 +33,7 @@ class CONTENT_EXPORT BackgroundSyncContext {
   static void FireBackgroundSyncEventsAcrossPartitions(
       BrowserContext* browser_context,
       blink::mojom::BackgroundSyncType sync_type,
-      const base::android::JavaRef<jobject>& j_runnable);
+      jni_zero::JavaRef<jobject> j_runnable);
 #endif
 
   BackgroundSyncContext() = default;

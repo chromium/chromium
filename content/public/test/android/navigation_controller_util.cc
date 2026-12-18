@@ -4,27 +4,28 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/navigation_entry.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "content/public/test/android/content_test_jni/NavigationControllerUtil_jni.h"
 #include "content/public/test/android/content_test_jni/NavigationEntrySimple_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::GetClass;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToTypedJavaArrayOfObjects;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
 ScopedJavaLocalRef<jobjectArray>
 JNI_NavigationControllerUtil_GetNavigationHistorySimple(
     JNIEnv* env,
-    const JavaRef<jobject>& j_web_contents) {
+    JavaRef<jobject> j_web_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(j_web_contents);
   if (!web_contents) {
     return nullptr;

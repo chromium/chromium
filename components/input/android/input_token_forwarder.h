@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace input {
 
@@ -21,7 +21,7 @@ class COMPONENT_EXPORT(INPUT) InputTokenForwarder {
 
   virtual void ForwardVizInputTransferToken(
       int surface_id,
-      const jni_zero::JavaRef<>& viz_input_token) = 0;
+      jni_zero::JavaRef<> viz_input_token) = 0;
 
  protected:
   virtual ~InputTokenForwarder() = default;

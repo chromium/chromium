@@ -11,23 +11,23 @@
 
 namespace content {
 
-base::android::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_create(
+jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_create(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface,
+    jni_zero::JavaRef<jobject> surface,
     bool canBeUsedWithSurfaceControl,
-    const base::android::JavaRef<jobject>& browserInputToken) {
+    jni_zero::JavaRef<jobject> browserInputToken) {
   return Java_SurfaceWrapper_create(env, surface, canBeUsedWithSurfaceControl,
                                     browserInputToken);
 }
 
-base::android::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_create(
+jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_create(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface,
+    jni_zero::JavaRef<jobject> surface,
     bool canBeUsedWithSurfaceControl) {
   return Java_SurfaceWrapper_create(env, surface, canBeUsedWithSurfaceControl);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 JNI_SurfaceWrapper_createFromSurfaceControl(
     JNIEnv* env,
     gl::ScopedJavaSurfaceControl surface_control) {
@@ -41,33 +41,30 @@ JNI_SurfaceWrapper_createFromSurfaceControl(
 
 bool JNI_SurfaceWrapper_canBeUsedWithSurfaceControl(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_canBeUsedWithSurfaceControl(env, obj);
 }
 
-bool JNI_SurfaceWrapper_getWrapsSurface(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+bool JNI_SurfaceWrapper_getWrapsSurface(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_getWrapsSurface(env, obj);
 }
 
-base::android::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurface(
+jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurface(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_takeSurface(env, obj);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-JNI_SurfaceWrapper_takeSurfaceControl(
+jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurfaceControl(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_takeSurfaceControl(env, obj);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-JNI_SurfaceWrapper_getBrowserInputToken(
+jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_getBrowserInputToken(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_getBrowserInputToken(env, obj);
 }
 

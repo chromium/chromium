@@ -9,8 +9,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -20,6 +18,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
 
 class GURL;
@@ -50,7 +49,7 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   WebContentsImpl* web_contents() const { return web_contents_; }
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Ensure that the RenderFrameHost etc are ready to handle JS eval
   // (e.g. recover from a crashed state).
@@ -58,23 +57,22 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   // Methods called from Java
   void ClearNativeReference(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetTopLevelNativeWindow(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetTopLevelNativeWindow(JNIEnv* env);
   void SetTopLevelNativeWindow(JNIEnv* env,
-                               base::android::JavaRef<jobject> jwindow_android);
+                               jni_zero::JavaRef<jobject> jwindow_android);
   void SetViewAndroidDelegate(JNIEnv* env,
-                              base::android::JavaRef<jobject> jview_delegate);
-  base::android::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env) const;
-  base::android::ScopedJavaLocalRef<jobject> GetFocusedFrame(JNIEnv* env) const;
+                              jni_zero::JavaRef<jobject> jview_delegate);
+  jni_zero::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetFocusedFrame(JNIEnv* env) const;
   bool IsFocusedElementEditable(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetRenderFrameHostFromId(
+  jni_zero::ScopedJavaLocalRef<jobject> GetRenderFrameHostFromId(
       JNIEnv* env,
       int32_t render_process_id,
       int32_t render_frame_id) const;
-  base::android::ScopedJavaLocalRef<jobjectArray> GetAllRenderFrameHosts(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetAllRenderFrameHosts(
       JNIEnv* env) const;
-  base::android::ScopedJavaLocalRef<jstring> GetTitle(JNIEnv* env) const;
-  base::android::ScopedJavaLocalRef<jobject> GetVisibleURL(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jstring> GetTitle(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetVisibleURL(JNIEnv* env) const;
   int32_t GetVirtualKeyboardMode(JNIEnv* env) const;
 
   bool IsLoading(JNIEnv* env) const;
@@ -88,12 +86,11 @@ class CONTENT_EXPORT WebContentsAndroid {
   void Copy(JNIEnv* env);
   void Paste(JNIEnv* env);
   void PasteAsPlainText(JNIEnv* env);
-  void Replace(JNIEnv* env, base::android::JavaRef<jstring> jstr);
+  void Replace(JNIEnv* env, jni_zero::JavaRef<jstring> jstr);
   void SelectAll(JNIEnv* env);
   void CollapseSelection(JNIEnv* env);
   int32_t GetBackgroundColor(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetLastCommittedURL(
-      JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetLastCommittedURL(JNIEnv* env) const;
   bool IsIncognito(JNIEnv* env);
 
   void ResumeLoadingCreatedWebContents(JNIEnv* env);
@@ -121,21 +118,21 @@ class CONTENT_EXPORT WebContentsAndroid {
                                         int32_t end_adjust,
                                         bool show_selection_menu);
   void EvaluateJavaScript(JNIEnv* env,
-                          base::android::JavaRef<jstring> script,
-                          base::android::JavaRef<jobject> callback);
+                          jni_zero::JavaRef<jstring> script,
+                          jni_zero::JavaRef<jobject> callback);
   void EvaluateJavaScriptForTests(JNIEnv* env,
-                                  base::android::JavaRef<jstring> script,
-                                  base::android::JavaRef<jobject> callback);
+                                  jni_zero::JavaRef<jstring> script,
+                                  jni_zero::JavaRef<jobject> callback);
 
   void AddMessageToDevToolsConsole(JNIEnv* env,
                                    int32_t level,
-                                   base::android::JavaRef<jstring> message);
+                                   jni_zero::JavaRef<jstring> message);
 
   void PostMessageToMainFrame(JNIEnv* env,
-                              base::android::JavaRef<jobject> jmessage,
-                              base::android::JavaRef<jstring> jsource_origin,
-                              base::android::JavaRef<jstring> jtarget_origin,
-                              base::android::JavaRef<jobjectArray> jports);
+                              jni_zero::JavaRef<jobject> jmessage,
+                              jni_zero::JavaRef<jstring> jsource_origin,
+                              jni_zero::JavaRef<jstring> jtarget_origin,
+                              jni_zero::JavaRef<jobjectArray> jports);
 
   bool HasAccessedInitialDocument(JNIEnv* env);
 
@@ -147,7 +144,7 @@ class CONTENT_EXPORT WebContentsAndroid {
   float GetLoadProgress(JNIEnv* env);
 
   void RequestSmartClipExtract(JNIEnv* env,
-                               base::android::JavaRef<jobject> callback,
+                               jni_zero::JavaRef<jobject> callback,
                                int32_t x,
                                int32_t y,
                                int32_t width,
@@ -155,41 +152,39 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void RequestAccessibilitySnapshot(
       JNIEnv* env,
-      base::android::JavaRef<jobject> view_structure_root,
-      base::android::JavaRef<jobject> view_structure_builder,
+      jni_zero::JavaRef<jobject> view_structure_root,
+      jni_zero::JavaRef<jobject> view_structure_builder,
       base::OnceClosure&& callback);
 
-  base::android::ScopedJavaLocalRef<jstring> GetEncoding(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jstring> GetEncoding(JNIEnv* env) const;
 
   void Discard(base::OnceClosure&& on_discarded);
 
   void SetOverscrollRefreshHandler(
       JNIEnv* env,
-      base::android::JavaRef<jobject> overscroll_refresh_handler);
+      jni_zero::JavaRef<jobject> overscroll_refresh_handler);
 
   void SetSpatialNavigationDisabled(JNIEnv* env, bool disabled);
 
   void SetStylusHandwritingEnabled(JNIEnv* env, bool enabled);
 
   int DownloadImage(JNIEnv* env,
-                    base::android::JavaRef<jobject> url,
+                    jni_zero::JavaRef<jobject> url,
                     bool is_fav_icon,
                     int32_t max_bitmap_size,
                     bool bypass_cache,
-                    base::android::JavaRef<jobject> jcallback);
+                    jni_zero::JavaRef<jobject> jcallback);
   void SetHasPersistentVideo(JNIEnv* env, bool value);
   bool HasActiveEffectivelyFullscreenVideo(JNIEnv* env);
   bool IsPictureInPictureAllowedForFullscreenVideo(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetFullscreenVideoSize(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetFullscreenVideoSize(JNIEnv* env);
   void SetSize(JNIEnv* env, int32_t width, int32_t height);
   int GetWidth(JNIEnv* env);
   int GetHeight(JNIEnv* env);
   bool IsBeingCaptured(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateEventForwarder(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateEventForwarder(JNIEnv* env);
 
   void SendOrientationChangeEvent(JNIEnv* env, int32_t orientation);
 
@@ -211,8 +206,7 @@ class CONTENT_EXPORT WebContentsAndroid {
   bool NeedToFireBeforeUnloadOrUnloadEvents(JNIEnv* env);
   bool NeedToFireBeforeUnload(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetRenderWidgetHostView(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetRenderWidgetHostView(JNIEnv* env);
 
   int32_t GetVisibility(JNIEnv* env);
 
@@ -220,7 +214,7 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void UpdateOffsetTagDefinitions(
       JNIEnv* env,
-      base::android::JavaRef<jobject> joffset_tag_definitions);
+      jni_zero::JavaRef<jobject> joffset_tag_definitions);
 
   RenderWidgetHostViewAndroid* GetRenderWidgetHostViewAndroid();
 
@@ -237,12 +231,10 @@ class CONTENT_EXPORT WebContentsAndroid {
   BackForwardTransitionAnimationManagerAndroid*
   GetBackForwardTransitionAnimationManager();
 
-  void CaptureContentAsBitmapForTesting(
-      JNIEnv* env,
-      base::android::JavaRef<jobject> jcallback);
-  void OnFinishGetContentBitmapForTesting(
-      base::android::JavaRef<jobject> callback,
-      gfx::Image snapshot);
+  void CaptureContentAsBitmapForTesting(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> jcallback);
+  void OnFinishGetContentBitmapForTesting(jni_zero::JavaRef<jobject> callback,
+                                          gfx::Image snapshot);
 
   void SetLongPressLinkSelectText(JNIEnv* env, bool enabled);
 
@@ -271,11 +263,11 @@ class CONTENT_EXPORT WebContentsAndroid {
   static void ReportDanglingPtrToBrowserContext(JNIEnv* env,
                                                 WebContents* web_contents);
 
-  base::android::ScopedJavaLocalRef<jobject> GetDocumentPictureInPictureOpener(
+  jni_zero::ScopedJavaLocalRef<jobject> GetDocumentPictureInPictureOpener(
       JNIEnv* env);
 
  private:
-  void OnFinishDownloadImage(base::android::JavaRef<jobject> callback,
+  void OnFinishDownloadImage(jni_zero::JavaRef<jobject> callback,
                              int id,
                              int http_status_code,
                              const GURL& url,
@@ -286,11 +278,10 @@ class CONTENT_EXPORT WebContentsAndroid {
                             int surroundingTextLength,
                             blink::mojom::SelectAroundCaretResultPtr result);
   // Walks over the AXTreeUpdate and creates a light weight snapshot.
-  void AXTreeSnapshotCallback(
-      base::android::JavaRef<jobject> view_structure_root,
-      base::android::JavaRef<jobject> view_structure_builder,
-      base::OnceClosure&& callback,
-      ui::AXTreeUpdate& result);
+  void AXTreeSnapshotCallback(jni_zero::JavaRef<jobject> view_structure_root,
+                              jni_zero::JavaRef<jobject> view_structure_builder,
+                              base::OnceClosure&& callback,
+                              ui::AXTreeUpdate& result);
 
   raw_ptr<WebContentsImpl> web_contents_;
 

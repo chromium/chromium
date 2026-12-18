@@ -4,8 +4,8 @@
 
 #include "content/public/test/nested_message_pump_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/auto_reset.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/test/android/test_support_content_jni_headers/NestedSystemMessageHandler_jni.h"
@@ -106,7 +106,7 @@ void NestedMessagePumpAndroid::DoNonDelayedLooperWork(bool do_idle_work) {
 }
 
 void NestedMessagePumpAndroid::RunJavaSystemMessageHandler() {
-  auto* env = base::android::AttachCurrentThread();
+  auto* env = jni_zero::AttachCurrentThread();
   CHECK(!quit_message_handler_);
   CHECK(!inside_run_message_handler_);
   base::AutoReset<bool> auto_reset(&inside_run_message_handler_, true);
@@ -125,7 +125,7 @@ void NestedMessagePumpAndroid::QuitJavaSystemMessageHandler() {
   quit_message_handler_ = true;
 
   // Wake up the Java message dispatcher to exit dispatchOneMessage().
-  auto* env = base::android::AttachCurrentThread();
+  auto* env = jni_zero::AttachCurrentThread();
   Java_NestedSystemMessageHandler_postQuitMessage(env);
 }
 

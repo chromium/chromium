@@ -4,7 +4,7 @@
 
 #include "content/browser/android/input_token_forwarder_manager.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/InputTokenForwarderManager_jni.h"
@@ -20,9 +20,9 @@ InputTokenForwarderManager* InputTokenForwarderManager::GetInstance() {
 
 void InputTokenForwarderManager::ForwardVizInputTransferToken(
     int surface_id,
-    const jni_zero::JavaRef<>& viz_input_token) {
+    jni_zero::JavaRef<> viz_input_token) {
   Java_InputTokenForwarderManager_onTokenReceived(
-      base::android::AttachCurrentThread(), surface_id, viz_input_token);
+      jni_zero::AttachCurrentThread(), surface_id, viz_input_token);
 }
 
 }  // namespace content

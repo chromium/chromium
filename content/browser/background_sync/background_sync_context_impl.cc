@@ -41,7 +41,7 @@ BackgroundSyncContextImpl::~BackgroundSyncContextImpl() {
 void BackgroundSyncContext::FireBackgroundSyncEventsAcrossPartitions(
     BrowserContext* browser_context,
     blink::mojom::BackgroundSyncType sync_type,
-    const base::android::JavaRef<jobject>& j_runnable) {
+    jni_zero::JavaRef<jobject> j_runnable) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   CHECK(browser_context, base::NotFatalUntil::M159);
   BackgroundSyncLauncher::FireBackgroundSyncEvents(browser_context, sync_type,

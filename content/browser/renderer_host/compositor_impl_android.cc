@@ -13,8 +13,6 @@
 #include <vector>
 
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -78,6 +76,7 @@
 #include "services/viz/public/mojom/compositing/compositor_frame_sink.mojom.h"
 #include "third_party/angle/include/GLES2/gl2.h"
 #include "third_party/angle/include/GLES2/gl2ext.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkMallocPixelRef.h"
 #include "ui/android/window_android.h"
@@ -303,9 +302,9 @@ void CompositorImpl::SetRootLayer(scoped_refptr<cc::slim::Layer> root_layer) {
 }
 
 std::optional<gpu::SurfaceHandle> CompositorImpl::SetSurface(
-    const base::android::JavaRef<jobject>& surface,
+    jni_zero::JavaRef<jobject> surface,
     bool can_be_used_with_surface_control,
-    const base::android::JavaRef<jobject>& host_input_token) {
+    jni_zero::JavaRef<jobject> host_input_token) {
   CHECK(!is_offscreen_rendering_);
   gpu::GpuSurfaceTracker* tracker = gpu::GpuSurfaceTracker::Get();
 

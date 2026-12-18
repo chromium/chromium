@@ -5,7 +5,6 @@
 #ifndef CONTENT_COMMON_ANDROID_CHILD_PROCESS_ID_H_
 #define CONTENT_COMMON_ANDROID_CHILD_PROCESS_ID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "content/public/android/content_main_dex_jni/ChildProcessId_shared_jni.h"
 #include "content/public/common/child_process_id.h"
 #include "third_party/jni_zero/jni_zero.h"

@@ -7,7 +7,6 @@
 #include <jni.h>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/notreached.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -20,15 +19,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/shell/android/content_shell_jni_headers/Shell_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
 struct ShellPlatformDelegate::ShellData {
-  base::android::ScopedJavaGlobalRef<jobject> java_object;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object;
 };
 
 struct ShellPlatformDelegate::PlatformData {};
@@ -142,7 +140,7 @@ bool ShellPlatformDelegate::IsFullscreenForTabOrPending(
 
 void ShellPlatformDelegate::SetOverlayMode(Shell* shell,
                                            bool use_overlay_mode) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 

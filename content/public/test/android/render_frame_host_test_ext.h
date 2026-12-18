@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -20,13 +20,12 @@ class RenderFrameHostTestExt : public base::SupportsUserData::Data {
   explicit RenderFrameHostTestExt(RenderFrameHostImpl* rfhi);
 
   void ExecuteJavaScript(JNIEnv* env,
-                         const base::android::JavaRef<jstring>& jscript,
-                         const base::android::JavaRef<jobject>& jcallback,
+                         jni_zero::JavaRef<jstring> jscript,
+                         jni_zero::JavaRef<jobject> jcallback,
                          bool with_user_gesture);
   // This calls InsertVisualStateCallback(). See it for details on the return
   // value.
-  void UpdateVisualState(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& jcallback);
+  void UpdateVisualState(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
 
   void NotifyVirtualKeyboardOverlayRect(JNIEnv* env,
                                         int32_t x,

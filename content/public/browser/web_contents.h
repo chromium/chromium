@@ -353,7 +353,7 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
     // Same as `creator_location`, for WebContents created via Java. This
     // java.lang.Throwable contains the entire
     // WebContentsCreator.createWebContents() stack trace.
-    base::android::ScopedJavaGlobalRef<jthrowable> java_creator_location;
+    jni_zero::ScopedJavaGlobalRef<jthrowable> java_creator_location;
 #endif  // BUILDFLAG(IS_ANDROID)
 
     // Enables contents to hold wake locks, for example, to keep the screen on
@@ -1679,12 +1679,11 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
 
 #if BUILDFLAG(IS_ANDROID)
   CONTENT_EXPORT static WebContents* FromJavaWebContents(
-      const base::android::JavaRef<jobject>& jweb_contents_android);
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaWebContents() = 0;
+      jni_zero::JavaRef<jobject> jweb_contents_android);
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents() = 0;
 
   // Returns the value from CreateParams::java_creator_location.
-  virtual base::android::ScopedJavaLocalRef<jthrowable>
-  GetJavaCreatorLocation() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jthrowable> GetJavaCreatorLocation() = 0;
 
   // Selects and zooms to the find result nearest to the point (x,y) defined in
   // find-in-page coordinates.

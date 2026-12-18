@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -17,7 +17,7 @@ class BrowserContext;
 // Returns a pointer to the native BrowserContext wrapped by the given Java
 // BrowserContextHandle reference.
 CONTENT_EXPORT content::BrowserContext* BrowserContextFromJavaHandle(
-    const base::android::JavaRef<jobject>& jhandle);
+    jni_zero::JavaRef<jobject> jhandle);
 
 }  // namespace content
 

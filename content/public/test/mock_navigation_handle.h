@@ -304,9 +304,7 @@ class MockNavigationHandle : public NavigationHandle {
   MOCK_METHOD(bool, ConsumeBypassRedirectChecksForNextRedirect, ());
 
 #if BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(const base::android::JavaRef<jobject>&,
-              GetJavaNavigationHandle,
-              ());
+  MOCK_METHOD(const jni_zero::JavaRef<jobject>&, GetJavaNavigationHandle, ());
 #endif
 
   base::SafeRef<NavigationHandle> GetSafeRef() override {

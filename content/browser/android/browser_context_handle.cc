@@ -4,19 +4,19 @@
 
 #include "content/public/browser/android/browser_context_handle.h"
 
-#include "base/android/jni_android.h"
 #include "content/public/browser/browser_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/BrowserContextHandleImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace content {
 
 // static
-BrowserContext* BrowserContextFromJavaHandle(const JavaRef<jobject>& jhandle) {
+BrowserContext* BrowserContextFromJavaHandle(JavaRef<jobject> jhandle) {
   if (!jhandle)
     return nullptr;
 

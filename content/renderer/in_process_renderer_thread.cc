@@ -18,7 +18,7 @@
 #include "third_party/blink/public/platform/scheduler/web_thread_scheduler.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace content {
@@ -87,7 +87,7 @@ void InProcessRendererThread::ThreadDelegate::BindToCurrentThread() {
   // Please note calls to AttachCurrentThreadWithName after AttachCurrentThread
   // will not change the thread name kept in Java VM.
 #if BUILDFLAG(IS_ANDROID)
-  base::android::AttachCurrentThreadWithName(outer_->thread_name());
+  jni_zero::AttachCurrentThreadWithName(outer_->thread_name());
   // Make sure we aren't somehow reinitialising the inprocess renderer thread on
   // Android. Temporary CHECK() to debug http://crbug.com/514141
   CHECK(!outer_->render_process_);

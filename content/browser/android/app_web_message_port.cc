@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -26,22 +25,23 @@
 #include "third_party/blink/public/common/messaging/web_message_port.h"
 #include "third_party/blink/public/mojom/blob/blob.mojom.h"
 #include "third_party/blink/public/mojom/messaging/transferable_message.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/AppWebMessagePort_jni.h"
 
 namespace content::android {
 
-base::android::ScopedJavaLocalRef<jobjectArray> CreateJavaMessagePort(
+jni_zero::ScopedJavaLocalRef<jobjectArray> CreateJavaMessagePort(
     std::vector<blink::MessagePortDescriptor> descriptors) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> j_descriptors;
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_descriptors;
   j_descriptors.reserve(descriptors.size());
   for (auto& descriptor : descriptors) {
     j_descriptors.push_back(AppWebMessagePort::Create(std::move(descriptor)));
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::ToTypedJavaArrayOfObjects(
       env, base::span(j_descriptors),
       org_chromium_content_browser_AppWebMessagePort_clazz(env));
@@ -49,27 +49,28 @@ base::android::ScopedJavaLocalRef<jobjectArray> CreateJavaMessagePort(
 
 std::vector<blink::MessagePortDescriptor> ReleaseJavaMessagePort(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& jports) {
+    jni_zero::JavaRef<jobjectArray> jports) {
   return AppWebMessagePort::Release(env, jports);
 }
 
 // static
-base::android::ScopedJavaLocalRef<jobject> AppWebMessagePort::Create(
+jni_zero::ScopedJavaLocalRef<jobject> AppWebMessagePort::Create(
     blink::MessagePortDescriptor&& descriptor) {
   auto app_web_message_port =
       base::WrapUnique(new AppWebMessagePort(std::move(descriptor)));
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* app_web_messge_port_ptr = app_web_message_port.get();
   auto j_obj = Java_AppWebMessagePort_Constructor(
       env, reinterpret_cast<intptr_t>(app_web_message_port.release()));
-  app_web_messge_port_ptr->j_obj_ = JavaObjectWeakGlobalRef(env, j_obj);
+  app_web_messge_port_ptr->j_obj_ =
+      jni_zero::ScopedJavaGlobalWeakRef(env, j_obj);
   return j_obj;
 }
 
 // static
 std::vector<blink::MessagePortDescriptor> AppWebMessagePort::Release(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& jports) {
+    jni_zero::JavaRef<jobjectArray> jports) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   std::vector<blink::MessagePortDescriptor> ports;
   if (!jports.is_null()) {
@@ -101,15 +102,15 @@ AppWebMessagePort::AppWebMessagePort(blink::MessagePortDescriptor&& descriptor)
 AppWebMessagePort::~AppWebMessagePort() {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   GiveDisentangledHandleIfNeeded();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AppWebMessagePort_nativeDestroyed(env, GetJavaObj(env));
 }
 
 // JNI
 void AppWebMessagePort::PostMessage(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_message_payload,
-    const base::android::JavaRef<jobjectArray>& j_ports) {
+    jni_zero::JavaRef<jobject> j_message_payload,
+    jni_zero::JavaRef<jobjectArray> j_ports) {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   CHECK(descriptor_.IsValid(), base::NotFatalUntil::M159);
   CHECK(connector_, base::NotFatalUntil::M159);
@@ -119,8 +120,8 @@ void AppWebMessagePort::PostMessage(
     return;
   }
   blink::TransferableMessage transferable_message =
-      blink::EncodeWebMessagePayload(ConvertToWebMessagePayloadFromJava(
-          base::android::ScopedJavaLocalRef<jobject>(j_message_payload)));
+      blink::EncodeWebMessagePayload(
+          ConvertToWebMessagePayloadFromJava(j_message_payload));
   transferable_message.ports =
       blink::MessagePortChannel::CreateFromHandles(Release(env, j_ports));
   // As the message is posted from an Android app and not from another renderer,
@@ -184,17 +185,17 @@ bool AppWebMessagePort::Accept(mojo::Message* message) {
 
   auto j_ports =
       CreateJavaMessagePort(blink::MessagePortChannel::ReleaseHandles(ports));
-  base::android::ScopedJavaLocalRef<jobject> j_message =
+  jni_zero::ScopedJavaLocalRef<jobject> j_message =
       ConvertWebMessagePayloadToJava(payload);
   CHECK(j_message, base::NotFatalUntil::M159);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AppWebMessagePort_onMessage(env, GetJavaObj(env), j_message, j_ports);
   return true;
 }
 
 blink::MessagePortDescriptor AppWebMessagePort::PassPort() {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AppWebMessagePort_setTransferred(env, GetJavaObj(env));
   GiveDisentangledHandleIfNeeded();
   return std::move(descriptor_);
@@ -220,7 +221,7 @@ void AppWebMessagePort::GiveDisentangledHandleIfNeeded() {
   connector_.reset();
 }
 
-static base::android::ScopedJavaLocalRef<jobjectArray>
+static jni_zero::ScopedJavaLocalRef<jobjectArray>
 JNI_AppWebMessagePort_CreatePair(JNIEnv* env) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   blink::MessagePortDescriptorPair port_pair;

@@ -3,9 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_writer.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -19,22 +17,23 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/test/android/content_test_jni/WebContentsUtils_jni.h"
 
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
 namespace {
 void JavaScriptResultCallback(const ScopedJavaGlobalRef<jobject>& callback,
                               base::Value result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
   ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
   Java_WebContentsUtils_onEvaluateJavaScriptResult(env, j_json, callback);
@@ -45,7 +44,7 @@ void JavaScriptResultCallback(const ScopedJavaGlobalRef<jobject>& callback,
 // impact Browser UI.
 static void JNI_WebContentsUtils_ReportAllFrameSubmissions(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
+    JavaRef<jobject> jweb_contents,
     bool enabled) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   RenderFrameMetadataProviderImpl* provider =
@@ -56,7 +55,7 @@ static void JNI_WebContentsUtils_ReportAllFrameSubmissions(
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsUtils_GetFocusedFrame(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   return static_cast<RenderFrameHostImpl*>(web_contents->GetFocusedFrame())
       ->GetJavaRenderFrameHost();
@@ -64,9 +63,9 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsUtils_GetFocusedFrame(
 
 static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
-    const JavaRef<jstring>& script,
-    const base::android::JavaRef<jobject>& callback) {
+    JavaRef<jobject> jweb_contents,
+    JavaRef<jstring> script,
+    JavaRef<jobject> callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
   RenderViewHost* rvh = web_contents->GetRenderViewHost();
@@ -96,9 +95,8 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
       ISOLATED_WORLD_ID_GLOBAL);
 }
 
-static void JNI_WebContentsUtils_CrashTab(
-    JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+static void JNI_WebContentsUtils_CrashTab(JNIEnv* env,
+                                          JavaRef<jobject> jweb_contents) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
   web_contents->GetPrimaryMainFrame()->GetProcess()->Shutdown(
@@ -107,8 +105,8 @@ static void JNI_WebContentsUtils_CrashTab(
 
 static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
-    const JavaRef<jobject>& done_callback) {
+    JavaRef<jobject> jweb_contents,
+    JavaRef<jobject> done_callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
 
@@ -119,7 +117,7 @@ static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
 
 static void JNI_WebContentsUtils_SimulateEndOfPaintHolding(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents);
 }

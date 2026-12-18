@@ -6,9 +6,10 @@
 #define CONTENT_PUBLIC_BROWSER_ANDROID_MESSAGE_PORT_HELPER_H_
 
 #include <vector>
-#include "base/android/scoped_java_ref.h"
+
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content::android {
 
@@ -19,8 +20,8 @@ namespace content::android {
 
 // Take the ownership of `MessagePortDescriptor`s, and create a java array of
 // `org.chromium.content_public.browser.MessagePort` to wrap them.
-CONTENT_EXPORT base::android::ScopedJavaLocalRef<jobjectArray>
-    CreateJavaMessagePort(std::vector<blink::MessagePortDescriptor>);
+CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<jobjectArray> CreateJavaMessagePort(
+    std::vector<blink::MessagePortDescriptor>);
 
 // The reverse: unwrap a java array of
 // `org.chromium.content_public.browser.MessagePort`, taking ownership of the
@@ -34,7 +35,7 @@ CONTENT_EXPORT base::android::ScopedJavaLocalRef<jobjectArray>
 // Must be called on the UI thread.
 CONTENT_EXPORT std::vector<blink::MessagePortDescriptor> ReleaseJavaMessagePort(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& jports);
+    jni_zero::JavaRef<jobjectArray> jports);
 
 }  // namespace content::android
 

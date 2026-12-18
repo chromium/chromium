@@ -4,9 +4,7 @@
 
 #include "content/shell/android/shell_manager.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "content/public/browser/web_contents.h"
@@ -19,14 +17,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/shell/android/content_shell_jni_headers/ShellManager_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
 struct GlobalState {
   GlobalState() {}
-  base::android::ScopedJavaGlobalRef<jobject> j_shell_manager;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_shell_manager;
 };
 
 base::LazyInstance<GlobalState>::DestructorAtExit g_global_state =
@@ -37,23 +35,22 @@ base::LazyInstance<GlobalState>::DestructorAtExit g_global_state =
 namespace content {
 
 ScopedJavaLocalRef<jobject> CreateShellView(Shell* shell) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ShellManager_createShell(
       env, g_global_state.Get().j_shell_manager, jni_zero::MakeRaw(shell));
 }
 
-void RemoveShellView(const JavaRef<jobject>& shell_view) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+void RemoveShellView(JavaRef<jobject> shell_view) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ShellManager_removeShell(env, g_global_state.Get().j_shell_manager,
                                 shell_view);
 }
 
-static void JNI_ShellManager_Init(JNIEnv* env, const JavaRef<jobject>& obj) {
+static void JNI_ShellManager_Init(JNIEnv* env, JavaRef<jobject> obj) {
   g_global_state.Get().j_shell_manager.Reset(obj);
 }
 
-static void JNI_ShellManager_LaunchShell(JNIEnv* env,
-                                         const JavaRef<jstring>& jurl) {
+static void JNI_ShellManager_LaunchShell(JNIEnv* env, JavaRef<jstring> jurl) {
   ShellBrowserContext* browserContext =
       ShellContentBrowserClient::Get()->browser_context();
   GURL url(base::android::ConvertJavaStringToUTF8(env, jurl));
@@ -61,7 +58,7 @@ static void JNI_ShellManager_LaunchShell(JNIEnv* env,
 }
 
 void DestroyShellManager() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ShellManager_destroy(env, g_global_state.Get().j_shell_manager);
 }
 

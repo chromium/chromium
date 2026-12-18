@@ -7,7 +7,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "cc/slim/solid_color_layer.h"
@@ -17,6 +16,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/ui_resource_provider.h"
 #include "ui/android/view_android.h"
@@ -41,9 +41,9 @@ class MockCompositor : public content::Compositor {
               (override));
   MOCK_METHOD(std::optional<int>,
               SetSurface,
-              (const base::android::JavaRef<jobject>& surface,
+              (jni_zero::JavaRef<jobject> surface,
                bool can_be_used_with_surface_control,
-               const base::android::JavaRef<jobject>& browser_input_token),
+               jni_zero::JavaRef<jobject> browser_input_token),
               (override));
   MOCK_METHOD(void, SetWindowBounds, (const gfx::Size& size), (override));
   MOCK_METHOD(const gfx::Size&, GetWindowBounds, (), (override));
@@ -90,7 +90,7 @@ class CompositorViewTest : public ::testing::Test {
   CompositorViewTest() = default;
 
   void SetUp() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     auto compositor = std::make_unique<MockCompositor>();
     compositor_ = compositor.get();
     tab_content_manager_ = std::make_unique<FakeTabContentManager>(env);

@@ -215,7 +215,7 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // instead of this method. This enables the use of @JniType for automatic
   // conversion in Java.
   static RenderFrameHost* FromJavaRenderFrameHost(
-      const base::android::JavaRef<jobject>& jrender_frame_host_android);
+      jni_zero::JavaRef<jobject> jrender_frame_host_android);
 #endif
 
   // Logs UMA metrics related to isolatable sandboxed iframes.

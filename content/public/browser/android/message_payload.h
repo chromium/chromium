@@ -5,8 +5,6 @@
 #ifndef CONTENT_PUBLIC_BROWSER_ANDROID_MESSAGE_PAYLOAD_H_
 #define CONTENT_PUBLIC_BROWSER_ANDROID_MESSAGE_PAYLOAD_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/common/content_export.h"
 #include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
 #include "content/public/browser/android/message_payload_type.h"
@@ -22,12 +20,12 @@ namespace content::android {
 
 // Construct Java `org.chromium.content_public.browser.MessagePayload` from
 // `blink::WebMessagePayload`.
-CONTENT_EXPORT base::android::ScopedJavaLocalRef<jobject>
+CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
 ConvertWebMessagePayloadToJava(const blink::WebMessagePayload& payload);
 
 CONTENT_EXPORT blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
-    const base::android::ScopedJavaLocalRef<
-        jobject>& /* org.chromium.content_public.browser.MessagePayload */);
+    jni_zero::JavaRef<
+        jobject> /* org.chromium.content_public.browser.MessagePayload */);
 
 }  // namespace content::android
 

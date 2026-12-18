@@ -7,8 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Shell;
 
@@ -18,10 +17,10 @@ namespace content {
 // window.  This view holds the controls and content views necessary to
 // render a shell window.  Returns the java object representing the shell view.
 // object.
-base::android::ScopedJavaLocalRef<jobject> CreateShellView(Shell* shell);
+jni_zero::ScopedJavaLocalRef<jobject> CreateShellView(Shell* shell);
 
 // Removes a previously created shell view.
-void RemoveShellView(const base::android::JavaRef<jobject>& shell_view);
+void RemoveShellView(jni_zero::JavaRef<jobject> shell_view);
 
 // Destroys the ShellManager on app exit. Must not use the above functions
 // after this is called.

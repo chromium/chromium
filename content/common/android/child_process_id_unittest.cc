@@ -4,8 +4,8 @@
 
 #include "content/common/android/child_process_id.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -13,7 +13,7 @@ TEST(ChildProcessIdTest, JniConversions) {
   // Test standard valid ID conversion roundtrip.
   content::ChildProcessId original =
       content::ChildProcessId::FromUnsafeValue(42);
-  base::android::ScopedJavaLocalRef<JChildProcessId> j_obj =
+  jni_zero::ScopedJavaLocalRef<JChildProcessId> j_obj =
       jni_zero::ToJniType<JChildProcessId>(original);
   ASSERT_TRUE(j_obj);
 
@@ -24,7 +24,7 @@ TEST(ChildProcessIdTest, JniConversions) {
 
 TEST(ChildProcessIdTest, NullConversion) {
   // Passing a null Java reference should return an invalid ChildProcessId (-1).
-  base::android::JavaRef<JChildProcessId> null_ref;
+  jni_zero::JavaRef<JChildProcessId> null_ref;
   content::ChildProcessId converted =
       jni_zero::FromJniType<content::ChildProcessId>(null_ref);
   EXPECT_TRUE(converted.is_null());
@@ -32,7 +32,7 @@ TEST(ChildProcessIdTest, NullConversion) {
 
 TEST(ChildProcessIdTest, InvalidIdRoundtrip) {
   content::ChildProcessId invalid_id;  // Defaults to -1 (invalid)
-  base::android::ScopedJavaLocalRef<JChildProcessId> j_obj =
+  jni_zero::ScopedJavaLocalRef<JChildProcessId> j_obj =
       jni_zero::ToJniType<JChildProcessId>(invalid_id);
   ASSERT_TRUE(j_obj);
 

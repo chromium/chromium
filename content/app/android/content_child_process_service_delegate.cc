@@ -19,14 +19,15 @@
 #include "content/public/common/content_switches.h"
 #include "gpu/command_buffer/service/texture_owner.h"
 #include "gpu/ipc/common/gpu_surface_lookup.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_java_surface.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_app_jni/ContentChildProcessServiceDelegate_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace content {
 
@@ -47,14 +48,14 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
 
   // |service_impl| is the instance of
   // org.chromium.content.app.ChildProcessService.
-  void SetServiceImpl(const base::android::JavaRef<jobject>& service_impl) {
+  void SetServiceImpl(JavaRef<jobject> service_impl) {
     service_impl_.Reset(service_impl);
   }
 
   // Overridden from GpuSurfaceLookup:
   gpu::SurfaceRecord AcquireJavaSurface(int surface_id) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> surface_wrapper =
+    JNIEnv* env = AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> surface_wrapper =
         content::Java_ContentChildProcessServiceDelegate_getViewSurface(
             env, service_impl_, surface_id);
     if (!surface_wrapper)
@@ -84,17 +85,16 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
   }
 
   // input::InputTokenForwarder overrides.
-  void ForwardVizInputTransferToken(
-      int surface_id,
-      const jni_zero::JavaRef<>& viz_input_token) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+  void ForwardVizInputTransferToken(int surface_id,
+                                    JavaRef<> viz_input_token) override {
+    JNIEnv* env = AttachCurrentThread();
     content::Java_ContentChildProcessServiceDelegate_forwardInputTransferToken(
         env, service_impl_, surface_id, viz_input_token);
   }
 
  private:
   // The instance of org.chromium.content.app.ChildProcessService.
-  base::android::ScopedJavaGlobalRef<jobject> service_impl_;
+  jni_zero::ScopedJavaGlobalRef<jobject> service_impl_;
 };
 
 ChildProcessSurfaceManager* GetChildProcessSurfaceManager() {
@@ -106,7 +106,7 @@ ChildProcessSurfaceManager* GetChildProcessSurfaceManager() {
 // processes such as renderers, plugins, etc.
 static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
     JNIEnv* env,
-    const JavaRef<jobject>& service_impl,
+    JavaRef<jobject> service_impl,
     int32_t cpu_count,
     int64_t cpu_features) {
   InitChildProcessCommon(cpu_count, cpu_features);
@@ -121,7 +121,7 @@ static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
 
 static void JNI_ContentChildProcessServiceDelegate_InitChildProcess(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     int32_t cpu_count,
     int64_t cpu_features) {
   JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
@@ -136,7 +136,7 @@ static void JNI_ContentChildProcessServiceDelegate_InitMemoryPressureListener(
 static void
 JNI_ContentChildProcessServiceDelegate_RetrieveFileDescriptorsIdsToKeys(
     JNIEnv* env,
-    const JavaRef<jobject>& obj) {
+    JavaRef<jobject> obj) {
   std::map<int, std::string> ids_to_keys;
   std::string file_switch_value =
       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(

@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/test/android/content_test_jni/DOMUtils_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace content {
 
@@ -19,7 +18,7 @@ namespace content {
 // of shrinking Blink's view size, otherwise 0.
 static int32_t JNI_DOMUtils_GetTopControlsShrinkBlinkHeight(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
 
   // Android obtains the top control size via WebContentsDelegate.

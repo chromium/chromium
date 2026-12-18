@@ -7,7 +7,6 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/ui_resource_bitmap.h"
@@ -15,6 +14,7 @@
 #include "components/viz/common/frame_timing_details.h"
 #include "content/common/content_export.h"
 #include "gpu/ipc/common/surface_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/ui_resource_provider.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -75,9 +75,9 @@ class CONTENT_EXPORT Compositor {
   // Set the output surface which the compositor renders into.
   // Banned for offscreen rendering.
   virtual std::optional<gpu::SurfaceHandle> SetSurface(
-      const base::android::JavaRef<jobject>& surface,
+      jni_zero::JavaRef<jobject> surface,
       bool can_be_used_with_surface_control,
-      const base::android::JavaRef<jobject>& host_input_token) = 0;
+      jni_zero::JavaRef<jobject> host_input_token) = 0;
 
   // Set the background color used by the layer tree host.
   virtual void SetBackgroundColor(int color) = 0;
