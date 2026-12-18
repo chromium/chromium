@@ -34,8 +34,6 @@ bool AttributionDataModel::DataKey::operator<(
 }
 
 bool AttributionDataModel::DataKey::operator==(
-    const AttributionDataModel::DataKey& other) const {
-  return reporting_origin_ == other.reporting_origin_;
-}
+    const AttributionDataModel::DataKey& other) const = default;
 
 }  // namespace content

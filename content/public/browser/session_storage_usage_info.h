@@ -17,10 +17,7 @@ struct CONTENT_EXPORT SessionStorageUsageInfo {
   blink::StorageKey storage_key;
   std::string namespace_id;
 
-  bool operator==(const SessionStorageUsageInfo& other) const {
-    return std::tie(namespace_id, storage_key) ==
-           std::tie(other.namespace_id, other.storage_key);
-  }
+  bool operator==(const SessionStorageUsageInfo& other) const = default;
 
   bool operator<(const SessionStorageUsageInfo& other) const {
     return std::tie(namespace_id, storage_key) <

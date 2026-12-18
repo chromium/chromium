@@ -54,10 +54,7 @@ struct CONTENT_EXPORT CdmFileId {
   CdmFileId(const CdmFileId&);
   ~CdmFileId();
 
-  bool operator==(const CdmFileId& rhs) const {
-    return (name == rhs.name) && (cdm_type == rhs.cdm_type) &&
-           (storage_key == rhs.storage_key);
-  }
+  bool operator==(const CdmFileId& rhs) const = default;
   bool operator<(const CdmFileId& rhs) const {
     return std::tie(name, cdm_type, storage_key) <
            std::tie(rhs.name, rhs.cdm_type, rhs.storage_key);

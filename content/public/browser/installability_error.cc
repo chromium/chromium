@@ -13,9 +13,7 @@ InstallabilityErrorArgument::InstallabilityErrorArgument(std::string name,
     : name(std::move(name)), value(std::move(value)) {}
 
 bool InstallabilityErrorArgument::operator==(
-    const InstallabilityErrorArgument& other) const {
-  return name == other.name && value == other.value;
-}
+    const InstallabilityErrorArgument& other) const = default;
 
 InstallabilityErrorArgument::~InstallabilityErrorArgument() = default;
 
@@ -29,10 +27,8 @@ InstallabilityError::InstallabilityError(const InstallabilityError& other) =
 
 InstallabilityError::InstallabilityError(InstallabilityError&& other) = default;
 
-bool InstallabilityError::operator==(const InstallabilityError& other) const {
-  return error_id == other.error_id &&
-         installability_error_arguments == other.installability_error_arguments;
-}
+bool InstallabilityError::operator==(const InstallabilityError& other) const =
+    default;
 
 InstallabilityError::~InstallabilityError() = default;
 

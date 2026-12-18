@@ -27,9 +27,7 @@ class CONTENT_EXPORT ServiceWorkerDeviceDelegateObserver
     blink::StorageKey key;
     bool has_event_handlers;
 
-    bool operator==(const RegistrationInfo& other) const {
-      return key == other.key && has_event_handlers == other.has_event_handlers;
-    }
+    bool operator==(const RegistrationInfo& other) const = default;
   };
   using RegistrationIdMap = base::flat_map<int64_t, RegistrationInfo>;
 

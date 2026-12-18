@@ -145,14 +145,9 @@ struct StateValue {
   TimestampRange user_activation_times;
   TimestampRange bounce_times;
   TimestampRange web_authn_assertion_times;
-};
 
-inline bool operator==(const StateValue& lhs, const StateValue& rhs) {
-  return std::tie(lhs.user_activation_times, lhs.bounce_times,
-                  lhs.web_authn_assertion_times) ==
-         std::tie(rhs.user_activation_times, rhs.bounce_times,
-                  rhs.web_authn_assertion_times);
-}
+  friend bool operator==(const StateValue&, const StateValue&) = default;
+};
 
 // Return the number of seconds in `delta`, clamped to [0, 10].
 // i.e. 11 linearly-sized buckets.

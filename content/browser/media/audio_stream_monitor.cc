@@ -44,10 +44,8 @@ bool AudioStreamMonitor::StreamID::operator<(const StreamID& other) const {
          std::tie(other.render_frame_host_id, other.stream_id);
 }
 
-bool AudioStreamMonitor::StreamID::operator==(const StreamID& other) const {
-  return std::tie(render_frame_host_id, stream_id) ==
-         std::tie(other.render_frame_host_id, other.stream_id);
-}
+bool AudioStreamMonitor::StreamID::operator==(const StreamID& other) const =
+    default;
 
 AudioStreamMonitor::AudioStreamMonitor(WebContents* contents)
     : WebContentsObserver(contents), web_contents_(contents) {

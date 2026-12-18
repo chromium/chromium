@@ -1052,15 +1052,7 @@ class CONTENT_EXPORT ChildProcessSecurityPolicyImpl
                       other.isolate_all_subdomains_, source_);
     }
 
-    bool operator==(const IsolatedOriginEntry& other) const {
-      return origin_ == other.origin_ &&
-             applies_to_future_browsing_instances_ ==
-                 other.applies_to_future_browsing_instances_ &&
-             browsing_instance_id_ == other.browsing_instance_id_ &&
-             browser_context_id_ == other.browser_context_id_ &&
-             isolate_all_subdomains_ == other.isolate_all_subdomains_ &&
-             source_ == other.source_;
-    }
+    bool operator==(const IsolatedOriginEntry& other) const = default;
 
     // True if this isolated origin applies globally to all profiles.
     bool AppliesToAllBrowserContexts() const;

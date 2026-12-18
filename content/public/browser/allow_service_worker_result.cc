@@ -31,10 +31,6 @@ AllowServiceWorkerResult::AllowServiceWorkerResult(
       cookies_blocked_by_policy_(cookies_blocked_by_policy) {}
 
 bool AllowServiceWorkerResult::operator==(
-    const AllowServiceWorkerResult& other) const {
-  return allowed_ == other.allowed_ &&
-         javascript_blocked_by_policy_ == other.javascript_blocked_by_policy_ &&
-         cookies_blocked_by_policy_ == other.cookies_blocked_by_policy_;
-}
+    const AllowServiceWorkerResult& other) const = default;
 
 }  // namespace content
