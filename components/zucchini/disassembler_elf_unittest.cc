@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/rand_util.h"
 #include "components/zucchini/buffer_view.h"
@@ -239,7 +240,7 @@ std::vector<uint8_t> BuildMinimalElf64(elf::MachineArchitecture machine,
 
   // Copy executable instructions into .text.
   EXPECT_LE(text_bytes.size(), kTextSize);
-  std::copy(text_bytes.begin(), text_bytes.end(), buf.begin() + kTextOff);
+  base::span(buf).subspan(kTextOff, kTextSize).copy_prefix_from(text_bytes);
 
   // Store an abs32 target RVA pointing to .text + 0x20.
   const uint64_t abs32_target = kTextOff + 0x20;

@@ -396,13 +396,9 @@ class InstructionReferenceReader : public ReferenceReader {
         end_it_(code_item_offsets.end()),
         filter_(std::move(filter)),
         mapper_(std::move(mapper)) {
-    const auto begin_it = code_item_offsets.begin();
-    // Use binary search to find the code item that contains |lo_|.
-    auto comp = [](offset_t test_offset, offset_t code_item_offset) {
-      return test_offset < code_item_offset;
-    };
-    cur_it_ = std::upper_bound(begin_it, end_it_, lo_, comp);
-    if (cur_it_ != begin_it) {
+    // Start at the last code item at or before `lo_`, or the first if none.
+    cur_it_ = std::ranges::upper_bound(code_item_offsets, lo_);
+    if (cur_it_ != code_item_offsets.begin()) {
       --cur_it_;
     }
     parser_ = InstructionParser(image_, *cur_it_);

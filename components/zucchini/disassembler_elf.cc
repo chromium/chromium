@@ -367,11 +367,10 @@ void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
   }
   std::ranges::sort(reloc_section_dims_, SectionDimensionsElf::SortsBefore);
   SectionDimensionsElf::ResolveOverlaps(&reloc_section_dims_);
-  std::sort(exec_headers_.begin(), exec_headers_.end(),
-            [](const typename Traits::Elf_Shdr* a,
-               const typename Traits::Elf_Shdr* b) {
-              return a->sh_offset < b->sh_offset;
-            });
+  std::ranges::sort(exec_headers_, {},
+                    [](const typename Traits::Elf_Shdr* header) {
+                      return header->sh_offset;
+                    });
 }
 
 template <class TRAITS>

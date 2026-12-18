@@ -138,11 +138,9 @@ bool IsTargetOffsetInElfSectionList(
     offset_t offset) {
   // Use binary search to search in a list of intervals, in a fashion similar to
   // AddressTranslator::OffsetToUnit().
-  auto comp = [](offset_t offset, const ELF_SHDR* header) -> bool {
-    return offset < header->sh_offset;
-  };
-  auto it = std::upper_bound(sorted_headers.begin(), sorted_headers.end(),
-                             offset, comp);
+  auto it = std::ranges::upper_bound(
+      sorted_headers, offset, {},
+      [](const ELF_SHDR* header) { return header->sh_offset; });
   if (it == sorted_headers.begin()) {
     return false;
   }

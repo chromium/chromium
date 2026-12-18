@@ -29,7 +29,9 @@
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/imposed_ensemble_matcher.h"
 #include "components/zucchini/patch_writer.h"
+#include "components/zucchini/reference_set.h"
 #include "components/zucchini/suffix_array.h"
+#include "components/zucchini/target_pool.h"
 #include "components/zucchini/targets_affinity.h"
 #include "components/zucchini/zucchini.h"
 
@@ -212,9 +214,8 @@ bool GenerateReferencesDelta(const ReferenceSet& src_refs,
 
     offset_t src_loc =
         equiv.src_offset + (dst_ref->location - equiv.dst_offset);
-    auto src_ref = std::lower_bound(
-        src_refs.begin(), src_refs.end(), src_loc,
-        [](const Reference& a, offset_t b) { return a.location < b; });
+    auto src_ref =
+        std::ranges::lower_bound(src_refs, src_loc, {}, &Reference::location);
     for (; dst_ref != dst_refs.end() &&
            dst_ref->location + ref_width <= equiv.dst_end();
          ++dst_ref, ++src_ref) {

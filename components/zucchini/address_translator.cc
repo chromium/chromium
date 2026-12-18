@@ -181,9 +181,7 @@ AddressTranslator::Status AddressTranslator::Initialize(
   }
 
   // After resolving RVA overlaps, any offset overlap would imply error.
-  std::sort(units.begin(), units.end(), [](const Unit& a, const Unit& b) {
-    return a.offset_begin < b.offset_begin;
-  });
+  std::ranges::sort(units, {}, &Unit::offset_begin);
 
   for (auto [previous, current] : std::views::pairwise(units)) {
     if (previous.offset_end() > current.offset_begin) {
@@ -212,9 +210,7 @@ AddressTranslator::Status AddressTranslator::Initialize(
   units_sorted_by_offset_.assign(units.begin(), units.end());
 
   // Sort |units| by RVA, and just store it directly
-  std::sort(units.begin(), units.end(), [](const Unit& a, const Unit& b) {
-    return a.rva_begin < b.rva_begin;
-  });
+  std::ranges::sort(units, {}, &Unit::rva_begin);
   units_sorted_by_rva_ = std::move(units);
 
   fake_offset_begin_ = offset_bound;
@@ -246,9 +242,8 @@ const AddressTranslator::Unit* AddressTranslator::OffsetToUnit(
     offset_t offset) const {
   // Finds first Unit with |offset_begin| > |offset|, rewind by 1 to find the
   // last Unit with |offset_begin| >= |offset| (if it exists).
-  auto it = std::upper_bound(
-      units_sorted_by_offset_.begin(), units_sorted_by_offset_.end(), offset,
-      [](offset_t a, const Unit& b) { return a < b.offset_begin; });
+  auto it = std::ranges::upper_bound(units_sorted_by_offset_, offset, {},
+                                     &Unit::offset_begin);
   if (it == units_sorted_by_offset_.begin()) {
     return nullptr;
   }
@@ -257,9 +252,8 @@ const AddressTranslator::Unit* AddressTranslator::OffsetToUnit(
 }
 
 const AddressTranslator::Unit* AddressTranslator::RvaToUnit(rva_t rva) const {
-  auto it = std::upper_bound(
-      units_sorted_by_rva_.begin(), units_sorted_by_rva_.end(), rva,
-      [](rva_t a, const Unit& b) { return a < b.rva_begin; });
+  auto it =
+      std::ranges::upper_bound(units_sorted_by_rva_, rva, {}, &Unit::rva_begin);
   if (it == units_sorted_by_rva_.begin()) {
     return nullptr;
   }

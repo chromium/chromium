@@ -237,10 +237,7 @@ OffsetMapper::OffsetMapper(std::deque<Equivalence> equivalences,
       old_image_size_(old_image_size),
       new_image_size_(new_image_size) {
   DCHECK_GT(new_image_size_, 0U);
-  DCHECK(std::is_sorted(equivalences_.begin(), equivalences_.end(),
-                        [](const Equivalence& a, const Equivalence& b) {
-                          return a.src_offset < b.src_offset;
-                        }));
+  DCHECK(std::ranges::is_sorted(equivalences_, {}, &Equivalence::src_offset));
   // This is for testing. Assume pruned.
 }
 
@@ -288,9 +285,8 @@ offset_t OffsetMapper::ExtendedForwardProject(offset_t offset) const {
   if (offset < old_image_size_) {
     // Finds the equivalence unit whose "old" block is nearest to |offset|,
     // favoring the block with lower offset in case of a tie.
-    auto pos = std::upper_bound(
-        equivalences_.begin(), equivalences_.end(), offset,
-        [](offset_t a, const Equivalence& b) { return a < b.src_offset; });
+    auto pos = std::ranges::upper_bound(equivalences_, offset, {},
+                                        &Equivalence::src_offset);
     // For tiebreaking: |offset - pos[-1].src_end()| is actually 1 less than
     // |offset|'s distance to "old" block of |pos[-1]|. Therefore "<" is used.
     if (pos != equivalences_.begin() &&
@@ -512,11 +508,9 @@ void EquivalenceMap::CreateCandidates(
 }
 
 void EquivalenceMap::SortByDestination() {
-  std::sort(candidates_.begin(), candidates_.end(),
-            [](const EquivalenceCandidate& a, const EquivalenceCandidate& b) {
-              // Values should be distinct; no tiebreaker is needed.
-              return a.eq.dst_offset < b.eq.dst_offset;
-            });
+  std::ranges::sort(candidates_, {}, [](const EquivalenceCandidate& c) {
+    return c.eq.dst_offset;
+  });
 }
 
 void EquivalenceMap::Prune(

@@ -4,16 +4,23 @@
 
 #include "components/zucchini/imposed_ensemble_matcher.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/element_detection.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
 
 namespace zucchini {
@@ -65,10 +72,9 @@ ImposedMatchParser::Status ImposedMatchParser::Parse(
          {{new_offset, new_size}, kExeTypeUnknown}});  // Assign type later.
   }
   // Sort matches by "new" file offsets. This helps with overlap checks.
-  std::sort(matches_.begin(), matches_.end(),
-            [](const ElementMatch& match_a, const ElementMatch& match_b) {
-              return match_a.new_element.offset < match_b.new_element.offset;
-            });
+  std::ranges::sort(matches_, {}, [](const ElementMatch& match) {
+    return match.new_element.offset;
+  });
 
   // Check for overlaps in "new" file.
   if (std::ranges::adjacent_find(
