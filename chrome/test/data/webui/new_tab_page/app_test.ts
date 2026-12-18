@@ -6969,6 +6969,7 @@ suite('NewTabPageAppTest', () => {
     let origNtpNextFeaturesEnabled: boolean;
     let origActionChipsEnabled: boolean;
     let origSearchboxShowComposebox: boolean;
+    let origComposeboxRealboxOutsideClick: boolean;
     let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
     let widgetPlatformCallbackRouterRemote: WidgetPlatformPageRemote;
 
@@ -6987,6 +6988,8 @@ suite('NewTabPageAppTest', () => {
       origActionChipsEnabled = loadTimeData.getBoolean('actionChipsEnabled');
       origSearchboxShowComposebox =
           loadTimeData.getBoolean('searchboxShowComposebox');
+      origComposeboxRealboxOutsideClick =
+          loadTimeData.getBoolean('composeboxRealboxOutsideClick');
     });
 
     function createPresetDetails(id: string, label: string): PresetDetails {
@@ -7072,6 +7075,7 @@ suite('NewTabPageAppTest', () => {
         ntpNextFeaturesEnabled: origNtpNextFeaturesEnabled,
         actionChipsEnabled: origActionChipsEnabled,
         searchboxShowComposebox: origSearchboxShowComposebox,
+        composeboxRealboxOutsideClick: origComposeboxRealboxOutsideClick,
       });
     });
 
@@ -7348,6 +7352,51 @@ suite('NewTabPageAppTest', () => {
 
           assertFalse(app.hasAttribute('show-scrim_'));
           assertEquals('45', getComputedStyle(toggle).zIndex);
+        });
+
+    test(
+        'focus mode toggle stays above unfocused composebox after scrim closes',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            ntpRealboxNextEnabled: true,
+            searchboxShowComposebox: true,
+            composeboxRealboxOutsideClick: true,
+          });
+          await recreateApp();
+
+          const toggle = app.shadowRoot.querySelector('ntp-focus-mode-toggle');
+          assertTrue(!!toggle);
+          assertEquals('45', getComputedStyle(toggle).zIndex);
+
+          const searchbox = $$(app, '#searchbox');
+          assertTrue(!!searchbox);
+          searchbox.dispatchEvent(new CustomEvent(
+              'open-composebox', {detail: {text: 'draft', files: []}}));
+          await microtasksFinished();
+          const composebox =
+              app.shadowRoot.querySelector<NtpComposeboxElement>('#composebox');
+          assertTrue(!!composebox);
+          await composebox.updateComplete;
+
+          assertTrue(app.hasAttribute('show-composebox_'));
+          assertTrue(app.hasAttribute('show-scrim_'));
+          assertEquals('0', getComputedStyle(toggle).zIndex);
+
+          composebox.getInputElement().inputElement.blur();
+          getScrim()!.click();
+          await microtasksFinished();
+
+          assertTrue(app.hasAttribute('show-composebox_'));
+          assertFalse(app.hasAttribute('show-scrim_'));
+          assertEquals('45', getComputedStyle(toggle).zIndex);
+
+          app.shadowRoot.getElementById('searchboxContainer')!.dispatchEvent(
+              new FocusEvent('focusin', {bubbles: true}));
+          await microtasksFinished();
+
+          assertTrue(app.hasAttribute('show-scrim_'));
+          assertEquals('0', getComputedStyle(toggle).zIndex);
         });
 
     test(

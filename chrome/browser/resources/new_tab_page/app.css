@@ -162,7 +162,6 @@ cr-most-visited {
 }
 
 :host([show-scrim_]) #focusModeToggle,
-:host([show-composebox_]) #focusModeToggle,
 :host([show-voice-search-scrim_]) #focusModeToggle,
 #rhsContent:has(
     ntp-searchbox[dropdown-is-visible], ntp-lens-upload-dialog)
