@@ -21,7 +21,9 @@
 #import "ios/chrome/browser/intelligence/actor/coordinator/actuation_worklog_coordinator.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actuation_header_source.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_confirmation_card_view_provider.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_header_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_snackbar_manager.h"
@@ -61,6 +63,10 @@
   __weak id<AssistantContainerCommands> _containerHandler;
   // Mediator for the Gemini container.
   GeminiContainerMediator* _mediator;
+  // Manager for the container's native header.
+  GeminiContainerHeaderManager* _headerManager;
+  // Header source for the active actuation task.
+  GeminiActuationHeaderSource* _actuationHeaderSource;
   // Manager for Chrome-presented snackbars in the container flow.
   GeminiContainerSnackbarManager* _snackbarManager;
   // Manager for tracking and recording Gemini session metrics.
@@ -136,9 +142,15 @@
       geminiBrowserAgent->SetContainerInvoked(false);
     }
   }
+  // Disconnect before stopping `_actuationHeaderSource` so detaching from the
+  // task does not push a fallback header to `_viewController` during teardown.
+  [_headerManager disconnect];
+  _headerManager = nil;
   if (IsGeminiActorEnabled()) {
     [_containerHandler setAssistantContainerMinimizedDetentHeight:
                            kAssistantContainerMinimizedDetentHeight];
+    [_actuationHeaderSource stopObservingDataSource];
+    _actuationHeaderSource = nil;
     [_actuationWorklogCoordinator stop];
     _actuationWorklogCoordinator = nil;
     // Nil if stopped before `-startContainer`. Removing a nil provider crashes.
@@ -204,6 +216,8 @@
     didStartActuationTaskWithDataSource:(id<ActorTaskDataSource>)dataSource
                           actionHandler:
                               (id<ActorTaskActionHandler>)actionHandler {
+  [_actuationHeaderSource startObservingDataSource:dataSource
+                                     actionHandler:actionHandler];
   [_actuationWorklogCoordinator startObservingDataSource:dataSource
                                            actionHandler:actionHandler];
   [_inlineWorklogViewProvider startObservingDataSource:dataSource];
@@ -211,6 +225,7 @@
 
 - (void)geminiContainerMediatorDidStopActuationTask:
     (GeminiContainerMediator*)mediator {
+  [_actuationHeaderSource stopObservingDataSource];
   [_actuationWorklogCoordinator stopObservingDataSource];
   [_inlineWorklogViewProvider stopObservingDataSource];
 }
@@ -223,7 +238,10 @@
   if (IsGeminiActorEnabled()) {
     actorService =
         actor::ActorServiceFactory::GetForProfile(self.browser->GetProfile());
+    _actuationHeaderSource = [[GeminiActuationHeaderSource alloc] init];
   }
+  _headerManager = [[GeminiContainerHeaderManager alloc]
+      initWithActuationHeaderSource:_actuationHeaderSource];
 
   GeminiBrowserAgent* geminiBrowserAgent =
       GeminiBrowserAgent::FromBrowser(self.browser);
@@ -245,6 +263,7 @@
                                 : nullptr
       sessionMetricsManager:_sessionMetricsManager];
   _mediator.delegate = self;
+  _mediator.headerManager = _headerManager;
   _mediator.snackbarManager = _snackbarManager;
   // TODO(crbug.com/537730178): Delegate the permission prompt request up to
   // a delegate protocol implemented by GeminiContainerCoordinator, which will
@@ -289,6 +308,7 @@
          interventionViewController:interventionViewController];
   _viewController.mutator = _mediator;
   _mediator.consumer = _viewController;
+  _headerManager.consumer = _viewController;
 
   // Initialize and attach GeminiZeroStateViewController.
   _geminiZeroStateViewController = [[GeminiZeroStateViewController alloc] init];
@@ -322,6 +342,7 @@
   _containerHandler = HandlerForProtocol(self.browser->GetCommandDispatcher(),
                                          AssistantContainerCommands);
   _mediator.containerHandler = _containerHandler;
+  _actuationHeaderSource.containerHandler = _containerHandler;
 
   _mediator.fullscreenHandler =
       HandlerForProtocol(dispatcher, FullscreenCommands);

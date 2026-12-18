@@ -7,6 +7,7 @@
 #import <algorithm>
 #import <optional>
 
+#import "base/check.h"
 #import "base/check_op.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_intervention_view_controller.h"
@@ -180,7 +181,7 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   // button drop shadows are not clipped.
   [self addHeaderView];
   // Applies the header and actuation state set before the view loaded.
-  [self updateHeader];
+  [self updateHeaderAnimated:NO];
   [self updateActuationLayout];
   [self reportActuationMediumHeight];
 }
@@ -204,11 +205,6 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
     (ActuationWorklogViewController*)viewController {
   [self updateActuationLayout];
   [self reportActuationMediumHeight];
-}
-
-- (void)worklogViewControllerDidRequestIntervention:
-    (ActuationWorklogViewController*)viewController {
-  [self.mutator containerDidRequestActuationIntervention];
 }
 
 #pragma mark - ActuationInterventionViewControllerDelegate
@@ -252,7 +248,7 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   }
   _headerConfigurations = configurations;
   _detent = detent;
-  [self updateHeaderAndActuationLayout];
+  [self updateHeaderAndActuationLayoutAnimated:detentChanged];
   if (configurationsChanged) {
     [self reportActuationMediumHeight];
   }
@@ -269,6 +265,9 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   }
   _worklogViewController.displayMode = displayMode;
   [self updateActuationLayout];
+  // Re-report since the sheet width (and thus intervention wrapping) can change
+  // with the detent.
+  [self reportActuationMediumHeight];
 }
 
 - (void)setActuationActive:(BOOL)active {
@@ -311,17 +310,12 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
 // TODO(crbug.com/581337477): Push the minimized height alongside the compact
 // height so the minimized detent stays in sync with header height changes.
 - (CGFloat)actuationMinimizedDetentHeight {
-  // TODO(crbug.com/583897274): Remove the worklog fallback once the header is
-  // extracted from `ActuationWorklogViewController`.
+  DCHECK(_headerConfigurations);
   CGFloat headerHeight =
-      _headerConfigurations
-          ? [self headerHeightForConfiguration:
-                      [_headerConfigurations
-                          configurationForDetent:AssistantContainerDetent::
-                                                     kMinimized]
-                               reserveTwoLines:YES]
-          : [_worklogViewController
-                heightForDisplayMode:ActuationWorklogDisplayModeMinimized];
+      [self headerHeightForConfiguration:
+                [_headerConfigurations
+                    configurationForDetent:AssistantContainerDetent::kMinimized]
+                         reserveTwoLines:YES];
   return [self containerHeightForActuationHeight:headerHeight];
 }
 
@@ -339,7 +333,9 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   [self.view addSubview:_headerView];
   AddSameConstraintsToSidesWithInsets(
       _headerView, self.view, LayoutSides::kTop | LayoutSides::kHorizontal,
-      NSDirectionalEdgeInsetsMake(kActuationContainerInsets.top, 0, 0, 0));
+      NSDirectionalEdgeInsetsMake(kActuationContainerInsets.top,
+                                  intelligence::actor::kTimelineLeadingInset, 0,
+                                  0));
   // Keeps `_headerView` tightly fitted to its content height instead of
   // stretching vertically when `_geminiContentView` prefers a shorter height
   // in expanded actuation mode.
@@ -362,22 +358,23 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   return [_headerConfigurations configurationForDetent:*_detent];
 }
 
-// Updates `_headerView` and refreshes the actuation layout if header visibility
-// changed while actuation is active.
-- (void)updateHeaderAndActuationLayout {
+// Updates `_headerView` (animating content changes when `animated` and already
+// visible) and refreshes the actuation layout if header visibility changed
+// while actuation is active.
+- (void)updateHeaderAndActuationLayoutAnimated:(BOOL)animated {
   if (!self.viewLoaded) {
     return;
   }
   BOOL wasHidden = _headerView.hidden;
-  [self updateHeader];
+  [self updateHeaderAnimated:animated && !wasHidden];
   if (_actuationActive && wasHidden != _headerView.hidden) {
     [self updateActuationLayout];
   }
 }
 
-// Applies the active detent's header configuration to `_headerView` and updates
-// its visibility.
-- (void)updateHeader {
+// Applies the active detent's header configuration to `_headerView`, animating
+// the content change if `animated`, and updates its visibility.
+- (void)updateHeaderAnimated:(BOOL)animated {
   if (!self.viewLoaded) {
     return;
   }
@@ -390,7 +387,7 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
     }
     return;
   }
-  [_headerView applyConfiguration:config];
+  [_headerView applyConfiguration:config animated:animated];
   _headerView.hidden = NO;
 }
 
@@ -417,16 +414,20 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
       _sizingHeaderView.subtitle = kHeaderSizingPlaceholderText;
     }
   }
-  CGFloat width = self.viewLoaded ? CGRectGetWidth(self.view.bounds) : 0.0;
+  CGFloat width =
+      self.viewLoaded
+          ? std::max(0.0, CGRectGetWidth(self.view.bounds) -
+                              intelligence::actor::kTimelineLeadingInset)
+          : 0.0;
   return [GeminiUIUtils contentHeightForView:_sizingHeaderView
                           withContainerWidth:width];
 }
 
 // Lays out the Gemini content, the worklog and the intervention for the
-// actuation state. At the expanded mode, the Gemini content is between the
-// worklog header (or `_headerView` when configured) and the intervention.
-// Otherwise, it stays pinned to the container, hidden during actuation, since
-// collapsing it would make the SDK lose its scroll position.
+// actuation state. At the expanded mode, the Gemini content is between
+// `_headerView` (when configured) and the intervention. Otherwise, it stays
+// pinned to the container, hidden during actuation, since collapsing it would
+// make the SDK lose its scroll position.
 - (void)updateActuationLayout {
   if (!self.isViewLoaded || !_worklogViewController) {
     return;
@@ -436,14 +437,12 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   BOOL expanded =
       _actuationActive && mode == ActuationWorklogDisplayModeExpanded;
   _geminiContentView.hidden = _actuationActive && !expanded;
-  // When the container header is active, the worklog only renders its compact
-  // step body while `_headerView` replaces minimized and expanded headers.
-  // Collapsing the hidden worklog to 0pt below `_headerView` keeps
+  // The worklog only renders its compact step body while `_headerView` owns the
+  // header across all detents. Collapsing the hidden worklog to 0pt keeps
   // `_expandedContentViewConstraints` and `interventionView`'s top constraint
-  // anchored flush below `_headerView`.
+  // anchored flush below `_headerView` (or the top inset when hidden).
   _worklogViewController.view.hidden =
-      !_actuationActive ||
-      (hasHeader && mode != ActuationWorklogDisplayModeCompact);
+      !_actuationActive || mode != ActuationWorklogDisplayModeCompact;
   _interventionViewController.view.hidden =
       !_actuationActive || mode == ActuationWorklogDisplayModeMinimized;
   _worklogHeightConstraint.constant =
@@ -498,9 +497,6 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
                 [_headerConfigurations
                     configurationForDetent:AssistantContainerDetent::kMedium]
                          reserveTwoLines:NO];
-  // TODO(crbug.com/583897274): Once `ActuationWorklogViewController` drops its
-  // own header, `heightForDisplayMode:ActuationWorklogDisplayModeCompact` will
-  // return only the compact body height.
   CGFloat actuationHeight =
       headerHeight +
       [_worklogViewController
@@ -540,7 +536,9 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
             fromCoordinateSpace:self.view.window.screen.coordinateSpace];
     CGFloat overlap =
         CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(keyboardFrame);
-    CGFloat actuationHeight = _worklogHeightConstraint.constant +
+    CGFloat headerHeight =
+        _headerView.hidden ? 0.0 : CGRectGetHeight(_headerView.bounds);
+    CGFloat actuationHeight = headerHeight + _worklogHeightConstraint.constant +
                               _interventionHeightConstraint.constant;
     CGFloat room = CGRectGetHeight(self.view.bounds) -
                    [self containerHeightForActuationHeight:actuationHeight];

@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store_manager.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_header_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_event_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_snackbar_manager.h"
@@ -539,6 +540,7 @@ class GeminiContainerMediatorTabHelperObserver
   _sessionMetricsManager = nil;
   self.fullscreenHandler = nil;
   self.snackbarHandler = nil;
+  self.headerManager = nil;
   self.snackbarManager = nil;
   _consumer = nil;
   _webStateList = nullptr;
@@ -708,7 +710,9 @@ class GeminiContainerMediatorTabHelperObserver
   } else if ([_stateManager shouldBeDismissed]) {
     [self.geminiHandler dismissGeminiFlowWithCompletion:nil];
   }
-  [self updateWorklogDisplayModeForUIState:_stateManager.currentUIState];
+  GeminiContainerUIState currentUIState = _stateManager.currentUIState;
+  [self.headerManager updateForUIState:currentUIState];
+  [self updateWorklogDisplayModeForUIState:currentUIState];
 }
 
 - (void)assistantContainerDidRequestDismissal:
@@ -1055,6 +1059,12 @@ class GeminiContainerMediatorTabHelperObserver
 #pragma mark - GeminiContainerUIStateManagerDelegate
 
 - (void)didChangeUIState:(GeminiContainerUIState)containerUIState {
+  // Update the header before `resetAssistantContainerConfiguration` so
+  // `actuationMinimizedDetentHeight` is measured with the new actuation header
+  // configurations, and before `setActuationActive:` reports the medium detent
+  // height so the container clamps medium against the new minimum.
+  [self.headerManager updateForUIState:containerUIState];
+
   BOOL shouldResetContainerConfiguration =
       !_lastAppliedUIState.has_value() ||
       _lastAppliedUIState->actuating != containerUIState.actuating ||
@@ -1067,11 +1077,13 @@ class GeminiContainerMediatorTabHelperObserver
   }
   _lastAppliedUIState = containerUIState;
 
-  [self.consumer updateZeroStateVisibility:containerUIState.zeroStateVisible];
-  [self.consumer setHasPadding:(containerUIState.detent !=
-                                AssistantContainerDetent::kMinimized)];
+  id<GeminiContainerConsumer> consumer = self.consumer;
+  id<AssistantContainerCommands> containerHandler = self.containerHandler;
+  [consumer updateZeroStateVisibility:containerUIState.zeroStateVisible];
+  [consumer setHasPadding:(containerUIState.detent !=
+                           AssistantContainerDetent::kMinimized)];
   [self updateWorklogDisplayModeForUIState:containerUIState];
-  [self.consumer setActuationActive:containerUIState.actuating];
+  [consumer setActuationActive:containerUIState.actuating];
 
   // Update the zero state medium detent height after UI updates that may change
   // the content height (including restoring layout constraints when leaving
@@ -1084,9 +1096,8 @@ class GeminiContainerMediatorTabHelperObserver
     [self exitFullscreen];
   }
 
-  [self.containerHandler
-      animateAssistantContainerToDetent:containerUIState.detent];
-  [self.containerHandler
+  [containerHandler animateAssistantContainerToDetent:containerUIState.detent];
+  [containerHandler
       setAssistantContainerGrabberHidden:!containerUIState.hasGrabber
                                 animated:YES];
   ios::provider::SetShouldShowInputPlate(containerUIState.InputPlateVisible());
@@ -1122,17 +1133,8 @@ class GeminiContainerMediatorTabHelperObserver
   }
 }
 
-- (void)containerDidRequestActuationIntervention {
-  if (!_stateManager.currentUIState.actuating) {
-    return;
-  }
-  // The medium detent fits the compact worklog and the intervention.
-  [self.containerHandler animateAssistantContainerToDetent:kMedium];
-}
-
 - (void)containerDidTriggerHeaderItemWithIdentifier:(NSString*)identifier {
-  // TODO(crbug.com/583897274): Forward header item taps through
-  // `GeminiContainerHeaderManager`.
+  [self.headerManager didTriggerHeaderItemWithIdentifier:identifier];
 }
 
 #pragma mark - TabGridStateObserving

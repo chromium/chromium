@@ -11,9 +11,8 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_item_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 
-@class ActuationWorklogViewController;
 @protocol ActuationSuggestionsPresenter;
-@protocol ActuationWorklogMutator;
+@class ActuationWorklogViewController;
 
 // Delegate protocol for ActuationWorklogViewController events.
 @protocol ActuationWorklogViewControllerDelegate <NSObject>
@@ -22,29 +21,17 @@
 - (void)worklogViewControllerDidChangeHeight:
     (ActuationWorklogViewController*)viewController;
 
-// Called when the user asks to see the pending intervention, which isn't
-// displayed in `ActuationWorklogDisplayModeMinimized`, or triggers its action
-// from the minimized header.
-// TODO(crbug.com/583897274): Remove once the host owns the header.
-- (void)worklogViewControllerDidRequestIntervention:
-    (ActuationWorklogViewController*)viewController;
-
 @end
 
-// View controller displaying the actuation header and, in compact mode, the
-// current step. Its content is laid out from the top of its view, whose height
-// (see `-heightForDisplayMode:`) and visibility are set by the host.
-// TODO(crbug.com/583897274): Only display the compact worklog once the host
-// owns the header.
+// View controller displaying the compact actuation worklog (the current step).
+// Its content is laid out from the top of its view, whose height (see
+// `-heightForDisplayMode:`) and visibility are set by the host.
 @interface ActuationWorklogViewController
     : UIViewController <ActuationWorklogConsumer,
                         ActuationWorklogItemViewDelegate>
 
 // The delegate for this view controller.
 @property(nonatomic, weak) id<ActuationWorklogViewControllerDelegate> delegate;
-
-// Mutator for dispatching user actions.
-@property(nonatomic, weak) id<ActuationWorklogMutator> mutator;
 
 // Presenter for managing suggestion picker presentation.
 @property(nonatomic, weak) id<ActuationSuggestionsPresenter>

@@ -196,6 +196,7 @@ source_set("coordinator") {
     "gemini_web_modal_coordinator.mm",
   ]
   deps = [
+    ":actuation_header_source",
     ":confirmation_card_view_provider",
     ":container_mediator",
     ":inline_worklog_view_provider",

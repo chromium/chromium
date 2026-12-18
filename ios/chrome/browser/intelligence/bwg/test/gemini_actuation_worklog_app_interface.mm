@@ -29,6 +29,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 
 namespace {
@@ -87,9 +88,19 @@ base::WeakPtr<actor::EnterprisePolicyChecker> GetPolicyChecker() {
   [containerViewController
       setWorklogDisplayMode:ActuationWorklogDisplayModeCompact];
   [containerViewController setActuationActive:YES];
-  containerViewController.modalPresentationStyle =
-      UIModalPresentationFullScreen;
-  [coordinator.baseViewController presentViewController:containerViewController
+  // Pin the container to the safe area of a fullscreen host so the worklog does
+  // not sit under the status bar when presented without a header (unlike the
+  // real bottom sheet, which sits below the top safe area).
+  UIViewController* hostViewController = [[UIViewController alloc] init];
+  hostViewController.modalPresentationStyle = UIModalPresentationFullScreen;
+  [hostViewController addChildViewController:containerViewController];
+  UIView* hostView = hostViewController.view;
+  UIView* containerView = containerViewController.view;
+  containerView.translatesAutoresizingMaskIntoConstraints = NO;
+  [hostView addSubview:containerView];
+  AddSameConstraints(containerView, hostView.safeAreaLayoutGuide);
+  [containerViewController didMoveToParentViewController:hostViewController];
+  [coordinator.baseViewController presentViewController:hostViewController
                                                animated:NO
                                              completion:nil];
 }

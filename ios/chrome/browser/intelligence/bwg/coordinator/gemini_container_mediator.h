@@ -26,6 +26,7 @@ class Browser;
 class GeminiContainerMediatorEventHandler;
 class GeminiSharedTabsManager;
 @class GeminiConfiguration;
+@class GeminiContainerHeaderManager;
 @class GeminiContainerSnackbarManager;
 @class GeminiGatewayManager;
 @class GeminiPageContext;
@@ -65,6 +66,9 @@ class GeminiSharedTabsManager;
 
 // Handler for displaying snackbars.
 @property(nonatomic, weak) id<SnackbarCommands> snackbarHandler;
+
+// Manager for the container's native header.
+@property(nonatomic, weak) GeminiContainerHeaderManager* headerManager;
 
 // Manager for Chrome-presented snackbars in the container flow.
 @property(nonatomic, weak) GeminiContainerSnackbarManager* snackbarManager;

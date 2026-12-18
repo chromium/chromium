@@ -21,9 +21,6 @@
 // Called when the dynamic actuation height changes.
 - (void)containerDidChangeActuationHeight:(CGFloat)height;
 
-// Called when the user asks to see the pending actuation intervention.
-- (void)containerDidRequestActuationIntervention;
-
 // Called when the user taps an accessory item in the container header.
 // `identifier` is the tapped `IntelligenceHeaderItem`'s `identifier`.
 - (void)containerDidTriggerHeaderItemWithIdentifier:(NSString*)identifier;

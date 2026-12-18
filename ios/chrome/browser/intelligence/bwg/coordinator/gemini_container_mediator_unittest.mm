@@ -34,9 +34,13 @@
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/geolocation/model/geolocation_manager.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_data_source.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store_manager.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actuation_header_source.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_header_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_event_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_snackbar_manager.h"
@@ -134,6 +138,10 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 @property(nonatomic, strong) GeminiHeaderConfigurations* headerConfigurations;
 @property(nonatomic, assign) AssistantContainerDetent detent;
 @property(nonatomic, assign) CGFloat actuationMinimizedDetentHeight;
+@property(nonatomic, assign, readonly)
+    BOOL hadHeaderConfigurationsOnMinimizedHeightRead;
+@property(nonatomic, assign, readonly)
+    BOOL wasActuationActiveOnMinimizedHeightRead;
 @property(nonatomic, assign) BOOL hasPadding;
 @end
 
@@ -158,6 +166,13 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 
 - (void)setActuationActive:(BOOL)active {
   _actuationActive = active;
+}
+
+- (CGFloat)actuationMinimizedDetentHeight {
+  _hadHeaderConfigurationsOnMinimizedHeightRead =
+      (self.headerConfigurations != nil);
+  _wasActuationActiveOnMinimizedHeightRead = self.actuationActive;
+  return _actuationMinimizedDetentHeight;
 }
 @end
 
@@ -1648,45 +1663,71 @@ TEST_F(GeminiContainerMediatorTest, TestActuationLifecycle) {
   EXPECT_FALSE(consumer.isActuationActive);
 }
 
-// Tests that requesting the actuation intervention is ignored when not
-// actuating.
+// Tests that the mediator forwards UI state transitions, detent changes, and
+// header item taps to `headerManager`, pushes actuation header configurations
+// before reading `actuationMinimizedDetentHeight`, and clears `headerManager`
+// on disconnect.
 TEST_F(GeminiContainerMediatorTest,
-       TestRequestActuationInterventionIgnoredWhenNotActuating) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
-  // Held strongly since `consumer` is a weak property.
-  FakeGeminiContainerConsumer* consumer =
-      [[FakeGeminiContainerConsumer alloc] init];
-  mediator_.consumer = consumer;
-
-  OCMReject([mock_container_handler_
-      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
-  [mediator_ containerDidRequestActuationIntervention];
-  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
-}
-
-// Tests that requesting the actuation intervention while actuating in the
-// minimized detent expands the sheet to the medium detent.
-TEST_F(GeminiContainerMediatorTest,
-       TestRequestActuationInterventionExpandsMinimizedToMedium) {
+       TestHeaderManagerReceivesUIStateDetentAndItemTaps) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
   AppendActiveWebState();
   FakeGeminiContainerConsumer* consumer =
       [[FakeGeminiContainerConsumer alloc] init];
+  consumer.actuationMinimizedDetentHeight = 80.0;
+  FakeActorTaskDataSource* data_source = [[FakeActorTaskDataSource alloc] init];
+  GeminiActuationHeaderSource* header_source =
+      [[GeminiActuationHeaderSource alloc] init];
+  [header_source startObservingDataSource:data_source
+                            actionHandler:data_source];
+  GeminiContainerHeaderManager* header_manager =
+      [[GeminiContainerHeaderManager alloc]
+          initWithActuationHeaderSource:header_source];
+  header_manager.consumer = consumer;
   mediator_.consumer = consumer;
+  mediator_.headerManager = header_manager;
+
   [mediator_ didPresentContainer];
+  EXPECT_EQ(consumer.detent, AssistantContainerDetent::kMedium);
+  EXPECT_EQ(consumer.headerConfigurations, nil);
+
+  // Header item taps are ignored while no header source is active.
+  [mediator_ containerDidTriggerHeaderItemWithIdentifier:
+                 kActuationHeaderPauseItemIdentifier];
+  EXPECT_FALSE(data_source.taskPaused);
+
+  // Entering actuation pushes header configurations before measuring the
+  // minimized detent height.
+  OCMExpect(
+      [mock_container_handler_ setAssistantContainerMinimizedDetentHeight:80]);
   [mediator_ setActuationActive:YES];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_NE(consumer.headerConfigurations, nil);
+  EXPECT_TRUE(consumer.hadHeaderConfigurationsOnMinimizedHeightRead);
+  EXPECT_FALSE(consumer.wasActuationActiveOnMinimizedHeightRead);
+
+  // User-driven detent changes update the header manager's detent.
   [mediator_ assistantContainer:nil
                 didChangeDetent:AssistantContainerDetent::kMinimized];
-  ASSERT_EQ(ActuationWorklogDisplayModeMinimized, consumer.worklogDisplayMode);
+  EXPECT_EQ(consumer.detent, AssistantContainerDetent::kMinimized);
 
-  OCMExpect([mock_container_handler_
-      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
-  [mediator_ containerDidRequestActuationIntervention];
-  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  // Header item taps route through the header manager to the active source.
+  [mediator_ containerDidTriggerHeaderItemWithIdentifier:
+                 kActuationHeaderPauseItemIdentifier];
+  EXPECT_TRUE(data_source.taskPaused);
+
+  // Exiting actuation clears the header configurations and stops routing taps.
+  [mediator_ setActuationActive:NO];
+  EXPECT_EQ(consumer.headerConfigurations, nil);
+  [mediator_ containerDidTriggerHeaderItemWithIdentifier:
+                 kActuationHeaderCloseItemIdentifier];
+  EXPECT_FALSE(data_source.taskStopped);
+
+  [mediator_ disconnect];
+  EXPECT_EQ(mediator_.headerManager, nil);
+  [header_manager disconnect];
+  [header_source stopObservingDataSource];
 }
 
 // Tests that a Gemini actuation task start/stop is forwarded to the delegate,

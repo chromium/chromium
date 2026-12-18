@@ -29,7 +29,7 @@ enum class AssistantContainerDetent : NSInteger;
 
 // Sets how the actuation worklog is presented. At
 // `ActuationWorklogDisplayModeExpanded`, the Gemini content, which shows the
-// worklog inline, is shown between the worklog header and the intervention.
+// worklog inline, is shown between the container header and the intervention.
 - (void)setWorklogDisplayMode:(ActuationWorklogDisplayMode)displayMode;
 
 // Notifies consumer whether actuation is currently active.

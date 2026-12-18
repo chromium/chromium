@@ -47,9 +47,6 @@ ActuationInterventionData* CreateIntervention() {
     : NSObject <ActuationInterventionConsumer,
                 ActuationSuggestionsConsumer,
                 ActuationWorklogConsumer>
-@property(nonatomic, assign) BOOL actuationActive;
-@property(nonatomic, strong)
-    ActuationHeaderContentVariants* headerContentVariants;
 @property(nonatomic, strong) NSMutableArray<ActuationWorklogItem*>* items;
 // Whether each item of `items` was added with an animation.
 @property(nonatomic, strong) NSMutableArray<NSNumber*>* animated;
@@ -91,7 +88,6 @@ ActuationInterventionData* CreateIntervention() {
   [_items removeAllObjects];
   [_animated removeAllObjects];
   _chip = nil;
-  _headerContentVariants = nil;
 }
 
 - (void)setSuggestions:(NSArray<ActorFormSuggestion*>*)suggestions
@@ -125,20 +121,17 @@ class ActuationWorklogMediatorTest : public PlatformTest {
   ~ActuationWorklogMediatorTest() override { [mediator_ disconnect]; }
 
   // Publishes the state of an active task displaying `entries`, with
-  // `intervention`, `suggestions` for the last entry, and `header_content`
-  // (defaulting to `header_content_`).
+  // `intervention` and `suggestions` for the last entry.
   void Publish(NSArray<ActuationWorklogEntry*>* entries,
                ActuationInterventionData* intervention = nil,
                NSArray<ActorFormSuggestion*>* suggestions = nil,
-               ActuationHeaderContentVariants* header_content = nil,
                NSInteger selected_suggestion_index = 0) {
     NSInteger index = suggestions ? selected_suggestion_index : NSNotFound;
-    ActuationHeaderContentVariants* content = header_content ?: header_content_;
     [data_source_
         publishState:[[ActuationWorklogState alloc]
                          initWithActuationActive:YES
                                         terminal:NO
-                                   headerContent:content
+                                   headerContent:header_content_
                                          entries:entries
                                     intervention:intervention
                                      suggestions:suggestions
@@ -171,8 +164,6 @@ TEST_F(ActuationWorklogMediatorTest, TestCurrentStateIsDisplayed) {
 
   StartObserving();
 
-  EXPECT_TRUE(consumer_.actuationActive);
-  EXPECT_EQ(consumer_.headerContentVariants, header_content_);
   EXPECT_NSEQ(consumer_.items, [entries valueForKey:@"item"]);
   EXPECT_NSEQ(consumer_.animated, (@[ @NO, @NO ]));
   EXPECT_EQ(consumer_.chip, chip);
@@ -182,13 +173,11 @@ TEST_F(ActuationWorklogMediatorTest, TestCurrentStateIsDisplayed) {
 // first state isn't animated.
 TEST_F(ActuationWorklogMediatorTest, TestFirstPublishedStateIsDisplayed) {
   StartObserving();
-  EXPECT_EQ(consumer_.headerContentVariants, nil);
   EXPECT_EQ(consumer_.items.count, 0u);
 
   ActuationWorklogEntry* a = Entry(@"A");
   Publish(@[ a ]);
 
-  EXPECT_EQ(consumer_.headerContentVariants, header_content_);
   EXPECT_NSEQ(consumer_.items, @[ a.item ]);
   EXPECT_NSEQ(consumer_.animated, @[ @NO ]);
 }
@@ -254,7 +243,6 @@ TEST_F(ActuationWorklogMediatorTest, TestRemovedEntryRedisplaysState) {
   Publish(@[ a ], intervention);
 
   EXPECT_EQ(consumer_.resetCount, 1u);
-  EXPECT_EQ(consumer_.headerContentVariants, header_content_);
   EXPECT_NSEQ(consumer_.items, @[ a.item ]);
   EXPECT_NSEQ(consumer_.animated, @[ @NO ]);
   EXPECT_EQ(consumer_.chip, chip);
@@ -289,7 +277,7 @@ TEST_F(ActuationWorklogMediatorTest,
   ];
   StartObserving();
 
-  Publish(entries, intervention, suggestions, /*header_content=*/nil,
+  Publish(entries, intervention, suggestions,
           /*selected_suggestion_index=*/1);
   EXPECT_EQ(consumer_.intervention, intervention);
   EXPECT_NSEQ(consumer_.suggestions, suggestions);
@@ -303,28 +291,6 @@ TEST_F(ActuationWorklogMediatorTest,
   EXPECT_EQ(consumer_.suggestionsItem, nil);
 }
 
-// Tests that subsequent state updates forward new header content variants
-// without resetting the consumer.
-TEST_F(ActuationWorklogMediatorTest, TestHeaderContentVariantsAreUpdated) {
-  NSArray<ActuationWorklogEntry*>* entries = @[ Entry(@"A") ];
-  Publish(entries);
-  StartObserving();
-  EXPECT_EQ(consumer_.headerContentVariants, header_content_);
-
-  ActuationHeaderContent* updated_content =
-      [[ActuationHeaderContent alloc] initWithTitle:@"Updated"
-                                           subtitle:nil
-                                        primaryItem:nil];
-  ActuationHeaderContentVariants* updated_variants =
-      [[ActuationHeaderContentVariants alloc]
-          initWithMinimizedContent:updated_content
-                    compactContent:updated_content
-                   expandedContent:updated_content];
-  Publish(entries, /*intervention=*/nil, /*suggestions=*/nil, updated_variants);
-  EXPECT_EQ(consumer_.headerContentVariants, updated_variants);
-  EXPECT_EQ(consumer_.resetCount, 0u);
-}
-
 // Tests that stopping observation detaches from the data source and resets the
 // consumers.
 TEST_F(ActuationWorklogMediatorTest, TestStopObservingResetsConsumer) {
@@ -334,8 +300,6 @@ TEST_F(ActuationWorklogMediatorTest, TestStopObservingResetsConsumer) {
   [mediator_ stopObservingDataSource];
 
   EXPECT_EQ(data_source_.observerCount, 0u);
-  EXPECT_FALSE(consumer_.actuationActive);
-  EXPECT_EQ(consumer_.headerContentVariants, nil);
   EXPECT_EQ(consumer_.items.count, 0u);
   EXPECT_EQ(consumer_.intervention, nil);
 }
@@ -380,15 +344,11 @@ TEST_F(ActuationWorklogMediatorTest, TestUserActionsAreForwarded) {
   [mediator_ didTriggerInterventionAction:action];
   [mediator_ didSubmitText:@"Medium" forIntervention:input_intervention];
   [mediator_ suggestionsCoordinator:nil didSelectSuggestionAtIndex:2];
-  [mediator_ pauseActuation];
-  [mediator_ stopActuation];
 
   EXPECT_EQ(data_source_.resolvedAction, action);
   EXPECT_NSEQ(data_source_.answer, @"Medium");
   EXPECT_EQ(data_source_.answeredIntervention, input_intervention);
   EXPECT_EQ(data_source_.selectedSuggestionIndex, 2);
-  EXPECT_TRUE(data_source_.taskPaused);
-  EXPECT_TRUE(data_source_.taskStopped);
 }
 
 }  // namespace

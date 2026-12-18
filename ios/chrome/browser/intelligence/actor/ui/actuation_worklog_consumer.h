@@ -7,18 +7,11 @@
 
 #import <Foundation/Foundation.h>
 
-@class ActuationHeaderContentVariants;
 @class ActuationWorklogChip;
 @class ActuationWorklogItem;
 
 // Consumer protocol for receiving worklog updates.
 @protocol ActuationWorklogConsumer <NSObject>
-
-// Sets whether actuation is actively executing.
-- (void)setActuationActive:(BOOL)active;
-
-// Sets the header content to display in each display mode.
-- (void)setHeaderContentVariants:(ActuationHeaderContentVariants*)variants;
 
 // Called when a new actuation worklog step and its chip are ready to display.
 - (void)updateWorklogWithItem:(ActuationWorklogItem*)item
@@ -29,7 +22,7 @@
 - (void)setLastItem:(ActuationWorklogItem*)item
                chip:(ActuationWorklogChip*)chip;
 
-// Resets the worklog items, header content and state.
+// Resets the worklog items and state.
 - (void)reset;
 
 @end

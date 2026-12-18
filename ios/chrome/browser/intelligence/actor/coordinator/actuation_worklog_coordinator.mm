@@ -40,7 +40,6 @@
   _mediator.consumer = _viewController;
   _mediator.interventionConsumer = _interventionViewController;
   _mediator.suggestionsConsumer = self;
-  _viewController.mutator = _mediator;
   _interventionViewController.mutator = _mediator;
 }
 
@@ -48,7 +47,6 @@
   [self stopSuggestionsCoordinator];
   [_mediator disconnect];
   _mediator = nil;
-  _viewController.mutator = nil;
   _viewController.suggestionsPresenter = nil;
   _viewController = nil;
   _interventionViewController.mutator = nil;

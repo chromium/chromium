@@ -10,10 +10,6 @@
 
 #import "ios/chrome/browser/intelligence/ui/intelligence_ui_constants.h"
 
-// Accessibility identifier for the actuation header view.
-inline constexpr NSString* const kActuationHeaderAccessibilityIdentifier =
-    @"ActuationHeaderAccessibilityIdentifier";
-
 // Accessibility identifier for the actuation header close button.
 inline constexpr NSString* const
     kActuationHeaderCloseButtonAccessibilityIdentifier =
@@ -102,6 +98,11 @@ inline constexpr CGFloat kTimelineGutterWidth =
 
 // Size of the largest indicators centered in the timeline gutter.
 inline constexpr CGFloat kTimelineLargeIndicatorSize = 32.0;
+
+// Leading inset of the header and compact worklog, so that the large
+// indicators' leading edge aligns with the content's `kSpacingLarge` margin.
+inline constexpr CGFloat kTimelineLeadingInset =
+    kSpacingLarge - (kTimelineGutterWidth - kTimelineLargeIndicatorSize) / 2.0;
 
 // The fixed layout height of the actor tool chip view.
 inline constexpr CGFloat kToolChipHeight = 32.0;

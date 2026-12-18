@@ -18,7 +18,13 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_data_source.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_header_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_delegate.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_ui_state_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
@@ -28,10 +34,12 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_session_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_snackbar_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
+#import "ios/chrome/browser/intelligence/bwg/ui/gemini_container_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper_factory.h"
+#import "ios/chrome/browser/intelligence/ui/intelligence_header_view.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
@@ -55,11 +63,13 @@
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -149,6 +159,47 @@ class GeminiContainerCoordinatorTest : public PlatformTest {
   }
 
  protected:
+  // Content and mediator captured when `coordinator_` presents the container.
+  struct PresentedContainer {
+    GeminiContainerViewController* view_controller = nil;
+    GeminiContainerMediator* mediator = nil;
+  };
+
+  // Registers `mock_container_handler`, starts `coordinator_`, and returns the
+  // presented container view controller and mediator. Callers must stop
+  // dispatching `AssistantContainerCommands` before the test ends.
+  PresentedContainer StartCoordinatorWithContainerHandler(
+      id mock_container_handler) {
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:mock_container_handler
+                     forProtocol:@protocol(AssistantContainerCommands)];
+    __block UIViewController* captured_content = nil;
+    __block id<AssistantContainerDelegate> captured_delegate = nil;
+    OCMExpect([mock_container_handler
+        showAssistantContainerWithContent:[OCMArg
+                                              checkWithBlock:^BOOL(
+                                                  UIViewController* content) {
+                                                captured_content = content;
+                                                return YES;
+                                              }]
+                                 delegate:[OCMArg
+                                              checkWithBlock:^BOOL(
+                                                  id<AssistantContainerDelegate>
+                                                      delegate) {
+                                                captured_delegate = delegate;
+                                                return YES;
+                                              }]]);
+    [coordinator_ start];
+    EXPECT_OCMOCK_VERIFY(mock_container_handler);
+    return {
+        .view_controller =
+            base::apple::ObjCCastStrict<GeminiContainerViewController>(
+                captured_content),
+        .mediator = base::apple::ObjCCastStrict<GeminiContainerMediator>(
+            captured_delegate),
+    };
+  }
+
   // Returns whether the web modal went away. Dismissal is animated, so it is
   // not observable synchronously.
   bool WaitForWebModalDismissal() {
@@ -590,6 +641,132 @@ TEST_F(GeminiContainerCoordinatorTest,
 
   [coordinator_ stop];
   [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+}
+
+// Tests that, with the actor enabled on supported form factors, `start` wires
+// the header manager and actuation header source to the container view
+// controller, routes header actions and container commands, and detaches on
+// task stop and coordinator stop without flashing a fallback header.
+TEST_F(GeminiContainerCoordinatorTest,
+       TestStartWiresActuationHeaderSourceWhenActorEnabled) {
+  if (!IsGeminiActorFormFactorSupported()) {
+    GTEST_SKIP() << "The actor is unsupported on this form factor.";
+  }
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+
+  id mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  PresentedContainer presented =
+      StartCoordinatorWithContainerHandler(mock_container_handler);
+  GeminiContainerViewController* container_vc = presented.view_controller;
+  GeminiContainerMediator* mediator = presented.mediator;
+  id<GeminiContainerMediatorDelegate> mediator_delegate = mediator.delegate;
+  GeminiContainerHeaderManager* header_manager = mediator.headerManager;
+  ASSERT_NE(header_manager, nil);
+  EXPECT_EQ(header_manager.consumer, container_vc);
+
+  [container_vc loadViewIfNeeded];
+  IntelligenceHeaderView* header_view =
+      chrome_test_util::FindViewById<IntelligenceHeaderView>(
+          container_vc.view, kGeminiContainerHeaderAccessibilityIdentifier);
+  ASSERT_NE(header_view, nil);
+  EXPECT_TRUE(header_view.hidden);
+
+  FakeActorTaskDataSource* data_source = [[FakeActorTaskDataSource alloc] init];
+  ActuationHeaderContent* content =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil];
+  ActuationHeaderContentVariants* variants =
+      [[ActuationHeaderContentVariants alloc] initWithMinimizedContent:content
+                                                        compactContent:content
+                                                       expandedContent:content];
+  [data_source publishState:[[ActuationWorklogState alloc]
+                                initWithActuationActive:YES
+                                               terminal:NO
+                                          headerContent:variants
+                                                entries:@[]
+                                           intervention:nil
+                                            suggestions:nil
+                                selectedSuggestionIndex:NSNotFound
+                                       suggestionsEntry:nil]];
+
+  [header_manager updateForUIState:GeminiContainerUIState::Actuating()];
+  [mediator_delegate geminiContainerMediator:mediator
+         didStartActuationTaskWithDataSource:data_source
+                               actionHandler:data_source];
+  EXPECT_FALSE(header_view.hidden);
+  EXPECT_NSEQ(header_view.title, @"Task Title");
+
+  [mediator containerDidTriggerHeaderItemWithIdentifier:
+                kActuationHeaderPauseItemIdentifier];
+  EXPECT_TRUE(data_source.taskPaused);
+
+  OCMExpect([mock_container_handler
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
+  [mediator containerDidTriggerHeaderItemWithIdentifier:
+                kActuationHeaderViewItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+
+  [mediator_delegate geminiContainerMediatorDidStopActuationTask:mediator];
+  EXPECT_EQ(data_source.observerCount, 0u);
+
+  // Stopping the coordinator while a task is active detaches the observer
+  // without overwriting the header with the fallback configuration.
+  [mediator_delegate geminiContainerMediator:mediator
+         didStartActuationTaskWithDataSource:data_source
+                               actionHandler:data_source];
+  ASSERT_NSEQ(header_view.title, @"Task Title");
+  [coordinator_ stop];
+  EXPECT_EQ(data_source.observerCount, 0u);
+  EXPECT_NSEQ(header_view.title, @"Task Title");
+
+  [browser_->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+}
+
+// Tests that, with the actor disabled, `start` still wires `headerManager` to
+// the container view controller without an actuation header source, so the
+// header stays hidden and actuation task events are ignored.
+TEST_F(GeminiContainerCoordinatorTest,
+       TestStartDoesNotWireActuationHeaderSourceWhenActorDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kGeminiActor);
+
+  id mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  PresentedContainer presented =
+      StartCoordinatorWithContainerHandler(mock_container_handler);
+  GeminiContainerViewController* container_vc = presented.view_controller;
+  GeminiContainerMediator* mediator = presented.mediator;
+  GeminiContainerHeaderManager* header_manager = mediator.headerManager;
+  ASSERT_NE(header_manager, nil);
+  EXPECT_EQ(header_manager.consumer, container_vc);
+
+  [container_vc loadViewIfNeeded];
+  IntelligenceHeaderView* header_view =
+      chrome_test_util::FindViewById<IntelligenceHeaderView>(
+          container_vc.view, kGeminiContainerHeaderAccessibilityIdentifier);
+  ASSERT_NE(header_view, nil);
+  EXPECT_TRUE(header_view.hidden);
+
+  FakeActorTaskDataSource* data_source = [[FakeActorTaskDataSource alloc] init];
+  [header_manager updateForUIState:GeminiContainerUIState::Actuating()];
+  [mediator.delegate geminiContainerMediator:mediator
+         didStartActuationTaskWithDataSource:data_source
+                               actionHandler:data_source];
+  EXPECT_TRUE(header_view.hidden);
+  EXPECT_EQ(data_source.observerCount, 0u);
+
+  [mediator containerDidTriggerHeaderItemWithIdentifier:
+                kActuationHeaderPauseItemIdentifier];
+  EXPECT_FALSE(data_source.taskPaused);
+
+  [coordinator_ stop];
+  [browser_->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }
 
 // Tests that calling `showWebModalForURL:` while a web modal is already shown

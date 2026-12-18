@@ -26,7 +26,6 @@
 @property(nonatomic, assign) BOOL keyboardDidShowCalled;
 @property(nonatomic, assign) CGFloat actuationHeight;
 @property(nonatomic, assign) BOOL keyboardDidHideCalled;
-@property(nonatomic, assign) BOOL actuationInterventionRequested;
 @property(nonatomic, copy) NSString* lastTriggeredHeaderItemIdentifier;
 @end
 
@@ -42,10 +41,6 @@
 
 - (void)containerDidChangeActuationHeight:(CGFloat)height {
   self.actuationHeight = height;
-}
-
-- (void)containerDidRequestActuationIntervention {
-  self.actuationInterventionRequested = YES;
 }
 
 - (void)containerDidTriggerHeaderItemWithIdentifier:(NSString*)identifier {
@@ -321,9 +316,9 @@ TEST_F(GeminiContainerViewControllerTest, TestContentPadding) {
   [container.view removeFromSuperview];
 }
 
-// Tests that during actuation, the worklog replaces the Gemini content, except
-// at the expanded mode where the Gemini content is shown between the worklog
-// header and the intervention. The intervention is hidden while minimized.
+// Tests that during actuation, the worklog is shown only in compact mode, the
+// Gemini content is shown only in expanded mode, and the intervention is hidden
+// while minimized.
 TEST_F(GeminiContainerViewControllerActuationTest,
        TestActuationContentVisibility) {
   ActuationWorklogViewController* worklog_view_controller =
@@ -343,9 +338,8 @@ TEST_F(GeminiContainerViewControllerActuationTest,
 
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeExpanded];
   [container setActuationActive:YES];
-  [worklog_view_controller setActuationActive:YES];
   EXPECT_FALSE(IsHiddenInHierarchy(gemini_view));
-  EXPECT_FALSE(IsHiddenInHierarchy(worklog_view));
+  EXPECT_TRUE(IsHiddenInHierarchy(worklog_view));
   EXPECT_FALSE(IsHiddenInHierarchy(intervention_view));
 
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeCompact];
@@ -355,7 +349,7 @@ TEST_F(GeminiContainerViewControllerActuationTest,
 
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeMinimized];
   EXPECT_TRUE(IsHiddenInHierarchy(gemini_view));
-  EXPECT_FALSE(IsHiddenInHierarchy(worklog_view));
+  EXPECT_TRUE(IsHiddenInHierarchy(worklog_view));
   EXPECT_TRUE(IsHiddenInHierarchy(intervention_view));
 
   [container setActuationActive:NO];
@@ -382,7 +376,6 @@ TEST_F(GeminiContainerViewControllerActuationTest,
   [container setActuationActive:YES];
 
   [container loadViewIfNeeded];
-  [worklog_view_controller setActuationActive:YES];
   EXPECT_FALSE(IsHiddenInHierarchy(worklog_view_controller.view));
   EXPECT_FALSE(IsHiddenInHierarchy(intervention_view_controller.view));
 }
@@ -400,14 +393,27 @@ TEST_F(GeminiContainerViewControllerActuationTest, TestActuationHeight) {
           initWithWorklogViewController:worklog_view_controller
              interventionViewController:intervention_view_controller];
   container.mutator = mutator_;
-  [scoped_key_window_.Get() addSubview:container.view];
-  container.view.frame = CGRectMake(0, 0, 300, 600);
+  UIWindow* window = scoped_key_window_.Get();
+  [window addSubview:container.view];
+  // Placed within the window's safe area so neither the initial frame nor the
+  // shrunk frame (without a header) overlaps the top or bottom safe area and
+  // inflates the intervention's `layoutMarginsGuide`.
+  const CGRect safe_frame =
+      UIEdgeInsetsInsetRect(window.bounds, window.safeAreaInsets);
+  const CGFloat top_inset = CGRectGetMinY(safe_frame);
+  container.view.frame =
+      CGRectMake(0, top_inset, 300, CGRectGetHeight(safe_frame));
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeCompact];
   // Laid out first so that the children are measured at the container width.
   [container.view layoutIfNeeded];
+  [worklog_view_controller
+      updateWorklogWithItem:[ActuationWorklogItem simpleItemWithTitle:@"Step 1"]
+                       chip:nil
+                   animated:NO];
   [container setActuationActive:YES];
   CGFloat worklog_height = [worklog_view_controller
       heightForDisplayMode:ActuationWorklogDisplayModeCompact];
+  EXPECT_GT(worklog_height, 0.0);
   CGFloat insets_height = 2 * intelligence::actor::kSpacingLarge;
   EXPECT_DOUBLE_EQ(mutator_.actuationHeight, worklog_height + insets_height);
 
@@ -425,7 +431,8 @@ TEST_F(GeminiContainerViewControllerActuationTest, TestActuationHeight) {
 
   // In a container of the reported height, the intervention starts right below
   // the worklog's compact content. Frames are rounded to pixels.
-  container.view.frame = CGRectMake(0, 0, 300, mutator_.actuationHeight);
+  container.view.frame =
+      CGRectMake(0, top_inset, 300, mutator_.actuationHeight);
   [container.view layoutIfNeeded];
   EXPECT_NEAR(
       CGRectGetMinY(worklog_view_controller.view.frame) + worklog_height,
@@ -573,47 +580,6 @@ TEST_F(GeminiContainerViewControllerActuationTest,
   [container.view removeFromSuperview];
 }
 
-// Tests that tapping the worklog header's view button asks the mutator to
-// reveal the intervention.
-TEST_F(GeminiContainerViewControllerActuationTest,
-       TestHeaderViewButtonRequestsIntervention) {
-  ActuationWorklogViewController* worklog_view_controller =
-      [[ActuationWorklogViewController alloc] init];
-  GeminiContainerViewController* container =
-      [[GeminiContainerViewController alloc]
-          initWithWorklogViewController:worklog_view_controller
-             interventionViewController:[[ActuationInterventionViewController
-                                            alloc] init]];
-  container.mutator = mutator_;
-  [scoped_key_window_.Get() addSubview:container.view];
-  IntelligenceHeaderItem* view_item = [IntelligenceHeaderItem
-      callToActionWithIdentifier:kActuationHeaderViewItemIdentifier
-                           title:@"View"
-         accessibilityIdentifier:
-             kActuationHeaderViewButtonAccessibilityIdentifier];
-  ActuationHeaderContent* content =
-      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
-                                           subtitle:nil
-                                        primaryItem:nil
-                                     secondaryItems:@[ view_item ]];
-  [worklog_view_controller
-      setHeaderContentVariants:[[ActuationHeaderContentVariants alloc]
-                                   initWithMinimizedContent:content
-                                             compactContent:content
-                                            expandedContent:content]];
-  [container setActuationActive:YES];
-  [container setWorklogDisplayMode:ActuationWorklogDisplayModeMinimized];
-
-  UIButton* view_button = chrome_test_util::FindViewById<UIButton>(
-      container.view, kActuationHeaderViewButtonAccessibilityIdentifier);
-  ASSERT_NE(view_button, nil);
-  [view_button
-      sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
-  EXPECT_TRUE(mutator_.actuationInterventionRequested);
-
-  [container.view removeFromSuperview];
-}
-
 // Tests that the container header starts hidden, updates on detent changes,
 // hides and resets on `nil` (both the whole bundle and a `nil` per-detent
 // configuration), forwards item taps to the mutator, and measures the minimized
@@ -650,7 +616,9 @@ TEST_F(GeminiContainerViewControllerTest,
   EXPECT_NSEQ(mutator_.lastTriggeredHeaderItemIdentifier,
               kActuationHeaderViewItemIdentifier);
 
-  // Switching to medium displays the medium config.
+  // Switching to medium animates to the medium config; the removed view button
+  // stays attached to `header_view` (hidden from interaction and accessibility,
+  // fading to alpha 0) while sliding out.
   [container_view_controller_
       setHeaderConfigurations:configurations
                        detent:AssistantContainerDetent::kMedium];
@@ -658,10 +626,10 @@ TEST_F(GeminiContainerViewControllerTest,
   EXPECT_NSEQ(header_view.title, kMediumHeaderTitle);
   EXPECT_EQ(header_view.subtitle, nil);
   EXPECT_EQ(header_view.density, IntelligenceHeaderDensity::kRegular);
-  EXPECT_EQ(
-      chrome_test_util::FindViewById<UIButton>(
-          container_view, kActuationHeaderViewButtonAccessibilityIdentifier),
-      nil);
+  EXPECT_EQ(view_button.superview, header_view);
+  EXPECT_DOUBLE_EQ(view_button.alpha, 0.0);
+  EXPECT_FALSE(view_button.userInteractionEnabled);
+  EXPECT_TRUE(view_button.accessibilityElementsHidden);
 
   // Pre-measuring the minimized detent height while still at medium uses the
   // minimized config without mutating the visible header.
@@ -670,12 +638,17 @@ TEST_F(GeminiContainerViewControllerTest,
   EXPECT_GT(minimized_height, 2 * intelligence::actor::kSpacingLarge);
   EXPECT_NSEQ(header_view.title, kMediumHeaderTitle);
 
-  // Switching to large updates the visible header locally.
+  // Switching to large updates the visible header locally and finishes removing
+  // the outgoing view button.
   [container_view_controller_
       setHeaderConfigurations:configurations
                        detent:AssistantContainerDetent::kLarge];
   EXPECT_NSEQ(header_view.title, kLargeHeaderTitle);
   EXPECT_EQ(header_view.density, IntelligenceHeaderDensity::kRegular);
+  EXPECT_EQ(
+      chrome_test_util::FindViewById<UIButton>(
+          container_view, kActuationHeaderViewButtonAccessibilityIdentifier),
+      nil);
 
   // Clearing configurations hides and resets the header.
   [container_view_controller_
