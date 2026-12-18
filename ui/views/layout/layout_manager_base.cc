@@ -210,8 +210,9 @@ void LayoutManagerBase::ApplyLayout(const ProposedLayout& layout) {
   const SizeBounds new_available_size = GetAvailableHostSize();
 
   for (auto& child_layout : layout.child_layouts) {
-    CHECK_EQ(host_view_, child_layout.child_view->parent(),
-             base::NotFatalUntil::M163);
+    // TODO(crbug.com/592189110): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK_EQ(host_view_, child_layout.child_view->parent());
 
     // Since we have a non-const reference to the parent here, we can safely use
     // a non-const reference to the child.
