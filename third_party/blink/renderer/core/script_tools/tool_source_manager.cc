@@ -10,6 +10,8 @@
 #include "mojo/public/cpp/bindings/clone_traits.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/script_tools/model_context.h"
+#include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/core/script_tools/tool_source.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -54,6 +56,10 @@ void ToolSourceManager::OnDidInstallNewDocument() {
   // scoped objects. Move the tracking to the new Document if it changes for
   // this ToolSourceManager's Window.
   observed_frame_tokens_.clear();
+  // The tools received for the previous document can be stale until the new
+  // document's observed frames are answered, so don't start new ToolSources
+  // from them. Existing ToolSources keep their `tools` until then.
+  last_received_tools_.clear();
   if (!tool_source_to_frame_token_.empty()) {
     ScheduleUpdateObservedFrameTokens();
   }
@@ -155,13 +161,15 @@ void ToolSourceManager::UpdateObservedFrameTokens() {
     return !observed_frame_tokens_.Contains(entry.key);
   });
   ++observed_frame_tokens_sent_count_for_testing_;
-  // TODO(crbug.com/581478899): Send `observed_frame_tokens_` to the browser
-  // with `ModelContextHost::SetObservedFrameTokens()`. The browser then calls
-  // `ModelContext::NotifyObservedFrameToolsChanged()`, which calls
-  // `OnObservedFrameToolsChanged()`, with the tools of each newly observed
-  // frame, and then whenever they change. Tests then check the tokens with a
-  // fake `ModelContextHost`, instead of
-  // `observed_frame_tokens_sent_count_for_testing_`.
+  // `ModelContextTest.ObservedFrameTokensRoundTrip` checks the tokens that
+  // reach `ModelContextHost`; `observed_frame_tokens_sent_count_for_testing_`
+  // only counts the updates.
+  Vector<FrameToken> frame_tokens;
+  for (const FrameToken& frame_token : observed_frame_tokens_) {
+    frame_tokens.push_back(frame_token);
+  }
+  ModelContextSupplement::modelContext(*document)->SetObservedFrameTokens(
+      std::move(frame_tokens));
 }
 
 void ToolSourceManager::Trace(Visitor* visitor) const {

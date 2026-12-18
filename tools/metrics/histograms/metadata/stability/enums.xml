@@ -614,6 +614,8 @@ Called by update_bad_message_reasons.py.-->
   <int value="420"
       label="BIBI_BIND_CROSS_ORIGIN_STORAGE_MANAGER_BLOCKED_BY_PERMISSIONS_POLICY"/>
   <int value="421" label="RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED"/>
+  <int value="422" label="RFHI_WEBMCP_OBSERVE_WITHOUT_MODEL_CONTEXT"/>
+  <int value="423" label="RFHI_WEBMCP_OBSERVED_FRAME_TOKEN_IN_OTHER_GROUP"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">

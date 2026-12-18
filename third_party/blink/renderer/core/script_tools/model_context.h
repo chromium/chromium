@@ -241,6 +241,10 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void UnregisterTool(const ScriptToolToken& tool_id);
   void PauseExecution();
 
+  // Replaces the frame tokens whose tools this document observes. See
+  // `mojom::blink::ModelContextHost::SetObservedFrameTokens()`.
+  void SetObservedFrameTokens(Vector<FrameToken> observed_frame_tokens);
+
   void DidFinishParsing();
 
   void Trace(Visitor*) const;
@@ -275,6 +279,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
 
   // mojom::blink::ModelContext implementation:
   void NotifyToolChange() override;
+  void NotifyObservedScriptToolsChanged(
+      const FrameToken& observed_frame_token,
+      Vector<mojom::blink::ExposedScriptToolPtr> tools) override;
   void ExecuteScriptTool(const ToolInvocationToken& invocation_id,
                          const ScriptToolToken& tool_id,
                          const String& input_arguments,

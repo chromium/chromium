@@ -48,6 +48,7 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/base_hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 
@@ -189,8 +190,24 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
   void SetScriptToolsReady(bool ready) override {
     script_tools_ready_updates_.push_back(ready);
   }
+  void SetObservedFrameTokens(
+      const Vector<FrameToken>& observed_frame_tokens) override {
+    observed_frame_tokens_ = observed_frame_tokens;
+    ++observed_frame_tokens_update_count_;
+  }
 
   const Vector<String>& registered_tools() const { return registered_tools_; }
+
+  // The tokens last received by `SetObservedFrameTokens()`, and how many times
+  // it was called.
+  const Vector<FrameToken>& observed_frame_tokens() const {
+    return observed_frame_tokens_;
+  }
+  int observed_frame_tokens_update_count() const {
+    return observed_frame_tokens_update_count_;
+  }
+
+  mojom::blink::ModelContext& model_context() { return *model_context_; }
 
   // The values received by `SetScriptToolsReady()`, in order.
   const Vector<bool>& script_tools_ready_updates() const {
@@ -201,6 +218,8 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
   mojo::AssociatedReceiver<mojom::blink::ModelContextHost> receiver_{this};
   mojo::AssociatedRemote<mojom::blink::ModelContext> model_context_;
   Vector<String> registered_tools_;
+  Vector<FrameToken> observed_frame_tokens_;
+  int observed_frame_tokens_update_count_ = 0;
   HashMap<ScriptToolToken, String> tool_names_by_id_;
   Vector<bool> script_tools_ready_updates_;
 };
@@ -1535,6 +1554,52 @@ TEST_F(ModelContextTest, LegacyInputSchemaWithoutObjectType) {
   HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
   ASSERT_EQ(1u, tools.size());
   EXPECT_EQ("legacy_tool", tools[0]->Name());
+}
+
+// Test that the frames that ToolSources observe are sent to the browser with
+// `ModelContextHost::SetObservedFrameTokens()`, and that the tools the browser
+// sends back with `ModelContext::NotifyObservedScriptToolsChanged()` reach the
+// ToolSources.
+TEST_F(ModelContextTest, ObservedFrameTokensRoundTrip) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<!DOCTYPE html>
+    <script>
+    window.updates = [];
+    window.controller = new AbortController();
+    window.source = new ToolSource(window, {signal: controller.signal});
+    source.onchange = () => updates.push(source.tools.map(t => t.name).join());
+    </script>
+  )HTML");
+  test::RunPendingTasks();
+
+  const FrameToken main_token = GetDocument().GetFrame()->GetFrameToken();
+  ASSERT_EQ(mock_model_context_host_.observed_frame_tokens_update_count(), 1);
+  EXPECT_THAT(mock_model_context_host_.observed_frame_tokens(),
+              testing::ElementsAre(main_token));
+
+  auto tool = mojom::blink::ScriptTool::New();
+  tool->tool_id = ScriptToolToken();
+  tool->name = "tool";
+  tool->natural_language_properties =
+      mojom::blink::NaturalLanguageProperties::New();
+  tool->natural_language_properties->description = "A tool";
+  Vector<mojom::blink::ExposedScriptToolPtr> tools;
+  tools.push_back(mojom::blink::ExposedScriptTool::New(
+      std::move(tool), main_token,
+      SecurityOrigin::CreateFromString("https://example.com")));
+  mock_model_context_host_.model_context().NotifyObservedScriptToolsChanged(
+      main_token, std::move(tools));
+  test::RunPendingTasks();
+  v8::HandleScope handle_scope(Window().GetIsolate());
+  EXPECT_EQ(EvalJsString("window.updates.join(';')"), "tool");
+
+  // Stopping the ToolSource stops observing the frame.
+  MainFrame().ExecuteScript(WebScriptSource("controller.abort()"));
+  test::RunPendingTasks();
+  EXPECT_EQ(mock_model_context_host_.observed_frame_tokens_update_count(), 2);
+  EXPECT_TRUE(mock_model_context_host_.observed_frame_tokens().empty());
 }
 
 }  // namespace blink

@@ -17,6 +17,12 @@ class RenderFrameHost;
 
 namespace content::script_tools_utils {
 
+// Returns whether `rfh` is the current document of its frame, i.e. it's active
+// or in a prerendering page. This is false for a document that has been
+// replaced as its frame's current document, even before its lifecycle state is
+// updated.
+CONTENT_EXPORT bool IsActiveOrPrerendering(RenderFrameHost& rfh);
+
 // Returns whether a tool registered by a document with `tool_owner_origin` and
 // exposed to `exposed_origins` is accessible to `accessing_origin`.
 CONTENT_EXPORT bool IsScriptToolExposedToOrigin(

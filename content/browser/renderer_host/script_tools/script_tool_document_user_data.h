@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_SCRIPT_TOOLS_SCRIPT_TOOL_DOCUMENT_USER_DATA_H_
 #define CONTENT_BROWSER_RENDERER_HOST_SCRIPT_TOOLS_SCRIPT_TOOL_DOCUMENT_USER_DATA_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,7 @@
 namespace content {
 
 class RenderFrameHost;
+class ToolObservationManager;
 
 // `ScriptToolDocumentUserData` tracks registered tools and handles
 // communication with `blink::ModelContext`. It is created on-demand when the
@@ -68,6 +70,8 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   void RedeemContinuationToken(
       const blink::ContinuationToken& token,
       RedeemContinuationTokenCallback callback) override;
+  void SetObservedFrameTokens(
+      const std::vector<blink::FrameToken>& observed_frame_tokens) override;
 
   // A tool registered by this document, with the origins (besides this
   // document's) that it's exposed to.
@@ -99,10 +103,23 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   void LegacyNotifyToolChangeToFrameTree(
       const std::vector<url::Origin>& exposed_origins);
 
+  // Called when a tool exposed to `exposed_origins` is registered or
+  // unregistered by this document.
+  void OnToolsChanged(const std::vector<url::Origin>& exposed_origins);
+
+  // Sends this document the tools of the document it observes with
+  // `observed_frame_token`.
+  void NotifyObservedScriptToolsChanged(
+      const blink::FrameToken& observed_frame_token,
+      std::vector<blink::mojom::ExposedScriptToolPtr> tools);
+
   mojo::AssociatedReceiver<blink::mojom::ModelContextHost> receiver_{this};
   mojo::AssociatedRemote<blink::mojom::ModelContext> model_context_remote_;
 
   std::vector<RegisteredScriptTool> script_tools_;
+
+  // Created when this document first observes frames.
+  std::unique_ptr<ToolObservationManager> tool_observation_manager_;
 
   // Whether the document is waiting for script tools to be ready
   // via unsettled Promises passed to modelContext.waitForToolsUntil().

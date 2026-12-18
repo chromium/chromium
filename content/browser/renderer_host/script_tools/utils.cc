@@ -16,6 +16,11 @@
 
 namespace content::script_tools_utils {
 
+bool IsActiveOrPrerendering(RenderFrameHost& rfh) {
+  return rfh.IsActive() ||
+         rfh.IsInLifecycleState(RenderFrameHost::LifecycleState::kPrerendering);
+}
+
 bool IsScriptToolExposedToOrigin(
     const url::Origin& tool_owner_origin,
     const std::vector<url::Origin>& exposed_origins,

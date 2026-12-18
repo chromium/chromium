@@ -589,6 +589,35 @@ TEST_F(ToolSourceManagerTest, NoObservedFramesUpdateAfterDocumentDetached) {
   EXPECT_EQ(1, SentCount(*child_manager));
 }
 
+// Test that when a window is reused for a new document (the initial empty
+// document replaced by the first navigation), which `OnDidInstallNewDocument()`
+// reports, the tools received for the previous document are dropped: the
+// browser tracks observed frames per document, so a ToolSource created in the
+// new document must not start with them. (The window reuse itself is covered by
+// tool-source-initial-about-blank.tentative.https.html.)
+TEST_F(ToolSourceManagerTest, DropsReceivedToolsWhenWindowIsReused) {
+  Run(CreateObserverA().c_str());
+  SendTools(MainToken(), {"https://example.com"});
+  ASSERT_EQ("example.com", EvalString("updates.join(';')"));
+  ASSERT_EQ(1u, GetManager().GetCurrentTools(MainToken()).size());
+
+  GetManager().OnDidInstallNewDocument();
+  EXPECT_TRUE(GetManager().GetCurrentTools(MainToken()).empty());
+  // A ToolSource created in the new document starts without tools, and only
+  // gets them once the browser answers for the new document.
+  Run(R"(
+    window.b_updates = 0;
+    window.b = new ToolSource(window);
+    b.onchange = () => ++b_updates;
+  )");
+  EXPECT_EQ(0, EvalInt("b.tools.length"));
+  EXPECT_EQ(0, EvalInt("b_updates"));
+  // The observed frames were sent again for the new document.
+  EXPECT_EQ(2, SentCount());
+  // `a` keeps its tools until then.
+  EXPECT_EQ(1, EvalInt("a.tools.length"));
+}
+
 // Test that a ToolSource that script doesn't reference is kept alive while it
 // has a `change` listener.
 TEST_F(ToolSourceManagerTest, KeptAliveWithChangeListener) {

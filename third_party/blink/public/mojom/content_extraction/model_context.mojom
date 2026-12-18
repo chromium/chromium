@@ -84,6 +84,15 @@ interface ModelContextHost {
   // interface, the renderer always receives the reply first.
   RedeemContinuationToken(blink.mojom.ContinuationToken token)
       => (bool accepted);
+
+  // Replaces the frame tokens whose tools this document observes. The browser
+  // sends their tools with `ModelContext::NotifyObservedScriptToolsChanged()`.
+  //
+  // Tokens that don't resolve to a RenderFrameHost or RenderFrameProxyHost in
+  // the caller's process are ignored since the frame can be navigated,
+  // detached, or removed. A token of a frame or proxy in another
+  // SiteInstanceGroup of that process is a bad message.
+  SetObservedFrameTokens(array<blink.mojom.FrameToken> observed_frame_tokens);
 };
 
 // Interface implemented by `blink::ModelContext` for the browser to notify the
@@ -91,6 +100,18 @@ interface ModelContextHost {
 interface ModelContext {
   // Fires the `toolchange` event against the `blink::ModelContext` object.
   NotifyToolChange();
+
+  // All the tools of the document of `observed_frame_token` that this document
+  // has access to. Sent when the token is first observed, even if there are no
+  // tools, if it has a current document in this document's browsing context
+  // group; a token without one is kept, and only notified once its document's
+  // tools change. Then sent whenever a tool of that document is registered or
+  // unregistered, or the document is replaced in the same RenderFrameHost.
+  // TODO(crbug.com/581478899): Also send when the document behind a
+  // RenderFrameProxyHost is replaced by one in another RenderFrameHost; until
+  // then the old document's tools are kept.
+  NotifyObservedScriptToolsChanged(blink.mojom.FrameToken observed_frame_token,
+                                   array<ExposedScriptTool> tools);
 
   // Executes the ScriptTool identified by `tool_id`, hosted in this Document.
   // This invokes JavaScript and obtains a Promise representing the tool result.

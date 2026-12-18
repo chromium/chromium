@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/script_tools/model_context.h"
 
+#include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -50,6 +51,7 @@
 #include "third_party/blink/renderer/core/script_tools/model_context_tool_invocation.h"
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
 #include "third_party/blink/renderer/core/script_tools/tool.h"
+#include "third_party/blink/renderer/core/script_tools/tool_source_manager.h"
 #include "third_party/blink/renderer/core/script_tools/utils.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
@@ -1253,12 +1255,33 @@ void ModelContext::PauseExecution() {
   script_tool_host_remote_->PauseExecution();
 }
 
+void ModelContext::SetObservedFrameTokens(
+    Vector<FrameToken> observed_frame_tokens) {
+  if (document_->IsActive()) {
+    model_context_host_remote_->SetObservedFrameTokens(
+        std::move(observed_frame_tokens));
+  }
+}
+
 void ModelContext::NotifyToolChange() {
   if (DOMModelContext* dom_model_context =
           ModelContextSupplement::DOMModelContextIfExists(*document_)) {
     dom_model_context->DispatchEvent(
         *Event::Create(event_type_names::kToolchange));
   }
+}
+
+void ModelContext::NotifyObservedScriptToolsChanged(
+    const FrameToken& observed_frame_token,
+    Vector<mojom::blink::ExposedScriptToolPtr> tools) {
+  if (!document_->IsActive() || !document_->domWindow()) {
+    return;
+  }
+  // The browser only notifies tokens sent with `SetObservedFrameTokens()`,
+  // which only the manager calls. The manager is a supplement of the window,
+  // so it outlives this document when the window is reused for a new one.
+  CHECK_DEREF(ToolSourceManager::FromIfExists(*document_->domWindow()))
+      .OnObservedFrameToolsChanged(observed_frame_token, std::move(tools));
 }
 
 void ModelContext::ExecuteScriptTool(const ToolInvocationToken& invocation_id,

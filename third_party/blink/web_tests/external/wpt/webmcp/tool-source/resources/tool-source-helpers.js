@@ -96,3 +96,52 @@ function nextToolEvent(win, type) {
     });
   });
 }
+
+// Creates a ToolSource of `source` with `options`, aborted when `t` is done,
+// and collects the value of its `tools` after each `change` event.
+class ToolSourceRecorder {
+  constructor(t, source, options = {}, ToolSourceInterface = ToolSource) {
+    this.controller = new AbortController();
+    const signal = options.signal ?
+        AbortSignal.any([this.controller.signal, options.signal]) :
+        this.controller.signal;
+    this.toolSource = new ToolSourceInterface(source, {...options, signal});
+    t.add_cleanup(() => this.controller.abort());
+    this.updates = [];
+    this.events = [];
+    this.waiters = [];
+    this.toolSource.onchange = e => {
+      this.events.push(e);
+      this.updates.push(this.toolSource.tools);
+      for (const resolve of this.waiters.splice(0)) {
+        resolve();
+      }
+    };
+  }
+
+  // Resolves with the oldest value of `tools` after a `change` event that
+  // hasn't been returned yet.
+  async nextUpdate() {
+    while (this.updates.length == 0) {
+      await new Promise(resolve => this.waiters.push(resolve));
+    }
+    return this.updates.shift();
+  }
+}
+
+function toolNames(tools) {
+  return tools.map(tool => tool.name);
+}
+
+// Returns the values of `tools` after each `change` event of `recorder` up to
+// and including the first one whose tool names are `names`.
+async function updatesUntilTools(recorder, names) {
+  const updates = [];
+  while (true) {
+    const tools = await recorder.nextUpdate();
+    updates.push(tools);
+    if (JSON.stringify(toolNames(tools)) === JSON.stringify(names)) {
+      return updates;
+    }
+  }
+}

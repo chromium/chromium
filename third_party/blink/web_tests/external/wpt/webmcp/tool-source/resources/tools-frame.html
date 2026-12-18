@@ -77,6 +77,18 @@ window.onmessage = async e => {
     } else if (action === 'unregister') {
       controllers.get(e.data.name).abort();
       controllers.delete(e.data.name);
+    } else if (action === 'observeParent') {
+      // Report the names of the parent's (or opener's) tools after each
+      // change.
+      const creator = opener ?? parent;
+      const toolSource =
+          new ToolSource(creator, {fromOrigins: e.data.fromOrigins});
+      toolSource.onchange = () => {
+        creator.postMessage({
+          action: 'parentTools',
+          names: toolSource.tools.map(tool => tool.name),
+        }, '*');
+      };
     } else if (action === 'navigate') {
       location.href = e.data.url;
     } else if (action === 'getParentTool') {

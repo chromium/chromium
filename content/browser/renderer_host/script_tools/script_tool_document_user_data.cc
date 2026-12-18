@@ -14,8 +14,10 @@
 #include "content/browser/bad_message.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/script_tools/script_tool_change_service.h"
 #include "content/browser/renderer_host/script_tools/script_tool_continuation_manager.h"
 #include "content/browser/renderer_host/script_tools/script_tool_page_user_data.h"
+#include "content/browser/renderer_host/script_tools/tool_observation_manager.h"
 #include "content/browser/renderer_host/script_tools/utils.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -53,11 +55,6 @@ blink::mojom::ExecuteRemoteScriptToolError ToExecuteRemoteScriptToolError(
   }
 }
 
-bool IsActiveOrPrerendering(RenderFrameHost& rfh) {
-  return rfh.IsActive() ||
-         rfh.IsInLifecycleState(RenderFrameHost::LifecycleState::kPrerendering);
-}
-
 }  // namespace
 
 DOCUMENT_USER_DATA_KEY_IMPL(ScriptToolDocumentUserData);
@@ -88,6 +85,21 @@ ScriptToolDocumentUserData::~ScriptToolDocumentUserData() {
   if (page_data) {
     page_data->CancelPendingScriptToolExecutionsForDocument(
         rfh_impl.GetDocumentToken());
+  }
+  // Delete before dispatching a notification to the service below, so this
+  // document isn't notified about itself. The notification doesn't call back
+  // into this document: observers only post IPCs, and `GetForCurrentDocument()`
+  // already returns null for this document, so its tools are sent as empty.
+  //
+  // This only reaches observers when the document is replaced in the same
+  // RenderFrameHost (e.g. the initial empty document by the first navigation):
+  // the observer's token still resolves to the frame, whose current document
+  // is now the new one. When the RenderFrameHost itself is destroyed, its
+  // token no longer resolves by the time this runs, and observers learn about
+  // the change from the renderer (frame swap or detach) instead.
+  tool_observation_manager_.reset();
+  if (auto* service = ScriptToolChangeService::ForIfExists(rfh_impl)) {
+    service->NotifyToolsChanged(rfh_impl);
   }
 }
 
@@ -194,7 +206,7 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
   }
 
   script_tools_.emplace_back(std::move(tool), exposed_origins);
-  LegacyNotifyToolChangeToFrameTree(exposed_origins);
+  OnToolsChanged(exposed_origins);
   std::move(callback).Run();
 }
 
@@ -223,7 +235,7 @@ void ScriptToolDocumentUserData::UnregisterScriptTool(
 
   script_tools_.erase(it);
 
-  LegacyNotifyToolChangeToFrameTree(exposed_origins);
+  OnToolsChanged(exposed_origins);
 }
 
 void ScriptToolDocumentUserData::GetScriptTools(
@@ -242,7 +254,7 @@ void ScriptToolDocumentUserData::GetScriptTools(
   // during `pagehide` or an in-flight IPC racing with navigation commit) cannot
   // query `FrameTreeNode::render_manager()`, which now points to the new
   // document.
-  if (!IsActiveOrPrerendering(render_frame_host())) {
+  if (!script_tools_utils::IsActiveOrPrerendering(render_frame_host())) {
     std::move(callback).Run({});
     return;
   }
@@ -253,7 +265,8 @@ void ScriptToolDocumentUserData::GetScriptTools(
   std::vector<blink::mojom::ExposedScriptToolPtr> all_tools;
   RenderFrameHost* main_frame = render_frame_host().GetMainFrame();
   main_frame->ForEachRenderFrameHostWithAction([&](RenderFrameHost* rfh) {
-    if (rfh->GetMainFrame() != main_frame || !IsActiveOrPrerendering(*rfh)) {
+    if (rfh->GetMainFrame() != main_frame ||
+        !script_tools_utils::IsActiveOrPrerendering(*rfh)) {
       return RenderFrameHost::FrameIterationAction::kSkipChildren;
     }
 
@@ -536,6 +549,15 @@ void ScriptToolDocumentUserData::RedeemContinuationToken(
                                                 std::move(callback));
 }
 
+void ScriptToolDocumentUserData::OnToolsChanged(
+    const std::vector<url::Origin>& exposed_origins) {
+  auto& rfh_impl = static_cast<RenderFrameHostImpl&>(render_frame_host());
+  if (auto* service = ScriptToolChangeService::ForIfExists(rfh_impl)) {
+    service->NotifyToolsChanged(rfh_impl);
+  }
+  LegacyNotifyToolChangeToFrameTree(exposed_origins);
+}
+
 void ScriptToolDocumentUserData::LegacyNotifyToolChangeToFrameTree(
     const std::vector<url::Origin>& exposed_origins) {
   RenderFrameHost& rfh = render_frame_host();
@@ -566,6 +588,49 @@ void ScriptToolDocumentUserData::LegacyNotifyToolChangeToFrameTree(
     }
     return RenderFrameHost::FrameIterationAction::kContinue;
   });
+}
+
+void ScriptToolDocumentUserData::SetObservedFrameTokens(
+    const std::vector<blink::FrameToken>& observed_frame_tokens) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
+    // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
+    bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
+                                    bad_message::RFHI_WEBMCP_NOT_ENABLED);
+    return;
+  }
+  // The renderer should bind this before sending any messages.
+  if (!model_context_remote_.is_bound()) {
+    // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
+    bad_message::ReceivedBadMessage(
+        render_frame_host().GetProcess(),
+        bad_message::RFHI_WEBMCP_OBSERVE_WITHOUT_MODEL_CONTEXT);
+    return;
+  }
+  if (!tool_observation_manager_) {
+    // Unretained is safe since `this` owns `tool_observation_manager_`.
+    tool_observation_manager_ = std::make_unique<ToolObservationManager>(
+        static_cast<RenderFrameHostImpl&>(render_frame_host()),
+        base::BindRepeating(
+            &ScriptToolDocumentUserData::NotifyObservedScriptToolsChanged,
+            base::Unretained(this)));
+  }
+  if (!tool_observation_manager_->SetObservedFrameTokens(
+          observed_frame_tokens)) {
+    // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
+    bad_message::ReceivedBadMessage(
+        render_frame_host().GetProcess(),
+        bad_message::RFHI_WEBMCP_OBSERVED_FRAME_TOKEN_IN_OTHER_GROUP);
+  }
+}
+
+void ScriptToolDocumentUserData::NotifyObservedScriptToolsChanged(
+    const blink::FrameToken& observed_frame_token,
+    std::vector<blink::mojom::ExposedScriptToolPtr> tools) {
+  // `SetObservedFrameTokens()` rejects documents whose `ModelContext` isn't
+  // bound, and the remote is never unbound passively.
+  CHECK(model_context_remote_.is_bound());
+  model_context_remote_->NotifyObservedScriptToolsChanged(observed_frame_token,
+                                                          std::move(tools));
 }
 
 }  // namespace content
