@@ -672,9 +672,9 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
      * enable_standalone} parameter, since the experiment targets fullscreen web apps. Other display
      * modes keep the pre-feature behavior.
      *
-     * <p>The coordinated paths withhold system bar and display cutout insets from the edge-to-edge
-     * root layout, so they require an activity that draws edge-to-edge, which excludes pre-Android
-     * 11, blocklisted OEM versions and automotive.
+     * <p>The coordinated paths withhold system bar insets from the edge-to-edge root layout, so
+     * they require an activity that draws edge-to-edge, which excludes pre-Android 11, blocklisted
+     * OEM versions and automotive.
      */
     public static boolean isShortEdgesCutoutModeEnabledForDisplayMode(
             @DisplayMode.EnumType int displayMode) {
@@ -745,10 +745,10 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
 
         if (isShortEdgesCutoutModeEnabledForApp(mIntentDataProvider)) {
             // The display cutout controller and immersive mode own the web app's edge-to-edge
-            // state: while either holds a token, system bar and display cutout insets are
-            // withheld from the edge-to-edge root layout so the content draws under zero-height
-            // bars; releasing the last token restores the fitted layout, e.g. with the CCT
-            // toolbar below the status bar after an off-origin navigation.
+            // state: while either holds a token, system bar insets are withheld from the
+            // edge-to-edge root layout so the content draws under zero-height bars; releasing the
+            // last token restores the fitted layout, e.g. with the CCT toolbar below the status
+            // bar after an off-origin navigation.
             mWebappInsetsConsumer = new WebappInsetsConsumer(getInsetObserver());
         }
 

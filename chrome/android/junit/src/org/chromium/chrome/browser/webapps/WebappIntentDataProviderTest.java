@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.webapps;
 
 import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
-import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -99,7 +98,7 @@ public class WebappIntentDataProviderTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE)
-    public void testFullscreenMode_UsesShortEdgesCutoutMode() {
+    public void testFullscreenMode_UsesStickyImmersiveAndDefaultCutoutMode() {
         var intentDataProvider =
                 buildWebAppIntentDataProvider(mIntent, buildWebAppExtras(DisplayMode.FULLSCREEN));
 
@@ -107,8 +106,8 @@ public class WebappIntentDataProviderTest {
                 "Fullscreen mode should use immersive display mode",
                 intentDataProvider.getProvidedTwaDisplayMode() instanceof ImmersiveMode);
         assertEquals(
-                "Fullscreen mode should draw into short display cutout edges",
-                LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES,
+                "Fullscreen mode should defer cutout mode to DisplayCutoutController",
+                LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT,
                 ((ImmersiveMode) intentDataProvider.getProvidedTwaDisplayMode())
                         .layoutInDisplayCutoutMode());
         assertTrue(

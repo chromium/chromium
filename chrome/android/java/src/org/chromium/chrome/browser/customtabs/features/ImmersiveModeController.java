@@ -86,7 +86,9 @@ public class ImmersiveModeController
      *
      * @param layoutInDisplayCutoutMode Integer defining how to deal with cutouts, see {@link
      *     android.view.WindowManager.LayoutParams#layoutInDisplayCutoutMode} and
-     *     https://developer.android.com/guide/topics/display-cutout
+     *     https://developer.android.com/guide/topics/display-cutout. {@link
+     *     android.view.WindowManager.LayoutParams#LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT} leaves any
+     *     existing window cutout mode unchanged.
      * @param sticky Whether {@link View#SYSTEM_UI_FLAG_IMMERSIVE} or {@link
      *     View#SYSTEM_UI_FLAG_IMMERSIVE_STICKY} should be used. See
      *     https://developer.android.com/training/system-ui/immersive#sticky-immersive
@@ -107,8 +109,12 @@ public class ImmersiveModeController
                 newFlags -> postSetImmersiveFlags(RESTORE_IMMERSIVE_MODE_DELAY_MILLIS));
 
         // In order to avoid a flicker during launch, set the display cutout mode now (vs
-        // waiting for DisplayCutoutController to set the mode).
-        setLayoutInDisplayCutoutMode(layoutInDisplayCutoutMode);
+        // waiting for DisplayCutoutController to set the mode). Leave DEFAULT unset so a
+        // tab-driven mode (e.g. SHORT_EDGES from viewport-fit=cover) is not clobbered on
+        // re-entry.
+        if (layoutInDisplayCutoutMode != LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT) {
+            setLayoutInDisplayCutoutMode(layoutInDisplayCutoutMode);
+        }
         // Same reason: withhold the insets before the first inset pass, so the edge-to-edge
         // layout never pads the root view for a frame while the posted flags task is pending.
         updateEdgeToEdge(/* drawEdgeToEdge= */ true);

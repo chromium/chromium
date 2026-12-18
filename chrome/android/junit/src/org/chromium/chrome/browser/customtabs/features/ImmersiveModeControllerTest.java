@@ -147,6 +147,18 @@ public class ImmersiveModeControllerTest {
     }
 
     @Test
+    public void enterImmersiveMode_defaultModePreservesExistingCutoutMode() {
+        mActivity.getWindow().getAttributes().layoutInDisplayCutoutMode =
+                LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+
+        mController.enterImmersiveMode(LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT, STICKY);
+
+        assertEquals(
+                LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES,
+                mActivity.getWindow().getAttributes().layoutInDisplayCutoutMode);
+    }
+
+    @Test
     public void exitImmersiveMode() {
         mController.enterImmersiveMode(LAYOUT, NOT_STICKY);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
