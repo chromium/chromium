@@ -69,6 +69,7 @@ source_set("ui_bundled") {
   sources = [
     "about_chrome_table_view_controller.h",
     "about_chrome_table_view_controller.mm",
+    "about_chrome_table_view_controller_delegate.h",
     "search_engine_table_view_controller.h",
     "search_engine_table_view_controller.mm",
     "settings_navigation_controller.mm",
@@ -204,6 +205,8 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
     "//ios/chrome/browser/shared/model/prefs",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile",
@@ -265,6 +268,8 @@ source_set("constants") {
 source_set("test_support") {
   testonly = true
   sources = [
+    "about_chrome_test_util.h",
+    "about_chrome_test_util.mm",
     "passphrase_table_view_controller_test.h",
     "passphrase_table_view_controller_test.mm",
   ]
@@ -279,6 +284,7 @@ source_set("test_support") {
     "//components/sync:test_support",
     "//components/sync_preferences",
     "//components/sync_preferences:test_support",
+    "//components/version_info",
     "//google_apis",
     "//ios/chrome/app/application_delegate:app_state",
     "//ios/chrome/app/profile",
@@ -298,6 +304,7 @@ source_set("test_support") {
     "//ios/chrome/browser/signin/model:test_support",
     "//ios/chrome/browser/sync/model",
     "//ios/chrome/browser/sync/model:test_support",
+    "//ios/chrome/common",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
     "//ios/web/public/test",
@@ -329,6 +336,7 @@ source_set("unit_tests") {
     "//components/feature_engagement/public:feature_constants",
     "//components/feature_engagement/test:test_support",
     "//components/handoff",
+    "//components/keyed_service/core",
     "//components/language/core/browser",
     "//components/metrics:test_support",
     "//components/omnibox/browser:pref_names",
@@ -373,10 +381,13 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/public/snackbar",
     "//ios/chrome/browser/shared/ui/list_model",
     "//ios/chrome/browser/shared/ui/table_view",
     "//ios/chrome/browser/shared/ui/table_view:test_support",

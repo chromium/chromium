@@ -8,6 +8,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/settings_controller_protocol.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_root_table_view_controller.h"
 
+@protocol AboutChromeTableViewControllerDelegate;
 @protocol SceneCommands;
 @protocol SnackbarCommands;
 
@@ -15,6 +16,9 @@
 // view open source licenses, terms of service, etc.
 @interface AboutChromeTableViewController
     : SettingsRootTableViewController <SettingsControllerProtocol>
+
+// Delegate handling pasteboard copy actions.
+@property(nonatomic, weak) id<AboutChromeTableViewControllerDelegate> delegate;
 
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 

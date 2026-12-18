@@ -12,6 +12,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/version_info/version_info.h"
+#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/version_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -22,7 +23,6 @@
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/terms_util.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/channel_info.h"
@@ -124,6 +124,10 @@ const CGFloat kDefaultHeight = 70;
   base::RecordAction(base::UserMetricsAction("MobileAboutSettingsBack"));
 }
 
+- (void)settingsWillBeDismissed {
+  self.delegate = nil;
+}
+
 #pragma mark - UITableViewDelegate
 
 - (UIView*)tableView:(UITableView*)tableView
@@ -157,7 +161,11 @@ const CGFloat kDefaultHeight = 70;
 #pragma mark - VersionFooterDelegate
 
 - (void)didTapVersionFooter:(VersionFooter*)footer {
-  StoreTextInPasteboard([self versionOnlyString]);
+  if (![self.delegate
+          aboutChromeTableViewController:self
+                      didRequestCopyText:[self versionOnlyString]]) {
+    return;
+  }
 
   TriggerHapticFeedbackForNotification(UINotificationFeedbackTypeSuccess);
   NSString* messageText = l10n_util::GetNSString(IDS_IOS_VERSION_COPIED);
