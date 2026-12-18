@@ -317,8 +317,9 @@ export class ReadAnythingLogger {
     // until the browser is idle to avoid slowing down drawing the content.
     this.smartSpacingIdleCallback_ = requestIdleCallback(() => {
       this.smartSpacingIdleCallback_ = null;
-      // Content redrawn since this was scheduled has nothing visible to count.
-      if (wordCountContainer.isConnected) {
+      // Skip content that was removed or hidden since this was scheduled, e.g.
+      // by the loading screen.
+      if (wordCountContainer.checkVisibility()) {
         this.logSmartSpacingMetrics_(wordCountContainer);
       }
     });

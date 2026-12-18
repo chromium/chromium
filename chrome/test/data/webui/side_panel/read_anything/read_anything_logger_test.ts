@@ -519,6 +519,21 @@ suite('Logger', () => {
         assertDeepEquals([], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
       });
 
+      test('does not log content that was hidden', async () => {
+        // Like the loading screen, hide a parent but keep the content attached.
+        const parent = document.createElement('div');
+        document.body.appendChild(parent);
+        parent.appendChild(container);
+        logger.logDistilledPageStructure(container);
+        parent.hidden = true;
+        await waitForIdle();
+
+        assertDeepEquals([], getCounts(LONG_PARAGRAPH_COUNT));
+        assertDeepEquals([], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+        assertDeepEquals(
+            [], metrics.getArgs('recordSmartSpacingParagraphOutcome'));
+      });
+
       test('drops pending metrics when new content is hidden', async () => {
         logger.logDistilledPageStructure(container);
         visualBrowserProxy.setIsShown.callListeners(false);
