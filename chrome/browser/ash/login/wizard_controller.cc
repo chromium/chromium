@@ -491,6 +491,10 @@ class WizardController::Impl {
   void OnEnterOldPasswordScreenExit(EnterOldPasswordScreen::Result result);
   void OnLocalDataLossWarningScreenExit(
       LocalDataLossWarningScreen::Result result);
+  void OnCryptohomeRecoverySetupScreenExit(
+      CryptohomeRecoverySetupScreen::Result result);
+  void OnPasswordSelectionScreenExit(PasswordSelectionScreen::Result result);
+  void OnPinSetupScreenExit(PinSetupScreen::Result result);
   void OnOnlineAuthenticationScreenExit(OnlineAuthenticationScreen::Result);
   void OnUserAllowlistCheckScreenExit(UserAllowlistCheckScreen::Result);
   void OnParentalHandoffScreenExit(ParentalHandoffScreen::Result result);
@@ -509,11 +513,18 @@ class WizardController::Impl {
   void OnGaiaInfoScreenExit(GaiaInfoScreen::Result result);
   void OnAddChildScreenExit(AddChildScreen::Result result);
   void OnConsumerUpdateScreenExit(ConsumerUpdateScreen::Result result);
+  void OnLocalPasswordSetupScreenExit(LocalPasswordSetupScreen::Result result);
+  void OnApplyOnlinePasswordScreenExit(
+      ApplyOnlinePasswordScreen::Result result);
+  void OnOSAuthErrorScreenExit(OSAuthErrorScreen::Result result);
+  void OnFactorSetupSuccessScreenExit(FactorSetupSuccessScreen::Result result);
   void OnCategoriesSelectionScreenExit(
       CategoriesSelectionScreen::Result result);
   void OnPersonalizedRecomendAppsScreenExit(
       PersonalizedRecommendAppsScreen::Result result);
   void OnPerksDiscoveryScreenExit(PerksDiscoveryScreen::Result result);
+  void OnRemoveLocalAuthFactorsScreenExit(
+      RemoveLocalAuthFactorsScreen::Result result);
   void OnSplitModifierKeyboardInfoScreenExit(
       SplitModifierKeyboardInfoScreen::Result result);
 
@@ -866,9 +877,8 @@ WizardController::CreateScreens() {
   append(std::make_unique<CryptohomeRecoverySetupScreen>(
       &local_state_.get(),
       oobe_ui->GetView<CryptohomeRecoverySetupScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(
-          &WizardController::OnCryptohomeRecoverySetupScreenExit,
-          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnCryptohomeRecoverySetupScreenExit,
+                          impl_->GetWeakPtr())));
   append(std::make_unique<TermsOfServiceScreen>(
       shared_url_loader_factory_, &browser_policy_connector_ash_.get(),
       oobe_ui->GetView<TermsOfServiceScreenHandler>()->AsWeakPtr(),
@@ -944,8 +954,7 @@ WizardController::CreateScreens() {
   append(std::make_unique<PinSetupScreen>(
       &local_state_.get(),
       oobe_ui->GetView<PinSetupScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnPinSetupScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnPinSetupScreenExit, impl_->GetWeakPtr())));
   append(std::make_unique<FingerprintSetupScreen>(
       oobe_ui->GetView<FingerprintSetupScreenHandler>()->AsWeakPtr(),
       base::BindRepeating(&WizardController::Impl::OnFingerprintSetupScreenExit,
@@ -1140,20 +1149,20 @@ WizardController::CreateScreens() {
 
   append(std::make_unique<PasswordSelectionScreen>(
       oobe_ui->GetView<PasswordSelectionScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnPasswordSelectionScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnPasswordSelectionScreenExit,
+                          impl_->GetWeakPtr())));
 
   append(std::make_unique<ApplyOnlinePasswordScreen>(
       &local_state_.get(),
       oobe_ui->GetView<ApplyOnlinePasswordScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnApplyOnlinePasswordScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnApplyOnlinePasswordScreenExit,
+                          impl_->GetWeakPtr())));
 
   append(std::make_unique<LocalPasswordSetupScreen>(
       &local_state_.get(),
       oobe_ui->GetView<LocalPasswordSetupHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnLocalPasswordSetupScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnLocalPasswordSetupScreenExit,
+                          impl_->GetWeakPtr())));
 
   append(std::make_unique<LocalDataLossWarningScreen>(
       local_state_.get(),
@@ -1174,12 +1183,12 @@ WizardController::CreateScreens() {
 
   append(std::make_unique<OSAuthErrorScreen>(
       oobe_ui->GetView<OSAuthErrorScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnOSAuthErrorScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnOSAuthErrorScreenExit,
+                          impl_->GetWeakPtr())));
   append(std::make_unique<FactorSetupSuccessScreen>(
       oobe_ui->GetView<FactorSetupSuccessScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnFactorSetupSuccessScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnFactorSetupSuccessScreenExit,
+                          impl_->GetWeakPtr())));
 
   append(std::make_unique<AppLaunchSplashScreen>(
       oobe_ui->GetView<AppLaunchSplashScreenHandler>()->AsWeakPtr(),
@@ -1215,8 +1224,8 @@ WizardController::CreateScreens() {
   append(std::make_unique<RemoveLocalAuthFactorsScreen>(
       &local_state_.get(),
       oobe_ui->GetView<RemoveLocalAuthFactorsScreenHandler>()->AsWeakPtr(),
-      base::BindRepeating(&WizardController::OnRemoveLocalAuthFactorsScreenExit,
-                          weak_factory_.GetWeakPtr())));
+      base::BindRepeating(&Impl::OnRemoveLocalAuthFactorsScreenExit,
+                          impl_->GetWeakPtr())));
 
   return result;
 }
@@ -2727,15 +2736,16 @@ void WizardController::Impl::OnSyncConsentScreenExit(
 
 // Start of local authentication setup screen exit handlers.
 
-void WizardController::OnCryptohomeRecoverySetupScreenExit(
+void WizardController::Impl::OnCryptohomeRecoverySetupScreenExit(
     CryptohomeRecoverySetupScreen::Result result) {
-  OnScreenExit(CryptohomeRecoverySetupScreenView::kScreenId,
-               CryptohomeRecoverySetupScreen::GetResultString(result));
+  controller_->OnScreenExit(
+      CryptohomeRecoverySetupScreenView::kScreenId,
+      CryptohomeRecoverySetupScreen::GetResultString(result));
   bool might_require_saml_password_confirmation =
       AuthSessionStorage::Get() &&
-      wizard_context_->extra_factors_token.has_value() &&
+      controller_->wizard_context_->extra_factors_token.has_value() &&
       AuthSessionStorage::Get()
-          ->Peek(wizard_context_->extra_factors_token.value())
+          ->Peek(controller_->wizard_context_->extra_factors_token.value())
           ->GetRequiresPasswordConfirmation();
 
   if (features::IsManagedLocalPinAndPasswordEnabled() &&
@@ -2747,106 +2757,112 @@ void WizardController::OnCryptohomeRecoverySetupScreenExit(
     // the SamlConfirmPassword screen will be skipped due to being NotApplicable
     // and we will continue with the `ShowPinSetupScreenAsMainFactor` inside the
     // `OnSamlConfirmPasswordScreenExit`.
-    ShowSamlConfirmPasswordScreen();
+    controller_->ShowSamlConfirmPasswordScreen();
   } else {
     // First step of the AuthFactor setup flow. Offer PIN as a main factor. If
     // there isn't hardware support, the screen exits gracefully.
-    ShowPinSetupScreenAsMainFactor();
+    controller_->ShowPinSetupScreenAsMainFactor();
   }
 }
 
-void WizardController::OnPasswordSelectionScreenExit(
+void WizardController::Impl::OnPasswordSelectionScreenExit(
     PasswordSelectionScreen::Result result) {
-  OnScreenExit(PasswordSelectionScreenView::kScreenId,
-               PasswordSelectionScreen::GetResultString(result));
+  controller_->OnScreenExit(PasswordSelectionScreenView::kScreenId,
+                            PasswordSelectionScreen::GetResultString(result));
 
   switch (result) {
     // TODO(b/291808449): add an edge case for Enterprise users
     // without GAIA/SAML password.
     case PasswordSelectionScreen::Result::NOT_APPLICABLE:
-      switch (wizard_context_->knowledge_factor_setup.auth_setup_flow) {
+      switch (controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow) {
         case WizardContext::AuthChangeFlow::kInitialSetup:
         case WizardContext::AuthChangeFlow::kReauthentication:
-          ShowFingerprintSetupScreen();
+          controller_->ShowFingerprintSetupScreen();
           return;
         case WizardContext::AuthChangeFlow::kRecovery:
           if (ash::features::IsRecoveryFlowReorderEnabled()) {
-            ObtainContextAndFinalizeAuth();
+            controller_->ObtainContextAndFinalizeAuth();
             return;
           }
-          ObtainContextAndLoginAuthenticated();
+          controller_->ObtainContextAndLoginAuthenticated();
           return;
       }
     case PasswordSelectionScreen::Result::BACK: {
       // The back button is only shown for going back to main PIN setup.
-      CHECK_EQ(wizard_context_->knowledge_factor_setup.pin_setup_mode,
-               WizardContext::PinSetupMode::kUserChosePasswordInstead);
-      ShowPinSetupScreenAsMainFactor();
+      CHECK_EQ(
+          controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode,
+          WizardContext::PinSetupMode::kUserChosePasswordInstead);
+      controller_->ShowPinSetupScreenAsMainFactor();
       return;
     }
     case PasswordSelectionScreen::Result::PIN_RESET: {
       // User has PIN-only. This can only happen during the recovery path.
-      CHECK_EQ(wizard_context_->knowledge_factor_setup.auth_setup_flow,
-               WizardContext::AuthChangeFlow::kRecovery)
+      CHECK_EQ(
+          controller_->wizard_context_->knowledge_factor_setup.auth_setup_flow,
+          WizardContext::AuthChangeFlow::kRecovery)
           << "PasswordSelection exited with PIN_RESET result outside recovery.";
-      ShowPinSetupScreenForRecovery();
+      controller_->ShowPinSetupScreenForRecovery();
       return;
     }
     case PasswordSelectionScreen::Result::LOCAL_PASSWORD_CHOICE:
     case PasswordSelectionScreen::Result::LOCAL_PASSWORD_FORCED:
-      ShowLocalPasswordSetupScreen();
+      controller_->ShowLocalPasswordSetupScreen();
       return;
     case PasswordSelectionScreen::Result::GAIA_PASSWORD_CHOICE:
     case PasswordSelectionScreen::Result::GAIA_PASSWORD_FALLBACK:
     case PasswordSelectionScreen::Result::GAIA_PASSWORD_ENTERPRISE:
-      ShowApplyOnlinePasswordScreen();
+      controller_->ShowApplyOnlinePasswordScreen();
       return;
   }
 }
 
-void WizardController::OnLocalPasswordSetupScreenExit(
+void WizardController::Impl::OnLocalPasswordSetupScreenExit(
     LocalPasswordSetupScreen::Result result) {
-  OnScreenExit(LocalPasswordSetupView::kScreenId,
-               LocalPasswordSetupScreen::GetResultString(result));
+  controller_->OnScreenExit(LocalPasswordSetupView::kScreenId,
+                            LocalPasswordSetupScreen::GetResultString(result));
   switch (result) {
     case LocalPasswordSetupScreen::Result::kBack:
       // Go back to the PasswordSelectionScreen if the user had a choice between
       // local vs. online password.
-      if (!wizard_context_->knowledge_factor_setup.local_password_forced) {
-        ShowPasswordSelectionScreen();
+      if (!controller_->wizard_context_->knowledge_factor_setup
+               .local_password_forced) {
+        controller_->ShowPasswordSelectionScreen();
         return;
       }
 
       // The user could not choose between an online vs. local password because
       // they went through a passwordless signin. In that case, going back is
       // only possible for returning to the PinSetupScreen as a main factor.
-      CHECK_EQ(wizard_context_->knowledge_factor_setup.pin_setup_mode,
-               WizardContext::PinSetupMode::kUserChosePasswordInstead);
-      ShowPinSetupScreenAsMainFactor();
+      CHECK_EQ(
+          controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode,
+          WizardContext::PinSetupMode::kUserChosePasswordInstead);
+      controller_->ShowPinSetupScreenAsMainFactor();
       return;
     case LocalPasswordSetupScreen::Result::kDone:
     case LocalPasswordSetupScreen::Result::kNotApplicable:
-      ShowFactorSetupSuccessScreen();
+      controller_->ShowFactorSetupSuccessScreen();
       return;
   }
 }
 
-void WizardController::OnApplyOnlinePasswordScreenExit(
+void WizardController::Impl::OnApplyOnlinePasswordScreenExit(
     ApplyOnlinePasswordScreen::Result result) {
-  OnScreenExit(ApplyOnlinePasswordScreenView::kScreenId,
-               ApplyOnlinePasswordScreen::GetResultString(result));
+  controller_->OnScreenExit(ApplyOnlinePasswordScreenView::kScreenId,
+                            ApplyOnlinePasswordScreen::GetResultString(result));
   switch (result) {
     case ApplyOnlinePasswordScreen::Result::kError:
-      ShowOSAuthErrorScreen();
+      controller_->ShowOSAuthErrorScreen();
       return;
     case ApplyOnlinePasswordScreen::Result::kSuccess:
     case ApplyOnlinePasswordScreen::Result::kNotApplicable: {
-      switch (wizard_context_->knowledge_factor_setup.auth_setup_flow) {
+      switch (controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow) {
         case WizardContext::AuthChangeFlow::kInitialSetup:
-          ShowFingerprintSetupScreen();
+          controller_->ShowFingerprintSetupScreen();
           return;
         case WizardContext::AuthChangeFlow::kRecovery:
-          ShowFactorSetupSuccessScreen();
+          controller_->ShowFactorSetupSuccessScreen();
           return;
         case WizardContext::AuthChangeFlow::kReauthentication:
           NOTREACHED() << "Reauthentication should have been switched to "
@@ -2857,78 +2873,82 @@ void WizardController::OnApplyOnlinePasswordScreenExit(
   }
 }
 
-void WizardController::OnOSAuthErrorScreenExit(
+void WizardController::Impl::OnOSAuthErrorScreenExit(
     OSAuthErrorScreen::Result result) {
-  OnScreenExit(OSAuthErrorScreenView::kScreenId,
-               OSAuthErrorScreen::GetResultString(result));
+  controller_->OnScreenExit(OSAuthErrorScreenView::kScreenId,
+                            OSAuthErrorScreen::GetResultString(result));
   switch (result) {
     case OSAuthErrorScreen::Result::kFallbackOnline:
-      ShowEnterOldPasswordScreen();
+      controller_->ShowEnterOldPasswordScreen();
       break;
     case OSAuthErrorScreen::Result::kFallbackLocal: {
-      switch (wizard_context_->knowledge_factor_setup.auth_setup_flow) {
+      switch (controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow) {
         case WizardContext::AuthChangeFlow::kInitialSetup:
           NOTREACHED() << "Recovery is not used during initial setup";
         case WizardContext::AuthChangeFlow::kReauthentication:
-          AttemptLocalAuthenticationWithContext(
-              std::move(wizard_context_->user_context));
+          controller_->AttemptLocalAuthenticationWithContext(
+              std::move(controller_->wizard_context_->user_context));
           return;
         case WizardContext::AuthChangeFlow::kRecovery:
           // Recovery flow means that the user forgot their
           // local password. It does not make sense to ask for it.
-          ShowLocalDataLossWarningScreen();
+          controller_->ShowLocalDataLossWarningScreen();
           return;
       }
     }
 
     case OSAuthErrorScreen::Result::kProceedAuthenticated: {
-      switch (wizard_context_->knowledge_factor_setup.auth_setup_flow) {
+      switch (controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow) {
         case WizardContext::AuthChangeFlow::kInitialSetup:
-          ShowPasswordSelectionScreen();
+          controller_->ShowPasswordSelectionScreen();
           return;
 
         case WizardContext::AuthChangeFlow::kRecovery:
           if (ash::features::IsRecoveryFlowReorderEnabled()) {
-            wizard_context_->allow_factor_change_during_recovery = true;
-            ObtainContextAndLoginAuthenticated();
+            controller_->wizard_context_->allow_factor_change_during_recovery =
+                true;
+            controller_->ObtainContextAndLoginAuthenticated();
             return;
           }
-          ShowPasswordSelectionScreen();
+          controller_->ShowPasswordSelectionScreen();
           return;
         case WizardContext::AuthChangeFlow::kReauthentication:
           // Proceed with login
-          ObtainContextAndLoginAuthenticated();
+          controller_->ObtainContextAndLoginAuthenticated();
           return;
       }
     }
       return;
     case OSAuthErrorScreen::Result::kAbortSignin:
-      ShowLoginScreen();
+      controller_->ShowLoginScreen();
       return;
   }
 }
 
-void WizardController::OnFactorSetupSuccessScreenExit(
+void WizardController::Impl::OnFactorSetupSuccessScreenExit(
     FactorSetupSuccessScreen::Result result) {
-  OnScreenExit(FactorSetupSuccessScreenView::kScreenId,
-               FactorSetupSuccessScreen::GetResultString(result));
+  controller_->OnScreenExit(FactorSetupSuccessScreenView::kScreenId,
+                            FactorSetupSuccessScreen::GetResultString(result));
   switch (result) {
     case FactorSetupSuccessScreen::Result::kNotApplicable:
     case FactorSetupSuccessScreen::Result::kProceed: {
-      switch (wizard_context_->knowledge_factor_setup.auth_setup_flow) {
+      switch (controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow) {
         case WizardContext::AuthChangeFlow::kInitialSetup:
-          ShowFingerprintSetupScreen();
+          controller_->ShowFingerprintSetupScreen();
           return;
         case WizardContext::AuthChangeFlow::kReauthentication:
           // Proceed with login
-          ObtainContextAndLoginAuthenticated();
+          controller_->ObtainContextAndLoginAuthenticated();
           return;
         case WizardContext::AuthChangeFlow::kRecovery:
           if (ash::features::IsRecoveryFlowReorderEnabled()) {
-            ObtainContextAndFinalizeAuth();
+            controller_->ObtainContextAndFinalizeAuth();
             return;
           }
-          ObtainContextAndLoginAuthenticated();
+          controller_->ObtainContextAndLoginAuthenticated();
           return;
       }
     }
@@ -2938,13 +2958,14 @@ void WizardController::OnFactorSetupSuccessScreenExit(
       // mount. In that case the safest way to logout is to restart the chrome
       // process.
       if (ash::features::IsRecoveryFlowReorderEnabled() &&
-          wizard_context_->knowledge_factor_setup.auth_setup_flow ==
+          controller_->wizard_context_->knowledge_factor_setup
+                  .auth_setup_flow ==
               WizardContext::AuthChangeFlow::kRecovery) {
         session_manager::SessionManager::Get()->RequestSignOut();
         return;
       }
 
-      ShowLoginScreen();
+      controller_->ShowLoginScreen();
       return;
   }
 }
@@ -2970,9 +2991,10 @@ void WizardController::Impl::OnFingerprintSetupScreenExit(
   }
 }
 
-void WizardController::OnPinSetupScreenExit(PinSetupScreen::Result result) {
-  OnScreenExit(PinSetupScreenView::kScreenId,
-               PinSetupScreen::GetResultString(result));
+void WizardController::Impl::OnPinSetupScreenExit(
+    PinSetupScreen::Result result) {
+  controller_->OnScreenExit(PinSetupScreenView::kScreenId,
+                            PinSetupScreen::GetResultString(result));
   switch (result) {
     // PIN as a main factor is not supported or not wanted. In both cases,
     // proceed to the PasswordSelectionScreen.
@@ -2981,16 +3003,16 @@ void WizardController::OnPinSetupScreenExit(PinSetupScreen::Result result) {
       // factor. Setting this setup mode ensures that the screen is not
       // resurfaced later in the flow a second time, and that a back button
       // will be shown on PasswordSelectionScreen for the user to go back.
-      wizard_context_->knowledge_factor_setup.pin_setup_mode =
+      controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode =
           WizardContext::PinSetupMode::kUserChosePasswordInstead;
       [[fallthrough]];
     case PinSetupScreen::Result::kNotApplicableAsPrimaryFactor:
-      ShowPasswordSelectionScreen();
+      controller_->ShowPasswordSelectionScreen();
       return;
     case PinSetupScreen::Result::kDoneAsMainFactor:
-      wizard_context_->knowledge_factor_setup.pin_setup_mode =
+      controller_->wizard_context_->knowledge_factor_setup.pin_setup_mode =
           WizardContext::PinSetupMode::kAlreadyPerformed;
-      ShowFingerprintSetupScreen();
+      controller_->ShowFingerprintSetupScreen();
       return;
     // These are emitted when the screen is surfaced at the end of the flow,
     // offering PIN as an additional factor.
@@ -2998,33 +3020,35 @@ void WizardController::OnPinSetupScreenExit(PinSetupScreen::Result result) {
     case PinSetupScreen::Result::kUserSkip:
     case PinSetupScreen::Result::kNotApplicable:
     case PinSetupScreen::Result::kTimedOut:
-      FinishAuthFactorsSetup();
+      controller_->FinishAuthFactorsSetup();
       return;
     // Proceed into session when PIN is reset via recovery.
     case PinSetupScreen::Result::kDoneRecoveryReset:
-      CHECK_EQ(wizard_context_->knowledge_factor_setup.auth_setup_flow,
-               WizardContext::AuthChangeFlow::kRecovery);
+      CHECK_EQ(
+          controller_->wizard_context_->knowledge_factor_setup.auth_setup_flow,
+          WizardContext::AuthChangeFlow::kRecovery);
 
       if (features::IsRecoveryFlowReorderEnabled()) {
-        ObtainContextAndFinalizeAuth();
+        controller_->ObtainContextAndFinalizeAuth();
         return;
       }
-      ObtainContextAndLoginAuthenticated();
+      controller_->ObtainContextAndLoginAuthenticated();
       return;
   }
 }
 
-void WizardController::OnRemoveLocalAuthFactorsScreenExit(
+void WizardController::Impl::OnRemoveLocalAuthFactorsScreenExit(
     RemoveLocalAuthFactorsScreen::Result result) {
-  OnScreenExit(RemoveLocalAuthFactorsScreenView::kScreenId,
-               RemoveLocalAuthFactorsScreen::GetResultString(result));
+  controller_->OnScreenExit(
+      RemoveLocalAuthFactorsScreenView::kScreenId,
+      RemoveLocalAuthFactorsScreen::GetResultString(result));
 
   switch (result) {
     case RemoveLocalAuthFactorsScreen::Result::kSuccess:
-      ObtainContextAndFinalizeAuth();
+      controller_->ObtainContextAndFinalizeAuth();
       break;
     case RemoveLocalAuthFactorsScreen::Result::kError:
-      ShowOSAuthErrorScreen();
+      controller_->ShowOSAuthErrorScreen();
       return;
   }
 }

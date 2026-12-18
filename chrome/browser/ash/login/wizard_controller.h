@@ -32,16 +32,8 @@
 #include "chrome/browser/ash/login/screens/locale_switch_screen.h"
 #include "chrome/browser/ash/login/screens/marketing_opt_in_screen.h"
 #include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/apply_online_password_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_setup_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/factor_setup_success_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/local_password_setup_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/osauth_error_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/password_selection_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/recovery_eligibility_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/remove_local_auth_factors_screen.h"
 #include "chrome/browser/ash/login/screens/packaged_license_screen.h"
-#include "chrome/browser/ash/login/screens/pin_setup_screen.h"
 #include "chrome/browser/ash/login/screens/quick_start_screen.h"
 #include "chrome/browser/ash/login/screens/recommend_apps_screen.h"
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
@@ -438,10 +430,6 @@ class WizardController : public OobeUI::Observer {
   void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreenResult result);
   // Factor setup part
   void StartAuthFactorsSetup();
-  void OnCryptohomeRecoverySetupScreenExit(
-      CryptohomeRecoverySetupScreen::Result result);
-  void OnPasswordSelectionScreenExit(PasswordSelectionScreen::Result result);
-  void OnPinSetupScreenExit(PinSetupScreen::Result result);
   void ObtainContextAndLoginAuthenticated();
   void LoginAuthenticatedWithContext(std::unique_ptr<UserContext> user_context);
   void ObtainContextAndAttemptLocalAuthentication();
@@ -471,11 +459,6 @@ class WizardController : public OobeUI::Observer {
   void OnSignInFatalErrorScreenExit();
   void OnEduCoexistenceLoginScreenExit(EduCoexistenceLoginScreenResult result);
   void OnOsInstallScreenExit();
-  void OnLocalPasswordSetupScreenExit(LocalPasswordSetupScreen::Result result);
-  void OnApplyOnlinePasswordScreenExit(
-      ApplyOnlinePasswordScreen::Result result);
-  void OnOSAuthErrorScreenExit(OSAuthErrorScreen::Result result);
-  void OnFactorSetupSuccessScreenExit(FactorSetupSuccessScreen::Result result);
   void OnAppLaunchSplashScreenExit();
   void OnFjordImageSelectionScreenExit(
       FjordImageSelectionScreen::Result result);
@@ -485,8 +468,6 @@ class WizardController : public OobeUI::Observer {
   void OnFjordTouchControllerScreenExit();
   void OnFjordStationSetupScreenExit();
   void OnFjordFwUpdateScreenExit();
-  void OnRemoveLocalAuthFactorsScreenExit(
-      RemoveLocalAuthFactorsScreen::Result result);
 
   // Callback invoked once it has been determined whether the device is disabled
   // or not.
