@@ -115,9 +115,6 @@
         } else if (pathAndBase.startsWith('/file-system-access/local_')) {
             // local_ File System Access tests all use the same automation script.
             src = automationPath + '/file-system-access/auto-pick-folder.js';
-        } else if (pathAndBase.startsWith('/file-system-access/')) {
-            // Per-test automation scripts.
-            src = automationPath + pathAndBase + '-automation.sub.js';
         } else if (
             pathAndBase.startsWith('/css/') ||
             pathAndBase.startsWith('/pointerevents/') ||

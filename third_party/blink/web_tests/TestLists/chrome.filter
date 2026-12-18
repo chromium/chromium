@@ -117,6 +117,12 @@ virtual/web-bluetooth-new-permissions-backend/external/wpt/bluetooth/bidi/*
 # Extension APIs can reach into the `//chrome` layer.
 external/wpt/web-extensions/*
 
+# File System Access permission grants rely on ChromeFileSystemAccessPermissionContext
+# in `//chrome`; headless shell unconditionally grants write access when
+# --enable-experimental-web-platform-features is set.
+external/wpt/file-system-access/showDirectoryPicker.https.sub.html
+virtual/fsa-incognito/external/wpt/file-system-access/showDirectoryPicker.https.sub.html
+
 # Web Payments APIs (Payment Request, Payment Handler, Payment Method Manifest,
 # etc) rely on the `//chrome` layer.
 external/wpt/payment-method-manifest/*

@@ -1757,8 +1757,6 @@ crbug.com/346991169 [ Win ] external/wpt/file-system-access/local_FileSystemFile
 crbug.com/346991169 [ Win ] external/wpt/file-system-access/local_FileSystemWritableFileStream-manual.https.html [ Skip ]
 crbug.com/346991169 [ Win ] external/wpt/file-system-access/local_FileSystemWritableFileStream-piped-manual.https.html [ Skip ]
 crbug.com/346991169 [ Win ] external/wpt/file-system-access/local_FileSystemWritableFileStream-write-manual.https.html [ Skip ]
-crbug.com/346991169 [ Win ] external/wpt/file-system-access/showDirectoryPicker-manual.https.html [ Skip ]
-crbug.com/346991169 [ Win ] external/wpt/file-system-access/showOpenFilePicker-manual.https.html [ Skip ]
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemBaseHandle-IndexedDB-manual.https.html [ Skip ]
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemBaseHandle-getUniqueId-manual.https.html [ Skip ]
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemBaseHandle-isSameEntry-manual.https.html [ Skip ]
@@ -1785,8 +1783,6 @@ crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemFile
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemWritableFileStream-manual.https.html [ Skip ]
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemWritableFileStream-piped-manual.https.html [ Skip ]
 crbug.com/346991169 [ Mac ] external/wpt/file-system-access/local_FileSystemWritableFileStream-write-manual.https.html [ Skip ]
-crbug.com/346991169 [ Mac ] external/wpt/file-system-access/showDirectoryPicker-manual.https.html [ Skip ]
-crbug.com/346991169 [ Mac ] external/wpt/file-system-access/showOpenFilePicker-manual.https.html [ Skip ]
 
 # These tests do not test any browser side implementation
 external/wpt/infrastructure/* [ Skip ]
