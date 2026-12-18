@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/device_posture/device_posture_platform_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -38,7 +38,7 @@ class DevicePosturePlatformProviderAndroid
       const gfx::Rect& display_feature_bounds);
   void NotifyDevicePostureChangeIfNeeded(bool is_folded);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_device_posture_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_device_posture_provider_;
 };
 
 }  // namespace content

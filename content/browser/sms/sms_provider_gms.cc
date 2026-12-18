@@ -6,21 +6,20 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
-#include "content/public/common/content_features.h"
-#include "content/public/common/content_switches.h"
-
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
+#include "content/public/common/content_switches.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SmsProviderGms_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
+using jni_zero::AttachCurrentThread;
 
 namespace content {
 
@@ -73,7 +72,7 @@ void SmsProviderGms::Retrieve(RenderFrameHost* render_frame_host,
         base::NotFatalUntil::M160);
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(render_frame_host);
-  base::android::ScopedJavaLocalRef<jobject> j_window = nullptr;
+  jni_zero::ScopedJavaLocalRef<jobject> j_window = nullptr;
 
   if (web_contents && web_contents->GetTopLevelNativeWindow()) {
     j_window = web_contents->GetTopLevelNativeWindow()->GetJavaObject();
@@ -85,7 +84,7 @@ void SmsProviderGms::Retrieve(RenderFrameHost* render_frame_host,
 }
 
 void SmsProviderGms::OnReceive(JNIEnv* env,
-                               const base::android::JavaRef<jstring>& message,
+                               jni_zero::JavaRef<jstring> message,
                                int32_t backend) {
   GmsBackend b = static_cast<GmsBackend>(backend);
   auto consent_requirement = UserConsent::kNotObtained;
@@ -109,8 +108,8 @@ void SmsProviderGms::OnNotAvailable(JNIEnv* env) {
 }
 
 void SmsProviderGms::SetClientAndWindowForTesting(
-    const base::android::JavaRef<jobject>& j_fake_client,
-    const base::android::JavaRef<jobject>& j_window) {
+    jni_zero::JavaRef<jobject> j_fake_client,
+    jni_zero::JavaRef<jobject> j_window) {
   JNIEnv* env = AttachCurrentThread();
   Java_SmsProviderGms_setClientAndWindow(env, j_sms_provider_, j_fake_client,
                                          j_window);

@@ -23,9 +23,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "content/common/android/gin_java_bridge_value.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -337,7 +338,7 @@ jobject CreateJavaArray(JNIEnv* env, const JavaType& type, jsize length) {
       return env->NewDoubleArray(length);
     case JavaType::TypeString: {
       ScopedJavaLocalRef<jclass> clazz(
-          base::android::GetClass(env, kJavaLangString));
+          jni_zero::GetClass(env, kJavaLangString));
       return env->NewObjectArray(length, clazz.obj(), nullptr);
     }
     case JavaType::TypeVoid:

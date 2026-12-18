@@ -4,13 +4,16 @@
 
 #include "content/browser/android/java/java_method.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "content/browser/android/java/jni_reflect.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::AttachCurrentThread;
-using base::android::MethodID;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::MethodID;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 namespace {
@@ -24,10 +27,8 @@ std::string BinaryNameToJNISignature(const std::string& binary_name,
 
 }  // namespace
 
-JavaMethod::JavaMethod(const base::android::JavaRef<jobject>& method)
-    : java_method_(method),
-      have_calculated_num_parameters_(false),
-      id_(NULL) {
+JavaMethod::JavaMethod(jni_zero::JavaRef<jobject> method)
+    : java_method_(method), have_calculated_num_parameters_(false), id_(NULL) {
   JNIEnv* env = AttachCurrentThread();
   // On construction, we do nothing except get the name. Everything else is
   // done lazily.

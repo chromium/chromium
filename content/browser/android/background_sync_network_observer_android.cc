@@ -12,8 +12,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/BackgroundSyncNetworkObserver_jni.h"
 
-using base::android::JavaRef;
-
 namespace content {
 
 // static
@@ -33,13 +31,13 @@ void BackgroundSyncNetworkObserverAndroid::Observer::Init() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   // Attach a Java BackgroundSyncNetworkObserver object. Its lifetime will be
   // scoped to the lifetime of this object.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   j_observer_ = Java_BackgroundSyncNetworkObserver_createObserver(
       env, reinterpret_cast<int64_t>(this));
 }
 
 BackgroundSyncNetworkObserverAndroid::Observer::~Observer() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BackgroundSyncNetworkObserver_removeObserver(
       env, j_observer_, reinterpret_cast<int64_t>(this));
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);

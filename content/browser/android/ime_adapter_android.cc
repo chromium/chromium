@@ -9,10 +9,8 @@
 #include <algorithm>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -34,17 +32,18 @@
 #include "third_party/blink/public/mojom/input/ime_host.mojom.h"
 #include "third_party/blink/public/mojom/input/stylus_writing_gesture.mojom.h"
 #include "third_party/blink/public/platform/web_text_input_type.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/ImeAdapterImpl_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 namespace {
@@ -57,7 +56,7 @@ namespace {
 // as a key press of character \r.
 input::NativeWebKeyboardEvent NativeWebKeyboardEventFromKeyEvent(
     JNIEnv* env,
-    base::android::JavaRef<jobject> java_key_event,
+    JavaRef<jobject> java_key_event,
     int type,
     int modifiers,
     int64_t time_ms,
@@ -186,8 +185,7 @@ ImeAdapterAndroid::~ImeAdapterAndroid() {
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject> ImeAdapterAndroid::GetJavaObject(
-    JNIEnv* env) {
+ScopedJavaLocalRef<jobject> ImeAdapterAndroid::GetJavaObject(JNIEnv* env) {
   return Java_ImeAdapterImpl_get(env, reinterpret_cast<intptr_t>(this));
 }
 
@@ -215,7 +213,7 @@ void ImeAdapterAndroid::UpdateState(const ui::mojom::TextInputState& state) {
   ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
-  base::android::ScopedJavaLocalRef<jobjectArray> j_ime_text_spans;
+  ScopedJavaLocalRef<jobjectArray> j_ime_text_spans;
 
   if (base::FeatureList::IsEnabled(
           blink::features::kAndroidSpellcheckFullApiBlink)) {
@@ -373,11 +371,11 @@ void ImeAdapterAndroid::CommitText(JNIEnv* env,
 }
 
 void ImeAdapterAndroid::ReplaceText(JNIEnv* env,
-                                    base::android::JavaRef<jobject> obj,
+                                    JavaRef<jobject> obj,
                                     int start,
                                     int end,
-                                    base::android::JavaRef<jobject> text,
-                                    base::android::JavaRef<jstring> text_str,
+                                    JavaRef<jobject> text,
+                                    JavaRef<jstring> text_str,
                                     int relative_cursor_pos) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
   if (!rwhi) {
@@ -410,12 +408,11 @@ void ImeAdapterAndroid::FinishComposingText(JNIEnv* env) {
   rwhi->ImeFinishComposingText(true);
 }
 
-bool ImeAdapterAndroid::InsertMediaFromBytes(
-    JNIEnv* env,
-    int render_process_id,
-    int render_frame_id,
-    base::android::JavaRef<jbyteArray> bytes,
-    base::android::JavaRef<jstring> extension) {
+bool ImeAdapterAndroid::InsertMediaFromBytes(JNIEnv* env,
+                                             int render_process_id,
+                                             int render_frame_id,
+                                             JavaRef<jbyteArray> bytes,
+                                             JavaRef<jstring> extension) {
   RenderFrameHost* target_rfh =
       RenderFrameHost::FromID(render_process_id, render_frame_id);
   if (!target_rfh || GetFocusedFrame() != target_rfh) {
@@ -496,7 +493,7 @@ void ImeAdapterAndroid::OnEditElementFocusedForStylusWriting(
 void ImeAdapterAndroid::HandleStylusWritingGestureAction(
     JNIEnv* env,
     const int32_t id,
-    base::android::JavaRef<jobject> jgesture_data_byte_buffer) {
+    JavaRef<jobject> jgesture_data_byte_buffer) {
   auto* input_handler = GetFocusedFrameWidgetInputHandler();
   if (!input_handler)
     return;
@@ -668,8 +665,8 @@ ImeAdapterAndroid::GetFocusedFrameWidgetInputHandler() {
 
 std::vector<ui::ImeTextSpan> ImeAdapterAndroid::GetImeTextSpansFromJava(
     JNIEnv* env,
-    base::android::JavaRef<jobject> obj,
-    base::android::JavaRef<jobject> text,
+    JavaRef<jobject> obj,
+    JavaRef<jobject> text,
     const std::u16string& text16) {
   std::vector<ui::ImeTextSpan> ime_text_spans;
   // Iterate over spans in |text|, dispatch those that we care about (e.g.,

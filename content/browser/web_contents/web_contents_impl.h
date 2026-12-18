@@ -663,9 +663,8 @@ class CONTENT_EXPORT WebContentsImpl
   gfx::Size GetSize() override;
   void UpdateWindowControlsOverlay(const gfx::Rect& bounding_rect) override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaWebContents() override;
-  base::android::ScopedJavaLocalRef<jthrowable> GetJavaCreatorLocation()
-      override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents() override;
+  jni_zero::ScopedJavaLocalRef<jthrowable> GetJavaCreatorLocation() override;
   WebContentsAndroid* GetWebContentsAndroid();
   void ClearWebContentsAndroid();
   void ActivateNearestFindResult(float x, float y) override;
@@ -871,7 +870,7 @@ class CONTENT_EXPORT WebContentsImpl
       const base::UnguessableToken& guid,
       RenderFrameHostImpl* render_frame_host) override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaRenderFrameHostDelegate()
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaRenderFrameHostDelegate()
       override;
 #endif
   void ResourceLoadComplete(
@@ -2964,7 +2963,7 @@ class CONTENT_EXPORT WebContentsImpl
 
 #if BUILDFLAG(IS_ANDROID)
   // Stores WebContents::CreateParams::java_creator_location.
-  base::android::ScopedJavaGlobalRef<jthrowable> java_creator_location_;
+  jni_zero::ScopedJavaGlobalRef<jthrowable> java_creator_location_;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   // The options used for WebContents associated with a PictureInPicture window.

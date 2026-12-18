@@ -14,8 +14,6 @@
 #include "ui/android/handle_view_resources.h"
 #include "ui/android/view_android.h"
 
-using base::android::JavaRef;
-
 namespace content {
 
 namespace {
@@ -30,7 +28,7 @@ ui::HandleViewResources& GetSelectionResources() {
 CompositedTouchHandleDrawable::CompositedTouchHandleDrawable(
     gfx::NativeView parent_native_view,
     cc::slim::Layer* parent_layer,
-    const JavaRef<jobject>& context)
+    jni_zero::JavaRef<jobject> context)
     : orientation_(ui::TouchHandleOrientation::UNDEFINED),
       layer_(cc::slim::UIResourceLayer::Create()) {
   CHECK(parent_native_view);

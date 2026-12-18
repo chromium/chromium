@@ -14,12 +14,12 @@ GinJavaBoundObjectDelegate::GinJavaBoundObjectDelegate(
 GinJavaBoundObjectDelegate::~GinJavaBoundObjectDelegate() {
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-GinJavaBoundObjectDelegate::GetLocalRef(JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<jobject> GinJavaBoundObjectDelegate::GetLocalRef(
+    JNIEnv* env) {
   return object_->GetLocalRef(env);
 }
 
-base::android::ScopedJavaLocalRef<jclass>
+jni_zero::ScopedJavaLocalRef<jclass>
 GinJavaBoundObjectDelegate::GetLocalClassRef(JNIEnv* env) {
   return object_->GetLocalClassRef(env);
 }
@@ -35,7 +35,7 @@ bool GinJavaBoundObjectDelegate::IsObjectGetClassMethod(
   return object_->IsObjectGetClassMethod(method);
 }
 
-const base::android::JavaRef<jclass>&
+const jni_zero::JavaRef<jclass>&
 GinJavaBoundObjectDelegate::GetSafeAnnotationClass() {
   return object_->GetSafeAnnotationClass();
 }

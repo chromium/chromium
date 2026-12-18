@@ -4,7 +4,6 @@
 
 #include "content/browser/renderer_host/input/input_transfer_handler_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/trace_event/typed_macros.h"
@@ -12,6 +11,7 @@
 #include "components/input/utils.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/compositor/surface_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/InputTransferHandler_jni.h"
@@ -32,13 +32,13 @@ class JniDelegateImpl : public InputTransferHandlerAndroid::JniDelegate {
   int MaybeTransferInputToViz(int surface_id,
                               bool has_active_unbounded_surface) override {
     return Java_InputTransferHandler_maybeTransferInputToViz(
-        base::android::AttachCurrentThread(), surface_id,
+        jni_zero::AttachCurrentThread(), surface_id,
         has_active_unbounded_surface);
   }
 
   int TransferInputToViz(int surface_id) override {
     return Java_InputTransferHandler_transferInputToViz(
-        base::android::AttachCurrentThread(), surface_id);
+        jni_zero::AttachCurrentThread(), surface_id);
   }
 };
 

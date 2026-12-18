@@ -26,9 +26,9 @@
 #include "content/public/android/content_jni_headers/ContentUiEventHandler_jni.h"
 #include "ui/events/motionevent_jni_headers/MotionEvent_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -94,10 +94,9 @@ bool ContentUiEventHandler::ScrollTo(float x, float y) {
   return false;
 }
 
-void ContentUiEventHandler::SendMouseWheelEvent(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& motion_event,
-    int64_t time_ns) {
+void ContentUiEventHandler::SendMouseWheelEvent(JNIEnv* env,
+                                                JavaRef<jobject> motion_event,
+                                                int64_t time_ns) {
   auto* event_handler = GetRenderWidgetHostView();
   if (!event_handler)
     return;
@@ -151,12 +150,11 @@ void ContentUiEventHandler::SendMouseWheelEvent(
   event_handler->OnMouseWheelEvent(*event);
 }
 
-void ContentUiEventHandler::SendMouseEvent(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& motion_event,
-    int64_t time_ns,
-    int32_t android_action_button,
-    int32_t android_tool_type) {
+void ContentUiEventHandler::SendMouseEvent(JNIEnv* env,
+                                           JavaRef<jobject> motion_event,
+                                           int64_t time_ns,
+                                           int32_t android_action_button,
+                                           int32_t android_tool_type) {
   auto* event_handler = GetRenderWidgetHostView();
   if (!event_handler)
     return;
@@ -262,20 +260,19 @@ static void JNI_ContentUiEventHandler_Init(JNIEnv* env,
 static void JNI_ContentUiEventHandler_SendMouseWheelEvent(
     JNIEnv* env,
     WebContents* web_contents,
-    const JavaRef<jobject>& event,
+    JavaRef<jobject> event,
     int64_t time_ns) {
   if (auto* handler = FromWebContents(web_contents)) {
     handler->SendMouseWheelEvent(env, event, time_ns);
   }
 }
 
-static void JNI_ContentUiEventHandler_SendMouseEvent(
-    JNIEnv* env,
-    WebContents* web_contents,
-    const JavaRef<jobject>& event,
-    int64_t time_ns,
-    int32_t changed_button,
-    int32_t tool_type) {
+static void JNI_ContentUiEventHandler_SendMouseEvent(JNIEnv* env,
+                                                     WebContents* web_contents,
+                                                     JavaRef<jobject> event,
+                                                     int64_t time_ns,
+                                                     int32_t changed_button,
+                                                     int32_t tool_type) {
   if (auto* handler = FromWebContents(web_contents)) {
     handler->SendMouseEvent(env, event, time_ns, changed_button, tool_type);
   }

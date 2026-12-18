@@ -1080,14 +1080,14 @@ void RenderWidgetHostViewAndroid::OnRenderFrameMetadataChangedBeforeActivation(
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 RenderWidgetHostViewAndroid::GetJavaObject() {
   if (!obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     obj_.Reset(env, Java_RenderWidgetHostViewImpl_create(
                         env, reinterpret_cast<intptr_t>(this)));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(obj_);
 }
 
 bool RenderWidgetHostViewAndroid::IsReady(JNIEnv* env) {
@@ -1139,14 +1139,14 @@ void RenderWidgetHostViewAndroid::WriteContentBitmapToDiskAsync(
     JNIEnv* env,
     int32_t width,
     int32_t height,
-    const jni_zero::JavaRef<jstring>& jpath,
-    const jni_zero::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jstring> jpath,
+    jni_zero::JavaRef<jobject> jcallback) {
   base::OnceCallback<void(const content::CopyFromSurfaceResult&)>
-      result_callback = base::BindOnce(
-          &RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,
-          weak_ptr_factory_.GetWeakPtr(),
-          base::android::ScopedJavaGlobalRef<jobject>(env, jcallback),
-          base::android::ConvertJavaStringToUTF8(env, jpath));
+      result_callback =
+          base::BindOnce(&RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,
+                         weak_ptr_factory_.GetWeakPtr(),
+                         jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback),
+                         base::android::ConvertJavaStringToUTF8(env, jpath));
 
   CopyFromSurface(gfx::Rect(), gfx::Size(width, height), base::TimeDelta(),
                   std::move(result_callback));
@@ -2007,7 +2007,7 @@ void RenderWidgetHostViewAndroid::ShutdownAndDisconnect() {
 
   if (obj_) {
     Java_RenderWidgetHostViewImpl_clearNativePtr(
-        base::android::AttachCurrentThread(), obj_);
+        jni_zero::AttachCurrentThread(), obj_);
     obj_.Reset();
   }
 }
@@ -2595,18 +2595,17 @@ void RenderWidgetHostViewAndroid::OnDidUpdateVisualPropertiesComplete(
 }
 
 void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
-    const base::android::JavaRef<jobject>& callback,
+    jni_zero::JavaRef<jobject> callback,
     const std::string& path,
     const content::CopyFromSurfaceResult& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (result.has_value()) {
     auto task_runner = base::ThreadPool::CreateSequencedTaskRunner(
         {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
     task_runner->PostTaskAndReplyWithResult(
         FROM_HERE, base::BindOnce(&CompressAndSaveBitmap, path, result->bitmap),
-        base::BindOnce(
-            &base::android::RunStringCallbackAndroid,
-            base::android::ScopedJavaGlobalRef<jobject>(env, callback)));
+        base::BindOnce(&base::android::RunStringCallbackAndroid,
+                       jni_zero::ScopedJavaGlobalRef<jobject>(env, callback)));
     return;
   }
   // If readback failed, call empty callback

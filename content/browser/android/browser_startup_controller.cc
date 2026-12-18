@@ -4,15 +4,13 @@
 
 #include "content/browser/android/browser_startup_controller.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "content/browser/android/content_startup_flags.h"
 #include "content/browser/browser_main_loop.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_main_dex_jni/BrowserStartupControllerImpl_jni.h"
-
-using base::android::JavaRef;
 
 namespace content {
 
@@ -20,7 +18,7 @@ void BrowserStartupComplete(
     int result,
     base::TimeDelta longest_duration_of_posted_startup_tasks,
     base::TimeDelta total_duration_of_posted_startup_tasks) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowserStartupControllerImpl_browserStartupComplete(
       env, result,
       /*longestDurationOfPostedStartupTasksMs=*/
@@ -30,12 +28,12 @@ void BrowserStartupComplete(
 }
 
 void MinimalBrowserStartupComplete() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowserStartupControllerImpl_minimalBrowserStartupComplete(env);
 }
 
 bool ShouldStartGpuProcessOnBrowserStartup() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_BrowserStartupControllerImpl_shouldStartGpuProcessOnBrowserStartup(
       env);
 }

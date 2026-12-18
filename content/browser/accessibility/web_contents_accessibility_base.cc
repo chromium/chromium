@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/debug/crash_logging.h"
@@ -41,6 +40,7 @@
 #include "content/public/common/content_features.h"
 #include "net/base/data_url.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_prefs.h"
 #include "ui/accessibility/ax_action_data.h"
@@ -69,10 +69,10 @@
 #include "content/public/android/content_jni_headers/FakeAndroidCache_jni.h"
 #include "content/public/android/content_jni_headers/WebContentsAccessibilityImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaIntArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -1586,7 +1586,7 @@ WebContentsAccessibilityBase::GenerateAccessibilityNodeInfoString(
           env, obj, unique_id));
 }
 
-base::android::ScopedJavaLocalRef<jstring>
+ScopedJavaLocalRef<jstring>
 WebContentsAccessibilityBase::GetSupportedHtmlElementTypes(JNIEnv* env) {
   const std::u16string& all_keys = std::get<std::u16string>(GetSearchKeyData());
   return GetCanonicalJNIString(env, all_keys).AsLocalRef(env);
@@ -1693,7 +1693,7 @@ static size_t ActualUnignoredChildCount(const ui::AXNode* node) {
 
 void WebContentsAccessibilityBase::UpdateAccessibilityNodeInfoBoundsRect(
     JNIEnv* env,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     JavaRef<jobject> info,
     int32_t unique_id,
     BrowserAccessibilityAndroid* node) {
@@ -1752,7 +1752,7 @@ bool WebContentsAccessibilityBase::UpdateCachedAccessibilityNodeInfo(
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoChildIds(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1773,7 +1773,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoBooleanAttributes(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1793,7 +1793,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoActionAttributes(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1813,7 +1813,7 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoBaseAttributes(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node,
     int parent_id) {
   CHECK(!obj.is_null());
@@ -1842,7 +1842,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoTextWithFormatting(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1925,7 +1925,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoTextWithoutFormatting(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1990,7 +1990,7 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoText(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   if (::features::IsAccessibilityTextFormattingEnabled()) {
     PopulateAccessibilityNodeInfoTextWithFormatting(env, info, obj, node);
@@ -2003,7 +2003,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoViewIdResourceName(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
   std::u16string element_id;
@@ -2018,7 +2018,7 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoCollectionInfo(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2036,7 +2036,7 @@ void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoCollectionItemInfo(
         JNIEnv* env,
         JavaRef<jobject> info,
-        const ScopedJavaLocalRef<jobject>& obj,
+        JavaRef<jobject> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2054,7 +2054,7 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoRangeInfo(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2075,7 +2075,7 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoRangeInfo(
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoPaneTitle(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2090,7 +2090,7 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoPaneTitle(
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2134,7 +2134,7 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoMathAttributes(
     JNIEnv* env,
     JavaRef<jobject> info,
-    const ScopedJavaLocalRef<jobject>& obj,
+    JavaRef<jobject> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 

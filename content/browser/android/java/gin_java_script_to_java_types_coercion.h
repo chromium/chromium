@@ -7,16 +7,17 @@
 
 #include <map>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/values.h"
 #include "content/browser/android/java/gin_java_bound_object.h"
 #include "content/browser/android/java/java_type.h"
 #include "content/common/android/gin_java_bridge_errors.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
-typedef std::map<GinJavaBoundObject::ObjectID, JavaObjectWeakGlobalRef>
+typedef std::map<GinJavaBoundObject::ObjectID,
+                 jni_zero::ScopedJavaGlobalWeakRef>
     ObjectRefs;
 
 CONTENT_EXPORT jvalue CoerceJavaScriptValueToJavaValue(JNIEnv* env,

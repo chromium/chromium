@@ -9,7 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -43,6 +42,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/drop_data.h"
 #include "net/base/mime_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/overscroll_refresh_handler.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/base/clipboard/clipboard.h"
@@ -65,9 +65,8 @@
 #include "content/public/android/jar_jni/DragEvent_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF16;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 

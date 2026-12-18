@@ -11,7 +11,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/containers/span.h"
 #include "base/memory/shared_memory_mapping.h"
@@ -19,6 +18,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/messaging/string_message_codec.h"
 #include "third_party/blink/public/common/messaging/transferable_message.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/MessagePayloadJni_jni.h"
@@ -74,7 +74,7 @@ TEST(MessagePayloadTest, SelfTest_ArrayBufferEmpty) {
 }
 
 TEST(MessagePayloadTest, SelfTest_SharedArrayBuffer) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const std::vector<uint8_t> data = {0x12, 0x34, 0x56, 0x78,
                                      0x9a, 0xbc, 0xde, 0xf0};
   auto java_message =

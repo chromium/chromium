@@ -20,8 +20,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SyntheticGestureTarget_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using blink::WebGestureEvent;
 using blink::WebInputEvent;
 using blink::WebMouseEvent;
@@ -34,7 +32,7 @@ SyntheticGestureTargetAndroid::SyntheticGestureTargetAndroid(
     RenderWidgetHostImpl* host,
     ui::ViewAndroid* view)
     : SyntheticGestureTargetBase(host), view_(view) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(
       Java_SyntheticGestureTarget_create(env, view->GetContainerView()));
 
@@ -61,7 +59,7 @@ void SyntheticGestureTargetAndroid::TouchSetPointer(int index,
                                                     float y,
                                                     int id) {
   TRACE_EVENT0("input", "SyntheticGestureTargetAndroid::TouchSetPointer");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   float scale_factor = view_->GetDipScale();
   Java_SyntheticGestureTarget_setPointer(
       env, java_ref_, index, x * scale_factor, y * scale_factor, id);
@@ -72,7 +70,7 @@ void SyntheticGestureTargetAndroid::TouchSetScrollDeltas(float x,
                                                          float dx,
                                                          float dy) {
   TRACE_EVENT0("input", "SyntheticGestureTargetAndroid::TouchSetScrollDeltas");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Android motion events work by passing the number of wheel ticks and pixels
   // per tick so the deltas should be passed in as number of ticks.
@@ -91,7 +89,7 @@ void SyntheticGestureTargetAndroid::TouchInject(MotionEventAction action,
                                                 int pointer_index,
                                                 base::TimeTicks time) {
   TRACE_EVENT0("input", "SyntheticGestureTargetAndroid::TouchInject");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SyntheticGestureTarget_inject(env, java_ref_, action, pointer_count,
                                      pointer_index,
                                      time.since_origin().InMilliseconds());

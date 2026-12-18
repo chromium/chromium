@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
@@ -30,9 +29,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_main_dex_jni/TracingControllerAndroidImpl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 namespace {
@@ -75,24 +74,20 @@ void ReadJsonTraceData(
 }  // namespace
 
 static jni_zero::JniUniquePtr<TracingControllerAndroid>
-JNI_TracingControllerAndroidImpl_Init(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+JNI_TracingControllerAndroidImpl_Init(JNIEnv* env, JavaRef<jobject> obj) {
   return jni_zero::MakeUnique<TracingControllerAndroid>(env, obj);
 }
 
-TracingControllerAndroid::TracingControllerAndroid(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj)
+TracingControllerAndroid::TracingControllerAndroid(JNIEnv* env,
+                                                   JavaRef<jobject> obj)
     : weak_java_object_(env, obj) {}
 
 TracingControllerAndroid::~TracingControllerAndroid() {}
 
-bool TracingControllerAndroid::StartTracing(
-    JNIEnv* env,
-    const JavaRef<jstring>& jcategories,
-    const JavaRef<jstring>& jtraceoptions,
-    bool use_protobuf) {
+bool TracingControllerAndroid::StartTracing(JNIEnv* env,
+                                            JavaRef<jstring> jcategories,
+                                            JavaRef<jstring> jtraceoptions,
+                                            bool use_protobuf) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
   std::string categories =
       base::android::ConvertJavaStringToUTF8(env, jcategories);
@@ -115,12 +110,11 @@ bool TracingControllerAndroid::StartTracing(
   return true;
 }
 
-void TracingControllerAndroid::StopTracing(
-    JNIEnv* env,
-    const JavaRef<jstring>& jfilepath,
-    bool compress_file,
-    bool use_protobuf,
-    const base::android::JavaRef<jobject>& callback) {
+void TracingControllerAndroid::StopTracing(JNIEnv* env,
+                                           JavaRef<jstring> jfilepath,
+                                           bool compress_file,
+                                           bool use_protobuf,
+                                           JavaRef<jobject> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
   base::FilePath file_path(
       base::android::ConvertJavaStringToUTF8(env, jfilepath));
@@ -170,23 +164,23 @@ void TracingControllerAndroid::StopTracing(
 base::FilePath TracingControllerAndroid::GenerateTracingFilePath(
     std::string_view basename) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::FilePath(
       Java_TracingControllerAndroidImpl_generateTracingFilePath(env, basename));
 }
 
 void TracingControllerAndroid::OnTracingStopped(
-    const base::android::ScopedJavaGlobalRef<jobject>& callback) {
+    const ScopedJavaGlobalRef<jobject>& callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
   if (obj.obj())
     Java_TracingControllerAndroidImpl_onTracingStopped(env, obj, callback);
 }
 
 bool TracingControllerAndroid::GetKnownCategoriesAsync(
     JNIEnv* env,
-    const JavaRef<jobject>& callback) {
+    JavaRef<jobject> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
   ScopedJavaGlobalRef<jobject> global_callback(env, callback);
   // TODO(skyostil): Get the categories from Perfetto instead.
@@ -210,12 +204,12 @@ void TracingControllerAndroid::OnKnownCategoriesReceived(
   // API.
   LOG(WARNING) << "{\"traceCategoriesList\": " << received_category_list << "}";
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
   if (obj.obj()) {
     std::vector<std::string> category_vector(categories_received.begin(),
                                              categories_received.end());
-    base::android::ScopedJavaLocalRef<jobjectArray> jcategories =
+    ScopedJavaLocalRef<jobjectArray> jcategories =
         base::android::ToJavaArrayOfStrings(env, category_vector);
     Java_TracingControllerAndroidImpl_onKnownCategoriesReceived(
         env, obj, jcategories, callback);
@@ -231,7 +225,7 @@ JNI_TracingControllerAndroidImpl_GetDefaultCategories(JNIEnv* env) {
 
 bool TracingControllerAndroid::GetTraceBufferUsageAsync(
     JNIEnv* env,
-    const JavaRef<jobject>& callback) {
+    JavaRef<jobject> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
   ScopedJavaGlobalRef<jobject> global_callback(env, callback);
   auto weak_callback =
@@ -274,8 +268,8 @@ void TracingControllerAndroid::OnTraceBufferUsageReceived(
     float percent_full,
     size_t approximate_event_count) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M159);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = weak_java_object_.get(env);
   if (obj.obj()) {
     Java_TracingControllerAndroidImpl_onTraceBufferUsageReceived(
         env, obj, percent_full, approximate_event_count, callback);

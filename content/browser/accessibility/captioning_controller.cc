@@ -11,10 +11,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/CaptioningController_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -53,13 +53,13 @@ void CaptioningController::RenderViewReady() {
 void CaptioningController::SetTextTrackSettings(
     JNIEnv* env,
     bool textTracksEnabled,
-    const JavaRef<jstring>& textTrackBackgroundColor,
-    const JavaRef<jstring>& textTrackFontFamily,
-    const JavaRef<jstring>& textTrackFontStyle,
-    const JavaRef<jstring>& textTrackFontVariant,
-    const JavaRef<jstring>& textTrackTextColor,
-    const JavaRef<jstring>& textTrackTextShadow,
-    const JavaRef<jstring>& textTrackTextSize) {
+    JavaRef<jstring> textTrackBackgroundColor,
+    JavaRef<jstring> textTrackFontFamily,
+    JavaRef<jstring> textTrackFontStyle,
+    JavaRef<jstring> textTrackFontVariant,
+    JavaRef<jstring> textTrackTextColor,
+    JavaRef<jstring> textTrackTextShadow,
+    JavaRef<jstring> textTrackTextSize) {
   auto web_prefs = web_contents()->GetOrCreateWebPreferences();
   web_prefs.text_tracks_enabled = textTracksEnabled;
   web_prefs.text_track_background_color =
@@ -95,13 +95,13 @@ static void JNI_CaptioningController_SetTextTrackSettings(
     JNIEnv* env,
     WebContents* web_contents,
     bool textTracksEnabled,
-    const JavaRef<jstring>& textTrackBackgroundColor,
-    const JavaRef<jstring>& textTrackFontFamily,
-    const JavaRef<jstring>& textTrackFontStyle,
-    const JavaRef<jstring>& textTrackFontVariant,
-    const JavaRef<jstring>& textTrackTextColor,
-    const JavaRef<jstring>& textTrackTextShadow,
-    const JavaRef<jstring>& textTrackTextSize) {
+    JavaRef<jstring> textTrackBackgroundColor,
+    JavaRef<jstring> textTrackFontFamily,
+    JavaRef<jstring> textTrackFontStyle,
+    JavaRef<jstring> textTrackFontVariant,
+    JavaRef<jstring> textTrackTextColor,
+    JavaRef<jstring> textTrackTextShadow,
+    JavaRef<jstring> textTrackTextSize) {
   if (!web_contents) {
     return;
   }

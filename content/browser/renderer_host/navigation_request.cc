@@ -13150,8 +13150,7 @@ bool NavigationRequest::IsPrerenderHostReused() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-const base::android::JavaRef<jobject>&
-NavigationRequest::GetJavaNavigationHandle() {
+const jni_zero::JavaRef<jobject>& NavigationRequest::GetJavaNavigationHandle() {
   return navigation_handle_proxy_->java_navigation_handle();
 }
 #endif

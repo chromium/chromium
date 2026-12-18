@@ -8,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -22,6 +21,7 @@
 #include "gpu/ipc/common/surface_handle.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "services/viz/privileged/mojom/compositing/display_private.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/display_color_spaces.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -50,7 +50,7 @@ class AndroidSurfaceControlCompositor : public viz::HostDisplayClient,
   ~AndroidSurfaceControlCompositor() override;
 
   bool Initialize(ui::WindowAndroid& window_android,
-                  const base::android::JavaRef<jobject>& j_surface_control,
+                  jni_zero::JavaRef<jobject> j_surface_control,
                   cc::slim::LayerTreeClient* client,
                   scoped_refptr<cc::slim::Layer> root_layer,
                   const gfx::Size& size_pixels,

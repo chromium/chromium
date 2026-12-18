@@ -9,7 +9,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/slim/layer_tree.h"
@@ -23,6 +22,7 @@
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -110,7 +110,7 @@ class CONTENT_EXPORT UnboundedSurfaceWindowAndroid
   std::unique_ptr<AndroidSurfaceControlCompositor> compositor_;
   scoped_refptr<cc::slim::SurfaceLayer> surface_layer_;
 
-  base::android::ScopedJavaGlobalRef<jobject> j_popup_window_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_popup_window_;
   gfx::Rect bounds_in_dips_;
   float last_device_scale_factor_ = 0.0f;
 

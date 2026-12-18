@@ -5,8 +5,8 @@
 #ifndef CONTENT_BROWSER_ANDROID_SELECTION_COMPOSITED_TOUCH_HANDLE_DRAWABLE_H_
 #define CONTENT_BROWSER_ANDROID_SELECTION_COMPOSITED_TOUCH_HANDLE_DRAWABLE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/touch_selection/touch_handle.h"
 
@@ -22,7 +22,7 @@ class CompositedTouchHandleDrawable : public ui::TouchHandleDrawable {
  public:
   CompositedTouchHandleDrawable(gfx::NativeView parent_native_view,
                                 cc::slim::Layer* parent_layer,
-                                const base::android::JavaRef<jobject>& context);
+                                jni_zero::JavaRef<jobject> context);
 
   CompositedTouchHandleDrawable(const CompositedTouchHandleDrawable&) = delete;
   CompositedTouchHandleDrawable& operator=(

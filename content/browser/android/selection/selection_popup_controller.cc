@@ -6,9 +6,7 @@
 
 #include <cstdlib>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "content/browser/android/selection/composited_touch_handle_drawable.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
@@ -23,6 +21,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
@@ -32,12 +31,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SelectionPopupControllerImpl_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 namespace {
@@ -117,8 +114,8 @@ SelectionPopupController::~SelectionPopupController() {
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-SelectionPopupController::GetJavaObject(JNIEnv* env) const {
+ScopedJavaLocalRef<jobject> SelectionPopupController::GetJavaObject(
+    JNIEnv* env) const {
   return Java_SelectionPopupControllerImpl_get(
       env, reinterpret_cast<intptr_t>(this));
 }

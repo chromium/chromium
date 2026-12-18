@@ -4,7 +4,6 @@
 
 #include "content/browser/media/session/audio_focus_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/unguessable_token.h"
 #include "content/browser/media/session/media_session_impl.h"
 #include "media/base/media_switches.h"
@@ -13,8 +12,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/AudioFocusDelegate_jni.h"
-
-using base::android::JavaRef;
 
 namespace content {
 
@@ -27,13 +24,13 @@ AudioFocusDelegateAndroid::AudioFocusDelegateAndroid(
 }
 
 AudioFocusDelegateAndroid::~AudioFocusDelegateAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   Java_AudioFocusDelegate_tearDown(env, j_media_session_delegate_);
 }
 
 void AudioFocusDelegateAndroid::Initialize() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   j_media_session_delegate_.Reset(
       Java_AudioFocusDelegate_create(env, jni_zero::MakeRaw(this)));
@@ -56,7 +53,7 @@ AudioFocusDelegateAndroid::RequestAudioFocus(
   // Any previously deferred gain request is no longer pending.
   is_deferred_gain_pending_ = false;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   bool success = Java_AudioFocusDelegate_requestAudioFocus(
       env, j_media_session_delegate_,
@@ -67,7 +64,7 @@ AudioFocusDelegateAndroid::RequestAudioFocus(
 }
 
 void AudioFocusDelegateAndroid::AbandonAudioFocus() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   is_deferred_gain_pending_ = false;
   Java_AudioFocusDelegate_abandonAudioFocus(env, j_media_session_delegate_);
@@ -75,7 +72,7 @@ void AudioFocusDelegateAndroid::AbandonAudioFocus() {
 
 std::optional<media_session::mojom::AudioFocusType>
 AudioFocusDelegateAndroid::GetCurrentFocusType() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   return Java_AudioFocusDelegate_isFocusTransient(env,
                                                   j_media_session_delegate_)

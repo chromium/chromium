@@ -6,9 +6,9 @@
 #define CONTENT_BROWSER_SMS_SMS_PROVIDER_GMS_H_
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/sms/sms_provider.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -34,19 +34,16 @@ class CONTENT_EXPORT SmsProviderGms : public SmsProvider {
 
   // Implementation of corresponding JNI methods in SmsProviderGms.Natives.*
 
-  void OnReceive(JNIEnv*,
-                 const base::android::JavaRef<jstring>& message,
-                 int32_t backend);
+  void OnReceive(JNIEnv*, jni_zero::JavaRef<jstring> message, int32_t backend);
   void OnTimeout(JNIEnv* env);
   void OnCancel(JNIEnv* env);
   void OnNotAvailable(JNIEnv* env);
 
-  void SetClientAndWindowForTesting(
-      const base::android::JavaRef<jobject>& j_fake_client,
-      const base::android::JavaRef<jobject>& j_window);
+  void SetClientAndWindowForTesting(jni_zero::JavaRef<jobject> j_fake_client,
+                                    jni_zero::JavaRef<jobject> j_window);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_sms_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_sms_provider_;
 };
 
 }  // namespace content

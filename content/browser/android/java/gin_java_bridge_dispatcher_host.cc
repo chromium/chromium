@@ -10,8 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -176,16 +174,14 @@ GinJavaBridgeDispatcherHost::ObjectReceiverContext::~ObjectReceiverContext() =
 
 GinJavaBridgeDispatcherHost::GinJavaBridgeDispatcherHost(
     WebContents* web_contents,
-    const base::android::JavaRef<jobject>& retained_object_set)
+    jni_zero::JavaRef<jobject> retained_object_set)
     : RefCountedDeleteOnSequence<GinJavaBridgeDispatcherHost>(
           base::SequencedTaskRunner::GetCurrentDefault()),
       WebContentsObserver(web_contents),
-      retained_object_set_(base::android::AttachCurrentThread(),
+      retained_object_set_(jni_zero::AttachCurrentThread(),
                            retained_object_set),
-      mojo_skip_clear_on_main_document_(
-          base::FeatureList::IsEnabled(
-              features::
-                  kGinJavaBridgeMojoSkipClearObjectsOnMainDocumentReady)) {
+      mojo_skip_clear_on_main_document_(base::FeatureList::IsEnabled(
+          features::kGinJavaBridgeMojoSkipClearObjectsOnMainDocumentReady)) {
   CHECK(!retained_object_set.is_null(), base::NotFatalUntil::M159);
 }
 
@@ -537,8 +533,8 @@ void GinJavaBridgeDispatcherHost::WebContentsDestroyed() {
 
 void GinJavaBridgeDispatcherHost::AddObjectToRetainedSetLocked(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& object) {
-  base::android::ScopedJavaLocalRef<jobject> retained_object_set =
+    jni_zero::JavaRef<jobject> object) {
+  jni_zero::ScopedJavaLocalRef<jobject> retained_object_set =
       retained_object_set_.get(env);
   if (!retained_object_set.is_null()) {
     jni_zero::CollectionAdd(env, retained_object_set, object);
@@ -546,10 +542,10 @@ void GinJavaBridgeDispatcherHost::AddObjectToRetainedSetLocked(
 }
 
 GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddNamedObject(
-    const base::android::JavaRef<jobject>& object,
-    const base::android::JavaRef<jclass>& safe_annotation_clazz,
+    jni_zero::JavaRef<jobject> object,
+    jni_zero::JavaRef<jclass> safe_annotation_clazz,
     GinJavaBoundObject::OriginMatcherRef matcher) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::AutoLock locker(objects_lock_);
   auto iter = FindObjectLocked(env, object);
   if (iter != objects_.end()) {
@@ -558,9 +554,9 @@ GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddNamedObject(
   }
 
   scoped_refptr<GinJavaBoundObject> new_object =
-      GinJavaBoundObject::CreateNamed(JavaObjectWeakGlobalRef(env, object),
-                                      safe_annotation_clazz,
-                                      std::move(matcher));
+      GinJavaBoundObject::CreateNamed(
+          jni_zero::ScopedJavaGlobalWeakRef(env, object), safe_annotation_clazz,
+          std::move(matcher));
   GinJavaBoundObject::ObjectID object_id = next_object_id_++;
   objects_.emplace(object_id, std::move(new_object));
   AddObjectToRetainedSetLocked(env, object);
@@ -569,11 +565,11 @@ GinJavaBoundObject::ObjectID GinJavaBridgeDispatcherHost::FindOrAddNamedObject(
 
 GinJavaBoundObject::ObjectID
 GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
-    const base::android::JavaRef<jobject>& object,
-    const base::android::JavaRef<jclass>& safe_annotation_clazz,
+    jni_zero::JavaRef<jobject> object,
+    jni_zero::JavaRef<jclass> safe_annotation_clazz,
     const blink::DocumentToken& holder,
     const url::Origin& origin) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::AutoLock locker(objects_lock_);
   auto iter = FindObjectLocked(env, object);
   if (iter != objects_.end()) {
@@ -583,9 +579,9 @@ GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
   }
 
   scoped_refptr<GinJavaBoundObject> new_object =
-      GinJavaBoundObject::CreateTransient(JavaObjectWeakGlobalRef(env, object),
-                                          safe_annotation_clazz, holder,
-                                          origin);
+      GinJavaBoundObject::CreateTransient(
+          jni_zero::ScopedJavaGlobalWeakRef(env, object), safe_annotation_clazz,
+          holder, origin);
   GinJavaBoundObject::ObjectID object_id = next_object_id_++;
   objects_.emplace(object_id, std::move(new_object));
   AddObjectToRetainedSetLocked(env, object);
@@ -595,7 +591,7 @@ GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
 GinJavaBridgeDispatcherHost::ObjectMap::iterator
 GinJavaBridgeDispatcherHost::FindObjectLocked(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& object) {
+    jni_zero::JavaRef<jobject> object) {
   objects_lock_.AssertAcquired();
   for (auto iter = objects_.begin(); iter != objects_.end(); ++iter) {
     if (object.IsSameObject(env, iter->second->GetLocalRef(env))) {
@@ -605,12 +601,12 @@ GinJavaBridgeDispatcherHost::FindObjectLocked(
   return objects_.end();
 }
 
-JavaObjectWeakGlobalRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
+jni_zero::ScopedJavaGlobalWeakRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     GinJavaBoundObject::ObjectID object_id) {
   base::AutoLock locker(objects_lock_);
   scoped_refptr<GinJavaBoundObject> object = FindObjectLocked(object_id);
   if (!object) {
-    return JavaObjectWeakGlobalRef();
+    return jni_zero::ScopedJavaGlobalWeakRef();
   }
   if (current_invocation_origin_ &&
       !object->IsAllowedForOrigin(*current_invocation_origin_,
@@ -619,16 +615,16 @@ JavaObjectWeakGlobalRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     // message arrives after a navigation. We only want to mark the message as
     // bad if the renderer never had access to the object.
     current_invocation_had_unauthorized_arg_ = true;
-    return JavaObjectWeakGlobalRef();
+    return jni_zero::ScopedJavaGlobalWeakRef();
   }
   return object->GetWeakRef();
 }
 
 void GinJavaBridgeDispatcherHost::RemoveFromRetainedObjectSetLocked(
-    const JavaObjectWeakGlobalRef& ref) {
+    const jni_zero::ScopedJavaGlobalWeakRef& ref) {
   objects_lock_.AssertAcquired();
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> retained_object_set =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> retained_object_set =
       retained_object_set_.get(env);
   if (!retained_object_set.is_null()) {
     jni_zero::CollectionRemove(env, retained_object_set, ref.get(env));
@@ -637,13 +633,13 @@ void GinJavaBridgeDispatcherHost::RemoveFromRetainedObjectSetLocked(
 
 void GinJavaBridgeDispatcherHost::AddNamedObject(
     const std::string& name,
-    const base::android::JavaRef<jobject>& object,
-    const base::android::JavaRef<jclass>& safe_annotation_clazz,
+    jni_zero::JavaRef<jobject> object,
+    jni_zero::JavaRef<jclass> safe_annotation_clazz,
     origin_matcher::OriginMatcher matcher) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   NamedObjectMap::iterator iter = named_objects_.find(name);
   if (iter != named_objects_.end()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     base::AutoLock locker(objects_lock_);
     auto obj_iter = objects_.find(iter->second.object_id);
     if (obj_iter != objects_.end() &&
@@ -744,9 +740,9 @@ void GinJavaBridgeDispatcherHost::PrimaryMainDocumentElementAvailable() {
   // Called when the window object has been cleared in the main frame.
   // That means, all sub-frames have also been cleared, so only named
   // objects survived.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::AutoLock locker(objects_lock_);
-  base::android::ScopedJavaLocalRef<jobject> retained_object_set =
+  jni_zero::ScopedJavaLocalRef<jobject> retained_object_set =
       retained_object_set_.get(env);
   if (!retained_object_set.is_null()) {
     jni_zero::CollectionClear(env, retained_object_set);

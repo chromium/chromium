@@ -5,10 +5,8 @@
 #ifndef CONTENT_BROWSER_ANDROID_CONTENT_UI_EVENT_HANDLER_H_
 #define CONTENT_BROWSER_ANDROID_CONTENT_UI_EVENT_HANDLER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class KeyEventAndroid;
@@ -30,7 +28,7 @@ class ContentUiEventHandler {
   ContentUiEventHandler(const ContentUiEventHandler&) = delete;
   ContentUiEventHandler& operator=(const ContentUiEventHandler&) = delete;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   bool OnGenericMotionEvent(const ui::MotionEventAndroid& event);
   bool OnKeyUp(const ui::KeyEventAndroid& event);
@@ -39,10 +37,10 @@ class ContentUiEventHandler {
   bool ScrollTo(float x, float y);
 
   void SendMouseWheelEvent(JNIEnv* env,
-                           const base::android::JavaRef<jobject>& event,
+                           jni_zero::JavaRef<jobject> event,
                            int64_t time_ns);
   void SendMouseEvent(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& event,
+                      jni_zero::JavaRef<jobject> event,
                       int64_t time_ns,
                       int32_t android_action_button,
                       int32_t android_tool_type);

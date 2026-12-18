@@ -10,9 +10,7 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_utils.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -22,6 +20,7 @@
 #include "base/time/time.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_options.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
@@ -45,9 +44,9 @@ class RunnableFlag {
   void Run() { was_run_ = true; }
   bool WasRun() const { return was_run_; }
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() {
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() {
     return base::android::ToJniCallback(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         base::BindOnce(&RunnableFlag::Run, base::Unretained(this)));
   }
 
@@ -55,9 +54,9 @@ class RunnableFlag {
   bool was_run_ = false;
 };
 
-base::android::ScopedJavaLocalRef<jobject> CreateJavaByteBuffer(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaByteBuffer(
     base::span<uint8_t> data) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return jni_zero::AdoptRef(env,
                             env->NewDirectByteBuffer(data.data(), data.size()));
 }
@@ -70,25 +69,22 @@ class MockDesktopCapturerAndroidJni
     : public DesktopCapturerAndroidJniInterface {
  public:
   ~MockDesktopCapturerAndroidJni() override = default;
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
               Create,
               (JNIEnv*, DesktopCapturerAndroid*),
               (override));
   MOCK_METHOD(bool,
               StartCapture,
-              (JNIEnv*, const base::android::JavaRef<jobject>&),
+              (JNIEnv*, jni_zero::JavaRef<jobject>),
               (override));
-  MOCK_METHOD(void,
-              Destroy,
-              (JNIEnv*, const base::android::JavaRef<jobject>&),
-              (override));
+  MOCK_METHOD(void, Destroy, (JNIEnv*, jni_zero::JavaRef<jobject>), (override));
 };
 
 class DesktopCapturerAndroidTest : public testing::Test,
                                    public webrtc::DesktopCapturer::Callback {
  public:
   void SetUp() override {
-    env_ = base::android::AttachCurrentThread();
+    env_ = jni_zero::AttachCurrentThread();
     auto jni_interface = std::make_unique<MockDesktopCapturerAndroidJni>();
     jni_interface_ = jni_interface.get();
     capturer_ = std::make_unique<DesktopCapturerAndroid>(
@@ -103,8 +99,8 @@ class DesktopCapturerAndroidTest : public testing::Test,
   }
 
   void StartCapturer(bool start_success) {
-    base::android::ScopedJavaLocalRef<jclass> object_class =
-        base::android::GetClass(env_, "java/lang/Object");
+    jni_zero::ScopedJavaLocalRef<jclass> object_class =
+        jni_zero::GetClass(env_, "java/lang/Object");
     jmethodID constructor =
         env_->GetMethodID(object_class.obj(), "<init>", "()V");
     ON_CALL(*jni_interface_, Create)

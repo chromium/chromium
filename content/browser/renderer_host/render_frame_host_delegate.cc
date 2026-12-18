@@ -151,7 +151,7 @@ bool RenderFrameHostDelegate::ShouldAllowRunningInsecureContent(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 RenderFrameHostDelegate::GetJavaRenderFrameHostDelegate() {
   return nullptr;
 }

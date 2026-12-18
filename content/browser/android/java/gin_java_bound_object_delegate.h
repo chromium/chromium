@@ -24,13 +24,12 @@ class GinJavaBoundObjectDelegate
 
   ~GinJavaBoundObjectDelegate() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override;
-  base::android::ScopedJavaLocalRef<jclass> GetLocalClassRef(
-      JNIEnv* env) override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override;
+  jni_zero::ScopedJavaLocalRef<jclass> GetLocalClassRef(JNIEnv* env) override;
   const JavaMethod* FindMethod(const std::string& method_name,
                                size_t num_parameters) override;
   bool IsObjectGetClassMethod(const JavaMethod* method) override;
-  const base::android::JavaRef<jclass>& GetSafeAnnotationClass() override;
+  const jni_zero::JavaRef<jclass>& GetSafeAnnotationClass() override;
 
  private:
   scoped_refptr<GinJavaBoundObject> object_;

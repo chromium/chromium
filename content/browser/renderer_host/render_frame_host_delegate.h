@@ -58,7 +58,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
@@ -513,7 +513,7 @@ class CONTENT_EXPORT RenderFrameHostDelegate {
   virtual void ViewSource(RenderFrameHostImpl* frame) {}
 
 #if BUILDFLAG(IS_ANDROID)
-  virtual base::android::ScopedJavaLocalRef<jobject>
+  virtual jni_zero::ScopedJavaLocalRef<jobject>
   GetJavaRenderFrameHostDelegate();
 #endif
 

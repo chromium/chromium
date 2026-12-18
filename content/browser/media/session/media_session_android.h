@@ -6,14 +6,15 @@
 #define CONTENT_BROWSER_MEDIA_SESSION_MEDIA_SESSION_ANDROID_H_
 
 #include <jni.h>
+
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/web_contents/web_contents_android.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -63,17 +64,17 @@ class MediaSessionAndroid final
   void DidReceiveAction(JNIEnv* env, int32_t action);
   void RequestSystemAudioFocus(JNIEnv* env);
   void GetMediaImageBitmap(JNIEnv* env,
-                           const base::android::JavaRef<jobject>& j_media_image,
+                           jni_zero::JavaRef<jobject> j_media_image,
                            int minimum_size_px,
                            int desired_size_px,
-                           const base::android::JavaRef<jobject>& j_callback);
+                           jni_zero::JavaRef<jobject> j_callback);
 
  private:
   friend class WebContentsObserverProxy;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // The linked Java object.
-  base::android::ScopedJavaGlobalRef<jobject> j_media_session_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_media_session_;
 
   // WebContentsAndroid corresponding to the Java WebContentsImpl that holds a
   // strong reference to |j_media_session_|.

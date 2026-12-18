@@ -22,9 +22,10 @@
 #include "services/network/public/mojom/url_loader.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/wake_lock/wake_lock_context_host.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "content/public/android/content_jni_headers/ContentNfcDelegate_jni.h"
 #endif
 
@@ -113,7 +114,7 @@ void BindDeviceServiceReceiver(
       GetContentClient()->browser()->GetGeolocationSystemPermissionManager();
 
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   params->java_nfc_delegate = Java_ContentNfcDelegate_create(env);
   CHECK(!params->java_nfc_delegate.is_null(), base::NotFatalUntil::M159);
 

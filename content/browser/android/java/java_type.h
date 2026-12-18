@@ -8,8 +8,8 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -51,7 +51,7 @@ struct CONTENT_EXPORT JavaType {
   Type type;
   std::unique_ptr<JavaType> inner_type;  // Used for TypeArray only.
   std::string class_jni_name;  // Used for TypeString and TypeObject only.
-  base::android::ScopedJavaGlobalRef<jclass> class_ref;  // TypeObject only.
+  jni_zero::ScopedJavaGlobalRef<jclass> class_ref;  // TypeObject only.
 };
 
 }  // namespace content

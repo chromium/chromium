@@ -7,12 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/choosers/popup_menu.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 
 namespace gfx {
@@ -47,11 +46,11 @@ class SelectPopup {
   // Notifies that items were selected in the currently showing select popup.
   void SelectMenuItems(JNIEnv* env,
                        int64_t selectPopupSourceFrame,
-                       const base::android::JavaRef<jintArray>& indices);
+                       jni_zero::JavaRef<jintArray> indices);
 
  private:
   raw_ptr<WebContentsImpl> web_contents_;
-  JavaObjectWeakGlobalRef java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef java_obj_;
 
   // Select popup view
   ui::ViewAndroid::ScopedAnchorView popup_view_;

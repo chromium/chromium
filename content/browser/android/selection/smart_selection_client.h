@@ -9,9 +9,9 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -45,7 +45,7 @@ class SmartSelectionClient : public WebContentsObserver {
                                  uint32_t start,
                                  uint32_t end);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
 
   base::WeakPtrFactory<SmartSelectionClient> weak_ptr_factory_{this};
 };

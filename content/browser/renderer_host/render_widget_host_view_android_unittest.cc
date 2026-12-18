@@ -464,7 +464,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, InsetVisualViewport) {
   test_view_android_delegate.SetupTestDelegate(rwhva->GetNativeView());
   EXPECT_EQ(0, rwhva->GetNativeView()->GetViewportInsetBottom());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Now inset the bottom and make sure the surface changes, and the inset is
   // known to our ViewAndroid.
@@ -607,11 +607,11 @@ TEST_F(RenderWidgetHostViewAndroidTest,
 
   gfx::Point point(/*x=*/100, /*y=*/100);
   ui::MotionEventAndroid::Pointer p(0, point.x(), point.y(), 10, 0, 0, 0, 0, 0);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  base::android::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<jobject> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -656,11 +656,11 @@ TEST_F(RenderWidgetHostViewAndroidTest, ResetGestureDetectionGeneratesCancel) {
 
   gfx::Point point(/*x=*/100, /*y=*/100);
   ui::MotionEventAndroid::Pointer p(0, point.x(), point.y(), 10, 0, 0, 0, 0, 0);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  base::android::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<jobject> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/time_ns / 1000000, /*eventTime=*/0, /*action=*/0,
           /*x=*/0, /*y=*/0,
@@ -744,11 +744,11 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
 
   gfx::Point point(/*x=*/100, /*y=*/100);
   ui::MotionEventAndroid::Pointer p(0, point.x(), point.y(), 10, 0, 0, 0, 0, 0);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  base::android::ScopedJavaLocalRef<jobject> obj1 =
+  jni_zero::ScopedJavaLocalRef<jobject> obj1 =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -777,7 +777,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
 
   time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
 
-  base::android::ScopedJavaLocalRef<jobject> obj2 =
+  jni_zero::ScopedJavaLocalRef<jobject> obj2 =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);

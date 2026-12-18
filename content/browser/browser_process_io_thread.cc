@@ -25,7 +25,7 @@
 #include "services/network/public/mojom/network_service.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -79,7 +79,7 @@ void BrowserProcessIOThread::Run(base::RunLoop* run_loop) {
   // Though it may create unnecessary VM thread objects, keeping thread name
   // gives more benefit in debugging in the platform.
   if (!thread_name().empty()) {
-    base::android::AttachCurrentThreadWithName(thread_name());
+    jni_zero::AttachCurrentThreadWithName(thread_name());
   }
 #endif
 

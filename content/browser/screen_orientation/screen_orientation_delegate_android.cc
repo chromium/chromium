@@ -4,9 +4,9 @@
 
 #include "content/browser/screen_orientation/screen_orientation_delegate_android.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/device_form_factor.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -30,11 +30,11 @@ bool ScreenOrientationDelegateAndroid::FullScreenRequired(
 bool ScreenOrientationDelegateAndroid::Lock(
     WebContents* web_contents,
     device::mojom::ScreenOrientationLockType lock_orientation) {
-  base::android::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
-          base::android::AttachCurrentThread());
+          jni_zero::AttachCurrentThread());
   Java_ScreenOrientationProviderImpl_lockOrientationForWebContents(
-      base::android::AttachCurrentThread(), java_instance,
+      jni_zero::AttachCurrentThread(), java_instance,
       static_cast<WebContentsImpl*>(web_contents)->GetJavaWebContents(),
       static_cast<int8_t>(lock_orientation));
   return true;
@@ -57,19 +57,19 @@ bool ScreenOrientationDelegateAndroid::ScreenOrientationProviderSupported(
   // TODO(MLamouri): Consider moving isOrientationLockEnabled to a separate
   // function, so reported error messages can differentiate between the device
   // never supporting orientation or currently not support orientation.
-  base::android::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
-          base::android::AttachCurrentThread());
+          jni_zero::AttachCurrentThread());
   return Java_ScreenOrientationProviderImpl_isOrientationLockEnabled(
-      base::android::AttachCurrentThread(), java_instance);
+      jni_zero::AttachCurrentThread(), java_instance);
 }
 
 void ScreenOrientationDelegateAndroid::Unlock(WebContents* web_contents) {
-  base::android::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
-          base::android::AttachCurrentThread());
+          jni_zero::AttachCurrentThread());
   Java_ScreenOrientationProviderImpl_unlockOrientationForWebContents(
-      base::android::AttachCurrentThread(), java_instance,
+      jni_zero::AttachCurrentThread(), java_instance,
       static_cast<WebContentsImpl*>(web_contents)->GetJavaWebContents());
 }
 

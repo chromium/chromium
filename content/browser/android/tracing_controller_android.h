@@ -9,8 +9,8 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class FilePath;
@@ -21,7 +21,7 @@ namespace content {
 // This class implements the native methods of TracingControllerAndroid.java
 class TracingControllerAndroid {
  public:
-  TracingControllerAndroid(JNIEnv* env, const jni_zero::JavaRef<jobject>& obj);
+  TracingControllerAndroid(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
 
   TracingControllerAndroid(const TracingControllerAndroid&) = delete;
   TracingControllerAndroid& operator=(const TracingControllerAndroid&) = delete;
@@ -29,19 +29,18 @@ class TracingControllerAndroid {
   ~TracingControllerAndroid();
 
   bool StartTracing(JNIEnv* env,
-                    const base::android::JavaRef<jstring>& categories,
-                    const base::android::JavaRef<jstring>& trace_options,
+                    jni_zero::JavaRef<jstring> categories,
+                    jni_zero::JavaRef<jstring> trace_options,
                     bool use_protobuf);
   void StopTracing(JNIEnv* env,
-                   const base::android::JavaRef<jstring>& jfilepath,
+                   jni_zero::JavaRef<jstring> jfilepath,
                    bool compress_file,
                    bool use_protobuf,
-                   const base::android::JavaRef<jobject>& callback);
+                   jni_zero::JavaRef<jobject> callback);
   bool GetKnownCategoriesAsync(JNIEnv* env,
-                               const base::android::JavaRef<jobject>& callback);
-  bool GetTraceBufferUsageAsync(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& callback);
+                               jni_zero::JavaRef<jobject> callback);
+  bool GetTraceBufferUsageAsync(JNIEnv* env,
+                                jni_zero::JavaRef<jobject> callback);
 
   // Locate the appropriate directory to write the trace to and use it to
   // generate the path. |basename| might be empty, then TracingControllerAndroid
@@ -49,17 +48,16 @@ class TracingControllerAndroid {
   static base::FilePath GenerateTracingFilePath(std::string_view basename);
 
  private:
-  void OnTracingStopped(
-      const base::android::ScopedJavaGlobalRef<jobject>& callback);
+  void OnTracingStopped(const jni_zero::ScopedJavaGlobalRef<jobject>& callback);
   void OnKnownCategoriesReceived(
-      const base::android::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
       const std::set<std::string>& categories_received);
   void OnTraceBufferUsageReceived(
-      const base::android::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
       float percent_full,
       size_t approximate_event_count);
 
-  JavaObjectWeakGlobalRef weak_java_object_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_object_;
   base::WeakPtrFactory<TracingControllerAndroid> weak_factory_{this};
 };
 

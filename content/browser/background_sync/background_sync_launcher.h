@@ -12,8 +12,7 @@
 #include "content/common/content_export.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
@@ -37,7 +36,7 @@ class CONTENT_EXPORT BackgroundSyncLauncher {
   static void FireBackgroundSyncEvents(
       BrowserContext* browser_context,
       blink::mojom::BackgroundSyncType sync_type,
-      const base::android::JavaRef<jobject>& j_runnable);
+      jni_zero::JavaRef<jobject> j_runnable);
   base::TimeDelta TimeSinceLastBrowserWakeUpForPeriodicSync();
 #endif
 
@@ -54,10 +53,9 @@ class CONTENT_EXPORT BackgroundSyncLauncher {
       blink::mojom::BackgroundSyncType sync_type,
       BrowserContext* browser_context);
 #if BUILDFLAG(IS_ANDROID)
-  void FireBackgroundSyncEventsImpl(
-      BrowserContext* browser_context,
-      blink::mojom::BackgroundSyncType sync_type,
-      const base::android::JavaRef<jobject>& j_runnable);
+  void FireBackgroundSyncEventsImpl(BrowserContext* browser_context,
+                                    blink::mojom::BackgroundSyncType sync_type,
+                                    jni_zero::JavaRef<jobject> j_runnable);
 #endif
   void GetSoonestWakeupDeltaForStoragePartition(
       blink::mojom::BackgroundSyncType sync_type,

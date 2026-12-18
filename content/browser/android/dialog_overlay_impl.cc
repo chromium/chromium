@@ -24,15 +24,15 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/DialogOverlayImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
 static jni_zero::JniRawPtr<DialogOverlayImpl> JNI_DialogOverlayImpl_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     int64_t high,
     int64_t low,
     bool power_efficient) {
@@ -85,7 +85,7 @@ static jni_zero::JniRawPtr<DialogOverlayImpl> JNI_DialogOverlayImpl_Init(
       obj, rfhi, web_contents_impl, power_efficient, observe_container_view));
 }
 
-DialogOverlayImpl::DialogOverlayImpl(const JavaRef<jobject>& obj,
+DialogOverlayImpl::DialogOverlayImpl(JavaRef<jobject> obj,
                                      RenderFrameHostImpl* rfhi,
                                      WebContents* web_contents,
                                      bool power_efficient,
@@ -99,7 +99,7 @@ DialogOverlayImpl::DialogOverlayImpl(const JavaRef<jobject>& obj,
   CHECK(rfhi_, base::NotFatalUntil::M159);
 
   JNIEnv* env = AttachCurrentThread();
-  obj_ = JavaObjectWeakGlobalRef(env, obj);
+  obj_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
 
   // Make sure RenderFrameDeleted will be called on RFH and thus we will clean
   // up.
@@ -166,9 +166,8 @@ void DialogOverlayImpl::Destroy(JNIEnv* env) {
   GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE, this);
 }
 
-void DialogOverlayImpl::GetCompositorOffset(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& rect) {
+void DialogOverlayImpl::GetCompositorOffset(JNIEnv* env,
+                                            JavaRef<jobject> rect) {
   gfx::Point point =
       web_contents()->GetNativeView()->GetLocationOfContainerViewInWindow();
 
@@ -286,7 +285,7 @@ void DialogOverlayImpl::StopObservingContainerView() {
 }
 
 void DialogOverlayImpl::ObserveContainerViewIfNeeded(
-    const ScopedJavaLocalRef<jobject>& container_view) {
+    JavaRef<jobject> container_view) {
   if (!observe_container_view_)
     return;
 
@@ -325,9 +324,8 @@ static void JNI_DialogOverlayImpl_NotifyDestroyedSynchronously(
   // `remote` goes out of scope.
 }
 
-static int32_t JNI_DialogOverlayImpl_RegisterSurface(
-    JNIEnv* env,
-    const JavaRef<jobject>& surface) {
+static int32_t JNI_DialogOverlayImpl_RegisterSurface(JNIEnv* env,
+                                                     JavaRef<jobject> surface) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   return gpu::GpuSurfaceTracker::Get()->AddSurfaceForNativeWidget(
       gpu::SurfaceRecord(gl::ScopedJavaSurface(surface, /*auto_release=*/false),

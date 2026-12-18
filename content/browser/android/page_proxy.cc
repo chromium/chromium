@@ -8,9 +8,7 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "content/browser/renderer_host/page_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -23,9 +21,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/PageImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -54,7 +51,7 @@ void PageProxy::WillDeletePage(bool is_prerendering) {
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject> PageProxy::GetJavaPage() const {
+ScopedJavaLocalRef<jobject> PageProxy::GetJavaPage() const {
   JNIEnv* env = AttachCurrentThread();
   return Java_PageImpl_getJavaObject(env, java_peer_id_);
 }

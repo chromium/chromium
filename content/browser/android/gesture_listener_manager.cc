@@ -22,9 +22,8 @@
 using blink::WebGestureEvent;
 using blink::WebInputEvent;
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 

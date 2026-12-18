@@ -4,7 +4,6 @@
 
 #include "content/browser/date_time_chooser/date_time_chooser.h"
 
-#include "base/android/jni_android.h"
 #include "base/run_loop.h"
 #include "base/test/test_future.h"
 #include "content/browser/date_time_chooser/android/date_time_chooser_android.h"
@@ -15,6 +14,7 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "third_party/blink/public/mojom/choosers/date_time_chooser.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/mojom/ime_types.mojom.h"
 #include "url/gurl.h"
 
@@ -97,7 +97,7 @@ IN_PROC_BROWSER_TEST_F(DateTimeChooserBrowserTest, ReleaseDialogOnceDone) {
   mojo::Remote<blink::mojom::DateTimeChooser> date_time_chooser_remote;
   date_time_chooser->OnDateTimeChooserReceiver(
       date_time_chooser_remote.BindNewPipeAndPassReceiver());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Choosing a value releases the dialog, which holds on to the Activity.
   base::test::TestFuture<bool, double> replace_future;

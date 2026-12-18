@@ -10,8 +10,6 @@
 #include <map>
 #include <set>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
@@ -31,6 +29,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace content {
@@ -50,9 +49,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
       public mojom::GinJavaBridgeRemoteObject,
       public GinJavaMethodInvocationHelper::DispatcherDelegate {
  public:
-  GinJavaBridgeDispatcherHost(
-      WebContents* web_contents,
-      const base::android::JavaRef<jobject>& retained_object_set);
+  GinJavaBridgeDispatcherHost(WebContents* web_contents,
+                              jni_zero::JavaRef<jobject> retained_object_set);
 
   GinJavaBridgeDispatcherHost(const GinJavaBridgeDispatcherHost&) = delete;
   GinJavaBridgeDispatcherHost& operator=(const GinJavaBridgeDispatcherHost&) =
@@ -62,11 +60,10 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // to prevent accidental exposed methods.
   // A matcher must also be provided to specify which origins will have this
   // object injected.
-  void AddNamedObject(
-      const std::string& name,
-      const base::android::JavaRef<jobject>& object,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      origin_matcher::OriginMatcher matcher);
+  void AddNamedObject(const std::string& name,
+                      jni_zero::JavaRef<jobject> object,
+                      jni_zero::JavaRef<jclass> safe_annotation_clazz,
+                      origin_matcher::OriginMatcher matcher);
   void RemoveNamedObject(const std::string& name);
   void SetAllowObjectContentsInspection(bool allow);
 
@@ -79,7 +76,7 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   void PrimaryMainDocumentElementAvailable() override;
 
   // GinJavaMethodInvocationHelper::DispatcherDelegate
-  JavaObjectWeakGlobalRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override;
 
   // mojom::GinJavaBridgeHost overrides:
@@ -194,12 +191,12 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
 
   // Run on any thread.
   GinJavaBoundObject::ObjectID FindOrAddNamedObject(
-      const base::android::JavaRef<jobject>& object,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
+      jni_zero::JavaRef<jobject> object,
+      jni_zero::JavaRef<jclass> safe_annotation_clazz,
       GinJavaBoundObject::OriginMatcherRef matcher);
   GinJavaBoundObject::ObjectID FindOrAddTransientObject(
-      const base::android::JavaRef<jobject>& object,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
+      jni_zero::JavaRef<jobject> object,
+      jni_zero::JavaRef<jclass> safe_annotation_clazz,
       const blink::DocumentToken& holder,
       const url::Origin& origin);
   scoped_refptr<GinJavaBoundObject> FindObject(
@@ -207,15 +204,14 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   scoped_refptr<GinJavaBoundObject> FindObjectLocked(
       GinJavaBoundObject::ObjectID object_id)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
-  ObjectMap::iterator FindObjectLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& object)
+  ObjectMap::iterator FindObjectLocked(JNIEnv* env,
+                                       jni_zero::JavaRef<jobject> object)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
-  void AddObjectToRetainedSetLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& object)
+  void AddObjectToRetainedSetLocked(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> object)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
-  void RemoveFromRetainedObjectSetLocked(const JavaObjectWeakGlobalRef& ref)
+  void RemoveFromRetainedObjectSetLocked(
+      const jni_zero::ScopedJavaGlobalWeakRef& ref)
       EXCLUSIVE_LOCKS_REQUIRED(objects_lock_);
   void DeleteObjectForDocumentLocked(const blink::DocumentToken& document_token,
                                      GinJavaBoundObject::ObjectID object_id)
@@ -255,7 +251,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   // roots that would prevent WebContents from being garbage collected.
   // While retained_object_set_ is alive, it contains the exact set of Java
   // objects present in objects_.
-  JavaObjectWeakGlobalRef retained_object_set_ GUARDED_BY(objects_lock_);
+  jni_zero::ScopedJavaGlobalWeakRef retained_object_set_
+      GUARDED_BY(objects_lock_);
   ObjectMap objects_ GUARDED_BY(objects_lock_);
   base::Lock objects_lock_;
 

@@ -5,10 +5,10 @@
 #ifndef CONTENT_BROWSER_DATE_TIME_CHOOSER_ANDROID_DATE_TIME_CHOOSER_ANDROID_H_
 #define CONTENT_BROWSER_DATE_TIME_CHOOSER_ANDROID_DATE_TIME_CHOOSER_ANDROID_H_
 
-#include "base/android/jni_weak_ref.h"
 #include "base/gtest_prod_util.h"
 #include "content/browser/date_time_chooser/date_time_chooser.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/text_input_type.h"
 
 namespace content {
@@ -42,7 +42,7 @@ class CONTENT_EXPORT DateTimeChooserAndroid : public DateTimeChooser {
 
   void DismissAndDestroyJavaObject();
 
-  base::android::ScopedJavaGlobalRef<jobject> j_date_time_chooser_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_date_time_chooser_;
 };
 
 }  // namespace content

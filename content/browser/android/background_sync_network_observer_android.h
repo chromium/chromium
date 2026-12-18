@@ -5,12 +5,11 @@
 #ifndef CONTENT_BROWSER_ANDROID_BACKGROUND_SYNC_NETWORK_OBSERVER_ANDROID_H_
 #define CONTENT_BROWSER_ANDROID_BACKGROUND_SYNC_NETWORK_OBSERVER_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "content/browser/background_sync/background_sync_network_observer.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -68,7 +67,7 @@ class BackgroundSyncNetworkObserverAndroid
     // This callback is run whenever the connection type changes.
     base::RepeatingCallback<void(net::NetworkChangeNotifier::ConnectionType)>
         callback_;
-    base::android::ScopedJavaGlobalRef<jobject> j_observer_;
+    jni_zero::ScopedJavaGlobalRef<jobject> j_observer_;
   };
 
  private:

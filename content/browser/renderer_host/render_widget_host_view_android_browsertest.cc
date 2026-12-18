@@ -91,13 +91,13 @@ IN_PROC_BROWSER_TEST_F(InputOnVizBrowserTest, TransfersStateOnTouchDown) {
   int tool_type = static_cast<int>(ui::MotionEvent::ToolType::FINGER);
   ui::MotionEventAndroid::Pointer p(0, point.x(), point.y(), 10, 0, 0, 0, 0,
                                     tool_type);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto event_time = ui::EventTimeForNow();
   auto down_time_ms =
       base::TimeTicks::FromUptimeMillis(event_time.ToUptimeMillis());
   auto action = ui::MotionEvent::Action::DOWN;
 
-  base::android::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<jobject> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);

@@ -5,20 +5,21 @@
 #include "content/browser/android/java/gin_java_method_invocation_helper.h"
 
 #include <unistd.h>
+
 #include <cmath>
 #include <memory>
 #include <utility>
 
 #include "base/android/event_log.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "content/browser/android/java/gin_java_script_to_java_types_coercion.h"
 #include "content/browser/android/java/java_method.h"
 #include "content/common/android/gin_java_bridge_value.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -90,7 +91,7 @@ bool GinJavaMethodInvocationHelper::AppendObjectRef(
   if (value->GetAsObjectID(&object_id)) {
     ObjectRefs::iterator iter = object_refs_.find(object_id);
     if (iter == object_refs_.end()) {
-      JavaObjectWeakGlobalRef object_ref(
+      jni_zero::ScopedJavaGlobalWeakRef object_ref(
           dispatcher->GetObjectWeakRef(object_id));
       if (!object_ref.is_uninitialized()) {
         object_refs_.insert(std::make_pair(object_id, object_ref));
@@ -173,8 +174,8 @@ void GinJavaMethodInvocationHelper::SetPrimitiveResult(
 }
 
 void GinJavaMethodInvocationHelper::SetObjectResult(
-    const base::android::JavaRef<jobject>& object,
-    const base::android::JavaRef<jclass>& safe_annotation_clazz) {
+    jni_zero::JavaRef<jobject> object,
+    jni_zero::JavaRef<jclass> safe_annotation_clazz) {
   holds_primitive_result_ = false;
   object_result_.Reset(object);
   safe_annotation_clazz_.Reset(safe_annotation_clazz);
@@ -188,12 +189,12 @@ const base::ListValue& GinJavaMethodInvocationHelper::GetPrimitiveResult() {
   return *primitive_result_.get();
 }
 
-const base::android::JavaRef<jobject>&
+const jni_zero::JavaRef<jobject>&
 GinJavaMethodInvocationHelper::GetObjectResult() {
   return object_result_;
 }
 
-const base::android::JavaRef<jclass>&
+const jni_zero::JavaRef<jclass>&
 GinJavaMethodInvocationHelper::GetSafeAnnotationClass() {
   return safe_annotation_clazz_;
 }
@@ -287,7 +288,7 @@ void GinJavaMethodInvocationHelper::InvokeMethod(jobject object,
       // If an exception was raised, we must clear it before calling most JNI
       // methods. ScopedJavaLocalRef is liable to make such calls, so we test
       // first.
-      if (base::android::ClearException(env)) {
+      if (jni_zero::ClearException(env)) {
         SetInvocationError(
             mojom::GinJavaBridgeError::kGinJavaBridgeJavaExceptionRaised);
         return;
@@ -311,7 +312,7 @@ void GinJavaMethodInvocationHelper::InvokeMethod(jobject object,
       jobject java_object =
           object ? env->CallObjectMethodA(object, id, parameters)
                  : env->CallStaticObjectMethodA(clazz, id, parameters);
-      if (base::android::ClearException(env)) {
+      if (jni_zero::ClearException(env)) {
         SetInvocationError(
             mojom::GinJavaBridgeError::kGinJavaBridgeJavaExceptionRaised);
         return;
@@ -326,7 +327,7 @@ void GinJavaMethodInvocationHelper::InvokeMethod(jobject object,
     }
   }
   // This is for all cases except JavaType::TypeObject.
-  if (!base::android::ClearException(env)) {
+  if (!jni_zero::ClearException(env)) {
     SetPrimitiveResult(std::move(result_wrapper));
   } else {
     SetInvocationError(

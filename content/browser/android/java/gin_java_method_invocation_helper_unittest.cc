@@ -9,14 +9,14 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/values.h"
 #include "base/test/task_environment.h"
+#include "base/values.h"
 #include "content/browser/android/java/gin_java_script_to_java_types_coercion.h"
 #include "content/common/android/gin_java_bridge_value.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -32,13 +32,12 @@ class NullObjectDelegate
 
   ~NullObjectDelegate() override = default;
 
-  base::android::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
-    return base::android::ScopedJavaLocalRef<jobject>();
+  jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
 
-  base::android::ScopedJavaLocalRef<jclass> GetLocalClassRef(
-      JNIEnv* env) override {
-    return base::android::ScopedJavaLocalRef<jclass>();
+  jni_zero::ScopedJavaLocalRef<jclass> GetLocalClassRef(JNIEnv* env) override {
+    return jni_zero::ScopedJavaLocalRef<jclass>();
   }
 
   const JavaMethod* FindMethod(const std::string& method_name,
@@ -50,12 +49,12 @@ class NullObjectDelegate
     return false;
   }
 
-  const base::android::JavaRef<jclass>& GetSafeAnnotationClass() override {
+  const jni_zero::JavaRef<jclass>& GetSafeAnnotationClass() override {
     return safe_annotation_class_;
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jclass> safe_annotation_class_;
+  jni_zero::ScopedJavaGlobalRef<jclass> safe_annotation_class_;
 };
 
 class NullDispatcherDelegate
@@ -68,9 +67,9 @@ class NullDispatcherDelegate
 
   ~NullDispatcherDelegate() override = default;
 
-  JavaObjectWeakGlobalRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override {
-    return JavaObjectWeakGlobalRef();
+    return jni_zero::ScopedJavaGlobalWeakRef();
   }
 };
 
@@ -94,10 +93,10 @@ class CountingDispatcherDelegate
 
   ~CountingDispatcherDelegate() override = default;
 
-  JavaObjectWeakGlobalRef GetObjectWeakRef(
+  jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
       GinJavaBoundObject::ObjectID object_id) override {
     counters_[object_id]++;
-    return JavaObjectWeakGlobalRef();
+    return jni_zero::ScopedJavaGlobalWeakRef();
   }
 
   void AssertInvocationsCount(GinJavaBoundObject::ObjectID begin_object_id,
@@ -172,11 +171,11 @@ class ObjectIsGoneObjectDelegate : public NullObjectDelegate {
   ObjectIsGoneObjectDelegate() :
       get_local_ref_called_(false) {
     // We need a Java Method object to create a valid JavaMethod instance.
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jclass> clazz(
-        base::android::GetClass(env, "java/lang/Object"));
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jclass> clazz(
+        jni_zero::GetClass(env, "java/lang/Object"));
     jmethodID method_id =
-        base::android::MethodID::Get<base::android::MethodID::TYPE_INSTANCE>(
+        jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_INSTANCE>(
             env, clazz.obj(), "hashCode", "()I");
     EXPECT_TRUE(method_id);
     auto method_obj = jni_zero::AdoptRef(
@@ -191,7 +190,7 @@ class ObjectIsGoneObjectDelegate : public NullObjectDelegate {
 
   ~ObjectIsGoneObjectDelegate() override = default;
 
-  base::android::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
+  jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
     get_local_ref_called_ = true;
     return NullObjectDelegate::GetLocalRef(env);
   }
@@ -244,7 +243,7 @@ class MethodNotFoundObjectDelegate : public NullObjectDelegate {
 
   ~MethodNotFoundObjectDelegate() override = default;
 
-  base::android::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
+  jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) override {
     return jni_zero::AdoptRef(
         env, static_cast<jobject>(env->FindClass("java/lang/String")));
   }
@@ -347,7 +346,7 @@ TEST_F(GinJavaMethodInvocationHelperTest, MalformedBinaryValueKillsRenderer) {
   std::vector<uint8_t> bad_data(4, 0);
   base::Value bad_value(bad_data);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   JavaType target_type = JavaType::CreateFromBinaryName("java.lang.Object");
   ObjectRefs object_refs;
   mojom::GinJavaBridgeError error =

@@ -4,20 +4,19 @@
 
 #include "content/browser/android/selection/smart_selection_client.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/supports_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/SmartSelectionClient_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -91,7 +90,7 @@ void SmartSelectionClient::WebContentsDestroyed() {
   // has been cleared. Looking up the Java object from the destructor would
   // re-create a WebContentsAndroid (and its Java peer) for a WebContents that
   // is already being destroyed, and nothing would ever free it.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
   if (!j_obj.is_null()) {
     Java_SmartSelectionClient_onNativeSideDestroyed(env, j_obj);
@@ -130,8 +129,7 @@ void SmartSelectionClient::OnSurroundingTextReceived(int callback_data,
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject> SmartSelectionClient::GetJavaObject(
-    JNIEnv* env) {
+ScopedJavaLocalRef<jobject> SmartSelectionClient::GetJavaObject(JNIEnv* env) {
   if (!web_contents()) {
     return ScopedJavaLocalRef<jobject>();
   }

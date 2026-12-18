@@ -5,11 +5,9 @@
 #ifndef CONTENT_BROWSER_ANDROID_JAVASCRIPT_INJECTOR_H_
 #define CONTENT_BROWSER_ANDROID_JAVASCRIPT_INJECTOR_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/origin_matcher/origin_matcher.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -19,8 +17,8 @@ class WebContentsImpl;
 class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
  public:
   JavascriptInjector(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& obj,
-                     const base::android::JavaRef<jobject>& retained_objects,
+                     jni_zero::JavaRef<jobject> obj,
+                     jni_zero::JavaRef<jobject> retained_objects,
                      WebContents* web_contents);
 
   JavascriptInjector(const JavascriptInjector&) = delete;
@@ -32,13 +30,12 @@ class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
 
   // See GinJavaBridgeDispatcherHost::AddNamedObject more information.
   void AddInterface(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& object,
-                    const base::android::JavaRef<jstring>& name,
-                    const base::android::JavaRef<jclass>& safe_annotation_clazz,
+                    jni_zero::JavaRef<jobject> object,
+                    jni_zero::JavaRef<jstring> name,
+                    jni_zero::JavaRef<jclass> safe_annotation_clazz,
                     origin_matcher::OriginMatcher matcher);
 
-  void RemoveInterface(JNIEnv* env,
-                       const base::android::JavaRef<jstring>& name);
+  void RemoveInterface(JNIEnv* env, jni_zero::JavaRef<jstring> name);
 
  private:
   friend class content::WebContentsUserData<JavascriptInjector>;
@@ -46,7 +43,7 @@ class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
   WebContentsImpl& GetWebContentsImpl();
 
   // A weak reference to the Java JavascriptInjectorImpl object.
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 
   // Manages injecting Java objects.
   scoped_refptr<GinJavaBridgeDispatcherHost> java_bridge_dispatcher_host_;

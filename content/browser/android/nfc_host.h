@@ -5,7 +5,6 @@
 #ifndef CONTENT_BROWSER_ANDROID_NFC_HOST_H_
 #define CONTENT_BROWSER_ANDROID_NFC_HOST_H_
 
-#include "base/android/jni_android.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"

@@ -5,13 +5,12 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_INPUT_SYNTHETIC_GESTURE_TARGET_ANDROID_H_
 #define CONTENT_BROWSER_RENDERER_HOST_INPUT_SYNTHETIC_GESTURE_TARGET_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/renderer_host/compositor_impl_android.h"
 #include "content/browser/renderer_host/input/synthetic_gesture_target_base.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/public/browser/android/motion_event_action.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/compositor/host_begin_frame_observer.h"
 
 namespace ui {
@@ -76,7 +75,7 @@ class SyntheticGestureTargetAndroid
   RenderWidgetHostViewAndroid* GetView() const;
 
   const raw_ptr<ui::ViewAndroid> view_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   base::TimeTicks vsync_timebase_;
   base::TimeDelta vsync_interval_{base::Microseconds(16667)};

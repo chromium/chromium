@@ -7,12 +7,13 @@
 
 #include <jni.h>
 #include <stddef.h>
+
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/android/java/java_type.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -22,7 +23,7 @@ class CONTENT_EXPORT JavaMethod {
  public:
   JavaMethod() = delete;
 
-  explicit JavaMethod(const base::android::JavaRef<jobject>& method);
+  explicit JavaMethod(jni_zero::JavaRef<jobject> method);
 
   JavaMethod(const JavaMethod&) = delete;
   JavaMethod& operator=(const JavaMethod&) = delete;
@@ -41,7 +42,7 @@ class CONTENT_EXPORT JavaMethod {
   void EnsureTypesAndIDAreSetUp() const;
 
   std::string name_;
-  mutable base::android::ScopedJavaGlobalRef<jobject> java_method_;
+  mutable jni_zero::ScopedJavaGlobalRef<jobject> java_method_;
   mutable bool have_calculated_num_parameters_;
   mutable size_t num_parameters_;
   mutable std::vector<JavaType> parameter_types_;

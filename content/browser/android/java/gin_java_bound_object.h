@@ -13,14 +13,13 @@
 #include <set>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/ref_counted.h"
 #include "components/origin_matcher/origin_matcher.h"
 #include "content/browser/android/java/java_method.h"
 #include "content/common/content_export.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace content {
@@ -35,19 +34,19 @@ class CONTENT_EXPORT GinJavaBoundObject
 
   // Create a bound object for an object injected as a bound global variable.
   static GinJavaBoundObject* CreateNamed(
-      const JavaObjectWeakGlobalRef& ref,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
+      const jni_zero::ScopedJavaGlobalWeakRef& ref,
+      jni_zero::JavaRef<jclass> safe_annotation_clazz,
       OriginMatcherRef matcher);
   // Create a bound object for a function return value.
   static GinJavaBoundObject* CreateTransient(
-      const JavaObjectWeakGlobalRef& ref,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
+      const jni_zero::ScopedJavaGlobalWeakRef& ref,
+      jni_zero::JavaRef<jclass> safe_annotation_clazz,
       const blink::DocumentToken& holder,
       url::Origin origin);
 
   // The following methods can be called on any thread.
-  JavaObjectWeakGlobalRef& GetWeakRef() { return ref_; }
-  base::android::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) const {
+  jni_zero::ScopedJavaGlobalWeakRef& GetWeakRef() { return ref_; }
+  jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) const {
     return ref_.get(env);
   }
 
@@ -87,27 +86,25 @@ class CONTENT_EXPORT GinJavaBoundObject
   const JavaMethod* FindMethod(const std::string& method_name,
                                size_t num_parameters);
   bool IsObjectGetClassMethod(const JavaMethod* method);
-  const base::android::JavaRef<jclass>& GetSafeAnnotationClass();
-  base::android::ScopedJavaLocalRef<jclass> GetLocalClassRef(JNIEnv* env);
+  const jni_zero::JavaRef<jclass>& GetSafeAnnotationClass();
+  jni_zero::ScopedJavaLocalRef<jclass> GetLocalClassRef(JNIEnv* env);
 
  private:
   friend class base::RefCountedThreadSafe<GinJavaBoundObject>;
 
-  GinJavaBoundObject(
-      const JavaObjectWeakGlobalRef& ref,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      OriginMatcherRef matcher);
-  GinJavaBoundObject(
-      const JavaObjectWeakGlobalRef& ref,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const std::set<blink::DocumentToken>& holders,
-      url::Origin transient_origin);
+  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef& ref,
+                     jni_zero::JavaRef<jclass> safe_annotation_clazz,
+                     OriginMatcherRef matcher);
+  GinJavaBoundObject(const jni_zero::ScopedJavaGlobalWeakRef& ref,
+                     jni_zero::JavaRef<jclass> safe_annotation_clazz,
+                     const std::set<blink::DocumentToken>& holders,
+                     url::Origin transient_origin);
   ~GinJavaBoundObject();
 
   // The following methods are called on the background thread.
   void EnsureMethodsAreSetUp();
 
-  JavaObjectWeakGlobalRef ref_;
+  jni_zero::ScopedJavaGlobalWeakRef ref_;
 
   // An object must be kept in retained_object_set_ either if it has
   // names (`!named_matchers_.empty()`) or if it has a non-empty `holders_` set.
@@ -122,7 +119,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   using JavaMethodMap = std::multimap<std::string, std::unique_ptr<JavaMethod>>;
   JavaMethodMap methods_;
   bool are_methods_set_up_;
-  base::android::ScopedJavaGlobalRef<jclass> safe_annotation_clazz_;
+  jni_zero::ScopedJavaGlobalRef<jclass> safe_annotation_clazz_;
 };
 
 }  // namespace content

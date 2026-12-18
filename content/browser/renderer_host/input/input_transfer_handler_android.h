@@ -8,7 +8,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/viz/common/input/viz_touch_state.h"
 #include "content/common/content_export.h"

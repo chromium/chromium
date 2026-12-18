@@ -194,7 +194,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "components/input/android/input_token_forwarder.h"
 #include "components/memory_pressure/system_memory_pressure_evaluator_android.h"
 #include "components/tracing/common/graphics_memory_dump_provider_android.h"

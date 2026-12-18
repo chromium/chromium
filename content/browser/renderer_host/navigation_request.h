@@ -100,8 +100,8 @@
 #include "url/origin_debug.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/android/navigation_handle_proxy.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace base {
@@ -554,7 +554,7 @@ class CONTENT_EXPORT NavigationRequest
   std::string GetPrerenderHistogramSuffix() override;
   bool IsPrerenderHostReused() override;
 #if BUILDFLAG(IS_ANDROID)
-  const base::android::JavaRef<jobject>& GetJavaNavigationHandle() override;
+  const jni_zero::JavaRef<jobject>& GetJavaNavigationHandle() override;
 #endif
   base::SafeRef<NavigationHandle> GetSafeRef() override;
   bool ExistingDocumentWasDiscarded() const override;

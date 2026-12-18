@@ -12,7 +12,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/queue.h"
@@ -45,6 +44,7 @@
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/page/content_to_visible_time_request.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/delegated_frame_host_android.h"
 #include "ui/android/view_android.h"
@@ -459,7 +459,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void SetWebContentsAccessibility(
       WebContentsAccessibilityBase* web_contents_accessibility);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // InputTransferHandlerAndroidClient implementation.
   gpu::SurfaceHandle GetRootSurfaceHandle() override;
@@ -484,12 +484,11 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   // Notifies that the Visual Viewport's inset bottom has changed.
   void OnViewportInsetBottomChanged(JNIEnv* env);
 
-  void WriteContentBitmapToDiskAsync(
-      JNIEnv* env,
-      int32_t width,
-      int32_t height,
-      const jni_zero::JavaRef<jstring>& jpath,
-      const jni_zero::JavaRef<jobject>& jcallback);
+  void WriteContentBitmapToDiskAsync(JNIEnv* env,
+                                     int32_t width,
+                                     int32_t height,
+                                     jni_zero::JavaRef<jstring> jpath,
+                                     jni_zero::JavaRef<jobject> jcallback);
 
   // Notifies that the parent activity has moved into the foreground.
   void OnResume(JNIEnv* env);
@@ -664,7 +663,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void OnDidUpdateVisualPropertiesComplete(
       const cc::RenderFrameMetadata& metadata);
 
-  void OnFinishGetContentBitmap(const base::android::JavaRef<jobject>& callback,
+  void OnFinishGetContentBitmap(jni_zero::JavaRef<jobject> callback,
                                 const std::string& path,
                                 const content::CopyFromSurfaceResult& result);
 
@@ -883,7 +882,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
 
   SurfaceIdChangedCallbackList surface_id_changed_callbacks_;
 
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
 
   void CleanupDraggingCallback();
 

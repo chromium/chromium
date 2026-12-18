@@ -5,22 +5,22 @@
 #include <utility>
 #include <variant>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/logging.h"
 #include "content/common/android/surface_wrapper.h"
 #include "content/public/browser/browser_thread.h"
 #include "gpu/ipc/common/gpu_surface_tracker.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/GpuProcessCallback_jni.h"
 
 namespace content {
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_GpuProcessCallback_GetViewSurface(JNIEnv* env, int32_t surface_id) {
-  base::android::ScopedJavaLocalRef<jobject> j_surface_wrapper;
+  jni_zero::ScopedJavaLocalRef<jobject> j_surface_wrapper;
   auto surface_record =
       gpu::GpuSurfaceTracker::GetInstance()->AcquireJavaSurface(surface_id);
   std::visit(

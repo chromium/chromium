@@ -5,7 +5,6 @@
 #ifndef CONTENT_BROWSER_ANDROID_TEXT_SUGGESTION_HOST_ANDROID_H_
 #define CONTENT_BROWSER_ANDROID_TEXT_SUGGESTION_HOST_ANDROID_H_
 
-#include "base/android/jni_weak_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/input/timeout_monitor.h"
 #include "content/public/browser/document_user_data.h"
@@ -29,9 +28,8 @@ class TextSuggestionHostAndroid
 
   // Called from the Java text suggestion menu to have Blink apply a spell
   // check suggestion.
-  void ApplySpellCheckSuggestion(
-      JNIEnv*,
-      const base::android::JavaRef<jstring>& replacement);
+  void ApplySpellCheckSuggestion(JNIEnv*,
+                                 jni_zero::JavaRef<jstring> replacement);
   // Called from the Java text suggestion menu to have Blink apply a text
   // suggestion.
   void ApplyTextSuggestion(JNIEnv*,
@@ -44,8 +42,7 @@ class TextSuggestionHostAndroid
   // Called from the Java text suggestion menu to tell Blink that a word is
   // being added to the dictionary (so Blink can clear the spell check markers
   // for that word).
-  void OnNewWordAddedToDictionary(JNIEnv*,
-                                  const base::android::JavaRef<jstring>& word);
+  void OnNewWordAddedToDictionary(JNIEnv*, jni_zero::JavaRef<jstring> word);
   // Called from the Java text suggestion menu to tell Blink that the user
   // closed the menu without performing one of the available actions, so Blink
   // can re-show the insertion caret and remove the suggestion range highlight.
@@ -83,9 +80,9 @@ class TextSuggestionHostAndroid
 
   explicit TextSuggestionHostAndroid(RenderFrameHost* rfh);
 
-  base::android::ScopedJavaLocalRef<jobject> EnsureJavaHost(
+  jni_zero::ScopedJavaLocalRef<jobject> EnsureJavaHost(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents);
+      jni_zero::JavaRef<jobject> jweb_contents);
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
   GetTextSuggestionBackend();
   // Used by the spell check menu timer to notify Blink that the timer has
@@ -96,7 +93,7 @@ class TextSuggestionHostAndroid
   // TextSuggestionPopupController holds the strong reference and releases our
   // JniRawPtr in destroy(); holding it strongly from native would keep WebView
   // from being garbage collected.
-  JavaObjectWeakGlobalRef java_host_;
+  jni_zero::ScopedJavaGlobalWeakRef java_host_;
   mojo::Remote<blink::mojom::TextSuggestionBackend> text_suggestion_backend_;
   std::unique_ptr<TextSuggestionHostMojoImplAndroid> text_suggestion_impl_;
   input::TimeoutMonitor suggestion_menu_timeout_;

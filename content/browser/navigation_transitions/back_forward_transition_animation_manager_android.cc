@@ -58,18 +58,18 @@ BackForwardTransitionAnimationManagerAndroid::
     DestroyAnimator();
   }
   if (!java_object_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_BackForwardTransitionAnimationManagerImpl_destroy(env, java_object_);
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 BackForwardTransitionAnimationManagerAndroid::GetJavaObject(JNIEnv* env) {
   if (java_object_.is_null()) {
     java_object_.Reset(Java_BackForwardTransitionAnimationManagerImpl_create(
         env, reinterpret_cast<intptr_t>(this)));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(env, java_object_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(env, java_object_);
 }
 
 void BackForwardTransitionAnimationManagerAndroid::OnGestureStarted(

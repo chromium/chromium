@@ -4,11 +4,12 @@
 
 #include "content/browser/android/android_overlay_provider_impl.h"
 
+#include "third_party/jni_zero/jni_zero.h"
+
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/AndroidOverlayProviderImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
 
 namespace content {
 

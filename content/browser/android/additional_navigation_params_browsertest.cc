@@ -4,7 +4,6 @@
 
 #include "content/browser/android/additional_navigation_params.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
@@ -22,6 +21,7 @@
 #include "content/shell/browser/shell.h"
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -55,9 +55,9 @@ IN_PROC_BROWSER_TEST_F(AdditionalNavigationParamsBrowserTest,
   const blink::LocalFrameToken child_token = child_rfh->GetFrameToken();
   const ChildProcessId child_process_id = child_rfh->GetProcess()->GetID();
 
-  base::android::ScopedJavaLocalRef<jobject> java_params =
+  jni_zero::ScopedJavaLocalRef<jobject> java_params =
       CreateJavaAdditionalNavigationParams(
-          base::android::AttachCurrentThread(), child_rfh->GetFrameToken(),
+          jni_zero::AttachCurrentThread(), child_rfh->GetFrameToken(),
           child_rfh->GetProcess()->GetID(),
           child_rfh->GetCurrentInitiatorNavigationState());
   ASSERT_TRUE(java_params);
@@ -74,25 +74,25 @@ IN_PROC_BROWSER_TEST_F(AdditionalNavigationParamsBrowserTest,
   // detachment.
   std::optional<blink::LocalFrameToken> extracted_frame_token =
       GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
-          base::android::AttachCurrentThread(), java_params);
+          jni_zero::AttachCurrentThread(), java_params);
   EXPECT_TRUE(extracted_frame_token.has_value());
   EXPECT_EQ(extracted_frame_token.value(), child_token);
 
   ChildProcessId extracted_process_id =
       GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
-          base::android::AttachCurrentThread(), java_params);
+          jni_zero::AttachCurrentThread(), java_params);
   EXPECT_FALSE(extracted_process_id.is_null());
   EXPECT_EQ(extracted_process_id, child_process_id);
 
   // We can get the state from the Java object.
   scoped_refptr<InitiatorNavigationState> taken_state =
       TakeNativeStateFromJavaAdditionalNavigationParams(
-          base::android::AttachCurrentThread(), java_params);
+          jni_zero::AttachCurrentThread(), java_params);
   EXPECT_TRUE(taken_state);
 
   // Clean up the Java object to satisfy LifetimeAssert and release native
   // state.
-  DestroyJavaAdditionalNavigationParams(base::android::AttachCurrentThread(),
+  DestroyJavaAdditionalNavigationParams(jni_zero::AttachCurrentThread(),
                                         java_params);
 }
 

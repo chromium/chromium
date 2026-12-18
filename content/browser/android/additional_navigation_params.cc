@@ -31,7 +31,7 @@ struct InitiatorNavigationStateWrapper {
 
 namespace content {
 
-base::android::ScopedJavaLocalRef<jobject> CreateJavaAdditionalNavigationParams(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaAdditionalNavigationParams(
     JNIEnv* env,
     const std::optional<blink::LocalFrameToken>& initiator_frame_token,
     ChildProcessId initiator_process_id,
@@ -52,7 +52,7 @@ base::android::ScopedJavaLocalRef<jobject> CreateJavaAdditionalNavigationParams(
 std::optional<blink::LocalFrameToken>
 GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   if (!j_object) {
     return std::nullopt;
   }
@@ -66,7 +66,7 @@ GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
 
 content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   if (!j_object) {
     return content::ChildProcessId();
   }
@@ -77,7 +77,7 @@ content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
 scoped_refptr<InitiatorNavigationState>
 TakeNativeStateFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   if (!j_object) {
     return nullptr;
   }
@@ -91,7 +91,7 @@ TakeNativeStateFromJavaAdditionalNavigationParams(
 
 void DestroyJavaAdditionalNavigationParams(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   if (!j_object) {
     return;
   }

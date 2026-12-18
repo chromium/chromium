@@ -9,14 +9,13 @@
 
 #include <map>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/values.h"
 #include "content/browser/android/java/gin_java_bound_object.h"
 #include "content/browser/android/java/java_type.h"
 #include "content/common/android/gin_java_bridge_errors.h"
 #include "content/common/content_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -34,7 +33,7 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
     DispatcherDelegate& operator=(const DispatcherDelegate&) = delete;
 
     virtual ~DispatcherDelegate() {}
-    virtual JavaObjectWeakGlobalRef GetObjectWeakRef(
+    virtual jni_zero::ScopedJavaGlobalWeakRef GetObjectWeakRef(
         GinJavaBoundObject::ObjectID object_id) = 0;
   };
 
@@ -46,14 +45,13 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
     ObjectDelegate& operator=(const ObjectDelegate&) = delete;
 
     virtual ~ObjectDelegate() {}
-    virtual base::android::ScopedJavaLocalRef<jobject> GetLocalRef(
-        JNIEnv* env) = 0;
-    virtual base::android::ScopedJavaLocalRef<jclass> GetLocalClassRef(
+    virtual jni_zero::ScopedJavaLocalRef<jobject> GetLocalRef(JNIEnv* env) = 0;
+    virtual jni_zero::ScopedJavaLocalRef<jclass> GetLocalClassRef(
         JNIEnv* env) = 0;
     virtual const JavaMethod* FindMethod(const std::string& method_name,
                                          size_t num_parameters) = 0;
     virtual bool IsObjectGetClassMethod(const JavaMethod* method) = 0;
-    virtual const base::android::JavaRef<jclass>& GetSafeAnnotationClass() = 0;
+    virtual const jni_zero::JavaRef<jclass>& GetSafeAnnotationClass() = 0;
   };
 
   GinJavaMethodInvocationHelper(std::unique_ptr<ObjectDelegate> object,
@@ -70,8 +68,8 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
 
   bool HoldsPrimitiveResult();
   const base::ListValue& GetPrimitiveResult();
-  const base::android::JavaRef<jobject>& GetObjectResult();
-  const base::android::JavaRef<jclass>& GetSafeAnnotationClass();
+  const jni_zero::JavaRef<jobject>& GetObjectResult();
+  const jni_zero::JavaRef<jclass>& GetSafeAnnotationClass();
   mojom::GinJavaBridgeError GetInvocationError();
 
  private:
@@ -93,12 +91,12 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
                     jvalue* parameters);
   void SetInvocationError(mojom::GinJavaBridgeError error);
   void SetPrimitiveResult(base::ListValue result_wrapper);
-  void SetObjectResult(
-      const base::android::JavaRef<jobject>& object,
-      const base::android::JavaRef<jclass>& safe_annotation_clazz);
+  void SetObjectResult(jni_zero::JavaRef<jobject> object,
+                       jni_zero::JavaRef<jclass> safe_annotation_clazz);
 
   typedef std::map<GinJavaBoundObject::ObjectID,
-                   JavaObjectWeakGlobalRef> ObjectRefs;
+                   jni_zero::ScopedJavaGlobalWeakRef>
+      ObjectRefs;
 
   std::unique_ptr<ObjectDelegate> object_;
   const std::string method_name_;
@@ -107,8 +105,8 @@ class CONTENT_EXPORT GinJavaMethodInvocationHelper
   bool holds_primitive_result_;
   std::unique_ptr<base::ListValue> primitive_result_;
   mojom::GinJavaBridgeError invocation_error_;
-  base::android::ScopedJavaGlobalRef<jobject> object_result_;
-  base::android::ScopedJavaGlobalRef<jclass> safe_annotation_clazz_;
+  jni_zero::ScopedJavaGlobalRef<jobject> object_result_;
+  jni_zero::ScopedJavaGlobalRef<jclass> safe_annotation_clazz_;
 };
 
 }  // namespace content

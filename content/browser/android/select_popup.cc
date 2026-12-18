@@ -4,12 +4,11 @@
 
 #include "content/browser/android/select_popup.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/heap_array.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/web_contents/web_contents_view_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -17,9 +16,9 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/common/content_client.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -45,7 +44,7 @@ enum PopupItemType {
 SelectPopup::SelectPopup(WebContentsImpl* web_contents)
     : web_contents_(web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  java_obj_ = JavaObjectWeakGlobalRef(
+  java_obj_ = jni_zero::ScopedJavaGlobalWeakRef(
       env, Java_SelectPopup_create(env, web_contents_->GetJavaWebContents(),
                                    reinterpret_cast<intptr_t>(this)));
 }
@@ -150,7 +149,7 @@ void SelectPopup::HideMenu() {
 
 void SelectPopup::SelectMenuItems(JNIEnv* env,
                                   int64_t selectPopupDelegate,
-                                  const JavaRef<jintArray>& indices) {
+                                  JavaRef<jintArray> indices) {
   // Nothing to do if the popup has already been dismissed, e.g. if this is
   // called more than once.
   if (!popup_client_) {

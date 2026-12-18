@@ -7,7 +7,6 @@
 #include <sstream>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/numerics/ranges.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
@@ -3272,7 +3271,7 @@ IN_PROC_BROWSER_TEST_F(BackForwardTransitionAnimationManagerBrowserTest,
 
   web_contents()->GetWebContentsAndroid()->SetTopLevelNativeWindow(
       /*env=*/nullptr,
-      /*jwindow_android=*/base::android::JavaRef<jobject>(nullptr));
+      /*jwindow_android=*/nullptr);
   ASSERT_TRUE(destroyed.Wait());
   EXPECT_STATE_EQ(kAnimationAborted, destroyed.Get());
 }

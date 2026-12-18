@@ -7,8 +7,8 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/browser/speech/tts_platform_impl.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -73,7 +73,7 @@ class TtsPlatformImplAndroid : public TtsPlatformImpl {
   // Called when TtsEnvironmentAndroid::CanSpeakNow() may have changed.
   void OnCanSpeakNowChanged();
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   int utterance_id_;
   std::string utterance_;
   std::unique_ptr<TtsEnvironmentAndroid> environment_android_;

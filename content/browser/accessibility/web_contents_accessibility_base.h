@@ -9,8 +9,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -20,6 +18,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/node_hash_map.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
 #include "ui/accessibility/platform/ax_node_id_delegate.h"
 #include "ui/accessibility/platform/ax_style_data.h"
@@ -131,9 +130,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // perform the opposite operation as the teardown method above.
   //
   // Note: Calling this method should be followed by calling {SetBrowserAXMode}
-  void ReEnableRendererAccessibility(
-      JNIEnv* env,
-      base::android::JavaRef<jobject> jweb_contents);
+  void ReEnableRendererAccessibility(JNIEnv* env,
+                                     jni_zero::JavaRef<jobject> jweb_contents);
 
   // This method turns on the renderer-side accessibility engine for this
   // web contents.
@@ -145,7 +143,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
                         bool is_any_accessibility_service_enabled,
                         bool is_auto_disable_candidate = true);
 
-  base::android::ScopedJavaLocalRef<jstring> GetSupportedHtmlElementTypes(
+  jni_zero::ScopedJavaLocalRef<jstring> GetSupportedHtmlElementTypes(
       JNIEnv* env);
 
   void SetAllowImageDescriptions(JNIEnv* env, bool allow_image_descriptions);
@@ -164,19 +162,19 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   bool IsEditableText(JNIEnv* env, int32_t id);
   bool IsFocused(JNIEnv* env, int32_t id);
   bool IsTextSelectable(JNIEnv* env, int32_t id);
-  base::android::ScopedJavaLocalRef<jintArray> GetAbsolutePositionForNode(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetAbsolutePositionForNode(
       JNIEnv* env,
       int32_t unique_id);
 
   // Populate Java accessibility data structures with info about a node.
   bool UpdateCachedAccessibilityNodeInfo(JNIEnv* env,
-                                         base::android::JavaRef<jobject> info,
+                                         jni_zero::JavaRef<jobject> info,
                                          int32_t id);
   bool PopulateAccessibilityNodeInfo(JNIEnv* env,
-                                     base::android::JavaRef<jobject> info,
+                                     jni_zero::JavaRef<jobject> info,
                                      int32_t id);
   bool PopulateAccessibilityEvent(JNIEnv* env,
-                                  base::android::JavaRef<jobject> event,
+                                  jni_zero::JavaRef<jobject> event,
                                   int32_t id,
                                   int32_t event_type);
 
@@ -213,7 +211,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // does not make the request if the node does not exist.
   bool SetTextFieldValue(JNIEnv* env,
                          int32_t id,
-                         base::android::JavaRef<jstring> value);
+                         jni_zero::JavaRef<jstring> value);
 
   // Request the Blink select the contents of node `id` between `start` and
   // `end`. Returns false and does not make the request if the node does not
@@ -274,7 +272,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // upon swiping backwards into a WebView.
   int32_t FindElementType(JNIEnv* env,
                           int32_t start_id,
-                          base::android::JavaRef<jstring> element_type_str,
+                          jni_zero::JavaRef<jstring> element_type_str,
                           bool forwards,
                           bool can_wrap_to_last_element,
                           bool use_default_predicate,
@@ -352,7 +350,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // of ints is 4 times the length |len|, with the bounds being returned
   // as (left, top, right, bottom) in that order corresponding to a
   // android.graphics.RectF.
-  base::android::ScopedJavaLocalRef<jintArray> GetCharacterBoundingBoxes(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetCharacterBoundingBoxes(
       JNIEnv* env,
       int32_t id,
       int32_t start,
@@ -362,7 +360,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // will call through to |BrowserAccessibilityManager| to populate the data
   // asynchronously so the next time the method is called the data is ready.
   bool GetImageData(JNIEnv* env,
-                    base::android::JavaRef<jobject> info,
+                    jni_zero::JavaRef<jobject> info,
                     int32_t unique_id,
                     bool has_sent_previous_request);
 
@@ -372,7 +370,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Request layout based actions for a given node.
   void RequestLayoutBasedActions(JNIEnv* env,
                                  int32_t unique_id,
-                                 base::android::JavaRef<jobject> info);
+                                 jni_zero::JavaRef<jobject> info);
 
   void UpdateFrameInfo(float page_scale);
 
@@ -409,15 +407,15 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Note: This cache is only meant for common strings that might be shared
   //       across many nodes (e.g. role or role description), which have a
   //       finite number of possibilities. Do not use it for page content.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
 
-  const base::android::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
+  const jni_zero::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
       JNIEnv* env,
       std::string_view str) {
     return GetCanonicalJNIString(env, base::UTF8ToUTF16(str));
   }
 
-  const base::android::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
+  const jni_zero::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
       JNIEnv* env,
       std::u16string_view str) {
     auto& slot = common_string_cache_[str];
@@ -497,21 +495,21 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   base::WeakPtr<WebContentsAccessibilityBase> GetWeakPtr();
 
-  base::android::ScopedJavaLocalRef<jintArray> GetChildIdsForTesting(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetChildIdsForTesting(
       JNIEnv* env,
       int32_t unique_id);
 
-  base::android::ScopedJavaLocalRef<jintArray> GetChildIdsForExperiment(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetChildIdsForExperiment(
       JNIEnv* env,
       int32_t unique_id);
 
   jint GetParentIdForTesting(JNIEnv* env, int32_t unique_id);
 
-  base::android::ScopedJavaLocalRef<jintArray> GetLabeledByNodeIdsForTesting(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetLabeledByNodeIdsForTesting(
       JNIEnv* env,
       int32_t unique_id);
 
-  base::android::ScopedJavaLocalRef<jintArray> GetExtendedSelection(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetExtendedSelection(
       JNIEnv* env,
       int32_t unique_id);
 
@@ -519,7 +517,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Returns nullptr if neither selection start nor end is on the given node, or
   // `kAXAndroidUndefinedSelectionIndex` if either selection start or end is
   // not on it.
-  base::android::ScopedJavaLocalRef<jintArray> GetSelectionAsTextOffsetsForNode(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetSelectionAsTextOffsetsForNode(
       JNIEnv* env,
       int32_t unique_id);
 
@@ -535,103 +533,100 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   bool IsAccessibilityFocused(BrowserAccessibilityAndroid* node) const;
 
-  void PopulateAccessibilityNodeInfoChildIds(
-      JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
-      BrowserAccessibilityAndroid* node);
+  void PopulateAccessibilityNodeInfoChildIds(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> info,
+                                             jni_zero::JavaRef<jobject> obj,
+                                             BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoBooleanAttributes(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoActionAttributes(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoBaseAttributes(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node,
       int parent_id);
 
-  void PopulateAccessibilityNodeInfoText(
-      JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
-      BrowserAccessibilityAndroid* node);
+  void PopulateAccessibilityNodeInfoText(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> info,
+                                         jni_zero::JavaRef<jobject> obj,
+                                         BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoTextWithFormatting(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoTextWithoutFormatting(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoViewIdResourceName(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoCollectionInfo(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoCollectionItemInfo(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoRangeInfo(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoPaneTitle(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoSelection(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoMathAttributes(
       JNIEnv* env,
-      base::android::JavaRef<jobject> info,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> info,
+      jni_zero::JavaRef<jobject> obj,
       BrowserAccessibilityAndroid* node);
 
-  void UpdateAccessibilityNodeInfoBoundsRect(
-      JNIEnv* env,
-      const base::android::ScopedJavaLocalRef<jobject>& obj,
-      base::android::JavaRef<jobject> info,
-      int32_t id,
-      BrowserAccessibilityAndroid* node);
+  void UpdateAccessibilityNodeInfoBoundsRect(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> obj,
+                                             jni_zero::JavaRef<jobject> info,
+                                             int32_t id,
+                                             BrowserAccessibilityAndroid* node);
 
   gfx::Rect GetAbsoluteBoundsForNode(
       BrowserAccessibilityAndroid* node,
       ui::AXOffscreenResult* offscreen_result = nullptr);
 
-  base::android::ScopedJavaLocalRef<jobject> ToJavaCanonicalStringRangesMap(
+  jni_zero::ScopedJavaLocalRef<jobject> ToJavaCanonicalStringRangesMap(
       JNIEnv* env,
       const std::optional<
           absl::flat_hash_map<std::string, ui::AXStyleData::RangePairs>>& attrs,
@@ -657,8 +652,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // A map of |jstring| objects for classname, role, role description, invalid
   // error, and language strings that are a finite set of strings that need to
   // regularly be converted to Java strings and passed over the JNI.
-  absl::node_hash_map<std::u16string,
-                      base::android::ScopedJavaGlobalRef<jstring>>
+  absl::node_hash_map<std::u16string, jni_zero::ScopedJavaGlobalRef<jstring>>
       common_string_cache_;
 
   // Manages the connection between web contents and the RenderFrameHost that

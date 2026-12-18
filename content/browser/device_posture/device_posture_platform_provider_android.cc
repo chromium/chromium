@@ -13,8 +13,8 @@
 
 namespace content {
 
-using base::android::AttachCurrentThread;
 using blink::mojom::DevicePostureType;
+using jni_zero::AttachCurrentThread;
 
 DevicePosturePlatformProviderAndroid::DevicePosturePlatformProviderAndroid(
     WebContents* web_contents) {

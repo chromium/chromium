@@ -7,11 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/media/session/audio_focus_delegate.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media_session {
 namespace mojom {
@@ -70,7 +70,7 @@ class CONTENT_EXPORT AudioFocusDelegateAndroid : public AudioFocusDelegate,
  private:
   // Weak pointer because |this| is owned by |media_session_|.
   raw_ptr<MediaSessionImpl> media_session_;
-  base::android::ScopedJavaGlobalRef<jobject> j_media_session_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_media_session_delegate_;
   bool is_deferred_gain_pending_ = false;
   // Whether an Android audio focus loss caused the current suspension.
   bool suspended_for_focus_loss_ = false;

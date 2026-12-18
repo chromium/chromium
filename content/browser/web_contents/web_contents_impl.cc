@@ -1300,7 +1300,7 @@ class WebContentsOfBrowserContext : public base::SupportsUserData::Data {
     // On Android, also report the Java stack trace from WebContents's
     // creation.
     WebContentsAndroid::ReportDanglingPtrToBrowserContext(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         web_contents_with_dangling_ptr_to_browser_context);
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -9527,7 +9527,7 @@ void WebContentsImpl::CapturePaintPreviewOfCrossProcessSubframe(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 WebContentsImpl::GetJavaRenderFrameHostDelegate() {
   return GetJavaWebContents();
 }
@@ -12365,15 +12365,14 @@ bool WebContentsImpl::CreateRenderViewForRenderManager(
 
 #if BUILDFLAG(IS_ANDROID)
 
-base::android::ScopedJavaLocalRef<jobject>
-WebContentsImpl::GetJavaWebContents() {
+jni_zero::ScopedJavaLocalRef<jobject> WebContentsImpl::GetJavaWebContents() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return GetWebContentsAndroid()->GetJavaObject();
 }
 
-base::android::ScopedJavaLocalRef<jthrowable>
+jni_zero::ScopedJavaLocalRef<jthrowable>
 WebContentsImpl::GetJavaCreatorLocation() {
-  return base::android::ScopedJavaLocalRef<jthrowable>(java_creator_location_);
+  return jni_zero::ScopedJavaLocalRef<jthrowable>(java_creator_location_);
 }
 
 WebContentsAndroid* WebContentsImpl::GetWebContentsAndroid() {

@@ -25,8 +25,8 @@
 
 namespace content {
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 struct MediaSessionAndroid::JavaObjectGetter {
   static ScopedJavaLocalRef<jobject> GetJavaObject(
@@ -39,14 +39,14 @@ MediaSessionAndroid::MediaSessionAndroid(MediaSessionImpl* session)
     : media_session_(session) {
   CHECK(media_session_, base::NotFatalUntil::M160);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   j_media_session_ = Java_MediaSessionImpl_create(env, jni_zero::MakeRaw(this));
 
   session->AddObserver(observer_receiver_.BindNewPipeAndPassRemote());
 }
 
 MediaSessionAndroid::~MediaSessionAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MediaSessionImpl_mediaSessionDestroyed(env, j_media_session_);
 }
 
@@ -54,7 +54,7 @@ MediaSessionAndroid::~MediaSessionAndroid() {
 static ScopedJavaLocalRef<jobject>
 JNI_MediaSessionImpl_GetMediaSessionFromWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& j_contents_android) {
+    JavaRef<jobject> j_contents_android) {
   WebContents* contents = WebContents::FromJavaWebContents(j_contents_android);
   if (!contents)
     return ScopedJavaLocalRef<jobject>();
@@ -86,7 +86,7 @@ void MediaSessionAndroid::MediaSessionInfoChanged(
   is_paused_ = is_paused;
   is_controllable_ = session_info->is_controllable;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MediaSessionImpl_mediaSessionStateChanged(
       env, j_local_session, session_info->is_controllable, is_paused);
 }
@@ -97,7 +97,7 @@ void MediaSessionAndroid::MediaSessionMetadataChanged(
   if (j_local_session.is_null())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> j_metadata;
   if (metadata.has_value())
@@ -116,7 +116,7 @@ void MediaSessionAndroid::MediaSessionActionsChanged(
   for (auto action : actions)
     actions_vec.push_back(static_cast<int>(action));
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MediaSessionImpl_mediaSessionActionsChanged(
       env, j_local_session, base::android::ToJavaIntArray(env, actions_vec));
 }
@@ -128,7 +128,7 @@ void MediaSessionAndroid::MediaSessionImagesChanged(
   if (j_local_session.is_null())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Android is only interested in the artwork images.
   auto it = images.find(media_session::mojom::MediaSessionImageType::kArtwork);
@@ -146,7 +146,7 @@ void MediaSessionAndroid::MediaSessionPositionChanged(
   if (j_local_session.is_null())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (position) {
     Java_MediaSessionImpl_mediaSessionPositionChanged(
@@ -200,12 +200,11 @@ void MediaSessionAndroid::RequestSystemAudioFocus(JNIEnv* env) {
       media_session::mojom::AudioFocusType::kGain);
 }
 
-void MediaSessionAndroid::GetMediaImageBitmap(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_media_image,
-    int minimum_size_px,
-    int desired_size_px,
-    const base::android::JavaRef<jobject>& j_callback) {
+void MediaSessionAndroid::GetMediaImageBitmap(JNIEnv* env,
+                                              JavaRef<jobject> j_media_image,
+                                              int minimum_size_px,
+                                              int desired_size_px,
+                                              JavaRef<jobject> j_callback) {
   if (!j_callback) {
     return;
   }
@@ -221,20 +220,19 @@ void MediaSessionAndroid::GetMediaImageBitmap(
   media_session_->GetMediaImageBitmap(
       image, minimum_size_px, desired_size_px,
       base::BindOnce(
-          [](const base::android::JavaRef<jobject>& j_callback,
-             const SkBitmap& bitmap) {
-            base::android::ScopedJavaLocalRef<jobject> j_bitmap;
+          [](JavaRef<jobject> j_callback, const SkBitmap& bitmap) {
+            ScopedJavaLocalRef<jobject> j_bitmap;
             if (!bitmap.drawsNothing()) {
               j_bitmap = gfx::ConvertToJavaBitmap(
                   bitmap, gfx::OomBehavior::kReturnNullOnOom);
             }
             base::android::RunObjectCallbackAndroid(j_callback, j_bitmap);
           },
-          base::android::ScopedJavaGlobalRef<jobject>(env, j_callback)));
+          jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback)));
 }
 
 ScopedJavaLocalRef<jobject> MediaSessionAndroid::GetJavaObject() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return j_media_session_.AsLocalRef(env);
 }
 

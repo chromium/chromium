@@ -17,6 +17,7 @@
 #include "services/device/public/mojom/nfc.mojom.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/NfcHost_jni.h"
@@ -100,7 +101,7 @@ void NFCHost::GetNFC(RenderFrameHost* render_frame_host,
     MaybeResumeOrSuspendOperations(web_contents()->GetVisibility());
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // The created instance's reference is kept inside a map in Java world.
   int id = g_unique_id.GetNext();

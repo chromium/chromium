@@ -5,10 +5,9 @@
 #ifndef CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 #define CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 
@@ -23,16 +22,15 @@ class CaptioningController : public WebContentsObserver,
   CaptioningController(const CaptioningController&) = delete;
   CaptioningController& operator=(const CaptioningController&) = delete;
 
-  void SetTextTrackSettings(
-      JNIEnv* env,
-      bool textTracksEnabled,
-      const base::android::JavaRef<jstring>& textTrackBackgroundColor,
-      const base::android::JavaRef<jstring>& textTrackFontFamily,
-      const base::android::JavaRef<jstring>& textTrackFontStyle,
-      const base::android::JavaRef<jstring>& textTrackFontVariant,
-      const base::android::JavaRef<jstring>& textTrackTextColor,
-      const base::android::JavaRef<jstring>& textTrackTextShadow,
-      const base::android::JavaRef<jstring>& textTrackTextSize);
+  void SetTextTrackSettings(JNIEnv* env,
+                            bool textTracksEnabled,
+                            jni_zero::JavaRef<jstring> textTrackBackgroundColor,
+                            jni_zero::JavaRef<jstring> textTrackFontFamily,
+                            jni_zero::JavaRef<jstring> textTrackFontStyle,
+                            jni_zero::JavaRef<jstring> textTrackFontVariant,
+                            jni_zero::JavaRef<jstring> textTrackTextColor,
+                            jni_zero::JavaRef<jstring> textTrackTextShadow,
+                            jni_zero::JavaRef<jstring> textTrackTextSize);
 
  private:
   explicit CaptioningController(WebContents* web_contents);
@@ -43,7 +41,7 @@ class CaptioningController : public WebContentsObserver,
   void PrimaryPageChanged(Page& page) override;
   void RenderViewReady() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetFromWebContents(
+  jni_zero::ScopedJavaLocalRef<jobject> GetFromWebContents(
       JNIEnv* env,
       WebContents* web_contents);
 };

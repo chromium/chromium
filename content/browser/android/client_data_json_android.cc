@@ -11,13 +11,12 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/ClientDataJsonImpl_jni.h"
@@ -27,7 +26,7 @@ namespace {
 
 void DeserializePaymentOptionsFromJavaByteBuffer(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbuffer,
+    jni_zero::JavaRef<jobject> jbuffer,
     mojo::StructPtr<blink::mojom::PaymentOptions>* out) {
   CHECK(out, base::NotFatalUntil::M159);
   if (jbuffer.is_null()) {
@@ -46,16 +45,16 @@ void DeserializePaymentOptionsFromJavaByteBuffer(
 
 }  // namespace
 
-static base::android::ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_ClientDataJsonImpl_BuildClientDataJson(
     JNIEnv* env,
     int32_t jclient_data_request_type,
-    const base::android::JavaRef<jstring>& jcaller_origin,
-    const base::android::JavaRef<jbyteArray>& jchallenge,
+    jni_zero::JavaRef<jstring> jcaller_origin,
+    jni_zero::JavaRef<jbyteArray> jchallenge,
     bool jis_cross_origin,
-    const base::android::JavaRef<jobject>& joptions_byte_buffer,
-    const base::android::JavaRef<jstring>& jrelying_party_id,
-    const base::android::JavaRef<jobject>& jtop_origin) {
+    jni_zero::JavaRef<jobject> joptions_byte_buffer,
+    jni_zero::JavaRef<jstring> jrelying_party_id,
+    jni_zero::JavaRef<jobject> jtop_origin) {
   webauthn::ClientDataRequestType type =
       static_cast<webauthn::ClientDataRequestType>(jclient_data_request_type);
   std::string caller_origin =

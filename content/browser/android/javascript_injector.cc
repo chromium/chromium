@@ -19,18 +19,17 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/JavascriptInjectorImpl_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
-JavascriptInjector::JavascriptInjector(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const base::android::JavaRef<jobject>& retained_objects,
-    WebContents* web_contents)
+JavascriptInjector::JavascriptInjector(JNIEnv* env,
+                                       JavaRef<jobject> obj,
+                                       JavaRef<jobject> retained_objects,
+                                       WebContents* web_contents)
     : WebContentsUserData<JavascriptInjector>(*web_contents),
       java_ref_(env, obj) {
   java_bridge_dispatcher_host_ =
@@ -52,12 +51,11 @@ void JavascriptInjector::SetAllowInspection(JNIEnv* env, bool allow) {
   java_bridge_dispatcher_host_->SetAllowObjectContentsInspection(allow);
 }
 
-void JavascriptInjector::AddInterface(
-    JNIEnv* env,
-    const JavaRef<jobject>& object,
-    const JavaRef<jstring>& name,
-    const JavaRef<jclass>& safe_annotation_clazz,
-    origin_matcher::OriginMatcher matcher) {
+void JavascriptInjector::AddInterface(JNIEnv* env,
+                                      JavaRef<jobject> object,
+                                      JavaRef<jstring> name,
+                                      JavaRef<jclass> safe_annotation_clazz,
+                                      origin_matcher::OriginMatcher matcher) {
   CHECK(java_bridge_dispatcher_host_, base::NotFatalUntil::M159);
 
   // If a new js object is added or removed when a page is in BFCache or
@@ -77,8 +75,7 @@ void JavascriptInjector::AddInterface(
       std::move(matcher));
 }
 
-void JavascriptInjector::RemoveInterface(JNIEnv* env,
-                                         const JavaRef<jstring>& name) {
+void JavascriptInjector::RemoveInterface(JNIEnv* env, JavaRef<jstring> name) {
   CHECK(java_bridge_dispatcher_host_, base::NotFatalUntil::M159);
 
   GetWebContents().GetController().GetBackForwardCache().Flush(
@@ -95,11 +92,10 @@ WebContentsImpl& JavascriptInjector::GetWebContentsImpl() {
   return static_cast<WebContentsImpl&>(GetWebContents());
 }
 
-static void JNI_JavascriptInjectorImpl_Init(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& jweb_contents,
-    const JavaRef<jobject>& retained_objects) {
+static void JNI_JavascriptInjectorImpl_Init(JNIEnv* env,
+                                            JavaRef<jobject> obj,
+                                            JavaRef<jobject> jweb_contents,
+                                            JavaRef<jobject> retained_objects) {
   auto* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents) << "Should be created with a valid WebContents.";
   CHECK(!JavascriptInjector::FromWebContents(web_contents),
@@ -124,9 +120,9 @@ static void JNI_JavascriptInjectorImpl_SetAllowInspection(
 static void JNI_JavascriptInjectorImpl_AddInterface(
     JNIEnv* env,
     WebContents* web_contents,
-    const JavaRef<jobject>& object,
-    const JavaRef<jstring>& name,
-    const JavaRef<jclass>& safe_annotation_clazz,
+    JavaRef<jobject> object,
+    JavaRef<jstring> name,
+    JavaRef<jclass> safe_annotation_clazz,
     origin_matcher::OriginMatcher matcher) {
   if (!web_contents) {
     return;
@@ -140,7 +136,7 @@ static void JNI_JavascriptInjectorImpl_AddInterface(
 static void JNI_JavascriptInjectorImpl_RemoveInterface(
     JNIEnv* env,
     WebContents* web_contents,
-    const JavaRef<jstring>& name) {
+    JavaRef<jstring> name) {
   if (!web_contents) {
     return;
   }

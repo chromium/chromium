@@ -6,7 +6,6 @@
 
 #include <cmath>
 
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
@@ -25,16 +24,19 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
-#include "content/public/android/content_jni_headers/UnboundedSurfacePopupWindow_jni.h"
 #include "content/public/browser/browser_thread.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "services/viz/privileged/mojom/compositing/frame_sink_manager.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/native_ui_types.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "content/public/android/content_jni_headers/UnboundedSurfacePopupWindow_jni.h"
 
 namespace content {
 
@@ -107,7 +109,7 @@ void UnboundedSurfaceWindowAndroid::UpdatePosition() {
   if (!IsValid() || !parent_view_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   float dsf = parent_view_->GetDeviceScaleFactor();
   gfx::Point origin_pixels = ComputeOriginInParentViewPixels(
       parent_view_->GetNativeView(), bounds_in_dips_.origin(), dsf);
@@ -243,7 +245,7 @@ void UnboundedSurfaceWindowAndroid::TeardownAndDestroy() {
   surface_layer_ = nullptr;
   window_android_ = nullptr;
   if (!j_popup_window_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_UnboundedSurfacePopupWindow_dismissPopup(env, j_popup_window_);
     j_popup_window_.Reset();
   }
@@ -266,7 +268,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
     return false;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   bounds_in_dips_ = bounds_in_dips;
   float dsf = parent_view_->GetDeviceScaleFactor();
@@ -275,7 +277,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
       parent_view_->GetNativeView(), bounds_in_dips.origin(), dsf);
   gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
 
-  base::android::ScopedJavaLocalRef<jobject> java_window =
+  jni_zero::ScopedJavaLocalRef<jobject> java_window =
       Java_UnboundedSurfacePopupWindow_create(
           env, parent_window_android->GetJavaObject(),
           parent_view_->GetNativeView()->GetContainerView(), origin_pixels.x(),
@@ -284,16 +286,16 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
   if (java_window.is_null()) {
     return false;
   }
-  j_popup_window_ = base::android::ScopedJavaGlobalRef<jobject>(java_window);
+  j_popup_window_ = jni_zero::ScopedJavaGlobalRef<jobject>(java_window);
 
-  base::android::ScopedJavaLocalRef<jobject> j_window_android =
+  jni_zero::ScopedJavaLocalRef<jobject> j_window_android =
       Java_UnboundedSurfacePopupWindow_getWindowAndroid(env, j_popup_window_);
   window_android_ = ui::WindowAndroid::FromJavaWindowAndroid(j_window_android);
   if (!window_android_) {
     return false;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> j_surface_control =
+  jni_zero::ScopedJavaLocalRef<jobject> j_surface_control =
       Java_UnboundedSurfacePopupWindow_getSurfaceControl(env, j_popup_window_);
   if (j_surface_control.is_null()) {
     return false;

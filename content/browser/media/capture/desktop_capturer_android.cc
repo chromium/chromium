@@ -5,7 +5,6 @@
 #include "content/browser/media/capture/desktop_capturer_android.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/feature_list.h"
 #include "base/numerics/checked_math.h"
@@ -28,17 +27,15 @@ namespace {
 class DesktopCapturerAndroidJni : public DesktopCapturerAndroidJniInterface {
  public:
   ~DesktopCapturerAndroidJni() override = default;
-  base::android::ScopedJavaLocalRef<jobject> Create(
+  jni_zero::ScopedJavaLocalRef<jobject> Create(
       JNIEnv* env,
       DesktopCapturerAndroid* native_ptr) override {
     return Java_ScreenCapture_create(env, jni_zero::MakeRaw(native_ptr));
   }
-  bool StartCapture(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& obj) override {
+  bool StartCapture(JNIEnv* env, jni_zero::JavaRef<jobject> obj) override {
     return Java_ScreenCapture_startCapture(env, obj);
   }
-  void Destroy(JNIEnv* env,
-               const base::android::JavaRef<jobject>& obj) override {
+  void Destroy(JNIEnv* env, jni_zero::JavaRef<jobject> obj) override {
     Java_ScreenCapture_destroy(env, obj);
   }
 };
@@ -83,7 +80,7 @@ DesktopCapturerAndroid::~DesktopCapturerAndroid() {
   // Release the pending frame before destroying the Java side, which closes
   // the underlying `ImageReader`.
   ReleasePendingFrame();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_interface_->Destroy(env, screen_capture_);
 }
 
@@ -93,7 +90,7 @@ void DesktopCapturerAndroid::Start(Callback* callback) {
   frame_is_dirty_ = false;
   current_frame_.reset();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   screen_capture_.Reset(jni_interface_->Create(env, this));
 
   if (!jni_interface_->StartCapture(env, screen_capture_)) {
@@ -153,9 +150,9 @@ bool DesktopCapturerAndroid::SelectSource(SourceId id) {
 
 void DesktopCapturerAndroid::OnRgbaFrameAvailable(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& release_cb,
+    jni_zero::JavaRef<jobject> release_cb,
     int64_t timestamp_ns,
-    const base::android::JavaRef<jobject>& buf,
+    jni_zero::JavaRef<jobject> buf,
     int32_t unchecked_pixel_stride,
     int32_t unchecked_row_stride,
     int32_t unchecked_crop_left,
@@ -166,8 +163,8 @@ void DesktopCapturerAndroid::OnRgbaFrameAvailable(
   // Use unsigned checked arithmetic since our operations should never go
   // negative.
   PlaneInfo plane;
-  plane.release_cb = base::android::ScopedJavaGlobalRef(release_cb);
-  plane.buf = base::android::ScopedJavaGlobalRef(buf);
+  plane.release_cb = jni_zero::ScopedJavaGlobalRef(release_cb);
+  plane.buf = jni_zero::ScopedJavaGlobalRef(buf);
   plane.pixel_stride = unchecked_pixel_stride;
   plane.row_stride = unchecked_row_stride;
   plane.crop_left = unchecked_crop_left;
@@ -202,15 +199,15 @@ void DesktopCapturerAndroid::OnRgbaFrameAvailable(
 
 void DesktopCapturerAndroid::OnI420FrameAvailable(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& release_cb,
+    jni_zero::JavaRef<jobject> release_cb,
     int64_t timestamp_ns,
-    const base::android::JavaRef<jobject>& y_buf,
+    jni_zero::JavaRef<jobject> y_buf,
     int32_t y_unchecked_pixel_stride,
     int32_t y_unchecked_row_stride,
-    const base::android::JavaRef<jobject>& u_buf,
+    jni_zero::JavaRef<jobject> u_buf,
     int32_t u_unchecked_pixel_stride,
     int32_t u_unchecked_row_stride,
-    const base::android::JavaRef<jobject>& v_buf,
+    jni_zero::JavaRef<jobject> v_buf,
     int32_t v_unchecked_pixel_stride,
     int32_t v_unchecked_row_stride,
     int32_t unchecked_crop_left,
@@ -285,7 +282,7 @@ void DesktopCapturerAndroid::ProcessRgbaFrame(int64_t timestamp_ns,
   // is released in Shutdown().
   CHECK(!finishing_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const RgbaPlaneLayout layout = CheckRgbaPlane(env, plane);
   const webrtc::DesktopSize& size = layout.size;
   // Reuse `current_frame_` in-place if the buffer is not currently shared and

@@ -74,7 +74,7 @@ class CONTENT_EXPORT PageImpl : public Page {
   bool IsPageScaleFactorOne() override;
   const std::string& GetContentsMimeType() const override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPage() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPage() override;
 #endif
 
   base::WeakPtr<PageImpl> GetWeakPtrImpl();

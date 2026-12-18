@@ -28,7 +28,7 @@ namespace content {
 
 ContactsProviderAndroid::ContactsProviderAndroid(
     RenderFrameHost* render_frame_host) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(render_frame_host);
@@ -45,7 +45,7 @@ ContactsProviderAndroid::ContactsProviderAndroid(
 }
 
 ContactsProviderAndroid::~ContactsProviderAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContactsDialogHost_destroy(env, dialog_);
 }
 
@@ -64,7 +64,7 @@ void ContactsProviderAndroid::Select(bool multiple,
 
   callback_ = std::move(callback);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContactsDialogHost_showDialog(
       env, dialog_, multiple, include_names, include_emails, include_tel,
       include_addresses, include_icons,
@@ -73,11 +73,11 @@ void ContactsProviderAndroid::Select(bool multiple,
 
 void ContactsProviderAndroid::AddContact(
     JNIEnv* env,
-    const base::android::JavaRef<JArray<jstring>>& names_java,
-    const base::android::JavaRef<JArray<jstring>>& emails_java,
-    const base::android::JavaRef<JArray<jstring>>& tel_java,
-    const base::android::JavaRef<JArray<JByteBuffer>>& addresses_java,
-    const base::android::JavaRef<JArray<JByteBuffer>>& icons_java) {
+    jni_zero::JavaRef<JArray<jstring>> names_java,
+    jni_zero::JavaRef<JArray<jstring>> emails_java,
+    jni_zero::JavaRef<JArray<jstring>> tel_java,
+    jni_zero::JavaRef<JArray<JByteBuffer>> addresses_java,
+    jni_zero::JavaRef<JArray<JByteBuffer>> icons_java) {
   CHECK(callback_, base::NotFatalUntil::M159);
 
   std::optional<std::vector<std::string>> names;

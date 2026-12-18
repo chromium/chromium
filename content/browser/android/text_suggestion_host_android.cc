@@ -4,7 +4,6 @@
 
 #include "content/browser/android/text_suggestion_host_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -23,12 +22,12 @@
 #include "content/public/android/content_jni_headers/TextSuggestionHost_jni.h"
 #include "content/public/android/content_jni_headers/TextSuggestionPopupController_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content {
 
@@ -49,7 +48,7 @@ TextSuggestionHostAndroid::TextSuggestionHostAndroid(RenderFrameHost* rfh)
           GetUIThreadTaskRunner({BrowserTaskType::kUserInput})) {}
 
 TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> host = java_host_.get(env);
   if (!host) {
     return;
@@ -69,7 +68,7 @@ TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
 
 ScopedJavaLocalRef<jobject> TextSuggestionHostAndroid::EnsureJavaHost(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   if (!jweb_contents) {
     return nullptr;
   }
@@ -78,7 +77,7 @@ ScopedJavaLocalRef<jobject> TextSuggestionHostAndroid::EnsureJavaHost(
     host = Java_TextSuggestionPopupController_createTextSuggestionHost(
         env, jweb_contents, jni_zero::MakeRaw(this));
     if (host) {
-      java_host_ = JavaObjectWeakGlobalRef(env, host);
+      java_host_ = jni_zero::ScopedJavaGlobalWeakRef(env, host);
     }
   }
   return host;
@@ -86,7 +85,7 @@ ScopedJavaLocalRef<jobject> TextSuggestionHostAndroid::EnsureJavaHost(
 
 void TextSuggestionHostAndroid::ApplySpellCheckSuggestion(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& replacement) {
+    JavaRef<jstring> replacement) {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
@@ -116,7 +115,7 @@ void TextSuggestionHostAndroid::DeleteActiveSuggestionRange(JNIEnv*) {
 
 void TextSuggestionHostAndroid::OnNewWordAddedToDictionary(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& word) {
+    JavaRef<jstring> word) {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
@@ -228,7 +227,7 @@ void TextSuggestionHostAndroid::HidePopups() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_TextSuggestionPopupController_hidePopups(
       env, web_contents->GetJavaWebContents());
 }

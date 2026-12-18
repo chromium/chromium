@@ -12,12 +12,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "content/public/android/content_jni_headers/LoadUrlParams_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace content {
 
-static bool JNI_LoadUrlParams_IsDataScheme(JNIEnv* env,
-                                           const JavaRef<jstring>& jurl) {
+static bool JNI_LoadUrlParams_IsDataScheme(JNIEnv* env, JavaRef<jstring> jurl) {
   GURL url(base::android::ConvertJavaStringToUTF8(env, jurl));
   return url.SchemeIs(url::kDataScheme);
 }

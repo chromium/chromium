@@ -9,10 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
@@ -29,10 +27,10 @@
 #include "content/public/android/content_jni_headers/SpeechRecognitionImpl_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaFloatArrayToFloatVector;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace content {
 
@@ -134,8 +132,8 @@ class SpeechRecognizerImplAndroid::UiPeer {
   }
 
   void OnRecognitionResults(JNIEnv* env,
-                            const JavaRef<jobjectArray>& strings,
-                            const JavaRef<jfloatArray>& floats,
+                            JavaRef<jobjectArray> strings,
+                            JavaRef<jfloatArray> floats,
                             bool provisional) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     std::vector<std::u16string> options;
@@ -188,7 +186,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
 
  private:
   base::WeakPtr<SpeechRecognizerImplAndroid> recognizer_;
-  base::android::ScopedJavaGlobalRef<jobject> j_recognition_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_recognition_;
 };
 
 SpeechRecognizerImplAndroid::SpeechRecognizerImplAndroid(

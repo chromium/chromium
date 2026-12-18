@@ -5,7 +5,6 @@
 #ifndef CONTENT_BROWSER_ANDROID_GESTURE_LISTENER_MANAGER_H_
 #define CONTENT_BROWSER_ANDROID_GESTURE_LISTENER_MANAGER_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "cc/mojom/root_scroll_offset_update_frequency.mojom-shared.h"
@@ -14,6 +13,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/input/input_event_result.mojom-shared.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace blink {
 class WebGestureEvent;
@@ -41,7 +41,7 @@ class CONTENT_EXPORT GestureListenerManager
 
   ~GestureListenerManager() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
 
   void ResetGestureDetection(JNIEnv* env);
   void SetDoubleTapSupportEnabled(JNIEnv* env, bool enabled);

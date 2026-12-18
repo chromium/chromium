@@ -9,10 +9,10 @@
 #include <optional>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
 #include "net/http/http_request_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -29,7 +29,7 @@ class PageProxy final {
 
   void WillDeletePage(bool is_prerendering);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPage() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPage() const;
 
   // Fetches the link-rel canonical URL of the page's main document from the
   // renderer process. Validated only to be an HTTP(S) URL (may be
