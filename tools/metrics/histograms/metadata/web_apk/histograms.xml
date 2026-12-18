@@ -117,6 +117,24 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebApk.Install.ManifestFeature" enum="WebApkManifestFeature"
+    expires_after="2027-06-30">
+  <owner>japhet@chromium.org</owner>
+  <owner>dmurph@chromium.org</owner>
+  <owner>src/chrome/android/webapk/OWNERS</owner>
+  <summary>
+    Records manifest and icon features present when a crafted WebAPK install is
+    initiated in AddToHomescreenInstaller::Install. Always emits the Total
+    installs bucket once per crafted WebAPK install as a denominator, plus one
+    sample for each present feature (Distinct splash icon counts splash icons
+    whose URL differs from the primary launcher icon URL). Not recorded for DIY
+    WebAPKs or shortcuts, and does not exclude installs that
+    WebApkInstallService::InstallAsync skips because an install for the same
+    manifest ID is already in progress. Crafted installs route to TwaInstaller
+    instead when auto-minted TWAs are enabled.
+  </summary>
+</histogram>
+
 <histogram name="WebApk.Install.PathToInstall" enum="PwaInstallPath"
     expires_after="2027-05-30">
   <owner>finnur@chromium.org</owner>
@@ -319,6 +337,31 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records whether updating a WebAPK from Google Play succeeded. If not,
     records the reason that the update failed.
+  </summary>
+</histogram>
+
+<histogram name="WebApk.Update.Reason" enum="WebApkUpdateReason"
+    expires_after="2027-06-30">
+  <owner>japhet@chromium.org</owner>
+  <owner>dmurph@chromium.org</owner>
+  <owner>src/chrome/android/webapk/OWNERS</owner>
+  <summary>
+    Records baseline buckets and detected reasons for each completed WebAPK
+    update check (before any app identity confirmation dialog is shown). Emits
+    Total checks once per check where a manifest was fetched or an update is
+    needed, paired with None when no update is needed or Update needed plus each
+    detected reason when an update is needed. Not emitted when a manifest fetch
+    fails and no shell update is needed (outdated shell APKs with failed
+    manifest fetches emit Total checks, Update needed, and Old Shell APK without
+    None). Caveats: (1) primary icon changes &gt;= 11%
+    (WEB_APK_ICON_UPDATE_BLOCKED_AT_PERCENTAGE) add no icon reason, so an
+    icon-only change &gt;= 11% records None and Primary icon hash differs only
+    counts changes &lt; 11% (always paired with Primary icon change below
+    threshold); (2) Splash icon hash differs is only checked inside that
+    below-threshold primary icon branch, so splash-only changes record None; (3)
+    update checks repeat on each interval (24 hours, or 30 days when relaxed),
+    so pending, failed, or dismissed updates re-emit their reasons until an
+    update succeeds.
   </summary>
 </histogram>
 

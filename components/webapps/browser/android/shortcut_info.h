@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
 #include "components/webapps/browser/android/webapp_icon.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
@@ -20,6 +21,38 @@
 #include "url/gurl.h"
 
 namespace webapps {
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(WebApkManifestFeature)
+enum class WebApkManifestFeature {
+  kTotal = 0,
+  kShortcuts = 1,
+  kShareTarget = 2,
+  kShareTargetFiles = 3,
+  kShareTargetUrl = 4,
+  kOrientation = 5,
+  kMaskablePrimaryIcon = 6,
+  kDistinctSplashIcon = 7,
+  kMonochromeIcon = 8,
+  kIconSizesAny = 9,
+  kIconDataUrl = 10,
+  kDisplayOverride = 11,
+  kDisplayOverrideWco = 12,
+  kLaunchHandler = 13,
+  kFileHandlers = 14,
+  kProtocolHandlers = 15,
+  kExplicitManifestId = 16,
+  kScopePathPrefix = 17,
+  kLocalhostHttp = 18,
+  kMaxValue = kLocalhostHttp,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/web_apk/enums.xml:WebApkManifestFeature)
+
+using WebApkManifestFeatureSet =
+    base::EnumSet<WebApkManifestFeature,
+                  WebApkManifestFeature::kTotal,
+                  WebApkManifestFeature::kMaxValue>;
 
 // https://wicg.github.io/web-share-target/level-2/#sharetargetfiles-and-its-members
 struct ShareTargetParamsFile {
@@ -149,6 +182,9 @@ struct ShortcutInfo {
   // |splash_image_url| and |best_shortcut_icon_urls| if they are not empty
   virtual std::map<GURL, std::unique_ptr<WebappIcon>> GetWebApkIcons() const;
 
+  // Records `WebApk.Install.ManifestFeature` for each present feature.
+  void RecordWebApkInstallManifestFeatures() const;
+
   GURL manifest_url;
   GURL url;
   GURL scope;
@@ -183,6 +219,10 @@ struct ShortcutInfo {
   // (an empty GURL if none qualified). UpdateFromManifest() replaces both.
   std::vector<blink::Manifest::ShortcutItem> shortcut_items;
   std::vector<GURL> best_shortcut_icon_urls;
+
+  // Features that are only visible on raw `blink::Manifest` and are not
+  // otherwise retained on `ShortcutInfo` after `UpdateFromManifest()`.
+  WebApkManifestFeatureSet manifest_only_features;
 };
 
 }  // namespace webapps

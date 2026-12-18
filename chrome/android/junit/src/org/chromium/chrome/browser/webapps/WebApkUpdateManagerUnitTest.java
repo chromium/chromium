@@ -43,6 +43,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ShortcutHelper;
@@ -54,6 +55,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.browserservices.intents.WebappIcon;
 import org.chromium.chrome.browser.browserservices.intents.WebappInfo;
 import org.chromium.chrome.browser.browserservices.intents.WebappIntentUtils;
+import org.chromium.chrome.browser.browserservices.metrics.WebApkUmaRecorder.UpdateReason;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.webapk.lib.common.WebApkMetaDataKeys;
@@ -2178,5 +2180,91 @@ public class WebApkUpdateManagerUnitTest {
         assertEquals(Boolean.FALSE, nameChangeUpdateManager.lastDialogIconChanging());
         verifyHistograms(HISTOGRAM_SHOWING, 1);
         verifyHistograms(HISTOGRAM_NOT_SHOWING, 1);
+    }
+
+    @Test
+    public void testUpdateReasonHistogramNoChanges() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.TOTAL)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.NONE)
+                        .build();
+
+        assertFalse(
+                checkUpdateNeededForFetchedManifest(defaultManifestData(), defaultManifestData()));
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testUpdateReasonHistogramMultipleReasons() {
+        ManifestData androidData = defaultManifestData();
+        ManifestData fetchedData = defaultManifestData();
+        fetchedData.name = DIFFERENT_NAME;
+        fetchedData.shareTargetAction = "/action2.html";
+        fetchedData.darkThemeColor = 99L;
+        fetchedData.orientation = ScreenOrientationLockType.LANDSCAPE;
+        fetchedData.shortcuts.add(
+                new WebApkExtras.ShortcutItem(
+                        "name", "shortName", "launchUrl", "iconUrl", "iconHash", new WebappIcon()));
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.TOTAL)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.UPDATE_NEEDED)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.NAME_DIFFERS)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.ORIENTATION_DIFFERS)
+                        .expectIntRecord(
+                                "WebApk.Update.Reason", UpdateReason.WEB_SHARE_TARGET_DIFFERS)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.SHORTCUTS_DIFFER)
+                        .expectIntRecord(
+                                "WebApk.Update.Reason", UpdateReason.DARK_THEME_COLOR_DIFFERS)
+                        .build();
+
+        assertTrue(checkUpdateNeededForFetchedManifest(androidData, fetchedData));
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testUpdateReasonHistogramFailedManifestFetch() {
+        ManifestData androidManifestData = defaultManifestData();
+        registerWebApk(
+                WEBAPK_PACKAGE_NAME, androidManifestData, REQUEST_UPDATE_FOR_SHELL_APK_VERSION);
+        mClockRule.advanceMillis(WebappDataStorage.UPDATE_INTERVAL);
+
+        TestWebApkUpdateManager updateManager = new TestWebApkUpdateManager(mActivity);
+        updateIfNeeded(WEBAPK_PACKAGE_NAME, updateManager, androidManifestData.shortcuts);
+        assertTrue(updateManager.updateCheckStarted());
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords("WebApk.Update.Reason").build();
+        updateManager.onGotManifestData(
+                /* fetchedIntentDataProvider= */ null,
+                /* primaryIconUrl= */ null,
+                /* splashIconUrl= */ null);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testUpdateReasonHistogramFailedManifestFetchOldShellApk() {
+        ManifestData androidManifestData = defaultManifestData();
+        registerWebApk(
+                WEBAPK_PACKAGE_NAME, androidManifestData, REQUEST_UPDATE_FOR_SHELL_APK_VERSION - 1);
+        mClockRule.advanceMillis(WebappDataStorage.UPDATE_INTERVAL);
+
+        TestWebApkUpdateManager updateManager = new TestWebApkUpdateManager(mActivity);
+        updateIfNeeded(WEBAPK_PACKAGE_NAME, updateManager, androidManifestData.shortcuts);
+        assertTrue(updateManager.updateCheckStarted());
+
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.TOTAL)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.UPDATE_NEEDED)
+                        .expectIntRecord("WebApk.Update.Reason", UpdateReason.OLD_SHELL_APK)
+                        .build();
+        updateManager.onGotManifestData(
+                /* fetchedIntentDataProvider= */ null,
+                /* primaryIconUrl= */ null,
+                /* splashIconUrl= */ null);
+        watcher.assertExpected();
     }
 }

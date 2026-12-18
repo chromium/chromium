@@ -333,6 +333,7 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         // point to a Web Manifest because start_url redirects to the WebAPK's main page.
         if (gotManifest || needsUpgrade) {
             destroyFetcher();
+            WebApkUmaRecorder.recordUpdateReasons(mUpdateReasons);
         }
 
         if (!needsUpgrade) {

@@ -11,6 +11,8 @@ namespace webapps {
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.webapps
 //
 // Indicates the reason that a WebAPK update is requested.
+//
+// LINT.IfChange(WebApkUpdateReason)
 enum class WebApkUpdateReason {
   NONE,
   OLD_SHELL_APK,
@@ -32,6 +34,7 @@ enum class WebApkUpdateReason {
   DARK_THEME_COLOR_DIFFERS,
   PRIMARY_ICON_CHANGE_BELOW_THRESHOLD,
 };
+// LINT.ThenChange(/chrome/browser/android/browserservices/metrics/java/src/org/chromium/chrome/browser/browserservices/metrics/WebApkUmaRecorder.java:WebApkUpdateReason)
 
 // A Java counterpart will be generated for this enum.
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.webapps

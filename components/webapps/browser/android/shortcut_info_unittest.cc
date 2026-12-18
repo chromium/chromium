@@ -8,15 +8,18 @@
 
 #include "base/android/device_info.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/webapps/browser/android/webapp_icon.h"
 #include "components/webapps/browser/android/webapps_icon_utils.h"
 #include "components/webapps/browser/features.h"
+#include "services/device/public/mojom/screen_orientation_lock_types.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
+#include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace webapps {
@@ -619,6 +622,152 @@ TEST_F(ShortcutInfoTest, UpdateDisplayModeWithAppType_Shortcut) {
   info_.display = DisplayMode::kBrowser;
   info_.UpdateDisplayMode(AddToHomescreenParams::AppType::SHORTCUT);
   EXPECT_EQ(info_.display, DisplayMode::kBrowser);
+}
+
+TEST_F(ShortcutInfoTest, RecordWebApkInstallManifestFeatures_Minimal) {
+  blink::Manifest manifest =
+      blink::Manifest::Builder(GURL("https://example.com/start"),
+                               GURL("https://example.com/start"),
+                               GURL("https://example.com/"))
+          .BuildChecked();
+
+  info_.UpdateFromManifest(manifest);
+  base::HistogramTester histograms;
+  info_.RecordWebApkInstallManifestFeatures();
+
+  EXPECT_THAT(
+      histograms.GetAllSamples("WebApk.Install.ManifestFeature"),
+      testing::ElementsAre(base::Bucket(WebApkManifestFeature::kTotal, 1)));
+}
+
+TEST_F(ShortcutInfoTest, RecordWebApkInstallManifestFeatures_AllFeatures) {
+  blink::Manifest::ShareTarget share_target;
+  share_target.action = GURL("https://example.com/app/share");
+  share_target.method = blink::mojom::ManifestShareTarget_Method::kPost;
+  share_target.enctype =
+      blink::mojom::ManifestShareTarget_Enctype::kMultipartFormData;
+  share_target.params.url = u"shared_url";
+  blink::Manifest::FileFilter share_file;
+  share_file.name = u"media";
+  share_file.accept = {u"image/*"};
+  share_target.params.files.push_back(std::move(share_file));
+
+  blink::Manifest::FileHandler file_handler;
+  file_handler.action = GURL("https://example.com/app/open");
+  file_handler.name = u"Open file";
+  file_handler.accept[u"text/plain"] = {u".txt"};
+
+  blink::Manifest::ProtocolHandler protocol_handler;
+  protocol_handler.protocol = u"web+test";
+  protocol_handler.url = GURL("https://example.com/app/handle?q=%s");
+
+  blink::Manifest::ImageResource data_any_monochrome_icon;
+  data_any_monochrome_icon.src = GURL("data:image/png;base64,AAAA");
+  data_any_monochrome_icon.sizes.emplace_back(0, 0);
+  data_any_monochrome_icon.purpose = {
+      blink::mojom::ManifestImageResource_Purpose::MONOCHROME};
+
+  blink::Manifest::ShortcutItem shortcut;
+  shortcut.name = u"Shortcut";
+  shortcut.url = GURL("https://example.com/app/shortcut");
+
+  blink::Manifest manifest =
+      blink::Manifest::Builder(GURL("https://example.com/app/start"),
+                               GURL("https://example.com/app/custom-id"),
+                               GURL("https://example.com/app/"))
+          .SetHasCustomId(true)
+          .SetDisplay(DisplayMode::kStandalone)
+          .SetOrientation(device::mojom::ScreenOrientationLockType::PORTRAIT)
+          .SetDisplayOverride(
+              {DisplayOverride::Create(DisplayMode::kWindowControlsOverlay)})
+          .SetLaunchHandler(blink::Manifest::LaunchHandler(
+              blink::mojom::ManifestLaunchHandler_ClientMode::
+                  kNavigateExisting))
+          .SetShareTarget(std::move(share_target))
+          .SetShortcuts({std::move(shortcut)})
+          .SetFileHandlers({std::move(file_handler)})
+          .SetProtocolHandlers({std::move(protocol_handler)})
+          .SetIcons({CreateImage("/icon_144.png", {144, 144}, Purpose::ANY),
+                     std::move(data_any_monochrome_icon)})
+          .BuildChecked();
+
+  info_.UpdateFromManifest(manifest);
+  info_.UpdateBestSplashIcon(manifest);
+  info_.best_primary_icon_url = GURL("https://example.com/primary_icon.png");
+  info_.is_primary_icon_maskable = true;
+
+  base::HistogramTester histograms;
+  info_.RecordWebApkInstallManifestFeatures();
+
+  for (int i = 0; i <= static_cast<int>(WebApkManifestFeature::kMaxValue);
+       ++i) {
+    auto feature = static_cast<WebApkManifestFeature>(i);
+    if (feature == WebApkManifestFeature::kLocalhostHttp) {
+      histograms.ExpectBucketCount("WebApk.Install.ManifestFeature", feature,
+                                   0);
+    } else {
+      histograms.ExpectBucketCount("WebApk.Install.ManifestFeature", feature,
+                                   1);
+    }
+  }
+
+  // Re-updating from a minimal manifest clears stale manifest-only features.
+  blink::Manifest minimal_manifest =
+      blink::Manifest::Builder(GURL("https://example.com/start"),
+                               GURL("https://example.com/start"),
+                               GURL("https://example.com/"))
+          .BuildChecked();
+  info_.UpdateFromManifest(minimal_manifest);
+  info_.best_primary_icon_url = GURL();
+  info_.splash_image_url = GURL();
+  info_.is_primary_icon_maskable = false;
+  info_.orientation = device::mojom::ScreenOrientationLockType::DEFAULT;
+  info_.share_target.reset();
+
+  base::HistogramTester reupdate_histograms;
+  info_.RecordWebApkInstallManifestFeatures();
+  EXPECT_THAT(
+      reupdate_histograms.GetAllSamples("WebApk.Install.ManifestFeature"),
+      testing::ElementsAre(base::Bucket(WebApkManifestFeature::kTotal, 1)));
+}
+
+TEST_F(ShortcutInfoTest,
+       RecordWebApkInstallManifestFeatures_SplashIconMatchesPrimary) {
+  blink::Manifest manifest =
+      blink::Manifest::Builder(GURL("https://example.com/start"),
+                               GURL("https://example.com/start"),
+                               GURL("https://example.com/"))
+          .SetIcons({CreateImage("/icon_144.png", {144, 144}, Purpose::ANY)})
+          .BuildChecked();
+
+  info_.UpdateFromManifest(manifest);
+  info_.UpdateBestSplashIcon(manifest);
+  ASSERT_TRUE(info_.splash_image_url.is_valid());
+  info_.best_primary_icon_url = info_.splash_image_url;
+
+  base::HistogramTester histograms;
+  info_.RecordWebApkInstallManifestFeatures();
+
+  EXPECT_THAT(
+      histograms.GetAllSamples("WebApk.Install.ManifestFeature"),
+      testing::ElementsAre(base::Bucket(WebApkManifestFeature::kTotal, 1)));
+}
+
+TEST_F(ShortcutInfoTest, RecordWebApkInstallManifestFeatures_LocalhostHttp) {
+  blink::Manifest manifest =
+      blink::Manifest::Builder(GURL("http://localhost:8080/start"),
+                               GURL("http://localhost:8080/start"),
+                               GURL("http://localhost:8080/"))
+          .BuildChecked();
+
+  info_.UpdateFromManifest(manifest);
+  base::HistogramTester histograms;
+  info_.RecordWebApkInstallManifestFeatures();
+
+  EXPECT_THAT(histograms.GetAllSamples("WebApk.Install.ManifestFeature"),
+              testing::ElementsAre(
+                  base::Bucket(WebApkManifestFeature::kTotal, 1),
+                  base::Bucket(WebApkManifestFeature::kLocalhostHttp, 1)));
 }
 
 }  // namespace webapps

@@ -18,10 +18,12 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.util.ConversionUtils;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.webapps.WebApkDistributor;
+import org.chromium.components.webapps.WebApkUpdateReason;
 
 import java.io.File;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.List;
 
 /**
  * Centralizes UMA data collection for WebAPKs. NOTE: Histogram names and values are defined in
@@ -192,6 +194,148 @@ public class WebApkUmaRecorder {
     /** Records number of unique origins for WebAPKs in WebappRegistry */
     public static void recordWebApksCount(int count) {
         RecordHistogram.recordCount100Histogram("WebApk.WebappRegistry.NumberOfOrigins", count);
+    }
+
+    // LINT.IfChange(WebApkUpdateReason)
+    // This enum is used to back UMA histograms, and should therefore be treated as append-only.
+    @IntDef({
+        UpdateReason.NONE,
+        UpdateReason.OLD_SHELL_APK,
+        UpdateReason.PRIMARY_ICON_HASH_DIFFERS,
+        UpdateReason.PRIMARY_ICON_MASKABLE_DIFFERS,
+        UpdateReason.SPLASH_ICON_HASH_DIFFERS,
+        UpdateReason.SCOPE_DIFFERS,
+        UpdateReason.START_URL_DIFFERS,
+        UpdateReason.SHORT_NAME_DIFFERS,
+        UpdateReason.NAME_DIFFERS,
+        UpdateReason.BACKGROUND_COLOR_DIFFERS,
+        UpdateReason.THEME_COLOR_DIFFERS,
+        UpdateReason.ORIENTATION_DIFFERS,
+        UpdateReason.DISPLAY_MODE_DIFFERS,
+        UpdateReason.WEB_SHARE_TARGET_DIFFERS,
+        UpdateReason.MANUALLY_TRIGGERED,
+        UpdateReason.SHORTCUTS_DIFFER,
+        UpdateReason.DARK_BACKGROUND_COLOR_DIFFERS,
+        UpdateReason.DARK_THEME_COLOR_DIFFERS,
+        UpdateReason.PRIMARY_ICON_CHANGE_BELOW_THRESHOLD,
+        UpdateReason.TOTAL,
+        UpdateReason.UPDATE_NEEDED
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface UpdateReason {
+        int NONE = 0;
+        int OLD_SHELL_APK = 1;
+        int PRIMARY_ICON_HASH_DIFFERS = 2;
+        int PRIMARY_ICON_MASKABLE_DIFFERS = 3;
+        int SPLASH_ICON_HASH_DIFFERS = 4;
+        int SCOPE_DIFFERS = 5;
+        int START_URL_DIFFERS = 6;
+        int SHORT_NAME_DIFFERS = 7;
+        int NAME_DIFFERS = 8;
+        int BACKGROUND_COLOR_DIFFERS = 9;
+        int THEME_COLOR_DIFFERS = 10;
+        int ORIENTATION_DIFFERS = 11;
+        int DISPLAY_MODE_DIFFERS = 12;
+        int WEB_SHARE_TARGET_DIFFERS = 13;
+        int MANUALLY_TRIGGERED = 14;
+        int SHORTCUTS_DIFFER = 15;
+        int DARK_BACKGROUND_COLOR_DIFFERS = 16;
+        int DARK_THEME_COLOR_DIFFERS = 17;
+        int PRIMARY_ICON_CHANGE_BELOW_THRESHOLD = 18;
+        int TOTAL = 19;
+        int UPDATE_NEEDED = 20;
+        int NUM_ENTRIES = 21;
+    }
+
+    private static void recordMappedUpdateReason(@WebApkUpdateReason int reason) {
+        @UpdateReason int mapped;
+        switch (reason) {
+            case WebApkUpdateReason.NONE:
+                assert false : "Pass an empty list when no update is needed";
+                return;
+            case WebApkUpdateReason.OLD_SHELL_APK:
+                mapped = UpdateReason.OLD_SHELL_APK;
+                break;
+            case WebApkUpdateReason.PRIMARY_ICON_HASH_DIFFERS:
+                mapped = UpdateReason.PRIMARY_ICON_HASH_DIFFERS;
+                break;
+            case WebApkUpdateReason.PRIMARY_ICON_MASKABLE_DIFFERS:
+                mapped = UpdateReason.PRIMARY_ICON_MASKABLE_DIFFERS;
+                break;
+            case WebApkUpdateReason.SPLASH_ICON_HASH_DIFFERS:
+                mapped = UpdateReason.SPLASH_ICON_HASH_DIFFERS;
+                break;
+            case WebApkUpdateReason.SCOPE_DIFFERS:
+                mapped = UpdateReason.SCOPE_DIFFERS;
+                break;
+            case WebApkUpdateReason.START_URL_DIFFERS:
+                mapped = UpdateReason.START_URL_DIFFERS;
+                break;
+            case WebApkUpdateReason.SHORT_NAME_DIFFERS:
+                mapped = UpdateReason.SHORT_NAME_DIFFERS;
+                break;
+            case WebApkUpdateReason.NAME_DIFFERS:
+                mapped = UpdateReason.NAME_DIFFERS;
+                break;
+            case WebApkUpdateReason.BACKGROUND_COLOR_DIFFERS:
+                mapped = UpdateReason.BACKGROUND_COLOR_DIFFERS;
+                break;
+            case WebApkUpdateReason.THEME_COLOR_DIFFERS:
+                mapped = UpdateReason.THEME_COLOR_DIFFERS;
+                break;
+            case WebApkUpdateReason.ORIENTATION_DIFFERS:
+                mapped = UpdateReason.ORIENTATION_DIFFERS;
+                break;
+            case WebApkUpdateReason.DISPLAY_MODE_DIFFERS:
+                mapped = UpdateReason.DISPLAY_MODE_DIFFERS;
+                break;
+            case WebApkUpdateReason.WEB_SHARE_TARGET_DIFFERS:
+                mapped = UpdateReason.WEB_SHARE_TARGET_DIFFERS;
+                break;
+            case WebApkUpdateReason.MANUALLY_TRIGGERED:
+                mapped = UpdateReason.MANUALLY_TRIGGERED;
+                break;
+            case WebApkUpdateReason.SHORTCUTS_DIFFER:
+                mapped = UpdateReason.SHORTCUTS_DIFFER;
+                break;
+            case WebApkUpdateReason.DARK_BACKGROUND_COLOR_DIFFERS:
+                mapped = UpdateReason.DARK_BACKGROUND_COLOR_DIFFERS;
+                break;
+            case WebApkUpdateReason.DARK_THEME_COLOR_DIFFERS:
+                mapped = UpdateReason.DARK_THEME_COLOR_DIFFERS;
+                break;
+            case WebApkUpdateReason.PRIMARY_ICON_CHANGE_BELOW_THRESHOLD:
+                mapped = UpdateReason.PRIMARY_ICON_CHANGE_BELOW_THRESHOLD;
+                break;
+            default:
+                assert false : "Unknown WebApkUpdateReason: " + reason;
+                return;
+        }
+        recordUpdateReason(mapped);
+    }
+
+    // LINT.ThenChange(/tools/metrics/histograms/metadata/web_apk/enums.xml:WebApkUpdateReason)
+
+    /**
+     * Records baseline buckets and detected reasons for a completed WebAPK update check. Callers
+     * must pass an empty list when no update is needed rather than including {@link
+     * WebApkUpdateReason#NONE}.
+     */
+    public static void recordUpdateReasons(List<@WebApkUpdateReason Integer> reasons) {
+        recordUpdateReason(UpdateReason.TOTAL);
+        if (reasons.isEmpty()) {
+            recordUpdateReason(UpdateReason.NONE);
+            return;
+        }
+        recordUpdateReason(UpdateReason.UPDATE_NEEDED);
+        for (@WebApkUpdateReason int reason : reasons) {
+            recordMappedUpdateReason(reason);
+        }
+    }
+
+    private static void recordUpdateReason(@UpdateReason int reason) {
+        RecordHistogram.recordEnumeratedHistogram(
+                "WebApk.Update.Reason", reason, UpdateReason.NUM_ENTRIES);
     }
 
     private static long getDirectorySizeInByte(@Nullable File dir) {

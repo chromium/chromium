@@ -4,18 +4,23 @@
 
 #include "components/webapps/browser/android/shortcut_info.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
 #include "base/android/device_info.h"
 #include "base/feature_list.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/android_buildflags.h"
 #include "components/webapps/browser/android/webapps_icon_utils.h"
 #include "components/webapps/browser/features.h"
+#include "net/base/url_util.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/common/manifest/manifest_icon_selector.h"
+#include "ui/gfx/geometry/size.h"
+#include "url/url_constants.h"
 
 namespace webapps {
 
@@ -29,6 +34,82 @@ bool IsWebApkDisplayMode(blink::mojom::DisplayMode display_mode) {
   return (display_mode == blink::mojom::DisplayMode::kStandalone ||
           display_mode == blink::mojom::DisplayMode::kFullscreen ||
           display_mode == blink::mojom::DisplayMode::kMinimalUi);
+}
+
+WebApkManifestFeatureSet CollectManifestOnlyFeatures(
+    const blink::Manifest& manifest) {
+  WebApkManifestFeatureSet features;
+  if (manifest.has_custom_id()) {
+    features.Put(WebApkManifestFeature::kExplicitManifestId);
+  }
+  if (!manifest.display_override().empty()) {
+    features.Put(WebApkManifestFeature::kDisplayOverride);
+    for (const auto& item : manifest.display_override()) {
+      if (item.display() == blink::mojom::DisplayMode::kWindowControlsOverlay) {
+        features.Put(WebApkManifestFeature::kDisplayOverrideWco);
+      }
+    }
+  }
+  if (manifest.launch_handler().has_value() &&
+      manifest.launch_handler()->client_mode_valid_and_specified()) {
+    features.Put(WebApkManifestFeature::kLaunchHandler);
+  }
+  if (!manifest.file_handlers().empty()) {
+    features.Put(WebApkManifestFeature::kFileHandlers);
+  }
+  if (!manifest.protocol_handlers().empty()) {
+    features.Put(WebApkManifestFeature::kProtocolHandlers);
+  }
+  for (const auto& icon : manifest.icons()) {
+    if (std::ranges::contains(
+            icon.purpose,
+            blink::mojom::ManifestImageResource_Purpose::MONOCHROME)) {
+      features.Put(WebApkManifestFeature::kMonochromeIcon);
+    }
+    if (std::ranges::contains(icon.sizes, gfx::Size(0, 0))) {
+      features.Put(WebApkManifestFeature::kIconSizesAny);
+    }
+    if (icon.src.SchemeIs(url::kDataScheme)) {
+      features.Put(WebApkManifestFeature::kIconDataUrl);
+    }
+  }
+  return features;
+}
+
+WebApkManifestFeatureSet GetWebApkManifestFeatures(const ShortcutInfo& info) {
+  WebApkManifestFeatureSet features = info.manifest_only_features;
+  features.Put(WebApkManifestFeature::kTotal);
+
+  if (!info.shortcut_items.empty()) {
+    features.Put(WebApkManifestFeature::kShortcuts);
+  }
+  if (info.share_target.has_value()) {
+    features.Put(WebApkManifestFeature::kShareTarget);
+    if (!info.share_target->params.files.empty()) {
+      features.Put(WebApkManifestFeature::kShareTargetFiles);
+    }
+    if (!info.share_target->params.url.empty()) {
+      features.Put(WebApkManifestFeature::kShareTargetUrl);
+    }
+  }
+  if (info.orientation != device::mojom::ScreenOrientationLockType::DEFAULT) {
+    features.Put(WebApkManifestFeature::kOrientation);
+  }
+  if (info.is_primary_icon_maskable) {
+    features.Put(WebApkManifestFeature::kMaskablePrimaryIcon);
+  }
+  if (info.splash_image_url.is_valid() &&
+      info.splash_image_url != info.best_primary_icon_url) {
+    features.Put(WebApkManifestFeature::kDistinctSplashIcon);
+  }
+  if (info.scope.is_valid() && info.scope.path().size() > 1) {
+    features.Put(WebApkManifestFeature::kScopePathPrefix);
+  }
+  if (info.url.SchemeIs(url::kHttpScheme) && net::IsLocalhost(info.url)) {
+    features.Put(WebApkManifestFeature::kLocalhostHttp);
+  }
+
+  return features;
 }
 
 }  // namespace
@@ -276,6 +357,8 @@ void ShortcutInfo::UpdateFromManifest(const blink::Manifest& manifest) {
   // if any.
   dark_theme_color = manifest.dark_theme_color();
   dark_background_color = manifest.dark_background_color();
+
+  manifest_only_features = CollectManifestOnlyFeatures(manifest);
 }
 
 void ShortcutInfo::UpdateBestSplashIcon(const blink::Manifest& manifest) {
@@ -338,6 +421,12 @@ void ShortcutInfo::UpdateDisplayMode(AddToHomescreenParams::AppType app_type) {
     case AddToHomescreenParams::AppType::NATIVE:
       UpdateDisplayMode(/*webapk_compatible=*/false);
       break;
+  }
+}
+
+void ShortcutInfo::RecordWebApkInstallManifestFeatures() const {
+  for (WebApkManifestFeature feature : GetWebApkManifestFeatures(*this)) {
+    base::UmaHistogramEnumeration("WebApk.Install.ManifestFeature", feature);
   }
 }
 

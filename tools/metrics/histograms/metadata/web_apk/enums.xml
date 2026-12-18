@@ -151,6 +151,60 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/components/webapps/browser/android/webapk/webapk_types.h:WebApkInstallResult) -->
 
+<!-- LINT.IfChange(WebApkManifestFeature) -->
+
+<enum name="WebApkManifestFeature">
+  <int value="0" label="Total installs"/>
+  <int value="1" label="Shortcuts"/>
+  <int value="2" label="Share target"/>
+  <int value="3" label="Share target (files)"/>
+  <int value="4" label="Share target (url param)"/>
+  <int value="5" label="Orientation (non-default)"/>
+  <int value="6" label="Maskable primary icon"/>
+  <int value="7" label="Distinct splash icon"/>
+  <int value="8" label="Monochrome icon"/>
+  <int value="9" label="Icon sizes any"/>
+  <int value="10" label="Icon data URL"/>
+  <int value="11" label="Display override"/>
+  <int value="12" label="Display override (window-controls-overlay)"/>
+  <int value="13" label="Launch handler"/>
+  <int value="14" label="File handlers"/>
+  <int value="15" label="Protocol handlers"/>
+  <int value="16" label="Explicit manifest id"/>
+  <int value="17" label="Scope path prefix"/>
+  <int value="18" label="Localhost HTTP"/>
+</enum>
+
+<!-- LINT.ThenChange(/components/webapps/browser/android/shortcut_info.h:WebApkManifestFeature) -->
+
+<!-- LINT.IfChange(WebApkUpdateReason) -->
+
+<enum name="WebApkUpdateReason">
+  <int value="0" label="None"/>
+  <int value="1" label="Old Shell APK"/>
+  <int value="2" label="Primary icon hash differs"/>
+  <int value="3" label="Primary icon maskable differs"/>
+  <int value="4" label="Splash icon hash differs"/>
+  <int value="5" label="Scope differs"/>
+  <int value="6" label="Start URL differs"/>
+  <int value="7" label="Short name differs"/>
+  <int value="8" label="Name differs"/>
+  <int value="9" label="Background color differs"/>
+  <int value="10" label="Theme color differs"/>
+  <int value="11" label="Orientation differs"/>
+  <int value="12" label="Display mode differs"/>
+  <int value="13" label="Web share target differs"/>
+  <int value="14" label="Manually triggered"/>
+  <int value="15" label="Shortcuts differ"/>
+  <int value="16" label="Dark background color differs"/>
+  <int value="17" label="Dark theme color differs"/>
+  <int value="18" label="Primary icon change below threshold"/>
+  <int value="19" label="Total checks"/>
+  <int value="20" label="Update needed"/>
+</enum>
+
+<!-- LINT.ThenChange(/chrome/browser/android/browserservices/metrics/java/src/org/chromium/chrome/browser/browserservices/metrics/WebApkUmaRecorder.java:WebApkUpdateReason) -->
+
 </enums>
 
 </histogram-configuration>
