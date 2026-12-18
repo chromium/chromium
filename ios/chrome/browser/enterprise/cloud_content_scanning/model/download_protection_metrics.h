@@ -13,7 +13,7 @@ enum class EnterpriseDownloadProtectionEventResult {
   kBlock = 1,
   kMaxValue = kBlock
 };
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.EnterpriseDownloadProtectionEventResult)
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseDownloadProtectionEventResult)
 
 extern const char kIOSDownloadProtectionScanTriggeredEventResultHistogram[];
 
