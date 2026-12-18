@@ -6602,7 +6602,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             IntentHandler.createTrustedOpenNewWindowIntent(
                                     ChromeTabbedActivity.this, /* incognito= */ true);
                 }
-                startActivity(newIntent);
+                if (newIntent != null) {
+                    startActivity(newIntent);
+                }
             }
             finishAndRemoveTask();
             return true;

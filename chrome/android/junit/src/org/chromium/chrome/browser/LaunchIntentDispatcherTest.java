@@ -36,6 +36,7 @@ import android.content.pm.ProviderInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.Process;
 import android.provider.Browser;
 
@@ -99,6 +100,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
+import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
@@ -1737,6 +1739,52 @@ public class LaunchIntentDispatcherTest {
                         launchedIntent, IntentHandler.EXTRA_HANDOFF_TRUST_TOKEN);
         assertTrue(IntentUtils.isTrustedIntentFromSelf(trustToken));
         assertFalse(IntentUtils.isTrustedIntentFromSelf(launchedIntent));
+    }
+
+    private static Intent dispatchIncognitoRedirect(Intent sourceIntent) {
+        ChromeLauncherActivity launcherActivity =
+                Robolectric.buildActivity(ChromeLauncherActivity.class, sourceIntent).get();
+        shadowOf((PowerManager) launcherActivity.getSystemService(Context.POWER_SERVICE))
+                .turnScreenOn(true);
+        Intent redirectIntent =
+                IntentHandler.createTrustedRedirectToIncognitoWindowIntent(
+                        launcherActivity, sourceIntent);
+        assertNotNull(redirectIntent);
+        LaunchIntentDispatcher.dispatchToTabbedActivity(launcherActivity, redirectIntent);
+        Intent launchedIntent = shadowOf(launcherActivity).getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        return launchedIntent;
+    }
+
+    @Test
+    public void testDispatchToTabbedActivity_RedirectToIncognitoWindow_PreservesRoutingAndOrigin() {
+        Intent untrustedViewIntent =
+                new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+                        .putExtra("org.example.UNTRUSTED_EXTRA", "value")
+                        .addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);
+        Intent launchedIntent = dispatchIncognitoRedirect(untrustedViewIntent);
+        assertTrue((launchedIntent.getFlags() & Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0);
+        assertTrue(launchedIntent.getBooleanExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, false));
+        assertTrue(
+                launchedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
+        assertTrue(
+                launchedIntent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertTrue(
+                launchedIntent.getBooleanExtra(
+                        IntentHandler.EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, false));
+        assertEquals(
+                Integer.valueOf(TabLaunchType.FROM_EXTERNAL_APP),
+                IntentHandler.getTabLaunchType(launchedIntent));
+        assertEquals(
+                BrowserIntentUtils.TabOpenType.OPEN_NEW_INCOGNITO_TAB,
+                IntentHandler.getTabOpenType(launchedIntent));
+        assertFalse(launchedIntent.hasExtra("org.example.UNTRUSTED_EXTRA"));
+        assertTrue(
+                IntentHandler.createLoadUrlParamsForIntent("https://example.com", launchedIntent, 0)
+                        .getInitiatorOrigin()
+                        .isOpaque());
     }
 
     @Test

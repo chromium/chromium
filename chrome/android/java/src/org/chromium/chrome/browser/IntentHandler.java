@@ -18,6 +18,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.BadParcelableException;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Browser;
@@ -161,6 +162,15 @@ public class IntentHandler {
     /** An extra to indicate that the intent was created by the cross-device Handoff feature. */
     public static final String EXTRA_INVOKED_FROM_HANDOFF =
             "org.chromium.chrome.browser.invoked_from_handoff";
+
+    /**
+     * Marks a trusted redirect {@link Intent} whose target URL originated from an untrusted intent
+     * so navigation keeps external-origin restrictions (opaque initiator origin and URL/screen
+     * checks).
+     */
+    @VisibleForTesting
+    static final String EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT =
+            "org.chromium.chrome.browser.redirected_from_untrusted_intent";
 
     /**
      * Intent extra providing the active tab URL for the cross-device Handoff feature. Used by the
@@ -1000,7 +1010,7 @@ public class IntentHandler {
             return false;
         }
 
-        if (isFromChrome) return false;
+        if (isFromChrome && !isRedirectedFromUntrustedIntent(intent)) return false;
 
         // Ignore all intents that specify a Chrome internal scheme if they did not come from
         // a trustworthy source.
@@ -1692,36 +1702,81 @@ public class IntentHandler {
      * @return The {@link Intent} to launch.
      */
     public static Intent createTrustedOpenNewWindowIntent(Context context, boolean incognito) {
-        return createBaseTrustedNewWindowIntent(context, incognito, null);
+        return createBaseTrustedNewWindowIntent(context, incognito);
     }
 
     /**
-     * Creates a trusted {@link Intent} that redirects or converts an existing source intent to
-     * launch in a new Incognito ChromeTabbedActivity window.
+     * Creates a trusted {@link Intent} that launches a new Incognito ChromeTabbedActivity window,
+     * carrying over only the validated target URL when {@code sourceIntent} is a fresh, valid
+     * {@link Intent#ACTION_VIEW} intent with data (and no multi-tab/tab-group metadata).
      *
-     * <p>If the source intent contains data, it is cloned to preserve the payload, and the
-     * necessary Incognito content routing flags are applied. Otherwise, a clean new Incognito
-     * window intent is returned.
+     * <p>A brand-new {@link Intent} is always constructed without cloning {@code sourceIntent} or
+     * its extras; any trusted profile token is copied via {@link
+     * ProfileTokenUtils#copyProfileToken}. When {@code sourceIntent} is not trusted from Chrome,
+     * the returned intent is tagged so its navigation retains external-origin restrictions.
+     *
+     * <p>Returns a blank Incognito window intent for {@code null}, {@link
+     * Intent#FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY}, non-{@link Intent#ACTION_VIEW} intents, {@link
+     * Intent#ACTION_VIEW} intents with {@code null} data, or non-ignored multi-tab/tab-group
+     * intents. Returns {@code null} if {@link #shouldIgnoreIntent} returns {@code true} or if an
+     * {@link Intent#ACTION_VIEW} intent carries non-{@code null} data that resolves to an empty URL
+     * (e.g., {@link Uri#EMPTY} or whitespace).
      *
      * @param context A {@link Context} to access class and package information.
      * @param sourceIntent The original {@link Intent} to redirect, or null.
-     * @return The trusted {@link Intent} to launch.
+     * @return The trusted {@link Intent} to launch, or {@code null} if the redirect should be
+     *     suppressed.
      */
-    public static Intent createTrustedRedirectToIncognitoWindowIntent(
+    public static @Nullable Intent createTrustedRedirectToIncognitoWindowIntent(
             Context context, @Nullable Intent sourceIntent) {
-        Intent intent =
-                createBaseTrustedNewWindowIntent(context, /* incognito= */ true, sourceIntent);
-        if (sourceIntent != null && sourceIntent.getData() != null) {
+        String url = null;
+        if (sourceIntent != null
+                && (sourceIntent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            if (shouldIgnoreIntent(sourceIntent, context)) {
+                return null;
+            }
+            boolean hasTabMetadata =
+                    IntentUtils.safeHasExtra(sourceIntent, EXTRA_MULTI_TAB_REPARENTING_METADATA)
+                            || IntentUtils.safeHasExtra(sourceIntent, EXTRA_TAB_GROUP_METADATA);
+            if (!hasTabMetadata
+                    && Intent.ACTION_VIEW.equals(sourceIntent.getAction())
+                    && sourceIntent.getData() != null) {
+                url = getTargetUrlFromIntent(sourceIntent);
+                if (TextUtils.isEmpty(url)) {
+                    return null;
+                }
+            }
+        }
+        Intent intent = createBaseTrustedNewWindowIntent(context, /* incognito= */ true);
+        if (sourceIntent != null) {
+            ProfileTokenUtils.copyProfileToken(sourceIntent, intent);
+        }
+        if (url != null) {
+            Intent nonNullSource = assumeNonNull(sourceIntent);
+            intent.setAction(Intent.ACTION_VIEW);
+            intent.setData(Uri.parse(url));
             intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
+            if (!wasIntentSenderChrome(nonNullSource)
+                    || isRedirectedFromUntrustedIntent(nonNullSource)) {
+                intent.putExtra(EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, true);
+                setTabLaunchType(intent, TabLaunchType.FROM_EXTERNAL_APP);
+            }
         }
         return intent;
     }
 
-    private static Intent createBaseTrustedNewWindowIntent(
-            Context context, boolean incognito, @Nullable Intent sourceIntent) {
-        Intent intent = (sourceIntent != null && sourceIntent.getData() != null)
-                ? new Intent(sourceIntent)
-                : new Intent();
+    private static boolean isRedirectedFromUntrustedIntent(Intent intent) {
+        try {
+            return intent.getBooleanExtra(EXTRA_REDIRECTED_FROM_UNTRUSTED_INTENT, false);
+        } catch (BadParcelableException e) {
+            // IntentUtils.safeGetBooleanExtra() cannot distinguish absent from a throwing read;
+            // fail closed so a corrupted extra cannot drop untrusted-redirect restrictions.
+            return true;
+        }
+    }
+
+    private static Intent createBaseTrustedNewWindowIntent(Context context, boolean incognito) {
+        Intent intent = new Intent();
 
         intent.setClass(context, ChromeLauncherActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -1963,7 +2018,8 @@ public class IntentHandler {
         String headers = getExtraHeadersFromIntent(intent, url);
         headers = maybeAddAdditionalContentHeaders(intent, url, headers);
 
-        if (IntentHandler.wasIntentSenderChrome(intent)) {
+        if (IntentHandler.wasIntentSenderChrome(intent)
+                && !isRedirectedFromUntrustedIntent(intent)) {
             // Handle post data case.
             String postDataType =
                     IntentUtils.safeGetStringExtra(intent, IntentHandler.EXTRA_POST_DATA_TYPE);
