@@ -44,12 +44,12 @@ HTMLMenuListElement* HTMLMenuItemElement::GetInvokedSubmenu() const {
 }
 
 bool HTMLMenuItemElement::CanBeCommandInvoker() const {
-  return !FastHasAttribute(html_names::kDisabledAttr);
+  return !IsDisabledFormControl();
 }
 
 bool HTMLMenuItemElement::IsValidInterestInvoker(Element& target) const {
   // Menu items need to be enabled in order to support interest invokers.
-  return !FastHasAttribute(html_names::kDisabledAttr);
+  return !IsDisabledFormControl();
 }
 
 void HTMLMenuItemElement::ActivateMenuItem(

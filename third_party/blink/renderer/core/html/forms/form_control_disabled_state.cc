@@ -21,6 +21,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/listed_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_menu_item_element_base.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
@@ -36,6 +37,9 @@ void NotifyControlDisabledStateChanged(HTMLElement& element) {
   } else if (element.IsFormAssociatedCustomElement()) {
     element.EnsureElementInternals().AncestorDisabledStateWasChanged(
         DisabledChangedReason::kDisablednessDependencyChanged);
+  } else if (auto* const menu_item =
+                 DynamicTo<HTMLMenuItemElementBase>(element)) {
+    menu_item->AncestorDisabledStateWasChanged();
   }
 }
 
@@ -102,6 +106,9 @@ FormControlDisabledState::InvalidateFieldsetDescendantsAndFindFocusedOne(
       } else if (element.IsFormAssociatedCustomElement()) {
         element.EnsureElementInternals().AncestorDisabledStateWasChanged(
             reason);
+      } else if (auto* menu_item =
+                     DynamicTo<HTMLMenuItemElementBase>(element)) {
+        menu_item->AncestorDisabledStateWasChanged();
       } else {
         continue;
       }

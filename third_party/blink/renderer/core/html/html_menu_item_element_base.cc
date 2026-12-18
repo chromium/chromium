@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_scroll_into_view_options.h"
 #include "third_party/blink/renderer/core/css/selector_checker.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/popover_data.h"
@@ -19,6 +20,8 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
+#include "third_party/blink/renderer/core/html/forms/html_field_set_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_legend_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_option_element.h"
 #include "third_party/blink/renderer/core/html/forms/option_list.h"
 #include "third_party/blink/renderer/core/html/html_menu_bar_element.h"
@@ -68,7 +71,38 @@ bool HTMLMenuItemElementBase::HasOwnerMenuList() const {
 }
 
 bool HTMLMenuItemElementBase::IsDisabledFormControl() const {
-  return FastHasAttribute(html_names::kDisabledAttr);
+  if (FastHasAttribute(html_names::kDisabledAttr)) {
+    return true;
+  }
+  if (!GetDocument().HasAtLeastOneDisabledFieldset()) {
+    return false;
+  }
+  // Track the most recent <legend> ancestor because a disabled <fieldset> does
+  // not disable descendants of its first <legend> child:
+  // https://html.spec.whatwg.org/multipage/form-elements.html#attr-fieldset-disabled
+  ContainerNode* last_legend_ancestor = nullptr;
+  for (auto* ancestor = Traversal<HTMLElement>::FirstAncestor(*this); ancestor;
+       ancestor = Traversal<HTMLElement>::FirstAncestor(*ancestor)) {
+    if (IsA<HTMLLegendElement>(*ancestor)) {
+      last_legend_ancestor = ancestor;
+      continue;
+    }
+    if (auto* fieldset_ancestor = DynamicTo<HTMLFieldSetElement>(ancestor)) {
+      if (fieldset_ancestor->FastHasAttribute(html_names::kDisabledAttr)) {
+        if (last_legend_ancestor &&
+            last_legend_ancestor == fieldset_ancestor->Legend()) {
+          continue;
+        }
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void HTMLMenuItemElementBase::AncestorDisabledStateWasChanged() {
+  PseudoStateChanged(CSSSelector::kPseudoDisabled);
+  PseudoStateChanged(CSSSelector::kPseudoEnabled);
 }
 
 FocusableState HTMLMenuItemElementBase::SupportsFocus(UpdateBehavior) const {

@@ -11,13 +11,20 @@
 
 <div id="interestee"></div>
 <menulist id="menu">
-  <menuitem id="interestmenuitem" interestfor="interestee">menuitem</menuitem>
+  <fieldset id="menu_fieldset">
+    <menuitem id="interestmenuitem" interestfor="interestee">menuitem</menuitem>
+  </fieldset>
 </menulist>
 <button id="otherbutton">Other Button</button>
 
 <style>
   [interestfor] {
     interest-delay: 0s;
+  }
+  #otherbutton {
+    position: fixed;
+    bottom: 0;
+    right: 0;
   }
 </style>
 
@@ -64,4 +71,31 @@
     await hoverOver(interestmenuitem);
     assert_false(called, "event was not called");
   }, "event does not dispatch if invoker menuitem is disabled");
+
+  promise_test(async function (t) {
+    const interestmenuitem = document.getElementById('interestmenuitem');
+    const menu = document.getElementById('menu');
+    const fieldset = document.getElementById('menu_fieldset');
+    menu.showPopover();
+
+    t.add_cleanup(async () => {
+      fieldset.disabled = false;
+      await hoverOver(otherbutton);
+      menu.hidePopover();
+    });
+
+    let interestCount = 0;
+    const listener = () => { interestCount++; };
+    interestee.addEventListener("interest", listener);
+    t.add_cleanup(() => interestee.removeEventListener("interest", listener));
+
+    fieldset.disabled = true;
+    await hoverOver(interestmenuitem);
+    assert_equals(interestCount, 0, "menuitem in disabled fieldset should not fire interest");
+    await hoverOver(otherbutton);
+
+    fieldset.disabled = false;
+    await hoverOver(interestmenuitem);
+    assert_equals(interestCount, 1, "menuitem in enabled fieldset should fire interest");
+  }, "event does not dispatch if invoker menuitem is in a disabled fieldset");
 </script>

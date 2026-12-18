@@ -32,6 +32,7 @@ class CORE_EXPORT HTMLMenuItemElementBase : public HTMLElement {
   void RemovedFrom(ContainerNode&) override;
 
   bool IsDisabledFormControl() const override;
+  void AncestorDisabledStateWasChanged();
   bool IsKeyboardFocusableSlow(
       UpdateBehavior update_behavior =
           UpdateBehavior::kStyleAndLayout) const override;
