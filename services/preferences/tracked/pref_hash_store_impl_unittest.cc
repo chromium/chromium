@@ -7,11 +7,17 @@
 #include <string>
 
 #include "base/base64.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/expected.h"
 #include "base/values.h"
+#include "components/os_crypt/async/browser/key_provider.h"
+#include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
+#include "components/os_crypt/async/common/algorithm.mojom.h"
 #include "components/os_crypt/async/common/encryptor.h"
+#include "crypto/random.h"
 #include "services/preferences/public/mojom/tracked_preference_validation_delegate.mojom.h"
 #include "services/preferences/tracked/dictionary_hash_store_contents.h"
 #include "services/preferences/tracked/features.h"
@@ -40,6 +46,72 @@ constexpr char kKeyLossUndecryptableHistogram[] =
 constexpr int kSuperEncryptedHashMatch = 0;
 constexpr int kSuperEncryptedHashMismatch = 1;
 constexpr int kSuperEncryptedHashUndecryptable = 3;
+
+// A KeyProvider that synchronously returns a fixed key, or reports the key as
+// temporarily unavailable (e.g. the macOS Keychain denied access, or the
+// Windows App-Bound elevation service could not be reached).
+class FakeKeyProvider : public os_crypt_async::KeyProvider {
+ public:
+  FakeKeyProvider(std::string tag,
+                  std::optional<std::vector<uint8_t>> key,
+                  bool use_for_encryption)
+      : tag_(std::move(tag)),
+        key_(std::move(key)),
+        use_for_encryption_(use_for_encryption) {}
+
+  void GetKey(KeyCallback callback) override {
+    if (key_) {
+      std::move(callback).Run(
+          tag_, os_crypt_async::Encryptor::Key(
+                    *key_, os_crypt_async::mojom::Algorithm::kAES256GCM));
+    } else {
+      std::move(callback).Run(
+          tag_, base::unexpected(KeyError::kTemporarilyUnavailable));
+    }
+  }
+  bool UseForEncryption() override { return use_for_encryption_; }
+
+ private:
+  const std::string tag_;
+  const std::optional<std::vector<uint8_t>> key_;
+  const bool use_for_encryption_;
+};
+
+struct FakeProviderSpec {
+  size_t precedence;
+  std::string tag;
+  // std::nullopt means the key is temporarily unavailable.
+  std::optional<std::vector<uint8_t>> key;
+  bool use_for_encryption = true;
+};
+
+// Builds an Encryptor exactly as OSCryptAsync does in the browser, so the
+// provider precedence and temporarily-unavailable key semantics are real.
+scoped_refptr<os_crypt_async::Encryptor> MakeEncryptor(
+    std::vector<FakeProviderSpec> specs) {
+  std::vector<std::pair<os_crypt_async::OSCryptAsync::Precedence,
+                        std::unique_ptr<os_crypt_async::KeyProvider>>>
+      providers;
+  for (auto& spec : specs) {
+    providers.emplace_back(
+        spec.precedence,
+        std::make_unique<FakeKeyProvider>(
+            std::move(spec.tag), std::move(spec.key), spec.use_for_encryption));
+  }
+  os_crypt_async::OSCryptAsync os_crypt(std::move(providers));
+  scoped_refptr<os_crypt_async::Encryptor> result;
+  os_crypt.GetInstance(base::BindLambdaForTesting(
+      [&](scoped_refptr<os_crypt_async::Encryptor> encryptor) {
+        result = std::move(encryptor);
+      }));
+  CHECK(result);
+  return result;
+}
+
+std::vector<uint8_t> RandomAesGcmKey() {
+  return crypto::RandBytesAsVector(
+      os_crypt_async::Encryptor::Key::kAES256GCMKeySize);
+}
 
 // Helper to get derived key for encrypted hashes; this is a replicate of the
 // function in the .cc file.
@@ -1174,6 +1246,130 @@ TEST_F(PrefHashStoreImplEncryptedTest,
   EXPECT_EQ(ValueState::CHANGED_ENCRYPTED,
             transaction->CheckSplitValue(kPath, &split_value, &invalid_keys));
   EXPECT_EQ(std::vector<std::string>({"a"}), invalid_keys);
+}
+
+// When encryption is unavailable (e.g. the macOS Keychain denied access), an
+// encrypted hash that can't be checked is kept if the legacy fallback is
+// disallowed, since removing it could only make the unchanged value HMAC-only
+// and reset. With the fallback allowed it is removed, as before.
+TEST_P(PrefHashStoreImplSuperEncryptedHashTest,
+       EncryptedHashKeptWhenEncryptionUnavailable) {
+  const std::string kPath = "atomic.pref";
+  base::Value value("value");
+  const std::vector<uint8_t> key = RandomAesGcmKey();
+  scoped_refptr<os_crypt_async::Encryptor> healthy =
+      MakeEncryptor({{10, "k1", key}});
+  scoped_refptr<os_crypt_async::Encryptor> denied =
+      MakeEncryptor({{10, "k1", std::nullopt}});
+  ASSERT_FALSE(denied->IsEncryptionAvailable());
+  {
+    auto transaction =
+        hash_store_.BeginTransaction(&dictionary_contents_, healthy);
+    transaction->StoreHmac(kPath, &value);
+    transaction->StoreEncryptedHash(kPath, &value);
+  }
+  const std::string super_encrypted_hash =
+      dictionary_contents_.GetSuperEncryptedHash();
+  ASSERT_FALSE(super_encrypted_hash.empty());
+  {
+    auto transaction =
+        hash_store_.BeginTransaction(&dictionary_contents_, denied);
+    transaction->StoreHmac(kPath, &value);
+    transaction->StoreEncryptedHash(kPath, &value);
+  }
+
+  base::HistogramTester histogram_tester;
+  auto transaction =
+      hash_store_.BeginTransaction(&dictionary_contents_, healthy);
+  transaction->RecordSuperEncryptedHashResult();
+  if (IsLegacyFallbackDisallowed()) {
+    EXPECT_TRUE(dictionary_contents_.GetAtomicPrefAuthenticator(
+        GetEncKey(kPath), nullptr));
+    EXPECT_EQ(super_encrypted_hash,
+              dictionary_contents_.GetSuperEncryptedHash());
+    histogram_tester.ExpectUniqueSample(kSuperEncryptedHashResultHistogram,
+                                        kSuperEncryptedHashMatch, 1);
+    EXPECT_EQ(ValueState::UNCHANGED_ENCRYPTED,
+              transaction->CheckValue(kPath, &value));
+  } else {
+    EXPECT_FALSE(dictionary_contents_.GetAtomicPrefAuthenticator(
+        GetEncKey(kPath), nullptr));
+    histogram_tester.ExpectUniqueSample(kSuperEncryptedHashResultHistogram,
+                                        kSuperEncryptedHashMismatch, 1);
+    EXPECT_EQ(ValueState::UNCHANGED_VIA_HMAC_FALLBACK,
+              transaction->CheckValue(kPath, &value));
+  }
+}
+
+// A value that changes while encryption is unavailable is still detected once
+// the key is back if the fallback is disallowed (the old hash is kept), and
+// heals through the legacy HMAC otherwise (the old hash is removed).
+TEST_P(PrefHashStoreImplSuperEncryptedHashTest,
+       ValueChangedWhileEncryptionUnavailable) {
+  const std::string kPath = "atomic.pref";
+  base::Value value("value");
+  base::Value new_value("new value");
+  const std::vector<uint8_t> key = RandomAesGcmKey();
+  scoped_refptr<os_crypt_async::Encryptor> healthy =
+      MakeEncryptor({{10, "k1", key}});
+  {
+    auto transaction =
+        hash_store_.BeginTransaction(&dictionary_contents_, healthy);
+    transaction->StoreHmac(kPath, &value);
+    transaction->StoreEncryptedHash(kPath, &value);
+  }
+  {
+    auto transaction = hash_store_.BeginTransaction(
+        &dictionary_contents_, MakeEncryptor({{10, "k1", std::nullopt}}));
+    transaction->StoreHmac(kPath, &new_value);
+    transaction->StoreEncryptedHash(kPath, &new_value);
+  }
+  auto transaction =
+      hash_store_.BeginTransaction(&dictionary_contents_, healthy);
+  EXPECT_EQ(IsLegacyFallbackDisallowed()
+                ? ValueState::CHANGED_ENCRYPTED
+                : ValueState::UNCHANGED_VIA_HMAC_FALLBACK,
+            transaction->CheckValue(kPath, &new_value));
+}
+
+// An encrypted hash that is still valid for the value is kept in both arms
+// when encryption is unavailable but decryption works. The provider tag must
+// not look like "v10" (second character '1'): on Windows, kRejectWeakCiphertext
+// rejects such ciphertext when it isn't from the provider used for encryption.
+TEST_P(PrefHashStoreImplSuperEncryptedHashTest,
+       ValidEncryptedHashKeptWhenEncryptionUnavailable) {
+  const std::string kPath = "atomic.pref";
+  base::Value value("value");
+  base::DictValue split_value;
+  split_value.Set("a", "value a");
+  const std::vector<uint8_t> key = RandomAesGcmKey();
+  {
+    auto transaction = hash_store_.BeginTransaction(
+        &dictionary_contents_, MakeEncryptor({{10, "v20", key}}));
+    transaction->StoreHmac(kPath, &value);
+    transaction->StoreEncryptedHash(kPath, &value);
+    transaction->StoreSplitHmac("split.pref", &split_value);
+    transaction->StoreSplitEncryptedHash("split.pref", &split_value);
+  }
+  scoped_refptr<os_crypt_async::Encryptor> decrypt_only =
+      MakeEncryptor({{10, "v20", key, /*use_for_encryption=*/false}});
+  ASSERT_FALSE(decrypt_only->IsEncryptionAvailable());
+  {
+    auto transaction =
+        hash_store_.BeginTransaction(&dictionary_contents_, decrypt_only);
+    transaction->StoreHmac(kPath, &value);
+    transaction->StoreEncryptedHash(kPath, &value);
+    transaction->StoreSplitHmac("split.pref", &split_value);
+    transaction->StoreSplitEncryptedHash("split.pref", &split_value);
+  }
+  auto transaction =
+      hash_store_.BeginTransaction(&dictionary_contents_, decrypt_only);
+  EXPECT_EQ(ValueState::UNCHANGED_ENCRYPTED,
+            transaction->CheckValue(kPath, &value));
+  std::vector<std::string> invalid_keys;
+  EXPECT_EQ(
+      ValueState::UNCHANGED_ENCRYPTED,
+      transaction->CheckSplitValue("split.pref", &split_value, &invalid_keys));
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

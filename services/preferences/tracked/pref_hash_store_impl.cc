@@ -181,6 +181,15 @@ class PrefHashStoreImpl::PrefHashStoreTransactionImpl
       const std::optional<std::string>& stored_hmac,
       std::optional<size_t> reporting_id) const;
 
+  // Returns true if `existing_encrypted_hash`, stored for `path`, should be
+  // kept for `value` when a new encrypted hash can not be computed because
+  // encryption is unavailable in this session (e.g. the OS key is temporarily
+  // unavailable).
+  bool ShouldKeepEncryptedHashOnEncryptionFailure(
+      const std::string& path,
+      const base::Value* value,
+      const std::string& existing_encrypted_hash) const;
+
   // Helper for CheckSplitValue to handle validation logic.
   ValueState CheckSplitValueInternal(
       const std::string& path,
@@ -627,13 +636,46 @@ void PrefHashStoreImpl::PrefHashStoreTransactionImpl::StoreEncryptedHash(
     contents_->SetAtomicPrefAuthenticator(enc_key, encrypted_hash_str);
     super_hmac_dirty_ = true;
     super_encrypted_hash_dirty_ = true;
-  } else {
-    // Computation failed, ensure no (potentially old or empty) hash is stored.
-    if (contents_->RemoveAuthenticator(enc_key)) {
-      super_hmac_dirty_ = true;
-      super_encrypted_hash_dirty_ = true;
-    }
+    return;
   }
+
+  // Encryption is unavailable. Keep an existing encrypted hash if it is still
+  // valid for `value`, or if removing it could only make things worse.
+  std::string existing_encrypted_hash;
+  if (contents_->GetAtomicPrefAuthenticator(enc_key,
+                                            &existing_encrypted_hash) &&
+      ShouldKeepEncryptedHashOnEncryptionFailure(path, value,
+                                                 existing_encrypted_hash)) {
+    return;
+  }
+  // Otherwise, ensure no (potentially old or empty) hash is stored.
+  if (contents_->RemoveAuthenticator(enc_key)) {
+    super_hmac_dirty_ = true;
+    super_encrypted_hash_dirty_ = true;
+  }
+}
+
+bool PrefHashStoreImpl::PrefHashStoreTransactionImpl::
+    ShouldKeepEncryptedHashOnEncryptionFailure(
+        const std::string& path,
+        const base::Value* value,
+        const std::string& existing_encrypted_hash) const {
+  DCHECK(encryptor_);
+  const ValidationResult result =
+      outer_->pref_hash_calculator_.ValidateEncryptedHash(
+          path, value, existing_encrypted_hash, encryptor_.get());
+  if (result == ValidationResult::VALID_ENCRYPTED) {
+    // The value is unchanged and its encrypted hash is still valid.
+    return true;
+  }
+  // The existing hash can not be checked because its key is unavailable or
+  // lost. With the legacy fallback disallowed, removing it can only leave an
+  // HMAC-only value, which is reset on the next load whether or not it changed.
+  // Keeping it resets the value only if it did change. Either way, nothing is
+  // trusted without a valid encrypted hash. With the fallback allowed, removing
+  // it lets a changed value heal through the legacy HMAC, as before.
+  return PrefHashCalculator::IsKeyLoss(result) &&
+         base::FeatureList::IsEnabled(tracked::kDisallowLegacyPrefMacFallback);
 }
 
 ValueState
@@ -860,22 +902,38 @@ void PrefHashStoreImpl::PrefHashStoreTransactionImpl::StoreSplitEncryptedHash(
     return;
   }
 
-  // Also remove any existing single *encrypted hash* entry for the base path
-  contents_->RemoveAuthenticator(GetEncryptedHashKey(path));
-
   // Use the derived key for storing split encrypted hashes.
   const std::string encrypted_hash_base_key = GetEncryptedHashKey(path);
+
+  // Remember the existing split encrypted hashes, so that entries whose hash
+  // can not be recomputed (encryption unavailable) can be kept.
+  std::map<std::string, std::string> existing_split_encrypted_hashes;
+  GetSplitEncryptedHashes(path, &existing_split_encrypted_hashes);
+
+  // Also remove any existing single *encrypted hash* entry for the base path
+  contents_->RemoveAuthenticator(encrypted_hash_base_key);
 
   if (split_value) {
     base::DictValue split_encrypted_hashes =
         outer_->ComputeSplitEncryptedHashes(path, split_value,
                                             encryptor_.get());
 
-    for (const auto [key, split_encrypted_hash] : split_encrypted_hashes) {
-      DCHECK(split_encrypted_hash.is_string());
-      // Store using the derived base key.
-      contents_->SetSplitPrefAuthenticator(encrypted_hash_base_key, key,
-                                           split_encrypted_hash.GetString());
+    for (const auto [key, split_entry] : *split_value) {
+      if (const std::string* split_encrypted_hash =
+              split_encrypted_hashes.FindString(key)) {
+        // Store using the derived base key.
+        contents_->SetSplitPrefAuthenticator(encrypted_hash_base_key, key,
+                                             *split_encrypted_hash);
+        continue;
+      }
+      // Encryption is unavailable for this entry. See StoreEncryptedHash().
+      auto existing = existing_split_encrypted_hashes.find(key);
+      if (existing != existing_split_encrypted_hashes.end() &&
+          ShouldKeepEncryptedHashOnEncryptionFailure(
+              path + "." + key, &split_entry, existing->second)) {
+        contents_->SetSplitPrefAuthenticator(encrypted_hash_base_key, key,
+                                             existing->second);
+      }
     }
   }
   super_hmac_dirty_ = true;

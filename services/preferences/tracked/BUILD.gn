@@ -89,6 +89,8 @@ source_set("unit_tests") {
     ":tracked",
     "//base",
     "//base/test:test_support",
+    "//components/os_crypt/browser",
+    "//components/os_crypt/browser:key_provider_interface",
     "//components/os_crypt/browser:test_support",
     "//components/os_crypt/common",
     "//components/prefs:test_support",
