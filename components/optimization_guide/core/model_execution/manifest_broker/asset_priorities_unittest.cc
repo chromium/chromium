@@ -110,16 +110,19 @@ TEST(AssetPrioritiesTest, ComputeFromManifestAndUsageTracker) {
           .Add("asset_a", OnDemandComponent("key_a", "1.0"))
           .Add("asset_b", OnDemandComponent("key_b", "1.0"))
           .Add("shared_asset", OnDemandComponent("key_shared", "1.0"))
-          .Add("base_a", BaseModelRecipe(FileReference("asset_a", "a.bin"),
-                                         GenericRecipeArgs()))
-          .Add("base_b", BaseModelRecipe(FileReference("asset_b", "b.bin"),
-                                         GenericRecipeArgs()))
+          .Add("shared_base",
+               BaseModelRecipe(FileReference("shared_asset", "shared.bin"),
+                               GenericRecipeArgs()))
+          .Add("adapt_a", AdaptationRecipe("shared_base",
+                                           FileReference("asset_a", "a.bin")))
+          .Add("adapt_b", AdaptationRecipe("shared_base",
+                                           FileReference("asset_b", "b.bin")))
           .Add({DeviceCategory::kCpu, "used_feature"},
-               SolutionRecipe("base_a",
-                              FileReference("shared_asset", "config_a.pb")))
+               SolutionRecipe("adapt_a",
+                              FileReference(kManifestAssetName, "config_a.pb")))
           .Add({DeviceCategory::kCpu, "unused_feature"},
-               SolutionRecipe("base_b",
-                              FileReference("shared_asset", "config_b.pb")))
+               SolutionRecipe("adapt_b",
+                              FileReference(kManifestAssetName, "config_b.pb")))
           .Build(),
       DeviceCategory::kCpu);
   ASSERT_TRUE(manifest.has_value());
@@ -167,17 +170,22 @@ TEST(AssetPrioritiesTest, QuarantinedSolutionCapsPriorityToRetain) {
             .Add("asset_q", OnDemandComponent("key_q", "1.0"))
             .Add("asset_ok", OnDemandComponent("key_ok", "1.0"))
             .Add("shared_asset", OnDemandComponent("key_shared", "1.0"))
-            .Add("base_q", BaseModelRecipe(FileReference("asset_q", "q.bin"),
-                                           GenericRecipeArgs()))
-            .Add("base_ok", BaseModelRecipe(FileReference("asset_ok", "ok.bin"),
-                                            GenericRecipeArgs()))
-            .Add({DeviceCategory::kCpu, "manifest_quarantined"},
-                 SolutionRecipe(
-                     "base_q", FileReference("shared_asset", "config_q.pb"),
-                     proto::SolutionRecipe::SERVING_POLICY_QUARANTINED))
+            .Add("shared_base",
+                 BaseModelRecipe(FileReference("shared_asset", "shared.bin"),
+                                 GenericRecipeArgs()))
+            .Add("adapt_q", AdaptationRecipe("shared_base",
+                                             FileReference("asset_q", "q.bin")))
+            .Add("adapt_ok",
+                 AdaptationRecipe("shared_base",
+                                  FileReference("asset_ok", "ok.bin")))
+            .Add(
+                {DeviceCategory::kCpu, "manifest_quarantined"},
+                SolutionRecipe(
+                    "adapt_q", FileReference(kManifestAssetName, "config_q.pb"),
+                    proto::SolutionRecipe::SERVING_POLICY_QUARANTINED))
             .Add({DeviceCategory::kCpu, "healthy_feature"},
-                 SolutionRecipe("base_ok",
-                                FileReference("shared_asset", "config_ok.pb")))
+                 SolutionRecipe("adapt_ok", FileReference(kManifestAssetName,
+                                                          "config_ok.pb")))
             .Build(),
         DeviceCategory::kCpu);
   };

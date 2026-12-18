@@ -145,6 +145,27 @@ TEST_F(ManifestTest, InvalidWithMissingSolutionReference) {
       base::unexpected(Manifest::ParseError::kMissingIdentifier));
 }
 
+TEST_F(ManifestTest, InvalidWithDisallowedAssetPlacement) {
+  // Model weight assets may never live in the manifest asset.
+  EXPECT_EQ(
+      CreateCpuManifest(ValidManifest().Add(
+          "manifest_base",
+          BaseModelRecipe(FileReference(kManifestAssetName, "weights.bin"),
+                          GenericRecipeArgs()))),
+      base::unexpected(Manifest::ParseError::kMissingIdentifier));
+  EXPECT_EQ(CreateCpuManifest(ValidManifest().Add(
+                "manifest_adaptation",
+                AdaptationRecipe("valid_base", FileReference(kManifestAssetName,
+                                                             "adapt.bin")))),
+            base::unexpected(Manifest::ParseError::kMissingIdentifier));
+  // Solution configs must currently live in the manifest asset.
+  EXPECT_EQ(CreateCpuManifest(ValidManifest().Add(
+                "non_manifest_config_solution",
+                SolutionRecipe("valid_base",
+                               FileReference("valid_component", "config.pb")))),
+            base::unexpected(Manifest::ParseError::kMissingIdentifier));
+}
+
 TEST_F(ManifestTest, PostprocessorModelExcludedWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kOnDeviceWebSpeechPolisherModel);
@@ -217,11 +238,17 @@ TEST_F(ManifestTest, InvalidWithConflictingOnDemandComponents) {
           // Add two components with the same public key.
           .Add("foo", OnDemandComponent("foo_key", "1.0"))
           .Add("bar", OnDemandComponent("foo_key", "1.0"))
+          .Add("foo_base", BaseModelRecipe(FileReference("foo", "foo.bin"),
+                                           GenericRecipeArgs()))
+          .Add("bar_base", BaseModelRecipe(FileReference("bar", "bar.bin"),
+                                           GenericRecipeArgs()))
           // Make both used by adding dependencies.
           .Add({DeviceCategory::kCpu, "foo_feature"},
-               SolutionRecipe("valid_base", FileReference("foo", "config.pb")))
+               SolutionRecipe("foo_base",
+                              FileReference(kManifestAssetName, "config.pb")))
           .Add({DeviceCategory::kCpu, "bar_feature"},
-               SolutionRecipe("valid_base", FileReference("bar", "config.pb"))));
+               SolutionRecipe("bar_base",
+                              FileReference(kManifestAssetName, "config.pb"))));
   EXPECT_EQ(result,
             base::unexpected(Manifest::ParseError::kConflictingComponent));
 }
@@ -232,11 +259,17 @@ TEST_F(ManifestTest, ValidWithConflictingComponentForDifferentDevices) {
           // Add two components with the same public key.
           .Add("foo", OnDemandComponent("foo_key", "1.0"))
           .Add("bar", OnDemandComponent("foo_key", "1.0"))
+          .Add("foo_base", BaseModelRecipe(FileReference("foo", "foo.bin"),
+                                           GenericRecipeArgs()))
+          .Add("bar_base", BaseModelRecipe(FileReference("bar", "bar.bin"),
+                                           GenericRecipeArgs()))
           // Split the use cases between devices to avoid conflict.
           .Add({DeviceCategory::kCpu, "foo_feature"},
-               SolutionRecipe("valid_base", FileReference("foo", "config.pb")))
+               SolutionRecipe("foo_base",
+                              FileReference(kManifestAssetName, "config.pb")))
           .Add({DeviceCategory::kGpuHighTier, "bar_feature"},
-               SolutionRecipe("valid_base", FileReference("bar", "config.pb"))));
+               SolutionRecipe("bar_base",
+                              FileReference(kManifestAssetName, "config.pb"))));
   ASSERT_TRUE(result.has_value());
 }
 
@@ -244,12 +277,13 @@ TEST_F(ManifestTest, GetAssetByIdAndUseCasesRequiringAsset) {
   auto result = CreateCpuManifest(
       ValidManifest()
           .Add("second_component", OnDemandComponent("second_key", "2.0"))
-          .Add("second_base", BaseModelRecipe(FileReference("second_component",
-                                                            "second_base.bin"),
-                                              GenericRecipeArgs()))
+          .Add(
+              "second_adaptation",
+              AdaptationRecipe("valid_base", FileReference("second_component",
+                                                           "second_adapt.bin")))
           .Add({DeviceCategory::kCpu, "second_feature"},
-               SolutionRecipe("second_base",
-                              FileReference("valid_component", "config.pb"))));
+               SolutionRecipe("second_adaptation",
+                              FileReference(kManifestAssetName, "config.pb"))));
   ASSERT_TRUE(result.has_value());
 
   const proto::OnDemandComponent* comp =
@@ -302,18 +336,20 @@ TEST_F(ManifestTest, GetRequiredAssetsForSolution) {
   auto manifest = CreateCpuManifest(
       ValidManifest()
           .Add("adapt_component", OnDemandComponent("adapt_key", "1.0"))
-          .Add("config_component", OnDemandComponent("config_key", "1.0"))
           .Add("gpu_component", OnDemandComponent("gpu_key", "1.0"))
           .Add("multi_asset_adaptation",
                AdaptationRecipe("valid_base",
                                 FileReference("adapt_component", "adapt.bin")))
           .Add("cpu_solution",
                SolutionRecipe("multi_asset_adaptation",
-                              FileReference("config_component", "config.pb")))
+                              FileReference(kManifestAssetName, "config.pb")))
           .Add({DeviceCategory::kCpu, "multi_asset_feature"}, "cpu_solution")
+          .Add("gpu_base",
+               BaseModelRecipe(FileReference("gpu_component", "gpu_base.bin"),
+                               GenericRecipeArgs()))
           .Add("gpu_only_solution",
-               SolutionRecipe("valid_base",
-                              FileReference("gpu_component", "gpu_config.pb")))
+               SolutionRecipe("gpu_base", FileReference(kManifestAssetName,
+                                                        "gpu_config.pb")))
           .Add({DeviceCategory::kGpuHighTier, "gpu_feature"},
                "gpu_only_solution"));
   ASSERT_TRUE(manifest.has_value());
@@ -322,7 +358,7 @@ TEST_F(ManifestTest, GetRequiredAssetsForSolution) {
       manifest->GetRequiredAssetsForSolution("cpu_solution");
   ASSERT_TRUE(cpu_assets.has_value());
   EXPECT_THAT(*cpu_assets,
-              UnorderedElementsAre("config_component", "adapt_component",
+              UnorderedElementsAre(kManifestAssetName, "adapt_component",
                                    "valid_component"));
 
   EXPECT_FALSE(
@@ -353,18 +389,30 @@ TEST_F(ManifestTest, PatchesLegacyUiMetadata) {
                    "future_key", "1.0", proto::MODEL_ID_V3_NANO_CPU,
                    ModelUiMetadata(static_cast<proto::ModelCategory>(99),
                                    "Future")))
+          .Add("nano_base",
+               BaseModelRecipe(FileReference("nano_v3_gpu_component", "n.bin"),
+                               GenericRecipeArgs()))
+          .Add("classifier_base",
+               BaseModelRecipe(FileReference("classifier_component", "c.bin"),
+                               GenericRecipeArgs()))
+          .Add("hidden_base",
+               BaseModelRecipe(FileReference("explicit_hidden", "h.bin"),
+                               GenericRecipeArgs()))
+          .Add("future_base",
+               BaseModelRecipe(FileReference("future_category", "f.bin"),
+                               GenericRecipeArgs()))
           .Add({DeviceCategory::kCpu, "nano_feature"},
-               SolutionRecipe("valid_base",
-                              FileReference("nano_v3_gpu_component", "c.pb")))
+               SolutionRecipe("nano_base",
+                              FileReference(kManifestAssetName, "c.pb")))
           .Add({DeviceCategory::kCpu, "classifier_feature"},
-               SolutionRecipe("valid_base",
-                              FileReference("classifier_component", "c.pb")))
+               SolutionRecipe("classifier_base",
+                              FileReference(kManifestAssetName, "c.pb")))
           .Add({DeviceCategory::kCpu, "hidden_feature"},
-               SolutionRecipe("valid_base",
-                              FileReference("explicit_hidden", "c.pb")))
+               SolutionRecipe("hidden_base",
+                              FileReference(kManifestAssetName, "c.pb")))
           .Add({DeviceCategory::kCpu, "future_feature"},
-               SolutionRecipe("valid_base",
-                              FileReference("future_category", "c.pb"))));
+               SolutionRecipe("future_base",
+                              FileReference(kManifestAssetName, "c.pb"))));
   ASSERT_TRUE(result.has_value());
 
   const proto::OnDemandComponent* nano =

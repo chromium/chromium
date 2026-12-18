@@ -135,6 +135,7 @@ message PromptTemplateOverride {
 
 // A recipe for a base model (may or may not be general purpose).
 message BaseModelRecipe {
+  // Must reference an asset in Assets.on_demand_components (never "manifest").
   FileReference weights_file = 1;
 
   enum BackendType {
@@ -174,6 +175,7 @@ message BaseModelRecipe {
 message AdaptationRecipe {
   // The identifier of a BaseModelRecipe for this adaptation.
   string base_model_recipe_id = 1;
+  // Must reference an asset in Assets.on_demand_components (never "manifest").
   FileReference weights_file = 2;
 }
 
@@ -196,6 +198,8 @@ message SolutionRecipe {
   // PostprocessedModelRecipe that provides the model for this use case.
   string model_recipe_id = 1;
   // Which file contains a serialized SolutionConfig for this use case.
+  // Temporarily required to reference the "manifest" asset; moving configs to
+  // separate components later will require dedicated client handling.
   FileReference config_file = 3;
 
   // Controls whether this solution can be served or downloaded.

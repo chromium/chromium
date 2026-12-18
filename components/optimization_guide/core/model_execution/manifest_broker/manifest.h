@@ -49,6 +49,15 @@ inline constexpr const base::FilePath::CharType kManifestFileName[] =
 
 // Manifest is a C++ representation of the manifest proto. It provides APIs for
 // getting the information needed by the model broker implementation.
+//
+// Invariants for all valid `Manifest` instances:
+// - Model weight assets (`BaseModelRecipe::weights_file`,
+//   `AdaptationRecipe::weights_file`) always reference an
+//   `on_demand_components` asset (never `kManifestAssetName`).
+// - `SolutionRecipe::config_file` always references `kManifestAssetName`.
+//   Note: this second constraint is temporary; configs may move to separate
+//   components later with dedicated handling, so code assuming it should
+//   document the dependency.
 class Manifest final {
  public:
   using AssetId = std::string;

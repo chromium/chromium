@@ -117,17 +117,18 @@ std::optional<Manifest::ParseError> CheckUniqueIdentifiers(
 std::optional<Manifest::ParseError> ValidateReferences(
     const proto::Manifest& manifest) {
   const proto::Recipes& recipes = manifest.recipes();
-  auto is_valid_asset = [&](const std::string& asset_id) {
-    return asset_id == kManifestAssetName ||
-           manifest.assets().on_demand_components().contains(asset_id);
-  };
+  const auto& on_demand_components = manifest.assets().on_demand_components();
   for (const auto& [_, solution] : manifest.recipes().solutions()) {
     if (!recipes.adaptations().contains(solution.model_recipe_id()) &&
         !recipes.postprocessed_models().contains(solution.model_recipe_id()) &&
         !recipes.base_models().contains(solution.model_recipe_id())) {
       return Manifest::ParseError::kMissingIdentifier;
     }
-    if (!is_valid_asset(solution.config_file().asset_id())) {
+    // Temporarily require solution configs to live in the manifest asset.
+    // Moving configs to separate components later will require dedicated
+    // handling for that asset, so callers may assume this invariant if they
+    // document the dependency.
+    if (solution.config_file().asset_id() != kManifestAssetName) {
       return Manifest::ParseError::kMissingIdentifier;
     }
   }
@@ -136,7 +137,7 @@ std::optional<Manifest::ParseError> ValidateReferences(
     if (!recipes.base_models().contains(adaptation.base_model_recipe_id())) {
       return Manifest::ParseError::kMissingIdentifier;
     }
-    if (!is_valid_asset(adaptation.weights_file().asset_id())) {
+    if (!on_demand_components.contains(adaptation.weights_file().asset_id())) {
       return Manifest::ParseError::kMissingIdentifier;
     }
   }
@@ -154,7 +155,7 @@ std::optional<Manifest::ParseError> ValidateReferences(
   }
 
   for (const auto& [_, base_model] : manifest.recipes().base_models()) {
-    if (!is_valid_asset(base_model.weights_file().asset_id())) {
+    if (!on_demand_components.contains(base_model.weights_file().asset_id())) {
       return Manifest::ParseError::kMissingIdentifier;
     }
   }
