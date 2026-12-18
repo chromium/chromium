@@ -41,10 +41,10 @@
 #include "components/cronet/android/cronet_jni_headers/CronetBidirectionalStream_jni.h"
 #include "components/cronet/android/cronet_jni_headers/CronetMetrics_jni.h"
 
-using base::android::ConvertUTF8ToJavaString;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using base::android::ConvertUTF8ToJavaString;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -67,12 +67,11 @@ CronetMetrics::CronetMetrics() = default;
 CronetMetrics::CronetMetrics(const CronetMetrics& metrics) = default;
 CronetMetrics::~CronetMetrics() = default;
 
-PendingWriteData::PendingWriteData(
-    JNIEnv* env,
-    const JavaRef<jobjectArray>& jwrite_buffer_list,
-    const JavaRef<jintArray>& jwrite_buffer_pos_list,
-    const JavaRef<jintArray>& jwrite_buffer_limit_list,
-    bool jwrite_end_of_stream) {
+PendingWriteData::PendingWriteData(JNIEnv* env,
+                                   JavaRef<jobjectArray> jwrite_buffer_list,
+                                   JavaRef<jintArray> jwrite_buffer_pos_list,
+                                   JavaRef<jintArray> jwrite_buffer_limit_list,
+                                   bool jwrite_end_of_stream) {
   this->jwrite_buffer_list.Reset(jwrite_buffer_list);
   this->jwrite_buffer_pos_list.Reset(jwrite_buffer_pos_list);
   this->jwrite_buffer_limit_list.Reset(jwrite_buffer_limit_list);
@@ -88,7 +87,7 @@ PendingWriteData::~PendingWriteData() {
 
 static int64_t JNI_CronetBidirectionalStream_CreateBidirectionalStream(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbidi_stream,
+    JavaRef<jobject> jbidi_stream,
     int64_t jurl_request_context_adapter,
     bool jsend_request_headers_automatically,
     bool jtraffic_stats_tag_set,
@@ -113,7 +112,7 @@ static int64_t JNI_CronetBidirectionalStream_CreateBidirectionalStream(
 CronetBidirectionalStreamAdapter::CronetBidirectionalStreamAdapter(
     CronetContextAdapter* context,
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbidi_stream,
+    JavaRef<jobject> jbidi_stream,
     bool send_request_headers_automatically,
     bool traffic_stats_tag_set,
     int32_t traffic_stats_tag,
@@ -142,13 +141,12 @@ void CronetBidirectionalStreamAdapter::SendRequestHeaders(JNIEnv* env) {
           base::Unretained(this)));
 }
 
-int32_t CronetBidirectionalStreamAdapter::Start(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& jurl,
-    int32_t jpriority,
-    const base::android::JavaRef<jstring>& jmethod,
-    const base::android::JavaRef<jobjectArray>& jheaders,
-    bool jend_of_stream) {
+int32_t CronetBidirectionalStreamAdapter::Start(JNIEnv* env,
+                                                JavaRef<jstring> jurl,
+                                                int32_t jpriority,
+                                                JavaRef<jstring> jmethod,
+                                                JavaRef<jobjectArray> jheaders,
+                                                bool jend_of_stream) {
   // Prepare request info here to be able to return the error.
   std::unique_ptr<net::BidirectionalStreamRequestInfo> request_info(
       new net::BidirectionalStreamRequestInfo());
@@ -185,11 +183,10 @@ int32_t CronetBidirectionalStreamAdapter::Start(
   return 0;
 }
 
-bool CronetBidirectionalStreamAdapter::ReadData(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbyte_buffer,
-    int32_t jposition,
-    int32_t jlimit) {
+bool CronetBidirectionalStreamAdapter::ReadData(JNIEnv* env,
+                                                JavaRef<jobject> jbyte_buffer,
+                                                int32_t jposition,
+                                                int32_t jlimit) {
   DCHECK_LT(jposition, jlimit);
 
   scoped_refptr<IOBufferWithByteBuffer> read_buffer(
@@ -206,9 +203,9 @@ bool CronetBidirectionalStreamAdapter::ReadData(
 
 bool CronetBidirectionalStreamAdapter::WritevData(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& jbyte_buffers,
-    const base::android::JavaRef<jintArray>& jbyte_buffers_pos,
-    const base::android::JavaRef<jintArray>& jbyte_buffers_limit,
+    JavaRef<jobjectArray> jbyte_buffers,
+    JavaRef<jintArray> jbyte_buffers_pos,
+    JavaRef<jintArray> jbyte_buffers_limit,
     bool jend_of_stream) {
   size_t buffers_array_size = SafeGetArrayLength(env, jbyte_buffers.obj());
   size_t pos_array_size = SafeGetArrayLength(env, jbyte_buffers.obj());
@@ -268,7 +265,7 @@ void CronetBidirectionalStreamAdapter::Destroy(JNIEnv* env) {
 void CronetBidirectionalStreamAdapter::OnStreamReady(
     bool request_headers_sent) {
   DCHECK(context_->IsOnNetworkThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetBidirectionalStream_onStreamReady(
       env, owner_, request_headers_sent ? JNI_TRUE : JNI_FALSE);
 }
@@ -277,7 +274,7 @@ void CronetBidirectionalStreamAdapter::OnHeadersReceived(
     const quiche::HttpHeaderBlock& response_headers,
     const net::ProxyInfo& used_proxy_info) {
   DCHECK(context_->IsOnNetworkThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Get http status code from response headers.
   int32_t http_status_code = 0;
   const auto http_status_header = response_headers.find(":status");
@@ -311,7 +308,7 @@ void CronetBidirectionalStreamAdapter::OnHeadersReceived(
 
 void CronetBidirectionalStreamAdapter::OnDataRead(int bytes_read) {
   DCHECK(context_->IsOnNetworkThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetBidirectionalStream_onReadCompleted(
       env, owner_, read_buffer_->byte_buffer(), bytes_read,
       read_buffer_->initial_position(), read_buffer_->initial_limit(),
@@ -325,7 +322,7 @@ void CronetBidirectionalStreamAdapter::OnDataSent() {
   DCHECK(context_->IsOnNetworkThread());
   DCHECK(pending_write_data_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Call into Java.
   cronet::Java_CronetBidirectionalStream_onWritevCompleted(
       env, owner_, pending_write_data_->jwrite_buffer_list,
@@ -340,7 +337,7 @@ void CronetBidirectionalStreamAdapter::OnDataSent() {
 void CronetBidirectionalStreamAdapter::OnTrailersReceived(
     const quiche::HttpHeaderBlock& response_trailers) {
   DCHECK(context_->IsOnNetworkThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetBidirectionalStream_onResponseTrailersReceived(
       env, owner_, GetHeadersArray(env, response_trailers));
 }
@@ -348,7 +345,7 @@ void CronetBidirectionalStreamAdapter::OnTrailersReceived(
 void CronetBidirectionalStreamAdapter::OnFailed(int error) {
   DCHECK(context_->IsOnNetworkThread());
   stream_failed_ = true;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   net::NetErrorDetails net_error_details;
   bidi_stream_->PopulateNetErrorDetails(&net_error_details);
   cronet::Java_CronetBidirectionalStream_onError(
@@ -447,7 +444,7 @@ void CronetBidirectionalStreamAdapter::WritevDataOnNetworkThread(
 
 void CronetBidirectionalStreamAdapter::DestroyOnNetworkThreadThenCallback() {
   DCHECK(context_->IsOnNetworkThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::optional<CronetMetrics> metrics = GetMetrics();
   cronet::Java_CronetBidirectionalStream_onNativeStreamAdapterDestroyed(
       env, owner_, metrics.has_value() ? metrics->cronet_metrics : nullptr,
@@ -460,7 +457,7 @@ void CronetBidirectionalStreamAdapter::DestroyOnNetworkThreadThenCallback() {
   delete this;
 }
 
-base::android::ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<jobjectArray>
 CronetBidirectionalStreamAdapter::GetHeadersArray(
     JNIEnv* env,
     const quiche::HttpHeaderBlock& header_block) {
@@ -489,7 +486,7 @@ CronetBidirectionalStreamAdapter::GetHeadersArray(
 }
 
 std::optional<CronetMetrics> CronetBidirectionalStreamAdapter::GetMetrics() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // There can exist a scenario where we don't have an underlying bidi stream
   // but the adapter has been created (e.g. user passes bad headers). In this
   // scenario, there will be no metrics.

@@ -9,12 +9,11 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "net/base/io_buffer.h"
 #include "net/base/upload_data_stream.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -27,7 +26,7 @@ class TestUploadDataStreamHandler {
   TestUploadDataStreamHandler(
       std::unique_ptr<net::UploadDataStream> upload_data_stream,
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jtest_upload_data_stream_handler,
+      jni_zero::JavaRef<jobject> jtest_upload_data_stream_handler,
       int64_t jcontext_adapter);
 
   TestUploadDataStreamHandler(const TestUploadDataStreamHandler&) = delete;
@@ -93,7 +92,7 @@ class TestUploadDataStreamHandler {
   scoped_refptr<net::IOBufferWithSize> read_buffer_;
   // A Java reference pointer for calling methods on the Java
   // TestUploadDataStreamHandler object. Initialized during construction.
-  base::android::ScopedJavaGlobalRef<jobject> jtest_upload_data_stream_handler_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jtest_upload_data_stream_handler_;
 };
 
 }  // namespace cronet

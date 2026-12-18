@@ -6,12 +6,12 @@
 #include <string>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/content_relationship_verification/digital_asset_links_handler.h"
 #include "content/public/browser/android/browser_context_handle.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -37,10 +37,10 @@ namespace installedapp {
 static void
 JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jhandle,
-    const base::android::JavaRef<jstring>& jwebDomain,
-    const base::android::JavaRef<jstring>& jmanifestUrl,
-    const base::android::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jobject> jhandle,
+    jni_zero::JavaRef<jstring> jwebDomain,
+    jni_zero::JavaRef<jstring> jmanifestUrl,
+    jni_zero::JavaRef<jobject> jcallback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(jhandle);
 
@@ -50,7 +50,7 @@ JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
       base::android::ConvertJavaStringToUTF8(env, jmanifestUrl);
   auto callback =
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
 
   auto handler = std::make_unique<
       content_relationship_verification::DigitalAssetLinksHandler>(

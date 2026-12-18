@@ -45,11 +45,10 @@ std::unique_ptr<EyeDropperBridge> EyeDropperBridge::Create(
   }
 
   auto bridge = base::WrapUnique(new EyeDropperBridge(listener));
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_eye_dropper =
-      Java_EyeDropperBridge_create(
-          env, jni_zero::MakeRaw(bridge.get()),
-          window_android);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> j_eye_dropper =
+      Java_EyeDropperBridge_create(env, jni_zero::MakeRaw(bridge.get()),
+                                   window_android);
   if (j_eye_dropper.is_null()) {
     return nullptr;
   }
@@ -63,7 +62,7 @@ EyeDropperBridge::EyeDropperBridge(content::EyeDropperListener* listener)
 
 EyeDropperBridge::~EyeDropperBridge() {
   if (!j_eye_dropper_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_EyeDropperBridge_destroy(env, j_eye_dropper_);
   }
 }

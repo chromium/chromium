@@ -38,12 +38,12 @@
 #include "components/cronet/android/cronet_jni_headers/CronetUrlRequest_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace cronet {
 namespace {
 
-base::android::ScopedJavaLocalRef<jobjectArray> ConvertResponseHeadersToJava(
+jni_zero::ScopedJavaLocalRef<jobjectArray> ConvertResponseHeadersToJava(
     JNIEnv* env,
     const net::HttpResponseHeaders* headers) {
   std::vector<std::string> response_headers;
@@ -64,9 +64,9 @@ base::android::ScopedJavaLocalRef<jobjectArray> ConvertResponseHeadersToJava(
 
 static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     JNIEnv* env,
-    const JavaRef<jobject>& jurl_request,
+    JavaRef<jobject> jurl_request,
     int64_t jurl_request_context_adapter,
-    const JavaRef<jstring>& jurl_string,
+    JavaRef<jstring> jurl_string,
     int32_t jpriority,
     bool jdisable_cache,
     bool jdisable_connection_migration,
@@ -75,11 +75,11 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     bool jtraffic_stats_uid_set,
     int32_t jtraffic_stats_uid,
     int32_t jidempotency,
-    const base::android::JavaRef<jbyteArray>& jdictionary_sha256_hash,
-    const base::android::JavaRef<jobject>& jdictionary_byte_buffer,
+    JavaRef<jbyteArray> jdictionary_sha256_hash,
+    JavaRef<jobject> jdictionary_byte_buffer,
     int32_t jdictionary_position,
     int32_t jdictionary_limit,
-    const base::android::JavaRef<jstring>& jdictionary_id,
+    JavaRef<jstring> jdictionary_id,
     int64_t jnetwork_handle) {
   CHECK(jdictionary_id);
   CronetContextAdapter* context_adapter =
@@ -112,7 +112,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
 CronetURLRequestAdapter::CronetURLRequestAdapter(
     CronetContextAdapter* context,
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jurl_request,
+    JavaRef<jobject> jurl_request,
     const GURL& url,
     net::RequestPriority priority,
     bool jdisable_cache,
@@ -144,14 +144,14 @@ CronetURLRequestAdapter::~CronetURLRequestAdapter() {
 }
 
 bool CronetURLRequestAdapter::SetHttpMethod(JNIEnv* env,
-                                            const JavaRef<jstring>& jmethod) {
+                                            JavaRef<jstring> jmethod) {
   std::string method(base::android::ConvertJavaStringToUTF8(env, jmethod));
   return request_->SetHttpMethod(method) ? JNI_TRUE : JNI_FALSE;
 }
 
 bool CronetURLRequestAdapter::AddRequestHeader(JNIEnv* env,
-                                               const JavaRef<jstring>& jname,
-                                               const JavaRef<jstring>& jvalue) {
+                                               JavaRef<jstring> jname,
+                                               JavaRef<jstring> jvalue) {
   std::string name(base::android::ConvertJavaStringToUTF8(env, jname));
   std::string value(base::android::ConvertJavaStringToUTF8(env, jvalue));
   return request_->AddRequestHeader(name, value) ? JNI_TRUE : JNI_FALSE;
@@ -166,10 +166,9 @@ void CronetURLRequestAdapter::Start(JNIEnv* env) {
   request_->Start();
 }
 
-void CronetURLRequestAdapter::GetStatus(
-    JNIEnv* env,
-    const JavaRef<jobject>& jstatus_listener) {
-  base::android::ScopedJavaGlobalRef<jobject> status_listener_ref;
+void CronetURLRequestAdapter::GetStatus(JNIEnv* env,
+                                        JavaRef<jobject> jstatus_listener) {
+  jni_zero::ScopedJavaGlobalRef<jobject> status_listener_ref;
   status_listener_ref.Reset(env, jstatus_listener);
   request_->GetStatus(base::BindOnce(&CronetURLRequestAdapter::OnStatus,
                                      base::Unretained(this),
@@ -181,7 +180,7 @@ void CronetURLRequestAdapter::FollowDeferredRedirect(JNIEnv* env) {
 }
 
 bool CronetURLRequestAdapter::ReadData(JNIEnv* env,
-                                       const JavaRef<jobject>& jbyte_buffer,
+                                       JavaRef<jobject> jbyte_buffer,
                                        int32_t jposition,
                                        int32_t jlimit) {
   DCHECK_LT(jposition, jlimit);
@@ -212,7 +211,7 @@ void CronetURLRequestAdapter::OnReceivedRedirect(
     const std::string& negotiated_protocol,
     const std::string& proxy_server,
     int64_t received_byte_count) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onRedirectReceived(
       env, owner_, ConvertUTF8ToJavaString(env, new_location), http_status_code,
       ConvertUTF8ToJavaString(env, http_status_text),
@@ -231,7 +230,7 @@ void CronetURLRequestAdapter::OnResponseStarted(
     const std::string& proxy_server,
     int64_t received_byte_count,
     bool is_proxied) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onResponseStarted(
       env, owner_, http_status_code,
       ConvertUTF8ToJavaString(env, http_status_text),
@@ -248,7 +247,7 @@ void CronetURLRequestAdapter::OnReadCompleted(
     int64_t received_byte_count) {
   IOBufferWithByteBuffer* read_buffer =
       reinterpret_cast<IOBufferWithByteBuffer*>(buffer.get());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onReadCompleted(
       env, owner_, read_buffer->byte_buffer(), bytes_read,
       read_buffer->initial_position(), read_buffer->initial_limit(),
@@ -256,7 +255,7 @@ void CronetURLRequestAdapter::OnReadCompleted(
 }
 
 void CronetURLRequestAdapter::OnSucceeded(int64_t received_byte_count) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onSucceeded(env, owner_, received_byte_count);
 }
 
@@ -265,7 +264,7 @@ void CronetURLRequestAdapter::OnError(int net_error,
                                       quic::ConnectionCloseSource source,
                                       const std::string& error_string,
                                       int64_t received_byte_count) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onError(
       env, owner_, NetErrorToUrlRequestError(net_error), net_error, quic_error,
       (int)NetSourceToJavaSource(source),
@@ -273,20 +272,20 @@ void CronetURLRequestAdapter::OnError(int net_error,
 }
 
 void CronetURLRequestAdapter::OnCanceled() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onCanceled(env, owner_);
 }
 
 void CronetURLRequestAdapter::OnDestroyed() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onNativeAdapterDestroyed(env, owner_);
   // |this| adapter will be destroyed by the owner after return from this call.
 }
 
 void CronetURLRequestAdapter::OnStatus(
-    const base::android::ScopedJavaGlobalRef<jobject>& status_listener_ref,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& status_listener_ref,
     net::LoadState load_status) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   cronet::Java_CronetUrlRequest_onStatus(env, owner_, status_listener_ref,
                                          load_status);
 }
@@ -311,7 +310,7 @@ void CronetURLRequestAdapter::OnMetricsCollected(
     int64_t received_bytes_count,
     bool quic_connection_migration_attempted,
     bool quic_connection_migration_successful) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CronetUrlRequest_onMetricsCollected(
       env, owner_,
       metrics_util::ConvertTime(start_ticks, start_ticks, start_time),

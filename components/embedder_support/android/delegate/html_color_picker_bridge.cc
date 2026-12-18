@@ -15,8 +15,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/web_contents_delegate_jni/HtmlColorPickerBridge_jni.h"
 
-using base::android::JavaRef;
-
 namespace web_contents_delegate_android {
 
 HtmlColorPickerBridge::HtmlColorPickerBridge(
@@ -24,7 +22,7 @@ HtmlColorPickerBridge::HtmlColorPickerBridge(
     SkColor initial_color,
     const std::vector<blink::mojom::ColorSuggestionPtr>& suggestions)
     : web_contents_(web_contents) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // End with the initial color if no window was found.
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
@@ -57,14 +55,14 @@ HtmlColorPickerBridge::HtmlColorPickerBridge(
 
 HtmlColorPickerBridge::~HtmlColorPickerBridge() {
   if (!j_color_chooser_.is_null()) {
-    JNIEnv* env = AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_HtmlColorPickerBridge_detach(env, j_color_chooser_);
   }
 }
 
 void HtmlColorPickerBridge::End() {
   if (!j_color_chooser_.is_null()) {
-    JNIEnv* env = AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_HtmlColorPickerBridge_closeColorPicker(env, j_color_chooser_);
   }
 }

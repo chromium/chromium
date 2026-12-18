@@ -4,9 +4,7 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "components/cronet/android/test/cronet_test_util.h"
@@ -20,11 +18,12 @@
 #include "net/dns/public/dns_query_type.h"
 #include "net/dns/public/host_resolver_source.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_tests_jni_headers/ExperimentalOptionsTest_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace cronet {
 
@@ -59,7 +58,7 @@ void WriteToHostCacheOnNetworkThread(int64_t jcontext_adapter,
 static void JNI_ExperimentalOptionsTest_WriteToHostCache(
     JNIEnv* env,
     int64_t jcontext_adapter,
-    const JavaRef<jstring>& jaddress) {
+    JavaRef<jstring> jaddress) {
   TestUtil::RunAfterContextInit(
       jcontext_adapter,
       base::BindOnce(&WriteToHostCacheOnNetworkThread, jcontext_adapter,

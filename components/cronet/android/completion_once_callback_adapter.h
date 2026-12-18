@@ -7,10 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/task/single_thread_task_runner.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -25,7 +25,7 @@ class CompletionOnceCallbackAdapter final {
   // counterpart, CompletionOnceCallback. Ownership is then passed to
   // Cronet's embedder. This will be cleaned up only after the Java counterside
   // calls Run.
-  static base::android::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<jobject> Create(
       scoped_refptr<base::SingleThreadTaskRunner> task_runner,
       net::CompletionOnceCallback callback);
 

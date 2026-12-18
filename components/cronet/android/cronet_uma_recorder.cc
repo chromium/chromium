@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -23,6 +22,7 @@
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 // Generated JNI header must be included.
 #include "components/cronet/android/cronet_jni_headers/CronetUmaRecorder_jni.h"
 
@@ -171,7 +171,7 @@ void CronetUmaRecorder::ProcessQueue() {
     should_reschedule = !queue_.empty();
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   for (const auto& sample : samples_to_process) {
     Java_CronetUmaRecorder_logCronetUmaHistogram(
         env, static_cast<int64_t>(sample.hash), sample.value);

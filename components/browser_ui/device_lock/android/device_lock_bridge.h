@@ -6,7 +6,6 @@
 #define COMPONENTS_BROWSER_UI_DEVICE_LOCK_ANDROID_DEVICE_LOCK_BRIDGE_H_
 
 #include <jni.h>
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 
 namespace ui {

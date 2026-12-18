@@ -6,11 +6,10 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/test/task_environment.h"
 #include "components/messages/android/test/messages_test_helper.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace messages {
 
@@ -26,8 +25,8 @@ TEST_F(MessageWrapperTest, ClearsJavaPointerOnDestruction) {
       std::make_unique<MessageWrapper>(MessageIdentifier::TEST_MESSAGE);
 
   // Keep a reference to the Java object before destroying the C++ object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object;
-  java_object.Reset(base::android::AttachCurrentThread(),
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object;
+  java_object.Reset(jni_zero::AttachCurrentThread(),
                     message_wrapper->GetJavaMessageWrapper());
 
   // Verify it is not 0 initially.

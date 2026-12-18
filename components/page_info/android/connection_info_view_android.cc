@@ -4,7 +4,6 @@
 
 #include "components/page_info/android/connection_info_view_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/page_info/android/page_info_client.h"
@@ -27,15 +26,15 @@
 
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::WebContents;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 // static
 static jni_zero::JniUniquePtr<ConnectionInfoViewAndroid>
 JNI_ConnectionInfoView_Init(JNIEnv* env,
-                            const JavaRef<jobject>& obj,
-                            const JavaRef<jobject>& java_web_contents) {
+                            JavaRef<jobject> obj,
+                            JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   DCHECK(web_contents);
@@ -46,7 +45,7 @@ JNI_ConnectionInfoView_Init(JNIEnv* env,
 
 ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_page_info_pop,
+    JavaRef<jobject> java_page_info_pop,
     WebContents* web_contents) {
   page_info_client_ = page_info::GetPageInfoClient();
   DCHECK(page_info_client_);
@@ -69,13 +68,13 @@ ConnectionInfoViewAndroid::~ConnectionInfoViewAndroid() = default;
 
 void ConnectionInfoViewAndroid::ResetCertDecisions(
     JNIEnv* env,
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> java_web_contents) {
   presenter_->OnRevokeSSLErrorBypassButtonPressed();
 }
 
 void ConnectionInfoViewAndroid::SetIdentityInfo(
     const IdentityInfo& identity_info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   {
     int icon_id = page_info_client_->GetJavaResourceId(

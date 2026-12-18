@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -28,6 +27,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/single_request_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -35,10 +35,10 @@
 #include "components/navigation_interception/jni_headers/InterceptNavigationDelegate_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserThread;
 using content::RenderViewHost;
 using content::WebContents;
+using jni_zero::ScopedJavaLocalRef;
 using ui::PageTransition;
 
 namespace navigation_interception {
@@ -203,7 +203,7 @@ void InterceptNavigationDelegate::MaybeCreateAndAdd(
 
 InterceptNavigationDelegate::InterceptNavigationDelegate(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& jdelegate,
+    jni_zero::JavaRef<jobject> jdelegate,
     bool escape_external_handler_value)
     : escape_external_handler_value_(escape_external_handler_value) {
   CHECK(!jdelegate.is_null());
@@ -214,7 +214,7 @@ InterceptNavigationDelegate::InterceptNavigationDelegate(
 InterceptNavigationDelegate::InterceptNavigationDelegate() = default;
 
 InterceptNavigationDelegate::~InterceptNavigationDelegate() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_InterceptNavigationDelegate_destroyFromNative(
       env, reinterpret_cast<intptr_t>(this));
 }
@@ -239,7 +239,7 @@ void InterceptNavigationDelegate::ShouldIgnoreNavigation(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
@@ -291,7 +291,7 @@ void InterceptNavigationDelegate::OnShouldIgnoreNavigationResult(
 }
 
 void InterceptNavigationDelegate::RequestFinishPendingShouldIgnoreCheck() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
@@ -308,7 +308,7 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
     bool has_user_gesture,
     const std::optional<url::Origin>& initiating_origin,
     mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
@@ -394,7 +394,7 @@ void InterceptNavigationDelegate::MaybeHandleSubframeAction() {
 }
 
 void InterceptNavigationDelegate::OnResourceRequestWithGesture() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
   if (jdelegate.is_null()) {
     return;
@@ -404,7 +404,7 @@ void InterceptNavigationDelegate::OnResourceRequestWithGesture() {
 
 void InterceptNavigationDelegate::OnSubframeAsyncActionTaken(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_gurl) {
+    jni_zero::JavaRef<jobject> j_gurl) {
   // subframe_redirect_url_ no longer empty indicates the async action has been
   // taken.
   subframe_redirect_url_ =
@@ -414,15 +414,15 @@ void InterceptNavigationDelegate::OnSubframeAsyncActionTaken(
   MaybeHandleSubframeAction();
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-InterceptNavigationDelegate::GetJavaDelegate(JNIEnv* env) {
+ScopedJavaLocalRef<jobject> InterceptNavigationDelegate::GetJavaDelegate(
+    JNIEnv* env) {
   return Java_InterceptNavigationDelegate_get(env,
                                               reinterpret_cast<intptr_t>(this));
 }
 
 static void JNI_InterceptNavigationDelegate_OnShouldIgnoreNavigationResult(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     bool should_ignore) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

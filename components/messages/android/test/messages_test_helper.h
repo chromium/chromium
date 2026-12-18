@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace messages {
@@ -25,7 +25,7 @@ class MessagesTestHelper {
 
   int GetMessageCount(ui::WindowAndroid* window_android);
   int GetMessageIdentifier(ui::WindowAndroid* window_android, int index);
-  int64_t GetNativePtr(const base::android::JavaRef<jobject>& message_wrapper);
+  int64_t GetNativePtr(jni_zero::JavaRef<jobject> message_wrapper);
 
   // Attach a test-only simplified message dispatcher to the window android.
   // This is required to listen to events like message enqueued.
@@ -41,7 +41,7 @@ class MessagesTestHelper {
   void OnMessageEnqueued(JNIEnv* env);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
 
   base::OnceClosure on_message_enqueued_callback_;
 };

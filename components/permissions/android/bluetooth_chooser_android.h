@@ -7,9 +7,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -28,12 +26,12 @@ class BluetoothChooserAndroid final : public content::BluetoothChooser {
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
-      base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>(
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
           JNIEnv*,
-          base::android::JavaRef<jobject>,
+          jni_zero::JavaRef<jobject>,
           const std::u16string&,
           JniIntWrapper,
-          base::android::JavaRef<jobject>,
+          jni_zero::JavaRef<jobject>,
           int64_t)>;
 
   // Both frame and event_handler must outlive the BluetoothChooserAndroid.
@@ -82,7 +80,7 @@ class BluetoothChooserAndroid final : public content::BluetoothChooser {
 
   void OpenHelpLink(content::BluetoothChooserEvent event);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
 
   raw_ptr<content::WebContents> web_contents_;
   BluetoothChooser::EventHandler event_handler_;

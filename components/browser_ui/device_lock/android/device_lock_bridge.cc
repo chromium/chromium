@@ -6,14 +6,11 @@
 
 #include "base/android/callback_android.h"
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/browser_ui/device_lock/android/device_lock_bridge_jni_headers/DeviceLockBridge_jni.h"
-
-using base::android::JavaRef;
 
 DeviceLockBridge::DeviceLockBridge() = default;
 
@@ -33,7 +30,7 @@ void DeviceLockBridge::LaunchDeviceLockUiIfNeededBeforeRunningCallback(
   }
 
   CHECK(callback);
-  auto* env = base::android::AttachCurrentThread();
+  auto* env = jni_zero::AttachCurrentThread();
   Java_DeviceLockBridge_launchDeviceLockUiBeforeRunningCallback(
       env, window_android->GetJavaObject(),
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
@@ -49,13 +46,12 @@ bool DeviceLockBridge::RequiresDeviceLock() {
 }
 
 bool DeviceLockBridge::IsDeviceSecure() {
-  return Java_DeviceLockBridge_isDeviceSecure(
-      base::android::AttachCurrentThread());
+  return Java_DeviceLockBridge_isDeviceSecure(jni_zero::AttachCurrentThread());
 }
 
 bool DeviceLockBridge::DeviceLockPageHasBeenPassed() {
   return Java_DeviceLockBridge_deviceLockPageHasBeenPassed(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 DEFINE_JNI(DeviceLockBridge)

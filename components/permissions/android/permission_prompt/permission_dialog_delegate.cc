@@ -40,7 +40,7 @@ void PermissionDialogJavaDelegate::CreateJavaDelegate(
     PermissionDialogDelegate* owner) {
   // Create our Java counterpart, which manages the lifetime of
   // PermissionDialogDelegate.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_one_time = PermissionUtil::DoesSupportTemporaryGrants(
       permission_prompt_->GetContentSettingType(0));
   j_delegate_.Reset(Java_PermissionDialogDelegate_create(
@@ -60,7 +60,7 @@ void PermissionDialogJavaDelegate::CreateJavaDelegate(
 
 void PermissionDialogJavaDelegate::CreateDialog(
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Send the Java delegate to the Java PermissionDialogController for display.
   // When the Java delegate is no longer needed it will in turn reset the native
   // java delegate (PermissionDialogJavaDelegate).
@@ -80,7 +80,7 @@ void PermissionDialogJavaDelegate::GetAndUpdateRequestingOriginFavicon(
           web_contents->GetBrowserContext());
   CHECK(favicon_service);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   int iconSizeInPx =
       Java_PermissionDialogDelegate_getIconSizeInPx(env, j_delegate_);
 
@@ -103,19 +103,19 @@ void PermissionDialogJavaDelegate::OnRequestingOriginFaviconLoaded(
     gfx::Image image =
         gfx::Image::CreateFrom1xPNGBytes(favicon_result.bitmap_data);
     const SkBitmap* bitmap = image.ToSkBitmap();
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_PermissionDialogDelegate_updateIcon(env, j_delegate_,
                                              gfx::ConvertToJavaBitmap(*bitmap));
   }
 }
 
 void PermissionDialogJavaDelegate::DismissDialog() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionDialogDelegate_dismissFromNative(env, j_delegate_);
 }
 
 void PermissionDialogJavaDelegate::NotifyPermissionAllowed() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionDialogDelegate_notifyPermissionAllowed(env, j_delegate_);
 }
 
@@ -123,14 +123,14 @@ void PermissionDialogJavaDelegate::ClearNativePtr() {
   if (!j_delegate_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionDialogDelegate_clearNativePtr(env, j_delegate_);
 }
 
 void PermissionDialogJavaDelegate::UpdateDialog() {
   CHECK(permission_prompt_->GetEmbeddedPromptVariant() !=
         EmbeddedPermissionPromptFlowModel::Variant::kUninitialized);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_one_time = PermissionUtil::DoesSupportTemporaryGrants(
       permission_prompt_->GetContentSettingType(0));
   Java_PermissionDialogDelegate_updateDialog(

@@ -10,9 +10,9 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "components/messages/android/message_enums.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace messages {
@@ -109,15 +109,14 @@ class MessageWrapper {
   void HandleSecondaryMenuItemSelected(JNIEnv* env, int item_id);
   void HandleDismissCallback(JNIEnv* env, int dismiss_reason);
 
-  const base::android::JavaRef<jobject>& GetJavaMessageWrapper() const;
+  const jni_zero::JavaRef<jobject>& GetJavaMessageWrapper() const;
 
   // Called by the bridge when the message is successfully enqueued.
   // WindowAndroid reference is retained and used for locating MessageDispatcher
   // instance when the message is dismissed.
-  void SetMessageEnqueued(
-      const base::android::JavaRef<jobject>& java_window_android);
+  void SetMessageEnqueued(jni_zero::JavaRef<jobject> java_window_android);
 
-  const base::android::JavaRef<jobject>& java_window_android() {
+  const jni_zero::JavaRef<jobject>& java_window_android() {
     return java_window_android_;
   }
 
@@ -126,14 +125,14 @@ class MessageWrapper {
   const SkBitmap GetIconBitmap();
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_message_wrapper_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_message_wrapper_;
   base::OnceClosure action_callback_;
   base::RepeatingClosure secondary_action_callback_;
   SecondaryMenuItemSelectedCallback secondary_menu_item_selected_callback_;
   DismissCallback dismiss_callback_;
   // True if message is in queue.
   bool is_in_queue_;
-  base::android::ScopedJavaGlobalRef<jobject> java_window_android_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_window_android_;
 
   SecondaryMenuMaxSize secondary_menu_max_size_ = SecondaryMenuMaxSize::SMALL;
 };

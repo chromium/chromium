@@ -7,7 +7,6 @@
 
 #include <variant>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/content_settings/core/common/content_settings.h"
@@ -15,8 +14,7 @@
 #include "components/permissions/permission_util.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "content/public/browser/web_contents_observer.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -54,7 +52,7 @@ class PermissionDialogJavaDelegate {
   void ClearNativePtr();
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_delegate_;
   raw_ptr<PermissionPromptAndroid, DanglingUntriaged> permission_prompt_;
 
   // The task tracker for loading favicons.
@@ -126,13 +124,13 @@ class PermissionDialogDelegate : public content::WebContentsObserver {
   void PrimaryPageChanged(content::Page&) override;
   void WebContentsDestroyed() override;
 
-  base::android::ScopedJavaLocalRef<jstring> GetPositiveButtonText(
+  jni_zero::ScopedJavaLocalRef<jstring> GetPositiveButtonText(
       JNIEnv* env,
       bool is_one_time) const;
-  base::android::ScopedJavaLocalRef<jstring> GetNegativeButtonText(
+  jni_zero::ScopedJavaLocalRef<jstring> GetNegativeButtonText(
       JNIEnv* env,
       bool is_one_time) const;
-  base::android::ScopedJavaLocalRef<jstring> GetPositiveEphemeralButtonText(
+  jni_zero::ScopedJavaLocalRef<jstring> GetPositiveEphemeralButtonText(
       JNIEnv* env,
       bool is_one_time) const;
   // `permission_prompt_` owns and outlives this object, this is safe to use.

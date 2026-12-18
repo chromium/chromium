@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/string_number_conversions.h"
@@ -33,6 +32,7 @@
 #include "services/network/public/cpp/loading_params.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace embedder_support {
 
@@ -56,7 +56,7 @@ void OpenInputStreamOnWorkerThread(
     scoped_refptr<base::SingleThreadTaskRunner> job_thread_task_runner,
     std::unique_ptr<AndroidStreamReaderURLLoader::ResponseDelegate> delegate,
     OnInputStreamOpenedCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
   std::unique_ptr<InputStream> input_stream = delegate->OpenInputStream(env);
@@ -297,7 +297,7 @@ void AndroidStreamReaderURLLoader::HeadersComplete(
   head.response_start = base::TimeTicks::Now();
   head.headers = new net::HttpResponseHeaders(status);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
   if (status_code == net::HTTP_OK) {

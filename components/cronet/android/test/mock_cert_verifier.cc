@@ -8,7 +8,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
@@ -22,11 +21,12 @@
 #include "net/cert/x509_util.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/MockCertVerifier_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace cronet {
 
@@ -53,9 +53,9 @@ static bool CalculatePublicKeySha256(const net::X509Certificate& cert,
 
 static int64_t JNI_MockCertVerifier_CreateMockCertVerifier(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& jcerts,
+    JavaRef<jobjectArray> jcerts,
     const bool jknown_root,
-    const JavaRef<jstring>& jtest_data_dir) {
+    JavaRef<jstring> jtest_data_dir) {
   base::FilePath test_data_dir(
       base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
   base::InitAndroidTestPaths(test_data_dir);

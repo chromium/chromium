@@ -4,9 +4,9 @@
 
 #include "components/permissions/android/permission_prompt/permission_clapper_quiet_icon_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "components/permissions/android/permission_prompt/permission_dialog_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace permissions {
@@ -16,7 +16,7 @@ PermissionClapperQuietIconDelegate::PermissionClapperQuietIconDelegate(
   java_window_ = GetJavaWindow(web_contents);
 
   if (java_window_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     PermissionDialogController::ShowPermissionClapperQuietIcon(env,
                                                                java_window_);
   }
@@ -24,19 +24,19 @@ PermissionClapperQuietIconDelegate::PermissionClapperQuietIconDelegate(
 
 PermissionClapperQuietIconDelegate::~PermissionClapperQuietIconDelegate() {
   if (java_window_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     PermissionDialogController::DismissPermissionClapperQuietIcon(env,
                                                                   java_window_);
   }
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 PermissionClapperQuietIconDelegate::GetJavaWindow(
     content::WebContents* web_contents) {
   if (!web_contents || !web_contents->GetTopLevelNativeWindow()) {
     return nullptr;
   }
-  return base::android::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<jobject>(
       web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 }
 

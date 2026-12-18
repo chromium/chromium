@@ -5,15 +5,15 @@
 #include "components/location/android/location_settings_impl.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "components/location/android/location_settings_dialog_outcome.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/location/android/jni_headers/LocationSettings_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 using LocationSettingsDialogOutcomeCallback =
     LocationSettings::LocationSettingsDialogOutcomeCallback;

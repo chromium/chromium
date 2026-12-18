@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "net/base/io_buffer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -23,7 +23,7 @@ class IOBufferWithByteBuffer : public net::WrappedIOBuffer {
   // written, preserved to verify that buffer is not changed externally during
   // networking operations.
   IOBufferWithByteBuffer(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& jbyte_buffer,
+                         jni_zero::JavaRef<jobject> jbyte_buffer,
                          int32_t position,
                          int32_t limit);
 
@@ -33,14 +33,12 @@ class IOBufferWithByteBuffer : public net::WrappedIOBuffer {
   int32_t initial_position() const { return initial_position_; }
   int32_t initial_limit() const { return initial_limit_; }
 
-  const base::android::JavaRef<jobject>& byte_buffer() const {
-    return byte_buffer_;
-  }
+  const jni_zero::JavaRef<jobject>& byte_buffer() const { return byte_buffer_; }
 
  private:
   ~IOBufferWithByteBuffer() override;
 
-  base::android::ScopedJavaGlobalRef<jobject> byte_buffer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> byte_buffer_;
 
   const int32_t initial_position_;
   const int32_t initial_limit_;
@@ -61,15 +59,13 @@ class ByteBufferWithIOBuffer {
   const net::IOBuffer* io_buffer() const { return io_buffer_.get(); }
   int io_buffer_len() const { return io_buffer_len_; }
 
-  const base::android::JavaRef<jobject>& byte_buffer() const {
-    return byte_buffer_;
-  }
+  const jni_zero::JavaRef<jobject>& byte_buffer() const { return byte_buffer_; }
 
  private:
   scoped_refptr<net::IOBuffer> io_buffer_;
   int io_buffer_len_;
 
-  base::android::ScopedJavaGlobalRef<jobject> byte_buffer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> byte_buffer_;
 };
 
 }  // namespace cronet

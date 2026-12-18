@@ -7,7 +7,6 @@
 #include <limits>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/byte_size.h"
 #include "base/functional/bind.h"
@@ -42,6 +41,7 @@
 #include "net/url_request/redirect_info.h"
 #include "net/url_request/referrer_policy.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -223,7 +223,7 @@ void CronetURLRequest::NetworkTasks::OnReceivedRedirect(
   received_byte_count_from_redirects_ +=
       request->GetTotalReceivedBytes().InBytes();
   {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     cronet::Java_CronetPccAuditLogger_maybeWrite(env,
                                                  redirect_info.new_url.spec());
   }
@@ -364,7 +364,7 @@ void CronetURLRequest::NetworkTasks::Start(
                                : net::SocketTag::UNSET_TAG));
   }
   {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     cronet::Java_CronetPccAuditLogger_maybeWrite(env, initial_url_.spec());
   }
   url_request_->Start();

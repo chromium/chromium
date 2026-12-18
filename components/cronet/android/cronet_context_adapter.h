@@ -10,7 +10,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/queue.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -26,6 +25,7 @@
 #include "net/nqe/network_quality_estimator.h"
 #include "net/nqe/network_quality_observation_source.h"
 #include "net/nqe/rtt_throughput_estimates_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
 class NetLog;
@@ -49,9 +49,8 @@ class CronetContextAdapter : public CronetContext::Callback {
   ~CronetContextAdapter() override;
 
   // Called on init Java thread to initialize URLRequestContext.
-  void InitRequestContextOnInitThread(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jcaller);
+  void InitRequestContextOnInitThread(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> jcaller);
 
   // Releases all resources for the request context and deletes the object.
   // Blocks until network thread is destroyed after running all pending tasks.
@@ -73,13 +72,13 @@ class CronetContextAdapter : public CronetContext::Callback {
   // Starts NetLog logging to file. This can be called on any thread.
   // Return false if |jfile_name| cannot be opened.
   bool StartNetLogToFile(JNIEnv* env,
-                         const base::android::JavaRef<jstring>& jfile_name,
+                         jni_zero::JavaRef<jstring> jfile_name,
                          bool jlog_all);
 
   // Starts NetLog logging to disk with a bounded amount of disk space. This
   // can be called on any thread.
   void StartNetLogToDisk(JNIEnv* env,
-                         const base::android::JavaRef<jstring>& jdir_name,
+                         jni_zero::JavaRef<jstring> jdir_name,
                          bool jlog_all,
                          int32_t jmax_size);
 
@@ -145,7 +144,7 @@ class CronetContextAdapter : public CronetContext::Callback {
   raw_ptr<CronetContext> context_;
 
   // Java object that owns this CronetContextAdapter.
-  base::android::ScopedJavaGlobalRef<jobject> jcronet_url_request_context_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jcronet_url_request_context_;
 };
 
 }  // namespace cronet

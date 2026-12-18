@@ -4,16 +4,16 @@
 
 #include "components/browser_ui/accessibility/android/page_zoom_metrics.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/web_contents.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/browser_ui/accessibility/android/accessibility_jni_headers/PageZoomMetrics_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace {
 int ValueToStep(double value) {
@@ -23,10 +23,9 @@ int ValueToStep(double value) {
 
 namespace browser_ui {
 
-static void JNI_PageZoomMetrics_LogZoomLevelUKM(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents,
-    double new_zoom_level) {
+static void JNI_PageZoomMetrics_LogZoomLevelUKM(JNIEnv* env,
+                                                JavaRef<jobject> j_web_contents,
+                                                double new_zoom_level) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   DCHECK(web_contents);

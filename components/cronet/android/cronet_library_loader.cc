@@ -65,13 +65,13 @@
 #include "third_party/boringssl/src/include/openssl/nid.h"
 #include "third_party/boringssl/src/include/openssl/rsa.h"
 #include "third_party/boringssl/src/include/openssl/sha.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetLibraryLoader_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 namespace {
@@ -811,7 +811,7 @@ bool OnInitThread() {
 // Checks the available version of JNI. Also, caches Java reflection artifacts.
 int32_t CronetOnLoad(JavaVM* vm, void* reserved) {
   base::android::InitVM(vm);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!RegisterNatives(env)) {
     return -1;
   }
@@ -902,7 +902,7 @@ void EnsureInitialized() {
   static class RunOnce {
    public:
     RunOnce() {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       // Ensure initialized from Java side to properly create Init thread.
       cronet::Java_CronetLibraryLoader_ensureInitializedFromNative(env);
     }
@@ -945,7 +945,7 @@ std::string CreateDefaultUserAgent(const std::string& partial_user_agent) {
   // into default user agent
   cronet::EnsureInitialized();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string user_agent = base::android::ConvertJavaStringToUTF8(
       cronet::Java_CronetLibraryLoader_getDefaultUserAgent(env));
   if (!partial_user_agent.empty())
@@ -958,7 +958,7 @@ void SetNetworkThreadPriorityOnNetworkThread(double priority) {
   DCHECK_LE(priority_int, 19);
   DCHECK_GE(priority_int, -20);
   if (priority_int >= -20 && priority_int <= 19) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     cronet::Java_CronetLibraryLoader_setNetworkThreadPriorityOnNetworkThread(
         env, priority_int);
   }

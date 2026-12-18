@@ -9,15 +9,14 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "net/base/network_handle.h"
 #include "net/http/bidirectional_stream.h"
 #include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
 struct BidirectionalStreamRequestInfo;
@@ -35,7 +34,7 @@ struct CronetMetrics final {
   // ref is short-lived - the reference is passed to Java shortly after
   // construction and does not escape the stack.
   // org.chromium.net.impl.CronetMetrics
-  base::android::ScopedJavaLocalRef<jobject> cronet_metrics;
+  jni_zero::ScopedJavaLocalRef<jobject> cronet_metrics;
   bool quic_connection_migration_attempted;
   bool quic_connection_migration_successful;
   // This is not ideal as it's preventing us from using designated initializers,
@@ -50,12 +49,11 @@ struct CronetMetrics final {
 // Convenient wrapper to hold Java references and data to represent the pending
 // data to be written.
 struct PendingWriteData {
-  PendingWriteData(
-      JNIEnv* env,
-      const base::android::JavaRef<jobjectArray>& jwrite_buffer_list,
-      const base::android::JavaRef<jintArray>& jwrite_buffer_pos_list,
-      const base::android::JavaRef<jintArray>& jwrite_buffer_limit_list,
-      bool jwrite_end_of_stream);
+  PendingWriteData(JNIEnv* env,
+                   jni_zero::JavaRef<jobjectArray> jwrite_buffer_list,
+                   jni_zero::JavaRef<jintArray> jwrite_buffer_pos_list,
+                   jni_zero::JavaRef<jintArray> jwrite_buffer_limit_list,
+                   bool jwrite_end_of_stream);
 
   PendingWriteData(const PendingWriteData&) = delete;
   PendingWriteData& operator=(const PendingWriteData&) = delete;
@@ -64,9 +62,9 @@ struct PendingWriteData {
 
   // Arguments passed in from Java. Retain a global ref so they won't get GC-ed
   // until the corresponding onWriteCompleted is invoked.
-  base::android::ScopedJavaGlobalRef<jobjectArray> jwrite_buffer_list;
-  base::android::ScopedJavaGlobalRef<jintArray> jwrite_buffer_pos_list;
-  base::android::ScopedJavaGlobalRef<jintArray> jwrite_buffer_limit_list;
+  jni_zero::ScopedJavaGlobalRef<jobjectArray> jwrite_buffer_list;
+  jni_zero::ScopedJavaGlobalRef<jintArray> jwrite_buffer_pos_list;
+  jni_zero::ScopedJavaGlobalRef<jintArray> jwrite_buffer_limit_list;
   // A copy of the end of stream flag passed in from Java.
   bool jwrite_end_of_stream;
   // Every IOBuffer in |write_buffer_list| points to the memory owned by the
@@ -87,16 +85,15 @@ struct PendingWriteData {
 class CronetBidirectionalStreamAdapter
     : public net::BidirectionalStream::Delegate {
  public:
-  CronetBidirectionalStreamAdapter(
-      CronetContextAdapter* context,
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jbidi_stream,
-      bool jsend_request_headers_automatically,
-      bool traffic_stats_tag_set,
-      int32_t traffic_stats_tag,
-      bool traffic_stats_uid_set,
-      int32_t traffic_stats_uid,
-      net::handles::NetworkHandle network);
+  CronetBidirectionalStreamAdapter(CronetContextAdapter* context,
+                                   JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> jbidi_stream,
+                                   bool jsend_request_headers_automatically,
+                                   bool traffic_stats_tag_set,
+                                   int32_t traffic_stats_tag,
+                                   bool traffic_stats_uid_set,
+                                   int32_t traffic_stats_uid,
+                                   net::handles::NetworkHandle network);
 
   CronetBidirectionalStreamAdapter(const CronetBidirectionalStreamAdapter&) =
       delete;
@@ -113,10 +110,10 @@ class CronetBidirectionalStreamAdapter
   // Returns position of invalid header value in |jheaders| if header name is
   // not valid.
   int32_t Start(JNIEnv* env,
-                const base::android::JavaRef<jstring>& jurl,
+                jni_zero::JavaRef<jstring> jurl,
                 int32_t jpriority,
-                const base::android::JavaRef<jstring>& jmethod,
-                const base::android::JavaRef<jobjectArray>& jheaders,
+                jni_zero::JavaRef<jstring> jmethod,
+                jni_zero::JavaRef<jobjectArray> jheaders,
                 bool jend_of_stream);
 
   // Sends request headers to server.
@@ -135,7 +132,7 @@ class CronetBidirectionalStreamAdapter
   // exceeding |jlimit|. Arguments are preserved to ensure that |jbyte_buffer|
   // is not modified by the application during read.
   bool ReadData(JNIEnv* env,
-                const base::android::JavaRef<jobject>& jbyte_buffer,
+                jni_zero::JavaRef<jobject> jbyte_buffer,
                 int32_t jposition,
                 int32_t jlimit);
 
@@ -146,9 +143,9 @@ class CronetBidirectionalStreamAdapter
   // is not modified by the application during write. The |jend_of_stream| is
   // passed to remote to indicate end of stream.
   bool WritevData(JNIEnv* env,
-                  const base::android::JavaRef<jobjectArray>& jbyte_buffers,
-                  const base::android::JavaRef<jintArray>& jpositions,
-                  const base::android::JavaRef<jintArray>& jlimits,
+                  jni_zero::JavaRef<jobjectArray> jbyte_buffers,
+                  jni_zero::JavaRef<jintArray> jpositions,
+                  jni_zero::JavaRef<jintArray> jlimits,
                   bool jend_of_stream);
 
   // Releases all resources for the request and deletes the object itself.
@@ -176,7 +173,7 @@ class CronetBidirectionalStreamAdapter
       std::unique_ptr<PendingWriteData> pending_write_data);
   void DestroyOnNetworkThreadThenCallback();
   // Gets headers as a Java array.
-  base::android::ScopedJavaLocalRef<jobjectArray> GetHeadersArray(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetHeadersArray(
       JNIEnv* env,
       const quiche::HttpHeaderBlock& header_block);
   // Passes metrics to the Java layer if the stream existed (didn't fail to
@@ -185,7 +182,7 @@ class CronetBidirectionalStreamAdapter
   const raw_ptr<CronetContextAdapter> context_;
 
   // Java object that owns this CronetBidirectionalStreamAdapter.
-  base::android::ScopedJavaGlobalRef<jobject> owner_;
+  jni_zero::ScopedJavaGlobalRef<jobject> owner_;
   const bool send_request_headers_automatically_;
   // Whether |traffic_stats_tag_| should be applied.
   const bool traffic_stats_tag_set_;

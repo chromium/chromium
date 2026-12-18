@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/containers/flat_map.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"

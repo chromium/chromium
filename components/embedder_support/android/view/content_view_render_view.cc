@@ -7,9 +7,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "cc/slim/layer.h"
@@ -24,13 +22,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/view_jni/ContentViewRenderView_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
 
 namespace embedder_support {
 
 ContentViewRenderView::ContentViewRenderView(JNIEnv* env,
-                                             const JavaRef<jobject>& obj,
+                                             JavaRef<jobject> obj,
                                              gfx::NativeWindow root_window)
     : java_obj_(env, obj),
       root_window_(root_window),
@@ -41,8 +38,8 @@ ContentViewRenderView::~ContentViewRenderView() = default;
 // static
 static jni_zero::JniUniquePtr<ContentViewRenderView>
 JNI_ContentViewRenderView_Init(JNIEnv* env,
-                               const JavaRef<jobject>& obj,
-                               const JavaRef<jobject>& jroot_window_android) {
+                               JavaRef<jobject> obj,
+                               JavaRef<jobject> jroot_window_android) {
   gfx::NativeWindow root_window =
       ui::WindowAndroid::FromJavaWindowAndroid(jroot_window_android);
   return jni_zero::MakeUnique<ContentViewRenderView>(env, obj, root_window);
@@ -50,7 +47,7 @@ JNI_ContentViewRenderView_Init(JNIEnv* env,
 
 void ContentViewRenderView::SetCurrentWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   InitCompositor();
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -61,7 +58,7 @@ void ContentViewRenderView::SetCurrentWebContents(
 
 void ContentViewRenderView::OnPhysicalBackingSizeChanged(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
+    JavaRef<jobject> jweb_contents,
     int32_t width,
     int32_t height) {
   content::WebContents* web_contents =
@@ -91,8 +88,8 @@ std::optional<int> ContentViewRenderView::SurfaceChanged(
     int32_t format,
     int32_t width,
     int32_t height,
-    const JavaRef<jobject>& surface,
-    const JavaRef<jobject>& browser_input_token) {
+    JavaRef<jobject> surface,
+    JavaRef<jobject> browser_input_token) {
   std::optional<int> surface_handle = std::nullopt;
   if (current_surface_format_ != format) {
     current_surface_format_ = format;
@@ -117,7 +114,7 @@ void ContentViewRenderView::UpdateLayerTreeHost() {
 }
 
 void ContentViewRenderView::DidSwapFrame(int pending_frames) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContentViewRenderView_didSwapFrame(env, java_obj_);
 }
 

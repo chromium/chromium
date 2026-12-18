@@ -7,7 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace permissions {
 
@@ -16,21 +16,18 @@ namespace permissions {
 // single-inclusion rule.
 class PermissionDialogController {
  public:
-  static void CreateDialog(JNIEnv* env,
-                           const base::android::JavaRef<jobject>& delegate);
+  static void CreateDialog(JNIEnv* env, jni_zero::JavaRef<jobject> delegate);
 
-  static void ShowPermissionClapperQuietIcon(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& window);
+  static void ShowPermissionClapperQuietIcon(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> window);
 
   static void DismissPermissionClapperQuietIcon(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& window);
+      jni_zero::JavaRef<jobject> window);
 
-  static void ShowLoudClapperDialogResultIcon(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& window,
-      int content_setting);
+  static void ShowLoudClapperDialogResultIcon(JNIEnv* env,
+                                              jni_zero::JavaRef<jobject> window,
+                                              int content_setting);
 };
 
 }  // namespace permissions

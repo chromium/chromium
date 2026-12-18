@@ -4,7 +4,6 @@
 
 #include "components/cronet/android/test/cronet_test_util.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -24,6 +23,7 @@
 #include "net/socket/socket_test_util.h"
 #include "net/url_request/url_request.h"
 #include "net/url_request/url_request_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/CronetTestUtil_jni.h"
@@ -34,7 +34,6 @@ namespace {
 
 using ::base::MessagePump;
 using ::base::MessagePumpType;
-using ::base::android::JavaRef;
 using ::base::sequence_manager::SequenceManager;
 
 SequenceManager* g_sequence_manager = nullptr;

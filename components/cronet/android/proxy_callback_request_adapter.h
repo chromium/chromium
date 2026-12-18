@@ -9,10 +9,10 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/task/single_thread_task_runner.h"
 #include "net/base/proxy_delegate.h"
 #include "net/http/http_request_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -26,7 +26,7 @@ class ProxyCallbackRequestAdapter final {
   // ProxyCallbackRequestImpl. Ownership is then passed to Cronet's embedder.
   // This will be cleaned up only after Cronet's embedder calls
   // ProxyCallbackRequestImpl#{proceed, close}.
-  static base::android::ScopedJavaLocalRef<jobject> CreateProxyCallbackRequest(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateProxyCallbackRequest(
       net::ProxyDelegate::OnBeforeTunnelRequestCallback callback);
 
   // Object will self-destroy on return.

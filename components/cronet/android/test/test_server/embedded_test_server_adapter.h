@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_connection.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class FilePath;
@@ -51,8 +51,7 @@ class EmbeddedTestServerAdapter {
   void EnableConnectProxy(JNIEnv* env, const std::vector<std::string>& urls);
 
   // See NativeTestServer.java. Can be called after Start().
-  void SetConnectionCallback(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& callback);
+  void SetConnectionCallback(JNIEnv* env, jni_zero::JavaRef<jobject> callback);
 
   // Returns port number of the server.
   int GetPort(JNIEnv* env);

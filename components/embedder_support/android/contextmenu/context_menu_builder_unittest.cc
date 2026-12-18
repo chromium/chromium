@@ -7,9 +7,7 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/test/test_renderer_host.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
@@ -34,11 +32,11 @@ class ContextMenuBuilderTest : public content::RenderViewHostTestHarness {
 
   void BuildAndExtractInfo(const content::ContextMenuParams& params,
                            ContextMenuReferrerInfo& out) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     ASSERT_NE(env, nullptr);
     ASSERT_NE(main_rfh(), nullptr);
 
-    base::android::ScopedJavaGlobalRef<jobject> java_params =
+    jni_zero::ScopedJavaGlobalRef<jobject> java_params =
         BuildJavaContextMenuParams(params, /*menu_model=*/nullptr, *main_rfh());
     ASSERT_FALSE(java_params.is_null());
 

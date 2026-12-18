@@ -6,8 +6,8 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "components/browser_ui/share/android/jni_headers/IntentHelper_jni.h"

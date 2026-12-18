@@ -212,7 +212,7 @@ PermissionPromptAndroid::Requests() const {
   return delegate_->Requests();
 }
 
-base::android::ScopedJavaLocalRef<jintArray>
+jni_zero::ScopedJavaLocalRef<jintArray>
 PermissionPromptAndroid::GetContentSettingTypes(JNIEnv* env) const {
   std::vector<int> content_settings_types;
   for (size_t i = 0; i < PermissionCount(); ++i) {
@@ -222,8 +222,8 @@ PermissionPromptAndroid::GetContentSettingTypes(JNIEnv* env) const {
   return base::android::ToJavaIntArray(env, content_settings_types);
 }
 
-base::android::ScopedJavaLocalRef<jintArray>
-PermissionPromptAndroid::GetBoldRanges(JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<jintArray> PermissionPromptAndroid::GetBoldRanges(
+    JNIEnv* env) const {
   PermissionRequest::AnnotatedMessageText annotatedMessageText =
       GetAnnotatedMessageText();
   std::vector<int> bolded_ranges;

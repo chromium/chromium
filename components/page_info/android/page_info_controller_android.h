@@ -10,11 +10,10 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/page_info/page_info_ui.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -23,10 +22,9 @@ class WebContents;
 // Android implementation of the page info UI.
 class PageInfoControllerAndroid : public PageInfoUI {
  public:
-  PageInfoControllerAndroid(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_page_info,
-      content::WebContents* web_contents);
+  PageInfoControllerAndroid(JNIEnv* env,
+                            jni_zero::JavaRef<jobject> java_page_info,
+                            content::WebContents* web_contents);
 
   PageInfoControllerAndroid(const PageInfoControllerAndroid&) = delete;
   PageInfoControllerAndroid& operator=(const PageInfoControllerAndroid&) =
@@ -59,7 +57,7 @@ class PageInfoControllerAndroid : public PageInfoUI {
   std::unique_ptr<PageInfo> presenter_;
 
   // The java prompt implementation.
-  base::android::ScopedJavaGlobalRef<jobject> controller_jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> controller_jobject_;
 
   GURL url_;
 

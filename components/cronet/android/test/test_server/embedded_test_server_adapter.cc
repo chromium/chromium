@@ -52,7 +52,7 @@ struct NativeTestServerRawHttpResponse final {
 class NativeTestServerHandleRequestCallback final {
  public:
   explicit NativeTestServerHandleRequestCallback(
-      const jni_zero::JavaRef<jobject>& java_callback)
+      jni_zero::JavaRef<jobject> java_callback)
       : java_callback_(java_callback) {}
 
   std::unique_ptr<net::test_server::HttpResponse> operator()(
@@ -110,7 +110,7 @@ class CallbackConnectionListener final
  public:
   // Called on the test thread while the server's IO thread may be accepting
   // connections.
-  void SetCallback(const jni_zero::JavaRef<jobject>& java_callback) {
+  void SetCallback(jni_zero::JavaRef<jobject> java_callback) {
     base::AutoLock lock(lock_);
     java_callback_ = java_callback;
   }
@@ -550,7 +550,7 @@ void EmbeddedTestServerAdapter::EnableConnectProxy(
 
 void EmbeddedTestServerAdapter::SetConnectionCallback(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& callback) {
+    jni_zero::JavaRef<jobject> callback) {
   connection_listener_->SetCallback(callback);
 }
 

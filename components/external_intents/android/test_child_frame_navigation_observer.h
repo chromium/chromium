@@ -7,12 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::ScopedJavaGlobalRef;
 using content::NavigationHandle;
 using content::WebContents;
 using content::WebContentsObserver;
@@ -29,7 +28,7 @@ class TestChildFrameNavigationObserver
   static void CreateForWebContents(
       WebContents* web_contents,
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_test_observer);
+      jni_zero::JavaRef<jobject> java_test_observer);
 
  private:
   friend WebContentsUserData<TestChildFrameNavigationObserver>;
@@ -39,11 +38,11 @@ class TestChildFrameNavigationObserver
   explicit TestChildFrameNavigationObserver(
       WebContents* web_contents,
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_test_observer);
+      jni_zero::JavaRef<jobject> java_test_observer);
   void DidFinishNavigation(NavigationHandle* navigation_handle) override;
   void DidStartNavigation(NavigationHandle* navigation_handle) override;
 
-  ScopedJavaGlobalRef<jobject> java_test_observer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_test_observer_;
 };
 
 }  // namespace external_intents

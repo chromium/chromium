@@ -9,11 +9,9 @@
 #include <memory>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/id_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -41,6 +39,7 @@
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/blink/public/mojom/frame/blocked_navigation_types.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/accelerator_manager_android.h"
 #include "ui/android/color_utils_android.h"
 #include "ui/android/resources/capture_result.h"
@@ -59,17 +58,16 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/web_contents_delegate_jni/WebContentsDelegateAndroid_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
 using base::android::ScopedHardwareBufferHandle;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::ColorChooser;
 using content::RenderWidgetHostView;
 using content::WebContents;
 using content::WebContentsDelegate;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace web_contents_delegate_android {
 
@@ -91,9 +89,8 @@ GetImmersivePlaybackConfirmationCallbackMap() {
 
 }  // namespace
 
-WebContentsDelegateAndroid::WebContentsDelegateAndroid(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
+WebContentsDelegateAndroid::WebContentsDelegateAndroid(JNIEnv* env,
+                                                       JavaRef<jobject> obj) {
   Java_WebContentsDelegateAndroid_registerRef(
       env, reinterpret_cast<intptr_t>(this), obj);
 }
@@ -370,7 +367,7 @@ WebContentsDelegateAndroid::PreHandleKeyboardEvent(
 bool WebContentsDelegateAndroid::HandleKeyboardEvent(
     WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-  const JavaRef<jobject>& key_event = event.os_event;
+  JavaRef<jobject> key_event = event.os_event;
   if (!key_event.is_null()) {
     JNIEnv* env = AttachCurrentThread();
     ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
@@ -631,7 +628,7 @@ int WebContentsDelegateAndroid::GetVirtualKeyboardHeight(
 
 blink::mojom::DisplayMode WebContentsDelegateAndroid::GetDisplayMode(
     const content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
@@ -643,7 +640,7 @@ blink::mojom::DisplayMode WebContentsDelegateAndroid::GetDisplayMode(
 }
 
 void WebContentsDelegateAndroid::DidChangeCloseSignalInterceptStatus() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {

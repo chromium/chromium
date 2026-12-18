@@ -10,13 +10,12 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "content/public/browser/immersive_playback_options.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "third_party/blink/public/mojom/frame/blocked_navigation_types.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 class GURL;
@@ -49,8 +48,7 @@ enum WebContentsDelegateLogLevel {
 // as required.
 class WebContentsDelegateAndroid : public content::WebContentsDelegate {
  public:
-  WebContentsDelegateAndroid(JNIEnv* env,
-                             const jni_zero::JavaRef<jobject>& obj);
+  WebContentsDelegateAndroid(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
   ~WebContentsDelegateAndroid() override;
 
   WebContentsDelegateAndroid(const WebContentsDelegateAndroid&) = delete;
@@ -175,7 +173,7 @@ class WebContentsDelegateAndroid : public content::WebContentsDelegate {
       content::RenderFrameHost* subframe_host) const override;
 
  protected:
-  base::android::ScopedJavaLocalRef<jobject> GetJavaDelegate(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaDelegate(JNIEnv* env) const;
 };
 
 }  // namespace web_contents_delegate_android

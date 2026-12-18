@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/base64.h"
@@ -56,12 +55,12 @@
 #include "net/url_request/url_request_context.h"
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_interceptor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetUrlRequestContext_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
 
 namespace cronet {
 
@@ -93,7 +92,7 @@ CronetContextAdapter::~CronetContextAdapter() = default;
 
 void CronetContextAdapter::InitRequestContextOnInitThread(
     JNIEnv* env,
-    const JavaRef<jobject>& jcaller) {
+    JavaRef<jobject> jcaller) {
   jcronet_url_request_context_.Reset(env, jcaller);
   context_->InitRequestContextOnInitThread();
 }
@@ -123,7 +122,7 @@ void CronetContextAdapter::ProvideThroughputObservations(JNIEnv* env,
 }
 
 void CronetContextAdapter::OnInitNetworkThread() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CronetUrlRequestContext_initNetworkThread(env,
                                                  jcronet_url_request_context_);
 }
@@ -136,7 +135,7 @@ void CronetContextAdapter::OnDestroyNetworkThread() {
 void CronetContextAdapter::OnEffectiveConnectionTypeChanged(
     net::EffectiveConnectionType effective_connection_type) {
   Java_CronetUrlRequestContext_onEffectiveConnectionTypeChanged(
-      base::android::AttachCurrentThread(), jcronet_url_request_context_,
+      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
       effective_connection_type);
 }
 
@@ -145,7 +144,7 @@ void CronetContextAdapter::OnRTTOrThroughputEstimatesComputed(
     int32_t transport_rtt_ms,
     int32_t downstream_throughput_kbps) {
   Java_CronetUrlRequestContext_onRTTOrThroughputEstimatesComputed(
-      base::android::AttachCurrentThread(), jcronet_url_request_context_,
+      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
       http_rtt_ms, transport_rtt_ms, downstream_throughput_kbps);
 }
 
@@ -153,9 +152,9 @@ void CronetContextAdapter::OnRTTObservation(
     int32_t rtt_ms,
     int32_t timestamp_ms,
     net::NetworkQualityObservationSource source) {
-  Java_CronetUrlRequestContext_onRttObservation(
-      base::android::AttachCurrentThread(), jcronet_url_request_context_,
-      rtt_ms, timestamp_ms, source);
+  Java_CronetUrlRequestContext_onRttObservation(jni_zero::AttachCurrentThread(),
+                                                jcronet_url_request_context_,
+                                                rtt_ms, timestamp_ms, source);
 }
 
 void CronetContextAdapter::OnThroughputObservation(
@@ -163,19 +162,19 @@ void CronetContextAdapter::OnThroughputObservation(
     int32_t timestamp_ms,
     net::NetworkQualityObservationSource source) {
   Java_CronetUrlRequestContext_onThroughputObservation(
-      base::android::AttachCurrentThread(), jcronet_url_request_context_,
+      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
       throughput_kbps, timestamp_ms, source);
 }
 
 void CronetContextAdapter::OnStopNetLogCompleted() {
   Java_CronetUrlRequestContext_stopNetLogCompleted(
-      base::android::AttachCurrentThread(), jcronet_url_request_context_);
+      jni_zero::AttachCurrentThread(), jcronet_url_request_context_);
 }
 
 void CronetContextAdapter::OnBeforeTunnelRequest(
     int chain_id,
     net::ProxyDelegate::OnBeforeTunnelRequestCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CronetUrlRequestContext_onBeforeTunnelRequest(
       env, jcronet_url_request_context_, chain_id,
       ProxyCallbackRequestAdapter::CreateProxyCallbackRequest(
@@ -186,7 +185,7 @@ void CronetContextAdapter::OnTunnelHeadersReceived(
     int chain_id,
     const net::HttpResponseHeaders& response_headers,
     net::CompletionOnceCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_CronetUrlRequestContext_onTunnelHeadersReceived(
       env, jcronet_url_request_context_, chain_id,
       ConvertHttpResponseHeadersToVector(response_headers),
@@ -218,7 +217,7 @@ bool CronetContextAdapter::IsOnNetworkThread() const {
 }
 
 bool CronetContextAdapter::StartNetLogToFile(JNIEnv* env,
-                                             const JavaRef<jstring>& jfile_name,
+                                             JavaRef<jstring> jfile_name,
                                              bool jlog_all) {
   std::string file_name(
       base::android::ConvertJavaStringToUTF8(env, jfile_name));
@@ -226,7 +225,7 @@ bool CronetContextAdapter::StartNetLogToFile(JNIEnv* env,
 }
 
 void CronetContextAdapter::StartNetLogToDisk(JNIEnv* env,
-                                             const JavaRef<jstring>& jdir_name,
+                                             JavaRef<jstring> jdir_name,
                                              bool jlog_all,
                                              int32_t jmax_size) {
   std::string dir_name(base::android::ConvertJavaStringToUTF8(env, jdir_name));
@@ -248,7 +247,7 @@ int CronetContextAdapter::default_load_flags() const {
 // Create a URLRequestContextConfig from the given parameters.
 static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
     JNIEnv* env,
-    const JavaRef<jbyteArray>& javaSerializedProto) {
+    JavaRef<jbyteArray> javaSerializedProto) {
   const int serializedProtoLength =
       env->GetArrayLength(javaSerializedProto.obj());
   cronet::proto::RequestContextConfigOptions configOptions;
@@ -295,7 +294,7 @@ static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
 static void JNI_CronetUrlRequestContext_AddQuicHint(
     JNIEnv* env,
     int64_t jurl_request_context_config,
-    const JavaRef<jstring>& jhost,
+    JavaRef<jstring> jhost,
     int32_t jport,
     int32_t jalternate_port) {
   URLRequestContextConfig* config =
@@ -315,8 +314,8 @@ static void JNI_CronetUrlRequestContext_AddQuicHint(
 static void JNI_CronetUrlRequestContext_AddPkp(
     JNIEnv* env,
     int64_t jurl_request_context_config,
-    const JavaRef<jstring>& jhost,
-    const JavaRef<JArray<JArray<int8_t>>>& jhashes,
+    JavaRef<jstring> jhost,
+    JavaRef<JArray<JArray<int8_t>>> jhashes,
     bool jinclude_subdomains,
     int64_t jexpiration_time) {
   URLRequestContextConfig* config =

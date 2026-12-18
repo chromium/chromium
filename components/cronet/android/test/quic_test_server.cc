@@ -4,7 +4,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
@@ -24,12 +23,13 @@
 #include "net/third_party/quiche/src/quiche/quic/tools/quic_backend_response.h"
 #include "net/third_party/quiche/src/quiche/quic/tools/quic_memory_cache_backend.h"
 #include "net/tools/quic/quic_simple_server.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/QuicTestServer_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -125,8 +125,8 @@ void ShutdownOnServerThread() {
 // the device.
 static void JNI_QuicTestServer_StartQuicTestServer(
     JNIEnv* env,
-    const JavaRef<jstring>& jtest_files_root,
-    const JavaRef<jstring>& jtest_data_dir) {
+    JavaRef<jstring> jtest_files_root,
+    JavaRef<jstring> jtest_data_dir) {
   CHECK(!g_quic_server_thread);
   base::FilePath test_data_dir(
       base::android::ConvertJavaStringToUTF8(env, jtest_data_dir));
@@ -159,7 +159,7 @@ static int JNI_QuicTestServer_GetServerPort(JNIEnv* env) {
 }
 
 static void JNI_QuicTestServer_DelayResponse(JNIEnv* env,
-                                             const JavaRef<jstring>& jpath,
+                                             JavaRef<jstring> jpath,
                                              int delayInSeconds) {
   CHECK(!g_quic_server_thread->task_runner()->BelongsToCurrentThread());
   std::string path = base::android::ConvertJavaStringToUTF8(env, jpath);

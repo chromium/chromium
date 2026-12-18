@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
@@ -15,16 +14,17 @@
 #include "content/public/browser/web_contents.h"
 #include "net/cert/x509_certificate.h"
 #include "net/cert/x509_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/page_info/android/jni_headers/CertificateChainHelper_jni.h"
 
-using base::android::JavaRef;
 using content::WebContents;
+using jni_zero::JavaRef;
 
 static std::optional<std::vector<std::string>>
 JNI_CertificateChainHelper_GetCertificateChain(
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   if (!web_contents)

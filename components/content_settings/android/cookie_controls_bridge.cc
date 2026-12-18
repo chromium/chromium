@@ -18,14 +18,13 @@
 
 namespace content_settings {
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
 
 CookieControlsBridge::CookieControlsBridge(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& jweb_contents_android,
-    const JavaRef<jobject>& joriginal_browser_context_handle,
+    JavaRef<jobject> obj,
+    JavaRef<jobject> jweb_contents_android,
+    JavaRef<jobject> joriginal_browser_context_handle,
     bool is_incognito_branded)
     : jobject_(obj) {
   UpdateWebContents(env, jweb_contents_android,
@@ -34,8 +33,8 @@ CookieControlsBridge::CookieControlsBridge(
 
 void CookieControlsBridge::UpdateWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents_android,
-    const JavaRef<jobject>& joriginal_browser_context_handle,
+    JavaRef<jobject> jweb_contents_android,
+    JavaRef<jobject> joriginal_browser_context_handle,
     bool is_incognito_branded) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents_android);
@@ -71,7 +70,7 @@ void CookieControlsBridge::OnStatusChanged(
   controls_state_ = controls_state;
   enforcement_ = enforcement;
   expiration_ = expiration;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_CookieControlsBridge_onStatusChanged(
       env, jobject_, static_cast<int>(controls_state_),
@@ -93,7 +92,7 @@ CookieControlsBridge::~CookieControlsBridge() = default;
 
 static bool JNI_CookieControlsBridge_IsCookieControlsEnabled(
     JNIEnv* env,
-    const JavaRef<jobject>& jbrowser_context_handle) {
+    JavaRef<jobject> jbrowser_context_handle) {
   content::BrowserContext* context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);
   return permissions::PermissionsClient::Get()
@@ -102,12 +101,11 @@ static bool JNI_CookieControlsBridge_IsCookieControlsEnabled(
 }
 
 static jni_zero::JniUniquePtr<CookieControlsBridge>
-JNI_CookieControlsBridge_Init(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& jweb_contents_android,
-    const JavaRef<jobject>& joriginal_browser_context_handle,
-    bool is_incognito_branded) {
+JNI_CookieControlsBridge_Init(JNIEnv* env,
+                              JavaRef<jobject> obj,
+                              JavaRef<jobject> jweb_contents_android,
+                              JavaRef<jobject> joriginal_browser_context_handle,
+                              bool is_incognito_branded) {
   return jni_zero::MakeUnique<CookieControlsBridge>(
       env, obj, jweb_contents_android, joriginal_browser_context_handle,
       is_incognito_branded);

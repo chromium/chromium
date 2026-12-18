@@ -9,11 +9,10 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/public/browser/eye_dropper.h"
 #include "content/public/browser/eye_dropper_listener.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -42,7 +41,7 @@ class EyeDropperBridge : public content::EyeDropper {
   explicit EyeDropperBridge(content::EyeDropperListener* listener);
 
   raw_ptr<content::EyeDropperListener> listener_;
-  base::android::ScopedJavaGlobalRef<jobject> j_eye_dropper_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_eye_dropper_;
 };
 
 }  // namespace web_contents_delegate_android

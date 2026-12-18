@@ -50,7 +50,7 @@ bool IsSystemLocationSettingEnabled() {
 void AppendRequiredAndroidPermissionsForContentSetting(
     ContentSettingsType content_settings_type,
     std::vector<std::string>* out) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> result =
       Java_PermissionUtil_getRequiredAndroidPermissionsForContentSetting(
           env, static_cast<int>(content_settings_type));
@@ -61,7 +61,7 @@ void AppendRequiredAndroidPermissionsForContentSetting(
 void AppendOptionalAndroidPermissionsForContentSetting(
     ContentSettingsType content_settings_type,
     std::vector<std::string>* out) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> result =
       Java_PermissionUtil_getOptionalAndroidPermissionsForContentSetting(
           env, static_cast<int>(content_settings_type));
@@ -75,7 +75,7 @@ bool HasRequiredAndroidPermissionsForContentSetting(
   if (!window_android) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_AndroidPermissionRequester_hasRequiredAndroidPermissionsForContentSetting(
       env, window_android->GetJavaObject(),
       static_cast<int>(content_settings_type));
@@ -139,12 +139,12 @@ void AppendRequiredAndOptionalAndroidPermissionsForContentSettings(
 }
 
 bool DoesAppLevelSettingsAllowSiteNotifications() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PermissionUtil_doesAppLevelSettingsAllowSiteNotifications(env);
 }
 
 bool NeedsLocationPermissionForBluetooth(content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   return Java_PermissionUtil_needsLocationPermissionForBluetooth(
@@ -153,7 +153,7 @@ bool NeedsLocationPermissionForBluetooth(content::WebContents* web_contents) {
 
 bool NeedsNearbyDevicesPermissionForBluetooth(
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   return Java_PermissionUtil_needsNearbyDevicesPermissionForBluetooth(
@@ -161,13 +161,13 @@ bool NeedsNearbyDevicesPermissionForBluetooth(
 }
 
 bool NeedsLocationServicesForBluetooth() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PermissionUtil_needsLocationServicesForBluetooth(env);
 }
 
 bool CanRequestSystemPermissionsForBluetooth(
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   return Java_PermissionUtil_canRequestSystemPermissionsForBluetooth(
@@ -208,13 +208,13 @@ bool CanRequestSystemPermission(ContentSettingsType type,
   if (!window_android) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PermissionUtil_canRequestSystemPermission(
       env, static_cast<int>(type), window_android);
 }
 
 void RequestSystemPermissionsForBluetooth(content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   // TODO(crbug.com/40255210): Pass the callback from native layer.
@@ -223,7 +223,7 @@ void RequestSystemPermissionsForBluetooth(content::WebContents* web_contents) {
 }
 
 void RequestLocationServices(content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   Java_PermissionUtil_requestLocationServices(env, window_android);
@@ -246,7 +246,7 @@ void ResolvePermissionWithOSPrompt(content::WebContents* web_contents,
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PermissionUtil_handlePermissionPromptAllow(
       env, window_android, web_contents, requesting_origin,
       static_cast<int>(content_settings_type));

@@ -4,7 +4,6 @@
 
 #include "components/javascript_dialogs/android/app_modal_dialog_view_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
@@ -20,11 +19,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/javascript_dialogs/android/jni_headers/JavascriptAppModalDialog_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace javascript_dialogs {
 

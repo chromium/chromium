@@ -47,7 +47,7 @@ public class ContactsPickerImageDecoder {
         void decodeImage(
                 @JniType("std::vector<uint8_t>") byte[] data,
                 int desiredSize,
-                @JniType("base::OnceCallback<void(const jni_zero::JavaRef<jobject>&)>")
+                @JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>)>")
                         Callback<@Nullable Bitmap> callback);
     }
 }

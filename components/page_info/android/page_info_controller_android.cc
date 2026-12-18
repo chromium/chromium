@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/command_line.h"
@@ -49,13 +48,13 @@
 
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 // static
 static jni_zero::JniUniquePtr<PageInfoControllerAndroid>
 JNI_PageInfoController_Init(JNIEnv* env,
-                            const JavaRef<jobject>& obj,
-                            const JavaRef<jobject>& java_web_contents) {
+                            JavaRef<jobject> obj,
+                            JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
 
@@ -71,7 +70,7 @@ JNI_PageInfoController_Init(JNIEnv* env,
 
 PageInfoControllerAndroid::PageInfoControllerAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_page_info_pop,
+    JavaRef<jobject> java_page_info_pop,
     content::WebContents* web_contents) {
   content::NavigationEntry* nav_entry =
       web_contents->GetController().GetVisibleEntry();
@@ -103,7 +102,7 @@ void PageInfoControllerAndroid::UpdatePermissions(JNIEnv* env) {
 
 void PageInfoControllerAndroid::SetIdentityInfo(
     const IdentityInfo& identity_info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::unique_ptr<PageInfoUI::SecurityDescription> security_description =
       GetSecurityDescription(identity_info);
 
@@ -172,7 +171,7 @@ void PageInfoControllerAndroid::SetPageFeatureInfo(
 void PageInfoControllerAndroid::SetPermissionInfo(
     const PermissionInfoList& permission_info_list,
     ChosenObjectInfoList chosen_object_info_list) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Exit without permissions if it is an internal page.
   if (PageInfo::IsFileOrInternalPage(url_)) {

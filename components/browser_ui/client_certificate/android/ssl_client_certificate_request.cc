@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/queue.h"
@@ -408,7 +407,7 @@ static void JNI_SSLClientCertificateRequest_OnSystemRequestCompletion(
     JNIEnv* env,
     JniClientCertRequest* jni_request,
     const std::optional<std::vector<std::string>>& encoded_chain_strings,
-    const JavaRef<jobject>& private_key_ref) {
+    JavaRef<jobject> private_key_ref) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   // Take back ownership of the request object.

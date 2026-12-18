@@ -90,9 +90,9 @@ class PermissionPromptAndroid : public PermissionPrompt {
   }
   void ClearPermissionDialogDelegate() { permission_dialog_delegate_.reset(); }
 
-  base::android::ScopedJavaLocalRef<jintArray> GetContentSettingTypes(
+  jni_zero::ScopedJavaLocalRef<jintArray> GetContentSettingTypes(
       JNIEnv* env) const;
-  base::android::ScopedJavaLocalRef<jintArray> GetBoldRanges(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jintArray> GetBoldRanges(JNIEnv* env) const;
 
   bool IsShowing() const { return this == delegate()->GetCurrentPrompt(); }
 

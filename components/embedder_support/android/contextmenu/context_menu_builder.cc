@@ -4,7 +4,6 @@
 
 #include "components/embedder_support/android/contextmenu/context_menu_builder.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/check_op.h"
@@ -26,18 +25,18 @@ using base::android::ConvertUTF16ToJavaString;
 
 namespace context_menu {
 
-base::android::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
+jni_zero::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
     const content::ContextMenuParams& params,
     ui::MenuModel* menu_model,
     content::RenderFrameHost& initiator_frame_host) {
   GURL sanitized_referrer = params.frame_url.GetAsReferrer();
 
   bool can_save = params.media_flags & blink::ContextMenuData::kMediaCanSave;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::u16string title_text =
       (params.title_text.empty() ? params.alt_text : params.title_text);
 
-  base::android::ScopedJavaLocalRef<jobject> additional_navigation_params =
+  jni_zero::ScopedJavaLocalRef<jobject> additional_navigation_params =
       content::CreateJavaAdditionalNavigationParams(
           env, initiator_frame_host.GetFrameToken(),
           initiator_frame_host.GetProcess()->GetID(),
@@ -46,31 +45,28 @@ base::android::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
   ui::MenuModelBridge* menu_model_bridge =
       new ui::MenuModelBridge(menu_model ? menu_model->AsWeakPtr() : nullptr);
 
-  return base::android::ScopedJavaGlobalRef<jobject>(
-      Java_ContextMenuParams_create(
-          env, jni_zero::MakeUnique<content::ContextMenuParams>(params),
-          menu_model_bridge->GetJavaObject(),
-          static_cast<int>(params.media_type),
-          static_cast<int>(params.media_flags),
-          url::GURLAndroid::FromNativeGURL(env, params.page_url),
-          url::GURLAndroid::FromNativeGURL(env, params.link_url),
-          ConvertUTF16ToJavaString(env, params.link_text),
-          url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
-          url::GURLAndroid::FromNativeGURL(env, params.src_url),
-          ConvertUTF16ToJavaString(env, title_text),
-          url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
-          static_cast<int>(params.referrer_policy), can_save, params.x,
-          params.y, static_cast<int>(params.source_type),
-          params.annotation_type ==
-              blink::mojom::AnnotationType::kSharedHighlight,
-          params.opened_from_interest_for, additional_navigation_params,
-          params.has_image_contents));
+  return jni_zero::ScopedJavaGlobalRef<jobject>(Java_ContextMenuParams_create(
+      env, jni_zero::MakeUnique<content::ContextMenuParams>(params),
+      menu_model_bridge->GetJavaObject(), static_cast<int>(params.media_type),
+      static_cast<int>(params.media_flags),
+      url::GURLAndroid::FromNativeGURL(env, params.page_url),
+      url::GURLAndroid::FromNativeGURL(env, params.link_url),
+      ConvertUTF16ToJavaString(env, params.link_text),
+      url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
+      url::GURLAndroid::FromNativeGURL(env, params.src_url),
+      ConvertUTF16ToJavaString(env, title_text),
+      url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
+      static_cast<int>(params.referrer_policy), can_save, params.x, params.y,
+      static_cast<int>(params.source_type),
+      params.annotation_type == blink::mojom::AnnotationType::kSharedHighlight,
+      params.opened_from_interest_for, additional_navigation_params,
+      params.has_image_contents));
 }
 
 content::ContextMenuParams* ContextMenuParamsFromJavaObject(
-    const base::android::JavaRef<jobject>& jcontext_menu_params) {
+    jni_zero::JavaRef<jobject> jcontext_menu_params) {
   return Java_ContextMenuParams_getNativePointer(
-      base::android::AttachCurrentThread(), jcontext_menu_params);
+      jni_zero::AttachCurrentThread(), jcontext_menu_params);
 }
 
 }  // namespace context_menu

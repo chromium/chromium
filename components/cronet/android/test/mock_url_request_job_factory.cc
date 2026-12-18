@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -14,13 +13,14 @@
 #include "net/test/url_request/url_request_mock_data_job.h"
 #include "net/url_request/url_request_context.h"
 #include "net/url_request/url_request_filter.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_test_apk_jni/MockUrlRequestJobFactory_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace cronet {
 
@@ -111,7 +111,7 @@ JNI_MockUrlRequestJobFactory_GetMockUrlWithFailure(JNIEnv* jenv,
 
 static ScopedJavaLocalRef<jstring>
 JNI_MockUrlRequestJobFactory_GetMockUrlForData(JNIEnv* jenv,
-                                               const JavaRef<jstring>& jdata,
+                                               JavaRef<jstring> jdata,
                                                int32_t jdata_repeat_count) {
   std::string data(base::android::ConvertJavaStringToUTF8(jenv, jdata));
   GURL url(net::URLRequestMockDataJob::GetMockHttpUrl(data,

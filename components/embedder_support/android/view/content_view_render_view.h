@@ -7,9 +7,8 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
 #include "content/public/browser/android/compositor_client.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 
 namespace content {
@@ -22,7 +21,7 @@ namespace embedder_support {
 class ContentViewRenderView : public content::CompositorClient {
  public:
   ContentViewRenderView(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& obj,
+                        jni_zero::JavaRef<jobject> obj,
                         gfx::NativeWindow root_window);
 
   ContentViewRenderView(const ContentViewRenderView&) = delete;
@@ -31,14 +30,12 @@ class ContentViewRenderView : public content::CompositorClient {
   ~ContentViewRenderView() override;
 
   // Methods called from Java via JNI -----------------------------------------
-  void SetCurrentWebContents(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents);
-  void OnPhysicalBackingSizeChanged(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents,
-      int32_t width,
-      int32_t height);
+  void SetCurrentWebContents(JNIEnv* env,
+                             jni_zero::JavaRef<jobject> jweb_contents);
+  void OnPhysicalBackingSizeChanged(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> jweb_contents,
+                                    int32_t width,
+                                    int32_t height);
   void SurfaceCreated(JNIEnv* env);
   void SurfaceDestroyed(JNIEnv* env);
   std::optional<int> SurfaceChanged(
@@ -46,8 +43,8 @@ class ContentViewRenderView : public content::CompositorClient {
       int32_t format,
       int32_t width,
       int32_t height,
-      const base::android::JavaRef<jobject>& surface,
-      const base::android::JavaRef<jobject>& browser_input_token);
+      jni_zero::JavaRef<jobject> surface,
+      jni_zero::JavaRef<jobject> browser_input_token);
   void SetOverlayVideoMode(JNIEnv* env,
                            bool enabled);
 
@@ -58,7 +55,7 @@ class ContentViewRenderView : public content::CompositorClient {
  private:
   void InitCompositor();
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   std::unique_ptr<content::Compositor> compositor_;
 

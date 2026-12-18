@@ -3,10 +3,9 @@
 // found in the LICENSE file.
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "sandbox/linux/seccomp-bpf-helpers/seccomp_starter_android.h"
 #include "sandbox/sandbox_buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(USE_SECCOMP_BPF)
 #include "sandbox/linux/seccomp-bpf-helpers/baseline_policy_android.h"

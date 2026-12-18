@@ -10,15 +10,14 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
 #include "components/cronet/cronet_url_request.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace net {
@@ -47,7 +46,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   CronetURLRequestAdapter(
       CronetContextAdapter* context,
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jurl_request,
+      jni_zero::JavaRef<jobject> jurl_request,
       const GURL& url,
       net::RequestPriority priority,
       bool jdisable_cache,
@@ -68,13 +67,12 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   // Methods called prior to Start are never called on network thread.
 
   // Sets the request method GET, POST etc.
-  bool SetHttpMethod(JNIEnv* env,
-                     const base::android::JavaRef<jstring>& jmethod);
+  bool SetHttpMethod(JNIEnv* env, jni_zero::JavaRef<jstring> jmethod);
 
   // Adds a header to the request before it starts.
   bool AddRequestHeader(JNIEnv* env,
-                        const base::android::JavaRef<jstring>& jname,
-                        const base::android::JavaRef<jstring>& jvalue);
+                        jni_zero::JavaRef<jstring> jname,
+                        jni_zero::JavaRef<jstring> jvalue);
 
   // Adds a request body to the request before it starts.
   void SetUpload(std::unique_ptr<net::UploadDataStream> upload);
@@ -82,15 +80,14 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   // Starts the request.
   void Start(JNIEnv* env);
 
-  void GetStatus(JNIEnv* env,
-                 const base::android::JavaRef<jobject>& jstatus_listener);
+  void GetStatus(JNIEnv* env, jni_zero::JavaRef<jobject> jstatus_listener);
 
   // Follows redirect.
   void FollowDeferredRedirect(JNIEnv* env);
 
   // Reads more data.
   bool ReadData(JNIEnv* env,
-                const base::android::JavaRef<jobject>& jbyte_buffer,
+                jni_zero::JavaRef<jobject> jbyte_buffer,
                 int32_t jposition,
                 int32_t jcapacity);
 
@@ -148,7 +145,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
                           bool quic_connection_migration_successful) override;
 
   void OnStatus(
-      const base::android::ScopedJavaGlobalRef<jobject>& status_listener_ref,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& status_listener_ref,
       net::LoadState load_status);
 
  private:
@@ -158,7 +155,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   raw_ptr<CronetURLRequest> request_;
 
   // Java object that owns this CronetContextAdapter.
-  base::android::ScopedJavaGlobalRef<jobject> owner_;
+  jni_zero::ScopedJavaGlobalRef<jobject> owner_;
 };
 
 }  // namespace cronet

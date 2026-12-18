@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/expected.h"
@@ -17,17 +15,17 @@
 #include "net/base/proxy_delegate.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CompletionOnceCallback_jni.h"
 
 namespace cronet {
 
-base::android::ScopedJavaLocalRef<jobject>
-CompletionOnceCallbackAdapter::Create(
+jni_zero::ScopedJavaLocalRef<jobject> CompletionOnceCallbackAdapter::Create(
     scoped_refptr<base::SingleThreadTaskRunner> task_runner,
     net::CompletionOnceCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_CompletionOnceCallback_Constructor(
       env, reinterpret_cast<long>(new CompletionOnceCallbackAdapter(
                task_runner, std::move(callback))));

@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_CLAPPER_QUIET_ICON_DELEGATE_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_CLAPPER_QUIET_ICON_DELEGATE_H_
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -28,9 +28,9 @@ class PermissionClapperQuietIconDelegate {
       const PermissionClapperQuietIconDelegate&) = delete;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> GetJavaWindow(
+  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaWindow(
       content::WebContents* web_contents);
-  base::android::ScopedJavaGlobalRef<jobject> java_window_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_window_;
 };
 
 }  // namespace permissions

@@ -7,7 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class SimpleFactoryKey;
 
@@ -16,7 +16,7 @@ namespace simple_factory_key {
 // Returns a pointer to the native SimpleFactoryKey wrapped by the given Java
 // SimpleFactoryKeyHandle reference.
 SimpleFactoryKey* SimpleFactoryKeyFromJavaHandle(
-    const base::android::JavaRef<jobject>& jhandle);
+    jni_zero::JavaRef<jobject> jhandle);
 
 }  // namespace simple_factory_key
 

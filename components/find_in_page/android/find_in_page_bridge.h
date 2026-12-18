@@ -7,29 +7,28 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/find_in_page/find_types.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace find_in_page {
 
 class FindInPageBridge {
  public:
-  explicit FindInPageBridge(
-      const base::android::JavaRef<jobject>& j_web_contents);
+  explicit FindInPageBridge(jni_zero::JavaRef<jobject> j_web_contents);
 
   FindInPageBridge(const FindInPageBridge&) = delete;
   FindInPageBridge& operator=(const FindInPageBridge&) = delete;
 
   void StartFinding(JNIEnv* env,
-                    const base::android::JavaRef<jstring>& search_string,
+                    jni_zero::JavaRef<jstring> search_string,
                     bool forward_direction,
                     bool case_sensitive);
 
   void StopFinding(JNIEnv* env, SelectionAction selection_action);
 
-  base::android::ScopedJavaLocalRef<jstring> GetPreviousFindText(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jstring> GetPreviousFindText(JNIEnv* env);
 
   void RequestFindMatchRects(JNIEnv* env, int32_t current_version);
 

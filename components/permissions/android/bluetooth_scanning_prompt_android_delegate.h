@@ -5,8 +5,8 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_BLUETOOTH_SCANNING_PROMPT_ANDROID_DELEGATE_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_BLUETOOTH_SCANNING_PROMPT_ANDROID_DELEGATE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "components/security_state/core/security_state.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -20,7 +20,7 @@ class BluetoothScanningPromptAndroidDelegate {
   virtual ~BluetoothScanningPromptAndroidDelegate() = default;
 
   // Returns the associated BluetoothScanningPromptAndroidDelegate Java object.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
 
   // See security_state::GetSecurityLevel.
   virtual security_state::SecurityLevel GetSecurityLevel(

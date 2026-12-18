@@ -4,7 +4,6 @@
 
 #include "components/javascript_dialogs/android/tab_modal_dialog_view_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
 #include "content/public/browser/browser_thread.h"
@@ -16,11 +15,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/javascript_dialogs/android/jni_headers/JavascriptTabModalDialog_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace javascript_dialogs {
 
@@ -67,8 +65,7 @@ std::u16string TabModalDialogViewAndroid::GetUserInput() {
   return base::android::ConvertJavaStringToUTF16(env, prompt);
 }
 
-void TabModalDialogViewAndroid::Accept(JNIEnv* env,
-                                       const JavaRef<jstring>& prompt) {
+void TabModalDialogViewAndroid::Accept(JNIEnv* env, JavaRef<jstring> prompt) {
   if (callback_on_button_clicked_) {
     std::u16string prompt_text =
         base::android::ConvertJavaStringToUTF16(env, prompt);
@@ -103,7 +100,7 @@ TabModalDialogViewAndroid::TabModalDialogViewAndroid(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   JNIEnv* env = AttachCurrentThread();
-  jwindow_weak_ref_ = JavaObjectWeakGlobalRef(
+  jwindow_weak_ref_ = jni_zero::ScopedJavaGlobalWeakRef(
       env, parent_web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 
   ScopedJavaLocalRef<jobject> dialog_object;

@@ -7,7 +7,6 @@
 #include <memory>
 #include <variant>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "components/permissions/android/nfc/nfc_system_level_setting_impl.h"
 #include "components/permissions/permission_decision.h"

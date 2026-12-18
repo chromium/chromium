@@ -7,12 +7,11 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/scoped_observation.h"
 #include "components/content_settings/browser/ui/cookie_controls_controller.h"
 #include "components/content_settings/browser/ui/cookie_controls_view.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content_settings {
 
@@ -24,9 +23,9 @@ class CookieControlsBridge : public CookieControlsObserver {
   // CookieControlsController.
   CookieControlsBridge(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
-      const base::android::JavaRef<jobject>& jweb_contents_android,
-      const base::android::JavaRef<jobject>& joriginal_browser_context_handle,
+      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<jobject> jweb_contents_android,
+      jni_zero::JavaRef<jobject> joriginal_browser_context_handle,
       bool is_incognito_branded);
 
   CookieControlsBridge(const CookieControlsBridge&) = delete;
@@ -36,8 +35,8 @@ class CookieControlsBridge : public CookieControlsObserver {
 
   void UpdateWebContents(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents_android,
-      const base::android::JavaRef<jobject>& joriginal_browser_context_handle,
+      jni_zero::JavaRef<jobject> jweb_contents_android,
+      jni_zero::JavaRef<jobject> joriginal_browser_context_handle,
       bool is_incognito_branded);
 
   void SetThirdPartyCookieBlockingEnabledForSite(JNIEnv* env,
@@ -51,7 +50,7 @@ class CookieControlsBridge : public CookieControlsObserver {
                        base::Time expiration) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
   CookieControlsState controls_state_ = CookieControlsState::kHidden;
   CookieControlsEnforcement enforcement_ =
       CookieControlsEnforcement::kNoEnforcement;

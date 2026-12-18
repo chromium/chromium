@@ -10,8 +10,7 @@
 #include "components/page_info/android/jni_headers/CertificateViewer_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static ScopedJavaLocalRef<jstring> JNI_CertificateViewer_GetCertIssuedToText(
     JNIEnv* env) {

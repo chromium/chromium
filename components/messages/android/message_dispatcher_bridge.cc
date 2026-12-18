@@ -6,11 +6,10 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/no_destructor.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/messages/android/jni_headers/MessageDispatcherBridge_jni.h"
@@ -45,7 +44,7 @@ bool MessageDispatcherBridge::EnqueueMessage(MessageWrapper* message,
                                              MessageScopeType scope_type,
                                              MessagePriority priority) {
   CHECK(!message->is_in_queue());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_MessageDispatcherBridge_enqueueMessage(
           env, message->GetJavaMessageWrapper(),
           web_contents->GetJavaWebContents(), static_cast<int>(scope_type),
@@ -62,7 +61,7 @@ bool MessageDispatcherBridge::EnqueueWindowScopedMessage(
     ui::WindowAndroid* window_android,
     MessagePriority priority) {
   CHECK(!message->is_in_queue());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_MessageDispatcherBridge_enqueueWindowScopedMessage(
           env, message->GetJavaMessageWrapper(),
           window_android->GetJavaObject(),
@@ -75,10 +74,10 @@ bool MessageDispatcherBridge::EnqueueWindowScopedMessage(
 
 void MessageDispatcherBridge::DismissMessage(MessageWrapper* message,
                                              DismissReason dismiss_reason) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jmessage(
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> jmessage(
       message->GetJavaMessageWrapper());
-  base::android::ScopedJavaLocalRef<jobject> java_window_android(
+  jni_zero::ScopedJavaLocalRef<jobject> java_window_android(
       message->java_window_android());
   message->HandleDismissCallback(env, static_cast<int>(dismiss_reason));
   Java_MessageDispatcherBridge_dismissMessage(

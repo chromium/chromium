@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
@@ -16,12 +15,13 @@
 #include "net/http/http_byte_range.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/native_j_unittests_jni/InputStreamUnittest_jni.h"
 
-using base::android::AttachCurrentThread;
 using embedder_support::InputStream;
+using jni_zero::AttachCurrentThread;
 using net::IOBuffer;
 using net::IOBufferWithSize;
 using testing::_;

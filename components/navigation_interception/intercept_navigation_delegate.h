@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "components/navigation_interception/intercept_navigation_throttle.h"
@@ -16,6 +15,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
 
 namespace content {
@@ -58,7 +58,7 @@ class InterceptNavigationDelegate : public base::SupportsUserData::Data {
   // base::EscapeExternalHandlerValue() invoked on URLs passed to
   // ShouldIgnoreNavigation() before the navigation is processed.
   InterceptNavigationDelegate(JNIEnv* env,
-                              const jni_zero::JavaRef<jobject>& jdelegate,
+                              jni_zero::JavaRef<jobject> jdelegate,
                               bool escape_external_handler_value = false);
 
   InterceptNavigationDelegate(const InterceptNavigationDelegate&) = delete;
@@ -111,16 +111,15 @@ class InterceptNavigationDelegate : public base::SupportsUserData::Data {
   // xrh, fetch, etc.)
   void OnResourceRequestWithGesture();
 
-  void OnSubframeAsyncActionTaken(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_gurl);
+  void OnSubframeAsyncActionTaken(JNIEnv* env,
+                                  jni_zero::JavaRef<jobject> j_gurl);
 
  protected:
   // For testing.
   InterceptNavigationDelegate();
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> GetJavaDelegate(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaDelegate(JNIEnv* env);
 
   void LoaderCallback(
       const network::ResourceRequest& resource_request,

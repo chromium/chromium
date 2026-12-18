@@ -11,10 +11,8 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -68,6 +66,7 @@
 #include "storage/browser/quota/quota_manager.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/quota/quota_types.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
@@ -76,19 +75,19 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/browser_ui/site_settings/android/site_settings_jni_headers/WebsitePreferenceBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserContext;
 using content::BrowserThread;
 using content_settings::CookieControlsUtil;
 using content_settings::PermissionSettingsRegistry;
 using content_settings::ToContentSetting;
 using content_settings::ToPermissionOption;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 using permissions::PermissionActionsHistory;
 using permissions::PermissionDecisionAutoBlocker;
 
@@ -190,9 +189,9 @@ ScopedJavaLocalRef<jstring> ConvertOriginToJavaString(
 
 typedef void (*InfoListInsertionFunction)(JNIEnv*,
                                           JniIntWrapper,
-                                          base::android::JavaRef<jobject>,
-                                          base::android::JavaRef<jstring>,
-                                          base::android::JavaRef<jstring>,
+                                          JavaRef<jobject>,
+                                          JavaRef<jstring>,
+                                          JavaRef<jstring>,
                                           bool);
 
 void GetOrigins(JNIEnv* env,
@@ -291,8 +290,8 @@ PermissionSetting GetPermissionSettingWithEmbargo(
 void SetPermissionSettingForOrigin(JNIEnv* env,
                                    JavaRef<jobject> jbrowser_context_handle,
                                    ContentSettingsType content_type,
-                                   base::android::JavaRef<jstring> origin,
-                                   base::android::JavaRef<jstring> embedder,
+                                   JavaRef<jstring> origin,
+                                   JavaRef<jstring> embedder,
                                    ContentSetting setting) {
   GURL origin_url(ConvertJavaStringToUTF8(env, origin));
   GURL embedder_url =
@@ -729,7 +728,7 @@ void OnCookiesReceived(network::mojom::CookieManager* cookie_manager,
 
 void OnCookiesInfoReady(const ScopedJavaGlobalRef<jobject>& java_callback,
                         const net::CookieList& entries) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> map =
       Java_WebsitePreferenceBridge_createCookiesInfoMap(env);
 
@@ -747,7 +746,7 @@ void OnCookiesInfoReady(const ScopedJavaGlobalRef<jobject>& java_callback,
 
 void OnStorageInfoReady(const ScopedJavaGlobalRef<jobject>& java_callback,
                         const storage::UsageInfoEntries& entries) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> list =
       Java_WebsitePreferenceBridge_createStorageInfoList(env);
 
@@ -768,16 +767,16 @@ void OnStorageInfoReady(const ScopedJavaGlobalRef<jobject>& java_callback,
 void OnLocalStorageCleared(const ScopedJavaGlobalRef<jobject>& java_callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  Java_StorageInfoClearedCallback_onStorageInfoCleared(
-      base::android::AttachCurrentThread(), java_callback);
+  Java_StorageInfoClearedCallback_onStorageInfoCleared(AttachCurrentThread(),
+                                                       java_callback);
 }
 
 void OnStorageInfoCleared(const ScopedJavaGlobalRef<jobject>& java_callback,
                           blink::mojom::QuotaStatusCode code) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  Java_StorageInfoClearedCallback_onStorageInfoCleared(
-      base::android::AttachCurrentThread(), java_callback);
+  Java_StorageInfoClearedCallback_onStorageInfoCleared(AttachCurrentThread(),
+                                                       java_callback);
 }
 
 void OnLocalStorageModelInfoLoaded(
@@ -785,7 +784,7 @@ void OnLocalStorageModelInfoLoaded(
     bool fetch_important,
     const ScopedJavaGlobalRef<jobject>& java_callback,
     const std::list<content::StorageUsageInfo>& local_storage_info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> map =
       Java_WebsitePreferenceBridge_createLocalStorageInfoMap(env);
 
@@ -817,7 +816,7 @@ void OnSharedDictionaryInfoLoaded(
     BrowserContext* browser_context,
     const ScopedJavaGlobalRef<jobject>& java_callback,
     const std::vector<net::SharedDictionaryUsageInfo>& shared_dictionary_info) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> list =
       Java_WebsitePreferenceBridge_createSharedDictionaryInfoList(env);
@@ -923,7 +922,7 @@ static void JNI_WebsitePreferenceBridge_ClearSharedDictionary(
               [](const ScopedJavaGlobalRef<jobject>& java_callback) {
                 DCHECK_CURRENTLY_ON(BrowserThread::UI);
                 Java_StorageInfoClearedCallback_onStorageInfoCleared(
-                    base::android::AttachCurrentThread(), java_callback);
+                    AttachCurrentThread(), java_callback);
               },
               ScopedJavaGlobalRef<jobject>(java_callback)));
 }

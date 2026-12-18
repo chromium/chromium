@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/expected.h"
@@ -16,16 +14,17 @@
 #include "net/base/proxy_delegate.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/ProxyCallbackRequestImpl_jni.h"
 
 namespace cronet {
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 ProxyCallbackRequestAdapter::CreateProxyCallbackRequest(
     net::ProxyDelegate::OnBeforeTunnelRequestCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ProxyCallbackRequestImpl_Constructor(
       env, reinterpret_cast<long>(
                new ProxyCallbackRequestAdapter(std::move(callback))));

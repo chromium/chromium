@@ -9,9 +9,9 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/page_info/page_info_ui.h"
 #include "page_info_client.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -25,10 +25,9 @@ class WebContents;
 // handled in C++).
 class ConnectionSecurityControllerAndroid : public PageInfoUI {
  public:
-  ConnectionSecurityControllerAndroid(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_page_info,
-      content::WebContents* web_contents);
+  ConnectionSecurityControllerAndroid(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> java_page_info,
+                                      content::WebContents* web_contents);
   ConnectionSecurityControllerAndroid(
       const ConnectionSecurityControllerAndroid&) = delete;
   ConnectionSecurityControllerAndroid& operator=(
@@ -45,7 +44,7 @@ class ConnectionSecurityControllerAndroid : public PageInfoUI {
  private:
   std::unique_ptr<PageInfo> presenter_;
   raw_ptr<page_info::PageInfoClient> page_info_client_;
-  base::android::ScopedJavaGlobalRef<jobject> controller_jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> controller_jobject_;
 };
 
 #endif  // COMPONENTS_PAGE_INFO_ANDROID_CONNECTION_SECURITY_CONTROLLER_ANDROID_H_

@@ -8,24 +8,24 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/cronet/android/cronet_url_request_adapter.h"
 #include "components/cronet/android/io_buffer_with_byte_buffer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/cronet/android/cronet_jni_headers/CronetUploadDataStream_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace cronet {
 
 CronetUploadDataStreamAdapter::CronetUploadDataStreamAdapter(
     JNIEnv* env,
-    const JavaRef<jobject>& jupload_data_stream) {
+    JavaRef<jobject> jupload_data_stream) {
   jupload_data_stream_.Reset(jupload_data_stream);
 }
 
@@ -49,7 +49,7 @@ void CronetUploadDataStreamAdapter::Read(scoped_refptr<net::IOBuffer> buffer,
   DCHECK(network_task_runner_->BelongsToCurrentThread());
   DCHECK_GT(buf_len, 0);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Allow buffer reuse if |buffer| and |buf_len| are exactly the same as the
   // ones used last time.
   if (!(buffer_ && buffer_->io_buffer()->data() == buffer->data() &&
@@ -65,7 +65,7 @@ void CronetUploadDataStreamAdapter::Rewind() {
   DCHECK(upload_data_stream_);
   DCHECK(network_task_runner_->BelongsToCurrentThread());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CronetUploadDataStream_rewind(env, jupload_data_stream_);
 }
 
@@ -75,7 +75,7 @@ void CronetUploadDataStreamAdapter::OnUploadDataStreamDestroyed() {
   DCHECK(!network_task_runner_ ||
          network_task_runner_->BelongsToCurrentThread());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CronetUploadDataStream_onUploadDataStreamDestroyed(env,
                                                           jupload_data_stream_);
   // |this| is invalid here since the Java call above effectively destroys it.
@@ -103,7 +103,7 @@ void CronetUploadDataStreamAdapter::Destroy(JNIEnv* env) {
 
 static int64_t JNI_CronetUploadDataStream_AttachUploadDataToRequest(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jupload_data_stream,
+    JavaRef<jobject> jupload_data_stream,
     int64_t jcronet_url_request_adapter,
     int64_t jlength) {
   CronetURLRequestAdapter* request_adapter =
@@ -123,7 +123,7 @@ static int64_t JNI_CronetUploadDataStream_AttachUploadDataToRequest(
 
 static int64_t JNI_CronetUploadDataStream_CreateAdapterForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jupload_data_stream) {
+    JavaRef<jobject> jupload_data_stream) {
   CronetUploadDataStreamAdapter* adapter =
       new CronetUploadDataStreamAdapter(env, jupload_data_stream);
   return reinterpret_cast<int64_t>(adapter);
@@ -131,7 +131,7 @@ static int64_t JNI_CronetUploadDataStream_CreateAdapterForTesting(
 
 static int64_t JNI_CronetUploadDataStream_CreateUploadDataStreamForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jupload_data_stream,
+    JavaRef<jobject> jupload_data_stream,
     int64_t jlength,
     int64_t jadapter) {
   CronetUploadDataStreamAdapter* adapter =

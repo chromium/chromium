@@ -9,7 +9,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
@@ -21,13 +20,13 @@
 #include "net/url_request/url_request.h"
 #include "net/url_request/url_request_job.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/util_jni/WebResourceResponseInfo_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::ScopedJavaLocalRef;
 
 namespace embedder_support {
 
@@ -53,8 +52,7 @@ constexpr std::string_view kCookieMultiHeaderValueSeparator(
 
 }  // namespace
 
-WebResourceResponse::WebResourceResponse(
-    const base::android::JavaRef<jobject>& obj)
+WebResourceResponse::WebResourceResponse(jni_zero::JavaRef<jobject> obj)
     : java_object_(obj) {}
 
 WebResourceResponse::~WebResourceResponse() = default;

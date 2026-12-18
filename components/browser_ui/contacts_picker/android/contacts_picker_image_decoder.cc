@@ -74,7 +74,7 @@ jni_zero::ScopedJavaGlobalRef<jobject> ScaleAndConvertBitmapInBackground(
 }
 
 void OnImageDecoded(
-    base::OnceCallback<void(const jni_zero::JavaRef<jobject>&)> callback,
+    base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback,
     int32_t desired_size,
     const SkBitmap& bitmap) {
   DCHECK(base::SingleThreadTaskRunner::HasCurrentDefault());
@@ -119,7 +119,7 @@ SkBitmap ScaleContactIconBitmap(const SkBitmap& bitmap, int32_t desired_size) {
 static void JNI_ContactsPickerImageDecoder_DecodeImage(
     std::vector<uint8_t> data,
     int32_t desired_size,
-    base::OnceCallback<void(const jni_zero::JavaRef<jobject>&)> callback) {
+    base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback) {
   DCHECK(base::SingleThreadTaskRunner::HasCurrentDefault());
 
   if (data.empty() || data.size() > kMaxEncodedBytes) {

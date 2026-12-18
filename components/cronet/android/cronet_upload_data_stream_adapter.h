@@ -7,12 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/cronet/cronet_upload_data_stream.h"
 #include "net/base/io_buffer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class SingleThreadTaskRunner;
@@ -35,9 +34,8 @@ class ByteBufferWithIOBuffer;
 // object, since normally reads aren't allowed to fail during an upload.
 class CronetUploadDataStreamAdapter : public CronetUploadDataStream::Delegate {
  public:
-  CronetUploadDataStreamAdapter(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jupload_data_stream);
+  CronetUploadDataStreamAdapter(JNIEnv* env,
+                                jni_zero::JavaRef<jobject> jupload_data_stream);
 
   CronetUploadDataStreamAdapter(const CronetUploadDataStreamAdapter&) = delete;
   CronetUploadDataStreamAdapter& operator=(
@@ -64,7 +62,7 @@ class CronetUploadDataStreamAdapter : public CronetUploadDataStream::Delegate {
 
  private:
   // Initialized on construction, effectively constant.
-  base::android::ScopedJavaGlobalRef<jobject> jupload_data_stream_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jupload_data_stream_;
 
   // These are initialized in InitializeOnNetworkThread, so are safe to access
   // during Java callbacks, which all happen after initialization.

@@ -9,11 +9,11 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/cronet/android/io_buffer_with_byte_buffer.h"
 #include "net/base/hash_value.h"
 #include "net/shared_dictionary/shared_dictionary.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cronet {
 
@@ -21,11 +21,11 @@ class SharedDictionaryWithByteBuffer final : public net::SharedDictionary {
  public:
   static scoped_refptr<SharedDictionaryWithByteBuffer> MaybeCreate(
       JNIEnv* env,
-      const base::android::JavaRef<jbyteArray>& dictionary_sha256_hash,
-      const base::android::JavaRef<jobject>& dictionary_content_byte_buffer,
+      jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+      jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
       int32_t dictionary_content_position,
       int32_t dictionary_content_limit,
-      const base::android::JavaRef<jstring>& dictionary_id);
+      jni_zero::JavaRef<jstring> dictionary_id);
 
   int ReadAll(base::OnceCallback<void(int)> callback) override;
   scoped_refptr<net::IOBuffer> data() const override;
@@ -36,11 +36,11 @@ class SharedDictionaryWithByteBuffer final : public net::SharedDictionary {
  private:
   SharedDictionaryWithByteBuffer(
       JNIEnv* env,
-      const base::android::JavaRef<jbyteArray>& dictionary_sha256_hash,
-      const base::android::JavaRef<jobject>& dictionary_content_byte_buffer,
+      jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+      jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
       int32_t dictionary_content_position,
       int32_t dictionary_content_limit,
-      const base::android::JavaRef<jstring>& dictionary_id);
+      jni_zero::JavaRef<jstring> dictionary_id);
   ~SharedDictionaryWithByteBuffer() override;
 
   net::SHA256HashValue hash_;

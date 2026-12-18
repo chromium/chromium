@@ -4,11 +4,11 @@
 
 #include "components/embedder_support/android/util/input_stream.h"
 
-#include "base/android/jni_android.h"
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
+#include "third_party/jni_zero/jni_zero.h"
 // Disable "Warnings treated as errors" for input_stream_jni as it's a Java
 // system class and we have to generate C++ hooks for all methods in the class
 // even if they're unused.
@@ -20,9 +20,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/embedder_support/android/util_jni/InputStreamUtil_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ClearException;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ClearException;
+using jni_zero::JavaRef;
 
 namespace embedder_support {
 
@@ -52,7 +52,7 @@ int InputStream::GetIntermediateBufferSize() {
 
 InputStream::InputStream() = default;
 
-InputStream::InputStream(const JavaRef<jobject>& stream) : jobject_(stream) {
+InputStream::InputStream(JavaRef<jobject> stream) : jobject_(stream) {
   DCHECK(stream);
 }
 

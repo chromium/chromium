@@ -5,21 +5,20 @@
 #ifndef COMPONENTS_CONTENT_SETTINGS_ANDROID_CONTENT_SETTINGS_OBSERVER_ANDROID_H_
 #define COMPONENTS_CONTENT_SETTINGS_ANDROID_CONTENT_SETTINGS_OBSERVER_ANDROID_H_
 
-#include "base/android/jni_weak_ref.h"
 #include "base/scoped_observation.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content_settings {
 
 class AndroidObserver : public Observer {
  public:
-  AndroidObserver(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
-      const base::android::JavaRef<jobject>& jbrowser_context_handle);
+  AndroidObserver(JNIEnv* env,
+                  jni_zero::JavaRef<jobject> obj,
+                  jni_zero::JavaRef<jobject> jbrowser_context_handle);
 
   ~AndroidObserver() override;
 
@@ -30,7 +29,7 @@ class AndroidObserver : public Observer {
       ContentSettingsTypeSet content_type_set) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
   base::ScopedObservation<HostContentSettingsMap, content_settings::Observer>
       content_settings_observation_{this};
 };

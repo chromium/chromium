@@ -15,7 +15,7 @@ namespace {
 
 net::SHA256HashValue ByteArrayToSHA256(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& jdictionary_sha256_hash) {
+    jni_zero::JavaRef<jbyteArray> jdictionary_sha256_hash) {
   net::SHA256HashValue dictionary_sha256_hash;
   CHECK_EQ(
       base::android::JavaByteArrayToByteSpan(
@@ -30,11 +30,11 @@ net::SHA256HashValue ByteArrayToSHA256(
 scoped_refptr<SharedDictionaryWithByteBuffer>
 SharedDictionaryWithByteBuffer::MaybeCreate(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& dictionary_sha256_hash,
-    const base::android::JavaRef<jobject>& dictionary_content_byte_buffer,
+    jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+    jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,
-    const base::android::JavaRef<jstring>& dictionary_id) {
+    jni_zero::JavaRef<jstring> dictionary_id) {
   if (dictionary_sha256_hash.obj() == nullptr ||
       dictionary_content_byte_buffer.obj() == nullptr) {
     return nullptr;
@@ -46,11 +46,11 @@ SharedDictionaryWithByteBuffer::MaybeCreate(
 
 SharedDictionaryWithByteBuffer::SharedDictionaryWithByteBuffer(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& dictionary_sha256_hash,
-    const base::android::JavaRef<jobject>& dictionary_content_byte_buffer,
+    jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+    jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,
-    const base::android::JavaRef<jstring>& dictionary_id)
+    jni_zero::JavaRef<jstring> dictionary_id)
     : hash_(ByteArrayToSHA256(env, dictionary_sha256_hash)),
       content_(base::MakeRefCounted<IOBufferWithByteBuffer>(
           env,

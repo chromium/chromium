@@ -4,7 +4,6 @@
 
 #include "components/blocked_content/android/popup_blocked_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -21,6 +20,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "url/gurl.h"
@@ -123,13 +123,13 @@ bool PopupBlockedMessageDelegateTest::EnqueueMessage(
 }
 
 void PopupBlockedMessageDelegateTest::TriggerActionClick() {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 }
 
 void PopupBlockedMessageDelegateTest::TriggerMessageDismissedCallback(
     messages::DismissReason dismiss_reason) {
-  GetMessageWrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(), static_cast<int>(dismiss_reason));
+  GetMessageWrapper()->HandleDismissCallback(jni_zero::AttachCurrentThread(),
+                                             static_cast<int>(dismiss_reason));
   EXPECT_EQ(nullptr, GetMessageWrapper());
 }
 

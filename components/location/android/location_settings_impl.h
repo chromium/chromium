@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_LOCATION_ANDROID_LOCATION_SETTINGS_IMPL_H_
 #define COMPONENTS_LOCATION_ANDROID_LOCATION_SETTINGS_IMPL_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/location/android/location_settings.h"
 
 class LocationSettingsImpl : public LocationSettings {
