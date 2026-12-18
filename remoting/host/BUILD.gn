@@ -438,8 +438,6 @@ static_library("common") {
     "config_file_watcher.h",
     "continue_window.cc",
     "continue_window.h",
-    "corp_heartbeat_service_client.cc",
-    "corp_heartbeat_service_client.h",
     "corp_host_status_logger.cc",
     "corp_host_status_logger.h",
     "corp_register_support_host_request.cc",

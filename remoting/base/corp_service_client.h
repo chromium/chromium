@@ -46,11 +46,6 @@ class CorpServiceClient {
       std::unique_ptr<internal::ProvisionCorpMachineResponse>)>;
   using ReportProvisioningErrorCallback =
       base::OnceCallback<void(const HttpStatus&, std::unique_ptr<Empty>)>;
-  using SendHeartbeatCallback =
-      base::OnceCallback<void(const HttpStatus&, std::unique_ptr<Empty>)>;
-  using UpdateRemoteAccessHostCallback = base::OnceCallback<void(
-      const HttpStatus&,
-      std::unique_ptr<internal::RemoteAccessHostV1Proto>)>;
   using GenerateIceConfigCallback = base::OnceCallback<void(
       const HttpStatus&,
       std::unique_ptr<internal::GenerateIceConfigResponseStruct>)>;
@@ -81,17 +76,6 @@ class CorpServiceClient {
   void ReportProvisioningError(const std::string& host_id,
                                const std::string& error_message,
                                ReportProvisioningErrorCallback callback);
-
-  void SendHeartbeat(const std::string& directory_id,
-                     SendHeartbeatCallback callback);
-
-  void UpdateRemoteAccessHost(const std::string& directory_id,
-                              std::optional<std::string> host_version,
-                              std::optional<std::string> signaling_id,
-                              std::optional<std::string> offline_reason,
-                              std::optional<std::string> os_name,
-                              std::optional<std::string> os_version,
-                              UpdateRemoteAccessHostCallback callback);
 
   void GenerateIceConfig(GenerateIceConfigCallback callback);
 

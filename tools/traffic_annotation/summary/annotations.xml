@@ -408,8 +408,6 @@ Refer to README.md for content description and update process.
  <item id="remoting_cloud_update_remote_access_host" added_in_milestone="131" content_hash_code="06b603ca" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/cloud_service_client.cc" />
  <item id="remoting_directory_legacy_heartbeat" added_in_milestone="131" content_hash_code="0695abae" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/directory_service_client.cc" />
  <item id="remoting_directory_send_heartbeat" added_in_milestone="131" content_hash_code="082b68d2" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/directory_service_client.cc" />
- <item id="remoting_corp_send_heartbeat" added_in_milestone="131" content_hash_code="065ff889" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/corp_service_client.cc" />
- <item id="remoting_corp_update_remote_access_host" added_in_milestone="131" content_hash_code="00406d72" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/corp_service_client.cc" />
  <item id="remoting_cloud_generate_host_token" added_in_milestone="131" content_hash_code="06ce2677" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/cloud_service_client.cc" />
  <item id="remoting_cloud_reauthorize_host" added_in_milestone="131" content_hash_code="04806ea8" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/cloud_service_client.cc" />
  <item id="remoting_cloud_verify_session_token" added_in_milestone="131" content_hash_code="02e55fe7" os_list="linux,windows,chromeos,android,mac" file_path="remoting/base/cloud_service_client.cc" />

@@ -1982,7 +1982,7 @@ void HostProcess::InitializeSignaling() {
       base::BindOnce(&HostProcess::OnAuthFailed, base::Unretained(this)));
   ftl_signaling_connector_->Start();
 
-  // Create the appropriate API service client (corp, cloud, or me2me) for the
+  // Create the appropriate API service client (cloud or me2me) for the
   // HeartbeatSender.
   std::unique_ptr<HeartbeatServiceClient> service_client;
   if (is_cloud_host_) {
@@ -1998,11 +1998,6 @@ void HostProcess::InitializeSignaling() {
     service_client = std::make_unique<CloudHeartbeatServiceClient>(
         host_id_, oauth_token_getter_.get(),
         instance_identity_token_getter_.get(), context_->url_loader_factory());
-    // TODO: joedow - Implement CorpHeartbeatServiceClient.
-    // } else if (is_corp_host_) {
-    //   service_client = std::make_unique<CorpHeartbeatServiceClient>(
-    //       host_id_, oauth_token_getter_.get(),
-    //       context_->url_loader_factory());
   } else {
     service_client = std::make_unique<Me2MeHeartbeatServiceClient>(
         host_id_, is_corp_host_, oauth_token_getter_.get(),
