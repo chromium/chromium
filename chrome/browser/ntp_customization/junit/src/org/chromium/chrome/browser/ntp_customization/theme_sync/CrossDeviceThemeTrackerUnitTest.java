@@ -25,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -52,7 +53,7 @@ public class CrossDeviceThemeTrackerUnitTest {
     private static final String TEST_IMAGE_URL = "https://www.example.com/image.png";
     private static final String TEST_COLLECTION_ID = "test_collection";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private CrossDeviceThemeTracker.Natives mNatives;
     @Mock private JniRawPtr<NativeCrossDeviceThemeTrackerAndroid> mNativePtr;

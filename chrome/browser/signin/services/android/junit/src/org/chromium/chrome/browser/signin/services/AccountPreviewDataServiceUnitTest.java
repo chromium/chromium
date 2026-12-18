@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -38,7 +39,8 @@ public class AccountPreviewDataServiceUnitTest {
     private static final DeviceFormFactor OTHER_DEVICE_FORM_FACTOR =
             DeviceFormFactor.DEVICE_FORM_FACTOR_TABLET;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private AccountPreviewDataService.Natives mNativeMock;
     @Mock private Callback<AccountPreviewPreference> mCallbackMock;

@@ -25,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
@@ -50,7 +51,7 @@ import org.chromium.ui.widget.TextViewWithClickableSpans;
 /** Unit tests for Quick Delete dialog. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class QuickDeleteDialogDelegateUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Callback<Integer> mOnDismissCallbackMock;
     @Mock private TabModelSelector mTabModelSelectorMock;
@@ -65,7 +66,6 @@ public class QuickDeleteDialogDelegateUnitTest {
 
     @Before
     public void setUp() {
-        when(mTabModelSelectorMock.getCurrentTab()).thenReturn(mTabMock);
         SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigationMock);
 
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
@@ -140,6 +140,7 @@ public class QuickDeleteDialogDelegateUnitTest {
 
     @Test
     public void testSearchHistoryDisambiguation_SearchHistoryLink() {
+        when(mTabModelSelectorMock.getCurrentTab()).thenReturn(mTabMock);
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         QuickDeleteMetricsDelegate.HISTOGRAM_NAME,
@@ -171,6 +172,7 @@ public class QuickDeleteDialogDelegateUnitTest {
 
     @Test
     public void testSearchHistoryDisambiguation_OtherActivityLink() {
+        when(mTabModelSelectorMock.getCurrentTab()).thenReturn(mTabMock);
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         QuickDeleteMetricsDelegate.HISTOGRAM_NAME,

@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager.HomeModulesStateListener;
@@ -36,7 +37,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 /** Unit tests for {@link HomeModulesConfigManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeModulesConfigManagerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private HomeModulesStateListener mListener;
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
@@ -47,7 +48,6 @@ public class HomeModulesConfigManagerUnitTest {
 
     @Before
     public void setUp() {
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mHomeModulesConfigManager = new HomeModulesConfigManager(mProfile);
         mHomeModulesConfigManager.addListener(mListener);
@@ -55,6 +55,7 @@ public class HomeModulesConfigManagerUnitTest {
 
     @Test
     public void testGetForProfileReturnsOneInstancePerRegularProfile() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
         HomeModulesConfigManager.resetProfileMapAfterTestForTesting();

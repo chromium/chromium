@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -37,7 +38,7 @@ import java.util.List;
 public class EducationalTipSetupListBottomSheetListContainerViewUnitTest {
     private static final int EDUCATIONAL_TIP_MODULES_SIZE = 5;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private EducationalTipCardProvider mEducationalTipCardProvider;
 

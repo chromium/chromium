@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -29,7 +30,7 @@ import org.chromium.components.prefs.PrefService;
 /** Unit tests for {@link HomeModulesUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeModulesUtilsUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private PrefService mPrefService;
 
@@ -60,8 +61,7 @@ public class HomeModulesUtilsUnitTest {
 
     @Test
     public void testAreCardsManagedByPolicy() {
-        // The policy is unset, and the pref has its default value.
-        when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
+        // The policy is unset.
         assertFalse(HomeModulesUtils.areCardsManagedByPolicy(mPrefService));
 
         when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
