@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/autofill/autofill_client_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
@@ -38,6 +39,9 @@ constexpr int kDealsAndRewardsBreadcrumbs[] = {
     IDS_SETTINGS_AUTOFILL_AND_PASSWORDS, IDS_AUTOFILL_DEALS_AND_REWARDS_TITLE};
 constexpr int kShoppingBreadcrumbs[] = {IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
                                         IDS_AUTOFILL_SHOPPING_TITLE};
+constexpr int kEnhancedAutofillBreadcrumbs[] = {
+    IDS_SETTINGS_AUTOFILL_AND_PASSWORDS,
+    IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TITLE};
 
 }  // namespace
 
@@ -97,6 +101,11 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
                  IDS_SETTINGS_AUTOFILL_AI_AUTHENTICATION_TOGGLE_TITLE);
   }
 #endif
+  // Mirrors loadTimeData "isUserEligibleForWalletablePassDetection".
+  if (settings_utils::IsUserEligibleForWalletablePassDetection(profile)) {
+    autofill.Add(SettingId::kWalletablePassDetection,
+                 IDS_SETTINGS_WALLETABLE_PASS_DETECTION_TOGGLE_LABEL);
+  }
   autofill.Add(SettingId::kGoogleWallet, IDS_AUTOFILL_GOOGLE_WALLET_TITLE,
                IDS_SETTINGS_TAG_GOOGLE_WALLET);
 
@@ -114,6 +123,10 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
                IDS_AUTOFILL_SETTINGS_PAGE_ENABLE_CVC_STORAGE_LABEL);
   payments.Add(SettingId::kCardBenefits,
                IDS_AUTOFILL_SETTINGS_PAGE_CARD_BENEFITS_LABEL);
+  // Mirrors loadTimeData "shouldShowPayOverTimeSettings".
+  if (settings_utils::ShouldShowPayOverTimeSettings(profile)) {
+    payments.Add(SettingId::kPayLater, IDS_AUTOFILL_BNPL_SETTINGS_LABEL);
+  }
   payments.Add(SettingId::kCanMakePayment,
                IDS_SETTINGS_CAN_MAKE_PAYMENT_TOGGLE_LABEL);
 
@@ -155,6 +168,21 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
     Page shopping(registry(), chrome::kShoppingSubPage, kShoppingBreadcrumbs);
     shopping.Add(SettingId::kFillShoppingInfo,
                  IDS_AUTOFILL_SHOPPING_OPT_IN_TOGGLE_LABEL);
+  }
+
+  // Mirrors loadTimeData "showSuggestionsFromGeminiSettings".
+  if (autofill::ShouldShowPersonalContextAutofillSetting(profile)) {
+    autofill.AddLink(SettingId::kEnhancedAutofill,
+                     chrome::kSuggestionsFromGeminiSubPage,
+                     IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TITLE,
+                     IDS_SETTINGS_TAG_SUGGESTIONS_FROM_GEMINI);
+    Page enhanced_autofill(registry(), chrome::kSuggestionsFromGeminiSubPage,
+                           kEnhancedAutofillBreadcrumbs);
+    enhanced_autofill.Add(SettingId::kFindAndFillWithGemini,
+                          IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TOGGLE_TITLE);
+    enhanced_autofill.Add(
+        SettingId::kManageConnectedApps,
+        IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_MANAGE_CONNECTED_APPS_TITLE);
   }
 }
 

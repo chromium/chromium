@@ -4,11 +4,18 @@
 
 #include "chrome/browser/ui/webui/settings/search/autofill_section.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/autofill/autofill_entity_data_manager_factory.h"
+#include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
@@ -16,9 +23,20 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/autofill/core/browser/country_type.h"
+#include "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
+#include "components/autofill/core/browser/webdata/autofill_ai/entity_table.h"
+#include "components/autofill/core/browser/webdata/autofill_webdata_service_test_helper.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
+#include "components/autofill/core/common/autofill_prefs.h"
+#include "components/personal_context/core/mock_personal_context_eligibility_service.h"
+#include "components/personal_context/core/personal_context_types.h"
+#include "components/prefs/pref_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/wallet/core/common/wallet_features.h"
 #include "content/public/common/content_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -37,8 +55,97 @@ using ::testing::Contains;
 using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
+using ::testing::NiceMock;
 using ::testing::Not;
+using ::testing::Return;
 using ::testing::UnorderedElementsAreArray;
+
+class IdentityTestProfile {
+ public:
+  IdentityTestProfile()
+      : profile_(IdentityTestEnvironmentProfileAdaptor::
+                     CreateProfileForIdentityTestEnvironment()),
+        identity_adaptor_(profile_.get()) {}
+
+  IdentityTestProfile(const IdentityTestProfile&) = delete;
+  IdentityTestProfile& operator=(const IdentityTestProfile&) = delete;
+  ~IdentityTestProfile() = default;
+
+  TestingProfile* profile() { return profile_.get(); }
+  signin::IdentityTestEnvironment* identity_test_env() {
+    return identity_adaptor_.identity_test_env();
+  }
+
+ private:
+  std::unique_ptr<TestingProfile> profile_;
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor_;
+};
+
+class PersonalContextTestProfile {
+ public:
+  PersonalContextTestProfile() {
+    TestingProfile::Builder builder;
+    builder.AddTestingFactory(
+        autofill::AutofillEntityDataManagerFactory::GetInstance(),
+        base::BindRepeating(
+            [](autofill::AutofillWebDataServiceTestHelper* helper,
+               content::BrowserContext* context)
+                -> std::unique_ptr<KeyedService> {
+              return std::make_unique<autofill::EntityDataManager>(
+                  Profile::FromBrowserContext(context)->GetPrefs(), nullptr,
+                  nullptr, helper->autofill_webdata_service(), nullptr, nullptr,
+                  nullptr, autofill::GeoIpCountryCode("US"));
+            },
+            base::Unretained(&webdata_helper_)));
+    builder.AddTestingFactory(
+        PersonalContextEligibilityServiceFactory::GetInstance(),
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<NiceMock<
+                  personal_context::MockPersonalContextEligibilityService>>();
+            }));
+    profile_ = IdentityTestEnvironmentProfileAdaptor::
+        CreateProfileForIdentityTestEnvironment(builder);
+    identity_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
+    identity_adaptor_->identity_test_env()->MakePrimaryAccountAvailable(
+        "user@gmail.com", signin::ConsentLevel::kSignin);
+    mock_eligibility_service_ =
+        static_cast<personal_context::MockPersonalContextEligibilityService*>(
+            PersonalContextEligibilityServiceFactory::GetForProfile(
+                profile_.get()));
+    CHECK(mock_eligibility_service_);
+    SetEligibilityState(
+        personal_context::PersonalContextEligibilityState::kEligible);
+  }
+
+  PersonalContextTestProfile(const PersonalContextTestProfile&) = delete;
+  PersonalContextTestProfile& operator=(const PersonalContextTestProfile&) =
+      delete;
+
+  ~PersonalContextTestProfile() {
+    mock_eligibility_service_ = nullptr;
+    identity_adaptor_.reset();
+    webdata_helper_.WaitUntilIdle();
+    profile_.reset();
+  }
+
+  TestingProfile* profile() { return profile_.get(); }
+
+  void SetEligibilityState(
+      personal_context::PersonalContextEligibilityState state) {
+    ON_CALL(*mock_eligibility_service_, GetEligibilityState())
+        .WillByDefault(Return(state));
+  }
+
+ private:
+  autofill::AutofillWebDataServiceTestHelper webdata_helper_{
+      std::make_unique<autofill::EntityTable>()};
+  std::unique_ptr<TestingProfile> profile_;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
+  raw_ptr<personal_context::MockPersonalContextEligibilityService>
+      mock_eligibility_service_ = nullptr;
+};
 
 using AutofillSectionTest = SettingsSectionTestBase<AutofillSection>;
 
@@ -427,19 +534,150 @@ TEST_F(AutofillSectionTest, ShoppingGatedByEitherFeature) {
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kFillShoppingInfo)));
 }
 
+TEST_F(AutofillSectionTest, WalletablePassDetectionGatedByEligibility) {
+  base::test::ScopedFeatureList feature_list(
+      wallet::features::kWalletablePassDetection);
+  IdentityTestProfile signed_in_profile;
+
+  RegisterItems(signed_in_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kWalletablePassDetection)));
+
+  signed_in_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  RegisterItems(signed_in_profile.profile());
+
+  ASSERT_THAT(GetIds(), Contains(SettingId::kWalletablePassDetection));
+  const SettingsSearchItem& walletable =
+      GetItem(SettingId::kWalletablePassDetection);
+  EXPECT_EQ("/autofill", walletable.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_SETTINGS_WALLETABLE_PASS_DETECTION_TOGGLE_LABEL),
+            walletable.GetTitle());
+  EXPECT_THAT(walletable.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(
+                  IDS_SETTINGS_AUTOFILL_AND_PASSWORDS)));
+  EXPECT_THAT(walletable.GetSynonyms(), IsEmpty());
+}
+
+TEST_F(AutofillSectionTest, WalletablePassDetectionDisabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {wallet::features::kWalletablePassDetection});
+  IdentityTestProfile signed_in_profile;
+  signed_in_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+
+  RegisterItems(signed_in_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kWalletablePassDetection)));
+}
+
+TEST_F(AutofillSectionTest, PayLaterGatedByEligibility) {
+  base::test::ScopedFeatureList feature_list(
+      autofill::features::kAutofillEnableBuyNowPayLater);
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kPayLater)));
+
+  profile().GetPrefs()->SetBoolean(autofill::prefs::kAutofillHasSeenBnpl, true);
+  RegisterItems();
+
+  ASSERT_THAT(GetIds(), Contains(SettingId::kPayLater));
+  const SettingsSearchItem& pay_later = GetItem(SettingId::kPayLater);
+  EXPECT_EQ("/payments", pay_later.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AUTOFILL_BNPL_SETTINGS_LABEL),
+            pay_later.GetTitle());
+  EXPECT_THAT(
+      pay_later.breadcrumbs(),
+      ElementsAre(
+          l10n_util::GetStringUTF16(IDS_SETTINGS_AUTOFILL_AND_PASSWORDS),
+          l10n_util::GetStringUTF16(IDS_AUTOFILL_PAYMENTS_TITLE)));
+  EXPECT_THAT(pay_later.GetSynonyms(), IsEmpty());
+}
+
+TEST_F(AutofillSectionTest, PayLaterDisabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {autofill::features::kAutofillEnableBuyNowPayLater});
+  profile().GetPrefs()->SetBoolean(autofill::prefs::kAutofillHasSeenBnpl, true);
+  RegisterItems();
+
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kPayLater)));
+}
+
+TEST_F(AutofillSectionTest, EnhancedAutofillGatedByEligibility) {
+  base::test::ScopedFeatureList feature_list(
+      autofill::features::kAutofillAmbientAutofill);
+  RegisterItems();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kEnhancedAutofill)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kFindAndFillWithGemini)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageConnectedApps)));
+
+  PersonalContextTestProfile eligible_profile;
+  RegisterItems(eligible_profile.profile());
+  ASSERT_THAT(GetIds(), Contains(SettingId::kEnhancedAutofill));
+  ASSERT_THAT(GetIds(), Contains(SettingId::kFindAndFillWithGemini));
+  ASSERT_THAT(GetIds(), Contains(SettingId::kManageConnectedApps));
+
+  const SettingsSearchItem& enhanced = GetItem(SettingId::kEnhancedAutofill);
+  EXPECT_EQ("/enhancedAutofill", enhanced.route_path());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TITLE),
+      enhanced.GetTitle());
+  EXPECT_THAT(enhanced.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(
+                  IDS_SETTINGS_AUTOFILL_AND_PASSWORDS)));
+  EXPECT_THAT(
+      enhanced.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SUGGESTIONS_FROM_GEMINI)));
+
+  const SettingsSearchItem& find_and_fill =
+      GetItem(SettingId::kFindAndFillWithGemini);
+  EXPECT_EQ("/enhancedAutofill", find_and_fill.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TOGGLE_TITLE),
+            find_and_fill.GetTitle());
+  EXPECT_THAT(find_and_fill.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(
+                              IDS_SETTINGS_AUTOFILL_AND_PASSWORDS),
+                          l10n_util::GetStringUTF16(
+                              IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_TITLE)));
+  EXPECT_THAT(find_and_fill.GetSynonyms(), IsEmpty());
+
+  const SettingsSearchItem& connected_apps =
+      GetItem(SettingId::kManageConnectedApps);
+  EXPECT_EQ("/enhancedAutofill", connected_apps.route_path());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(
+          IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_MANAGE_CONNECTED_APPS_TITLE),
+      connected_apps.GetTitle());
+  EXPECT_EQ(find_and_fill.breadcrumbs(), connected_apps.breadcrumbs());
+  EXPECT_THAT(connected_apps.GetSynonyms(), IsEmpty());
+
+  eligible_profile.SetEligibilityState(
+      personal_context::PersonalContextEligibilityState::kDisabledNotEligible);
+  RegisterItems(eligible_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kEnhancedAutofill)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kFindAndFillWithGemini)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageConnectedApps)));
+}
+
+// Enable all static and eligibility conditions to guard against registering
+// items before the IsGuest() short-circuit.
 TEST_F(AutofillSectionTest, GuestRegistersNothing) {
   base::test::ScopedFeatureList feature_list(
       {autofill::features::kAutofillAiReauthRequired,
        autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings,
        autofill::features::kAutofillAmbientAutofill,
        autofill::features::kAutofillAiWalletShopping,
-       features::kEmailVerificationProtocol});
+       autofill::features::kAutofillEnableBuyNowPayLater,
+       features::kEmailVerificationProtocol,
+       wallet::features::kWalletablePassDetection});
+  PersonalContextTestProfile guest_profile;
+  guest_profile.profile()->GetPrefs()->SetBoolean(
+      autofill::prefs::kAutofillHasSeenBnpl, true);
 #if BUILDFLAG(IS_CHROMEOS)
   user_manager()->LoginUser(user_manager()->AddGuestUser()->GetAccountId());
 #else
-  profile().SetGuestSession(true);
+  guest_profile.profile()->SetGuestSession(true);
 #endif
-  RegisterItems();
+  RegisterItems(guest_profile.profile());
 
   EXPECT_THAT(GetIds(), IsEmpty());
 }
