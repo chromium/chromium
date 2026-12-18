@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/historical_tab_saver.h"
 
-#include "base/android/jni_android.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
@@ -24,6 +23,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace historical_tab_saver {
 
@@ -60,10 +60,10 @@ class HistoricalTabSaverBrowserTest : public AndroidBrowserTest {
 // Test WebContentsByteBuffer non-empty object creation.
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
                        NonEmptyWebContentsByteBuffer) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 
@@ -83,14 +83,14 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
 // live WebContents, and falls back to the live WebContents for invalid state.
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
                        ScopedWebContentsPrefersValidStateOverLiveWebContents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
   TabAndroid* tab = TabAndroid::FromWebContents(GetActiveWebContents());
   ASSERT_TRUE(tab);
   ASSERT_TRUE(tab->web_contents());
 
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -103,7 +103,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
             GetActiveWebContents()->GetLastCommittedURL());
 
   WebContentsStateByteBuffer invalid_state(
-      base::android::ScopedJavaLocalRef<jobject>(),
+      jni_zero::ScopedJavaLocalRef<jobject>(),
       WebContentsState::kInvalidBufferVersion);
   auto live_scoped = ScopedWebContents::CreateForTab(tab, &invalid_state);
   EXPECT_EQ(live_scoped->web_contents(), tab->web_contents());
@@ -126,7 +126,7 @@ class HistoricalTabSaverUndoReworkBrowserTest
 // and extra_data are preserved on the TabRestoreService entry.
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkBrowserTest,
                        CreateHistoricalTabPreservesContextForRestoredState) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
   TabAndroid* tab = TabAndroid::FromWebContents(GetActiveWebContents());
@@ -135,7 +135,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkBrowserTest,
   GetTabListInterface()->PinTab(tab->GetHandle());
   ASSERT_TRUE(tab->IsPinned());
 
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -165,7 +165,7 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkBrowserTest,
   // `CreateHistoricalTab()` must not remove its existing
   // `TabLookupFromWebContents` user data.
   WebContentsStateByteBuffer invalid_state(
-      base::android::ScopedJavaLocalRef<jobject>(),
+      jni_zero::ScopedJavaLocalRef<jobject>(),
       WebContentsState::kInvalidBufferVersion);
   std::optional<SessionID> live_entry_id =
       CreateHistoricalTabForTesting(tab, /*index=*/0, std::move(invalid_state));
@@ -193,14 +193,14 @@ class HistoricalTabSaverUndoReworkDisabledBrowserTest
 // TabLookupFromWebContents to a temporary restored WebContents.
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkDisabledBrowserTest,
                        CreateHistoricalTabSkipsTabLookupWhenReworkDisabled) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
   TabAndroid* tab = TabAndroid::FromWebContents(GetActiveWebContents());
   ASSERT_TRUE(tab);
   ASSERT_TRUE(tab->GetWindowId().is_valid());
 
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
   WebContentsStateByteBuffer valid_state(result,
@@ -227,10 +227,10 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverUndoReworkDisabledBrowserTest,
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
                        NullDataWebContentsByteBufferCrashCheck) {
 #if DCHECK_IS_ON()
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 
@@ -249,10 +249,10 @@ IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
 IN_PROC_BROWSER_TEST_F(HistoricalTabSaverBrowserTest,
                        EmptySizeWebContentsByteBufferCrashCheck) {
 #if DCHECK_IS_ON()
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Navigate();
-  base::android::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       WebContentsState::GetContentsStateAsByteBuffer(env,
                                                      GetActiveWebContents());
 

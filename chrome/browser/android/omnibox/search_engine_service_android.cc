@@ -7,9 +7,7 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -27,11 +25,11 @@
 #include "chrome/browser/ui/android/omnibox/jni_headers/SearchEngineService_jni.h"
 #include "components/search_engines/android/jni_headers/AiModeButtonUiConfig_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 SearchEngineServiceAndroid::SearchEngineServiceAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     Profile* profile)
     : java_ref_(obj), profile_(profile) {
   if (auto* ai_mode_button_service =
@@ -65,7 +63,7 @@ void SearchEngineServiceAndroid::OnEligibilityChanged() {
 
 void SearchEngineServiceAndroid::OnAiModeButtonConfigChanged(
     const AiModeButtonUiConfig* config) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (!config) {
     Java_SearchEngineService_onAiModeButtonUiConfigChanged(env, java_ref_,
@@ -101,7 +99,7 @@ void SearchEngineServiceAndroid::OnAiModeButtonConfigChanged(
 
 static jni_zero::JniUniquePtr<SearchEngineServiceAndroid>
 JNI_SearchEngineService_Init(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& caller,
+                             jni_zero::JavaRef<jobject> caller,
                              Profile* profile) {
   return jni_zero::MakeUnique<SearchEngineServiceAndroid>(env, caller, profile);
 }

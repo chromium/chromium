@@ -13,9 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -38,6 +36,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -46,7 +45,7 @@
 
 namespace {
 
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaGlobalRef;
 using testing::ElementsAre;
 
 struct JavaHistoryItem {
@@ -89,7 +88,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
  protected:
   void TearDown() override {
     if (java_support_) {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       Java_BrowsingHistoryBridgeNativeUnitTestSupport_destroy(env,
                                                               java_support_);
       java_support_.Reset();
@@ -116,7 +115,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
         bridge_profile_.get(), ServiceAccessType::EXPLICIT_ACCESS);
     ASSERT_TRUE(history_service_);
 
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_support_.Reset(
         Java_BrowsingHistoryBridgeNativeUnitTestSupport_Constructor(
             env, bridge_profile_->GetJavaObject()));
@@ -193,7 +192,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   }
 
   std::vector<JavaHistoryItem> QueryHistory(const QueryParams& params = {}) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryHistory(
         env, java_support_, params.query, params.app_id, params.hostname_suffix,
         params.client_ids, params.include_user_visits,
@@ -203,7 +202,7 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   }
 
   std::vector<JavaHistoryItem> QueryHistoryContinuation() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryHistoryContinuation(
         env, java_support_);
     FlushHistory();
@@ -211,13 +210,13 @@ class BrowsingHistoryBridgeTest : public testing::Test {
   }
 
   int GetQueryCompleteCount() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getQueryCompleteCount(
         env, java_support_);
   }
 
   bool HasMorePotentialMatches() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return Java_BrowsingHistoryBridgeNativeUnitTestSupport_hasMorePotentialMatches(
         env, java_support_);
   }

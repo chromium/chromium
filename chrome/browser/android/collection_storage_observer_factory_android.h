@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/tab/collection_storage_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -20,7 +19,7 @@ class CollectionStorageObserverFactoryAndroid {
   // Builds an observer using data the associated factory object in Java.
   static std::unique_ptr<CollectionStorageObserver> Build(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
 };
 
 }  // namespace tabs

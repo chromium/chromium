@@ -9,9 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -34,10 +32,9 @@
 #include "chrome/android/chrome_jni_headers/MostVisitedSitesBridge_jni.h"
 #include "chrome/android/chrome_jni_headers/MostVisitedSites_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 using ntp_tiles::MostVisitedSites;
 using ntp_tiles::NTPTilesVector;
 using ntp_tiles::SectionType;
@@ -49,9 +46,7 @@ namespace {
 
 class JavaHomepageClient : public MostVisitedSites::HomepageClient {
  public:
-  JavaHomepageClient(JNIEnv* env,
-                     const JavaRef<jobject>& obj,
-                     Profile* profile);
+  JavaHomepageClient(JNIEnv* env, JavaRef<jobject> obj, Profile* profile);
 
   JavaHomepageClient(const JavaHomepageClient&) = delete;
   JavaHomepageClient& operator=(const JavaHomepageClient&) = delete;
@@ -72,7 +67,7 @@ class JavaHomepageClient : public MostVisitedSites::HomepageClient {
 };
 
 JavaHomepageClient::JavaHomepageClient(JNIEnv* env,
-                                       const JavaRef<jobject>& obj,
+                                       JavaRef<jobject> obj,
                                        Profile* profile)
     : client_(env, obj), profile_(profile) {
   CHECK(profile, base::NotFatalUntil::M161);
@@ -124,7 +119,7 @@ GURL JavaHomepageClient::GetHomepageUrl() const {
 
 class MostVisitedSitesBridge::JavaObserver : public MostVisitedSites::Observer {
  public:
-  JavaObserver(JNIEnv* env, const JavaRef<jobject>& obj);
+  JavaObserver(JNIEnv* env, JavaRef<jobject> obj);
 
   JavaObserver(const JavaObserver&) = delete;
   JavaObserver& operator=(const JavaObserver&) = delete;
@@ -140,7 +135,7 @@ class MostVisitedSitesBridge::JavaObserver : public MostVisitedSites::Observer {
 };
 
 MostVisitedSitesBridge::JavaObserver::JavaObserver(JNIEnv* env,
-                                                   const JavaRef<jobject>& obj)
+                                                   JavaRef<jobject> obj)
     : observer_(env, obj) {}
 
 void MostVisitedSitesBridge::JavaObserver::OnURLsAvailable(
@@ -183,15 +178,14 @@ void MostVisitedSitesBridge::OnHomepageStateChanged() {
   most_visited_->RefreshTiles();
 }
 
-void MostVisitedSitesBridge::SetHomepageClient(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_client) {
+void MostVisitedSitesBridge::SetHomepageClient(JNIEnv* env,
+                                               JavaRef<jobject> j_client) {
   most_visited_->SetHomepageClient(
       std::make_unique<JavaHomepageClient>(env, j_client, profile_));
 }
 
 void MostVisitedSitesBridge::SetObserver(JNIEnv* env,
-                                         const JavaRef<jobject>& j_observer,
+                                         JavaRef<jobject> j_observer,
                                          int32_t num_sites) {
   java_observer_ = std::make_unique<JavaObserver>(env, j_observer);
   most_visited_->AddMostVisitedURLsObserver(java_observer_.get(), num_sites);

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/command_line.h"
@@ -128,7 +127,7 @@ scoped_refptr<base::TaskRunner> GetBackgroundTaskRunner() {
 }  // anonymous namespace
 
 WebApkInstaller::~WebApkInstaller() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkInstaller_destroy(env, java_ref_);
   java_ref_.Reset();
 }
@@ -212,7 +211,7 @@ void WebApkInstaller::InstallOrUpdateWebApk(const std::string& package_name,
                                             const std::string& token) {
   webapk_package_ = package_name;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (task_type_ == WebApkInstaller::INSTALL) {
     webapk::TrackRequestTokenDuration(install_duration_timer_->Elapsed(),
@@ -265,7 +264,7 @@ WebApkInstaller::WebApkInstaller(content::BrowserContext* browser_context)
 }
 
 void WebApkInstaller::CreateJavaRef() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(Java_WebApkInstaller_create(env, jni_zero::MakeRaw(this)));
 }
 
@@ -284,7 +283,7 @@ void WebApkInstaller::InstallAsync(content::WebContents* web_contents,
   finish_callback_ = std::move(finish_callback);
   manifest_id_ = install_shortcut_info_->manifest_id;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkInstaller_registerPending(env, java_ref_, manifest_id_.spec());
 
   install_source_ = install_source;
@@ -299,7 +298,7 @@ void WebApkInstaller::InstallAsync(content::WebContents* web_contents,
 }
 
 void WebApkInstaller::CheckFreeSpace() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkInstaller_checkFreeSpace(env, java_ref_);
 }
 
@@ -565,7 +564,7 @@ GURL WebApkInstaller::GetServerUrl() {
   if (command_line_url.is_valid())
     return command_line_url;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return GURL(Java_WebApkInstaller_getWebApkServerUrl(env, java_ref_));
 }
 

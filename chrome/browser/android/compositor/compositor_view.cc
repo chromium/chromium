@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/command_line.h"
 #include "base/containers/id_map.h"
 #include "base/feature_list.h"
@@ -45,7 +44,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/CompositorView_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
@@ -55,7 +54,7 @@ static bool JNI_CompositorView_IsSurfaceControlEnabled() {
 
 static jni_zero::JniUniquePtr<CompositorView> JNI_CompositorView_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     ui::WindowAndroid* window_android,
     TabContentManager* tab_content_manager) {
   CHECK(tab_content_manager, base::NotFatalUntil::M161);
@@ -76,7 +75,7 @@ static bool JNI_CompositorView_PreferRgb565ForDisplay() {
 }
 
 CompositorView::CompositorView(JNIEnv* env,
-                               const base::android::JavaRef<jobject>& obj,
+                               JavaRef<jobject> obj,
                                ui::WindowAndroid* window_android,
                                TabContentManager* tab_content_manager)
     : tab_content_manager_(tab_content_manager),
@@ -98,7 +97,7 @@ CompositorView::CompositorView(JNIEnv* env,
 
 // Constructor for testing.
 CompositorView::CompositorView(JNIEnv* env,
-                               const base::android::JavaRef<jobject>& obj,
+                               JavaRef<jobject> obj,
                                ui::WindowAndroid* window_android,
                                TabContentManager* tab_content_manager,
                                std::unique_ptr<content::Compositor> compositor)
@@ -129,7 +128,7 @@ ui::ResourceManager* CompositorView::GetResourceManager() {
 }
 
 void CompositorView::RecreateSurface() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   compositor_->SetSurface(nullptr, false, nullptr);
   Java_CompositorView_recreateSurface(env, obj_);
 }
@@ -140,7 +139,7 @@ void CompositorView::UpdateLayerTreeHost() {
     timer.emplace();
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // TODO(wkorman): Rename JNI interface to onCompositorUpdateLayerTreeHost.
   Java_CompositorView_onCompositorLayout(env, obj_);
 
@@ -152,12 +151,12 @@ void CompositorView::UpdateLayerTreeHost() {
 }
 
 void CompositorView::DidSwapFrame(int pending_frames) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CompositorView_didSwapFrame(env, obj_, pending_frames);
 }
 
 void CompositorView::DidSwapBuffers(const gfx::Size& swap_size) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bool swapped_current_size =
       swap_size == gfx::Size(content_width_, content_height_);
   Java_CompositorView_didSwapBuffers(env, obj_, swapped_current_size);
@@ -183,8 +182,8 @@ std::optional<int> CompositorView::SurfaceChanged(
     int32_t width,
     int32_t height,
     bool can_be_used_with_surface_control,
-    const JavaRef<jobject>& surface,
-    const JavaRef<jobject>& browser_input_token) {
+    JavaRef<jobject> surface,
+    JavaRef<jobject> browser_input_token) {
   // Java View layout sometimes unexpectedly cause CompositorView to be sized so
   // large that it exceeds the max texture size and memory on the device. This
   // then subsequently causes the GPU process to crash loop. See
@@ -391,7 +390,7 @@ void CompositorView::BrowserChildProcessKilled(
   // On Android R surface control layers leak if GPU process crashes, so we need
   // to re-create surface to get rid of them.
   if (data.process_type == content::PROCESS_TYPE_GPU) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     compositor_->SetSurface(nullptr, false, nullptr);
     Java_CompositorView_recreateSurface(env, obj_);
   }

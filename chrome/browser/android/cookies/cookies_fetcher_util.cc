@@ -2,9 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
@@ -19,13 +17,14 @@
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_util.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/android/cookies/jni_headers/CookiesFetcher_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -42,7 +41,7 @@ void OnCookiesFetchFinished(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> joa =
       Java_CookiesFetcher_createCookiesArray(env, cookies.size());
@@ -88,7 +87,7 @@ static std::string JNI_CookiesFetcher_GetCookieFileDirectory(JNIEnv* env,
 static void JNI_CookiesFetcher_PersistCookies(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& j_cookies_fetcher) {
+    JavaRef<jobject> j_cookies_fetcher) {
   cookie_fetcher_restore_util::GetCookieServiceClient(profile)->GetAllCookies(
       base::BindOnce(&OnCookiesFetchFinished,
                      ScopedJavaGlobalRef<jobject>(j_cookies_fetcher),

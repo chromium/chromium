@@ -11,12 +11,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/OverscrollSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 OverscrollSceneLayer::OverscrollSceneLayer(JNIEnv* env,
-                                           const JavaRef<jobject>& jobj,
+                                           JavaRef<jobject> jobj,
                                            ui::WindowAndroid* window)
     : SceneLayer(env, jobj),
       window_(window),
@@ -100,7 +100,7 @@ void OverscrollSceneLayer::OnReset() {
 
 static jni_zero::JniRawPtr<OverscrollSceneLayer> JNI_OverscrollSceneLayer_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj,
+    JavaRef<jobject> jobj,
     ui::WindowAndroid* window) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new OverscrollSceneLayer(env, jobj, window));

@@ -45,7 +45,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebApkPostShareTargetNavigator_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace webapk {
 
@@ -512,12 +512,12 @@ static void JNI_WebApkPostShareTargetNavigator_NativeLoadViewForShareTargetPost(
     const bool java_is_multipart_encoding,
     const std::vector<std::string>& names,
     const std::vector<std::string>& values,
-    const JavaRef<jbooleanArray>& java_is_value_file_uris,
+    JavaRef<jbooleanArray> java_is_value_file_uris,
     const std::vector<std::string>& filenames,
     const std::vector<std::string>& types,
     const std::string& url,
     const GURL& bootstrap_url,
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> java_web_contents) {
   std::vector<bool> is_value_file_uris;
 
   bool is_multipart_encoding = java_is_multipart_encoding;

@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_scroll_observer.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "content/public/browser/web_contents.h"

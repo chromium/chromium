@@ -8,14 +8,11 @@
 #include <jni.h>
 #include <stdint.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/payments/multiple_request_payments_network_interface.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -39,11 +36,12 @@ class AutofillPaymentMethodsDelegate {
   // Trigger enrollment/unenrollment action.
   void InitVirtualCardEnrollment(JNIEnv* env,
                                  int64_t instrument_id,
-                                 const JavaRef<jobject>& jcallback);
-  void EnrollOfferedVirtualCard(JNIEnv* env, const JavaRef<jobject>& jcallback);
+                                 jni_zero::JavaRef<jobject> jcallback);
+  void EnrollOfferedVirtualCard(JNIEnv* env,
+                                jni_zero::JavaRef<jobject> jcallback);
   void UnenrollVirtualCard(JNIEnv* env,
                            int64_t instrument_id,
-                           const JavaRef<jobject>& jcallback);
+                           jni_zero::JavaRef<jobject> jcallback);
 
   void DeleteSavedCvcs(JNIEnv* env);
 

@@ -9,11 +9,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/favicon_base/favicon_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 class Profile;
@@ -31,13 +31,13 @@ class FaviconHelper {
       const GURL& page_url,
       int32_t j_desired_size_in_pixel,
       bool fallback_to_host,
-      const base::android::JavaRef<jobject>& j_favicon_image_callback);
+      jni_zero::JavaRef<jobject> j_favicon_image_callback);
   bool GetForeignFaviconImageForURL(
       Profile* profile,
       const GURL& page_url,
       int32_t j_desired_size_in_pixel,
       bool fallback_to_host,
-      const base::android::JavaRef<jobject>& j_favicon_image_callback);
+      jni_zero::JavaRef<jobject> j_favicon_image_callback);
 
   void GetLocalFaviconImageForURLInternal(
       favicon::FaviconService* favicon_service,
@@ -54,7 +54,7 @@ class FaviconHelper {
   // it won't be run if the FaviconHelper is deleted and
   // |j_favicon_image_callback| isn't executed in that case.
   void OnFaviconBitmapResultAvailable(
-      const base::android::JavaRef<jobject>& j_favicon_image_callback,
+      jni_zero::JavaRef<jobject> j_favicon_image_callback,
       bool original_fallback_to_host,
       bool off_the_record,
       const favicon_base::FaviconRawBitmapResult& result);

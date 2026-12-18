@@ -5,10 +5,8 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_STATUS_INDICATOR_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_STATUS_INDICATOR_SCENE_LAYER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -23,8 +21,7 @@ namespace android {
 
 class StatusIndicatorSceneLayer : public SceneLayer {
  public:
-  StatusIndicatorSceneLayer(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& jobj);
+  StatusIndicatorSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   StatusIndicatorSceneLayer(const StatusIndicatorSceneLayer&) = delete;
   StatusIndicatorSceneLayer& operator=(const StatusIndicatorSceneLayer&) =

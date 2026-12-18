@@ -21,8 +21,6 @@
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/ui/android/preloading/jni_headers/AndroidPrerenderManager_jni.h"
 
-using base::android::JavaRef;
-
 // static
 void AndroidPrerenderManager::StartPrerendering(JNIEnv* env,
                                                 const GURL& prerender_url,

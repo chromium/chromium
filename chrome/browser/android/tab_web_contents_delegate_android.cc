@@ -14,9 +14,7 @@
 #include <vector>
 
 #include "base/android/content_uri_utils.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -118,6 +116,7 @@
 #include "third_party/blink/public/mojom/picture_in_picture/picture_in_picture.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkRegion.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -139,11 +138,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabWebContentsDelegateAndroidImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using blink::mojom::FileChooserParams;
 using content::WebContents;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -388,7 +386,7 @@ namespace android {
 
 TabWebContentsDelegateAndroid::TabWebContentsDelegateAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     content::WebContents* web_contents)
     : WebContentsDelegateAndroid(env, obj),
       content::WebContentsObserver(web_contents) {
@@ -467,7 +465,7 @@ void TabWebContentsDelegateAndroid::BeforeUnloadFired(
   // method returns, in
   // RenderFrameHostImpl::ProcessBeforeUnloadCompletedFromFrame and in
   // RenderFrameHostManager::BeforeUnloadCompleted.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
@@ -541,7 +539,7 @@ void TabWebContentsDelegateAndroid::FindMatchRectsReply(
     int version,
     const std::vector<gfx::RectF>& rects,
     const gfx::RectF& active_rect) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
@@ -656,7 +654,7 @@ bool TabWebContentsDelegateAndroid::CheckMediaAccessPermission(
 }
 
 void TabWebContentsDelegateAndroid::SetOverlayMode(bool use_overlay_mode) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
@@ -744,7 +742,7 @@ WebContents* TabWebContentsDelegateAndroid::OpenURLFromTab(
 }
 
 bool TabWebContentsDelegateAndroid::ShouldResumeRequestsForCreatedWindow() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return true;
@@ -968,7 +966,7 @@ void TabWebContentsDelegateAndroid::CapturePaintPreviewOfSubframe(
 
 void TabWebContentsDelegateAndroid::OnFindResultAvailable(
     WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
@@ -1004,7 +1002,7 @@ void TabWebContentsDelegateAndroid::DidReceiveFindReply(
 
 bool TabWebContentsDelegateAndroid::ShouldEnableEmbeddedMediaExperience()
     const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1015,7 +1013,7 @@ bool TabWebContentsDelegateAndroid::ShouldEnableEmbeddedMediaExperience()
 
 bool TabWebContentsDelegateAndroid::IsDocumentPictureInPictureBlockedBySystem()
     const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1026,7 +1024,7 @@ bool TabWebContentsDelegateAndroid::IsDocumentPictureInPictureBlockedBySystem()
 }
 
 bool TabWebContentsDelegateAndroid::IsPictureInPictureEnabled() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1036,7 +1034,7 @@ bool TabWebContentsDelegateAndroid::IsPictureInPictureEnabled() const {
 }
 
 bool TabWebContentsDelegateAndroid::CanShowAppBanners() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1045,7 +1043,7 @@ bool TabWebContentsDelegateAndroid::CanShowAppBanners() const {
 }
 
 const GURL TabWebContentsDelegateAndroid::GetManifestScope() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return GURL();
@@ -1055,7 +1053,7 @@ const GURL TabWebContentsDelegateAndroid::GetManifestScope() const {
 }
 
 bool TabWebContentsDelegateAndroid::IsCustomTab() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1065,7 +1063,7 @@ bool TabWebContentsDelegateAndroid::IsCustomTab() const {
 
 bool TabWebContentsDelegateAndroid::IsInstalledWebappDelegateGeolocation()
     const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
@@ -1075,7 +1073,7 @@ bool TabWebContentsDelegateAndroid::IsInstalledWebappDelegateGeolocation()
 }
 
 bool TabWebContentsDelegateAndroid::IsModalContextMenu() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return true;
@@ -1084,7 +1082,7 @@ bool TabWebContentsDelegateAndroid::IsModalContextMenu() const {
 }
 
 bool TabWebContentsDelegateAndroid::IsDynamicSafeAreaInsetsEnabled() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;

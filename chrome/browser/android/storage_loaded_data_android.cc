@@ -32,10 +32,10 @@
 
 namespace tabs {
 
-base::android::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
+jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
     JNIEnv* env,
     tabs_pb::TabState& tab_state) {
-  base::android::ScopedJavaLocalRef<jobject> j_web_contents_state_buffer;
+  jni_zero::ScopedJavaLocalRef<jobject> j_web_contents_state_buffer;
   // Take ownership of the protobuf's C++ `std::string`, copy its bytes into a
   // Java-owned direct `ByteBuffer` (`ByteBuffer.allocateDirect`) when
   // non-empty, and free the C++ `std::string` immediately when `state_bytes`
@@ -66,7 +66,7 @@ base::android::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
         tab_groups::TabGroupId::FromRawToken(tab_group_token);
   }
 
-  base::android::ScopedJavaLocalRef<jobject> j_tab_state =
+  jni_zero::ScopedJavaLocalRef<jobject> j_tab_state =
       Java_StorageLoadedData_createTabState(
           env, tab_state.parent_id(), tab_state.timestamp_millis(),
           j_web_contents_state_buffer, tab_state.web_contents_state_version(),
@@ -80,14 +80,14 @@ base::android::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
                                                      j_tab_state);
 }
 
-base::android::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
+jni_zero::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
     JNIEnv* env,
     const StorageLoadingContext::Warning& warning) {
   return Java_StorageLoadedData_createStorageLoadWarning(
       env, static_cast<int>(warning.status), warning.message);
 }
 
-base::android::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
+jni_zero::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
     JNIEnv* env,
     const TabGroupCollectionData& data) {
   return Java_TabGroupCollectionData_create(
@@ -102,7 +102,7 @@ StorageLoadedDataAndroid::StorageLoadedDataAndroid(
 StorageLoadedDataAndroid::~StorageLoadedDataAndroid() = default;
 
 // static
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 StorageLoadedDataAndroid::CreateJavaObject(
     JNIEnv* env,
     std::unique_ptr<StorageLoadedData> data) {
@@ -129,7 +129,7 @@ StorageLoadedDataAndroid::CreateJavaObject(
 
 // static
 void StorageLoadedDataAndroid::DestroyJavaObject(
-    const jni_zero::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   CHECK(j_object);
   Java_StorageLoadedData_destroy(jni_zero::AttachCurrentThread(), j_object);
 }
@@ -141,7 +141,7 @@ StorageLoadedData* StorageLoadedDataAndroid::GetData() const {
 // static
 StorageLoadedDataAndroid* StorageLoadedDataAndroid::FromJavaObject(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   if (!obj) {
     return nullptr;
   }

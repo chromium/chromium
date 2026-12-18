@@ -10,7 +10,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -20,6 +19,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/color_utils_android.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/gurl.h"
@@ -28,8 +28,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ShortcutHelper_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -39,7 +38,7 @@ void AddWebappWithSkBitmap(content::WebContents* web_contents,
                            const std::string& webapp_id,
                            const SkBitmap& icon_bitmap) {
   // Send the data to the Java side to create the shortcut.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> java_bitmap;
   if (!icon_bitmap.drawsNothing())
     java_bitmap = gfx::ConvertToJavaBitmap(icon_bitmap);
@@ -70,7 +69,7 @@ void AddWebappWithSkBitmap(content::WebContents* web_contents,
 void AddShortcutWithSkBitmap(const webapps::ShortcutInfo& info,
                              const std::string& id,
                              const SkBitmap& icon_bitmap) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> java_bitmap;
   if (!icon_bitmap.drawsNothing())
     java_bitmap = gfx::ConvertToJavaBitmap(icon_bitmap);
@@ -130,7 +129,7 @@ void ShortcutHelper::StoreWebappSplashImage(const std::string& webapp_id,
   if (splash_image.drawsNothing())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ShortcutHelper_storeWebappSplashImage(
       env, webapp_id, gfx::ConvertToJavaBitmap(splash_image));
 }
@@ -140,8 +139,7 @@ bool ShortcutHelper::DoesOriginContainAnyInstalledWebApk(const GURL& origin) {
   CHECK_EQ(origin, origin.DeprecatedGetOriginAsURL(),
            base::NotFatalUntil::M161);
   return Java_ShortcutHelper_doesOriginContainAnyInstalledWebApk(
-      base::android::AttachCurrentThread(),
-      url::Origin::Create(origin).Serialize());
+      jni_zero::AttachCurrentThread(), url::Origin::Create(origin).Serialize());
 }
 
 bool ShortcutHelper::DoesOriginContainAnyInstalledTrustedWebActivity(
@@ -149,15 +147,14 @@ bool ShortcutHelper::DoesOriginContainAnyInstalledTrustedWebActivity(
   CHECK_EQ(origin, origin.DeprecatedGetOriginAsURL(),
            base::NotFatalUntil::M161);
   return Java_ShortcutHelper_doesOriginContainAnyInstalledTwa(
-      base::android::AttachCurrentThread(),
-      url::Origin::Create(origin).Serialize());
+      jni_zero::AttachCurrentThread(), url::Origin::Create(origin).Serialize());
 }
 
 std::set<GURL> ShortcutHelper::GetOriginsWithInstalledWebApksOrTwas() {
   std::set<GURL> installed_origins;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  base::android::ScopedJavaLocalRef<jobjectArray> j_installed_origins =
+  ScopedJavaLocalRef<jobjectArray> j_installed_origins =
       Java_ShortcutHelper_getOriginsWithInstalledWebApksOrTwas(env);
 
   if (j_installed_origins) {
@@ -171,8 +168,7 @@ std::set<GURL> ShortcutHelper::GetOriginsWithInstalledWebApksOrTwas() {
 }
 
 void ShortcutHelper::SetForceWebApkUpdate(const std::string& id) {
-  Java_ShortcutHelper_setForceWebApkUpdate(base::android::AttachCurrentThread(),
-                                           id);
+  Java_ShortcutHelper_setForceWebApkUpdate(jni_zero::AttachCurrentThread(), id);
 }
 
 DEFINE_JNI(ShortcutHelper)

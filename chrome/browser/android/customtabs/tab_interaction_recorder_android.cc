@@ -7,7 +7,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -31,9 +30,9 @@
 namespace customtabs {
 
 using autofill::AutofillManager;
-using base::android::ScopedJavaLocalRef;
 using content::GlobalRenderFrameHostId;
 using content::RenderFrameHost;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -147,7 +146,7 @@ bool FormInteractionData::GetHasFormInteractionData() {
 
 TabInteractionRecorderAndroid::~TabInteractionRecorderAndroid() {
   if (!java_obj_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_TabInteractionRecorder_onNativeDestroyed(env, java_obj_);
   }
 }
@@ -157,7 +156,7 @@ TabInteractionRecorderAndroid::TabInteractionRecorderAndroid(
     : content::WebContentsObserver(web_contents),
       content::WebContentsUserData<TabInteractionRecorderAndroid>(
           *web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
       Java_TabInteractionRecorder_create(env, jni_zero::MakeRaw(this)));
 }

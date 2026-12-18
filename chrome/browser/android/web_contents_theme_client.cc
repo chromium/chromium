@@ -6,9 +6,9 @@
 
 #include <map>
 
-#include "base/android/jni_android.h"
 #include "base/no_destructor.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/night_mode/jni_headers/WebContentsThemeClient_jni.h"
@@ -36,7 +36,7 @@ bool WebContentsThemeClient::IsNightModeEnabled() {
   if (it != testing_map.end()) {
     return it->second;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_WebContentsThemeClient_isNightModeEnabled(env, &GetWebContents());
 }
 
@@ -47,7 +47,7 @@ void WebContentsThemeClient::SetIsNightModeEnabledForTesting(
 }
 
 bool WebContentsThemeClient::IsForceDarkWebContentEnabled() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_WebContentsThemeClient_isForceDarkWebContentEnabled(env,
                                                                   &GetWebContents());
 }

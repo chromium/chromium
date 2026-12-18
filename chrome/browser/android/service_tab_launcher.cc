@@ -14,6 +14,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/android/gurl_android.h"
 #include "url/origin.h"
@@ -21,7 +22,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ServiceTabLauncher_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 // Called by Java when the WebContents instance for a request Id is available.
 static void JNI_ServiceTabLauncher_OnWebContentsForRequestAvailable(

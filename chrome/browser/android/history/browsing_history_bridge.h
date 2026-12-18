@@ -12,12 +12,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/history/profile_based_browsing_history_driver.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
 
@@ -27,7 +25,7 @@ class TabAndroid;
 class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
  public:
   explicit BrowsingHistoryBridge(JNIEnv* env,
-                                 const JavaRef<jobject>& obj,
+                                 jni_zero::JavaRef<jobject> obj,
                                  Profile* profile);
 
   BrowsingHistoryBridge(const BrowsingHistoryBridge&) = delete;
@@ -39,7 +37,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   // (inclusive) and `end_time_ms` (exclusive) restrict the visit time in
   // milliseconds since the Unix epoch; 0 means unbounded.
   void QueryHistory(JNIEnv* env,
-                    const JavaRef<jobject>& j_result_obj,
+                    jni_zero::JavaRef<jobject> j_result_obj,
                     const std::u16string& query,
                     const std::optional<std::string>& app_id,
                     const std::optional<std::string>& hostname_suffix,
@@ -50,7 +48,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
                     int64_t end_time_ms);
 
   void QueryHistoryContinuation(JNIEnv* env,
-                                const JavaRef<jobject>& j_result_obj);
+                                jni_zero::JavaRef<jobject> j_result_obj);
 
   void RetryPendingWebHistoryNow();
 
@@ -60,7 +58,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
 
   void GetLastVisitToHostBeforeRecentNavigations(
       const std::string& host_name,
-      const JavaRef<jobject>& jcallback_);
+      jni_zero::JavaRef<jobject> jcallback_);
 
   // Adds a HistoryEntry with the primary `url`, `app_id`, and
   // `native_timestamps_map` (mapping URLs, including any grouped similar visit
@@ -80,7 +78,7 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
   // value to `j_callback`.
   void OpenCriticalActionConversation(const std::string& critical_action_id,
                                       TabAndroid* tab,
-                                      const JavaRef<jobject>& j_callback);
+                                      jni_zero::JavaRef<jobject> j_callback);
 
   // Queries `HistoryService` for the cached page title associated with `url` in
   // `profile`, invoking `callback` with the UTF-8 page title (or an empty
@@ -108,8 +106,8 @@ class BrowsingHistoryBridge : public ProfileBasedBrowsingHistoryDriver {
 
  private:
   std::unique_ptr<history::BrowsingHistoryService> browsing_history_service_;
-  base::android::ScopedJavaGlobalRef<jobject> j_history_service_obj_;
-  base::android::ScopedJavaGlobalRef<jobject> j_query_result_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_history_service_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_query_result_obj_;
 
   std::vector<history::BrowsingHistoryService::HistoryEntry> items_to_remove_;
 

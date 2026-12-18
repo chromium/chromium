@@ -4,8 +4,8 @@
 
 #include "chrome/browser/android/flags/bad_flags_snackbar_manager.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
@@ -14,7 +14,7 @@
 
 void ShowBadFlagsSnackbar(content::WebContents* web_contents,
                           const std::u16string& message) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents->GetNativeView();
   CHECK(view_android, base::NotFatalUntil::M161);
   ui::WindowAndroid* window_android = view_android->GetWindowAndroid();

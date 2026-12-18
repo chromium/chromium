@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
@@ -40,12 +39,13 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/HistoricalTabSaverImpl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace historical_tab_saver {
 
@@ -323,7 +323,7 @@ std::optional<SessionID> CreateHistoricalTabForTesting(
 static int32_t JNI_HistoricalTabSaverImpl_CreateHistoricalTab(
     TabAndroid* tab_android,
     int32_t index,
-    const JavaRef<jobject>& state,
+    JavaRef<jobject> state,
     int32_t saved_state_version) {
   TRACE_EVENT("browser", "HistoricalTabSaver::CreateHistoricalTab");
   base::ElapsedTimer timer;

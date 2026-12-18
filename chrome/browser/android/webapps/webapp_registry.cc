@@ -4,24 +4,23 @@
 
 #include "chrome/browser/android/webapps/webapp_registry.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/logging.h"
 #include "chrome/browser/android/browsing_data/url_filter_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebappRegistry_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 void WebappRegistry::UnregisterWebappsForUrls(
     const base::RepeatingCallback<bool(const GURL&)>& url_filter) {
   // |filter_bridge| is destroyed from its Java counterpart.
   UrlFilterBridge* filter_bridge = new UrlFilterBridge(url_filter);
 
-  Java_WebappRegistry_unregisterWebappsForUrls(
-      base::android::AttachCurrentThread(), filter_bridge->j_bridge());
+  Java_WebappRegistry_unregisterWebappsForUrls(jni_zero::AttachCurrentThread(),
+                                               filter_bridge->j_bridge());
 }
 
 void WebappRegistry::ClearWebappHistoryForUrls(
@@ -29,12 +28,12 @@ void WebappRegistry::ClearWebappHistoryForUrls(
   // |filter_bridge| is destroyed from its Java counterpart.
   UrlFilterBridge* filter_bridge = new UrlFilterBridge(url_filter);
 
-  Java_WebappRegistry_clearWebappHistoryForUrls(
-      base::android::AttachCurrentThread(), filter_bridge->j_bridge());
+  Java_WebappRegistry_clearWebappHistoryForUrls(jni_zero::AttachCurrentThread(),
+                                                filter_bridge->j_bridge());
 }
 
 std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> java_result =
       Java_WebappRegistry_getOriginsWithWebApkAsArray(env);
@@ -46,7 +45,7 @@ std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {
 }
 
 std::vector<std::string> WebappRegistry::GetOriginsWithInstalledApp() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> java_result =
       Java_WebappRegistry_getOriginsWithInstalledAppAsArray(env);

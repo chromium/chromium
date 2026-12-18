@@ -5,11 +5,9 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_EDGE_TO_EDGE_BOTTOM_CHIN_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_EDGE_TO_EDGE_BOTTOM_CHIN_SCENE_LAYER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 #include "components/viz/common/quads/offset_tag.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -20,8 +18,7 @@ namespace android {
 
 class EdgeToEdgeBottomChinSceneLayer : public SceneLayer {
  public:
-  EdgeToEdgeBottomChinSceneLayer(JNIEnv* env,
-                                 const base::android::JavaRef<jobject>& jobj);
+  EdgeToEdgeBottomChinSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   EdgeToEdgeBottomChinSceneLayer(const EdgeToEdgeBottomChinSceneLayer&) =
       delete;

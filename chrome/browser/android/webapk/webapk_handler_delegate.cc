@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/webapk/webapk_handler_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
@@ -17,18 +16,18 @@
 
 WebApkHandlerDelegate::WebApkHandlerDelegate(const WebApkInfoCallback& callback)
     : callback_(callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   j_obj_.Reset(env,
                Java_WebApkHandlerDelegate_create(env, jni_zero::MakeRaw(this)));
 }
 
 WebApkHandlerDelegate::~WebApkHandlerDelegate() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkHandlerDelegate_reset(env, j_obj_);
 }
 
 void WebApkHandlerDelegate::RetrieveWebApks() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkHandlerDelegate_retrieveWebApks(env, j_obj_);
 }
 

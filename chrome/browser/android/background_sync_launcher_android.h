@@ -7,10 +7,10 @@
 
 #include <stdint.h>
 
-#include "base/android/jni_android.h"
 #include "base/lazy_instance.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // BackgroundSyncLauncherAndroid is used to register interest in starting
 // the browser the next time the device goes online. This class runs on the UI
@@ -44,9 +44,8 @@ class BackgroundSyncLauncherAndroid {
   // Fires all pending Background Sync events across all storage partitions
   // for the last used profile.
   // Fires one-shot Background Sync events for registration of |sync_type|.
-  void FireBackgroundSyncEvents(
-      blink::mojom::BackgroundSyncType sync_type,
-      const base::android::JavaRef<jobject>& j_runnable);
+  void FireBackgroundSyncEvents(blink::mojom::BackgroundSyncType sync_type,
+                                jni_zero::JavaRef<jobject> j_runnable);
 
  private:
   friend struct base::LazyInstanceTraitsBase<BackgroundSyncLauncherAndroid>;
@@ -60,7 +59,7 @@ class BackgroundSyncLauncherAndroid {
       base::TimeDelta soonest_wakeup_delta);
   void CancelBrowserWakeupImpl(blink::mojom::BackgroundSyncType sync_type);
 
-  base::android::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<jobject>
       java_background_sync_background_task_scheduler_launcher_;
 };
 

@@ -9,14 +9,13 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/containers/id_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "cc/resources/ui_resource_client.h"
 #include "chrome/android/chrome_jni_headers/LayerTitleCache_shared_jni.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -36,11 +35,10 @@ class DecorationIconTitle;
 // the Java class.
 class LayerTitleCache {
  public:
-  static LayerTitleCache* FromJavaObject(
-      const base::android::JavaRef<jobject>& jobj);
+  static LayerTitleCache* FromJavaObject(jni_zero::JavaRef<jobject> jobj);
 
   LayerTitleCache(JNIEnv* env,
-                  const jni_zero::JavaRef<jobject>& obj,
+                  jni_zero::JavaRef<jobject> obj,
                   int32_t fade_width,
                   int32_t icon_start_padding,
                   int32_t icon_end_padding,
@@ -107,7 +105,7 @@ class LayerTitleCache {
                      tab_groups::TabGroupIdHash>
       group_layer_cache_;
 
-  JavaObjectWeakGlobalRef weak_java_title_cache_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_title_cache_;
   int fade_width_;
   int icon_start_padding_;
   int icon_end_padding_;

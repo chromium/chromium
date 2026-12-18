@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -37,6 +36,7 @@
 #include "components/tabs/public/tab_strip_collection.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabStoragePackager_jni.h"
@@ -63,7 +63,7 @@ static void JNI_TabStoragePackager_OnTabStorageMetadataFetched(
     bool tab_has_sensitive_content,
     std::optional<std::string> opener_app_id,
     bool has_pending_load_params,
-    const base::android::JavaRef<jobject>& web_contents_state_buffer,
+    jni_zero::JavaRef<jobject> web_contents_state_buffer,
     int32_t saved_state_version) {
   auto* metadata = reinterpret_cast<TabStorageMetadata*>(metadata_ptr);
   metadata->timestamp_millis = timestamp_millis;
@@ -152,7 +152,7 @@ MapAndConsumeUnmappedTabStripCollectionStorageData(
 
 TabStoragePackagerAndroid::TabStoragePackagerAndroid(Profile* profile)
     : profile_(profile) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(Java_TabStoragePackager_create(env));
 }
 
@@ -160,7 +160,7 @@ bool TabStoragePackagerAndroid::IsOffTheRecord(
     const TabCollection* collection) const {
   const TabCollection* root_collection = GetRootCollection(collection);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return static_cast<bool>(Java_TabStoragePackager_isOffTheRecord(
       env, java_obj_, profile_,
       static_cast<const TabStripCollection*>(root_collection)));
@@ -170,7 +170,7 @@ std::string TabStoragePackagerAndroid::GetWindowTag(
     const TabCollection* collection) const {
   const TabCollection* root_collection = GetRootCollection(collection);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_TabStoragePackager_getWindowTag(
       env, java_obj_, profile_,
       static_cast<const TabStripCollection*>(root_collection));
@@ -205,7 +205,7 @@ std::unique_ptr<StoragePackage> TabStoragePackagerAndroid::Package(
   }
 
   TabStorageMetadata metadata;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabStoragePackager_fetchTabStorageMetadata(
       env, tab_android, reinterpret_cast<intptr_t>(&metadata));
 
@@ -266,7 +266,7 @@ std::unique_ptr<Payload>
 TabStoragePackagerAndroid::PackageTabStripCollectionData(
     const TabStripCollection* collection,
     StorageIdMapping& mapping) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   long ptr_value = Java_TabStoragePackager_packageTabStripCollection(
       env, java_obj_, profile_, collection);
   return MapAndConsumeUnmappedTabStripCollectionStorageData(

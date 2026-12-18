@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/compositor/scene_layer/contextual_search_scene_layer.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "cc/slim/layer.h"
@@ -26,14 +25,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ContextualSearchSceneLayer_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android {
 
-ContextualSearchSceneLayer::ContextualSearchSceneLayer(
-    JNIEnv* env,
-    const JavaRef<jobject>& jobj)
+ContextualSearchSceneLayer::ContextualSearchSceneLayer(JNIEnv* env,
+                                                       JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       color_overlay_(cc::slim::SolidColorLayer::Create()),
       content_container_(cc::slim::Layer::Create()) {
@@ -272,7 +270,7 @@ void ContextualSearchSceneLayer::HideTree() {
 }
 
 static jni_zero::JniRawPtr<ContextualSearchSceneLayer>
-JNI_ContextualSearchSceneLayer_Init(JNIEnv* env, const JavaRef<jobject>& jobj) {
+JNI_ContextualSearchSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new ContextualSearchSceneLayer(env, jobj));
 }

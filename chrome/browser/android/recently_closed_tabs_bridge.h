@@ -10,13 +10,13 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context_wrapper.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -69,7 +69,7 @@ class TabIterator {
 // Provides the list of recently closed tabs to Java.
 class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
  public:
-  RecentlyClosedTabsBridge(base::android::ScopedJavaGlobalRef<jobject> jbridge,
+  RecentlyClosedTabsBridge(jni_zero::ScopedJavaGlobalRef<jobject> jbridge,
                            Profile* profile);
 
   RecentlyClosedTabsBridge(const RecentlyClosedTabsBridge&) = delete;
@@ -77,7 +77,7 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
   ~RecentlyClosedTabsBridge() override;
 
   bool GetRecentlyClosedEntries(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& jentries,
+                                jni_zero::JavaRef<jobject> jentries,
                                 int32_t max_entry_count);
   bool OpenRecentlyClosedTab(TabModel* model,
                              int32_t tab_session_id,
@@ -118,7 +118,7 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
                      AndroidLiveTabContextRestoreWrapper::TabGroup>& groups);
 
   // The Java RecentlyClosedBridge.
-  base::android::ScopedJavaGlobalRef<jobject> bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> bridge_;
 
   // The profile whose recently closed tabs are being monitored.
   raw_ptr<Profile> profile_;

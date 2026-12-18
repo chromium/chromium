@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
@@ -31,6 +30,7 @@
 #include "components/send_tab_to_self/send_tab_to_self_model.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/origin.h"
@@ -39,8 +39,8 @@
 #include "chrome/android/chrome_jni_headers/NotificationManager_jni.h"
 #include "chrome/android/chrome_jni_headers/SendTabToSelfNotificationReceiver_jni.h"
 
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace send_tab_to_self {
 

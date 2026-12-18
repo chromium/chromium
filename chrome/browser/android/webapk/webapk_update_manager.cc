@@ -12,7 +12,6 @@
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/metrics/field_trial_params.h"
@@ -30,23 +29,24 @@
 #include "content/public/browser/browser_thread.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/color_utils_android.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/WebApkUpdateManager_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
 // Called after the update either succeeds or fails.
-void OnUpdated(const JavaRef<jobject>& java_callback,
+void OnUpdated(JavaRef<jobject> java_callback,
                webapps::WebApkInstallResult result,
                bool relax_updates,
                const std::string& webapk_package) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_WebApkUpdateCallback_onResultFromNative(
       env, java_callback, static_cast<int>(result), relax_updates);
 }
@@ -90,10 +90,10 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
     const std::string& java_manifest_id,
     const std::string& java_app_key,
     const std::string& java_primary_icon_url,
-    const JavaRef<jbyteArray>& java_primary_icon_data,
+    JavaRef<jbyteArray> java_primary_icon_data,
     bool java_is_primary_icon_maskable,
     const std::string& java_splash_icon_url,
-    const JavaRef<jbyteArray>& java_splash_icon_data,
+    JavaRef<jbyteArray> java_splash_icon_data,
     bool java_is_splash_icon_maskable,
     const std::vector<std::string>& java_icon_urls,
     const std::vector<std::string>& java_icon_hashes,
@@ -240,7 +240,7 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
 // static JNI method.
 static void JNI_WebApkUpdateManager_UpdateWebApkFromFile(
     const std::string& update_request_path,
-    const JavaRef<jobject>& java_callback) {
+    JavaRef<jobject> java_callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
   ScopedJavaGlobalRef<jobject> callback_ref(java_callback);

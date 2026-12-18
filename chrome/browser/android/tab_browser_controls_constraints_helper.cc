@@ -22,8 +22,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabBrowserControlsConstraintsHelper_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 static void JNI_TabBrowserControlsConstraintsHelper_UpdateState(
     JNIEnv* env,
@@ -31,7 +30,7 @@ static void JNI_TabBrowserControlsConstraintsHelper_UpdateState(
     int32_t constraints,
     int32_t current,
     bool animate,
-    const JavaRef<jobject>& joffset_tag_modifications) {
+    JavaRef<jobject> joffset_tag_modifications) {
   cc::BrowserControlsState constraints_state =
       static_cast<cc::BrowserControlsState>(constraints);
   cc::BrowserControlsState current_state =

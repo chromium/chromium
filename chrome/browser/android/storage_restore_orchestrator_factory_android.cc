@@ -35,7 +35,7 @@ static int64_t JNI_StorageRestoreOrchestratorFactory_Build(
 std::unique_ptr<StorageRestoreOrchestrator>
 StorageRestoreOrchestratorFactoryAndroid::Build(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   CHECK(obj);
   StorageRestoreOrchestrator* orchestrator =
       reinterpret_cast<StorageRestoreOrchestrator*>(

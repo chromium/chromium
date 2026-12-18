@@ -27,8 +27,7 @@
 
 namespace {
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 SkBitmap RescaleSkBitmap(const SkBitmap& original, int new_size_dip) {
   SkImageInfo scaledInfo = original.info().makeWH(new_size_dip, new_size_dip);
@@ -45,7 +44,7 @@ TabFavicon* FromTabAndroid(TabAndroid* tab_android) {
   if (!tab_android) {
     return nullptr;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jlong native_ptr = Java_TabFavicon_getNativePtrForTab(env, tab_android);
   return reinterpret_cast<TabFavicon*>(native_ptr);
 }
@@ -58,7 +57,7 @@ SkBitmap TabFavicon::GetBitmapForTab(TabAndroid* tab_android,
   if (!tab_android) {
     return SkBitmap();
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> bitmap =
       Java_TabFavicon_getBitmapWithFallback(env, tab_android, allow_fallback);
   if (bitmap.is_null()) {
@@ -75,7 +74,7 @@ void TabFavicon::GetFaviconOrFallback(
     std::move(callback).Run(SkBitmap());
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_tab_favicon =
       Java_TabFavicon_from(env, tab_android);
   if (j_tab_favicon.is_null()) {
@@ -92,7 +91,7 @@ void TabFavicon::GetFaviconOrFallback(
 // static
 void TabFavicon::OnGetFaviconOrFallbackFinished(
     base::OnceCallback<void(const SkBitmap&)> callback,
-    base::android::JavaRef<jobject> j_bitmap) {
+    jni_zero::JavaRef<jobject> j_bitmap) {
   SkBitmap bitmap;
   if (!j_bitmap.is_null()) {
     bitmap = gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
@@ -219,7 +218,7 @@ void TabFavicon::OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
 
   CHECK(tab_android_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   auto new_width = favicon.width();
   auto new_height = favicon.height();

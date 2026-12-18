@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -20,6 +19,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabModel;
 
@@ -48,7 +48,7 @@ class TabStripNtbWebUiHost
  public:
   TabStripNtbWebUiHost(Profile* profile,
                        base::TimeTicks activity_creation_time,
-                       const base::android::JavaRef<jobject>& java_coordinator);
+                       jni_zero::JavaRef<jobject> java_coordinator);
   TabStripNtbWebUiHost(const TabStripNtbWebUiHost&) = delete;
   TabStripNtbWebUiHost& operator=(const TabStripNtbWebUiHost&) = delete;
   ~TabStripNtbWebUiHost() override;
@@ -117,7 +117,7 @@ class TabStripNtbWebUiHost
   base::TimeTicks navigation_start_time_;
   base::TimeTicks commit_time_;
   base::TimeTicks dom_content_loaded_time_;
-  base::android::ScopedJavaGlobalRef<jobject> java_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_coordinator_;
   // Declared before |web_contents_| so that it is destroyed after it. Null
   // once |tab_model_| is destroyed.
   std::unique_ptr<tabs_api::TabStripService> service_;

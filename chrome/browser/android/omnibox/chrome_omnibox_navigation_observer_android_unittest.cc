@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -37,6 +36,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -168,7 +168,7 @@ class ChromeOmniboxNavigationObserverAndroidTest
   void DismissEnqueuedMessage() {
     if (enqueued_message_) {
       enqueued_message_.ExtractAsDangling()->HandleDismissCallback(
-          base::android::AttachCurrentThread(),
+          jni_zero::AttachCurrentThread(),
           static_cast<int>(messages::DismissReason::UNKNOWN));
     }
   }
@@ -425,7 +425,7 @@ TEST_F(ChromeOmniboxNavigationObserverAndroidTest,
       GURL(kTestUrl),
       backend()->shortcuts_map().begin()->second.match_core.destination_url);
 
-  enqueued_message()->HandleActionClick(base::android::AttachCurrentThread());
+  enqueued_message()->HandleActionClick(jni_zero::AttachCurrentThread());
 
   ASSERT_EQ(1u, backend()->shortcuts_map().size());
   EXPECT_EQ(
@@ -445,7 +445,7 @@ TEST_F(ChromeOmniboxNavigationObserverAndroidTest,
   ASSERT_TRUE(enqueued_message());
 
   DeleteContents();
-  enqueued_message()->HandleActionClick(base::android::AttachCurrentThread());
+  enqueued_message()->HandleActionClick(jni_zero::AttachCurrentThread());
 
   ASSERT_EQ(1u, backend()->shortcuts_map().size());
   EXPECT_EQ(

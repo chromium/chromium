@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/compositor/scene_layer/top_toolbar_scene_layer.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "cc/input/android/offset_tag_android.h"
 #include "cc/slim/solid_color_layer.h"
@@ -18,12 +17,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/toolbar/jni_headers/TopToolbarSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
-TopToolbarSceneLayer::TopToolbarSceneLayer(JNIEnv* env,
-                                           const JavaRef<jobject>& jobj)
+TopToolbarSceneLayer::TopToolbarSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -36,7 +34,7 @@ TopToolbarSceneLayer::~TopToolbarSceneLayer() = default;
 
 void TopToolbarSceneLayer::UpdateToolbarLayer(
     JNIEnv* env,
-    const JavaRef<jobject>& jresource_manager,
+    JavaRef<jobject> jresource_manager,
     int32_t toolbar_resource_id,
     int32_t toolbar_background_color,
     int32_t url_bar_resource_id,
@@ -56,7 +54,7 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
     int32_t location_bar_top,
     int32_t location_bar_right,
     int32_t location_bar_bottom,
-    const JavaRef<jobject>& joffset_tag) {
+    JavaRef<jobject> joffset_tag) {
   // If the toolbar layer has not been created yet, create it.
   if (!toolbar_layer_) {
     ui::ResourceManager* resource_manager =
@@ -147,7 +145,7 @@ bool TopToolbarSceneLayer::ShouldShowBackground() {
 
 static jni_zero::JniRawPtr<TopToolbarSceneLayer> JNI_TopToolbarSceneLayer_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj) {
+    JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new TopToolbarSceneLayer(env, jobj));
 }

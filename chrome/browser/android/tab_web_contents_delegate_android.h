@@ -44,7 +44,7 @@ class TabWebContentsDelegateAndroid
       public content::WebContentsObserver {
  public:
   TabWebContentsDelegateAndroid(JNIEnv* env,
-                                const jni_zero::JavaRef<jobject>& obj,
+                                jni_zero::JavaRef<jobject> obj,
                                 content::WebContents* web_contents);
 
   TabWebContentsDelegateAndroid(const TabWebContentsDelegateAndroid&) = delete;

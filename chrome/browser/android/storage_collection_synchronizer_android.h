@@ -32,12 +32,10 @@ class StorageCollectionSynchronizerAndroid {
   void FlushPendingStructureSnapshot();
   void CancelRestore();
 
-  void ConsumeRestoreOrchestratorFactory(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_object);
-  void ConsumeCollectionObserverFactory(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_object);
+  void ConsumeRestoreOrchestratorFactory(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> j_object);
+  void ConsumeCollectionObserverFactory(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> j_object);
 
  private:
   StorageCollectionSynchronizer synchronizer_;

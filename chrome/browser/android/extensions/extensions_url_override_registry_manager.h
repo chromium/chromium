@@ -9,8 +9,8 @@
 
 #include <memory>
 
-#include "base/android/jni_weak_ref.h"
 #include "chrome/browser/android/extensions/extensions_url_override_state_tracker.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace extensions {
 // Listens to changes to the Native-level extensions URL registry and handles
@@ -20,7 +20,7 @@ class ExtensionsUrlOverrideRegistryManager
  public:
   explicit ExtensionsUrlOverrideRegistryManager(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_object,
+      jni_zero::JavaRef<jobject> j_object,
       Profile* profile);
   virtual ~ExtensionsUrlOverrideRegistryManager();
 

@@ -7,14 +7,13 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/ui_resource_client.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "content/public/browser/browser_child_process_observer.h"
 #include "content/public/browser/gpu_feature_checker.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 namespace cc::slim {
@@ -42,7 +41,7 @@ class CompositorView : public content::CompositorClient,
                        public content::BrowserChildProcessObserver {
  public:
   CompositorView(JNIEnv* env,
-                 const base::android::JavaRef<jobject>& obj,
+                 jni_zero::JavaRef<jobject> obj,
                  ui::WindowAndroid* window_android,
                  TabContentManager* tab_content_manager);
 
@@ -63,8 +62,8 @@ class CompositorView : public content::CompositorClient,
       int32_t width,
       int32_t height,
       bool can_be_used_with_surface_control,
-      const base::android::JavaRef<jobject>& surface,
-      const base::android::JavaRef<jobject>& browser_input_token);
+      jni_zero::JavaRef<jobject> surface,
+      jni_zero::JavaRef<jobject> browser_input_token);
   void OnPhysicalBackingSizeChanged(content::WebContents* web_contents,
                                     int32_t width,
                                     int32_t height,
@@ -112,12 +111,12 @@ class CompositorView : public content::CompositorClient,
 
   // Constructor for testing.
   CompositorView(JNIEnv* env,
-                 const base::android::JavaRef<jobject>& obj,
+                 jni_zero::JavaRef<jobject> obj,
                  ui::WindowAndroid* window_android,
                  TabContentManager* tab_content_manager,
                  std::unique_ptr<content::Compositor> compositor);
 
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
   std::unique_ptr<content::Compositor> compositor_;
 
   // TODO(crbug.com/324196360): One of these is triggering Dangling Pointer

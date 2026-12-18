@@ -10,8 +10,8 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 class Profile;
@@ -33,11 +33,10 @@ class MostVisitedSitesBridge {
   void OnHomepageStateChanged();
 
   void SetObserver(JNIEnv* env,
-                   const base::android::JavaRef<jobject>& j_observer,
+                   jni_zero::JavaRef<jobject> j_observer,
                    int32_t num_sites);
 
-  void SetHomepageClient(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& j_client);
+  void SetHomepageClient(JNIEnv* env, jni_zero::JavaRef<jobject> j_client);
 
   bool AddCustomLinkTo(const std::u16string& name,
                        const GURL& url,

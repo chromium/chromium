@@ -13,7 +13,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/history/jni_headers/HistoryDeletionInfo_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 ScopedJavaLocalRef<jobject> CreateHistoryDeletionInfo(
     JNIEnv* env,

@@ -29,15 +29,14 @@ class ContextMenuNativeDelegateImpl {
 
   ~ContextMenuNativeDelegateImpl();
 
-  void RetrieveImageForContextMenu(
-      JNIEnv* env,
-      content::RenderFrameHost* render_frame_host,
-      const base::android::JavaRef<jobject>& jcallback,
-      int32_t max_width_px,
-      int32_t max_height_px);
+  void RetrieveImageForContextMenu(JNIEnv* env,
+                                   content::RenderFrameHost* render_frame_host,
+                                   jni_zero::JavaRef<jobject> jcallback,
+                                   int32_t max_width_px,
+                                   int32_t max_height_px);
   void RetrieveImageForShare(JNIEnv* env,
                              content::RenderFrameHost* render_frame_host,
-                             const base::android::JavaRef<jobject>& jcallback,
+                             jni_zero::JavaRef<jobject> jcallback,
                              int32_t max_width_px,
                              int32_t max_height_px,
                              int32_t j_image_type);
@@ -62,7 +61,7 @@ class ContextMenuNativeDelegateImpl {
   using ImageRetrieveCallback = base::OnceCallback<void(
       mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
           chrome_render_frame_ptr,
-      const base::android::JavaRef<jobject>& jcallback,
+      jni_zero::JavaRef<jobject> jcallback,
       const std::vector<uint8_t>& thumbnail_data,
       const gfx::Size& original_size,
       const gfx::Size& downscaled_size,
@@ -73,7 +72,7 @@ class ContextMenuNativeDelegateImpl {
   void RetrieveImageInternal(JNIEnv* env,
                              ImageRetrieveCallback retrieve_callback,
                              content::RenderFrameHost* render_frame_host,
-                             const base::android::JavaRef<jobject>& jcallback,
+                             jni_zero::JavaRef<jobject> jcallback,
                              int32_t max_width_px,
                              int32_t max_height_px,
                              chrome::mojom::ImageFormat image_format);

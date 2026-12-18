@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/contextualsearch/contextual_search_tab_helper.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "build/build_config.h"
@@ -13,13 +12,14 @@
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ContextualSearchTabHelper_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using contextual_search::UnhandledTapWebContentsObserver;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 ContextualSearchTabHelper::ContextualSearchTabHelper(Profile* profile)
     : pref_change_registrar_(new PrefChangeRegistrar()) {
@@ -41,21 +41,21 @@ ContextualSearchTabHelper::~ContextualSearchTabHelper() {
 }
 
 void ContextualSearchTabHelper::OnContextualSearchPrefChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualSearchTabHelper_onContextualSearchPrefChanged(
       env, GetJavaObject(env));
 }
 
 void ContextualSearchTabHelper::OnShowUnhandledTapUIIfNeeded(int x_px,
                                                              int y_px) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualSearchTabHelper_onShowUnhandledTapUiIfNeeded(
       env, GetJavaObject(env), x_px, y_px);
 }
 
 void ContextualSearchTabHelper::InstallUnhandledTapNotifierIfNeeded(
     JNIEnv* env,
-    const JavaRef<jobject>& j_base_web_contents,
+    JavaRef<jobject> j_base_web_contents,
     float device_scale_factor) {
   CHECK(j_base_web_contents, base::NotFatalUntil::M161);
   content::WebContents* base_web_contents =

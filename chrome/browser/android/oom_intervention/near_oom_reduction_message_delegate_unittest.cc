@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/oom_intervention/near_oom_reduction_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "chrome/grit/generated_resources.h"
@@ -12,6 +11,7 @@
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace {
@@ -62,7 +62,7 @@ void NearOomReductionMessageDelegateTest::DismissMessage() {
   EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
   delegate_.DismissMessage(messages::DismissReason::UNKNOWN);
@@ -70,7 +70,7 @@ void NearOomReductionMessageDelegateTest::DismissMessage() {
 }
 
 void NearOomReductionMessageDelegateTest::TriggerPrimaryButtonClick() {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 }
 
 // Tests that message properties (title, description, icon, button text)

@@ -5,10 +5,8 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_TOP_TOOLBAR_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_TOP_TOOLBAR_SCENE_LAYER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -20,8 +18,7 @@ class ToolbarLayer;
 
 class TopToolbarSceneLayer : public SceneLayer {
  public:
-  TopToolbarSceneLayer(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& jobj);
+  TopToolbarSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   TopToolbarSceneLayer(const TopToolbarSceneLayer&) = delete;
   TopToolbarSceneLayer& operator=(const TopToolbarSceneLayer&) = delete;
@@ -29,29 +26,28 @@ class TopToolbarSceneLayer : public SceneLayer {
   ~TopToolbarSceneLayer() override;
 
   // Update the compositor version of the toolbar.
-  void UpdateToolbarLayer(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jresource_manager,
-      int32_t toolbar_resource_id,
-      int32_t toolbar_background_color,
-      int32_t url_bar_resource_id,
-      int32_t url_bar_color,
-      float x_offset,
-      float y_offset,
-      float legacy_content_offset,
-      bool show_shadow,
-      bool visible,
-      bool anonymize,
-      bool draw_without_capture,
-      int32_t toolbar_left,
-      int32_t toolbar_top,
-      int32_t toolbar_right,
-      int32_t toolbar_bottom,
-      int32_t location_bar_left,
-      int32_t location_bar_top,
-      int32_t location_bar_right,
-      int32_t location_bar_bottom,
-      const base::android::JavaRef<jobject>& joffset_tag);
+  void UpdateToolbarLayer(JNIEnv* env,
+                          jni_zero::JavaRef<jobject> jresource_manager,
+                          int32_t toolbar_resource_id,
+                          int32_t toolbar_background_color,
+                          int32_t url_bar_resource_id,
+                          int32_t url_bar_color,
+                          float x_offset,
+                          float y_offset,
+                          float legacy_content_offset,
+                          bool show_shadow,
+                          bool visible,
+                          bool anonymize,
+                          bool draw_without_capture,
+                          int32_t toolbar_left,
+                          int32_t toolbar_top,
+                          int32_t toolbar_right,
+                          int32_t toolbar_bottom,
+                          int32_t location_bar_left,
+                          int32_t location_bar_top,
+                          int32_t location_bar_right,
+                          int32_t location_bar_bottom,
+                          jni_zero::JavaRef<jobject> joffset_tag);
 
   // Update the progress bar.
   void UpdateProgressBar(int32_t progress_bar_x,

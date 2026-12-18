@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_OVERSCROLL_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_OVERSCROLL_SCENE_LAYER_H_
 
-#include "base/android/jni_weak_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/overscroll_glow.h"
 #include "ui/android/window_android_observer.h"
 
@@ -26,7 +26,7 @@ class OverscrollSceneLayer : public SceneLayer,
                              public ui::OverscrollGlowClient {
  public:
   OverscrollSceneLayer(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& jobj,
+                       jni_zero::JavaRef<jobject> jobj,
                        ui::WindowAndroid* window);
 
   OverscrollSceneLayer(const OverscrollSceneLayer&) = delete;

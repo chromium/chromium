@@ -42,14 +42,14 @@ void StorageCollectionSynchronizerAndroid::CancelRestore() {
 
 void StorageCollectionSynchronizerAndroid::ConsumeRestoreOrchestratorFactory(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   synchronizer_.SetCollectionObserver(
       StorageRestoreOrchestratorFactoryAndroid::Build(env, j_object));
 }
 
 void StorageCollectionSynchronizerAndroid::ConsumeCollectionObserverFactory(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   synchronizer_.SetCollectionObserver(
       CollectionStorageObserverFactoryAndroid::Build(env, j_object));
 }

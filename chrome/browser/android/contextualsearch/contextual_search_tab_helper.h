@@ -7,9 +7,9 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -29,7 +29,7 @@ class ContextualSearchTabHelper {
   // The |device_scale_factor| is the ratio of pixels to dips.
   void InstallUnhandledTapNotifierIfNeeded(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_base_web_contents,
+      jni_zero::JavaRef<jobject> j_base_web_contents,
       float device_scale_factor);
 
  private:
@@ -42,7 +42,7 @@ class ContextualSearchTabHelper {
   // position.
   void OnShowUnhandledTapUIIfNeeded(int x_px, int y_px);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
 
   std::unique_ptr<PrefChangeRegistrar> pref_change_registrar_;
 

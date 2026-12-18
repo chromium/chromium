@@ -5,10 +5,8 @@
 #ifndef CHROME_BROWSER_ANDROID_BACKGROUND_TASK_SCHEDULER_PROXY_NATIVE_TASK_H_
 #define CHROME_BROWSER_ANDROID_BACKGROUND_TASK_SCHEDULER_PROXY_NATIVE_TASK_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "components/background_task_scheduler/background_task.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -26,7 +24,7 @@ class ProxyNativeTask {
   ~ProxyNativeTask();
 
   void StartBackgroundTaskInReducedMode(JNIEnv* env,
-                                        const JavaRef<jobject>& jkey);
+                                        jni_zero::JavaRef<jobject> jkey);
 
   void StartBackgroundTaskWithFullBrowser(JNIEnv* env,
                                           Profile* profile);

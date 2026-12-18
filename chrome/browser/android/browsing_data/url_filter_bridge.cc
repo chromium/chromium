@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/browsing_data/url_filter_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -13,13 +12,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/UrlFilterBridge_jni.h"
 
-using base::android::JavaRef;
-
 UrlFilterBridge::UrlFilterBridge(
     const base::RepeatingCallback<bool(const GURL&)>& url_filter)
     : url_filter_(url_filter),
       j_bridge_(Java_UrlFilterBridge_create(
-          base::android::AttachCurrentThread(),
+          jni_zero::AttachCurrentThread(),
           jni_zero::MakeUnique(base::WrapUnique(this)))) {}
 
 UrlFilterBridge::~UrlFilterBridge() = default;

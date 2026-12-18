@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/base64.h"
@@ -69,6 +68,7 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/url_util.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
@@ -138,10 +138,9 @@ IdentityState GetIdentityState(Profile* profile) {
 }  // namespace
 
 static jni_zero::JniUniquePtr<ComposeboxQueryControllerBridge>
-JNI_ComposeboxQueryControllerBridge_Init(
-    const base::android::JavaRef<jobject>& java_obj,
-    Profile* profile,
-    content::WebContents* web_contents) {
+JNI_ComposeboxQueryControllerBridge_Init(jni_zero::JavaRef<jobject> java_obj,
+                                         Profile* profile,
+                                         content::WebContents* web_contents) {
   auto* aim_service = AimEligibilityServiceFactory::GetForProfile(profile);
   if (!aim_service || !aim_service->IsAimEligible()) {
     return nullptr;
@@ -159,7 +158,7 @@ JNI_ComposeboxQueryControllerBridge_Init(
 }
 
 ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
-    const base::android::JavaRef<jobject>& java_obj,
+    jni_zero::JavaRef<jobject> java_obj,
     Profile* profile,
     content::WebContents* web_contents)
     : profile_{profile},
@@ -317,7 +316,7 @@ std::string ComposeboxQueryControllerBridge::AddFile(
     JNIEnv* env,
     const std::string& file_name,
     const std::string& file_type,
-    const jni_zero::JavaRef<jbyteArray>& file_data) {
+    jni_zero::JavaRef<jbyteArray> file_data) {
   std::optional<lens::ImageEncodingOptions> image_options;
   if (file_type.find("image") != std::string::npos) {
     image_options = lens::ImageEncodingOptions{.max_size = 1500000,
@@ -672,7 +671,7 @@ void ComposeboxQueryControllerBridge::NotifyJavaContextUploadStatusChanged(
     const base::UnguessableToken& context_token,
     contextual_search::ContextUploadStatus context_upload_status,
     contextual_search::ContextUploadErrorType error_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ComposeboxQueryControllerBridge_onContextUploadStatusChanged(
       env, java_obj_, context_token.ToString(),
       static_cast<int>(context_upload_status), static_cast<int>(error_type));
@@ -803,7 +802,7 @@ void ComposeboxQueryControllerBridge::RunPendingSearchUrlRequest() {
 
 void ComposeboxQueryControllerBridge::OnInputStateChanged(
     const contextual_search::InputState& state) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::vector<std::string> tool_configs;
   tool_configs.reserve(state.tool_configs.size());
@@ -838,7 +837,7 @@ void ComposeboxQueryControllerBridge::OnInputStateChanged(
   }
 
   base::TimeTicks start_time = base::TimeTicks::Now();
-  base::android::ScopedJavaLocalRef<jobject> j_input_state =
+  jni_zero::ScopedJavaLocalRef<jobject> j_input_state =
       contextual_search::Java_InputState_Constructor(
           env, state.hint_text, state.allowed_input_types,
           state.disabled_input_types, state.max_total_inputs,
@@ -880,8 +879,8 @@ void ComposeboxQueryControllerBridge::ResetInputStateModel() {
 
 void ComposeboxQueryControllerBridge::UpdateSuggestedTabContext(
     const contextual_tasks::SuggestedTabInfo* suggested_tab) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> j_suggested_tabs;
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_suggested_tabs;
   if (suggested_tab) {
     j_suggested_tabs.push_back(
         contextual_tasks::Java_SuggestedTabInfo_Constructor(
@@ -942,7 +941,7 @@ ComposeboxQueryControllerBridge::CreateForTesting(
     Profile* profile,
     content::WebContents* web_contents) {
   CHECK_IS_TEST();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<ComposeboxQueryControllerBridge>(
       Java_ComposeboxQueryControllerBridge_Constructor(env),  // IN-TEST
       profile, web_contents);

@@ -6,14 +6,16 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/locale/jni_headers/LocaleManager_jni.h"
 
 // static
 std::string LocaleManager::GetYandexReferralID() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<JLocaleManager> jlocale_manager =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<JLocaleManager> jlocale_manager =
       LocaleManagerJni::getInstance(env);
   if (jlocale_manager.is_null())
     return "";
@@ -22,8 +24,8 @@ std::string LocaleManager::GetYandexReferralID() {
 
 // static
 std::string LocaleManager::GetMailRUReferralID() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<JLocaleManager> jlocale_manager =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<JLocaleManager> jlocale_manager =
       LocaleManagerJni::getInstance(env);
   if (jlocale_manager.is_null())
     return "";

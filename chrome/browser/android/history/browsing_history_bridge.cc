@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -40,6 +39,7 @@
 
 using history::BrowsingHistoryService;
 using history::TimePeriodOption;
+using jni_zero::JavaRef;
 using ClientGroup = history::BrowsingHistoryService::ClientGroup;
 
 namespace {
@@ -110,7 +110,7 @@ ToJniTrait<JCriticalAction, critical_actions::CriticalActionEntry>::Convert(
 const int kMaxQueryCount = 150;
 
 BrowsingHistoryBridge::BrowsingHistoryBridge(JNIEnv* env,
-                                             const JavaRef<jobject>& obj,
+                                             JavaRef<jobject> obj,
                                              Profile* profile) {
   CHECK(profile);
   CHECK(!profile->IsOffTheRecord());
@@ -137,7 +137,7 @@ BrowsingHistoryBridge::~BrowsingHistoryBridge() = default;
 
 void BrowsingHistoryBridge::QueryHistory(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::u16string& query,
     const std::optional<std::string>& app_id,
     const std::optional<std::string>& hostname_suffix,
@@ -172,7 +172,7 @@ void BrowsingHistoryBridge::QueryHistory(
 
 void BrowsingHistoryBridge::QueryHistoryContinuation(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj) {
+    JavaRef<jobject> j_result_obj) {
   // The Java side *should* only call this if there is actually a continuation,
   // but if its state got out of sync for some reason, better to do nothing than
   // to crash.
@@ -197,25 +197,25 @@ std::vector<ClientGroup> BrowsingHistoryBridge::GetAllClients() {
 
 void BrowsingHistoryBridge::OnGetAllAppIds(
     const std::vector<std::string>& app_ids) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowsingHistoryBridge_onQueryAppsComplete(env, j_history_service_obj_,
                                                  app_ids);
 }
 
 void BrowsingHistoryBridge::GetLastVisitToHostBeforeRecentNavigations(
     const std::string& host_name,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   browsing_history_service_->GetLastVisitToHostBeforeRecentNavigations(
       host_name,
       base::BindOnce(&base::android::RunTimeCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback)));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
 }
 
 void BrowsingHistoryBridge::OnQueryComplete(
     const std::vector<BrowsingHistoryService::HistoryEntry>& results,
     const BrowsingHistoryService::QueryResultsInfo& query_results_info,
     base::OnceClosure continuation_closure) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   query_history_continuation_ = std::move(continuation_closure);
 
   for (const BrowsingHistoryService::HistoryEntry& entry : results) {
@@ -313,7 +313,7 @@ void BrowsingHistoryBridge::RemoveItems() {
 void BrowsingHistoryBridge::OpenCriticalActionConversation(
     const std::string& critical_action_id,
     TabAndroid* tab,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   // The "Gemini actions" header button is the visit-level linkout, so it opens
   // the conversation at its default position, like "Go to Gemini chat" in the
   // Desktop history entry menu.
@@ -321,33 +321,33 @@ void BrowsingHistoryBridge::OpenCriticalActionConversation(
       profile_, tab, critical_action_id,
       critical_actions::OpenConversationSource::kEntryMenu,
       base::BindOnce(
-          [](base::android::ScopedJavaGlobalRef<jobject> j_cb,
+          [](jni_zero::ScopedJavaGlobalRef<jobject> j_cb,
              critical_actions::OpenConversationResult result) {
             base::android::RunIntCallbackAndroid(j_cb,
                                                  static_cast<int>(result));
           },
-          base::android::ScopedJavaGlobalRef<jobject>(j_callback)));
+          jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
 void BrowsingHistoryBridge::OnRemoveVisitsComplete() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowsingHistoryBridge_onRemoveComplete(env, j_history_service_obj_);
 }
 
 void BrowsingHistoryBridge::OnRemoveVisitsFailed() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowsingHistoryBridge_onRemoveFailed(env, j_history_service_obj_);
 }
 
 void BrowsingHistoryBridge::HistoryDeleted() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowsingHistoryBridge_onHistoryDeleted(env, j_history_service_obj_);
 }
 
 void BrowsingHistoryBridge::HasOtherFormsOfBrowsingHistory(
     bool has_other_forms,
     bool has_synced_results) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BrowsingHistoryBridge_hasOtherFormsOfBrowsingData(
       env, j_history_service_obj_, has_other_forms);
 }
@@ -390,7 +390,7 @@ void BrowsingHistoryBridge::GetPageTitleForUrl(
 
 static jni_zero::JniUniquePtr<BrowsingHistoryBridge>
 JNI_BrowsingHistoryBridge_Init(JNIEnv* env,
-                               const JavaRef<jobject>& obj,
+                               JavaRef<jobject> obj,
                                Profile* profile) {
   return jni_zero::MakeUnique<BrowsingHistoryBridge>(env, obj, profile);
 }
@@ -399,11 +399,11 @@ static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(
     JNIEnv* env,
     Profile* profile,
     const GURL& url,
-    const JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   BrowsingHistoryBridge::GetPageTitleForUrl(
       profile, url,
       base::BindOnce(&base::android::RunStringCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_callback)));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
 }
 
 static bool JNI_BrowsingHistoryBridge_IsBrowsingHistoryFilterByDeviceEnabled(

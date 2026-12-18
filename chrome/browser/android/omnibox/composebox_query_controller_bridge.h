@@ -49,17 +49,16 @@ class ComposeboxQueryControllerBridge
       public contextual_tasks::ContextualTasksComposeboxHandlerInterface,
       public contextual_tasks::QueryContextualizer::Delegate {
  public:
-  explicit ComposeboxQueryControllerBridge(
-      const base::android::JavaRef<jobject>& java_obj,
-      Profile* profile,
-      content::WebContents* web_contents);
+  explicit ComposeboxQueryControllerBridge(jni_zero::JavaRef<jobject> java_obj,
+                                           Profile* profile,
+                                           content::WebContents* web_contents);
   ~ComposeboxQueryControllerBridge() override;
   void NotifySessionStarted();
   void NotifySessionAbandoned();
   std::string AddFile(JNIEnv* env,
                       const std::string& file_name,
                       const std::string& file_type,
-                      const jni_zero::JavaRef<jbyteArray>& file_data);
+                      jni_zero::JavaRef<jbyteArray> file_data);
   std::string AddDriveFile(const std::string& drive_id,
                            const std::optional<std::string>& resource_key,
                            const std::string& file_name,
@@ -235,7 +234,7 @@ class ComposeboxQueryControllerBridge
 
   base::flat_set<base::UnguessableToken> pending_tab_context_tokens_;
   std::optional<PendingSearchUrlRequest> pending_search_url_request_;
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   base::WeakPtrFactory<ComposeboxQueryControllerBridge> weak_ptr_factory_{this};
 };
 

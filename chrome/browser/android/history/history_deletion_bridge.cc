@@ -16,11 +16,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/history/jni_headers/HistoryDeletionBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 static int64_t JNI_HistoryDeletionBridge_Init(JNIEnv* env,
-                                              const JavaRef<jobject>& jobj,
+                                              JavaRef<jobject> jobj,
                                               Profile* profile) {
   return reinterpret_cast<intptr_t>(new HistoryDeletionBridge(jobj, profile));
 }
@@ -39,7 +39,7 @@ history::DeletionInfo HistoryDeletionBridge::SanitizeDeletionInfo(
       deletion_info.restrict_urls());
 }
 
-HistoryDeletionBridge::HistoryDeletionBridge(const JavaRef<jobject>& jobj,
+HistoryDeletionBridge::HistoryDeletionBridge(JavaRef<jobject> jobj,
                                              Profile* profile)
     : jobj_(ScopedJavaGlobalRef<jobject>(jobj)) {
   history::HistoryService* history_service =

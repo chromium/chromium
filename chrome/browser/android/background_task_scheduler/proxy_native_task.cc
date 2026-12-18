@@ -17,12 +17,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ProxyNativeTask_jni.h"
 
+using jni_zero::JavaRef;
+
 static jni_zero::JniUniquePtr<ProxyNativeTask> JNI_ProxyNativeTask_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj,
+    JavaRef<jobject> jobj,
     int32_t task_id,
     const std::string& extras,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   std::unique_ptr<background_task::BackgroundTask> background_task =
       ChromeBackgroundTaskFactory::GetNativeBackgroundTaskFromTaskId(task_id);
 
@@ -35,7 +37,7 @@ static jni_zero::JniUniquePtr<ProxyNativeTask> JNI_ProxyNativeTask_Init(
 
   background_task::TaskFinishedCallback finish_callback =
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
 
   return jni_zero::MakeUnique<ProxyNativeTask>(std::move(background_task),
                                                std::move(params),
@@ -52,9 +54,8 @@ ProxyNativeTask::ProxyNativeTask(
 
 ProxyNativeTask::~ProxyNativeTask() = default;
 
-void ProxyNativeTask::StartBackgroundTaskInReducedMode(
-    JNIEnv* env,
-    const JavaRef<jobject>& jkey) {
+void ProxyNativeTask::StartBackgroundTaskInReducedMode(JNIEnv* env,
+                                                       JavaRef<jobject> jkey) {
   if (!background_task_) {
     std::move(finish_callback_).Run(false);
     return;

@@ -30,8 +30,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/AutofillPaymentMethodsDelegate_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace autofill {
 namespace {
@@ -44,7 +44,7 @@ void RunVirtualCardEnrollmentUpdateResponseCallback(
 }
 
 void RunVirtualCardEnrollmentFieldsLoadedCallback(
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     VirtualCardEnrollmentFields* virtual_card_enrollment_fields) {
   base::android::RunObjectCallbackAndroid(
       j_callback, CreateVirtualCardEnrollmentFieldsJavaObject(
@@ -80,7 +80,7 @@ JNI_AutofillPaymentMethodsDelegate_Init(JNIEnv* env, Profile* profile) {
 void AutofillPaymentMethodsDelegate::InitVirtualCardEnrollment(
     JNIEnv* env,
     int64_t instrument_id,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   const CreditCard* credit_card =
       payments_data_manager_->GetCreditCardByInstrumentId(instrument_id);
   virtual_card_enrollment_manager_->InitVirtualCardEnroll(
@@ -93,7 +93,7 @@ void AutofillPaymentMethodsDelegate::InitVirtualCardEnrollment(
 
 void AutofillPaymentMethodsDelegate::EnrollOfferedVirtualCard(
     JNIEnv* env,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   virtual_card_enrollment_manager_->Enroll(
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,
                      ScopedJavaGlobalRef<jobject>(jcallback)));
@@ -102,7 +102,7 @@ void AutofillPaymentMethodsDelegate::EnrollOfferedVirtualCard(
 void AutofillPaymentMethodsDelegate::UnenrollVirtualCard(
     JNIEnv* env,
     int64_t instrument_id,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   virtual_card_enrollment_manager_->Unenroll(
       instrument_id,
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,

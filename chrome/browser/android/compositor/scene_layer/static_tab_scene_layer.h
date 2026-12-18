@@ -7,11 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace viz {
 class OffsetTag;
@@ -30,7 +29,7 @@ class StaticTabSceneLayer : public SceneLayer {
   // `UpdateTabLayer`). When `can_use_live_layer` is false (e.g., native or sad
   // pages), cached static thumbnails are still used as fallback.
   StaticTabSceneLayer(JNIEnv* env,
-                      const base::android::JavaRef<jobject>& jobj,
+                      jni_zero::JavaRef<jobject> jobj,
                       bool can_use_thumbnail);
 
   StaticTabSceneLayer(const StaticTabSceneLayer&) = delete;

@@ -8,9 +8,9 @@
 #include <android/input.h>
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr_exclusion.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 struct AInputReceiver;
 struct AInputReceiverCallbacks;
@@ -38,11 +38,11 @@ struct ScopedSurfaceControl {
 // and enable multi-window support.
 struct OmtInputReceiverState {
   // Global reference to the Java InputTransferToken of the overlay SurfaceView.
-  base::android::ScopedJavaGlobalRef<jobject> overlay_token;
+  jni_zero::ScopedJavaGlobalRef<jobject> overlay_token;
   // Global reference to the Java InputTransferToken of the main Chrome window.
-  base::android::ScopedJavaGlobalRef<jobject> main_window_token;
+  jni_zero::ScopedJavaGlobalRef<jobject> main_window_token;
   // Global reference to a Java Runnable invoked when touch transfer succeeds.
-  base::android::ScopedJavaGlobalRef<jobject> transfer_callback;
+  jni_zero::ScopedJavaGlobalRef<jobject> transfer_callback;
   // Callback invoked when a hover event is detected on the overlay surface.
   base::RepeatingClosure hover_callback;
 

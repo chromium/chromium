@@ -4,22 +4,20 @@
 
 #include "chrome/browser/android/policy/policy_auditor_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/PolicyAuditorBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::NavigationHandle;
 using content::RenderFrameHost;
 using content::WebContents;
 using content::WebContentsObserver;
+using jni_zero::AttachCurrentThread;
 using url::GURLAndroid;
 
 namespace {

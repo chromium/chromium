@@ -5,7 +5,6 @@
 #include "chrome/browser/android/metrics/android_atoms_logger.h"
 
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
@@ -16,6 +15,7 @@
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace chrome::android::westworld {
 
@@ -63,7 +63,7 @@ AndroidAtomsLogger::~AndroidAtomsLogger() = default;
 void AndroidAtomsLogger::LogAtom(int atom_id,
                                  MetricType type,
                                  base::HistogramBase::Sample32 sample) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (type == MetricType::kInt) {
     ::metrics::Java_ChromeStatsLogHelper_logHistogramAsIntTypeAtom(env, atom_id,
                                                                    sample);

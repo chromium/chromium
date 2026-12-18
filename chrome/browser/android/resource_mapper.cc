@@ -6,7 +6,6 @@
 
 #include <map>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/check_op.h"
 #include "base/no_destructor.h"
@@ -14,6 +13,7 @@
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/grit/components_scaled_resources.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ResourceMapper_jni.h"
@@ -25,8 +25,8 @@ typedef std::map<int, int> ResourceMap;
 // Create the mapping.  IDs start at 0 to correspond to the array that gets
 // built in the corresponding ResourceID Java class.
 ResourceMap ConstructMap() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jintArray> java_id_array =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jintArray> java_id_array =
       Java_ResourceMapper_getResourceIdList(env);
   std::vector<int> resource_id_list;
   base::android::JavaIntArrayToIntVector(env, java_id_array, &resource_id_list);

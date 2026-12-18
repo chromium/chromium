@@ -50,7 +50,7 @@ QuickDeleteDomainResult GetLastVisitedDomainAndUniqueDomainCountFromResult(
 }
 }  // namespace
 
-QuickDeleteBridge::QuickDeleteBridge(const base::android::JavaRef<jobject>& obj,
+QuickDeleteBridge::QuickDeleteBridge(jni_zero::JavaRef<jobject> obj,
                                      Profile* profile)
     : jobject_(obj) {
   profile_ = profile;
@@ -98,7 +98,7 @@ void QuickDeleteBridge::OnHistoryCounterResult(
 }
 
 static jni_zero::JniUniquePtr<QuickDeleteBridge> JNI_QuickDeleteBridge_Init(
-    const base::android::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     Profile* profile) {
   return jni_zero::MakeUnique<QuickDeleteBridge>(obj, profile);
 }

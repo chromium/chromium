@@ -11,13 +11,13 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab/payload.h"
 #include "chrome/browser/tab/tab_storage_packager.h"
 #include "components/tabs/public/tab_interface.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace tabs {
 class StoragePackage;
@@ -53,7 +53,7 @@ class TabStoragePackagerAndroid : public TabStoragePackager {
   std::string GetWindowTag(const TabCollection* collection) const override;
   std::unique_ptr<StoragePackage> Package(const TabInterface* tab) override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   std::unique_ptr<Payload> PackageTabStripCollectionData(
       const TabStripCollection* collection,
@@ -61,7 +61,7 @@ class TabStoragePackagerAndroid : public TabStoragePackager {
 
  private:
   // A reference to the Java version of this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   raw_ptr<Profile> profile_;
 };
 

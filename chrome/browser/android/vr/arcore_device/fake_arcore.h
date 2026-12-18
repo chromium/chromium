@@ -34,7 +34,7 @@ class FakeArCore : public ArCore {
 
   // ArCore implementation.
   std::optional<ArCore::InitializeResult> Initialize(
-      base::android::ScopedJavaLocalRef<jobject> application_context,
+      jni_zero::ScopedJavaLocalRef<jobject> application_context,
       XRSessionFeatureSet required_features,
       XRSessionFeatureSet optional_features,
       const std::vector<device::mojom::XRTrackedImagePtr>& tracked_images,

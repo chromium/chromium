@@ -35,8 +35,8 @@
 #include "chrome/android/chrome_jni_headers/ContextualSearchManager_jni.h"
 #include "chrome/android/chrome_jni_headers/ContextualSearchPolicy_jni.h"
 
-using base::android::JavaRef;
 using content::WebContents;
+using jni_zero::JavaRef;
 
 namespace {
 const int kHistoryDeletionWindowSeconds = 2;
@@ -47,7 +47,7 @@ const int kHistoryDeletionWindowSeconds = 2;
 // Most of the work is actually done in an associated delegate to this class:
 // the ContextualSearchDelegate.
 ContextualSearchManager::ContextualSearchManager(JNIEnv* env,
-                                                 const JavaRef<jobject>& obj,
+                                                 JavaRef<jobject> obj,
                                                  Profile* profile)
     : profile_(profile) {
   java_manager_.Reset(obj);
@@ -61,7 +61,7 @@ ContextualSearchManager::~ContextualSearchManager() = default;
 void ContextualSearchManager::StartSearchTermResolutionRequest(
     JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
-    const JavaRef<jobject>& j_base_web_contents) {
+    JavaRef<jobject> j_base_web_contents) {
   WebContents* base_web_contents =
       WebContents::FromJavaWebContents(j_base_web_contents);
   CHECK(base_web_contents, base::NotFatalUntil::M161);
@@ -79,7 +79,7 @@ void ContextualSearchManager::StartSearchTermResolutionRequest(
 void ContextualSearchManager::GatherSurroundingText(
     JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
-    const JavaRef<jobject>& j_base_web_contents) {
+    JavaRef<jobject> j_base_web_contents) {
   WebContents* base_web_contents =
       WebContents::FromJavaWebContents(j_base_web_contents);
   CHECK(base_web_contents, base::NotFatalUntil::M161);
@@ -121,7 +121,7 @@ void ContextualSearchManager::RemoveLastHistoryEntry(
 void ContextualSearchManager::OnSearchTermResolutionResponse(
     const ResolvedSearchTerm& resolved_search_term) {
   // Notify the Java UX of the result.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualSearchManager_onSearchTermResolutionResponse(
       env, java_manager_, resolved_search_term.is_invalid,
       resolved_search_term.response_code, resolved_search_term.search_term,
@@ -143,14 +143,14 @@ void ContextualSearchManager::OnTextSurroundingSelectionAvailable(
     const std::u16string& surrounding_text,
     size_t start_offset,
     size_t end_offset) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualSearchManager_onTextSurroundingSelectionAvailable(
       env, java_manager_, encoding, surrounding_text, start_offset, end_offset);
 }
 
 static jni_zero::JniUniquePtr<ContextualSearchManager>
 JNI_ContextualSearchManager_Init(JNIEnv* env,
-                                 const JavaRef<jobject>& obj,
+                                 JavaRef<jobject> obj,
                                  Profile* profile) {
   return jni_zero::MakeUnique<ContextualSearchManager>(env, obj, profile);
 }

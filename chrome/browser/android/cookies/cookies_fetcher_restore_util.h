@@ -5,7 +5,8 @@
 #ifndef CHROME_BROWSER_ANDROID_COOKIES_COOKIES_FETCHER_RESTORE_UTIL_H_
 #define CHROME_BROWSER_ANDROID_COOKIES_COOKIES_FETCHER_RESTORE_UTIL_H_
 
-#include "base/android/jni_android.h"
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "services/network/public/mojom/cookie_manager.mojom-forward.h"
 

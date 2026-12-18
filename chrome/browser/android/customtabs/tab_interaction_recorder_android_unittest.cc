@@ -169,7 +169,7 @@ TEST_F(TabInteractionRecorderAndroidTest, HadFormInteraction) {
                   contents->GetPrimaryMainFrame())
                   ->FormInteractionData::GetHasFormInteractionData());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(helper->HadFormInteractionInSession(env));
   EXPECT_TRUE(helper->HadFormInteractionInActivePage(env));
 }
@@ -194,7 +194,7 @@ TEST_F(TabInteractionRecorderAndroidTest, HadFormInteractionThenNavigation) {
       ->NavigateAndCommit(GURL("https://bar.com"));
   task_environment()->RunUntilIdle();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(helper->HadFormInteractionInSession(env));
   EXPECT_FALSE(helper->HadFormInteractionInActivePage(env));
 }
@@ -213,7 +213,7 @@ TEST_F(TabInteractionRecorderAndroidTest, HasNavigatedFromFirstPage) {
   task_environment()->RunUntilIdle();
   EXPECT_TRUE(helper->HasNavigatedFromFirstPage());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // no navigation interaction if did not get user interaction.
   EXPECT_FALSE(helper->HadNavigationInteraction(env));
 }
@@ -228,7 +228,7 @@ TEST_F(TabInteractionRecorderAndroidTest, DidGetUserInteraction) {
   helper->DidGetUserInteraction(blink::WebTouchEvent());
   EXPECT_TRUE(helper->did_get_user_interaction());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(helper->DidGetUserInteraction(env));
   // no navigation interaction if no navigation from first page is performed.
   EXPECT_FALSE(helper->HadNavigationInteraction(env));
@@ -246,7 +246,7 @@ TEST_F(TabInteractionRecorderAndroidTest,
       ->NavigateAndCommit(GURL("https://bar.com"));
   task_environment()->RunUntilIdle();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(helper->DidGetUserInteraction(env));
   EXPECT_TRUE(helper->HadNavigationInteraction(env));
 }
@@ -274,7 +274,7 @@ TEST_F(TabInteractionRecorderAndroidTest, ResetInteractions) {
   EXPECT_TRUE(helper->HasNavigatedFromFirstPage());
 
   // Assuming the record resets from Android.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   helper->Reset(env);
   EXPECT_FALSE(helper->HadFormInteractionInSession(env));
   EXPECT_FALSE(helper->DidGetUserInteraction(env));

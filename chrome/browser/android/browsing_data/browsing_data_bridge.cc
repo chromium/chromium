@@ -11,9 +11,7 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
@@ -40,16 +38,16 @@
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/browsing_data/android/jni_headers/BrowsingDataBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowsingDataRemover;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
@@ -72,7 +70,7 @@ class PendingCallbacksHolder : public base::SupportsUserData::Data {
   PendingCallbacksHolder() = default;
   ~PendingCallbacksHolder() override = default;
 
-  void AddCallback(const JavaRef<jobject>& callback) {
+  void AddCallback(JavaRef<jobject> callback) {
     callbacks_.emplace_back(callback);
   }
 
@@ -114,7 +112,7 @@ void OnBrowsingDataModelBuiltForAll(Profile* profile,
 static void JNI_BrowsingDataBridge_ClearBrowsingData(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     const std::vector<int>& data_types_vector,
     int32_t time_period,
     const std::vector<std::string>& excluding_domains,
@@ -181,7 +179,7 @@ static void JNI_BrowsingDataBridge_ClearBrowsingData(
 }
 
 static void EnableDialogAboutOtherFormsOfBrowsingHistory(
-    const JavaRef<jobject>& listener,
+    JavaRef<jobject> listener,
     bool enabled) {
   JNIEnv* env = AttachCurrentThread();
   if (!enabled)
@@ -193,7 +191,7 @@ static void EnableDialogAboutOtherFormsOfBrowsingHistory(
 static void JNI_BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& listener) {
+    JavaRef<jobject> listener) {
   TRACE_EVENT0(
       "browsing_data",
       "BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory");
@@ -208,7 +206,7 @@ static void JNI_BrowsingDataBridge_RequestInfoAboutOtherFormsOfBrowsingHistory(
 static void JNI_BrowsingDataBridge_FetchImportantSites(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& java_callback) {
+    JavaRef<jobject> java_callback) {
   TRACE_EVENT0("browsing_data", "BrowsingDataBridge_FetchImportantSites");
   std::vector<site_engagement::ImportantSitesUtil::ImportantDomainInfo>
       important_sites =
@@ -316,7 +314,7 @@ static void JNI_BrowsingDataBridge_SetBrowsingDataDeletionTimePeriod(
 static void JNI_BrowsingDataBridge_BuildBrowsingDataModelFromDisk(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& java_callback) {
+    JavaRef<jobject> java_callback) {
   auto* holder = static_cast<BrowsingDataModelAndroidHolder*>(
       profile->GetUserData(BrowsingDataModelAndroidHolder::UserDataKey()));
   if (holder) {

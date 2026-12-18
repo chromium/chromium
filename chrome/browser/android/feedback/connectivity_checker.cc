@@ -4,9 +4,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
@@ -22,12 +20,13 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ConnectivityChecker_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace chrome {
 namespace android {
@@ -44,22 +43,22 @@ enum ConnectivityCheckResult {
   CONNECTIVITY_CHECK_RESULT_END = 5
 };
 
-void ExecuteCallback(const base::android::JavaRef<jobject>& callback,
+void ExecuteCallback(JavaRef<jobject> callback,
                      ConnectivityCheckResult result) {
   CHECK(result >= CONNECTIVITY_CHECK_RESULT_UNKNOWN);
   CHECK(result < CONNECTIVITY_CHECK_RESULT_END);
-  Java_ConnectivityChecker_executeCallback(base::android::AttachCurrentThread(),
+  Java_ConnectivityChecker_executeCallback(jni_zero::AttachCurrentThread(),
                                            callback, result);
 }
 
 static void JNI_ConnectivityChecker_PostCallback(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     ConnectivityCheckResult result) {
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&ExecuteCallback,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_callback),
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback),
                      result));
 }
 
@@ -71,7 +70,7 @@ class ConnectivityChecker {
       Profile* profile,
       const GURL& url,
       const base::TimeDelta& timeout,
-      const base::android::JavaRef<jobject>& java_callback,
+      JavaRef<jobject> java_callback,
       const net::NetworkTrafficAnnotationTag& traffic_annotation);
 
   // Kicks off the asynchronous connectivity check. When the request has
@@ -94,7 +93,7 @@ class ConnectivityChecker {
   const base::TimeDelta timeout_;
 
   // Holds the Java object which will get the callback with the result.
-  base::android::ScopedJavaGlobalRef<jobject> java_callback_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_callback_;
 
   // Holds the traffic annotation that is created in Java for all the
   // connectivity checks. The same annotation is used for the Chrome network
@@ -132,7 +131,7 @@ ConnectivityChecker::ConnectivityChecker(
     Profile* profile,
     const GURL& url,
     const base::TimeDelta& timeout,
-    const base::android::JavaRef<jobject>& java_callback,
+    JavaRef<jobject> java_callback,
     const net::NetworkTrafficAnnotationTag& traffic_annotation)
     : shared_url_loader_factory_(profile->GetDefaultStoragePartition()
                                      ->GetURLLoaderFactoryForBrowserProcess()),
@@ -175,7 +174,7 @@ static void JNI_ConnectivityChecker_CheckConnectivity(
     Profile* profile,
     const std::string& j_url,
     int64_t j_timeout_ms,
-    const JavaRef<jobject>& j_callback,
+    JavaRef<jobject> j_callback,
     int32_t j_network_annotation_hash_code) {
   if (!profile) {
     JNI_ConnectivityChecker_PostCallback(env, j_callback,

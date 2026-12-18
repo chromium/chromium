@@ -33,7 +33,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/contextmenu/jni_headers/ContextMenuNativeDelegateImpl_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace {
 
@@ -43,7 +43,7 @@ class ContextMenuImageRequest : public ImageDecoder::ImageRequest {
   ContextMenuImageRequest(const ContextMenuImageRequest&) = delete;
   ContextMenuImageRequest& operator=(const ContextMenuImageRequest&) = delete;
 
-  static void Start(const JavaRef<jobject>& jcallback,
+  static void Start(JavaRef<jobject> jcallback,
                     const std::vector<uint8_t>& thumbnail_data) {
     auto* request = new ContextMenuImageRequest(jcallback);
     ImageDecoder::Start(request, thumbnail_data);
@@ -57,16 +57,16 @@ class ContextMenuImageRequest : public ImageDecoder::ImageRequest {
   }
 
   void OnDecodeImageFailed() override {
-    base::android::ScopedJavaLocalRef<jobject> j_bitmap;
+    jni_zero::ScopedJavaLocalRef<jobject> j_bitmap;
     base::android::RunObjectCallbackAndroid(jcallback_, j_bitmap);
     delete this;
   }
 
  private:
-  explicit ContextMenuImageRequest(const JavaRef<jobject>& jcallback)
+  explicit ContextMenuImageRequest(JavaRef<jobject> jcallback)
       : jcallback_(jcallback) {}
 
-  const base::android::ScopedJavaGlobalRef<jobject> jcallback_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> jcallback_;
 };
 
 chrome::mojom::ImageFormat ToChromeMojomImageFormat(int image_format) {
@@ -104,13 +104,13 @@ std::string GetExtensionFromMimeType(const std::string& mime_type) {
 void OnRetrieveImageForShare(
     mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
         chrome_render_frame,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     const std::vector<uint8_t>& thumbnail_data,
     const gfx::Size& original_size,
     const gfx::Size& downscaled_size,
     const std::string& mime_type,
     const std::vector<lens::mojom::LatencyLogPtr>) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_data = base::android::ToJavaByteArray(env, thumbnail_data);
   std::string image_extension = GetExtensionFromMimeType(mime_type);
   base::android::RunObjectCallbackAndroid(
@@ -121,7 +121,7 @@ void OnRetrieveImageForShare(
 void OnRetrieveImageForContextMenu(
     mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
         chrome_render_frame,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     const std::vector<uint8_t>& thumbnail_data,
     const gfx::Size& original_size,
     const gfx::Size& downscaled_size,
@@ -186,7 +186,7 @@ void ContextMenuNativeDelegateImpl::InspectElement(
 void ContextMenuNativeDelegateImpl::RetrieveImageForShare(
     JNIEnv* env,
     content::RenderFrameHost* render_frame_host,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     int32_t max_width_px,
     int32_t max_height_px,
     int32_t jimage_format) {
@@ -198,7 +198,7 @@ void ContextMenuNativeDelegateImpl::RetrieveImageForShare(
 void ContextMenuNativeDelegateImpl::RetrieveImageForContextMenu(
     JNIEnv* env,
     content::RenderFrameHost* render_frame_host,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     int32_t max_width_px,
     int32_t max_height_px) {
   // For context menu, Image needs to be PNG for receiving transparency pixels.
@@ -211,7 +211,7 @@ void ContextMenuNativeDelegateImpl::RetrieveImageInternal(
     JNIEnv* env,
     ImageRetrieveCallback retrieve_callback,
     content::RenderFrameHost* render_frame_host,
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     int32_t max_width_px,
     int32_t max_height_px,
     chrome::mojom::ImageFormat image_format) {
@@ -227,9 +227,9 @@ void ContextMenuNativeDelegateImpl::RetrieveImageInternal(
   thumbnail_capturer_proxy->RequestImageForContextNode(
       max_width_px * max_height_px, gfx::Size(max_width_px, max_height_px),
       image_format, chrome::mojom::kDefaultQuality,
-      base::BindOnce(
-          std::move(retrieve_callback), std::move(chrome_render_frame),
-          base::android::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+      base::BindOnce(std::move(retrieve_callback),
+                     std::move(chrome_render_frame),
+                     jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
 }
 
 void ContextMenuNativeDelegateImpl::SetPictureInPicture(
@@ -276,10 +276,9 @@ void ContextMenuNativeDelegateImpl::ShowInterestInElement(JNIEnv* env) {
 }
 
 static jni_zero::JniUniquePtr<ContextMenuNativeDelegateImpl>
-JNI_ContextMenuNativeDelegateImpl_Init(
-    JNIEnv* env,
-    content::WebContents* web_contents,
-    const JavaRef<jobject>& jcontext_menu_params) {
+JNI_ContextMenuNativeDelegateImpl_Init(JNIEnv* env,
+                                       content::WebContents* web_contents,
+                                       JavaRef<jobject> jcontext_menu_params) {
   CHECK(web_contents, base::NotFatalUntil::M161);
   auto* params =
       context_menu::ContextMenuParamsFromJavaObject(jcontext_menu_params);

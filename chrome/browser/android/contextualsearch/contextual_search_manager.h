@@ -8,10 +8,10 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/touch_to_search/core/browser/contextual_search_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class NativeContextualSearchContext;
 class Profile;
@@ -23,7 +23,7 @@ class ContextualSearchManager {
  public:
   // Constructs a native manager associated with the Java manager.
   ContextualSearchManager(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& obj,
+                          jni_zero::JavaRef<jobject> obj,
                           Profile* profile);
 
   ContextualSearchManager(const ContextualSearchManager&) = delete;
@@ -40,14 +40,14 @@ class ContextualSearchManager {
   void StartSearchTermResolutionRequest(
       JNIEnv* env,
       NativeContextualSearchContext* contextual_search_context,
-      const base::android::JavaRef<jobject>& j_base_web_contents);
+      jni_zero::JavaRef<jobject> j_base_web_contents);
 
   // Gathers the surrounding text around the selection and saves it locally.
   // Does not send a search term resolution request to the server.
   void GatherSurroundingText(
       JNIEnv* env,
       NativeContextualSearchContext* contextual_search_context,
-      const base::android::JavaRef<jobject>& j_base_web_contents);
+      jni_zero::JavaRef<jobject> j_base_web_contents);
 
   // Removes a search URL from history. |search_start_time_ms| represents the
   // time at which |search_url| was committed.
@@ -68,7 +68,7 @@ class ContextualSearchManager {
       size_t end_offset);
 
   // Our global reference to the Java ContextualSearchManager.
-  base::android::ScopedJavaGlobalRef<jobject> java_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_manager_;
 
   // Used if we need to clear history.
   base::CancelableTaskTracker history_task_tracker_;

@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -35,19 +35,17 @@ class OverlayPanelContent {
                                     int32_t height);
 
   // Takes ownership of the WebContents which holds the panel content.
-  void SetWebContents(
-      JNIEnv* env,
-      content::WebContents* web_contents,
-      const base::android::JavaRef<jobject>& jweb_contents_delegate);
+  void SetWebContents(JNIEnv* env,
+                      content::WebContents* web_contents,
+                      jni_zero::JavaRef<jobject> jweb_contents_delegate);
 
   // Destroys the WebContents.
   void DestroyWebContents();
 
   // Sets the delegate used to convert navigations to intents.
-  void SetInterceptNavigationDelegate(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& delegate,
-      content::WebContents* web_contents);
+  void SetInterceptNavigationDelegate(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> delegate,
+                                      content::WebContents* web_contents);
 
   // Update the browser controls for the held web contents.
   void UpdateBrowserControlsState(bool are_controls_hidden);

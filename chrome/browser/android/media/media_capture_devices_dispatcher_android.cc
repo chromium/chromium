@@ -7,7 +7,6 @@
 #include <functional>
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/no_destructor.h"
 #include "base/supports_user_data.h"
@@ -17,12 +16,10 @@
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/MediaCaptureDevicesDispatcherAndroid_jni.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 
@@ -55,7 +52,7 @@ class MediaCaptureDevicesDispatcherObserverAndroid
   // MediaStreamCaptureIndicator::Observer:
   void OnIsCapturingTabChanged(content::WebContents* web_contents,
                                bool is_capturing_tab) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_MediaCaptureDevicesDispatcherAndroid_onIsCapturingTabChanged(
         env, web_contents, is_capturing_tab);
   }
@@ -186,7 +183,7 @@ void NotifyStopped(content::WebContents* web_contents) {
     return;
   }
   Java_MediaCaptureDevicesDispatcherAndroid_notifyStopped(
-      base::android::AttachCurrentThread(), web_contents);
+      jni_zero::AttachCurrentThread(), web_contents);
 }
 
 void SetMediaCaptureBlocked(content::WebContents* web_contents, bool blocked) {

@@ -21,12 +21,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/StaticTabSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 StaticTabSceneLayer::StaticTabSceneLayer(JNIEnv* env,
-                                         const JavaRef<jobject>& jobj,
+                                         JavaRef<jobject> jobj,
                                          bool can_use_thumbnail)
     : SceneLayer(env, jobj),
       tab_content_manager_(nullptr),
@@ -91,7 +91,7 @@ void StaticTabSceneLayer::SetTabContentManager(
 
 static jni_zero::JniRawPtr<StaticTabSceneLayer> JNI_StaticTabSceneLayer_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj,
+    JavaRef<jobject> jobj,
     bool can_use_thumbnail) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(

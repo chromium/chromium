@@ -372,7 +372,7 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
                 @JniType("std::u16string") String title,
                 int color,
                 @JniType("std::vector<TabAndroid*>") List<Tab> tabs,
-                @JniType("std::vector<base::android::ScopedJavaLocalRef<jobject>>")
+                @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
                         List<ByteBuffer> byteBuffers,
                 @JniType("std::vector<int32_t>") int[] savedStateVersions);
 
@@ -386,7 +386,7 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
                 @JniType("std::vector<std::optional<tab_groups::TabGroupId>>")
                         List<@Nullable TabGroupId> perTabTabGroupId,
                 @JniType("std::vector<TabAndroid*>") List<Tab> tabs,
-                @JniType("std::vector<base::android::ScopedJavaLocalRef<jobject>>")
+                @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
                         List<ByteBuffer> byteBuffers,
                 @JniType("std::vector<int32_t>") int[] savedStateVersions);
     }

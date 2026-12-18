@@ -30,9 +30,8 @@ static int64_t JNI_CollectionStorageObserverFactory_Build(
 
 // static
 std::unique_ptr<CollectionStorageObserver>
-CollectionStorageObserverFactoryAndroid::Build(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
+CollectionStorageObserverFactoryAndroid::Build(JNIEnv* env,
+                                               jni_zero::JavaRef<jobject> obj) {
   CHECK(obj);
   CollectionStorageObserver* observer =
       reinterpret_cast<CollectionStorageObserver*>(

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/cookies/cookies_fetcher_restore_util.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
@@ -18,6 +17,7 @@
 #include "net/cookies/cookie_partition_key.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cookie_fetcher_restore_util {
 
@@ -39,7 +39,7 @@ class CookiesFetcherRestoreUtilBrowserTest : public AndroidBrowserTest {
   }
 
   void AddCookie(std::string partition_key) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Profile* profile =
         Profile::FromBrowserContext(GetActiveWebContents()->GetBrowserContext())
             ->GetPrimaryOTRProfile(/*create_if_needed=*/false);

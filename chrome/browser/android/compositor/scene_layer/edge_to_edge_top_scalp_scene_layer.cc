@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/compositor/scene_layer/edge_to_edge_top_scalp_scene_layer.h"
 
-#include "base/android/jni_android.h"
 #include "cc/input/android/offset_tag_android.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/solid_color_layer.h"
@@ -14,13 +13,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/edge_to_edge/jni_headers/EdgeToEdgeTopScalpSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 EdgeToEdgeTopScalpSceneLayer::EdgeToEdgeTopScalpSceneLayer(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj)
+    JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       view_container_(cc::slim::Layer::Create()),
       view_layer_(cc::slim::SolidColorLayer::Create()) {
@@ -79,8 +78,7 @@ bool EdgeToEdgeTopScalpSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<EdgeToEdgeTopScalpSceneLayer>
-JNI_EdgeToEdgeTopScalpSceneLayer_Init(JNIEnv* env,
-                                      const JavaRef<jobject>& jobj) {
+JNI_EdgeToEdgeTopScalpSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new EdgeToEdgeTopScalpSceneLayer(env, jobj));
 }

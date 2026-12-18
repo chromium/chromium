@@ -49,7 +49,7 @@ class TabUnderlineManager::UiDelegateImpl
 };
 
 TabUnderlineManager::TabUnderlineManager(JNIEnv* env,
-                                         const jni_zero::JavaRef<jobject>& obj)
+                                         jni_zero::JavaRef<jobject> obj)
     : java_obj_(env, obj) {}
 
 TabUnderlineManager::~TabUnderlineManager() = default;
@@ -94,19 +94,19 @@ void TabUnderlineManager::UnregisterTab(int32_t tab_id) {
 }
 
 void TabUnderlineManager::SetUnderlineState(int tab_id, bool is_underlined) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabUnderlineManager_setUnderlineState(env, java_obj_, tab_id,
                                              is_underlined);
 }
 
 void TabUnderlineManager::ResetAnimationCycle(int tab_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabUnderlineManager_resetAnimationCycle(env, java_obj_, tab_id);
 }
 
 static jni_zero::JniUniquePtr<TabUnderlineManager> JNI_TabUnderlineManager_Init(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   return jni_zero::MakeUnique<TabUnderlineManager>(env, obj);
 }
 

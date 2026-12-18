@@ -10,8 +10,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -25,6 +23,7 @@
 #include "components/favicon/core/history_ui_favicon_request_handler.h"
 #include "components/favicon_base/favicon_util.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -36,10 +35,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/favicon/jni_headers/FaviconHelper_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static int64_t JNI_FaviconHelper_Init(JNIEnv* env) {
   return reinterpret_cast<intptr_t>(new FaviconHelper());
@@ -58,7 +57,7 @@ bool FaviconHelper::GetLocalFaviconImageForURL(
     const GURL& page_url,
     int32_t j_desired_size_in_pixel,
     bool fallback_to_host,
-    const JavaRef<jobject>& j_favicon_image_callback) {
+    JavaRef<jobject> j_favicon_image_callback) {
   // TODO(crbug.com/575577375): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(profile);
@@ -112,7 +111,7 @@ bool FaviconHelper::GetForeignFaviconImageForURL(
     const GURL& page_url,
     int32_t j_desired_size_in_pixel,
     bool fallback_to_host,
-    const base::android::JavaRef<jobject>& j_favicon_image_callback) {
+    JavaRef<jobject> j_favicon_image_callback) {
   if (!profile) {
     return false;
   }
@@ -136,7 +135,7 @@ bool FaviconHelper::GetForeignFaviconImageForURL(
 FaviconHelper::~FaviconHelper() = default;
 
 void FaviconHelper::OnFaviconBitmapResultAvailable(
-    const JavaRef<jobject>& j_favicon_image_callback,
+    JavaRef<jobject> j_favicon_image_callback,
     bool original_fallback_to_host,
     bool off_the_record,
     const favicon_base::FaviconRawBitmapResult& result) {

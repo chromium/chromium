@@ -5,10 +5,8 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_SCROLLING_BOTTOM_VIEW_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_SCROLLING_BOTTOM_VIEW_SCENE_LAYER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -27,8 +25,7 @@ namespace android {
 
 class ScrollingBottomViewSceneLayer : public SceneLayer {
  public:
-  ScrollingBottomViewSceneLayer(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& jobj);
+  ScrollingBottomViewSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   ScrollingBottomViewSceneLayer(const ScrollingBottomViewSceneLayer&) = delete;
   ScrollingBottomViewSceneLayer& operator=(

@@ -16,7 +16,6 @@
 #include "base/android/android_input_receiver_compat.h"
 #include "base/android/callback_android.h"
 #include "base/android/scoped_input_event.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
@@ -150,8 +149,7 @@ bool OnMotionEvent(void* context, AInputEvent* motion_event) {
 static jni_zero::JniUniquePtr<omnibox::ScopedSurfaceControl>
 JNI_SuggestionsOmtInputAnchor_AcquireSurfaceControl(
     JNIEnv* env,
-    const jni_zero::JavaRef<::android::view::JSurfaceControl>&
-        surface_control) {
+    jni_zero::JavaRef<::android::view::JSurfaceControl> surface_control) {
   if (!base::AndroidInputReceiverCompat::IsSupportAvailable()) {
     return nullptr;
   }
@@ -175,9 +173,8 @@ static jni_zero::JniUniquePtr<omnibox::OmtInputReceiverState>
 JNI_SuggestionsOmtInputAnchor_RegisterInputReceiver(
     JNIEnv* env,
     omnibox::ScopedSurfaceControl* surface_control,
-    const jni_zero::JavaRef<::android::window::JInputTransferToken>&
-        main_window_token,
-    const jni_zero::JavaRef<jobject>& on_touch_transferred,
+    jni_zero::JavaRef<::android::window::JInputTransferToken> main_window_token,
+    jni_zero::JavaRef<jobject> on_touch_transferred,
     base::RepeatingClosure on_hover_detected) {
   if (!base::AndroidInputReceiverCompat::IsSupportAvailable()) {
     return nullptr;

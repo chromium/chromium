@@ -7,25 +7,25 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/consent_auditor/consent_auditor_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/consent_auditor/consent_auditor.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/consent_auditor/android/jni_headers/ConsentAuditorBridge_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 static void JNI_ConsentAuditorBridge_RecordConsent(
     JNIEnv* env,
     Profile* profile,
     const GaiaId& gaia_id,
     int32_t j_feature,
-    const JavaRef<jintArray>& j_consent_description,
+    JavaRef<jintArray> j_consent_description,
     int32_t j_consent_confirmation) {
   // TODO(markusheintz): Update the ConsentAuditorBridgeInterface.
   CHECK_EQ(static_cast<consent_auditor::Feature>(j_feature),

@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
@@ -26,6 +25,7 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/origin.h"
 
@@ -151,7 +151,7 @@ void WebApkInstallService::HandleFinishInstallNotificationsAndMaybeLaunch(
                                   primary_icon, is_primary_icon_maskable,
                                   result);
   } else {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_WebApkInstallService_cancelNotification(env, notification_id.spec());
   }
 }
@@ -163,8 +163,8 @@ void WebApkInstallService::ShowInstallInProgressNotification(
     const GURL& url,
     const SkBitmap& primary_icon,
     bool is_primary_icon_maskable) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_primary_icon =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
   Java_WebApkInstallService_showInstallInProgressNotification(
@@ -182,14 +182,14 @@ void WebApkInstallService::ShowInstalledNotificationAndMaybeLaunch(
     const SkBitmap& primary_icon,
     bool is_primary_icon_maskable,
     const std::string& webapk_package_name) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_primary_icon =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
   // Resolve Java Tab directly from WebContents pointer
   TabAndroid* tab =
       web_contents ? TabAndroid::FromWebContents(web_contents) : nullptr;
-  base::android::ScopedJavaLocalRef<jobject> java_tab =
+  jni_zero::ScopedJavaLocalRef<jobject> java_tab =
       tab ? tab->GetJavaObject() : nullptr;
 
   Java_WebApkInstallService_showInstalledNotificationAndMaybeLaunch(
@@ -205,8 +205,8 @@ void WebApkInstallService::ShowInstallFailedNotification(
     const SkBitmap& primary_icon,
     bool is_primary_icon_maskable,
     webapps::WebApkInstallResult result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_primary_icon =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
   Java_WebApkInstallService_showInstallFailedNotification(

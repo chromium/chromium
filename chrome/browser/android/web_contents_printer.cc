@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -22,11 +21,10 @@
 #include "content/public/browser/web_contents.h"
 #include "printing/print_settings.h"
 #include "printing/units.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/printing/android/jni_headers/WebContentsPrinter_jni.h"
-
-using base::android::ScopedJavaLocalRef;
 
 namespace printing {
 
@@ -74,7 +72,7 @@ content::RenderFrameHost* GetTargetFrame(content::WebContents* web_contents,
 
 static int64_t JNI_WebContentsPrinter_InitiatePrint(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id,
     bool print_selection_only) {
@@ -109,7 +107,7 @@ static int64_t JNI_WebContentsPrinter_InitiatePrint(
 
 static bool JNI_WebContentsPrinter_Print(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id,
     bool print_selection_only,
@@ -117,7 +115,7 @@ static bool JNI_WebContentsPrinter_Print(
     int32_t dpi,
     int32_t width,
     int32_t height,
-    const base::android::JavaRef<jintArray>& pages) {
+    jni_zero::JavaRef<jintArray> pages) {
   base::ScopedFD scoped_fd(fd);
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(scoped_fd.is_valid());
@@ -177,7 +175,7 @@ static bool JNI_WebContentsPrinter_Print(
 
 static void JNI_WebContentsPrinter_FinishPrint(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);

@@ -7,7 +7,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile.h"
@@ -18,6 +17,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/restore_entity_tracker_android.h"
@@ -57,7 +57,7 @@ RestoreEntityTrackerFactory GetRestoreEntityTrackerFactory() {
 
 }  // namespace
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_TabStateStorageServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile);
   TabStateStorageService* service =

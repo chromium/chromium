@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
@@ -40,9 +39,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/tab/jni_headers/TabStateStorageService_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace tabs {
 
@@ -120,14 +118,14 @@ ScopedBatchAndroid::~ScopedBatchAndroid() = default;
 TabStateStorageServiceAndroid::TabStateStorageServiceAndroid(
     TabStateStorageService* tab_state_storage_service)
     : tab_state_storage_service_(tab_state_storage_service) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(Java_TabStateStorageService_create(
       env, reinterpret_cast<intptr_t>(this)));
   observation_.Observe(tab_state_storage_service_);
 }
 
 TabStateStorageServiceAndroid::~TabStateStorageServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabStateStorageService_clearNativePtr(env, java_obj_);
 }
 
@@ -149,7 +147,7 @@ void TabStateStorageServiceAndroid::SaveWithMetadata(
 void TabStateStorageServiceAndroid::LoadAllData(
     const std::string& window_tag,
     bool is_off_the_record,
-    const jni_zero::JavaRef<jobject>& j_loaded_data_callback) {
+    jni_zero::JavaRef<jobject> j_loaded_data_callback) {
   tab_state_storage_service_->LoadAllNodes(
       window_tag, is_off_the_record,
       base::BindOnce(&BuildStorageLoadedDataAndroidOnDBThread,
@@ -246,12 +244,12 @@ ScopedJavaLocalRef<jobject> TabStateStorageServiceAndroid::GetJavaObject() {
 }
 
 void TabStateStorageServiceAndroid::OnDatabaseRazed() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabStateStorageService_onDatabaseRazed(env, java_obj_);
 }
 
 void TabStateStorageServiceAndroid::OnDatabaseRecovered() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TabStateStorageService_onDatabaseRecovered(env, java_obj_);
 }
 

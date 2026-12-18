@@ -15,8 +15,7 @@ namespace android {
 
 class ReadAloudMiniPlayerSceneLayer : public SceneLayer {
  public:
-  ReadAloudMiniPlayerSceneLayer(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& jobj);
+  ReadAloudMiniPlayerSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   ReadAloudMiniPlayerSceneLayer(const ReadAloudMiniPlayerSceneLayer&) = delete;
   ReadAloudMiniPlayerSceneLayer& operator=(

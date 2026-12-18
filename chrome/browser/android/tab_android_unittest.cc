@@ -11,8 +11,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
@@ -80,6 +78,7 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "url/gurl.h"
@@ -95,7 +94,7 @@ class TabAndroidTest : public testing::Test {
   ~TabAndroidTest() override = default;
 
   void SetUp() override {
-    env_ = base::android::AttachCurrentThread();
+    env_ = jni_zero::AttachCurrentThread();
 
     testing_profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
@@ -118,7 +117,7 @@ class TabAndroidTest : public testing::Test {
 
  protected:
   TabAndroid* CreateTab() {
-    base::android::ScopedJavaLocalRef<jobject> java_tab =
+    jni_zero::ScopedJavaLocalRef<jobject> java_tab =
         Java_TabAndroidTestHelper_createAndInitializeTabImpl(
             env_, next_tab_id_++, profile_->GetJavaObject(),
             static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK));
@@ -132,7 +131,7 @@ class TabAndroidTest : public testing::Test {
   void DestroyTab(TabAndroid* tab_android) {
     CHECK(tab_android);
 
-    base::android::ScopedJavaLocalRef<jobject> java_tab =
+    jni_zero::ScopedJavaLocalRef<jobject> java_tab =
         tab_android->GetJavaObject();
     CHECK(!java_tab.is_null()) << "Java tab is null";
 
@@ -378,7 +377,7 @@ class TabWebContentsDelegateBeforeUnloadTest : public TabAndroidTest {
   void SetUp() override {
     TabAndroidTest::SetUp();
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, base::android::ScopedJavaLocalRef<jobject>(), nullptr);
+        env_, jni_zero::ScopedJavaLocalRef<jobject>(), nullptr);
   }
 
   void TearDown() override {
@@ -634,7 +633,7 @@ class GlicTabAndroidTest : public TabAndroidTest {
 
     raw_ptr<TabAndroid> tab = nullptr;
     std::unique_ptr<content::WebContents> owned_web_contents;
-    base::android::ScopedJavaGlobalRef<jobject> java_delegate;
+    jni_zero::ScopedJavaGlobalRef<jobject> java_delegate;
     std::unique_ptr<android::TabWebContentsDelegateAndroid> delegate;
   };
 
@@ -714,7 +713,7 @@ TEST_F(GlicTabAndroidTest, IsWebContentsCreationOverridden_GlicSandboxCheck) {
 
   // Create the delegate with a null Java reference.
   auto delegate = std::make_unique<android::TabWebContentsDelegateAndroid>(
-      env_, base::android::ScopedJavaLocalRef<jobject>(), raw_web_contents);
+      env_, jni_zero::ScopedJavaLocalRef<jobject>(), raw_web_contents);
 
   // Set the delegate on the web contents.
   raw_web_contents->SetDelegate(delegate.get());
@@ -1170,7 +1169,7 @@ class TabAndroidOpenFileTest : public TabAndroidTest {
         content::WebContents::Create(
             content::WebContents::CreateParams(profile));
     FileCapturingDelegate delegate(
-        env_, base::android::ScopedJavaLocalRef<jobject>(), web_contents.get());
+        env_, jni_zero::ScopedJavaLocalRef<jobject>(), web_contents.get());
     web_contents->SetDelegate(&delegate);
 
     Java_TabAndroidTestHelper_openFile(env_, web_contents.get());
@@ -1290,8 +1289,7 @@ class TabAndroidMediaAccessTest : public TabAndroidTest {
     web_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile_.get()));
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, base::android::ScopedJavaLocalRef<jobject>(),
-        web_contents_.get());
+        env_, jni_zero::ScopedJavaLocalRef<jobject>(), web_contents_.get());
     AttachWebContents(web_contents_.get(), tab_android_);
   }
 
@@ -1522,7 +1520,7 @@ class TabWebContentsDelegateInsecureContentTest : public TabAndroidTest {
   void SetUp() override {
     TabAndroidTest::SetUp();
     delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
-        env_, base::android::ScopedJavaLocalRef<jobject>(), nullptr);
+        env_, jni_zero::ScopedJavaLocalRef<jobject>(), nullptr);
   }
 
   void TearDown() override {

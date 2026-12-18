@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -30,6 +29,7 @@
 #include "services/viz/public/mojom/compositing/layer_context.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/display/types/display_constants.h"
 
 namespace device {
@@ -116,8 +116,8 @@ class StubMailboxToSurfaceBridgeFactory : public MailboxToSurfaceBridgeFactory {
 
 class StubCompositorDelegateProvider : public CompositorDelegateProvider {
  public:
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override {
-    return base::android::ScopedJavaLocalRef<jobject>();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override {
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
 };
 
@@ -157,9 +157,8 @@ class StubXrJavaCoordinator : public XrJavaCoordinator {
 
   bool EnsureARCoreLoaded() override { return true; }
 
-  base::android::ScopedJavaLocalRef<jobject> GetCurrentActivityContext()
-      override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> GetCurrentActivityContext() override {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     jclass activityThread = env->FindClass("android/app/ActivityThread");
     jmethodID currentActivityThread =
         env->GetStaticMethodID(activityThread, "currentActivityThread",
@@ -172,7 +171,7 @@ class StubXrJavaCoordinator : public XrJavaCoordinator {
     return jni_zero::AdoptRef(env, context);
   }
 
-  base::android::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) override {
     return nullptr;

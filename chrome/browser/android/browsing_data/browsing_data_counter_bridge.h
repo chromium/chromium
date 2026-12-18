@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_BROWSING_DATA_BROWSING_DATA_COUNTER_BRIDGE_H_
 #define CHROME_BROWSER_ANDROID_BROWSING_DATA_BROWSING_DATA_COUNTER_BRIDGE_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/browsing_data/core/browsing_data_utils.h"
 #include "components/browsing_data/core/counters/browsing_data_counter.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -20,7 +19,7 @@ class BrowsingDataCounterBridge {
   // Creates a BrowsingDataCounterBridge for a certain browsing data type.
   // The |data_type| is a value of the enum BrowsingDataType.
   BrowsingDataCounterBridge(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& obj,
+                            jni_zero::JavaRef<jobject> obj,
 
                             Profile* profile,
                             int32_t selected_time_period,
@@ -38,7 +37,7 @@ class BrowsingDataCounterBridge {
   void onCounterFinished(
       std::unique_ptr<browsing_data::BrowsingDataCounter::Result> result);
 
-  base::android::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
   raw_ptr<Profile> profile_;
   std::unique_ptr<browsing_data::BrowsingDataCounter> counter_;
 };

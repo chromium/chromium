@@ -9,7 +9,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/tab/jni_headers/StorageLoadedData_shared_jni.h"
 #include "chrome/browser/tab/jni_headers/TabGroupCollectionData_shared_jni.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
@@ -29,13 +28,13 @@ class StorageLoadedDataAndroid {
 
   // Marshals `data` into a new Java `StorageLoadedData` owning a
   // `StorageLoadedDataAndroid` peer via `JniUniquePtr`.
-  static base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
       JNIEnv* env,
       std::unique_ptr<StorageLoadedData> data);
 
   // Destroys the Java StorageLoadedData (and its owned C++ peer) if an
   // in-flight background load is cancelled before reaching Java.
-  static void DestroyJavaObject(const jni_zero::JavaRef<jobject>& j_object);
+  static void DestroyJavaObject(jni_zero::JavaRef<jobject> j_object);
 
   // Note: loaded_tabs and loaded_groups are moved out during
   // CreateJavaObject(); only loading context and node metadata remain
@@ -44,7 +43,7 @@ class StorageLoadedDataAndroid {
 
   static StorageLoadedDataAndroid* FromJavaObject(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
 
  private:
   explicit StorageLoadedDataAndroid(std::unique_ptr<StorageLoadedData> data);
@@ -52,15 +51,15 @@ class StorageLoadedDataAndroid {
   std::unique_ptr<StorageLoadedData> data_;
 };
 
-base::android::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
+jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
     JNIEnv* env,
     tabs_pb::TabState& tab_state);
 
-base::android::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
+jni_zero::ScopedJavaLocalRef<jobject> CreateStorageLoadWarning(
     JNIEnv* env,
     const StorageLoadingContext::Warning& warning);
 
-base::android::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
+jni_zero::ScopedJavaLocalRef<jobject> CreateTabGroupCollectionData(
     JNIEnv* env,
     const TabGroupCollectionData& data);
 

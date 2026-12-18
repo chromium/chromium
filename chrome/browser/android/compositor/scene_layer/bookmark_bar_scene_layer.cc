@@ -18,12 +18,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/bookmarks/android/jni_headers/BookmarkBarSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
-BookmarkBarSceneLayer::BookmarkBarSceneLayer(JNIEnv* env,
-                                             const JavaRef<jobject>& jobj)
+BookmarkBarSceneLayer::BookmarkBarSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       container_(cc::slim::SolidColorLayer::Create()),
       snapshot_(cc::slim::UIResourceLayer::Create()),
@@ -164,7 +163,7 @@ SkColor BookmarkBarSceneLayer::GetBackgroundColor() {
 }
 
 static jni_zero::JniRawPtr<BookmarkBarSceneLayer>
-JNI_BookmarkBarSceneLayer_Init(JNIEnv* env, const JavaRef<jobject>& jobj) {
+JNI_BookmarkBarSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new BookmarkBarSceneLayer(env, jobj));
 }

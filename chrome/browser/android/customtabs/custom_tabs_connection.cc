@@ -4,10 +4,8 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/android/customtabs/client_data_header_web_contents_observer.h"
@@ -15,6 +13,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/common/referrer.h"
 #include "net/url_request/referrer_policy.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -25,10 +24,10 @@ namespace customtabs {
 namespace {
 
 void NotifyClientOfDetachedRequestCompletion(
-    const base::android::ScopedJavaGlobalRef<jobject>& session,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& session,
     const GURL& url,
     int net_error) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CustomTabsConnection_notifyClientOfDetachedRequestCompletion(
       env, session, url.spec(), net_error);
 }
@@ -38,7 +37,7 @@ void NotifyClientOfDetachedRequestCompletion(
 static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
     JNIEnv* env,
     Profile* native_profile,
-    const base::android::JavaRef<jobject>& session,
+    jni_zero::JavaRef<jobject> session,
     const std::string& package_name,
     const std::string& url,
     const std::string& origin,
@@ -62,7 +61,7 @@ static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
       session.is_null()
           ? base::DoNothing()
           : base::BindOnce(&NotifyClientOfDetachedRequestCompletion,
-                           base::android::ScopedJavaGlobalRef<jobject>(session),
+                           jni_zero::ScopedJavaGlobalRef<jobject>(session),
                            native_url);
 
   DetachedResourceRequest::CreateAndStart(
@@ -72,7 +71,7 @@ static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
 
 static void JNI_CustomTabsConnection_SetClientDataHeader(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     const std::string& jheader) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   ClientDataHeaderWebContentsObserver::CreateForWebContents(web_contents);

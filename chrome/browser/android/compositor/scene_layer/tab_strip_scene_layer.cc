@@ -8,8 +8,6 @@
 #include <cmath>
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -41,7 +39,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabStripSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
@@ -112,8 +110,7 @@ class TabStripRootLayer : public cc::slim::Layer {
 
 }  // namespace
 
-TabStripSceneLayer::TabStripSceneLayer(JNIEnv* env,
-                                       const JavaRef<jobject>& jobj)
+TabStripSceneLayer::TabStripSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
     : SceneLayer(env, jobj, base::MakeRefCounted<TabStripRootLayer>()),
       background_layer_(cc::slim::SolidColorLayer::Create()),
       tab_strip_layer_(cc::slim::SolidColorLayer::Create()),
@@ -1189,7 +1186,7 @@ SkColor TabStripSceneLayer::GetBackgroundColor() {
 
 static jni_zero::JniRawPtr<TabStripSceneLayer> JNI_TabStripSceneLayer_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj) {
+    JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new TabStripSceneLayer(env, jobj));
 }

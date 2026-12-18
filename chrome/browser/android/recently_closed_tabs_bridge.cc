@@ -35,10 +35,9 @@
 #include "chrome/browser/recent_tabs/jni_headers/RecentlyClosedBridge_jni.h"
 #include "chrome/browser/recent_tabs/jni_headers/RecentlyClosedTab_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace recent_tabs {
 namespace {
@@ -91,7 +90,7 @@ std::vector<jni_zero::ScopedJavaLocalRef<jobject>> PrepareTabs(
 // Add a tab entry to the main entries list.
 void AddTabToEntries(JNIEnv* env,
                      const sessions::tab_restore::Tab& tab,
-                     const JavaRef<jobject>& jentries) {
+                     JavaRef<jobject> jentries) {
   auto jtab = CreateJavaRecentlyClosedTab(env, tab);
   if (!jtab) {
     return;
@@ -104,7 +103,7 @@ void AddGroupToEntries(
     TabIterator& it,
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Group& group,
-    const JavaRef<jobject>& jentries) {
+    JavaRef<jobject> jentries) {
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> tabs =
       PrepareTabs(env, it, current_entry, group.tabs.size());
 
@@ -119,7 +118,7 @@ void AddBulkEventToEntries(
     TabIterator& it,
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Window& window,
-    const JavaRef<jobject>& jentries) {
+    JavaRef<jobject> jentries) {
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> tabs =
       PrepareTabs(env, it, current_entry, window.tabs.size());
 
@@ -143,7 +142,7 @@ void AddBulkEventToEntries(
 // Add `entries` to `jentries`.
 void AddEntriesToList(JNIEnv* env,
                       const sessions::TabRestoreService::Entries& entries,
-                      const JavaRef<jobject>& jentries,
+                      JavaRef<jobject> jentries,
                       int max_entry_count) {
   int added_count = 0;
   for (auto it = TabIterator::begin(entries);
@@ -298,7 +297,7 @@ RecentlyClosedTabsBridge::~RecentlyClosedTabsBridge() = default;
 
 bool RecentlyClosedTabsBridge::GetRecentlyClosedEntries(
     JNIEnv* env,
-    const JavaRef<jobject>& jentries_list,
+    JavaRef<jobject> jentries_list,
     int32_t max_entry_count) {
   EnsureTabRestoreService();
   if (!tab_restore_service_) {
@@ -483,8 +482,7 @@ void RecentlyClosedTabsBridge::RestoreAndroidTabGroups(
 }
 
 static jni_zero::JniUniquePtr<RecentlyClosedTabsBridge>
-JNI_RecentlyClosedBridge_Init(const JavaRef<jobject>& jbridge,
-                              Profile* profile) {
+JNI_RecentlyClosedBridge_Init(JavaRef<jobject> jbridge, Profile* profile) {
   return jni_zero::MakeUnique<RecentlyClosedTabsBridge>(
       ScopedJavaGlobalRef<jobject>(jbridge), profile);
 }

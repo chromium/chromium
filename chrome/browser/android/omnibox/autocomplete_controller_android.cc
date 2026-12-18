@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -84,6 +83,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "net/cookies/cookie_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
@@ -95,9 +95,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/omnibox/jni_headers/AutocompleteController_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 using metrics::OmniboxEventProto;
 
 namespace {
@@ -629,7 +628,7 @@ void AutocompleteControllerAndroid::CreateNavigationObserver(
       navigation_handle, profile_, input_.text(), match, alternative_nav_match);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<jobject>
 AutocompleteControllerAndroid::GetTemplateUrlForText(
     const std::u16string& text) {
   if (!autocomplete_controller_ ||

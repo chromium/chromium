@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/compositor/scene_layer/edge_to_edge_bottom_chin_scene_layer.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/command_line.h"
 #include "cc/input/android/offset_tag_android.h"
@@ -19,13 +18,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/edge_to_edge/jni_headers/EdgeToEdgeBottomChinSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 EdgeToEdgeBottomChinSceneLayer::EdgeToEdgeBottomChinSceneLayer(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj)
+    JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       view_container_(cc::slim::Layer::Create()),
       view_layer_(cc::slim::SolidColorLayer::Create()),
@@ -111,8 +110,7 @@ bool EdgeToEdgeBottomChinSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<EdgeToEdgeBottomChinSceneLayer>
-JNI_EdgeToEdgeBottomChinSceneLayer_Init(JNIEnv* env,
-                                        const JavaRef<jobject>& jobj) {
+JNI_EdgeToEdgeBottomChinSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new EdgeToEdgeBottomChinSceneLayer(env, jobj));
 }

@@ -5,7 +5,6 @@
 #include "chrome/browser/android/httpclient/http_client_bridge.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/android/httpclient/http_client.h"
@@ -47,7 +46,7 @@ void HttpClientBridge::SendNetworkRequest(
     std::vector<uint8_t>&& request_body,
     std::map<std::string, std::string>&& headers,
     int32_t j_network_annotation_hashcode,
-    const base::android::JavaRef<jobject>& j_callback) {
+    JavaRef<jobject> j_callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(gurl.is_valid(), base::NotFatalUntil::M161);
   net::NetworkTrafficAnnotationTag tag =
@@ -68,7 +67,7 @@ void HttpClientBridge::OnResult(
     int32_t net_error_code,
     std::vector<uint8_t>&& response_bytes,
     std::map<std::string, std::string>&& response_headers) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_http_response =
       Java_SimpleHttpClient_createHttpResponse(
           env, http_code, net_error_code, response_bytes, response_headers);

@@ -22,10 +22,10 @@
 #include "chrome/android/chrome_jni_headers/UsageStatsBridge_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace usage_stats {
 

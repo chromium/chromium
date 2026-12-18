@@ -8,13 +8,12 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/tab/split_view_position.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/resource_manager.h"
 
 class Profile;
@@ -41,7 +40,7 @@ class TabStripNtbWebUiHost;
 // added as a subtree.
 class TabStripSceneLayer : public SceneLayer {
  public:
-  TabStripSceneLayer(JNIEnv* env, const base::android::JavaRef<jobject>& jobj);
+  TabStripSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   TabStripSceneLayer(const TabStripSceneLayer&) = delete;
   TabStripSceneLayer& operator=(const TabStripSceneLayer&) = delete;

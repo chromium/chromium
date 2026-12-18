@@ -6,8 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/scoped_ui_resource.h"
@@ -22,6 +20,7 @@
 #include "chrome/browser/tab/split_view_position.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/nine_patch_resource.h"
 #include "ui/android/resources/resource.h"
@@ -37,10 +36,10 @@ constexpr int kTabHandleResId = 1;
 constexpr int kTabOutlineResId = 2;
 constexpr int kFocusRingResId = 3;
 
-base::android::ScopedJavaLocalRef<jobject> CreateJavaSceneLayer(JNIEnv* env) {
-  base::android::ScopedJavaLocalRef<jclass> clazz = base::android::GetClass(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSceneLayer(JNIEnv* env) {
+  jni_zero::ScopedJavaLocalRef<jclass> clazz = jni_zero::GetClass(
       env, "org.chromium.chrome.browser.layouts.scene_layer.SceneLayer");
-  return base::android::ScopedJavaLocalRef<jobject>::Adopt(
+  return jni_zero::ScopedJavaLocalRef<jobject>::Adopt(
       env, env->AllocObject(clazz.obj()));
 }
 
@@ -61,7 +60,7 @@ class FakeResourceManager : public ui::ResourceManager {
   FakeResourceManager& operator=(const FakeResourceManager&) = delete;
   ~FakeResourceManager() override = default;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override {
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
     return nullptr;
   }
 
@@ -139,7 +138,7 @@ class FakeResourceManager : public ui::ResourceManager {
 class TabStripSceneLayerTest : public testing::Test {
  protected:
   void SetUp() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_scene_layer_.Reset(CreateJavaSceneLayer(env));
     scene_layer_ = std::make_unique<TabStripSceneLayer>(env, java_scene_layer_);
   }
@@ -152,7 +151,7 @@ class TabStripSceneLayerTest : public testing::Test {
 
   FakeResourceManager fake_resource_manager_;
   std::unique_ptr<LayerTitleCache> layer_title_cache_;
-  base::android::ScopedJavaGlobalRef<jobject> java_scene_layer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_scene_layer_;
   std::unique_ptr<TabStripSceneLayer> scene_layer_;
 };
 
@@ -319,9 +318,9 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
   constexpr int kTabId = 42;
   const tab_groups::TabGroupId kGroupId = tab_groups::TabGroupId::GenerateNew();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   layer_title_cache_ = std::make_unique<LayerTitleCache>(
-      env, base::android::JavaRef<jobject>(), /*fade_width=*/10,
+      env, jni_zero::JavaRef<jobject>(), /*fade_width=*/10,
       /*icon_start_padding=*/2, /*icon_end_padding=*/2,
       /*spinner_resource_id=*/0, /*spinner_incognito_resource_id=*/0,
       /*bubble_inner_dimension=*/6, /*bubble_outer_dimension=*/10,

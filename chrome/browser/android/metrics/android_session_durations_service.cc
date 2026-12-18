@@ -226,7 +226,7 @@ void AndroidSessionDurationsService::RestoreIncognitoSession(
 // Returns a java object consisting of data required to restore the service.
 // This function only covers Incognito and Isolated profiles.
 // static
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AndroidSessionDurationsServiceState_GetAndroidSessionDurationsServiceState(
     JNIEnv* env,
     Profile* profile) {
@@ -251,7 +251,7 @@ static void
 JNI_AndroidSessionDurationsServiceState_RestoreAndroidSessionDurationsServiceState(
     JNIEnv* env,
     Profile* profile,
-    const base::android::JavaRef<jobject>& j_duration_service) {
+    jni_zero::JavaRef<jobject> j_duration_service) {
   CHECK(profile->IsPrimaryOTRProfileWithRegularParent());
 
   AndroidSessionDurationsService* duration_service =

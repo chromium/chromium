@@ -6,8 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/scoped_ui_resource.h"
@@ -20,6 +18,7 @@
 #include "chrome/browser/android/compositor/layer_title_cache.h"
 #include "chrome/browser/tab/split_view_position.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/nine_patch_resource.h"
 #include "ui/android/resources/resource.h"
@@ -65,7 +64,7 @@ class StubResourceManager : public ui::ResourceManager {
   explicit StubResourceManager(ui::Resource* resource) : resource_(resource) {}
   ~StubResourceManager() override = default;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override {
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
     return nullptr;
   }
   ui::Resource* GetResource(ui::AndroidResourceType res_type,
@@ -138,7 +137,7 @@ class TabHandleLayerTest : public testing::Test {
         kNinePatchSize);
 
     title_cache_ = std::make_unique<LayerTitleCache>(
-        base::android::AttachCurrentThread(), base::android::JavaRef<jobject>(),
+        jni_zero::AttachCurrentThread(), jni_zero::JavaRef<jobject>(),
         /*fade_width=*/10, /*icon_start_padding=*/0, /*icon_end_padding=*/5,
         /*spinner_resource_id=*/0, /*spinner_incognito_resource_id=*/0,
         /*bubble_inner_dimension=*/0, /*bubble_outer_dimension=*/0,

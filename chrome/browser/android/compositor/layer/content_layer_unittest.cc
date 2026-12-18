@@ -6,8 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/layer_tree.h"
 #include "cc/slim/layer_tree_client.h"
@@ -15,6 +13,7 @@
 #include "chrome/browser/android/compositor/tab_content_manager.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android {
 namespace {
@@ -53,8 +52,8 @@ class RecordingLayer : public cc::slim::Layer {
 class FakeTabContentManager : public TabContentManager {
  public:
   FakeTabContentManager()
-      : TabContentManager(base::android::AttachCurrentThread(),
-                          base::android::JavaRef<jobject>(),
+      : TabContentManager(jni_zero::AttachCurrentThread(),
+                          jni_zero::JavaRef<jobject>(),
                           /*default_cache_size=*/1,
                           /*compression_queue_max_size=*/1,
                           /*write_queue_max_size=*/1,

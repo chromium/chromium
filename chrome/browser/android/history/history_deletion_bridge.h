@@ -9,6 +9,7 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -20,8 +21,7 @@ class HistoryService;
 // events that originate in native code and forwards them to Java.
 class HistoryDeletionBridge : public history::HistoryServiceObserver {
  public:
-  HistoryDeletionBridge(const base::android::JavaRef<jobject>& j_this,
-                        Profile* profile);
+  HistoryDeletionBridge(jni_zero::JavaRef<jobject> j_this, Profile* profile);
 
   HistoryDeletionBridge(const HistoryDeletionBridge&) = delete;
   HistoryDeletionBridge& operator=(const HistoryDeletionBridge&) = delete;
@@ -44,7 +44,7 @@ class HistoryDeletionBridge : public history::HistoryServiceObserver {
   ~HistoryDeletionBridge() override;
 
   // Reference to the Java half of this bridge. Always valid.
-  base::android::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
 
   base::ScopedObservation<history::HistoryService,
                           history::HistoryServiceObserver>

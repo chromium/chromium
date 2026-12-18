@@ -12,8 +12,6 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "url/gurl.h"
 
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::WebContents;
 
 class PolicyAuditorBridge : public content::WebContentsObserver {

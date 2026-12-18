@@ -6,8 +6,8 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/browser_process.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/NativeStartupBridge_jni.h"
@@ -17,7 +17,7 @@ namespace android_startup {
 void LoadFullBrowser() {
   if (g_browser_process)
     return;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NativeStartupBridge_loadFullBrowser(env);
 }
 

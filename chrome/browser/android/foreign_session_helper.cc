@@ -44,9 +44,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/recent_tabs/jni_headers/ForeignSessionHelper_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 using sync_sessions::OpenTabsUIDelegate;
 using sync_sessions::SyncedSession;
 
@@ -240,7 +240,7 @@ void ForeignSessionHelper::TriggerSessionSync() {
 }
 
 void ForeignSessionHelper::SetOnForeignSessionCallback(
-    const JavaRef<jobject>& callback) {
+    JavaRef<jobject> callback) {
   callback_.Reset(callback);
 }
 
@@ -254,7 +254,7 @@ void ForeignSessionHelper::FireForeignSessionCallback() {
 }
 
 bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
-                                              const JavaRef<jobject>& result) {
+                                              JavaRef<jobject> result) {
   OpenTabsUIDelegate* open_tabs = GetOpenTabsUIDelegate(profile_);
   if (!open_tabs) {
     return false;
@@ -306,7 +306,7 @@ bool ForeignSessionHelper::GetForeignSessions(JNIEnv* env,
 
 bool ForeignSessionHelper::GetMobileAndTabletForeignSessions(
     JNIEnv* env,
-    const JavaRef<jobject>& result) {
+    JavaRef<jobject> result) {
   OpenTabsUIDelegate* open_tabs = GetOpenTabsUIDelegate(profile_);
   if (!open_tabs) {
     return false;

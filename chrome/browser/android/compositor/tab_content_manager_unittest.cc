@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -38,6 +37,7 @@
 #include "gpu/ipc/common/surface_handle.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/resource_manager.h"
@@ -136,7 +136,7 @@ class TabContentManagerTest : public ::testing::Test {
       : feature_list_(enabled_features) {}
 
   void SetUp() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     tab_content_manager_ = std::make_unique<TabContentManager>(
         env, nullptr, kDefaultCacheSize, kCompressionQueueMaxSize,
         kWriteQueueMaxSize, /*save_jpeg_thumbnails=*/true);

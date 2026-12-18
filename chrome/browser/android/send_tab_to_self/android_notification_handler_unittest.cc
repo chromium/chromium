@@ -7,7 +7,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -33,6 +32,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -706,7 +706,7 @@ TEST_F(AndroidNotificationHandlerTest,
   // Java_NotificationManager_showNotification was successfully invoked via JNI
   // (with the serialized page context byte vector) and recorded an active
   // notification for `guid` in Java SharedPreferences.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(Java_NotificationManager_hideNotification(env, guid));
 }
 

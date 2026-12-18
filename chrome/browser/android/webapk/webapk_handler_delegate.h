@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/android/webapk/webapk_info.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Delegate for retrieving installed WebAPKs for display in WebUI.
 class WebApkHandlerDelegate {
@@ -54,7 +54,7 @@ class WebApkHandlerDelegate {
  private:
   WebApkInfoCallback callback_;
 
-  base::android::ScopedJavaGlobalRef<jobject> j_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_obj_;
 };
 
 #endif  // CHROME_BROWSER_ANDROID_WEBAPK_WEBAPK_HANDLER_DELEGATE_H_

@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_OMNIBOX_SEARCH_ENGINE_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_ANDROID_OMNIBOX_SEARCH_ENGINE_SERVICE_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 struct AiModeButtonUiConfig;
@@ -22,7 +22,7 @@ struct AiModeButtonUiConfig;
 class SearchEngineServiceAndroid {
  public:
   SearchEngineServiceAndroid(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& obj,
+                             jni_zero::JavaRef<jobject> obj,
                              Profile* profile);
   ~SearchEngineServiceAndroid();
   SearchEngineServiceAndroid(const SearchEngineServiceAndroid&) = delete;
@@ -33,7 +33,7 @@ class SearchEngineServiceAndroid {
   void OnAiModeButtonConfigChanged(const AiModeButtonUiConfig* config);
   void OnEligibilityChanged();
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   raw_ptr<Profile> profile_;
   base::CallbackListSubscription ai_mode_config_subscription_;
   base::CallbackListSubscription aim_eligibility_subscription_;

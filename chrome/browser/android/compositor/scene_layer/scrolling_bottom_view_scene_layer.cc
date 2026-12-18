@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/compositor/scene_layer/scrolling_bottom_view_scene_layer.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "cc/input/android/offset_tag_android.h"
 #include "cc/slim/layer.h"
@@ -16,13 +15,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/toolbar/jni_headers/ScrollingBottomViewSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 ScrollingBottomViewSceneLayer::ScrollingBottomViewSceneLayer(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj)
+    JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -111,8 +110,7 @@ bool ScrollingBottomViewSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<ScrollingBottomViewSceneLayer>
-JNI_ScrollingBottomViewSceneLayer_Init(JNIEnv* env,
-                                       const JavaRef<jobject>& jobj) {
+JNI_ScrollingBottomViewSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new ScrollingBottomViewSceneLayer(env, jobj));
 }

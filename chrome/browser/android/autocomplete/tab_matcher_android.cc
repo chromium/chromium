@@ -10,7 +10,6 @@
 
 #include "base/android/device_info.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
@@ -31,6 +30,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -287,7 +287,7 @@ TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
   // Create and populate an array of Java TabModels.
   // The most expensive series of calls that reach to Java for every single tab
   // at least once start here and span until the end of this method.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jclass tab_model_clazz = TabModelJniBridge::GetClazz(env);
   auto j_tab_model_array = jni_zero::AdoptRef(
       env, env->NewObjectArray(tab_models.size(), tab_model_clazz, nullptr));
@@ -309,7 +309,7 @@ TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
     }
   }
 
-  base::android::ScopedJavaLocalRef<jobject> j_eligible_tabs =
+  jni_zero::ScopedJavaLocalRef<jobject> j_eligible_tabs =
       Java_ChromeAutocompleteProviderClient_getAllEligibleTabs(
           env, j_tab_model_array, input->current_page_classification(),
           active_tab_id);

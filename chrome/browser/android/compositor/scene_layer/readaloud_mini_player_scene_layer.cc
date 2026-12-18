@@ -12,13 +12,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/readaloud/android/jni_headers/ReadAloudMiniPlayerSceneLayer_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android {
 
 ReadAloudMiniPlayerSceneLayer::ReadAloudMiniPlayerSceneLayer(
     JNIEnv* env,
-    const JavaRef<jobject>& jobj)
+    JavaRef<jobject> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -67,8 +67,7 @@ bool ReadAloudMiniPlayerSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<ReadAloudMiniPlayerSceneLayer>
-JNI_ReadAloudMiniPlayerSceneLayer_Init(JNIEnv* env,
-                                       const JavaRef<jobject>& jobj) {
+JNI_ReadAloudMiniPlayerSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new ReadAloudMiniPlayerSceneLayer(env, jobj));
 }

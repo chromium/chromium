@@ -6,19 +6,16 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/containers/extend.h"
 #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service.h"
 #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/NavigationPredictorBridge_jni.h"
-
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
 
 namespace {
 SearchEnginePreconnector* GetSearchEnginePreconnector(Profile* profile) {

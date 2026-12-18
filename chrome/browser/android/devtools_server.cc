@@ -40,7 +40,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/DevToolsServer_jni.h"
 
-using base::android::JavaRef;
 using content::DevToolsAgentHost;
 using content::RenderViewHost;
 using content::WebContents;
@@ -64,7 +63,7 @@ const int kBackLog = 4096;
 
 bool AuthorizeSocketAccessWithDebugPermission(
     const net::UnixDomainServerSocket::Credentials& credentials) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_DevToolsServer_checkDebugPermission(env, credentials.process_id,
                                                   credentials.user_id) ||
          content::CanUserConnectToDevTools(credentials);

@@ -39,6 +39,7 @@
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-shared.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
@@ -165,7 +166,7 @@ class ChromeSelectionDropdownMenuModel : public BaseSelectionDropdownMenuModel
             content::WebContents::FromRenderFrameHost(rfh);
         CHECK(web_contents);
         if (TabAndroid* tab = TabAndroid::FromWebContents(web_contents)) {
-          JNIEnv* env = base::android::AttachCurrentThread();
+          JNIEnv* env = jni_zero::AttachCurrentThread();
           printing::Java_TabPrinter_printSelection(
               env, tab->GetJavaObject(), rfh->GetJavaRenderFrameHost());
         }

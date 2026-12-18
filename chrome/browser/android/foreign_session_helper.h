@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
 class TabModel;
@@ -50,13 +50,10 @@ class ForeignSessionHelper {
 
   bool IsTabSyncEnabled();
   void TriggerSessionSync();
-  void SetOnForeignSessionCallback(
-      const base::android::JavaRef<jobject>& callback);
-  bool GetForeignSessions(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& result);
-  bool GetMobileAndTabletForeignSessions(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& result);
+  void SetOnForeignSessionCallback(jni_zero::JavaRef<jobject> callback);
+  bool GetForeignSessions(JNIEnv* env, jni_zero::JavaRef<jobject> result);
+  bool GetMobileAndTabletForeignSessions(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> result);
   bool OpenForeignSessionTab(TabAndroid* tab_android,
                              const std::string& session_tag,
                              int32_t tab_id,
@@ -101,7 +98,7 @@ class ForeignSessionHelper {
       content::WebContents* web_contents);
 
   raw_ptr<Profile> profile_;  // weak
-  base::android::ScopedJavaGlobalRef<jobject> callback_;
+  jni_zero::ScopedJavaGlobalRef<jobject> callback_;
   base::CallbackListSubscription foreign_session_updated_subscription_;
 };
 

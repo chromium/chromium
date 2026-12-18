@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_ANDROID_TAB_FAVICON_H_
 #define CHROME_BROWSER_ANDROID_TAB_FAVICON_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "components/favicon/core/favicon_driver_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 class TabAndroid;
@@ -52,7 +52,7 @@ class TabFavicon : public favicon::FaviconDriverObserver {
   void SetWebContents(content::WebContents* web_contents);
   void ResetWebContents();
   void OnDestroyed();
-  base::android::ScopedJavaLocalRef<jobject> GetFavicon();
+  jni_zero::ScopedJavaLocalRef<jobject> GetFavicon();
 
   // favicon::FaviconDriverObserver
   void OnFaviconUpdated(favicon::FaviconDriver* favicon_driver,
@@ -70,7 +70,7 @@ class TabFavicon : public favicon::FaviconDriverObserver {
 
   static void OnGetFaviconOrFallbackFinished(
       base::OnceCallback<void(const SkBitmap&)> callback,
-      base::android::JavaRef<jobject> j_bitmap);
+      jni_zero::JavaRef<jobject> j_bitmap);
 
   const int navigation_transition_favicon_size_;
   raw_ptr<content::WebContents> active_web_contents_ = nullptr;

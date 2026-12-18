@@ -16,12 +16,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/BrowsingDataCounterBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
 
 BrowsingDataCounterBridge::BrowsingDataCounterBridge(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     Profile* profile,
     int32_t selected_time_period,
     int32_t data_type)
@@ -80,7 +79,7 @@ void BrowsingDataCounterBridge::onCounterFinished(
 static jni_zero::JniUniquePtr<BrowsingDataCounterBridge>
 JNI_BrowsingDataCounterBridge_InitWithoutPeriodPref(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     Profile* profile,
     int32_t selected_time_period,
     int32_t data_type) {

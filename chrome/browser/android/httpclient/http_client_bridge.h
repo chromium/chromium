@@ -10,8 +10,8 @@
 #include <map>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 class Profile;
@@ -36,10 +36,10 @@ class HttpClientBridge {
                           std::vector<uint8_t>&& request_body,
                           std::map<std::string, std::string>&& headers,
                           int32_t j_network_annotation_hashcode,
-                          const base::android::JavaRef<jobject>& j_callback);
+                          jni_zero::JavaRef<jobject> j_callback);
 
  private:
-  void OnResult(const base::android::ScopedJavaGlobalRef<jobject>& j_callback,
+  void OnResult(const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
                 int32_t http_code,
                 int32_t net_error_code,
                 std::vector<uint8_t>&& response_bytes,

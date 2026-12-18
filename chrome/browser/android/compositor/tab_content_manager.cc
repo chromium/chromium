@@ -15,10 +15,8 @@
 #include <vector>
 
 #include "base/android/callback_android.h"  // IWYU pragma: keep
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -59,8 +57,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/tab_ui/android/jni_headers/TabContentManager_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace {
 
@@ -304,8 +302,7 @@ class TabContentManager::TabReadbackRequest : public RetryableTask {
 };
 
 // static
-TabContentManager* TabContentManager::FromJavaObject(
-    const JavaRef<jobject>& jobj) {
+TabContentManager* TabContentManager::FromJavaObject(JavaRef<jobject> jobj) {
   if (jobj.is_null()) {
     return nullptr;
   }
@@ -313,7 +310,7 @@ TabContentManager* TabContentManager::FromJavaObject(
 }
 
 TabContentManager::TabContentManager(JNIEnv* env,
-                                     const jni_zero::JavaRef<jobject>& obj,
+                                     JavaRef<jobject> obj,
                                      int32_t default_cache_size,
                                      int32_t compression_queue_max_size,
                                      int32_t write_queue_max_size,
@@ -707,7 +704,7 @@ bool TabContentManager::IsTabCaptureInFlightForTesting(int32_t tab_id) {
 
 static jni_zero::JniUniquePtr<TabContentManager> JNI_TabContentManager_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     int32_t default_cache_size,
     int32_t compression_queue_max_size,
     int32_t write_queue_max_size,

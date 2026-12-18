@@ -12,7 +12,7 @@
 #include "chrome/android/chrome_jni_headers/ExternalIntentUrlChecker_jni.h"
 #include "chrome/android/chrome_jni_headers/IntentHandler_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace chrome {
 namespace android {
@@ -24,9 +24,8 @@ static bool JNI_IntentHandler_IsCorsSafelistedHeader(
   return network::cors::IsCorsSafelistedHeader(header_name, header_value);
 }
 
-static bool JNI_ExternalIntentUrlChecker_ValidateUrl(
-    JNIEnv* env,
-    const JavaRef<jobject>& url) {
+static bool JNI_ExternalIntentUrlChecker_ValidateUrl(JNIEnv* env,
+                                                     JavaRef<jobject> url) {
   return startup::ValidateLaunchUrlWebUnsafe(
       url::GURLAndroid::ToNativeGURL(env, url));
 }

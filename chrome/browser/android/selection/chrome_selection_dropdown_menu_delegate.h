@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/android/selection_popup_delegate.h"
 
 namespace content {

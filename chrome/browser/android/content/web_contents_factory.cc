@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/android/content/web_contents_factory_data_deleter.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -10,12 +9,13 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/android/content/jni_headers/WebContentsFactory_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsFactory_CreateWebContents(
     JNIEnv* env,
@@ -24,7 +24,7 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsFactory_CreateWebContents(
     bool initialize_renderer,
     bool uses_platform_autofill,
     int64_t j_target_network,
-    const JavaRef<jthrowable>& j_creator_location) {
+    JavaRef<jthrowable> j_creator_location) {
   content::WebContents::CreateParams params(profile);
   params.initially_hidden = initially_hidden;
   params.initially_use_platform_autofill = uses_platform_autofill;
@@ -44,7 +44,7 @@ static ScopedJavaLocalRef<jobject>
 JNI_WebContentsFactory_CreateWebContentsWithSeparateStoragePartitionForExperiment(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jthrowable>& j_creator_location) {
+    JavaRef<jthrowable> j_creator_location) {
   auto partition_config = content::StoragePartitionConfig::Create(
       profile,
       /*partition_domain=*/"MayLaunchUrlUsesSeparateStoragePartitionDomain",

@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_BOOKMARK_BAR_SCENE_LAYER_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_SCENE_LAYER_BOOKMARK_BAR_SCENE_LAYER_H_
 
-#include "base/android/jni_weak_ref.h"
 #include "cc/slim/solid_color_layer.h"
 #include "cc/slim/ui_resource_layer.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class ResourceManager;
@@ -22,8 +22,7 @@ namespace android {
 
 class BookmarkBarSceneLayer : public SceneLayer {
  public:
-  BookmarkBarSceneLayer(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& jobj);
+  BookmarkBarSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   BookmarkBarSceneLayer(const BookmarkBarSceneLayer&) = delete;
   BookmarkBarSceneLayer& operator=(const BookmarkBarSceneLayer&) = delete;

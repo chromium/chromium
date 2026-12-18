@@ -7,9 +7,8 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -24,8 +23,7 @@ namespace android {
 
 class EdgeToEdgeTopScalpSceneLayer : public SceneLayer {
  public:
-  EdgeToEdgeTopScalpSceneLayer(JNIEnv* env,
-                               const base::android::JavaRef<jobject>& jobj);
+  EdgeToEdgeTopScalpSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
 
   EdgeToEdgeTopScalpSceneLayer(const EdgeToEdgeTopScalpSceneLayer&) = delete;
   EdgeToEdgeTopScalpSceneLayer& operator=(const EdgeToEdgeTopScalpSceneLayer&) =

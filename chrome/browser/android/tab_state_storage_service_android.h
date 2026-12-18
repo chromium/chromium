@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_ANDROID_TAB_STATE_STORAGE_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_ANDROID_TAB_STATE_STORAGE_SERVICE_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/android/tab_android.h"
@@ -47,7 +46,7 @@ class TabStateStorageServiceAndroid : public base::SupportsUserData::Data,
 
   void LoadAllData(const std::string& window_tag,
                    bool is_off_the_record,
-                   const jni_zero::JavaRef<jobject>& j_loaded_data_callback);
+                   jni_zero::JavaRef<jobject> j_loaded_data_callback);
 
   void CountTabsForWindow(const std::string& window_tag,
                           bool is_off_the_record,
@@ -73,11 +72,11 @@ class TabStateStorageServiceAndroid : public base::SupportsUserData::Data,
 
   void RemoveKey(const std::string& window_tag);
 
-  base::android::ScopedJavaLocalRef<jbyteArray> GenerateKey(
+  jni_zero::ScopedJavaLocalRef<jbyteArray> GenerateKey(
       JNIEnv* env,
       const std::string& window_tag);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // TabStateStorageService::Observer:
   void OnDatabaseRazed() override;
@@ -85,7 +84,7 @@ class TabStateStorageServiceAndroid : public base::SupportsUserData::Data,
 
  private:
   // A reference to the Java version of this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // Not owned by this class.
   raw_ptr<TabStateStorageService> tab_state_storage_service_;

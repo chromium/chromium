@@ -57,7 +57,7 @@ bool IsInScope(const GURL& url, const GURL& scope) {
 static jni_zero::JniUniquePtr<WebApkUpdateDataFetcher>
 JNI_WebApkUpdateDataFetcher_Initialize(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     const std::string& java_start_url,
     const std::string& java_scope_url,
     const std::string& java_web_manifest_url,
@@ -70,13 +70,12 @@ JNI_WebApkUpdateDataFetcher_Initialize(
       env, obj, start_url, scope, web_manifest_url, web_manifest_id);
 }
 
-WebApkUpdateDataFetcher::WebApkUpdateDataFetcher(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const GURL& start_url,
-    const GURL& scope,
-    const GURL& web_manifest_url,
-    const GURL& web_manifest_id)
+WebApkUpdateDataFetcher::WebApkUpdateDataFetcher(JNIEnv* env,
+                                                 JavaRef<jobject> obj,
+                                                 const GURL& start_url,
+                                                 const GURL& scope,
+                                                 const GURL& web_manifest_url,
+                                                 const GURL& web_manifest_id)
     : content::WebContentsObserver(nullptr),
       start_url_(start_url),
       scope_(scope),
@@ -90,14 +89,14 @@ WebApkUpdateDataFetcher::~WebApkUpdateDataFetcher() = default;
 
 void WebApkUpdateDataFetcher::ReplaceWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   content::WebContentsObserver::Observe(web_contents);
 }
 
 void WebApkUpdateDataFetcher::Start(JNIEnv* env,
-                                    const JavaRef<jobject>& java_web_contents) {
+                                    JavaRef<jobject> java_web_contents) {
   ReplaceWebContents(env, java_web_contents);
   if (!web_contents()->IsLoading())
     FetchInstallableData();
@@ -202,7 +201,7 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::string primary_icon_murmur2_hash =
       icons[info_.best_primary_icon_url]->hash();
@@ -220,7 +219,7 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
       splash_icon_data = it->second->ExtractData();
     }
   }
-  base::android::ScopedJavaLocalRef<jbyteArray> java_splash_icon_data =
+  ScopedJavaLocalRef<jbyteArray> java_splash_icon_data =
       base::android::ToJavaByteArray(env, splash_icon_data);
 
   std::string share_action;

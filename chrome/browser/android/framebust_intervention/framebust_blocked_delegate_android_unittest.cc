@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/framebust_intervention/framebust_blocked_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -21,6 +20,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -116,18 +116,18 @@ bool FramebustBlockedMessageDelegateTest::EnqueueMessage(GURL url) {
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerActionClick() {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerSecondaryActionClick() {
   GetMessageWrapper()->HandleSecondaryActionClick(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerMessageDismissedCallback(
     messages::DismissReason dismiss_reason) {
-  GetMessageWrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(), static_cast<int>(dismiss_reason));
+  GetMessageWrapper()->HandleDismissCallback(jni_zero::AttachCurrentThread(),
+                                             static_cast<int>(dismiss_reason));
   EXPECT_EQ(nullptr, GetMessageWrapper());
 }
 

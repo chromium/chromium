@@ -4,10 +4,10 @@
 
 #include "chrome/browser/android/omnibox/geolocation_header.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/profiles/profile.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -15,7 +15,7 @@
 
 std::optional<std::string> GetGeolocationHeaderIfAllowed(const GURL& url,
                                                          Profile* profile) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   return Java_GeolocationHeader_getGeoHeader(
       env, url.spec(), profile ? profile->GetJavaObject() : nullptr);

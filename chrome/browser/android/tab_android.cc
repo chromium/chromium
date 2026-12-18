@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_is_test.h"
 #include "base/memory/ptr_util.h"
@@ -89,6 +88,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -96,9 +96,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabImpl_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 using chrome::android::BackgroundTabManager;
 
@@ -171,12 +171,12 @@ TabAndroid* TabAndroid::FromTabHandle(tabs::TabHandle handle) {
 }
 
 // static
-TabAndroid* TabAndroid::GetNativeTab(JNIEnv* env, const JavaRef<jobject>& obj) {
+TabAndroid* TabAndroid::GetNativeTab(JNIEnv* env, JavaRef<jobject> obj) {
   return reinterpret_cast<TabAndroid*>(Java_TabImpl_getNativePtr(env, obj));
 }
 
 TabAndroid::TabAndroid(JNIEnv* env,
-                       const JavaRef<jobject>& obj,
+                       JavaRef<jobject> obj,
                        Profile* profile,
                        int tab_id)
     : tab_id_(tab_id),
@@ -255,11 +255,11 @@ TabAndroid::GetWebContentsByteBuffer() const {
   return std::make_unique<WebContentsStateByteBuffer>(state, version);
 }
 
-base::android::ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() {
+ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() {
   return GetJavaObject(AttachCurrentThread());
 }
 
-base::android::ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() const {
+ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() const {
   return GetJavaObject(AttachCurrentThread());
 }
 
@@ -296,7 +296,7 @@ TabAndroid::CalculateUserAgentOverrideOption(const GURL& url) const {
 
 bool TabAndroid::IsNativePage() const {
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
   if (!j_obj) {
     CHECK_IS_TEST();
     return false;
@@ -470,8 +470,8 @@ void TabAndroid::InitWebContents(
     bool incognito,
     bool is_background_tab,
     content::WebContents* web_contents,
-    const JavaRef<jobject>& jweb_contents_delegate,
-    const JavaRef<jobject>& jcontext_menu_populator_factory) {
+    JavaRef<jobject> jweb_contents_delegate,
+    JavaRef<jobject> jcontext_menu_populator_factory) {
   web_contents_.reset(web_contents);
   CHECK(web_contents_.get(), base::NotFatalUntil::M161);
 
@@ -633,8 +633,8 @@ void TabAndroid::InitializeAutofillIfNecessary() {
 
 void TabAndroid::UpdateDelegates(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents_delegate,
-    const JavaRef<jobject>& jcontext_menu_populator_factory) {
+    JavaRef<jobject> jweb_contents_delegate,
+    JavaRef<jobject> jcontext_menu_populator_factory) {
   ContextMenuHelper::FromWebContents(web_contents())
       ->SetPopulatorFactory(jcontext_menu_populator_factory);
   web_contents_delegate_ =
@@ -789,7 +789,7 @@ std::unique_ptr<content::WebContents> TabAndroid::TakeWebContentsAndDestroyTab(
     base::PassKey<TabModelJniBridge>) {
   CHECK(tab, base::NotFatalUntil::M161);
   content::WebContents* raw_contents = tab->web_contents();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   // WARNING: This call synchronously deletes `tab`. Do not access `tab` after
   // this line.
   Java_TabImpl_destroyInternal(env, tab->GetJavaObject(),
@@ -930,7 +930,7 @@ std::u16string TabAndroid::GetTitle() const {
 
 GURL TabAndroid::GetURL() const {
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
   if (!j_obj) {
     CHECK_IS_TEST();
     return web_contents() ? web_contents()->GetVisibleURL() : GURL();
@@ -1195,7 +1195,7 @@ static bool JNI_TabImpl_HandleNonNavigationAboutURL(const GURL& url) {
 }
 
 static void JNI_TabImpl_Init(JNIEnv* env,
-                             const JavaRef<jobject>& obj,
+                             JavaRef<jobject> obj,
                              Profile* profile,
                              int32_t id) {
   TRACE_EVENT0("native", "TabAndroid::Init");
