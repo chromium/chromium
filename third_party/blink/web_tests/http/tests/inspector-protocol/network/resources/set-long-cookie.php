@@ -7,16 +7,10 @@
     $length = isset($_GET["length"]) ? (int) $_GET["length"] : 0;
     if (!$length) {
       setcookie("TestCookie", "TestCookieValue");
-      setcookie("TestCookie2", "TestCookieValue2");
     } else {
       $data = "";
       for ($i = 0; $i < $length; $i++) {
         $data .= "a";
-      }
-      header("Set-Cookie: $data");
-      $data = "";
-      for ($i = 0; $i < $length; $i++) {
-        $data .= "b";
       }
       header("Set-Cookie: $data");
     }

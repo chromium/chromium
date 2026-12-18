@@ -1,0 +1,66 @@
+Checks that Set-Cookie headers exceeding 4096 characters are blocked with NameValuePairExceedsMaxSize.
+{
+    blockedCookies : [
+    ]
+    storedCookies : [
+        [0] : {
+            length : 4096
+            name :
+        }
+    ]
+    url : http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4096
+}
+{
+    blockedCookies : [
+        [0] : {
+            blockedReasons : [
+                [0] : NameValuePairExceedsMaxSize
+            ]
+            cookieLineLength : 4097
+            prefix : aa
+        }
+    ]
+    storedCookies : [
+    ]
+    url : http://127.0.0.1:8000/inspector-protocol/network/resources/set-long-cookie.php?length=4097
+}
+{
+    blockedCookies : [
+        [0] : {
+            blockedReasons : [
+                [0] : NameValuePairExceedsMaxSize
+            ]
+            cookieLineLength : 4098
+            prefix : a=
+        }
+        [1] : {
+            blockedReasons : [
+                [0] : NameValuePairExceedsMaxSize
+            ]
+            cookieLineLength : 4098
+            prefix : b=
+        }
+    ]
+    storedCookies : [
+    ]
+    url : http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=4097
+}
+{
+    blockedCookies : [
+    ]
+    storedCookies : [
+        [0] : {
+            length : 3072
+            name : a
+        }
+        [1] : {
+            length : 3072
+            name : b
+        }
+    ]
+    url : http://127.0.0.1:8000/inspector-protocol/network/resources/set-two-cookies.php?length=3072
+}
+{
+    logEntriesCount : 0
+}
+
