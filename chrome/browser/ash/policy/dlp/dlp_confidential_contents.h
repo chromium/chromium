@@ -72,13 +72,7 @@ class DlpConfidentialContents {
   ~DlpConfidentialContents();
 
   friend bool operator==(const DlpConfidentialContents& a,
-                         const DlpConfidentialContents& b) {
-    return a.contents_ == b.contents_;
-  }
-  friend bool operator!=(const DlpConfidentialContents& a,
-                         const DlpConfidentialContents& b) {
-    return !(a == b);
-  }
+                         const DlpConfidentialContents& b) = default;
 
   // Returns true if all the elements in |a| and |b| are equal (i.e. have the
   // same url) and the same title, and false otherwise. Useful to detect changes

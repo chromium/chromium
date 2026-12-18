@@ -423,10 +423,7 @@ ArcTracingGraphicsModel::BufferEvent::BufferEvent(EventType type,
     : type(type), timestamp(timestamp), content(content) {}
 
 bool ArcTracingGraphicsModel::BufferEvent::operator==(
-    const BufferEvent& other) const {
-  return type == other.type && timestamp == other.timestamp &&
-         content == other.content;
-}
+    const BufferEvent& other) const = default;
 
 ArcTracingGraphicsModel::ViewId::ViewId(int task_id, std::string_view activity)
     : task_id(task_id), activity(activity) {}
@@ -438,9 +435,8 @@ bool ArcTracingGraphicsModel::ViewId::operator<(const ViewId& other) const {
   return activity.compare(other.activity) < 0;
 }
 
-bool ArcTracingGraphicsModel::ViewId::operator==(const ViewId& other) const {
-  return task_id == other.task_id && activity == other.activity;
-}
+bool ArcTracingGraphicsModel::ViewId::operator==(const ViewId& other) const =
+    default;
 
 ArcTracingGraphicsModel::ArcTracingGraphicsModel() = default;
 
@@ -722,10 +718,7 @@ void ArcTracingGraphicsModel::EventsContainer::Reset() {
 }
 
 bool ArcTracingGraphicsModel::EventsContainer::operator==(
-    const EventsContainer& other) const {
-  return buffer_events() == other.buffer_events() &&
-         global_events() == other.global_events();
-}
+    const EventsContainer& other) const = default;
 
 std::ostream& operator<<(std::ostream& os,
                          ArcTracingGraphicsModel::EventType event_type) {

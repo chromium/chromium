@@ -76,9 +76,8 @@ ArcSystemModel::ThreadInfo::ThreadInfo() = default;
 ArcSystemModel::ThreadInfo::ThreadInfo(int pid, std::string_view name)
     : pid(pid), name(name) {}
 
-bool ArcSystemModel::ThreadInfo::operator==(const ThreadInfo& other) const {
-  return pid == other.pid && name == other.name;
-}
+bool ArcSystemModel::ThreadInfo::operator==(const ThreadInfo& other) const =
+    default;
 
 ArcSystemModel::ArcSystemModel() = default;
 
@@ -186,10 +185,6 @@ bool ArcSystemModel::Load(const base::Value* root) {
   return true;
 }
 
-bool ArcSystemModel::operator==(const ArcSystemModel& other) const {
-  return thread_map_ == other.thread_map_ &&
-         all_cpu_events_ == other.all_cpu_events_ &&
-         memory_events_ == other.memory_events_;
-}
+bool ArcSystemModel::operator==(const ArcSystemModel& other) const = default;
 
 }  // namespace arc

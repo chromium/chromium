@@ -2845,10 +2845,7 @@ ArcAppListPrefs::WindowLayout::WindowLayout(
 ArcAppListPrefs::WindowLayout::~WindowLayout() = default;
 
 bool ArcAppListPrefs::WindowLayout::operator==(
-    const WindowLayout& other) const {
-  return type == other.type && resizable == other.resizable &&
-         bounds == other.bounds;
-}
+    const WindowLayout& other) const = default;
 ArcAppListPrefs::Observer::~Observer() {
   CHECK(!IsInObserverList());
 }

@@ -26,9 +26,7 @@ class PrintServer {
   const std::string& GetName() const { return name_; }
 
   // Comparison operator.
-  bool operator==(const PrintServer& obj) const {
-    return url_ == obj.url_ && id_ == obj.id_ && name_ == obj.name_;
-  }
+  bool operator==(const PrintServer& obj) const = default;
 
  private:
   std::string id_;

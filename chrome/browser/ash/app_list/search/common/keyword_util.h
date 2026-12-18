@@ -31,11 +31,7 @@ struct KeywordInfo {
   ~KeywordInfo();
   KeywordInfo(const KeywordInfo& other);
 
-  bool operator==(const KeywordInfo& other) const {
-    return (query_token == other.query_token) &&
-           (relevance_score == other.relevance_score) &&
-           (search_providers == other.search_providers);
-  }
+  bool operator==(const KeywordInfo& other) const = default;
 };
 
 using KeywordToProvidersMap =

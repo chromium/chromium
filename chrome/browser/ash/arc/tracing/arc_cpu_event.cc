@@ -13,9 +13,7 @@ namespace arc {
 ArcCpuEvent::ArcCpuEvent(uint64_t timestamp, Type type, uint32_t tid)
     : timestamp(timestamp), type(type), tid(tid) {}
 
-bool ArcCpuEvent::operator==(const ArcCpuEvent& other) const {
-  return timestamp == other.timestamp && type == other.type && tid == other.tid;
-}
+bool ArcCpuEvent::operator==(const ArcCpuEvent& other) const = default;
 
 bool AddCpuEvent(CpuEvents* cpu_events,
                  uint64_t timestamp,

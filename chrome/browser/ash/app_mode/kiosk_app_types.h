@@ -33,6 +33,8 @@ class KioskAppId {
   KioskAppId& operator=(KioskAppId&&);
   ~KioskAppId();
 
+  friend bool operator==(const KioskAppId& first, const KioskAppId& second);
+
   KioskAppType type;
   std::optional<std::string> app_id;
   AccountId account_id;
@@ -43,7 +45,6 @@ class KioskAppId {
 };
 
 std::ostream& operator<<(std::ostream& stream, const KioskAppId& app_id);
-bool operator==(const KioskAppId& first, const KioskAppId& second);
 
 // Set of parameters required to install a Kiosk app from a cached location.
 struct KioskAppInstallParams {

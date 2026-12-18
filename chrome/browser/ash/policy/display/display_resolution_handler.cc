@@ -51,14 +51,7 @@ struct DisplayResolutionHandler::ExternalDisplaySettings {
   int height = 0;
   std::optional<int> scale_percentage;
 
-  bool operator==(const ExternalDisplaySettings& rhs) const {
-    return use_native == rhs.use_native && width == rhs.width &&
-           height == rhs.height && scale_percentage == rhs.scale_percentage;
-  }
-
-  bool operator!=(const ExternalDisplaySettings& rhs) const {
-    return !(*this == rhs);
-  }
+  bool operator==(const ExternalDisplaySettings& rhs) const = default;
 
   // Check if either |use_native| flag is set and mode is native or the mode
   // has required resolution.

@@ -579,10 +579,7 @@ bool TaskDescriptor::operator<(const TaskDescriptor& other) const {
          std::make_tuple(other.app_id, other.task_type, other.action_id);
 }
 
-bool TaskDescriptor::operator==(const TaskDescriptor& other) const {
-  return std::make_tuple(app_id, task_type, action_id) ==
-         std::make_tuple(other.app_id, other.task_type, other.action_id);
-}
+bool TaskDescriptor::operator==(const TaskDescriptor& other) const = default;
 
 FullTaskDescriptor::FullTaskDescriptor(const TaskDescriptor& in_task_descriptor,
                                        const std::string& in_task_title,

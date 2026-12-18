@@ -9,10 +9,7 @@ namespace arc {
 ArcValueEvent::ArcValueEvent(int64_t timestamp, Type type, int value)
     : timestamp(timestamp), type(type), value(value) {}
 
-bool ArcValueEvent::operator==(const ArcValueEvent& other) const {
-  return timestamp == other.timestamp && type == other.type &&
-         value == other.value;
-}
+bool ArcValueEvent::operator==(const ArcValueEvent& other) const = default;
 
 base::ListValue SerializeValueEvents(const ValueEvents& value_events) {
   base::ListValue list;

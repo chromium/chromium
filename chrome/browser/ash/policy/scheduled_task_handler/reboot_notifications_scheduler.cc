@@ -56,9 +56,7 @@ class RebootNotificationsScheduler::RequestQueue {
     Requester requester;
     base::Time reboot_time;
 
-    bool operator==(const RequsterAndRebootTime& other) const {
-      return requester == other.requester && reboot_time == other.reboot_time;
-    }
+    bool operator==(const RequsterAndRebootTime& other) const = default;
   };
 
   RequestQueue() = default;

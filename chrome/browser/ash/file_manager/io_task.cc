@@ -82,10 +82,7 @@ PauseParams::PauseParams(PauseParams&& other) = default;
 
 PauseParams& PauseParams::operator=(PauseParams&& other) = default;
 
-bool PauseParams::operator==(const PauseParams& other) const {
-  return (conflict_params == other.conflict_params) &&
-         (policy_params == other.policy_params);
-}
+bool PauseParams::operator==(const PauseParams& other) const = default;
 
 PauseParams::~PauseParams() = default;
 
