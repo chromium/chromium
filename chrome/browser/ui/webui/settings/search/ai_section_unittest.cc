@@ -352,6 +352,8 @@ TEST_F(AiSectionTest, OnDeviceAiAdvancedSettingsEnabled) {
   EXPECT_THAT(on_device_ai.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(
                   IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE)));
+  EXPECT_EQ(GetSynonyms(IDS_SETTINGS_TAG_ON_DEVICE_AI),
+            on_device_ai.GetSynonyms());
 
   const SettingsSearchItem& use_on_device_ai =
       GetItem(SettingId::kUseOnDeviceAi);
@@ -379,6 +381,8 @@ TEST_F(AiSectionTest, OnDeviceAiAdvancedSettingsDisabled) {
   EXPECT_EQ(
       l10n_util::GetStringUTF16(IDS_SETTINGS_ON_DEVICE_AI_MODELS_TOGGLE_LABEL),
       on_device_ai.GetTitle());
+  EXPECT_EQ(GetSynonyms(IDS_SETTINGS_TAG_ON_DEVICE_AI),
+            on_device_ai.GetSynonyms());
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kUseOnDeviceAi)));
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kOnDeviceAiModels)));
 }
@@ -526,6 +530,7 @@ TEST_F(AiSectionGlicTest, RegistersGeminiItems) {
             gemini.GetTitle());
   EXPECT_THAT(gemini.breadcrumbs(), ElementsAre(l10n_util::GetStringUTF16(
                                         IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE)));
+  EXPECT_EQ(GetSynonyms(IDS_SETTINGS_TAG_GEMINI), gemini.GetSynonyms());
 
   const SettingsSearchItem& os_widget = GetItem(SettingId::kGeminiOsWidget);
   EXPECT_EQ("/ai/gemini", os_widget.route_path());
@@ -747,6 +752,7 @@ TEST_F(AiSectionGeicTest, RegistersGeminiEnterpriseItems) {
   EXPECT_EQ("/ai/geminienterprise", geic.route_path());
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_SECTION_TITLE),
             geic.GetTitle());
+  EXPECT_EQ(GetSynonyms(IDS_SETTINGS_TAG_GEMINI), geic.GetSynonyms());
 
   const SettingsSearchItem& tab_strip =
       GetItem(SettingId::kGeminiTabStripButton);

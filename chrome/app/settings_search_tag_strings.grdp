@@ -294,12 +294,20 @@
   <message name="IDS_SETTINGS_TAG_AI_CONTROLS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'AI controls') that users might type in the Settings search bar to find the AI controls settings page to manage AI-powered features in Chrome. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     gemini, spark, assistant, artificial, intelligence, smart, models, innovations, experimental, labs, features
   </message>
+  <message name="IDS_SETTINGS_TAG_GEMINI" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the titles 'Gemini in Chrome' or 'Gemini Enterprise in Chrome') that users might type in the Settings search bar to find the Gemini or Gemini Enterprise settings subpage. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    artificial intelligence, ai, assistant, chat, chatbot
+  </message>
   <message name="IDS_SETTINGS_TAG_HELP_ME_WRITE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Help me write') that users might type in the Settings search bar to find the setting that enables AI writing assistance for drafting and refining text on the web. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     compose, draft, rewrite, grammar, tone, text, ai
   </message>
   <message name="IDS_SETTINGS_TAG_HISTORY_SEARCH" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'History search, powered by AI') that users might type in the Settings search bar to find the setting that enables conversational AI search across browsing history. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     semantic, recall, past, memory, visited, journeys
   </message>
+  <if expr="_google_chrome">
+    <message name="IDS_SETTINGS_TAG_ON_DEVICE_AI" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'On-device AI') that users might type in the Settings search bar to find the On-device AI settings control and subpage. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      spark, artificial, intelligence, local, security, privacy, protection, scam, detection, system, model, models, offline, hardware
+    </message>
+  </if>
 
   <!-- Search engine, Default browser, and On startup sections. -->
   <message name="IDS_SETTINGS_TAG_SEARCH_ENGINE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Search engine') that users might type in the Settings search bar to find the Search engine settings page to choose the default search provider and site search shortcuts. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">

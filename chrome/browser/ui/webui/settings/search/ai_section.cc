@@ -189,7 +189,8 @@ void AiSection::RegisterSearchItems() {
   // the toggle inline under the refreshed "On-device models" label.
   if (visibility.show_on_device_ai_advanced_settings) {
     ai_page.AddLink(SettingId::kOnDeviceAi, chrome::kOnDeviceAiSubpage,
-                    IDS_SETTINGS_SYSTEM_FEATURE_ON_DEVICE_AI_ENABLED_LABEL);
+                    IDS_SETTINGS_SYSTEM_FEATURE_ON_DEVICE_AI_ENABLED_LABEL,
+                    IDS_SETTINGS_TAG_ON_DEVICE_AI);
     Page on_device_ai(registry(), chrome::kOnDeviceAiSubpage,
                       kOnDeviceAiBreadcrumbs);
     on_device_ai.Add(SettingId::kUseOnDeviceAi,
@@ -198,7 +199,8 @@ void AiSection::RegisterSearchItems() {
                      IDS_SETTINGS_ON_DEVICE_AI_MODELS_HEADER);
   } else {
     ai_page.Add(SettingId::kOnDeviceAi,
-                IDS_SETTINGS_ON_DEVICE_AI_MODELS_TOGGLE_LABEL);
+                IDS_SETTINGS_ON_DEVICE_AI_MODELS_TOGGLE_LABEL,
+                IDS_SETTINGS_TAG_ON_DEVICE_AI);
   }
 #endif
 
@@ -260,7 +262,7 @@ void AiSection::RegisterStaticGeminiItems() {
   Page ai_page(registry(), chrome::kExperimentalAISettingsSubPage,
                kAiBreadcrumbs);
   ai_page.AddLink(SettingId::kGemini, chrome::kGlicSettingsSubpage,
-                  IDS_SETTINGS_GLIC_PAGE_TITLE);
+                  IDS_SETTINGS_GLIC_PAGE_TITLE, IDS_SETTINGS_TAG_GEMINI);
 
   Page gemini(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs);
   // Mirrors glic_subpage.html.ts: OS widget, location, share current tab, and
@@ -290,7 +292,7 @@ void AiSection::RegisterStaticGeminiEnterpriseItems() {
                kAiBreadcrumbs);
   ai_page.AddLink(SettingId::kGeminiEnterprise,
                   chrome::kGlicEnterpriseSettingsSubpage,
-                  IDS_SETTINGS_GEIC_SECTION_TITLE);
+                  IDS_SETTINGS_GEIC_SECTION_TITLE, IDS_SETTINGS_TAG_GEMINI);
 
   Page geic(registry(), chrome::kGlicEnterpriseSettingsSubpage,
             kGeminiEnterpriseBreadcrumbs);
