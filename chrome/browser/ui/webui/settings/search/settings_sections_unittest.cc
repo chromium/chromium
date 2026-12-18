@@ -73,6 +73,9 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
 #endif
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
+                                        mojom::SettingId::kGeneral))));
+  EXPECT_THAT(registry.GetItems(),
+              Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kOnStartup))));
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(
