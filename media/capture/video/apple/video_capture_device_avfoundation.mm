@@ -46,9 +46,6 @@
 #import <UIKit/UIKit.h>
 #endif
 
-BASE_FEATURE(kAVFoundationCaptureForwardSampleTimestamps,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kAVFoundationCaptureSonomaRestartStalledCamera,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1050,9 +1047,8 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
     VLOG(1) << "dropping frame due to no receiver";
     return;
   }
-  auto capture_begin_time = GetCMSampleBufferTimestamp(sampleBuffer);
   const base::TimeTicks pres_timestamp =
-      capture_begin_time.value_or(base::TimeTicks());
+      GetCMSampleBufferTimestamp(sampleBuffer).value_or(base::TimeTicks());
   if (_startTimestamp.is_null()) {
     _startTimestamp = pres_timestamp;
   }
@@ -1062,11 +1058,6 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
     [self logMessageLocked:"First frame received for this capturer instance"];
   }
 #endif
-  // Forget the sample timestamp if we're out of the experiment.
-  if (!base::FeatureList::IsEnabled(
-          kAVFoundationCaptureForwardSampleTimestamps)) {
-    capture_begin_time = std::nullopt;
-  }
 
   // The SampleBufferTransformer CHECK-crashes if the sample buffer is not MJPEG
   // and does not have a pixel buffer (https://crbug.com/1160647) so we fall
@@ -1145,7 +1136,7 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
                             captureFormat:captureFormat
                                colorSpace:*_colorSpaceAfterTransform
                                 timestamp:timestamp
-                       capture_begin_time:capture_begin_time];
+                       capture_begin_time:std::nullopt];
     return;
   }
 
@@ -1185,7 +1176,7 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
                                 captureFormat:captureFormat
                                    colorSpace:colorSpace
                                     timestamp:timestamp
-                           capture_begin_time:capture_begin_time];
+                           capture_begin_time:std::nullopt];
         return;
       }
     }
@@ -1194,7 +1185,7 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
                          captureFormat:captureFormat
                             colorSpace:colorSpace
                              timestamp:timestamp
-                    capture_begin_time:capture_begin_time]) {
+                    capture_begin_time:std::nullopt]) {
       return;
     }
   }
@@ -1206,7 +1197,7 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
            captureFormat:captureFormat
               colorSpace:colorSpace
                timestamp:timestamp
-      capture_begin_time:capture_begin_time];
+      capture_begin_time:std::nullopt];
 }
 
 - (void)setIsPortraitEffectSupportedForTesting:
