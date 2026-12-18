@@ -33,8 +33,8 @@
 #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
@@ -383,6 +383,14 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
         "WaitForOmniboxFocus");
   }
 
+  // Waits for the Full WebUI omnibox popup to be shown, in its popup widget or,
+  // when it's hosted in the location bar (see `OmniboxPopupLocationBarHost`),
+  // in the location bar.
+  auto WaitForOmniboxPopupShown() {
+    return InAnyContext(
+        WaitForShow(OmniboxFullPopupWebUIContent::kContentElementId));
+  }
+
   // Waits until the omnibox has focus and its input takes key presses. When the
   // location bar is hosted in the WebUI toolbar, the focus request and initial
   // selection travel over the toolbar's Mojo pipes asynchronously after the
@@ -443,9 +451,7 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
     })";
     input_focused.continue_across_navigation = true;
     return Steps(
-        WaitForOmniboxFocus(true),
-        InAnyContext(
-            WaitForShow(OmniboxPopupPresenterBase::kRoundedResultsFrame)),
+        WaitForOmniboxFocus(true), WaitForOmniboxPopupShown(),
         InAnyContext(InstrumentNonTabWebView(
             kOmniboxPopupWebView,
             base::BindLambdaForTesting([this]() -> views::View* {
@@ -483,8 +489,12 @@ class VerticalTabStripExpandOnHoverInteractiveUiTest
         "WaitForOmniboxPopupOpen");
   }
 
-  // Returns the omnibox popup's widget, or null if it has none.
+  // Returns the omnibox popup's widget, or null if it has none (including when
+  // it's hosted in the location bar, see `OmniboxPopupLocationBarHost`).
   views::Widget* GetOmniboxPopupWidget() {
+    if (omnibox::ShouldHostUnboundedOmniboxInLocationBar()) {
+      return nullptr;
+    }
     OmniboxPopupView* popup_view =
         browser_view()->GetLocationBar()->GetOmniboxPopupView();
     OmniboxPopupHost* host = popup_view ? popup_view->popup_host() : nullptr;
