@@ -707,6 +707,106 @@ TEST_F(MultiBufferDataSourceTest, GetUrlDataOrigin_WithDataOrigin) {
   Stop();
 }
 
+TEST_F(MultiBufferDataSourceTest,
+       GetUrlDataOrigin_SyntheticServiceWorkerResponse) {
+  using network::mojom::blink::FetchResponseType;
+  constexpr char kSameOriginSyntheticUrl[] =
+      "http://localhost/dir/synthetic.m3u8";
+  constexpr char kCrossOriginSyntheticUrl[] =
+      "http://127.0.0.1/dir/synthetic.m3u8";
+  constexpr char kSameOriginForgedUrl[] = "http://localhost/dir/forged.m3u8";
+  constexpr char kCrossOriginForgedUrl[] = "http://127.0.0.1/dir/forged.m3u8";
+  constexpr char kSameOriginRedirectUrl[] = "http://localhost/dir/redir.m3u8";
+  constexpr char kCrossOriginRedirectUrl[] = "http://127.0.0.1/dir/redir.m3u8";
+  constexpr char kOpaqueOriginUrl[] = "http://localhost/dir/opaque.m3u8";
+
+  // 1. Same-origin direct `new Response()` preserves the request URL and path.
+  security_origin_ = SecurityOrigin::CreateFromString(kHttpUrl);
+  InitializeWithCors(kSameOriginSyntheticUrl, true, UrlData::CORS_ANONYMOUS);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  WebURLResponse synthetic = response_generator_->Generate200();
+  synthetic.SetType(FetchResponseType::kDefault);
+  synthetic.SetWasFetchedViaServiceWorker(true);
+  Respond(synthetic);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_EQ(data_source_->GetUrlDataOrigin(), GURL(kSameOriginSyntheticUrl));
+  Stop();
+
+  // 2. Cross-origin direct `new Response()` resolves to the bare frame origin.
+  InitializeWithCors(kCrossOriginSyntheticUrl, true, UrlData::CORS_ANONYMOUS);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  synthetic = response_generator_->Generate200();
+  synthetic.SetType(FetchResponseType::kDefault);
+  synthetic.SetWasFetchedViaServiceWorker(true);
+  Respond(synthetic);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_EQ(data_source_->GetUrlDataOrigin(), GURL("http://localhost/"));
+  Stop();
+
+  // 3. Cached `kBasic` response with a forged cross-origin URL list resolves to
+  // the frame origin (preserving the path only when the request is same-origin)
+  // rather than the forged victim URL.
+  InitializeWithCors(kSameOriginForgedUrl, true, UrlData::CORS_ANONYMOUS);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  WebURLResponse forged = response_generator_->Generate200();
+  forged.SetType(FetchResponseType::kBasic);
+  forged.SetWasFetchedViaServiceWorker(true);
+  forged.SetUrlListViaServiceWorker(
+      std::vector<WebURL>{KURL(kCrossOriginForgedUrl)});
+  Respond(forged);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_EQ(data_source_->GetUrlDataOrigin(), GURL(kSameOriginForgedUrl));
+  Stop();
+
+  InitializeWithCors(kCrossOriginForgedUrl, true, UrlData::CORS_ANONYMOUS);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  forged = response_generator_->Generate200();
+  forged.SetType(FetchResponseType::kBasic);
+  forged.SetWasFetchedViaServiceWorker(true);
+  forged.SetUrlListViaServiceWorker(
+      std::vector<WebURL>{KURL(kCrossOriginForgedUrl)});
+  Respond(forged);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_EQ(data_source_->GetUrlDataOrigin(), GURL("http://localhost/"));
+  Stop();
+
+  // 4. Tainted synthetic response (after a no-cors cross-origin SW redirect)
+  // returns an empty URL.
+  Initialize(kSameOriginRedirectUrl, true);
+  WebURLResponse sw_redirect{KURL(kSameOriginRedirectUrl)};
+  sw_redirect.SetHttpStatusCode(302);
+  sw_redirect.SetWasFetchedViaServiceWorker(true);
+  ASSERT_TRUE(data_provider()->WillFollowRedirect(
+      WebURL(KURL(kCrossOriginRedirectUrl)), sw_redirect));
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  synthetic = response_generator_->Generate200();
+  synthetic.SetType(FetchResponseType::kDefault);
+  synthetic.SetWasFetchedViaServiceWorker(true);
+  Respond(synthetic);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_TRUE(data_source_->WouldTaintOrigin());
+  EXPECT_TRUE(data_source_->GetUrlDataOrigin().is_empty());
+  Stop();
+
+  // 5. Unique opaque `security_origin_` returns an empty URL.
+  security_origin_ = SecurityOrigin::CreateUniqueOpaque();
+  InitializeWithCors(kOpaqueOriginUrl, true, UrlData::CORS_ANONYMOUS);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  synthetic = response_generator_->Generate200();
+  synthetic.SetType(FetchResponseType::kDefault);
+  synthetic.SetWasFetchedViaServiceWorker(true);
+  Respond(synthetic);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+  EXPECT_TRUE(data_source_->GetUrlDataOrigin().is_empty());
+  Stop();
+}
+
 TEST_F(MultiBufferDataSourceTest, Http_AbortWhileReading) {
   InitializeWith206Response();
 
@@ -861,6 +961,7 @@ TEST_F(MultiBufferDataSourceTest,
 
 TEST_F(MultiBufferDataSourceTest,
        Http_MixedResponse_ServiceWorkerProxiedAndSameURLResponse) {
+  security_origin_ = SecurityOrigin::CreateFromString(kHttpUrl);
   Initialize(kHttpUrl, true);
   WebURLResponse response1 =
       response_generator_->GeneratePartial206(0, kDataSize - 1);
@@ -876,6 +977,7 @@ TEST_F(MultiBufferDataSourceTest,
 
 TEST_F(MultiBufferDataSourceTest,
        Http_MixedResponse_ServiceWorkerProxiedAndDifferentPathResponse) {
+  security_origin_ = SecurityOrigin::CreateFromString(kHttpUrl);
   Initialize(kHttpUrl, true);
   WebURLResponse response1 =
       response_generator_->GeneratePartial206(0, kDataSize - 1);

@@ -20,9 +20,11 @@
 #include "third_party/blink/renderer/platform/media/buffered_data_source_host_impl.h"
 #include "third_party/blink/renderer/platform/media/multi_buffer_reader.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace blink {
 
@@ -385,6 +387,20 @@ GURL MultiBufferDataSource::GetUrlAfterRedirects() const {
 
 GURL MultiBufferDataSource::GetUrlDataOrigin() const {
   if (url_data_->data_origin().has_value()) {
+    if (url_data_->data_origin()->IsNull() &&
+        !url_data_->is_cors_cross_origin()) {
+      // A null `data_origin_` represents a non-opaque synthetic service worker
+      // response (authored by `security_origin_`), including a `kBasic` or
+      // `kDefault` response whose cross-origin URL list was cleared. Preserve
+      // the requested path when it is same-origin so relative URLs (such as in
+      // HLS playlists) still resolve against it; otherwise return the bare
+      // `security_origin_` URL (empty if opaque).
+      if (url_data_->security_origin()->IsSameOriginWith(
+              SecurityOrigin::Create(url_data_->url()).get())) {
+        return GetUrlAfterRedirects();
+      }
+      return url_data_->security_origin()->ToUrlOrigin().GetURL();
+    }
     return GURL(*url_data_->data_origin());
   }
   return GetUrlAfterRedirects();

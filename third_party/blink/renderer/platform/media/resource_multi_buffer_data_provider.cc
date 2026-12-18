@@ -426,14 +426,33 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
                                    : redirect_state_.redirects_to;
   bool is_service_worker_substituted =
       redirect_state_.had_service_worker_redirect;
+  const bool is_basic_or_default_response =
+      response.GetType() == network::mojom::FetchResponseType::kBasic ||
+      response.GetType() == network::mojom::FetchResponseType::kDefault;
+  bool has_trusted_service_worker_url_list = false;
   KURL response_url;
   if (was_fetched_via_service_worker) {
     was_fetched_via_service_worker_ = true;
     if (response.HasUrlListViaServiceWorker()) {
-      response_url = response.ResponseUrl();
-      if (!EqualIgnoringFragmentIdentifier(
-              KURL(response.InitialUrlViaServiceWorker()), hop_request_url)) {
+      const KURL sw_response_url = response.ResponseUrl();
+      // A `kBasic` or `kDefault` service worker response is either same-origin
+      // or a synthetic `new Response()`. Passing a synthetic `new Response()`
+      // through `fetch(cross_origin_url)` (and Cache Storage) copies the
+      // request URL onto its URL list even though the service worker authored
+      // the bytes. Ignore cross-origin URLs on such responses (treating them
+      // like a direct `new Response()` with a null `KURL()`) so they cannot
+      // claim a cross-origin `data_origin_` (crbug.com/597761671).
+      if (is_basic_or_default_response && sw_response_url.IsValid() &&
+          !old_url_data->security_origin()->IsSameOriginWith(
+              SecurityOrigin::Create(sw_response_url).get())) {
         is_service_worker_substituted = true;
+      } else {
+        has_trusted_service_worker_url_list = true;
+        response_url = sw_response_url;
+        if (!EqualIgnoringFragmentIdentifier(
+                KURL(response.InitialUrlViaServiceWorker()), hop_request_url)) {
+          is_service_worker_substituted = true;
+        }
       }
     } else {
       is_service_worker_substituted = true;
@@ -538,8 +557,8 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       (cors_mode_ == UrlData::CORS_UNSPECIFIED &&
        redirect_state_.has_cross_origin_redirect);
   const bool has_missing_response_url =
-      (!was_fetched_via_service_worker ||
-       response.HasUrlListViaServiceWorker() || is_opaque_response) &&
+      (!was_fetched_via_service_worker || has_trusted_service_worker_url_list ||
+       is_opaque_response) &&
       !response_url.IsValid();
 
   if (has_missing_response_url ||

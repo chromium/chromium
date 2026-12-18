@@ -4603,4 +4603,92 @@ TEST_F(ResourceMultiBufferDataProviderTest, ParsesXContentTypeOptionsNosniff) {
   }
 }
 
+// Verifies that `kBasic` and `kDefault` service worker responses (such as a
+// synthetic `new Response()` round-tripped through `fetch(victim_url)` and
+// Cache Storage) cannot establish a cross-origin `data_origin_` on `UrlData`
+// (crbug.com/597761671), while same-origin `kBasic` and cross-origin `kCors`
+// service worker responses keep their response URL.
+TEST_F(ResourceMultiBufferDataProviderTest,
+       BasicOrDefaultServiceWorkerCrossOriginUrlCleared) {
+  using network::mojom::FetchResponseType;
+  constexpr char kAttackerOrigin[] = "https://attacker.example/";
+  constexpr char kAttackerUrl[] = "https://attacker.example/playlist.m3u8";
+  constexpr char kVictimUrl[] = "https://victim.example/secret.m3u8";
+  constexpr char kCdnUrl[] = "https://cdn.example/playlist.m3u8";
+
+  security_origin_ = SecurityOrigin::Create(KURL(kAttackerOrigin));
+  cors_mode_ = UrlData::CORS_ANONYMOUS;
+
+  auto run_case = [&](const char* request_url, const char* sw_url,
+                      FetchResponseType type, bool expect_null_origin) {
+    url_index_ = std::make_unique<UrlIndex>(
+        &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+    Initialize(request_url, 0);
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(128);
+    response.SetType(type);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(std::vector<WebURL>{KURL(sw_url)});
+    loader_->DidReceiveResponse(response);
+    EXPECT_FALSE(url_data_->HasFailed());
+    ASSERT_TRUE(url_data_->data_origin().has_value());
+    if (expect_null_origin) {
+      EXPECT_TRUE(url_data_->data_origin()->IsNull());
+      EXPECT_TRUE(GURL(*url_data_->data_origin()).is_empty());
+    } else {
+      EXPECT_EQ(*url_data_->data_origin(), KURL(sw_url));
+    }
+    StopWhenLoad();
+  };
+
+  // Cross-origin `kBasic` / `kDefault` URLs are cleared to null `KURL()`
+  // whether the request targeted the attacker origin or the victim origin.
+  run_case(kVictimUrl, kVictimUrl, FetchResponseType::kBasic,
+           /*expect_null_origin=*/true);
+  run_case(kAttackerUrl, kVictimUrl, FetchResponseType::kBasic,
+           /*expect_null_origin=*/true);
+  run_case(kVictimUrl, kVictimUrl, FetchResponseType::kDefault,
+           /*expect_null_origin=*/true);
+
+  // Same-origin `kBasic` and cross-origin `kCors` responses keep their URL.
+  run_case(kAttackerUrl, kAttackerUrl, FetchResponseType::kBasic,
+           /*expect_null_origin=*/false);
+  run_case(kCdnUrl, kCdnUrl, FetchResponseType::kCors,
+           /*expect_null_origin=*/false);
+
+  // A cross-origin `kBasic` SW response after a SW redirect to the victim URL
+  // still sets a null `data_origin_` on the destination `UrlData`.
+  {
+    url_index_ = std::make_unique<UrlIndex>(
+        &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+    Initialize(kAttackerUrl, 0);
+    Start();
+    WebURLResponse sw_redirect(url_);
+    sw_redirect.SetHttpStatusCode(302);
+    sw_redirect.SetWasFetchedViaServiceWorker(true);
+    ASSERT_TRUE(
+        loader_->WillFollowRedirect(WebURL(KURL(kVictimUrl)), sw_redirect));
+
+    scoped_refptr<UrlData> destination;
+    EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+        .WillOnce([&](const scoped_refptr<UrlData>& new_url_data) {
+          destination = new_url_data;
+          SetUrlData(new_url_data);
+        });
+    WebURLResponse response{KURL(kVictimUrl)};
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(128);
+    response.SetType(FetchResponseType::kBasic);
+    response.SetWasFetchedViaServiceWorker(true);
+    response.SetUrlListViaServiceWorker(std::vector<WebURL>{KURL(kVictimUrl)});
+    loader_->DidReceiveResponse(response);
+    ASSERT_TRUE(destination);
+    ASSERT_TRUE(destination->data_origin().has_value());
+    EXPECT_TRUE(destination->data_origin()->IsNull());
+    StopWhenLoad();
+  }
+}
+
 }  // namespace blink
