@@ -18,6 +18,7 @@ namespace {
 
 using ::testing::_;
 using ::testing::InSequence;
+using ::testing::MockFunction;
 using ::testing::Return;
 using ::testing::ReturnRefOfCopy;
 
@@ -43,21 +44,29 @@ class PolicyWarningDownloadDialogBridgeTest : public testing::Test {
             Return(base::FilePath(FILE_PATH_LITERAL("secret.pdf"))));
   }
 
-  // Calls Show() while keeping `item_` tracked in `bridge`.
+  // Calls Show() while keeping `item` tracked in `bridge`.
   // WindowAndroid::CreateForTesting() has no ModalDialogManagerHolder Activity,
   // so PolicyWarningDownloadDialogBridge.java#showDialog synchronously calls
   // onCancel() -> Cancelled() with the GUID read in Show(). Returning a
   // different GUID afterwards causes the synchronous Cancelled() lookup to miss
   // and models a dialog that is still pending.
-  void ShowAndKeepTracked(PolicyWarningDownloadDialogBridge* bridge,
-                          ui::WindowAndroid* window) {
-    EXPECT_CALL(item_, GetGuid())
-        .WillOnce(ReturnRefOfCopy(std::string(kStaleGuid)))
-        .WillRepeatedly(ReturnRefOfCopy(std::string(kTrackedGuid)));
-    EXPECT_CALL(item_, GetFileNameToReportUser())
+  void ShowItemAndKeepTracked(PolicyWarningDownloadDialogBridge* bridge,
+                              download::MockDownloadItem* item,
+                              ui::WindowAndroid* window,
+                              const std::string& stale_guid,
+                              const std::string& tracked_guid) {
+    EXPECT_CALL(*item, GetGuid())
+        .WillOnce(ReturnRefOfCopy(stale_guid))
+        .WillRepeatedly(ReturnRefOfCopy(tracked_guid));
+    EXPECT_CALL(*item, GetFileNameToReportUser())
         .WillRepeatedly(
             Return(base::FilePath(FILE_PATH_LITERAL("secret.pdf"))));
-    bridge->Show(&item_, window);
+    bridge->Show(item, window);
+  }
+
+  void ShowAndKeepTracked(PolicyWarningDownloadDialogBridge* bridge,
+                          ui::WindowAndroid* window) {
+    ShowItemAndKeepTracked(bridge, &item_, window, kStaleGuid, kTrackedGuid);
   }
 
   ObservingMockDownloadItem item_;
@@ -187,6 +196,47 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
 
   PolicyWarningDownloadDialogBridge bridge;
   bridge.OnDownloadDestroyed(&item_);
+}
+
+TEST_F(PolicyWarningDownloadDialogBridgeTest,
+       MultipleTrackedItems_AcceptingOneLeavesOtherObservedUntilDestruction) {
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+
+  ObservingMockDownloadItem second_item;
+  MockFunction<void()> after_accept_first;
+  PolicyWarningDownloadDialogBridge bridge;
+  {
+    InSequence seq;
+    EXPECT_CALL(item_, AddObserver(&bridge)).Times(1);
+    EXPECT_CALL(second_item, AddObserver(&bridge)).Times(1);
+    EXPECT_CALL(item_, RemoveObserver(&bridge)).Times(1);
+    EXPECT_CALL(item_, ValidateDangerousDownload()).Times(1);
+    EXPECT_CALL(after_accept_first, Call()).Times(1);
+    EXPECT_CALL(second_item, RemoveObserver(&bridge)).Times(1);
+  }
+  EXPECT_CALL(second_item, ValidateDangerousDownload()).Times(0);
+
+  ShowAndKeepTracked(&bridge, window->get());
+  ShowItemAndKeepTracked(&bridge, &second_item, window->get(),
+                         "policy-stale-guid-2", "policy-tracked-guid-2");
+  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
+  after_accept_first.Call();
+}
+
+TEST_F(PolicyWarningDownloadDialogBridgeTest,
+       RealMockDownloadItem_DestroyedWhileTracked_UnregistersCleanly) {
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+
+  auto real_item = std::make_unique<download::MockDownloadItem>();
+  EXPECT_CALL(*real_item, ValidateDangerousDownload()).Times(0);
+
+  PolicyWarningDownloadDialogBridge bridge;
+  ShowItemAndKeepTracked(&bridge, real_item.get(), window->get(), kStaleGuid,
+                         kTrackedGuid);
+  real_item.reset();
+  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
 }
 
 }  // namespace

@@ -30,9 +30,6 @@ DangerousDownloadDialogBridge::DangerousDownloadDialogBridge() {
 }
 
 DangerousDownloadDialogBridge::~DangerousDownloadDialogBridge() {
-  for (download::DownloadItem* download_item : download_items_) {
-    download_item->RemoveObserver(this);
-  }
   Java_DangerousDownloadDialogBridge_destroy(
       base::android::AttachCurrentThread(), java_object_);
 }
@@ -44,7 +41,7 @@ void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
       std::ranges::contains(download_items_, download_item)) {
     return;
   }
-  download_item->AddObserver(this);
+  download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
   JNIEnv* env = base::android::AttachCurrentThread();
@@ -80,7 +77,7 @@ void DangerousDownloadDialogBridge::DismissDialog(
     download::DownloadItem* download_item) {
   auto iter = std::ranges::find(download_items_, download_item);
   if (iter != download_items_.end()) {
-    (*iter)->RemoveObserver(this);
+    download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
     JNIEnv* env = base::android::AttachCurrentThread();
     Java_DangerousDownloadDialogBridge_dismissDialog(env, java_object_,
@@ -95,7 +92,7 @@ void DangerousDownloadDialogBridge::Accepted(const std::string& download_guid) {
     return;
   }
 
-  download->RemoveObserver(this);
+  download_observations_.RemoveObservation(download);
 
   if (!download->IsDone()) {
     if (download->IsDangerous()) {
@@ -114,7 +111,7 @@ void DangerousDownloadDialogBridge::Cancelled(
     return;
   }
 
-  download->RemoveObserver(this);
+  download_observations_.RemoveObservation(download);
 
   if (!download->IsDone()) {
     DownloadController::ScheduleRemoveDownloadItem(download);

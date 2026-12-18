@@ -4,6 +4,7 @@
 
 #include "chrome/browser/download/android/dangerous_download_dialog_bridge.h"
 
+#include <memory>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -32,17 +33,24 @@ class DangerousDownloadDialogBridgeTest : public testing::Test {
   ~DangerousDownloadDialogBridgeTest() override = default;
 
  protected:
+  void ConfigureDownloadItem(download::MockDownloadItem& item,
+                             const std::string& guid,
+                             bool is_done = false,
+                             bool is_dangerous = true) {
+    EXPECT_CALL(item, IsDone()).WillRepeatedly(Return(is_done));
+    EXPECT_CALL(item, GetGuid()).WillRepeatedly(ReturnRefOfCopy(guid));
+    EXPECT_CALL(item, GetFileNameToReportUser())
+        .WillRepeatedly(Return(base::FilePath(FILE_PATH_LITERAL("test.apk"))));
+    EXPECT_CALL(item, GetTotalBytes()).WillRepeatedly(Return(1024));
+    EXPECT_CALL(item, GetTabUrl())
+        .WillRepeatedly(ReturnRefOfCopy(GURL("https://tab.example.com/path")));
+    EXPECT_CALL(item, IsDangerous()).WillRepeatedly(Return(is_dangerous));
+  }
+
   void ConfigureMockItem(const std::string& guid,
                          bool is_done = false,
                          bool is_dangerous = true) {
-    EXPECT_CALL(item_, IsDone()).WillRepeatedly(Return(is_done));
-    EXPECT_CALL(item_, GetGuid()).WillRepeatedly(ReturnRefOfCopy(guid));
-    EXPECT_CALL(item_, GetFileNameToReportUser())
-        .WillRepeatedly(Return(base::FilePath(FILE_PATH_LITERAL("test.apk"))));
-    EXPECT_CALL(item_, GetTotalBytes()).WillRepeatedly(Return(1024));
-    EXPECT_CALL(item_, GetTabUrl())
-        .WillRepeatedly(ReturnRefOfCopy(GURL("https://tab.example.com/path")));
-    EXPECT_CALL(item_, IsDangerous()).WillRepeatedly(Return(is_dangerous));
+    ConfigureDownloadItem(item_, guid, is_done, is_dangerous);
   }
 
   ObservingMockDownloadItem item_;
@@ -210,6 +218,55 @@ TEST_F(DangerousDownloadDialogBridgeTest,
   EXPECT_CALL(item_, AddObserver(&bridge)).Times(1);
   EXPECT_CALL(item_, RemoveObserver(&bridge)).Times(1);
   bridge.Show(&item_, /*window_android=*/nullptr);
+}
+
+TEST_F(DangerousDownloadDialogBridgeTest,
+       MultipleTrackedItems_AcceptingOneLeavesOtherObservedUntilDestruction) {
+  const std::string first_guid = "first-guid";
+  const std::string second_guid = "second-guid";
+  ConfigureMockItem(first_guid);
+
+  ObservingMockDownloadItem second_item;
+  ConfigureDownloadItem(second_item, second_guid);
+
+  MockFunction<void()> after_accept_first;
+  DangerousDownloadDialogBridge bridge;
+  {
+    InSequence seq;
+    EXPECT_CALL(item_, AddObserver(&bridge)).Times(1);
+    EXPECT_CALL(second_item, AddObserver(&bridge)).Times(1);
+    EXPECT_CALL(item_, RemoveObserver(&bridge)).Times(1);
+    EXPECT_CALL(item_, ValidateDangerousDownload()).Times(1);
+    EXPECT_CALL(after_accept_first, Call()).Times(1);
+    EXPECT_CALL(second_item, RemoveObserver(&bridge)).Times(1);
+  }
+  EXPECT_CALL(second_item, ValidateDangerousDownload()).Times(0);
+
+  bridge.Show(&item_, /*window_android=*/nullptr);
+  bridge.Show(&second_item, /*window_android=*/nullptr);
+  bridge.Accepted(first_guid);
+  after_accept_first.Call();
+}
+
+TEST_F(DangerousDownloadDialogBridgeTest,
+       OnDownloadDestroyed_UntrackedItem_IsNoOp) {
+  EXPECT_CALL(item_, RemoveObserver(_)).Times(0);
+
+  DangerousDownloadDialogBridge bridge;
+  bridge.OnDownloadDestroyed(&item_);
+}
+
+TEST_F(DangerousDownloadDialogBridgeTest,
+       RealMockDownloadItem_DestroyedWhileTracked_UnregistersCleanly) {
+  const std::string guid = "real-destroyed-guid";
+  auto real_item = std::make_unique<download::MockDownloadItem>();
+  ConfigureDownloadItem(*real_item, guid);
+  EXPECT_CALL(*real_item, ValidateDangerousDownload()).Times(0);
+
+  DangerousDownloadDialogBridge bridge;
+  bridge.Show(real_item.get(), /*window_android=*/nullptr);
+  real_item.reset();
+  bridge.Accepted(guid);
 }
 
 }  // namespace

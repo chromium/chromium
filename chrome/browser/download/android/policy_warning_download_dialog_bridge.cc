@@ -29,9 +29,6 @@ PolicyWarningDownloadDialogBridge::PolicyWarningDownloadDialogBridge() {
 }
 
 PolicyWarningDownloadDialogBridge::~PolicyWarningDownloadDialogBridge() {
-  for (download::DownloadItem* download_item : download_items_) {
-    download_item->RemoveObserver(this);
-  }
   Java_PolicyWarningDownloadDialogBridge_destroy(
       base::android::AttachCurrentThread(), java_object_);
 }
@@ -47,7 +44,7 @@ void PolicyWarningDownloadDialogBridge::Show(
     DownloadController::ScheduleRemoveDownloadItem(download_item);
     return;
   }
-  download_item->AddObserver(this);
+  download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
   JNIEnv* env = base::android::AttachCurrentThread();
@@ -61,7 +58,7 @@ void PolicyWarningDownloadDialogBridge::OnDownloadDestroyed(
     download::DownloadItem* download_item) {
   auto iter = std::ranges::find(download_items_, download_item);
   if (iter != download_items_.end()) {
-    (*iter)->RemoveObserver(this);
+    download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
   }
 }
@@ -72,7 +69,7 @@ void PolicyWarningDownloadDialogBridge::Accepted(
   download::DownloadItem* download = DownloadDialogUtils::FindAndRemoveDownload(
       &download_items_, download_guid);
   if (download) {
-    download->RemoveObserver(this);
+    download_observations_.RemoveObservation(download);
     download->ValidateDangerousDownload();
   }
 }
@@ -83,7 +80,7 @@ void PolicyWarningDownloadDialogBridge::Cancelled(
   download::DownloadItem* download = DownloadDialogUtils::FindAndRemoveDownload(
       &download_items_, download_guid);
   if (download) {
-    download->RemoveObserver(this);
+    download_observations_.RemoveObservation(download);
     DownloadController::ScheduleRemoveDownloadItem(download);
   }
 }
