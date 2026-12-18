@@ -18,6 +18,20 @@ namespace agents {
 struct Agent;
 class AgentToolbarButtonsContainer;
 
+// Corner radius of agent buttons in the tab strip. Matches
+// TabStripNudgeButton::GetCornerRadius() and TabStripGlicButton.
+inline constexpr int kTabStripCornerRadius = 10;
+
+// Returns whether tab strip buttons in `browser` use the fallback colors for
+// custom extension themes.
+bool ShouldUseTabStripThemeFallback(BrowserWindowInterface* browser);
+
+// Sets `button`'s background and foreground colors to match
+// TabStripGlicButton, using the custom extension theme fallback colors when
+// `use_custom_theme_fallback` is true.
+void SetTabStripGlicButtonColorIds(TabStripControlButton& button,
+                                   bool use_custom_theme_fallback);
+
 // Tab strip entry point for a single agent, styled to match TabStripGlicButton
 // when Gemini is hosted in the horizontal tab strip.
 class AgentTabStripButton : public TabStripControlButton,
@@ -59,7 +73,6 @@ class AgentTabStripButton : public TabStripControlButton,
   ui::ColorId GetStatusOverlayHaloColorId() override;
 
   void ButtonPressed(const ui::Event& event);
-  bool ShouldApplyCustomThemeFallback() const;
   void ApplyThemeColorIds();
 
   std::optional<bool> using_custom_theme_fallback_;

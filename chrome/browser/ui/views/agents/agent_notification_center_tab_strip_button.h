@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_NOTIFICATION_CENTER_TAB_STRIP_BUTTON_H_
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_NOTIFICATION_CENTER_TAB_STRIP_BUTTON_H_
 
+#include <optional>
+
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -59,6 +62,12 @@ class AgentNotificationCenterTabStripButton
   // AgentNotificationCenterButtonBase:
   int GetStatusIconSize() const override;
   ui::ColorId GetStatusIconColorId() override;
+
+  void ApplyThemeColorIds();
+
+  const raw_ptr<BrowserWindowInterface> browser_;
+  std::optional<bool> using_custom_theme_fallback_;
+  bool suppress_color_updates_ = false;
 };
 
 }  // namespace agents

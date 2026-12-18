@@ -30,12 +30,33 @@
 
 namespace agents {
 
-namespace {
+bool ShouldUseTabStripThemeFallback(BrowserWindowInterface* browser) {
+  Profile* profile = browser ? browser->GetProfile() : nullptr;
+  ThemeService* theme_service =
+      profile ? ThemeServiceFactory::GetForProfile(profile) : nullptr;
+  return theme_service && theme_service->UsingExtensionTheme();
+}
 
-// Matches TabStripNudgeButton::GetCornerRadius() / TabStripGlicButton.
-constexpr int kCornerRadius = 10;
-
-}  // namespace
+void SetTabStripGlicButtonColorIds(TabStripControlButton& button,
+                                   bool use_custom_theme_fallback) {
+  if (use_custom_theme_fallback) {
+    button.SetBackgroundFrameActiveColorId(
+        kColorNewTabButtonCRBackgroundFrameActive);
+    button.SetBackgroundFrameInactiveColorId(
+        kColorNewTabButtonCRBackgroundFrameInactive);
+    button.SetForegroundFrameActiveColorId(
+        kColorTabForegroundInactiveFrameActive);
+    button.SetForegroundFrameInactiveColorId(
+        kColorTabForegroundInactiveFrameInactive);
+  } else {
+    button.SetBackgroundFrameActiveColorId(ui::kColorSysBase);
+    button.SetBackgroundFrameInactiveColorId(
+        kColorNewTabButtonCRBackgroundFrameInactive);
+    button.SetForegroundFrameActiveColorId(ui::kColorSysOnSurface);
+    button.SetForegroundFrameInactiveColorId(
+        kColorNewTabButtonForegroundFrameInactive);
+  }
+}
 
 AgentTabStripButton::AgentTabStripButton(
     BrowserWindowInterface* browser,
@@ -71,7 +92,7 @@ views::LabelButton* AgentTabStripButton::GetLabelButton() {
 }
 
 int AgentTabStripButton::GetCornerRadius() const {
-  return kCornerRadius;
+  return kTabStripCornerRadius;
 }
 
 void AgentTabStripButton::UpdateIcon() {
@@ -191,38 +212,18 @@ void AgentTabStripButton::ButtonPressed(const ui::Event& event) {
   HandleButtonPressed(event);
 }
 
-bool AgentTabStripButton::ShouldApplyCustomThemeFallback() const {
-  Profile* profile = browser() ? browser()->GetProfile() : nullptr;
-  ThemeService* theme_service =
-      profile ? ThemeServiceFactory::GetForProfile(profile) : nullptr;
-  return theme_service && theme_service->UsingExtensionTheme();
-}
-
 void AgentTabStripButton::ApplyThemeColorIds() {
-  const bool use_custom_theme_fallback = ShouldApplyCustomThemeFallback();
+  const bool use_custom_theme_fallback =
+      ShouldUseTabStripThemeFallback(browser());
   if (using_custom_theme_fallback_ == use_custom_theme_fallback) {
     return;
   }
   using_custom_theme_fallback_ = use_custom_theme_fallback;
 
-  // Match TabStripGlicButton's active/inactive background and foreground
-  // colors, including custom extension theme fallback. Suppress per-setter
-  // UpdateColors() calls; callers run UpdateColors() once afterward.
+  // Suppress per-setter UpdateColors() calls; callers run UpdateColors() once
+  // afterward.
   base::AutoReset<bool> suppress(&suppress_color_updates_, true);
-  if (use_custom_theme_fallback) {
-    SetBackgroundFrameActiveColorId(kColorNewTabButtonCRBackgroundFrameActive);
-    SetBackgroundFrameInactiveColorId(
-        kColorNewTabButtonCRBackgroundFrameInactive);
-    SetForegroundFrameActiveColorId(kColorTabForegroundInactiveFrameActive);
-    SetForegroundFrameInactiveColorId(kColorTabForegroundInactiveFrameInactive);
-  } else {
-    SetBackgroundFrameActiveColorId(ui::kColorSysBase);
-    SetBackgroundFrameInactiveColorId(
-        kColorNewTabButtonCRBackgroundFrameInactive);
-    SetForegroundFrameActiveColorId(ui::kColorSysOnSurface);
-    SetForegroundFrameInactiveColorId(
-        kColorNewTabButtonForegroundFrameInactive);
-  }
+  SetTabStripGlicButtonColorIds(*this, use_custom_theme_fallback);
 }
 
 BEGIN_METADATA(AgentTabStripButton)
