@@ -8177,6 +8177,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.ScreenCaptureKit.SessionCache.Latency.{CaptureType}"
+    units="ms" expires_after="2027-12-01">
+  <owner>behery@chromium.org</owner>
+  <owner>tovep@chromium.org</owner>
+  <owner>kron@chromium.org</owner>
+  <owner>webrtc-video@google.com</owner>
+  <summary>
+    Records the elapsed duration from calling
+    NativeScreenCapturePickerMac::CaptureScreenshot() until a non-empty frame is
+    delivered for {CaptureType} on a retained macOS SCContentSharingPicker
+    session. Failed captures, timeouts, evictions, and non-retained sessions are
+    excluded (session endings are tracked in
+    Media.ScreenCaptureKit.SessionCache.SessionEndReason). Coalesced requests
+    each record their own wait duration.
+  </summary>
+  <token key="CaptureType">
+    <variant name="Cached"
+        summary="a repeat screenshot reusing a cached filter without the
+                 picker fade-out delay"/>
+    <variant name="Uncached"
+        summary="an initial screenshot after a picker prompt (includes the
+                 picker fade-out delay)"/>
+  </token>
+</histogram>
+
 <histogram name="Media.ScreenCaptureKit.SessionCache.SessionEndReason"
     enum="ScreenCaptureKitSessionCacheEndReason" expires_after="2027-12-01">
   <owner>behery@chromium.org</owner>

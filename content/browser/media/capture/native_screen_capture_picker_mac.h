@@ -222,6 +222,16 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   friend class NativeScreenCapturePickerMacTest;
   using ScreenshotCallback = base::OnceCallback<void(const SkBitmap&)>;
 
+  struct PendingScreenshotRequest {
+    explicit PendingScreenshotRequest(ScreenshotCallback callback);
+    PendingScreenshotRequest(PendingScreenshotRequest&&);
+    PendingScreenshotRequest& operator=(PendingScreenshotRequest&&);
+    ~PendingScreenshotRequest();
+
+    ScreenshotCallback callback;
+    base::ElapsedTimer timer;
+  };
+
   struct CaptureSession {
     CaptureSession();
     ~CaptureSession();
@@ -247,10 +257,10 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     // Timer to cleanup the session state, either after the device is closed or
     // once a retained session has been idle for `idle_timeout`.
     base::OneShotTimer cleanup_timer;
-    // Callbacks coalesced into an in-flight screenshot on this session.
+    // Requests coalesced into an in-flight screenshot on this session.
     // Non-empty from `CaptureScreenshot()` (including `kPickerFadeOutDelay`)
     // until completion or session eviction.
-    std::vector<ScreenshotCallback> pending_screenshot_callbacks;
+    std::vector<PendingScreenshotRequest> pending_screenshot_requests;
 
     std::optional<desktop_capture::ApplicationAudioCaptureId>
         primary_audio_capture_id;
@@ -301,18 +311,21 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
 
   void ScheduleCleanup(DesktopMediaID::Id id);
   // Removes session state without invoking callbacks. Callers must run the
-  // returned callbacks after updating picker state (e.g.
-  // `MaybeDeactivatePicker()`).
-  [[nodiscard]] std::vector<ScreenshotCallback>
-  TakePendingCallbacksAndEraseSession(DesktopMediaID::Id id);
-  [[nodiscard]] std::vector<ScreenshotCallback>
-  TakePendingCallbacksAndEraseRetainedSessionsIf(
+  // returned requests via `ResolveScreenshotRequests()` after updating picker
+  // state (e.g. `MaybeDeactivatePicker()`).
+  [[nodiscard]] std::vector<PendingScreenshotRequest>
+  TakePendingRequestsAndEraseSession(DesktopMediaID::Id id);
+  [[nodiscard]] std::vector<PendingScreenshotRequest>
+  TakePendingRequestsAndEraseRetainedSessionsIf(
       base::FunctionRef<bool(DesktopMediaID::Id, const CaptureSession&)>
           predicate,
       ScreenCaptureKitSessionCacheEndReason reason);
-  [[nodiscard]] std::vector<ScreenshotCallback>
-  TakeAllPendingCallbacksAndEraseSessions(
+  [[nodiscard]] std::vector<PendingScreenshotRequest>
+  TakeAllPendingRequestsAndEraseSessions(
       ScreenCaptureKitSessionCacheEndReason reason);
+  static void ResolveScreenshotRequests(
+      std::vector<PendingScreenshotRequest> requests,
+      const SkBitmap& bitmap);
   void CleanupContentFilter(DesktopMediaID::Id id);
   void OnRetainedSessionIdleTimeout(DesktopMediaID::Id id);
   void StartRetainedSessionIdleTimer(DesktopMediaID::Id session_id,

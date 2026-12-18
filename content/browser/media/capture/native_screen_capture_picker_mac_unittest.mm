@@ -2840,6 +2840,116 @@ TEST_F(NativeScreenCapturePickerMacTest,
   }
 }
 
+TEST_F(NativeScreenCapturePickerMacTest,
+       SessionCacheLatencyLogsUncachedAndCachedVariants) {
+  if (@available(macOS 14.0, *)) {
+    base::HistogramTester histogram_tester;
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(session_id, kTestIdleTimeout));
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+    g_defer_fake_stream_delivery = true;
+
+    // Initial (uncached) capture includes the picker fade-out delay plus stream
+    // frame delivery time.
+    base::test::TestFuture<const SkBitmap&> uncached_future;
+    picker_mac->CaptureScreenshot(session_id, uncached_future.GetCallback());
+    task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
+    ASSERT_EQ(g_deferred_fake_streams.count, 1u);
+    task_environment_.FastForwardBy(base::Milliseconds(40));
+    [g_deferred_fake_streams[0] deliverFakeFrame];
+    ASSERT_TRUE(uncached_future.IsReady());
+    EXPECT_FALSE(uncached_future.Get().drawsNothing());
+
+    histogram_tester.ExpectUniqueTimeSample(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Uncached",
+        kScreenshotFadeOutDelay + base::Milliseconds(40), 1);
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached", 0);
+
+    // Repeat (cached) capture skips the fade-out delay; each coalesced request
+    // records its own wait duration before any callbacks run, so work inside
+    // an earlier callback does not skew a sibling request's latency.
+    base::test::TestFuture<const SkBitmap&> cached_future_1;
+    base::test::TestFuture<const SkBitmap&> cached_future_2;
+    picker_mac->CaptureScreenshot(
+        session_id, base::BindLambdaForTesting([&](const SkBitmap& bitmap) {
+          task_environment_.FastForwardBy(base::Milliseconds(100));
+          cached_future_1.SetValue(bitmap);
+        }));
+    ASSERT_EQ(g_deferred_fake_streams.count, 2u);
+    task_environment_.FastForwardBy(base::Milliseconds(20));
+    picker_mac->CaptureScreenshot(session_id, cached_future_2.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(30));
+    [g_deferred_fake_streams[1] deliverFakeFrame];
+    ASSERT_TRUE(cached_future_1.IsReady());
+    ASSERT_TRUE(cached_future_2.IsReady());
+
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached", 2);
+    histogram_tester.ExpectTimeBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached",
+        base::Milliseconds(50), 1);
+    histogram_tester.ExpectTimeBucketCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached",
+        base::Milliseconds(30), 1);
+  }
+}
+
+TEST_F(NativeScreenCapturePickerMacTest,
+       SessionCacheLatencyExcludesFailuresAndUnretainedSessions) {
+  if (@available(macOS 14.0, *)) {
+    base::HistogramTester histogram_tester;
+    NativeScreenCapturePickerMac* picker_mac =
+        NativeScreenCapturePickerMac::GetInstance();
+    ASSERT_NO_FATAL_FAILURE(SetUpFakeFrame());
+
+    // Unretained successful capture does not record session cache latency.
+    const DesktopMediaID::Id unretained_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_FALSE(CaptureScreenshotAndWait(unretained_id).drawsNothing());
+
+    // Retained failed initial capture does not record session cache latency.
+    const DesktopMediaID::Id failed_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_TRUE(
+        picker_mac->RetainSessionForScreenshots(failed_id, kTestIdleTimeout));
+    g_fake_stream_error = [NSError errorWithDomain:@"TestDomain"
+                                              code:-1
+                                          userInfo:nil];
+    EXPECT_TRUE(CaptureScreenshotAndWait(failed_id).drawsNothing());
+
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Uncached", 0);
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached", 0);
+
+    // Retained failed repeat capture does not record cached latency.
+    g_fake_stream_error = nil;
+    const DesktopMediaID::Id repeat_failed_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    ASSERT_TRUE(picker_mac->RetainSessionForScreenshots(repeat_failed_id,
+                                                        kTestIdleTimeout));
+    ASSERT_FALSE(CaptureScreenshotAndWait(repeat_failed_id).drawsNothing());
+    g_fake_stream_error = [NSError errorWithDomain:@"TestDomain"
+                                              code:-3801
+                                          userInfo:nil];
+    base::test::TestFuture<const SkBitmap&> repeat_failed_future;
+    picker_mac->CaptureScreenshot(repeat_failed_id,
+                                  repeat_failed_future.GetCallback());
+    ASSERT_TRUE(repeat_failed_future.IsReady());
+    EXPECT_TRUE(repeat_failed_future.Get().drawsNothing());
+
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Uncached", 1);
+    histogram_tester.ExpectTotalCount(
+        "Media.ScreenCaptureKit.SessionCache.Latency.Cached", 0);
+  }
+}
+
 struct MaxIdleTimeoutParamTestCase {
   std::string_view name;
   std::string_view param_value;
