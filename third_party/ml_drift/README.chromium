@@ -2,8 +2,8 @@ Name: ML Drift
 Short Name: ml-drift
 URL: https://github.com/google-ai-edge/ml-drift
 Version: N/A
-Revision: a575efa02cd528d9e3bbe7f6e1d2d865fcd6cb3a
-Date: 2026-12-07
+Revision: 2a0dc984744d8d253ab9afbefbbbb71d8bd49e65
+Date: 2026-12-17
 Update Mechanism: Manual
 License: Apache-2.0
 License File: LICENSE
