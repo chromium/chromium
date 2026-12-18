@@ -91,8 +91,6 @@ const PrefMappingEntry kMappings[] = {
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCIPHandlingUrl", prefs::kWebRTCIPHandlingUrl,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"webRTCPostQuantumKeyAgreement", prefs::kWebRTCPostQuantumKeyAgreement,
-     APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCDiagnosticLogCollectionAllowedForOrigins",
      prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},

@@ -53,6 +53,15 @@ TEST_F(RendererPreferencesUtilTest, WebRTCPostQuantumKeyAgreement) {
     EXPECT_EQ(renderer_preferences.webrtc_post_quantum_key_agreement,
               expected_values[i]);
   }
+
+  profile_.GetTestingPrefService()->RemoveManagedPref(
+      prefs::kWebRTCPostQuantumKeyAgreement);
+  blink::RendererPreferences renderer_preferences;
+  renderer_preferences.webrtc_post_quantum_key_agreement = true;
+  renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                      &profile_);
+  EXPECT_EQ(renderer_preferences.webrtc_post_quantum_key_agreement,
+            std::nullopt);
 }
 
 TEST_F(RendererPreferencesUtilTest, WebRTCRtpHeaderEncryptionEnabled) {

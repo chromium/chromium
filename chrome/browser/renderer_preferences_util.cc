@@ -198,6 +198,8 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
           prefs::kWebRTCPostQuantumKeyAgreement)) {
     prefs->webrtc_post_quantum_key_agreement =
         pref_service->GetBoolean(prefs::kWebRTCPostQuantumKeyAgreement);
+  } else {
+    prefs->webrtc_post_quantum_key_agreement = std::nullopt;
   }
   if (pref_service->IsManagedPreference(
           prefs::kWebRTCRtpHeaderEncryptionEnabled)) {

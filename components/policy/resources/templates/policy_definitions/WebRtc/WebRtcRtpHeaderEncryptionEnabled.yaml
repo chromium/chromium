@@ -5,11 +5,12 @@ desc: |-
   for WebRTC.
 
   If this policy is set to Enabled, RTP header encryption is negotiated for
-  WebRTC unless the site sets rtpHeaderEncryptionPolicy to "disable".
+  WebRTC unless the site sets the rtpHeaderEncryptionPolicy option of its
+  WebRTC configuration to "disable".
 
   If this policy is set to Disabled, RTP header encryption is neither offered
-  nor accepted for WebRTC unless the site sets rtpHeaderEncryptionPolicy to
-  "require".
+  nor accepted for WebRTC unless the site sets the rtpHeaderEncryptionPolicy
+  option of its WebRTC configuration to "require".
 
   If this policy is not set, the value would be set by the default rollout
   process for RTP header encryption for WebRTC.
