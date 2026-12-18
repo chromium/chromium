@@ -21,6 +21,7 @@
 #import "base/files/file_util.h"
 #import "base/logging.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/no_destructor.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/string_split.h"
 #import "base/strings/sys_string_conversions.h"
@@ -46,10 +47,12 @@
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate.h"
 #import "components/sync_device_info/device_info_sync_service.h"
+#import "crypto/scoped_fake_unexportable_key_provider.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/aim/model/mock_ios_chrome_aim_eligibility_service.h"
 #import "ios/chrome/browser/composebox/model/mock_ios_contextual_search_service.h"
 #import "ios/chrome/browser/drive/model/test_drive_service.h"
+#import "ios/chrome/browser/enterprise/client_certificates/cert_utils.h"
 #import "ios/chrome/browser/flags/chrome_switches.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
@@ -433,6 +436,15 @@ void AppendCommandLineSwitches(base::CommandLine* command_line) {
 void SetUpTestsIfPresent() {
   base::test::AllowCheckIsTestForTesting();
   chrome_test_util::StartFakeGCMServer();
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          test_switches::kEnableFakeUnexportableKeyProvider)) {
+    client_certificates::SetAccessGroupHookForTesting(
+        []() -> std::optional<std::string> {
+          return "test.client_certificates.access_group";
+        });
+    static base::NoDestructor<crypto::ScopedFakeUnexportableKeyProvider>
+        key_provider;
+  }
 }
 
 void RunTestsIfPresent() {

@@ -10,10 +10,10 @@ source_set("eg2_tests") {
 
   deps = [
     "//base",
-    "//base/test:test_support",
     "//components/enterprise",
     "//components/policy:generated",
     "//components/strings",
+    "//ios/chrome/browser/enterprise/common/test:eg_test_support+eg2",
     "//ios/chrome/browser/policy/model:eg_test_support+eg2",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",

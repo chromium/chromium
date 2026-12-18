@@ -33,6 +33,18 @@ extern const char kEnableFakeTabGroupSyncService[];
 // Switch used to enable FakeExtensionService for testing.
 extern const char kEnableFakeExtensionService[];
 
+// Switch used to install `crypto::ScopedFakeUnexportableKeyProvider` globally
+// for the entire app process (affecting all callers of
+// `crypto::GetUnexportableKeyProvider()`, not only client certificates) and
+// configure a test keychain access group for client certificate provisioning
+// in EarlGrey tests (iOS Simulator has no Secure Enclave). Note: software keys
+// hit `NOTREACHED()` in `GetSecKeyRef()`, so this switch only supports
+// provisioning and status inspection (`GetCurrentStatus()` /
+// `chrome://connectors-internals`), not `SecIdentityRef` creation
+// (`GetManagedIdentityIOS()` / mTLS client auth).
+inline constexpr char kEnableFakeUnexportableKeyProvider[] =
+    "enable-fake-unexportable-key-provider";
+
 // Switch used to enable FakeChromeLensViewFinderController for testing.
 extern const char kEnableFakeLensViewFinder[];
 

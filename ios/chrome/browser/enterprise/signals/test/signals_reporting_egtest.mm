@@ -11,12 +11,12 @@
 #import "base/json/json_reader.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/test/ios/wait_util.h"
 #import "base/values.h"
 #import "components/enterprise/browser/enterprise_switches.h"
 #import "components/enterprise/browser/reporting/reporting_features.h"
 #import "components/policy/policy_constants.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/enterprise/common/test/connectors_internals_earl_grey_utils.h"
 #import "ios/chrome/browser/policy/model/policy_app_interface.h"
 #import "ios/chrome/browser/policy/model/policy_earl_grey_utils.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -33,6 +33,8 @@ using policy_test_utils::MergePolicy;
 using policy_test_utils::SetPolicy;
 
 namespace {
+
+constexpr char kSignalsReportingTab[] = "signals-reporting";
 
 // Ids of the device signals disclosure bullets in chrome://management. They
 // are only un-hidden when `deviceSignalsDisclosureEnabled` is true, which
@@ -55,67 +57,6 @@ const char kManagedInfoId[] = "managed-info";
 ElementSelector* VisibleElementSelector(std::string_view element_id) {
   return [ElementSelector
       selectorWithCSSSelector:base::StrCat({"#", element_id, ":not(.hidden)"})];
-}
-
-// Returns the chrome://connectors-internals URL.
-GURL ConnectorsInternalsURL() {
-  return GURL(base::StrCat({"chrome://", kChromeUIConnectorsInternalsHost}));
-}
-
-// Returns a selector matching the element matching `css_selector` inside the
-// "Signals Reporting" tab of chrome://connectors-internals. The tab is built
-// out of nested custom elements, so the shadow roots have to be traversed.
-ElementSelector* SignalsReportingElementSelector(
-    std::string_view css_selector) {
-  return [ElementSelector
-      selectorWithCSSSelector:base::StrCat({"connectors-internals-app",
-                                            kElementSelectorShadowDelimiter,
-                                            "connectors-tabs",
-                                            kElementSelectorShadowDelimiter,
-                                            "signals-reporting",
-                                            kElementSelectorShadowDelimiter,
-                                            css_selector})];
-}
-
-// Returns the JavaScript evaluating to the `innerText` of the element matching
-// `css_selector` in the "Signals Reporting" tab, or to an empty string while
-// the tab is still initializing and the element does not exist yet.
-NSString* SignalsReportingFieldTextScript(std::string_view css_selector) {
-  return
-      [NSString stringWithFormat:@"(function() {"
-                                  "  const element = %@;"
-                                  "  return element ? element.innerText : '';"
-                                  "})()",
-                                 SignalsReportingElementSelector(css_selector)
-                                     .selectorScript];
-}
-
-// Evaluates `script` in the current web state and returns its result, or an
-// empty string if it did not evaluate to a string.
-NSString* EvaluateStringScript(NSString* script) {
-  base::Value value = [ChromeEarlGrey evaluateJavaScript:script];
-  return value.is_string() ? base::SysUTF8ToNSString(value.GetString()) : @"";
-}
-
-// Returns the `innerText` of the element matching `css_selector` in the
-// "Signals Reporting" tab.
-NSString* SignalsReportingFieldText(std::string_view css_selector) {
-  return EvaluateStringScript(SignalsReportingFieldTextScript(css_selector));
-}
-// Waits until the element matching `css_selector` in the "Signals Reporting"
-// tab has a non-empty `innerText`, and returns it.
-NSString* WaitForSignalsReportingFieldText(std::string_view css_selector) {
-  NSString* script = SignalsReportingFieldTextScript(css_selector);
-  __block NSString* field_text = @"";
-  GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
-
-                 base::test::ios::kWaitForActionTimeout,
-                 ^{
-                   field_text = EvaluateStringScript(script);
-                   return field_text.length > 0;
-                 }),
-             @"Timed out waiting for the signals reporting tab to render.");
-  return field_text;
 }
 
 // Returns the value of `key` in `signals`, or nil if it is absent. Signals are
@@ -252,14 +193,16 @@ NSString* SignalValue(const base::DictValue& signals, const char* key) {
 
   [ChromeEarlGrey loadURL:ConnectorsInternalsURL()];
 
-  NSString* enabled_text =
-      WaitForSignalsReportingFieldText("#signals-reporting-enabled");
+  NSString* enabled_text = WaitForConnectorsInternalsFieldText(
+      kSignalsReportingTab, "#signals-reporting-enabled");
   GREYAssertEqualObjects(@"false", enabled_text,
                          @"Security signals reporting should be disabled.");
 
   // No signals should have been collected.
-  GREYAssertEqualObjects(@"{}", SignalsReportingFieldText("#signals-json"),
-                         @"Signals were unexpectedly collected.");
+  GREYAssertEqualObjects(
+      @"{}",
+      ConnectorsInternalsFieldText(kSignalsReportingTab, "#signals-json"),
+      @"Signals were unexpectedly collected.");
 }
 
 // Tests that enabling the UserSecuritySignalsReporting policy makes Chrome
@@ -271,12 +214,13 @@ NSString* SignalValue(const base::DictValue& signals, const char* key) {
 
   [ChromeEarlGrey loadURL:ConnectorsInternalsURL()];
 
-  NSString* enabled_text =
-      WaitForSignalsReportingFieldText("#signals-reporting-enabled");
+  NSString* enabled_text = WaitForConnectorsInternalsFieldText(
+      kSignalsReportingTab, "#signals-reporting-enabled");
   GREYAssertEqualObjects(@"true", enabled_text,
                          @"Security signals reporting should be enabled.");
 
-  NSString* signals_json = WaitForSignalsReportingFieldText("#signals-json");
+  NSString* signals_json = WaitForConnectorsInternalsFieldText(
+      kSignalsReportingTab, "#signals-json");
   std::optional<base::DictValue> parsed_signals = base::JSONReader::ReadDict(
       base::SysNSStringToUTF8(signals_json), base::JSON_PARSE_RFC);
   GREYAssertTrue(parsed_signals.has_value(),
@@ -375,7 +319,8 @@ NSString* SignalValue(const base::DictValue& signals, const char* key) {
 
   [ChromeEarlGrey loadURL:ConnectorsInternalsURL()];
 
-  NSString* error_text = WaitForSignalsReportingFieldText("#error-text");
+  NSString* error_text =
+      WaitForConnectorsInternalsFieldText(kSignalsReportingTab, "#error-text");
   GREYAssertTrue(
       [error_text containsString:@"unsupported on the current platform"],
       @"Unexpected error text: %@", error_text);

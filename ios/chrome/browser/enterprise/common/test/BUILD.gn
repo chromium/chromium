@@ -19,3 +19,23 @@ source_set("test") {
     "//url",
   ]
 }
+
+source_set("eg_test_support+eg2") {
+  configs += [ "//build/config/ios:xctest_config" ]
+  testonly = true
+  sources = [
+    "connectors_internals_earl_grey_utils.h",
+    "connectors_internals_earl_grey_utils.mm",
+  ]
+  public_deps = [
+    "//base",
+    "//base/test:test_support",
+  ]
+  deps = [
+    "//ios/chrome/browser/shared/model/url:constants",
+    "//ios/chrome/test/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//ios/web/public/test:element_selector",
+    "//url",
+  ]
+}

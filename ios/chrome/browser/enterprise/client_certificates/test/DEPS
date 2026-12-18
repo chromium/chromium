@@ -1,0 +1,7 @@
+specific_include_rules = {
+  "client_certificates_egtest\\.mm": [
+    # keep-sorted start
+    "+components/policy/proto/cloud_policy.pb.h",
+    # keep-sorted end
+  ],
+}
