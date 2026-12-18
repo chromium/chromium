@@ -278,6 +278,20 @@ tbody tr:hover {
   color: rgb(197, 34, 31);
 }
 
+.host-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+  padding-left: 156px;
+}
+
+.host-presets-label {
+  font-size: 12px;
+  color: var(--cr-secondary-text-color);
+}
+
 .param-chips-row {
   display: flex;
   flex-wrap: wrap;
