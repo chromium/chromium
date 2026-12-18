@@ -9,6 +9,7 @@ import textwrap
 import unittest
 
 from create_update_cl import (
+    BlockedUpdate,
     CreateCommitDescription,
     CreateCommitTitle,
     CreateCommitTitleForBreakingUpdate,
@@ -384,6 +385,87 @@ class CombineInclusiveLanguageConfigTests(unittest.TestCase):
             str(context.exception),
             "The Rust block in inclusive language config is not contiguous",
         )
+
+
+class BlockedUpdatesTests(unittest.TestCase):
+    @patch('create_update_cl.UpdateCrate')
+    @patch('create_update_cl.FindDiffOfCrateUpdate')
+    @patch('create_update_cl.FindUpdateableCrates')
+    @patch('create_update_cl.CheckoutInitialBranch')
+    @patch('create_update_cl.GetMissingCrates')
+    @patch('create_update_cl.DoArgsAskForBreakingChanges')
+    @patch('create_update_cl.LoadBlockedUpdates')
+    def testAutoUpdateSkipsBlockedUpdates(
+        self,
+        mock_blocked,
+        mock_breaking,
+        mock_missing,
+        mock_checkout,
+        mock_find_updates,
+        mock_find_diff,
+        mock_update_crate,
+    ):
+        mock_blocked.return_value = {
+            'blocked_crate': [
+                BlockedUpdate(
+                    crate_name='blocked_crate',
+                    to_spec='1.1.0',
+                    bug='https://crbug.com/555',
+                )
+            ],
+            'blocked_dep': [
+                BlockedUpdate(
+                    crate_name='blocked_dep',
+                    to_spec='2.1.0',
+                    bug='https://crbug.com/666',
+                )
+            ],
+        }
+        mock_breaking.return_value = False
+        mock_missing.return_value = []
+        mock_find_updates.return_value = [
+            ('blocked_crate@1.0.0', 'blocked_crate@1.1.0'),
+            ('pulls_blocked@1.0.0', 'pulls_blocked@1.1.0'),
+            ('ok_crate@1.0.0', 'ok_crate@1.1.0'),
+        ]
+        pulls_diff = create_update_cl.CratesDiff(
+            updates=[
+                create_update_cl.UpdatedCrate(
+                    'pulls_blocked@1.0.0', 'pulls_blocked@1.1.0'
+                ),
+                create_update_cl.UpdatedCrate(
+                    'blocked_dep@2.0.0', 'blocked_dep@2.1.0'
+                ),
+            ],
+            removed_crate_ids=[],
+            added_crate_ids=[],
+        )
+        ok_diff = create_update_cl.CratesDiff(
+            updates=[
+                create_update_cl.UpdatedCrate(
+                    'ok_crate@1.0.0', 'ok_crate@1.1.0'
+                )
+            ],
+            removed_crate_ids=[],
+            added_crate_ids=[],
+        )
+        mock_find_diff.side_effect = [pulls_diff, ok_diff]
+        mock_update_crate.return_value = ('branch-ok', ok_diff)
+
+        args = MagicMock()
+        args.upstream_branch = 'origin/main'
+        args.chained = False
+        args.remaining_args = []
+        args.skip = []
+        args.upload = False
+
+        create_update_cl.AutoUpdate(args)
+        self.assertEqual(
+            [c[0][0] for c in mock_find_diff.call_args_list],
+            ['pulls_blocked@1.0.0', 'ok_crate@1.0.0'],
+        )
+        self.assertEqual(mock_update_crate.call_count, 1)
+        self.assertEqual(mock_update_crate.call_args[0][1], 'ok_crate@1.0.0')
 
 
 if __name__ == '__main__':

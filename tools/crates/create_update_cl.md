@@ -84,6 +84,25 @@ $ CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow \
     tools/crates/create_update_cl.py auto -- <crate name>
 ```
 
+## Blocking specific crate updates
+
+If a crate update needs to be held back while a bug is being resolved (for
+example when no WIP CL is open on Gerrit), add an entry to
+`tools/crates/create_update_cl.toml` under `[[blocked_updates.<crate_name>]]`
+using the Cargo crate name from `Cargo.lock` / `gnrt_config.toml`:
+
+```toml
+[[blocked_updates.zip]]
+from = "v8"
+to = "v9"
+bug = "https://crbug.com/..."
+```
+
+Each entry takes a Chromium epoch (`"v9"`, `"v0_14"`, `"v0_0_3"`), an exact
+version (`"8.7.0"`), or `"*"` for `to` (and optionally `from`), plus a `bug`
+URL. `create_update_cl.py auto` and the weekly rotation bot skip matching
+updates and report the tracking bug until the entry is removed.
+
 ## New transitive dependencies
 
 Notes from `//third_party/rust/OWNERS-review-checklist.md` apply, in

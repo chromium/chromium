@@ -1,0 +1,23 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# Configuration for `//tools/crates/create_update_cl.py` and automated crate
+# update rotations.
+#
+# To hold back a crate update that is blocked on a bug (for example when no WIP
+# CL is open on Gerrit), add an entry under `blocked_updates.<crate_name>`
+# using the Cargo crate name from `Cargo.lock` / `gnrt_config.toml` (with `-`,
+# not the underscored `third_party/rust/` directory name):
+#
+# [[blocked_updates.zip]]
+# # Required: Chromium epoch (`"v9"`, `"v0_14"`, `"v0_0_3"`), exact version
+# # (`"9.9.0"`), or `"*"` matching target versions to skip.
+# to = "v9"
+# # Optional: Chromium epoch, exact version, or `"*"` matching the currently
+# # vendored version. When omitted, any current version is matched.
+# from = "v8"
+# # Required: Tracking bug URL explaining why the update is blocked.
+# bug = "https://crbug.com/..."
+
+[blocked_updates]

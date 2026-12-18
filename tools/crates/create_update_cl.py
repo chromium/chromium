@@ -21,7 +21,7 @@ import sys
 import textwrap
 import toml
 from dataclasses import dataclass
-from typing import List, Set, Dict
+from typing import Dict, List, Optional, Set, Tuple
 
 THIS_DIR = os.path.dirname(__file__)
 CHROMIUM_DIR = os.path.normpath(os.path.join(THIS_DIR, '..', '..'))
@@ -41,6 +41,12 @@ UPDATE_RUST_SCRIPT = os.path.join(
 
 sys.path.append(CRATES_DIR)
 import crate_utils
+from blocked_updates import (
+    BlockedUpdate,
+    CREATE_UPDATE_CL_CONFIG,
+    FindBlockedUpdate,
+    LoadBlockedUpdates,
+)
 
 # As in `third_party/rust/chromium_crates_io/crate_utils.py`, the following
 # naming conventions are used in this script (illustrated with a crate named
@@ -153,6 +159,19 @@ def GnrtUpdateCrate(
         check_stdout=check_stdout,
         check_exitcode=check_exitcode,
     )
+
+
+def _FindBlockedDiffUpdate(
+    diff: "CratesDiff",
+    blocked_updates: Dict[str, List[BlockedUpdate]],
+) -> Optional[Tuple["UpdatedCrate", BlockedUpdate]]:
+    for update in diff.updates:
+        blocked = FindBlockedUpdate(
+            update.old_crate_id, update.new_crate_id, blocked_updates
+        )
+        if blocked is not None:
+            return (update, blocked)
+    return None
 
 
 @dataclass(eq=True, order=True)
@@ -831,6 +850,22 @@ def AutoUpdate(args):
             + f"{', '.join(skipped_crate_names)}"
         )
 
+    blocked_updates = LoadBlockedUpdates()
+    if blocked_updates:
+        unblocked_updates = []
+        for old_crate_id, new_crate_id in todo_crate_updates:
+            blocked = FindBlockedUpdate(
+                old_crate_id, new_crate_id, blocked_updates
+            )
+            if blocked is not None:
+                print(
+                    f"Skipping {old_crate_id} => {new_crate_id} "
+                    f"(blocked by {blocked.bug})"
+                )
+            else:
+                unblocked_updates.append((old_crate_id, new_crate_id))
+        todo_crate_updates = unblocked_updates
+
     if not todo_crate_updates:
         print("There were no updates - exiting early...")
         return 0
@@ -848,6 +883,26 @@ def AutoUpdate(args):
         for update in todo_crate_updates
         if update_diffs[update[0]].size() != 0
     ]
+
+    if blocked_updates:
+        unblocked_updates = []
+        for old_crate_id, new_crate_id in todo_crate_updates:
+            hit = _FindBlockedDiffUpdate(
+                update_diffs[old_crate_id], blocked_updates
+            )
+            if hit is not None:
+                dep, blocked = hit
+                print(
+                    f"Skipping {old_crate_id} => {new_crate_id} "
+                    f"(pulls in {dep.old_crate_id} => {dep.new_crate_id}, "
+                    f"blocked by {blocked.bug})"
+                )
+            else:
+                unblocked_updates.append((old_crate_id, new_crate_id))
+        todo_crate_updates = unblocked_updates
+        if not todo_crate_updates:
+            print("There were no updates - exiting early...")
+            return 0
 
     # Start with small updates in an attempt to keep CLs small.
     todo_crate_updates = sorted(
