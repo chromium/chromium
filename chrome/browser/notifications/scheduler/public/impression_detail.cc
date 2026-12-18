@@ -20,12 +20,7 @@ ImpressionDetail::ImpressionDetail(
       last_negative_event_ts(last_negative_event_ts),
       last_shown_ts(last_shown_ts) {}
 
-bool ImpressionDetail::operator==(const ImpressionDetail& other) const {
-  return current_max_daily_show == other.current_max_daily_show &&
-         num_shown_today == other.num_shown_today &&
-         num_negative_events == other.num_negative_events &&
-         last_negative_event_ts == other.last_negative_event_ts &&
-         last_shown_ts == other.last_shown_ts;
-}
+bool ImpressionDetail::operator==(const ImpressionDetail& other) const =
+    default;
 
 }  // namespace notifications

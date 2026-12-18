@@ -10,11 +10,7 @@ ThrottleConfig::ThrottleConfig() = default;
 
 ThrottleConfig::ThrottleConfig(const ThrottleConfig& other) = default;
 
-bool ThrottleConfig::operator==(const ThrottleConfig& other) const {
-  return suppression_duration == other.suppression_duration &&
-         negative_action_count_threshold ==
-             other.negative_action_count_threshold;
-}
+bool ThrottleConfig::operator==(const ThrottleConfig& other) const = default;
 
 ThrottleConfig::~ThrottleConfig() = default;
 

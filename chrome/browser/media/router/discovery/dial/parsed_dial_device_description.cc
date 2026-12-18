@@ -28,10 +28,6 @@ ParsedDialDeviceDescription& ParsedDialDeviceDescription::operator=(
 }
 
 bool ParsedDialDeviceDescription::operator==(
-    const ParsedDialDeviceDescription& other) const {
-  return unique_id == other.unique_id && friendly_name == other.friendly_name &&
-         model_name == other.model_name && device_type == other.device_type &&
-         app_url == other.app_url;
-}
+    const ParsedDialDeviceDescription& other) const = default;
 
 }  // namespace media_router

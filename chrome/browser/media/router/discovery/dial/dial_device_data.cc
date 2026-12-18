@@ -72,9 +72,6 @@ DialDeviceDescriptionData::DialDeviceDescriptionData(
     : device_description(device_description), app_url(app_url) {}
 
 bool DialDeviceDescriptionData::operator==(
-    const DialDeviceDescriptionData& other_data) const {
-  return device_description == other_data.device_description &&
-         app_url == other_data.app_url;
-}
+    const DialDeviceDescriptionData& other_data) const = default;
 
 }  // namespace media_router

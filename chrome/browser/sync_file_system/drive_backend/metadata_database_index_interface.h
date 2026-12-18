@@ -25,9 +25,11 @@ struct ParentIDAndTitle {
 
   ParentIDAndTitle();
   ParentIDAndTitle(int64_t parent_id, const std::string& title);
+
+  friend bool operator==(const ParentIDAndTitle& left,
+                         const ParentIDAndTitle& right);
 };
 
-bool operator==(const ParentIDAndTitle& left, const ParentIDAndTitle& right);
 bool operator<(const ParentIDAndTitle& left, const ParentIDAndTitle& right);
 
 // Interface class to maintain indexes of MetadataDatabase.

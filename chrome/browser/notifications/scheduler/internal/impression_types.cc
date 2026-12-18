@@ -23,14 +23,7 @@ Impression& Impression::operator=(Impression&& other) = default;
 
 Impression::~Impression() = default;
 
-bool Impression::operator==(const Impression& other) const {
-  return create_time == other.create_time && feedback == other.feedback &&
-         impression == other.impression && integrated == other.integrated &&
-         guid == other.guid && type == other.type &&
-         impression_mapping == other.impression_mapping &&
-         custom_data == other.custom_data &&
-         ignore_timeout_duration == other.ignore_timeout_duration;
-}
+bool Impression::operator==(const Impression& other) const = default;
 
 SuppressionInfo::SuppressionInfo(const base::Time& last_trigger,
                                  const base::TimeDelta& duration)
@@ -38,10 +31,7 @@ SuppressionInfo::SuppressionInfo(const base::Time& last_trigger,
 
 SuppressionInfo::SuppressionInfo(const SuppressionInfo& other) = default;
 
-bool SuppressionInfo::operator==(const SuppressionInfo& other) const {
-  return last_trigger_time == other.last_trigger_time &&
-         duration == other.duration && recover_goal == other.recover_goal;
-}
+bool SuppressionInfo::operator==(const SuppressionInfo& other) const = default;
 
 base::Time SuppressionInfo::ReleaseTime() const {
   return last_trigger_time + duration;

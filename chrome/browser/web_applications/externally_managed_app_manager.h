@@ -59,8 +59,8 @@ struct ExternallyManagedAppManagerInstallResult {
   webapps::InstallResultCode code;
   std::optional<webapps::AppId> app_id;
   bool did_uninstall_and_replace = false;
-  // When adding fields, please update the `==` and `<<` operators to include
-  // the new field.
+  // When adding fields, please update the `<<` operator to include the new
+  // field.
 };
 
 // ExternallyManagedAppManager installs, uninstalls, and updates apps that are

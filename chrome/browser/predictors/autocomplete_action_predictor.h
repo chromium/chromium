@@ -154,9 +154,7 @@ class AutocompleteActionPredictor : public KeyedService,
       return std::tie(user_text, url) < std::tie(rhs.user_text, rhs.url);
     }
 
-    bool operator==(const DBCacheKey& rhs) const {
-      return (user_text == rhs.user_text) && (url == rhs.url);
-    }
+    bool operator==(const DBCacheKey& rhs) const = default;
   };
 
   struct DBCacheValue {

@@ -17,12 +17,7 @@ struct SuggestionDetails {
   bool show_quick_accept_annotation = false;
   bool show_setting_link = false;
 
-  bool operator==(const SuggestionDetails& other) const {
-    return text == other.text && confirmed_length == other.confirmed_length &&
-           show_accept_annotation == other.show_accept_annotation &&
-           show_quick_accept_annotation == other.show_quick_accept_annotation &&
-           show_setting_link == other.show_setting_link;
-  }
+  bool operator==(const SuggestionDetails& other) const = default;
 };
 
 }  // namespace ime

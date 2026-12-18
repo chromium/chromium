@@ -36,10 +36,7 @@ class FileChange {
 
   std::string DebugString() const;
 
-  bool operator==(const FileChange& that) const {
-    return change() == that.change() &&
-        file_type() == that.file_type();
-  }
+  bool operator==(const FileChange& that) const = default;
 
  private:
   ChangeType change_;

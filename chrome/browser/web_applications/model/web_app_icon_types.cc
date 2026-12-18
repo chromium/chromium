@@ -5,7 +5,6 @@
 #include "chrome/browser/web_applications/model/web_app_icon_types.h"
 
 #include <algorithm>
-#include <tuple>
 #include <utility>
 
 #include "base/strings/to_string.h"
@@ -138,11 +137,7 @@ bool IconSizes::empty() const {
   return any.empty() && maskable.empty() && monochrome.empty();
 }
 
-bool operator==(const IconSizes& icon_sizes1, const IconSizes& icon_sizes2) {
-  return std::tie(icon_sizes1.any, icon_sizes1.maskable,
-                  icon_sizes1.monochrome) == std::tie(icon_sizes2.any,
-                                                      icon_sizes2.maskable,
-                                                      icon_sizes2.monochrome);
-}
+bool operator==(const IconSizes& icon_sizes1,
+                const IconSizes& icon_sizes2) = default;
 
 }  // namespace web_app

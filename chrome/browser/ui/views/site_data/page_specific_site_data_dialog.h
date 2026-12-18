@@ -31,10 +31,7 @@ struct PageSpecificSiteDataDialogSite {
   ContentSetting setting;
   bool is_fully_partitioned;
 
-  bool operator==(const PageSpecificSiteDataDialogSite& other) const {
-    return std::tie(origin, setting, is_fully_partitioned) ==
-           std::tie(other.origin, other.setting, other.is_fully_partitioned);
-  }
+  bool operator==(const PageSpecificSiteDataDialogSite& other) const = default;
 };
 
 namespace test {

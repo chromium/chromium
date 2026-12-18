@@ -97,13 +97,7 @@ class TabStyle {
           background_color(background_color),
           focus_ring_color(focus_ring_color),
           close_button_focus_ring_color(close_button_focus_ring_color) {}
-    bool operator==(const TabColors& other) const {
-      return std::tie(foreground_color, background_color, focus_ring_color,
-                      close_button_focus_ring_color) ==
-             std::tie(other.foreground_color, other.background_color,
-                      other.focus_ring_color,
-                      other.close_button_focus_ring_color);
-    }
+    bool operator==(const TabColors& other) const = default;
   };
 
   TabStyle(const TabStyle&) = delete;

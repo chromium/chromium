@@ -155,9 +155,7 @@ void SetAlmanacEndpointUrlForTesting(std::optional<std::string> url_override) {
   GetAlmanacEndpointUrlOverride() = std::move(url_override);
 }
 
-bool QueryError::operator==(const QueryError& other) const {
-  return type == other.type && message == other.message;
-}
+bool QueryError::operator==(const QueryError& other) const = default;
 
 std::ostream& operator<<(std::ostream& out, const QueryError& error) {
   switch (error.type) {

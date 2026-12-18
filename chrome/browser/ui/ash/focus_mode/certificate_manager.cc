@@ -302,9 +302,7 @@ CertificateManager::Key::Key(const std::string& label, base::Time expiration)
 
 CertificateManager::Key::Key(const Key& key) = default;
 
-bool CertificateManager::Key::operator==(const Key& other) const {
-  return label == other.label && expiration == other.expiration;
-}
+bool CertificateManager::Key::operator==(const Key& other) const = default;
 
 // static
 std::unique_ptr<CertificateManager> CertificateManager::Create(

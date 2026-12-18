@@ -43,12 +43,7 @@ PageActionState::~PageActionState() = default;
 PageActionState::PageActionState(const PageActionState&) = default;
 PageActionState& PageActionState::operator=(const PageActionState&) = default;
 
-bool PageActionState::operator==(const PageActionState& other) const {
-  return action_id == other.action_id && showing == other.showing &&
-         chip_showing == other.chip_showing &&
-         anchored_message_showing == other.anchored_message_showing &&
-         label == other.label && tooltip == other.tooltip;
-}
+bool PageActionState::operator==(const PageActionState& other) const = default;
 
 // The internal implementation of `PageActionObserver`, that observes a
 // `PageActionModel` and distills it into a public-facing type.

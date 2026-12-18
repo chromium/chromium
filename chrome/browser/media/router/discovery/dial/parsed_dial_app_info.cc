@@ -24,10 +24,7 @@ ParsedDialAppInfo::ParsedDialAppInfo() = default;
 ParsedDialAppInfo::ParsedDialAppInfo(const ParsedDialAppInfo& other) = default;
 ParsedDialAppInfo::~ParsedDialAppInfo() = default;
 
-bool ParsedDialAppInfo::operator==(const ParsedDialAppInfo& other) const {
-  return dial_version == other.dial_version && name == other.name &&
-         allow_stop == other.allow_stop && state == other.state &&
-         href == other.href && extra_data == other.extra_data;
-}
+bool ParsedDialAppInfo::operator==(const ParsedDialAppInfo& other) const =
+    default;
 
 }  // namespace media_router

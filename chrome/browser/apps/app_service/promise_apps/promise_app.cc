@@ -25,12 +25,7 @@ PromiseApp::~PromiseApp() = default;
 PromiseAppIcon::PromiseAppIcon() = default;
 PromiseAppIcon::~PromiseAppIcon() = default;
 
-bool PromiseApp::operator==(const PromiseApp& rhs) const {
-  return this->package_id == rhs.package_id && this->progress == rhs.progress &&
-         this->status == rhs.status && this->name == rhs.name &&
-         this->installed_app_id == rhs.installed_app_id &&
-         this->should_show == rhs.should_show;
-}
+bool PromiseApp::operator==(const PromiseApp& rhs) const = default;
 
 PromiseAppPtr PromiseApp::Clone() const {
   auto promise_app = std::make_unique<PromiseApp>(package_id);

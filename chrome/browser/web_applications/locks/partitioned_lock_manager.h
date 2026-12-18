@@ -64,6 +64,10 @@ class PartitionedLockManager {
 
   struct PartitionedLockRequest {
     PartitionedLockRequest(PartitionedLockId lock_id, LockType type);
+
+    friend bool operator==(const PartitionedLockRequest& x,
+                           const PartitionedLockRequest& y);
+
     PartitionedLockId lock_id;
     LockType type;
   };
@@ -183,8 +187,6 @@ class PartitionedLockManager {
 
 bool operator<(const PartitionedLockManager::PartitionedLockRequest& x,
                const PartitionedLockManager::PartitionedLockRequest& y);
-bool operator==(const PartitionedLockManager::PartitionedLockRequest& x,
-                const PartitionedLockManager::PartitionedLockRequest& y);
 
 }  // namespace web_app
 

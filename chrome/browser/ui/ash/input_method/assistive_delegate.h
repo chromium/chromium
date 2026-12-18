@@ -32,11 +32,7 @@ struct AssistiveWindowButton {
   size_t suggestion_index = -1;
   std::u16string announce_string;
 
-  bool operator==(const AssistiveWindowButton& other) const {
-    return id == other.id && window_type == other.window_type &&
-           suggestion_index == other.suggestion_index &&
-           announce_string == other.announce_string;
-  }
+  bool operator==(const AssistiveWindowButton& other) const = default;
 };
 
 class UI_CHROMEOS_EXPORT AssistiveDelegate {

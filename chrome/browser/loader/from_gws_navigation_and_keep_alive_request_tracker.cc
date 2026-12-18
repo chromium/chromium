@@ -146,7 +146,4 @@ bool FromGWSNavigationAndKeepAliveRequestTracker::FrameCategory::operator<(
 }
 
 bool FromGWSNavigationAndKeepAliveRequestTracker::FrameCategory::operator==(
-    const FrameCategory& rhs) const {
-  return std::tie(initator_rfh_id, category_id, ukm_source_id) ==
-         std::tie(rhs.initator_rfh_id, rhs.category_id, rhs.ukm_source_id);
-}
+    const FrameCategory& rhs) const = default;

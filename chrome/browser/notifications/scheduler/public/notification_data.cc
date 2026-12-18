@@ -20,9 +20,7 @@ NotificationData::Button& NotificationData::Button::operator=(Button&& other) =
 
 NotificationData::Button::~Button() = default;
 
-bool NotificationData::Button::operator==(const Button& other) const {
-  return text == other.text && type == other.type && id == other.id;
-}
+bool NotificationData::Button::operator==(const Button& other) const = default;
 
 NotificationData::NotificationData() = default;
 

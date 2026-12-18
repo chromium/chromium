@@ -359,13 +359,7 @@ bool operator<(const PartitionedLockManager::PartitionedLockRequest& x,
 }
 
 bool operator==(const PartitionedLockManager::PartitionedLockRequest& x,
-                const PartitionedLockManager::PartitionedLockRequest& y) {
-  return x.lock_id == y.lock_id && x.type == y.type;
-}
-
-bool operator!=(const PartitionedLockManager::PartitionedLockRequest& x,
-                const PartitionedLockManager::PartitionedLockRequest& y) {
-  return !(x == y);
-}
+                const PartitionedLockManager::PartitionedLockRequest& y) =
+    default;
 
 }  // namespace web_app

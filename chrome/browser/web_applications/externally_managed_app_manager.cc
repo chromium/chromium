@@ -76,10 +76,7 @@ ExternallyManagedAppManagerInstallResult::
     ~ExternallyManagedAppManagerInstallResult() = default;
 
 bool ExternallyManagedAppManagerInstallResult::operator==(
-    const ExternallyManagedAppManagerInstallResult& other) const {
-  return std::tie(code, app_id, did_uninstall_and_replace) ==
-         std::tie(other.code, other.app_id, other.did_uninstall_and_replace);
-}
+    const ExternallyManagedAppManagerInstallResult& other) const = default;
 
 ExternallyManagedAppManager::ScopedDropRequestsForTesting::
     ScopedDropRequestsForTesting() {

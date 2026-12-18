@@ -29,10 +29,8 @@ OriginAssociations& OriginAssociations::operator=(OriginAssociations&&) =
     default;
 OriginAssociations::~OriginAssociations() = default;
 
-bool OriginAssociations::operator==(const OriginAssociations& other) const {
-  return scope_extensions == other.scope_extensions &&
-         migration_sources == other.migration_sources;
-}
+bool OriginAssociations::operator==(const OriginAssociations& other) const =
+    default;
 
 void WebAppOriginAssociationManager::GetWebAppOriginAssociations(
     const GURL& web_app_identity,

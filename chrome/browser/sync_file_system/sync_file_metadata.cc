@@ -20,11 +20,7 @@ SyncFileMetadata::SyncFileMetadata(SyncFileType file_type,
 
 SyncFileMetadata::~SyncFileMetadata() = default;
 
-bool SyncFileMetadata::operator==(const SyncFileMetadata& that) const {
-  return file_type == that.file_type &&
-         size == that.size &&
-         last_modified == that.last_modified;
-}
+bool SyncFileMetadata::operator==(const SyncFileMetadata& that) const = default;
 
 LocalFileSyncInfo::LocalFileSyncInfo() = default;
 LocalFileSyncInfo::LocalFileSyncInfo(const LocalFileSyncInfo& other) = default;

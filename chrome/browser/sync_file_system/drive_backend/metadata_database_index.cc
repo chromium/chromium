@@ -55,9 +55,8 @@ ParentIDAndTitle::ParentIDAndTitle() : parent_id(0) {}
 ParentIDAndTitle::ParentIDAndTitle(int64_t parent_id, const std::string& title)
     : parent_id(parent_id), title(title) {}
 
-bool operator==(const ParentIDAndTitle& left, const ParentIDAndTitle& right) {
-  return left.parent_id == right.parent_id && left.title == right.title;
-}
+bool operator==(const ParentIDAndTitle& left,
+                const ParentIDAndTitle& right) = default;
 
 bool operator<(const ParentIDAndTitle& left, const ParentIDAndTitle& right) {
   return std::tie(left.parent_id, left.title) <

@@ -113,10 +113,7 @@ AppInstallNavigationThrottle::QueryParams::QueryParams(QueryParams&&) = default;
 AppInstallNavigationThrottle::QueryParams::~QueryParams() = default;
 
 bool AppInstallNavigationThrottle::QueryParams::operator==(
-    const QueryParams& other) const {
-  return serialized_package_id == other.serialized_package_id &&
-         source == other.source;
-}
+    const QueryParams& other) const = default;
 
 // static
 AppInstallNavigationThrottle::QueryParams

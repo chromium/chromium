@@ -29,9 +29,6 @@ ClientOverview& ClientOverview::operator=(ClientOverview&& other) = default;
 
 ClientOverview::~ClientOverview() = default;
 
-bool ClientOverview::operator==(const ClientOverview& other) const {
-  return scheduled_notifications == other.scheduled_notifications &&
-         impression_detail == other.impression_detail;
-}
+bool ClientOverview::operator==(const ClientOverview& other) const = default;
 
 }  // namespace notifications

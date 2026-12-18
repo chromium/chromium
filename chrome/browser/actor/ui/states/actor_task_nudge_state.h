@@ -26,9 +26,7 @@ struct ActorTaskNudgeState {
   };
   Text text = Text::kDefault;
 
-  bool operator==(const ActorTaskNudgeState& other) const {
-    return text == other.text;
-  }
+  bool operator==(const ActorTaskNudgeState& other) const = default;
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:TaskNudgeState)
 

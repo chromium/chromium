@@ -293,10 +293,7 @@ DialogImageInfo WebAppInstallInfo::GetIconBitmapsForSecureSurfaces() const {
 }
 
 bool operator==(const WebAppShortcutsMenuItemInfo::Icon& icon1,
-                const WebAppShortcutsMenuItemInfo::Icon& icon2) {
-  return std::tie(icon1.url, icon1.square_size_px) ==
-         std::tie(icon2.url, icon2.square_size_px);
-}
+                const WebAppShortcutsMenuItemInfo::Icon& icon2) = default;
 
 bool operator==(const WebAppShortcutsMenuItemInfo& shortcut_info1,
                 const WebAppShortcutsMenuItemInfo& shortcut_info2) {

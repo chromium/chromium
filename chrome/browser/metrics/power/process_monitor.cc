@@ -255,9 +255,7 @@ bool ProcessInfo::Key::operator<(const Key& other) const {
   return std::tie(type, subtype) < std::tie(other.type, other.subtype);
 }
 
-bool ProcessInfo::Key::operator==(const Key& other) const {
-  return type == other.type && subtype == other.subtype;
-}
+bool ProcessInfo::Key::operator==(const Key& other) const = default;
 
 ProcessMonitor::Metrics::Metrics() = default;
 ProcessMonitor::Metrics::Metrics(const ProcessMonitor::Metrics& other) =

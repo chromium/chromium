@@ -55,6 +55,9 @@ struct WebAppShortcutsMenuItemInfo {
     ~Icon();
     Icon& operator=(const Icon&);
     Icon& operator=(Icon&&);
+
+    friend bool operator==(const Icon& icon1, const Icon& icon2);
+
     base::Value AsDebugValue() const;
 
     GURL url;
@@ -426,9 +429,6 @@ struct WebAppInstallInfo {
   // See `start_url()`.
   GURL start_url_;
 };
-
-bool operator==(const WebAppShortcutsMenuItemInfo::Icon& icon1,
-                const WebAppShortcutsMenuItemInfo::Icon& icon2);
 
 bool operator==(const WebAppShortcutsMenuItemInfo& shortcut_info1,
                 const WebAppShortcutsMenuItemInfo& shortcut_info2);

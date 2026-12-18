@@ -44,9 +44,8 @@ RecentlyUsedFoldersComboModel::Item::Item(const BookmarkNode* node, Type type)
 
 RecentlyUsedFoldersComboModel::Item::~Item() = default;
 
-bool RecentlyUsedFoldersComboModel::Item::operator==(const Item& item) const {
-  return item.node == node && item.type == type;
-}
+bool RecentlyUsedFoldersComboModel::Item::operator==(const Item& item) const =
+    default;
 
 RecentlyUsedFoldersComboModel::RecentlyUsedFoldersComboModel(
     BookmarkModel* model,

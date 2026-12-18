@@ -65,11 +65,7 @@ FullPasteSource::FullPasteSource(FullPasteSource&&) = default;
 FullPasteSource& FullPasteSource::operator=(FullPasteSource&&) = default;
 FullPasteSource::~FullPasteSource() = default;
 
-bool FullPasteSource::operator==(const FullPasteSource& other) const {
-  return static_cast<const BasicPasteSource&>(*this) ==
-             static_cast<const BasicPasteSource&>(other) &&
-         active_user == other.active_user;
-}
+bool FullPasteSource::operator==(const FullPasteSource& other) const = default;
 
 FullCopySource::FullCopySource() = default;
 FullCopySource::FullCopySource(const FullCopySource&) = default;

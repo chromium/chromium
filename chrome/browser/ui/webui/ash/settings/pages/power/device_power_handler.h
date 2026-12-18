@@ -113,11 +113,7 @@ class PowerHandler : public content::WebUIMessageHandler,
     IdleBehaviorInfo(const IdleBehaviorInfo& o);
     ~IdleBehaviorInfo();
 
-    bool operator==(const IdleBehaviorInfo& o) const {
-      return (possible_behaviors == o.possible_behaviors &&
-              current_behavior == o.current_behavior &&
-              is_managed == o.is_managed);
-    }
+    bool operator==(const IdleBehaviorInfo& o) const = default;
 
     // All possible idle behaviors.
     std::set<IdleBehavior> possible_behaviors;

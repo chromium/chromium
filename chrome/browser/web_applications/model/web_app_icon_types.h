@@ -90,6 +90,10 @@ struct IconSizes {
   IconSizes& operator=(const IconSizes&);
   IconSizes& operator=(IconSizes&&) noexcept;
   ~IconSizes();
+
+  friend bool operator==(const IconSizes& icon_sizes1,
+                         const IconSizes& icon_sizes2);
+
   base::Value AsDebugValue() const;
 
   const std::vector<SquareSizePx>& GetSizesForPurpose(
@@ -110,8 +114,6 @@ struct IconSizes {
   // See https://www.w3.org/TR/appmanifest/#purpose-member
   std::vector<SquareSizePx> monochrome;
 };
-
-bool operator==(const IconSizes& icon_sizes1, const IconSizes& icon_sizes2);
 
 using ShortcutsMenuIconBitmaps = std::vector<IconBitmaps>;
 
