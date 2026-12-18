@@ -29,8 +29,6 @@ import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
-import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -48,7 +46,6 @@ import org.chromium.chrome.test.transit.tabmodel.TabInModelCondition;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 
-import java.util.Collections;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -318,8 +315,8 @@ public class AutoPiPTabModelObserverHelperTest {
     }
 
     /**
-     * Tests moving an inactive observed tab to a new window and making it active. This should
-     * trigger a callback.
+     * Tests moving an inactive observed tab to an open second window and making it active. This
+     * should trigger a callback.
      */
     @Test
     @MediumTest
@@ -334,17 +331,15 @@ public class AutoPiPTabModelObserverHelperTest {
         mOnActivationChangedCallbackHelper.waitForCallback(callCount++);
         assertFalse(mOnActivationChangedCallbackHelper.isActivated());
 
-        // Move the inactive observed tab (mInitialTab) to a new window.
-        // Reparenting mInitialTab to a new window makes it active in the new window.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    MultiInstanceOrchestratorFactory.getInstance()
-                            .moveTabsToNewWindow(
-                                    mInitialActivity,
-                                    Collections.singletonList(mInitialTab),
-                                    /* finalizeCallback= */ null,
-                                    NewWindowAppSource.UNKNOWN);
-                });
+        // Open the second window non-adjacently so phones do not enter split-screen (which can
+        // leak SurfaceFlinger layers on Android 13) and so tearDown() finishes mSecondActivity.
+        createAndInitializeSecondWindow(mInitialActivity);
+
+        // Move the inactive observed tab (mInitialTab) to the second window to activate it there.
+        MultiWindowTestHelper.moveTabToWindowTo(mInitialActivity, mSecondActivity, mInitialTab)
+                .waitFor(
+                        new TabInModelCondition(
+                                mInitialTab.getId(), mSecondActivity::getCurrentTabModel));
 
         mOnActivationChangedCallbackHelper.waitForCallback(callCount++);
         assertTrue(mOnActivationChangedCallbackHelper.isActivated());
