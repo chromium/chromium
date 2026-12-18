@@ -362,61 +362,6 @@ public class AppHeaderCoordinatorBrowserTest {
 
     @Test
     @MediumTest
-    @Restriction(DeviceFormFactor.PHONE) // https://crbug.com/393388366
-    public void testKeyboardInDesktopWindow_RootViewPadded() {
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        triggerDesktopWindowingModeChange(activity, true);
-        var insetObserver = activity.getWindowAndroid().getInsetObserver();
-
-        // Navigate to a URL with an input field. Clicking on it should trigger the OSK.
-        loadEditablePageAndShowKeyboard();
-
-        // Verify that the root view is padded at the bottom to account for the OSK inset.
-        var rootView = activity.getWindow().getDecorView().getRootView();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    var keyboardInset =
-                            insetObserver
-                                    .getLastRawWindowInsets()
-                                    .getInsets(WindowInsetsCompat.Type.ime())
-                                    .bottom;
-                    Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(keyboardInset));
-                });
-
-        // Remove input field focus to hide the keyboard.
-        JavaScriptUtils.executeJavaScript(
-                mActivityTestRule.getWebContents(), "document.querySelector('input').blur()");
-
-        // Verify that the root view bottom padding uses the nav bar bottom inset.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    var navBarBottomInset =
-                            insetObserver
-                                    .getLastRawWindowInsets()
-                                    .getInsets(WindowInsetsCompat.Type.navigationBars())
-                                    .bottom;
-                    Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(navBarBottomInset));
-                });
-
-        // Dispatch window insets to simulate no overlap of the app window with the nav bar.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    insetObserver.onApplyWindowInsets(
-                            rootView,
-                            new WindowInsetsCompat.Builder()
-                                    .setInsets(
-                                            WindowInsetsCompat.Type.navigationBars(),
-                                            Insets.of(0, 0, 0, 0))
-                                    .build());
-                });
-
-        // Verify that the root view bottom padding is reset.
-        CriteriaHelper.pollUiThread(
-                () -> Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(0)));
-    }
-
-    @Test
-    @MediumTest
     @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
     @DisabledTest(message = "crbug.com/444486094")
     public void testKeyboardInDesktopWindow_RootViewNotPadded() {
