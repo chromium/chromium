@@ -637,7 +637,10 @@ if (is_android) {
 
   robolectric_library(
       "chrome_junit_tests_org.chromium.chrome.browser.bookmarkswidget") {
-    sources = [ "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProxyTest.java" ]
+    sources = [
+      "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetProxyTest.java",
+      "src/org/chromium/chrome/browser/bookmarkswidget/BookmarkWidgetServiceImplUnitTest.java",
+    ]
     deps = [ ":chrome_junit_tests_helper" ]
   }
 

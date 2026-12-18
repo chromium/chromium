@@ -37,6 +37,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -158,8 +159,16 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
      * @param widgetId The ID of the widget to redraw.
      */
     static void redrawWidget(int widgetId) {
-        AppWidgetManager.getInstance(ContextUtils.getApplicationContext())
-                .notifyAppWidgetViewDataChanged(widgetId, R.id.bookmarks_list);
+        AppWidgetManager appWidgetManager =
+                AppWidgetManager.getInstance(ContextUtils.getApplicationContext());
+        if (appWidgetManager != null) {
+            appWidgetManager.notifyAppWidgetViewDataChanged(widgetId, R.id.bookmarks_list);
+        }
+    }
+
+    @Contract("null -> false")
+    private static boolean isProfileUsable(@Nullable Profile profile) {
+        return profile != null && !profile.shutdownStarted() && profile.isNativeInitialized();
     }
 
     /** Called when the BookmarkLoader has finished loading the bookmark folder. */
@@ -203,6 +212,10 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
 
         @UiThread
         private void loadBookmarks(BookmarkId folderId) {
+            if (mCallback == null) {
+                destroy();
+                return;
+            }
             // Load the requested folder if it exists. Otherwise, fall back to the default folder.
             if (folderId != null) {
                 mFolder = mBookmarkModel.getBookmarkById(folderId);
@@ -215,13 +228,23 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
             assertNonNull(mFolder);
 
             mParent = mBookmarkModel.getBookmarkById(mFolder.getParentId());
-            mEntries = mQueryHandler.buildBookmarkListForParent(folderId, null);
+            mEntries = mQueryHandler.buildBookmarkListForParent(folderId, /* powerFilter= */ null);
 
-            if (mCallback != null) {
-                mCallback.onBookmarksLoaded(mFolder, mParent, mEntries);
-                mCallback = null;
-            }
+            BookmarkLoaderCallback callback = mCallback;
+            mCallback = null;
+            callback.onBookmarksLoaded(mFolder, mParent, mEntries);
             destroy();
+        }
+
+        @UiThread
+        void cancel() {
+            BookmarkLoaderCallback callback = mCallback;
+            mCallback = null;
+            destroy();
+            if (callback != null) {
+                callback.onBookmarksLoaded(
+                        /* folder= */ null, /* parent= */ null, /* entries= */ null);
+            }
         }
 
         @UiThread
@@ -236,6 +259,25 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
     /** Provides the RemoteViews, one per bookmark, to be shown in the widget. */
     @VisibleForTesting
     static class BookmarkAdapter implements RemoteViewsFactory, SystemNightModeMonitor.Observer {
+        private static final class BookmarkSnapshot {
+            static final BookmarkSnapshot EMPTY =
+                    new BookmarkSnapshot(
+                            /* folder= */ null, /* parent= */ null, /* entries= */ null);
+
+            final @Nullable BookmarkItem mFolder;
+            final @Nullable BookmarkItem mParent;
+            final @Nullable List<BookmarkListEntry> mEntries;
+
+            BookmarkSnapshot(
+                    @Nullable BookmarkItem folder,
+                    @Nullable BookmarkItem parent,
+                    @Nullable List<BookmarkListEntry> entries) {
+                mFolder = folder;
+                mParent = parent;
+                mEntries = entries;
+            }
+        }
+
         private static final int HEADER_HEIGHT_DP = 48;
         private static final int EMPTY_MESSAGE_TEXT_HEIGHT_DP = 24;
         private static final int EMPTY_MESSAGE_HORIZONTAL_PADDING_DP = 16;
@@ -252,9 +294,12 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
         private int mIconColor;
 
         // Accessed only on the UI thread
-        private Profile mProfile;
-        private BookmarkModel mBookmarkModel;
+        private @Nullable Profile mProfile;
+        private @Nullable BookmarkModel mBookmarkModel;
         private @Nullable BookmarkModelObserver mBookmarkModelObserver;
+        private ProfileManager.@Nullable Observer mProfileManagerObserver;
+        private @Nullable BookmarkLoader mActiveLoader;
+        private final List<CountDownLatch> mPendingFaviconLatches = new ArrayList<>();
         private final RoundedIconGenerator mIconGenerator;
         private @Nullable LargeIconBridge mLargeIconBridge;
 
@@ -279,7 +324,6 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
 
         @UiThread
         @Override
-        @Initializer
         public void onCreate() {
             // Required to be applied here redundantly to prevent crashes in the cases where the
             // package data is deleted or the Chrome application forced to stop.
@@ -289,8 +333,14 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
             }
 
             mProfile = ProfileManager.getLastUsedRegularProfile();
-            mBookmarkModel = BookmarkModel.getForProfile(mProfile);
-            mLargeIconBridge = new LargeIconBridge(mProfile);
+            Profile profile = mProfile;
+            if (!isProfileUsable(profile)) {
+                mProfile = null;
+                return;
+            }
+
+            mBookmarkModel = BookmarkModel.getForProfile(profile);
+            mLargeIconBridge = new LargeIconBridge(profile);
             mBookmarkModelObserver =
                     new BookmarkModelObserver() {
                         @Override
@@ -305,6 +355,48 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
                         }
                     };
             mBookmarkModel.addObserver(mBookmarkModelObserver);
+            mProfileManagerObserver =
+                    new ProfileManager.Observer() {
+                        @Override
+                        public void onProfileAdded(Profile addedProfile) {}
+
+                        @Override
+                        public void onProfileDestroyed(Profile destroyedProfile) {
+                            if (destroyedProfile.equals(mProfile)) {
+                                teardownProfileResources();
+                                redrawWidget(mWidgetId);
+                            }
+                        }
+                    };
+            ProfileManager.addObserver(mProfileManagerObserver);
+        }
+
+        @UiThread
+        private void teardownProfileResources() {
+            if (mProfileManagerObserver != null) {
+                ProfileManager.removeObserver(mProfileManagerObserver);
+                mProfileManagerObserver = null;
+            }
+            if (mActiveLoader != null) {
+                BookmarkLoader activeLoader = mActiveLoader;
+                mActiveLoader = null;
+                activeLoader.cancel();
+            }
+            if (mBookmarkModel != null && mBookmarkModelObserver != null) {
+                mBookmarkModel.removeObserver(mBookmarkModelObserver);
+            }
+            mBookmarkModelObserver = null;
+            mBookmarkModel = null;
+            if (mLargeIconBridge != null) {
+                mLargeIconBridge.destroy();
+                mLargeIconBridge = null;
+            }
+            for (CountDownLatch latch : mPendingFaviconLatches) {
+                latch.countDown();
+            }
+            mPendingFaviconLatches.clear();
+            mProfile = null;
+            mFaviconCache.evictAll();
         }
 
         @UiThread
@@ -317,6 +409,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
 
         @UiThread
         private void refreshWidget() {
+            if (!isProfileUsable(mProfile)) return;
             mContext.sendBroadcast(
                     new Intent(
                                     BookmarkWidgetProvider.getBookmarkAppWidgetUpdateAction(
@@ -343,13 +436,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
                     TaskTraits.UI_DEFAULT,
                     () -> {
                         SystemNightModeMonitor.getInstance().removeObserver(this);
-                        if (mBookmarkModel != null && mBookmarkModelObserver != null) {
-                            mBookmarkModel.removeObserver(mBookmarkModelObserver);
-                        }
-                        if (mLargeIconBridge != null) {
-                            mLargeIconBridge.destroy();
-                            mLargeIconBridge = null;
-                        }
+                        teardownProfileResources();
                     });
             mFaviconCache.evictAll();
             deleteWidgetState(mWidgetId);
@@ -381,30 +468,53 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
         @BinderThread
         private void loadBookmarks(final BookmarkId folderId) {
             final CountDownLatch latch = new CountDownLatch(1);
+            final AtomicReference<@Nullable BookmarkSnapshot> resultRef = new AtomicReference<>();
             // A reference of BookmarkLoader is needed in binder thread to
             // prevent it from being garbage collected.
             final BookmarkLoader bookmarkLoader = new BookmarkLoader();
             PostTask.runOrPostTask(
                     TaskTraits.UI_DEFAULT,
-                    () ->
-                            bookmarkLoader.initialize(
-                                    mProfile,
-                                    folderId,
-                                    (@Nullable BookmarkItem folder,
-                                            @Nullable BookmarkItem parent,
-                                            @Nullable List<BookmarkListEntry> entries) -> {
-                                        mCurrentFolder = folder;
-                                        mParentFolder = parent;
-                                        mEntries.clear();
-                                        if (entries != null) {
-                                            mEntries.addAll(entries);
-                                        }
-                                        latch.countDown();
-                                    }));
+                    () -> {
+                        Profile profile = mProfile;
+                        if (!isProfileUsable(profile)) {
+                            resultRef.set(BookmarkSnapshot.EMPTY);
+                            latch.countDown();
+                            return;
+                        }
+                        if (mActiveLoader != null) {
+                            BookmarkLoader previousLoader = mActiveLoader;
+                            mActiveLoader = null;
+                            previousLoader.cancel();
+                        }
+                        mActiveLoader = bookmarkLoader;
+                        bookmarkLoader.initialize(
+                                profile,
+                                folderId,
+                                (@Nullable BookmarkItem folder,
+                                        @Nullable BookmarkItem parent,
+                                        @Nullable List<BookmarkListEntry> entries) -> {
+                                    if (mActiveLoader == bookmarkLoader) {
+                                        mActiveLoader = null;
+                                    }
+                                    resultRef.set(new BookmarkSnapshot(folder, parent, entries));
+                                    latch.countDown();
+                                });
+                    });
             try {
                 latch.await();
             } catch (InterruptedException e) {
                 Log.e(TAG, "Unable to load bookmarks", e);
+                Thread.currentThread().interrupt();
+                return;
+            }
+            BookmarkSnapshot snapshot = resultRef.get();
+            if (snapshot != null) {
+                mCurrentFolder = snapshot.mFolder;
+                mParentFolder = snapshot.mParent;
+                mEntries.clear();
+                if (snapshot.mEntries != null) {
+                    mEntries.addAll(snapshot.mEntries);
+                }
             }
         }
 
@@ -510,6 +620,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
         @Override
         public void onSystemNightModeChanged() {
             mIconColor = getIconColor(mContext);
+            if (!isProfileUsable(mProfile)) return;
             redrawWidget(mWidgetId);
         }
 
@@ -601,12 +712,13 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
             PostTask.postTask(
                     TaskTraits.UI_DEFAULT,
                     () -> {
-                        if (mLargeIconBridge == null) {
+                        if (!isProfileUsable(mProfile) || mLargeIconBridge == null) {
                             latch.countDown();
                             return;
                         }
                         LargeIconCallback callback =
                                 (@Nullable Bitmap icon, int fallbackColor, boolean _, int _) -> {
+                                    mPendingFaviconLatches.remove(latch);
                                     if (icon == null) {
                                         mIconGenerator.setBackgroundColor(fallbackColor);
                                         icon = mIconGenerator.generateIconForUrl(url);
@@ -624,6 +736,7 @@ public class BookmarkWidgetServiceImpl extends SplitCompatRemoteViewsService.Imp
                                     faviconRef.set(icon);
                                     latch.countDown();
                                 };
+                        mPendingFaviconLatches.add(latch);
                         boolean willRunCallback =
                                 mLargeIconBridge.getLargeIconForUrl(
                                         url, mMinIconSizePx, mDisplayedIconSize, callback);
