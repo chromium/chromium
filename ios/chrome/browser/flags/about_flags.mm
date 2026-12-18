@@ -1050,33 +1050,6 @@ constexpr FeatureEntry::FeatureVariation kPersistTabContextVariations[] = {
     {"SQLite, On Tab Hide, Inner Text",
      kPersistTabContextSqlite_WasHidden_InnerTextOnly, nullptr}};
 
-constexpr FeatureEntry::FeatureParam kIOSExpandedSetupListSafariImport[] = {
-    {kIOSExpandedSetupListVariationParam,
-     kIOSExpandedSetupListVariationParamSafariImport}};
-
-constexpr FeatureEntry::FeatureParam
-    kIOSExpandedSetupListBackgroundCustomization[] = {
-        {kIOSExpandedSetupListVariationParam,
-         kIOSExpandedSetupListVariationParamBackgroundCustomization}};
-
-constexpr FeatureEntry::FeatureParam
-    IOSExpandedSetupListVariationParamAllExceptCPE[] = {
-        {kIOSExpandedSetupListVariationParam,
-         kIOSExpandedSetupListVariationParamAllExceptCPE}};
-
-constexpr FeatureEntry::FeatureParam kIOSExpandedSetupListAll[] = {
-    {kIOSExpandedSetupListVariationParam,
-     kIOSExpandedSetupListVariationParamAll}};
-
-constexpr FeatureEntry::FeatureVariation kIOSExpandedSetupListVariations[] = {
-    {"Safari Data Import", kIOSExpandedSetupListSafariImport, nullptr},
-    {"Home Background Customization",
-     kIOSExpandedSetupListBackgroundCustomization, nullptr},
-    {"Safari Data Import & Home Background Customization (without CPE)",
-     IOSExpandedSetupListVariationParamAllExceptCPE, nullptr},
-    {"Safari Data Import, Home Background Customization, CPE",
-     kIOSExpandedSetupListAll, nullptr}};
-
 constexpr FeatureEntry::FeatureParam kAfterEditForExplainGeminiEditMenu[] = {
     {kExplainGeminiEditMenuParams, "1"}};
 constexpr FeatureEntry::FeatureParam kAfterSearchForExplainGeminiEditMenu[] = {
@@ -1718,11 +1691,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kSnapshotDownsampleImageName,
      flag_descriptions::kSnapshotDownsampleImageDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kSnapshotDownsampleImage)},
-    {"ios-expanded-setup-list", flag_descriptions::kIOSExpandedSetupListName,
-     flag_descriptions::kIOSExpandedSetupListDescription, flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kIOSExpandedSetupList,
-                                    kIOSExpandedSetupListVariations,
-                                    "IOSExpandedSetupList")},
     {"ios-provides-app-notification-settings",
      flag_descriptions::kIOSProvidesAppNotificationSettingsName,
      flag_descriptions::kIOSProvidesAppNotificationSettingsDescription,

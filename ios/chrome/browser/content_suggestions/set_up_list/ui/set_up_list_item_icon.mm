@@ -272,14 +272,6 @@ UIView* IconInSquare(Symbol symbol, BOOL compact_layout, NSString* color_name) {
           SymbolCheckmarkSealFill, _compactLayout,
           @[ [UIColor whiteColor], [UIColor colorNamed:kBlue500Color] ]);
     }
-    case SetUpListItemType::kSafariImport:
-      return _inSquare ? IconInSquare(SymbolSaveImageAction, NO, kGreen500Color)
-                       : IconInCircle(SymbolSaveImageAction, _compactLayout,
-                                      kGreen500Color);
-    case SetUpListItemType::kBackgroundCustomization:
-      return _inSquare ? IconInSquare(SymbolEditAction, NO, kPurple500Color)
-                       : IconInCircle(SymbolEditAction, _compactLayout,
-                                      kPurple500Color);
   }
 }
 

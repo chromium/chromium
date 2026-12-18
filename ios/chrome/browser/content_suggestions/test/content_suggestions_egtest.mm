@@ -163,14 +163,6 @@ id<GREYMatcher> NavigationBarAddButton() {
     config.features_disabled.push_back(kContentPushNotifications);
   }
 
-  if ([self isRunningTest:@selector
-            (testMagicStackCompactedSetUpListCompleteAllItems)]) {
-    config.features_enabled_and_params.push_back(
-        {kIOSExpandedSetupList,
-         {{kIOSExpandedSetupListVariationParam,
-           kIOSExpandedSetupListVariationParamSafariImport}}});
-  }
-
   return config;
 }
 
@@ -373,14 +365,30 @@ TAG_SMOKE_TEST(ContentSuggestionsTestCase, testMostVisitedNewTab);
       base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(2), condition),
       @"SetUpList item Default Browser not completed.");
 
-  // Open a new NTP so the completed Set Up List item rotates out of the
+  // Tap the autofill item.
+  TapView(set_up_list::kAutofillItemID);
+  id<GREYMatcher> CPEPromoView =
+      grey_accessibilityID(@"kCredentialProviderPromoAccessibilityId");
+  [[EarlGrey selectElementWithMatcher:CPEPromoView]
+      assertWithMatcher:grey_notNil()];
+  // Dismiss the CPE promo.
+  TapSecondaryActionButton();
+
+  condition = ^{
+    return [NewTabPageAppInterface setUpListItemAutofillInMagicStackIsComplete];
+  };
+  GREYAssert(
+      base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(2), condition),
+      @"SetUpList item Autofill not completed.");
+
+  // Open a new NTP so the completed Set Up List items rotate out of the
   // compacted Magic Stack module.
   [ChromeEarlGrey closeAllTabs];
   [ChromeEarlGrey openNewTab];
 
   // Tap the notification item.
   TapView(set_up_list::kContentNotificationItemID);
-  // Ensure the Notification opt-in screen is displayed
+  // Ensure the Notification opt-in screen is displayed.
   id<GREYMatcher> notificationOptInView =
       grey_accessibilityID(@"NotificationsOptInScreenAxId");
   [[EarlGrey selectElementWithMatcher:notificationOptInView]
@@ -388,40 +396,6 @@ TAG_SMOKE_TEST(ContentSuggestionsTestCase, testMostVisitedNewTab);
   // Dismiss Notification opt-in screen.
   TapPromoStyleSecondaryActionButton();
 
-  // Open a new NTP so the completed Set Up List item rotates out of the
-  // compacted Magic Stack module.
-  [ChromeEarlGrey closeAllTabs];
-  [ChromeEarlGrey openNewTab];
-
-  // Tap the Safari Import item.
-  TapView(set_up_list::kSafariImportItemID);
-  id<GREYMatcher> cancelButton = chrome_test_util::NavigationBarCancelButton();
-  [[EarlGrey selectElementWithMatcher:cancelButton]
-      assertWithMatcher:grey_notNil()];
-  [[EarlGrey selectElementWithMatcher:cancelButton] performAction:grey_tap()];
-
-  condition = ^{
-    return [NewTabPageAppInterface
-        setUpListItemSafariImportInMagicStackIsComplete];
-  };
-  GREYAssert(
-      base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(2), condition),
-      @"SetUpList item Safari Import not completed.");
-
-  // Open a new NTP so the completed Set Up List item rotates out of the
-  // compacted Magic Stack module.
-  [ChromeEarlGrey closeAllTabs];
-  [ChromeEarlGrey openNewTab];
-
-  // Tap the autofill item.
-  TapView(set_up_list::kAutofillItemID);
-  id<GREYMatcher> CPEPromoView =
-      grey_accessibilityID(@"kCredentialProviderPromoAccessibilityId");
-  [[EarlGrey selectElementWithMatcher:CPEPromoView]
-      assertWithMatcher:grey_notNil()];
-
-  // Dismiss the CPE promo.
-  TapSecondaryActionButton();
   // Verify the All Set item is shown.
   condition = ^{
     NSError* error = nil;

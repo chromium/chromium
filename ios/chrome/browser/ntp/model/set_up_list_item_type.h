@@ -18,9 +18,9 @@ enum class SetUpListItemType {
   kNotifications = 6,
   // Removed: kDocking = 7,
   // Removed: kAddressBar = 8,
-  kSafariImport = 9,
-  kBackgroundCustomization = 10,
-  kMaxValue = kBackgroundCustomization
+  // Removed: kSafariImport = 9,
+  // Removed: kBackgroundCustomization = 10,
+  kMaxValue = kNotifications
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml)
 

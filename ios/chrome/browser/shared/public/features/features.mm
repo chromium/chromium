@@ -370,23 +370,6 @@ bool IsIOSReactivationNotificationsEnabled() {
   return base::FeatureList::IsEnabled(kIOSReactivationNotifications);
 }
 
-const char kIOSExpandedSetupListVariationParam[] =
-    "kIOSExpandedSetupListVariationParam";
-const char kIOSExpandedSetupListVariationParamSafariImport[] =
-    "kIOSExpandedSetupListVariationParamSafariImport";
-const char kIOSExpandedSetupListVariationParamBackgroundCustomization[] =
-    "kIOSExpandedSetupListVariationParamBackgroundCustomization";
-extern const char kIOSExpandedSetupListVariationParamAllExceptCPE[] =
-    "kIOSExpandedSetupListVariationParamAllExceptCPE";
-const char kIOSExpandedSetupListVariationParamAll[] =
-    "kIOSExpandedSetupListVariationParamAll";
-
-BASE_FEATURE(kIOSExpandedSetupList, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool IsIOSExpandedSetupListEnabled() {
-  return base::FeatureList::IsEnabled(kIOSExpandedSetupList);
-}
-
 BASE_FEATURE(kIOSExpandedTips,
              "kIOSExpandedTips",
              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -62,8 +62,6 @@
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
 #import "ios/chrome/browser/metrics/model/new_tab_page_uma.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_item_type.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/ntp/model/theme_utils.h"
 #import "ios/chrome/browser/ntp/public/feed_control_delegate.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
@@ -1117,11 +1115,6 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
                            params);
 
   imageFetcher->FetchImage(imageURL, _imageCallback->callback(), params);
-}
-
-- (void)markSafariDataImportSetupListItemAsComplete {
-  set_up_list_prefs::MarkItemComplete(GetApplicationContext()->GetLocalState(),
-                                      SetUpListItemType::kSafariImport);
 }
 
 #pragma mark - ComposeboxInputStateManagerDelegate

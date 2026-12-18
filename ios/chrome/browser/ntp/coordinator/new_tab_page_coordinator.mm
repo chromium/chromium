@@ -137,8 +137,6 @@
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service_factory.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
-#import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_child_coordinator_delegate.h"
-#import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_export_coordinator.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_controller.h"
@@ -223,7 +221,6 @@
                                      NewTabPageURLLoaderDelegate,
                                      OverscrollActionsControllerDelegate,
                                      ProfileStateObserver,
-                                     SafariDataImportChildCoordinatorDelegate,
                                      SceneStateObserver,
                                      SharingCoordinatorDelegate,
                                      TabGridStateObserving> {
@@ -343,8 +340,6 @@
   SigninCoordinator* _signinCoordinator;
   // Logo mediator to display the doodle on the NTP.
   SearchEngineLogoMediator* _searchEngineLogoMediator;
-  // The Safari data import used by the content suggestions.
-  SafariDataImportExportCoordinator* _safariDataImportExportCoordinator;
   ActivityReporterWithIncognito* _activityReporter;
   // The coordinator showing the multimodal composebox menu.
   ComposeboxMenuCoordinator* _composeboxMenuCoordinator;
@@ -560,9 +555,6 @@
   [_customizationCoordinator stop];
   _customizationCoordinator = nil;
 
-  [_safariDataImportExportCoordinator stop];
-  _safariDataImportExportCoordinator = nil;
-
   [_fakeboxLensIconBubblePresenter dismissAnimated:NO];
   _fakeboxLensIconBubblePresenter = nil;
 
@@ -719,6 +711,34 @@
   }
 
   [self presentAIModeBubbleNow];
+}
+
+- (void)showHomeBackgroundCustomizationPromo {
+  // The promo includes an in-product help bubble for the menu button itself.
+  if (self.browser) {
+    [HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands)
+        presentInProductHelpWithType:InProductHelpType::
+                                         kHomeBackgroundCustomization];
+  }
+
+  if (!_customizationCoordinator) {
+    // Hide the 'new' badge for the current session after being tapped.
+    [self.headerView hideBadgeOnCustomizationMenu];
+
+    [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
+                                 HomeCustomizationEntrypoint::kPromo];
+
+    // Apply and store the cached ephemeral theme if no custom background or
+    // color theme is currently set.
+    [self maybeApplyEphemeralTheme];
+
+    [self openCustomizationMenuAtPage:CustomizationMenuPage::kMain
+                             animated:YES];
+  }
+
+  // Make sure to alert the coordinator that user education is active, so it can
+  // report the dismissal of the promo to the Promos Manager.
+  _customizationCoordinator.openedForUserEducation = YES;
 }
 
 - (BOOL)isFeedVisible {
@@ -1440,17 +1460,6 @@
   if (scrollToBottom) {
     [_customizationCoordinator scrollMainPageToBottom];
   }
-}
-
-- (void)openSafariDataImport {
-  UIViewController* baseVC = [self activeViewController];
-  _safariDataImportExportCoordinator =
-      [[SafariDataImportExportCoordinator alloc]
-          initWithBaseViewController:baseVC
-                             browser:self.browser];
-  _safariDataImportExportCoordinator.delegate = self;
-  [self.NTPMediator markSafariDataImportSetupListItemAsComplete];
-  [_safariDataImportExportCoordinator start];
 }
 
 - (void)openNTPBackgroundPhotoPicker {
@@ -2757,47 +2766,6 @@
 
 - (void)willExitTabGrid {
   // Do nothing.
-}
-
-#pragma mark - SafariDataImportChildCoordinatorDelegate
-
-- (void)safariDataImportCoordinatorWillDismissWorkflow:
-    (SafariDataImportExportCoordinator*)coordinator {
-  // Return early if the Safari import is not presented to avoid dismissing
-  // another view controller.
-  if (!_safariDataImportExportCoordinator) {
-    return;
-  }
-  [_safariDataImportExportCoordinator stop];
-  _safariDataImportExportCoordinator = nil;
-}
-
-- (void)showHomeBackgroundCustomizationPromo {
-  // The promo includes an in-product help bubble for the menu button itself.
-  if (self.browser) {
-    [HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands)
-        presentInProductHelpWithType:InProductHelpType::
-                                         kHomeBackgroundCustomization];
-  }
-
-  if (!_customizationCoordinator) {
-    // Hide the 'new' badge for the current session after being tapped.
-    [self.headerView hideBadgeOnCustomizationMenu];
-
-    [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
-                                 HomeCustomizationEntrypoint::kPromo];
-
-    // Apply and store the cached ephemeral theme if no custom background or
-    // color theme is currently set.
-    [self maybeApplyEphemeralTheme];
-
-    [self openCustomizationMenuAtPage:CustomizationMenuPage::kMain
-                             animated:YES];
-  }
-
-  // Make sure to alert the coordinator that user education is active, so it can
-  // report the dismissal of the promo to the Promos Manager.
-  _customizationCoordinator.openedForUserEducation = YES;
 }
 
 #pragma mark - ComposeboxPickerPresenterDelegate

@@ -1453,15 +1453,6 @@ using segmentation_platform::TipIdentifier;
       break;
     case SetUpListItemType::kAllSet:
       NOTREACHED();
-    case SetUpListItemType::kSafariImport:
-      [self.delegate openSafariDataImport];
-      break;
-    case SetUpListItemType::kBackgroundCustomization:
-      [self.delegate openMainCustomizationMenuWithIconBubbleOnDismiss:NO
-                                                       scrollToBottom:NO];
-      [HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands)
-          presentInProductHelpWithType:InProductHelpType::
-                                           kHomeBackgroundCustomization];
   }
 }
 

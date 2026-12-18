@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_model_factory.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/webdata_services/model/web_data_service_factory.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -123,7 +122,6 @@ class SafariDataImportImportMediatorTest : public PlatformTest {
                                             profile)
                             syncService:nullptr
                             prefService:profile->GetPrefs()
-                             localState:GetApplicationContext()->GetLocalState()
                           faviconLoader:IOSChromeFaviconLoaderFactory::
                                             GetForProfile(profile)];
     mediator_.importStageTransitionHandler = handler_;

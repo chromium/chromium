@@ -93,10 +93,6 @@ UIView* SubviewWithAccessibilityIdentifier(NSString* accessibilityID,
                                   unknown);
   set_up_list_prefs::SetItemState(localState, SetUpListItemType::kNotifications,
                                   unknown);
-  set_up_list_prefs::SetItemState(localState, SetUpListItemType::kSafariImport,
-                                  unknown);
-  set_up_list_prefs::SetItemState(
-      localState, SetUpListItemType::kBackgroundCustomization, unknown);
 }
 
 + (BOOL)setUpListItemDefaultBrowserInMagicStackIsComplete {
@@ -106,9 +102,9 @@ UIView* SubviewWithAccessibilityIdentifier(NSString* accessibilityID,
   return view.complete;
 }
 
-+ (BOOL)setUpListItemSafariImportInMagicStackIsComplete {
++ (BOOL)setUpListItemAutofillInMagicStackIsComplete {
   return ntp_home::SetUpListItemViewInMagicStackWithAccessibilityId(
-             set_up_list::kSafariImportItemID)
+             set_up_list::kAutofillItemID)
       .complete;
 }
 

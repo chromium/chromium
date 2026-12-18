@@ -4,7 +4,7 @@
 
 #import "ios/chrome/browser/ntp/model/set_up_list.h"
 
-#import <vector>
+#import <array>
 
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -28,7 +28,6 @@
 #import "ios/chrome/browser/push_notification/model/push_notification_settings_util.h"
 #import "ios/chrome/browser/push_notification/model/push_notification_util.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/sync/model/enterprise_utils.h"
 
 using set_up_list_prefs::SetUpListItemState;
@@ -57,10 +56,6 @@ bool GetIsItemComplete(SetUpListItemType type,
       return push_notification_settings::
           IsMobileNotificationsEnabledForAnyClient(account.gaia, prefs);
     }
-    case SetUpListItemType::kSafariImport:
-      return false;
-    case SetUpListItemType::kBackgroundCustomization:
-      return false;
     case SetUpListItemType::kAllSet:
       NOTREACHED();
   }
@@ -110,42 +105,6 @@ BOOL AllItemsComplete(NSArray<SetUpListItem*>* items) {
   return YES;
 }
 
-// Returns an ordered list of SetUpListItemType to show.
-std::vector<SetUpListItemType> GetSetUpListItemTypeOrder() {
-  std::vector<SetUpListItemType> items;
-
-  if (IsIOSExpandedSetupListEnabled()) {
-    items.push_back(SetUpListItemType::kDefaultBrowser);
-    items.push_back(SetUpListItemType::kNotifications);
-
-    std::string feature_param = GetFieldTrialParamValueByFeature(
-        kIOSExpandedSetupList, kIOSExpandedSetupListVariationParam);
-
-    if (feature_param == kIOSExpandedSetupListVariationParamSafariImport) {
-      items.push_back(SetUpListItemType::kSafariImport);
-      items.push_back(SetUpListItemType::kAutofill);
-    } else if (feature_param ==
-               kIOSExpandedSetupListVariationParamBackgroundCustomization) {
-      items.push_back(SetUpListItemType::kBackgroundCustomization);
-      items.push_back(SetUpListItemType::kAutofill);
-    } else if (feature_param ==
-               kIOSExpandedSetupListVariationParamAllExceptCPE) {
-      items.push_back(SetUpListItemType::kSafariImport);
-      items.push_back(SetUpListItemType::kBackgroundCustomization);
-    } else if (feature_param == kIOSExpandedSetupListVariationParamAll) {
-      items.push_back(SetUpListItemType::kSafariImport);
-      items.push_back(SetUpListItemType::kBackgroundCustomization);
-      items.push_back(SetUpListItemType::kAutofill);
-    }
-  } else {
-    items.push_back(SetUpListItemType::kDefaultBrowser);
-    items.push_back(SetUpListItemType::kAutofill);
-    items.push_back(SetUpListItemType::kNotifications);
-  }
-
-  return items;
-}
-
 }  // namespace
 
 @interface SetUpList () <PrefObserverDelegate>
@@ -168,8 +127,12 @@ std::vector<SetUpListItemType> GetSetUpListItemTypeOrder() {
   }
 
   NSMutableArray<SetUpListItem*>* items = [NSMutableArray array];
-  std::vector<SetUpListItemType> itemTypeOrder = GetSetUpListItemTypeOrder();
-  for (SetUpListItemType itemType : itemTypeOrder) {
+  constexpr std::array kItemTypeOrder = {
+      SetUpListItemType::kDefaultBrowser,
+      SetUpListItemType::kAutofill,
+      SetUpListItemType::kNotifications,
+  };
+  for (SetUpListItemType itemType : kItemTypeOrder) {
     AddItemIfNotNil(items,
                     BuildItem(itemType, prefs, localState, identityManager));
   }
@@ -201,11 +164,6 @@ std::vector<SetUpListItemType> GetSetUpListItemTypeOrder() {
         set_up_list_prefs::kAutofillItemState, &_prefChangeRegistrar);
     _prefObserverBridge->ObserveChangesForPreference(
         set_up_list_prefs::kNotificationsItemState, &_prefChangeRegistrar);
-    _prefObserverBridge->ObserveChangesForPreference(
-        set_up_list_prefs::kSafariImportItemState, &_prefChangeRegistrar);
-    _prefObserverBridge->ObserveChangesForPreference(
-        set_up_list_prefs::kBackgroundCustomizationItemState,
-        &_prefChangeRegistrar);
   }
   return self;
 }

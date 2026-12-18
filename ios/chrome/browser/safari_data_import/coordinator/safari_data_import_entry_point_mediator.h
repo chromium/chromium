@@ -11,7 +11,6 @@ namespace feature_engagement {
 class Tracker;
 }
 class PromosManager;
-class PrefService;
 
 /// A mediator for the safari data import screen entry point.
 @interface SafariDataImportEntryPointMediator : NSObject
@@ -19,7 +18,6 @@ class PrefService;
 /// Initializer.
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager
              featureEngagementTracker:(feature_engagement::Tracker*)tracker
-                          prefService:(PrefService*)prefService
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
@@ -28,9 +26,6 @@ class PrefService;
 
 /// Mark Safari data import workflow as used or dismissed by the user.
 - (void)notifyUsedOrDismissed;
-
-// Marks the Safari Data Import item in the setup list as completed.
-- (void)markSetUpListItemAsComplete;
 
 /// Disconnects mediator dependencies; should be called when stopping the
 /// coordinator.

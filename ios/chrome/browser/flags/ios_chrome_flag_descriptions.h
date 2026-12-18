@@ -1114,10 +1114,6 @@ inline constexpr char kIOSEnableRealtimeEventReportingDescription[] =
     "When enabled, realtime events will be reported to the user's "
     "organization.";
 
-inline constexpr char kIOSExpandedSetupListName[] = "Expanded Setup List";
-inline constexpr char kIOSExpandedSetupListDescription[] =
-    "Enables a feature that adds new items in the Setup List.";
-
 inline constexpr char kIOSGeminiBottomSheetMigrationName[] =
     "iOS Gemini Bottom Sheet Migration";
 inline constexpr char kIOSGeminiBottomSheetMigrationDescription[] =

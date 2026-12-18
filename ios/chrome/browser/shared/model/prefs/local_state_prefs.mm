@@ -130,6 +130,14 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kList,
         .name = "overflow_menu.new_destinations",
     },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "set_up_list.safari_import_item.state",
+    },
+    {
+        .kind = PreferenceKind::kInteger,
+        .name = "set_up_list.background_customization_item.state",
+    },
 });
 
 }  // namespace

@@ -33,15 +33,12 @@
 #import "ios/chrome/browser/image_fetcher/model/image_fetcher_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_item_type.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/search_engine_logo/mediator/search_engine_logo_mediator.h"
 #import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette_util.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -473,12 +470,6 @@ CGFloat DetentHeightForMainViewControllerExpanded(
         [detents removeAllObjects];
       }
       [detents addObject:expandedDetent];
-
-      // Opening the Home Customization main page marks the
-      // background customization item as completed in prefs.
-      set_up_list_prefs::MarkItemComplete(
-          GetApplicationContext()->GetLocalState(),
-          SetUpListItemType::kBackgroundCustomization);
       break;
     }
     case CustomizationMenuPage::kMagicStack: {

@@ -29,9 +29,6 @@ class GURL;
             (BOOL)withIconBubbleOnDismiss
                                           scrollToBottom:(BOOL)scrollToBottom;
 
-// Opens the Safari Data import instructions.
-- (void)openSafariDataImport;
-
 // Opens the photo picker for selecting a custom NTP background from the
 // device's photo library.
 - (void)openNTPBackgroundPhotoPicker;

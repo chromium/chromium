@@ -34,8 +34,7 @@ class SafariDataImportEntryPointMediatorTest : public PlatformTest {
 
     mediator_ = [[SafariDataImportEntryPointMediator alloc]
            initWithPromosManager:promos_manager_.get()
-        featureEngagementTracker:tracker_.get()
-                     prefService:nil];
+        featureEngagementTracker:tracker_.get()];
 
     // Set a consistent start time for the mock clock to avoid midnight issues.
     base::Time next_day = base::Time::Now() + base::Days(1);

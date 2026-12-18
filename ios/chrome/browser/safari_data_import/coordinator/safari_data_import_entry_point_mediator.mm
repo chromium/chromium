@@ -9,9 +9,6 @@
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
-#import "components/prefs/pref_service.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_item_type.h"
-#import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 
@@ -20,21 +17,17 @@
   raw_ptr<PromosManager> _promosManager;
   /// Feature engagement tracker used for the reminder.
   raw_ptr<feature_engagement::Tracker> _tracker;
-  // Local State prefs.
-  raw_ptr<PrefService> _prefService;
   /// Whether the mediator has been disconnected.
   BOOL _disconnected;
 }
 
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager
-             featureEngagementTracker:(feature_engagement::Tracker*)tracker
-                          prefService:(PrefService*)prefService {
+             featureEngagementTracker:(feature_engagement::Tracker*)tracker {
   self = [super init];
   if (self) {
     CHECK(promosManager);
     _promosManager = promosManager;
     _tracker = tracker;
-    _prefService = prefService;
   }
   return self;
 }
@@ -54,15 +47,9 @@
   _tracker->NotifyUsedEvent(feature_engagement::kIPHiOSSafariImportFeature);
 }
 
-- (void)markSetUpListItemAsComplete {
-  set_up_list_prefs::MarkItemComplete(_prefService,
-                                      SetUpListItemType::kSafariImport);
-}
-
 - (void)disconnect {
   _promosManager = nullptr;
   _tracker = nullptr;
-  _prefService = nullptr;
   _disconnected = YES;
 }
 
