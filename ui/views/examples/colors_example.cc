@@ -20,8 +20,11 @@
 #include "ui/views/background.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
-#include "ui/views/layout/fill_layout.h"
+#include "ui/views/examples/example_layout.h"
+#include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/metadata/view_factory.h"
+#include "ui/views/view_class_properties.h"
 
 namespace views::examples {
 
@@ -189,8 +192,11 @@ ColorsExample::ColorsExample() = default;
 ColorsExample::~ColorsExample() = default;
 
 void ColorsExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FillLayout>());
-  container->AddChildView(std::make_unique<AllColorsScrollView>());
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(
+          Builder<View>(std::make_unique<AllColorsScrollView>())
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples

@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -31,11 +32,12 @@
 #include "ui/views/animation/bounds_animator.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_manager_base.h"
 #include "ui/views/layout/layout_provider.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/style/typography_provider.h"
 #include "ui/views/view.h"
@@ -175,31 +177,42 @@ void SquaresLayoutManager::OnInstalled(View* host) {
 }
 
 void AnimationExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kVertical, gfx::Insets(), 10));
-
-  squares_container_ = container->AddChildView(std::make_unique<View>());
-  squares_container_->SetBackground(CreateSolidBackground(
-      ExamplesColorIds::kColorAnimationExampleBackground));
-  squares_container_->SetPaintToLayer();
-  squares_container_->layer()->SetMasksToBounds(true);
-  squares_container_->layer()->SetFillsBoundsOpaquely(true);
-
-  squares_container_->SetLayoutManager(
-      std::make_unique<SquaresLayoutManager>());
+  Builder<View> squares =
+      Builder<View>()
+          .CopyAddressTo(&squares_container_)
+          .SetBackground(CreateSolidBackground(
+              ExamplesColorIds::kColorAnimationExampleBackground))
+          .SetLayoutManager(std::make_unique<SquaresLayoutManager>())
+          .CustomConfigure(base::BindOnce([](View* view) {
+            view->SetPaintToLayer();
+            view->layer()->SetMasksToBounds(true);
+            view->layer()->SetFillsBoundsOpaquely(true);
+          }));
   for (size_t i = 0; i < 5; ++i) {
-    squares_container_->AddChildView(std::make_unique<AnimatingSquare>(i));
+    squares.AddChild(Builder<View>(std::make_unique<AnimatingSquare>(i)));
   }
 
-  start_button_ = container->AddChildView(std::make_unique<MdTextButton>(
-      base::BindRepeating(&AnimationExample::StartAnimations,
-                          base::Unretained(this)),
-      l10n_util::GetStringUTF16(IDS_START_ANIMATION_BUTTON)));
-
-  abort_button_ = container->AddChildView(std::make_unique<MdTextButton>(
-      base::BindRepeating(&AnimationExample::AbortAnimations,
-                          base::Unretained(this)),
-      l10n_util::GetStringUTF16(IDS_ABORT_ANIMATION_BUTTON)));
+  Builder<View>(container)
+      .AddChild(
+          CreateExampleLayout()
+              .SetBetweenChildSpacing(LayoutProvider::Get()->GetDistanceMetric(
+                  DISTANCE_RELATED_CONTROL_VERTICAL))
+              .AddChildren(std::move(squares),
+                           Builder<MdTextButton>()
+                               .CopyAddressTo(&start_button_)
+                               .SetText(l10n_util::GetStringUTF16(
+                                   IDS_START_ANIMATION_BUTTON))
+                               .SetCallback(base::BindRepeating(
+                                   &AnimationExample::StartAnimations,
+                                   base::Unretained(this))),
+                           Builder<MdTextButton>()
+                               .CopyAddressTo(&abort_button_)
+                               .SetText(l10n_util::GetStringUTF16(
+                                   IDS_ABORT_ANIMATION_BUTTON))
+                               .SetCallback(base::BindRepeating(
+                                   &AnimationExample::AbortAnimations,
+                                   base::Unretained(this)))))
+      .BuildChildren();
 
   StartAnimations();
 }

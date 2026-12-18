@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "cc/paint/paint_flags.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -18,11 +19,12 @@
 #include "ui/views/background.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/radio_button.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
+#include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
-#include "ui/views/layout/flex_layout.h"
-#include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 
@@ -97,61 +99,47 @@ void ScrollViewExample::CreateExampleView(View* container) {
   scrollable_->SetColor(ExamplesColorIds::kColorScrollViewExampleWideFrom,
                         ExamplesColorIds::kColorScrollViewExampleWideTo);
 
-  container->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kVertical);
+  // Returns a button that resizes and recolors the scroll view's contents.
+  auto resize_button = [this](int message_id, gfx::Rect bounds,
+                              ui::ColorId from, ui::ColorId to) {
+    return Builder<LabelButton>()
+        .SetText(GetStringUTF16(message_id))
+        .SetCallback(base::BindRepeating(&ScrollViewExample::ButtonPressed,
+                                         base::Unretained(this), bounds, from,
+                                         to));
+  };
 
-  auto full_flex = FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                     MaximumFlexSizeRule::kUnbounded)
-                       .WithWeight(4);
-
-  // Add scroll view.
-  scroll_view_ = container->AddChildView(std::move(scroll_view));
-  scroll_view_->SetProperty(views::kFlexBehaviorKey, full_flex);
-
-  // Add control buttons.
-  auto* button_panel = container->AddChildView(std::make_unique<View>());
-  button_panel->SetProperty(views::kFlexBehaviorKey,
-                            FlexSpecification(MinimumFlexSizeRule::kScaleToZero,
-                                              MaximumFlexSizeRule::kUnbounded)
-                                .WithWeight(1));
-  button_panel->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kHorizontal);
-
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&ScrollViewExample::ButtonPressed,
-                          base::Unretained(this), gfx::Rect(0, 0, 1000, 100),
-                          ExamplesColorIds::kColorScrollViewExampleWideFrom,
-                          ExamplesColorIds::kColorScrollViewExampleWideTo),
-      GetStringUTF16(IDS_SCROLL_VIEW_WIDE_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&ScrollViewExample::ButtonPressed,
-                          base::Unretained(this), gfx::Rect(0, 0, 100, 1000),
-                          ExamplesColorIds::kColorScrollViewExampleTallFrom,
-                          ExamplesColorIds::kColorScrollViewExampleTallTo),
-      GetStringUTF16(IDS_SCROLL_VIEW_TALL_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(
-          &ScrollViewExample::ButtonPressed, base::Unretained(this),
-          gfx::Rect(0, 0, 1000, 1000),
-          ExamplesColorIds::kColorScrollViewExampleBigSquareFrom,
-          ExamplesColorIds::kColorScrollViewExampleBigSquareTo),
-      GetStringUTF16(IDS_SCROLL_VIEW_BIG_SQUARE_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(
-          &ScrollViewExample::ButtonPressed, base::Unretained(this),
-          gfx::Rect(0, 0, 100, 100),
-          ExamplesColorIds::kColorScrollViewExampleSmallSquareFrom,
-          ExamplesColorIds::kColorScrollViewExampleSmallSquareTo),
-      GetStringUTF16(IDS_SCROLL_VIEW_SMALL_SQUARE_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&View::ScrollRectToVisible,
-                          base::Unretained(scroll_view_->contents()),
-                          gfx::Rect(20, 500, 1000, 500)),
-      GetStringUTF16(IDS_SCROLL_VIEW_SCROLL_TO_LABEL)));
-
-  for (View* child : button_panel->children()) {
-    child->SetProperty(views::kFlexBehaviorKey, full_flex);
-  }
+  // The scroll view fills the height above the buttons, which share the
+  // row's width equally.
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChildren(
+          Builder<ScrollView>(std::move(scroll_view))
+              .CopyAddressTo(&scroll_view_)
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification()),
+          Builder<BoxLayoutView>().SetDefaultFlex(1).AddChildren(
+              resize_button(IDS_SCROLL_VIEW_WIDE_LABEL,
+                            gfx::Rect(0, 0, 1000, 100),
+                            ExamplesColorIds::kColorScrollViewExampleWideFrom,
+                            ExamplesColorIds::kColorScrollViewExampleWideTo),
+              resize_button(IDS_SCROLL_VIEW_TALL_LABEL,
+                            gfx::Rect(0, 0, 100, 1000),
+                            ExamplesColorIds::kColorScrollViewExampleTallFrom,
+                            ExamplesColorIds::kColorScrollViewExampleTallTo),
+              resize_button(
+                  IDS_SCROLL_VIEW_BIG_SQUARE_LABEL, gfx::Rect(0, 0, 1000, 1000),
+                  ExamplesColorIds::kColorScrollViewExampleBigSquareFrom,
+                  ExamplesColorIds::kColorScrollViewExampleBigSquareTo),
+              resize_button(
+                  IDS_SCROLL_VIEW_SMALL_SQUARE_LABEL, gfx::Rect(0, 0, 100, 100),
+                  ExamplesColorIds::kColorScrollViewExampleSmallSquareFrom,
+                  ExamplesColorIds::kColorScrollViewExampleSmallSquareTo),
+              Builder<LabelButton>()
+                  .SetText(GetStringUTF16(IDS_SCROLL_VIEW_SCROLL_TO_LABEL))
+                  .SetCallback(
+                      base::BindRepeating(&View::ScrollRectToVisible,
+                                          base::Unretained(scrollable_.get()),
+                                          gfx::Rect(20, 500, 1000, 500))))))
+      .BuildChildren();
 }
 
 void ScrollViewExample::ButtonPressed(gfx::Rect bounds,
@@ -159,6 +147,9 @@ void ScrollViewExample::ButtonPressed(gfx::Rect bounds,
                                       ui::ColorId to) {
   scrollable_->SetBoundsRect(std::move(bounds));
   scrollable_->SetColor(from, to);
+  // Resizing the contents doesn't lay out the scroll view, so lay it out
+  // explicitly to update which scroll bars are shown and their ranges.
+  scroll_view_->InvalidateLayout();
 }
 
 }  // namespace views::examples

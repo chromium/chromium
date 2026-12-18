@@ -25,10 +25,12 @@
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/layout/layout_provider.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/vector_icons.h"
 #include "ui/views/widget/widget.h"
 
@@ -194,8 +196,10 @@ ColoredDialogExample::ColoredDialogExample() = default;
 ColoredDialogExample::~ColoredDialogExample() = default;
 
 void ColoredDialogExample::CreateExampleView(views::View* container) {
-  container->SetLayoutManager(std::make_unique<views::FillLayout>());
-  container->AddChildView(std::make_unique<ColoredDialogChooser>());
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().AddChild(
+          Builder<View>(std::make_unique<ColoredDialogChooser>())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples
