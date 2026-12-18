@@ -14,7 +14,6 @@ import android.os.Bundle;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.CommandLine;
@@ -262,7 +261,7 @@ public abstract class FirstRunFlowSequencer {
         // actually available on those devices.
         if (CommandLine.getInstance().hasSwitch(ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE)
                 || (DeviceInfo.isRetailDemoMode() && !DeviceInfo.isDesktop())
-                || ApiCompatibilityUtils.isRunningInUserTestHarness()) {
+                || DeviceInfo.isRunningInUserTestHarness()) {
             return false;
         }
         if (FirstRunStatus.getFirstRunFlowComplete()) {

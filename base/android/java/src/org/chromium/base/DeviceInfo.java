@@ -4,6 +4,7 @@
 
 package org.chromium.base;
 
+import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
@@ -336,6 +337,19 @@ public final class DeviceInfo {
     private static boolean isRetailDemoModeForNative() {
         sIsRetailDemoModeNativeLoaded = true;
         return isRetailDemoMode();
+    }
+
+    /**
+     * Returns whether the device is running in a user test harness (always {@code false} in
+     * test-only builds).
+     */
+    public static boolean isRunningInUserTestHarness() {
+        // Always assume false for tests; some lab devices leave persist.sys.test_harness enabled.
+        if (BuildConfig.IS_FOR_TEST) {
+            return false;
+        }
+        return Build.VERSION.SDK_INT >= VERSION_CODES.Q
+                && ActivityManager.isRunningInUserTestHarness();
     }
 
     @CalledByNative

@@ -206,13 +206,6 @@ public class ApiCompatibilityUtils {
         }
     }
 
-    public static boolean isRunningInUserTestHarness() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return ActivityManager.isRunningInUserTestHarness();
-        }
-        return false;
-    }
-
     /**
      * Retrieves an image for the given uri as a Bitmap.
      *
