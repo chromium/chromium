@@ -11,7 +11,6 @@
 
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -26,8 +25,6 @@
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
-#include "components/collaboration/public/service_status.h"
-#include "components/collaboration/test_support/mock_collaboration_service.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -58,20 +55,6 @@ class TabGroupEditorBubbleViewTest : public ChromeViewsTestBase {
         base::BindRepeating([](content::BrowserContext* context)
                                 -> std::unique_ptr<KeyedService> {
           return std::make_unique<tab_groups::FakeTabGroupSyncService>();
-        }));
-    profile_builder.AddTestingFactory(
-        collaboration::CollaborationServiceFactory::GetInstance(),
-        base::BindRepeating([](content::BrowserContext* context)
-                                -> std::unique_ptr<KeyedService> {
-          auto service = std::make_unique<
-              NiceMock<collaboration::MockCollaborationService>>();
-          collaboration::ServiceStatus status;
-          status.signin_status = collaboration::SigninStatus::kSignedIn;
-          status.sync_status = collaboration::SyncStatus::kSyncEnabled;
-          status.collaboration_status =
-              collaboration::CollaborationStatus::kEnabledCreateAndJoin;
-          ON_CALL(*service, GetServiceStatus()).WillByDefault(Return(status));
-          return service;
         }));
     profile_ = profile_builder.Build();
 

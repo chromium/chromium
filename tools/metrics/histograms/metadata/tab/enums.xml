@@ -530,10 +530,10 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Ungroup"/>
   <int value="2" label="Close group"/>
   <int value="3" label="Delete group"/>
-  <int value="4" label="Leave group"/>
+  <int value="4" label="(Obsolete) Leave group"/>
   <int value="5" label="Move group to new window"/>
   <int value="6" label="Focus or unfocus group"/>
-  <int value="7" label="Share or manage group"/>
+  <int value="7" label="(Obsolete) Share or manage group"/>
   <int value="8" label="(Obsolete) Recent activity"/>
   <int value="9" label="Ask Gemini"/>
   <int value="10" label="(Obsolete) Home"/>

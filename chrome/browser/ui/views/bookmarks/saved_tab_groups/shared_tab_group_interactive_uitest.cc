@@ -47,7 +47,6 @@
 namespace tab_groups {
 constexpr char kSkipPixelTestsReason[] = "Should only run in pixel_tests.";
 constexpr char kRecallHistogram[] = "TabGroups.Shared.Recall.Desktop";
-constexpr char kManageHistogram[] = "TabGroups.Shared.Manage.Desktop";
 
 class SharedTabGroupInteractiveUiTest
     : public TabStripInteractiveTestMixin<InteractiveBrowserTest> {
@@ -233,30 +232,6 @@ IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
                  "5924633"));
 }
 
-// Verify the closed metric is recorded when a shared group is closed from the
-// TabGroupEditorBubble.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       RecordMetricOnSharedGroupClosing) {
-  base::HistogramTester histogram_tester;
-
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  RunTestSequence(WaitForShow(kTabGroupHeaderElementId),
-                  FinishTabstripAnimations(), HoverTabGroupHeader(group_id),
-                  ClickMouse(ui_controls::RIGHT),
-                  WaitForShow(kTabGroupEditorBubbleId),
-                  EnsurePresent(kTabGroupEditorBubbleCloseGroupButtonId),
-                  PressButton(kTabGroupEditorBubbleCloseGroupButtonId),
-                  WaitForHide(kTabGroupEditorBubbleCloseGroupButtonId),
-                  FinishTabstripAnimations());
-
-  histogram_tester.ExpectUniqueSample(
-      kRecallHistogram,
-      saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop::kClosed, 1);
-}
-
 // Verify the OpenedFromBookmarksBar metric is recorded when a shared group is
 // opened from the bookmarks bar.
 IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
@@ -339,107 +314,6 @@ IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
       saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop::
           kOpenedFromSubmenuFromAppMenu,
       1);
-}
-
-// Verify the ShareGroup metric is recorded when the "Share group" button is
-// pressed in the tab group editor bubble.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       RecordMetricWhenShareGroupPressed) {
-  ::base::HistogramTester histogram_tester;
-
-  TabGroupId group_id = CreateNewTabGroup();
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      HoverTabGroupHeader(group_id), ClickMouse(ui_controls::RIGHT),
-      WaitForShow(kTabGroupEditorBubbleId),
-      PressButton(kTabGroupEditorBubbleShareGroupButtonId),
-      WaitForShow(kDataSharingSigninPromptDialogCancelButtonElementId),
-      // The editor bubble must not stay open above the modal dialog.
-      WaitForHide(kTabGroupEditorBubbleId),
-      PressButton(kDataSharingSigninPromptDialogCancelButtonElementId),
-      WaitForHide(kDataSharingSigninPromptDialogCancelButtonElementId));
-
-  histogram_tester.ExpectUniqueSample(
-      kManageHistogram,
-      saved_tab_groups::metrics::SharedTabGroupManageTypeDesktop::kShareGroup,
-      1);
-}
-
-// Verify the ManageGroup metric is recorded when the "Manage group" button is
-// pressed in the tab group editor bubble.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       RecordMetricWhenManagedGroupPressed) {
-  ::base::HistogramTester histogram_tester;
-
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      HoverTabGroupHeader(group_id), ClickMouse(ui_controls::RIGHT),
-      WaitForShow(kTabGroupEditorBubbleId),
-      PressButton(kTabGroupEditorBubbleManageSharedGroupButtonId),
-      WaitForShow(kDataSharingSigninPromptDialogCancelButtonElementId),
-      // The editor bubble must not stay open above the modal dialog.
-      WaitForHide(kTabGroupEditorBubbleId),
-      PressButton(kDataSharingSigninPromptDialogCancelButtonElementId),
-      WaitForHide(kDataSharingSigninPromptDialogCancelButtonElementId));
-
-  histogram_tester.ExpectUniqueSample(
-      kManageHistogram,
-      saved_tab_groups::metrics::SharedTabGroupManageTypeDesktop::kManageGroup,
-      1);
-}
-
-// Verify the DeleteGroup metric is recorded when the "Delete group" button is
-// pressed in the tab group editor bubble.
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       RecordMetricWhenDeleteGroupPressed) {
-  ::base::HistogramTester histogram_tester;
-
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kOwner, /*should_sign_in=*/false);
-
-  RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      HoverTabGroupHeader(group_id), ClickMouse(ui_controls::RIGHT),
-      WaitForShow(kTabGroupEditorBubbleId),
-      PressButton(kTabGroupEditorBubbleDeleteGroupButtonId),
-      WaitForShow(kDataSharingSigninPromptDialogCancelButtonElementId),
-      PressButton(kDataSharingSigninPromptDialogCancelButtonElementId),
-      WaitForHide(kDataSharingSigninPromptDialogCancelButtonElementId),
-      FinishTabstripAnimations());
-
-  histogram_tester.ExpectUniqueSample(
-      kManageHistogram,
-      saved_tab_groups::metrics::SharedTabGroupManageTypeDesktop::kDeleteGroup,
-      1);
-}
-
-// Verify members see the leave group button instead of the delete button and
-// that pressing the leave group buttons displays a dialog.
-
-// Disable flaky test under Windows ASAN.  http://crbug.com/421907007
-#if defined(ADDRESS_SANITIZER) && BUILDFLAG(IS_WIN)
-#define MAYBE_LeaveGroupPressed DISABLED_LeaveGroupPressed
-#else
-#define MAYBE_LeaveGroupPressed LeaveGroupPressed
-#endif
-IN_PROC_BROWSER_TEST_F(SharedTabGroupInteractiveUiTest,
-                       MAYBE_LeaveGroupPressed) {
-  TabGroupId group_id = CreateNewTabGroup();
-  ShareTabGroup(group_id, syncer::CollaborationId("fake_collaboration_id"),
-                data_sharing::MemberRole::kMember, /*should_sign_in=*/true);
-
-  RunTestSequence(WaitForShow(kTabGroupHeaderElementId),
-                  FinishTabstripAnimations(), HoverTabGroupHeader(group_id),
-                  ClickMouse(ui_controls::RIGHT),
-                  WaitForShow(kTabGroupEditorBubbleId),
-                  EnsurePresent(kTabGroupEditorBubbleLeaveGroupButtonId),
-                  FinishTabstripAnimations());
 }
 
 // Verify members see the leave group button instead of the delete button in the

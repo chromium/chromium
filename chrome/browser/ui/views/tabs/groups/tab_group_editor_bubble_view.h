@@ -38,7 +38,6 @@ class Separator;
 }  // namespace views
 
 class ColorPickerView;
-class ManageSharingRow;
 class TabGroupEditorTitleField;
 
 // A dialog for changing a tab group's visual parameters.
@@ -56,11 +55,8 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   static constexpr int TAB_GROUP_HEADER_CXMENU_SAVE_GROUP = 1;
   static constexpr int TAB_GROUP_HEADER_CXMENU_NEW_TAB_IN_GROUP = 2;
   static constexpr int TAB_GROUP_HEADER_CXMENU_UNGROUP = 3;
-  static constexpr int TAB_GROUP_HEADER_CXMENU_MANAGE_SHARING = 4;
-  static constexpr int TAB_GROUP_HEADER_CXMENU_SHARE = 5;
   static constexpr int TAB_GROUP_HEADER_CXMENU_CLOSE_GROUP = 6;
   static constexpr int TAB_GROUP_HEADER_CXMENU_DELETE_GROUP = 7;
-  static constexpr int TAB_GROUP_HEADER_CXMENU_LEAVE_GROUP = 8;
   static constexpr int TAB_GROUP_HEADER_CXMENU_MOVE_GROUP_TO_NEW_WINDOW = 9;
   static constexpr int TAB_GROUP_HEADER_CXMENU_CONVERT_TO_BOOKMARK = 11;
   static constexpr int TAB_GROUP_HEADER_CXMENU_FOCUS_GROUP = 12;
@@ -106,19 +102,11 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   std::u16string GetTextForCloseButton() const;
 
   // Returns whether the user has the appropriate profile and the
-  // enabled features to save/share groups.
+  // enabled features to save groups.
   bool CanSaveGroups() const;
-  bool CanShareGroups() const;
-
-  // Returns whether the user has permissions to create shared groups.
-  bool IsAllowedToCreateSharedGroup() const;
 
   bool IsGroupSaved() const;
-  bool IsGroupShared() const;
   bool ShouldShowSavedFooter() const;
-  // Returns true if the user created the group. Returns false in cases where
-  // the user was invited to join the group.
-  bool OwnsGroup() const;
 
   // When certain settings change, the menu items need to be updated, this
   // method destroys the children of the view, and then recreates them in the
@@ -134,21 +122,16 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   std::unique_ptr<views::LabelButton> BuildUngroupButton();
   std::unique_ptr<views::LabelButton> BuildCloseGroupButton();
   std::unique_ptr<views::LabelButton> BuildDeleteGroupButton();
-  std::unique_ptr<views::LabelButton> BuildLeaveGroupButton();
   std::unique_ptr<views::LabelButton> BuildMoveGroupToNewWindowButton();
   std::unique_ptr<views::LabelButton> BuildFocusGroupButton();
   std::unique_ptr<views::LabelButton> BuildUnfocusGroupButton();
-  std::unique_ptr<ManageSharingRow> BuildManageSharingButton();
-  std::unique_ptr<views::LabelButton> BuildShareGroupButton();
 
   void NewTabInGroupPressed();
   void AskGeminiPressed();
   void CopyLinksPressed();
   void UngroupPressed();
-  void ShareOrManagePressed();
   void CloseGroupPressed();
   void DeleteGroupPressed();
-  void LeaveGroupPressed();
   void MoveGroupToNewWindowPressed(const ui::Event& event);
   void FocusGroupPressed();
   void UnfocusGroupPressed();
@@ -208,7 +191,6 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   raw_ptr<TabGroupEditorTitleField> title_field_ = nullptr;
   raw_ptr<ColorPickerView> color_selector_ = nullptr;
   raw_ptr<Footer> footer_ = nullptr;
-  raw_ptr<ManageSharingRow> manage_shared_group_button_ = nullptr;
   raw_ptr<views::ImageView> save_group_icon_ = nullptr;
   raw_ptr<views::Label> save_group_label_ = nullptr;
 

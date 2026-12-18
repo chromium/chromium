@@ -66,10 +66,10 @@ enum class TabGroupEditorBubbleAction {
   kUngroup = 1,
   kCloseGroup = 2,
   kDeleteGroup = 3,
-  kLeaveGroup = 4,
+  // kLeaveGroup = 4,  // Obsolete: Shared Tab Groups was unlaunched.
   kMoveGroupToNewWindow = 5,
   kFocusOrUnfocusGroup = 6,
-  kShareOrManageGroup = 7,
+  // kShareOrManageGroup = 7,  // Obsolete: Shared Tab Groups was unlaunched.
   // kRecentActivity = 8,  // Obsolete: Shared Tab Groups was unlaunched.
   kAskGemini = 9,
   // kHome = 10,  // Obsolete: Tab Group Home was never launched.
