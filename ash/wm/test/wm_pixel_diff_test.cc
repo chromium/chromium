@@ -220,7 +220,7 @@ TEST_P(WmPixelDiffTest, InformedRestoreNoScreenshotDialog) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("informed_restore_no_screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 3,
       widget));
 }
 
@@ -252,7 +252,8 @@ TEST_P(WmPixelDiffTest, InformedRestoreWithScreenshotDialog) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("informed_restore_with_screenshot"),
-      /*revision_number=*/0, widget));
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 2,
+      widget));
 }
 
 }  // namespace ash

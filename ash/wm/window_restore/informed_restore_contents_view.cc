@@ -86,8 +86,8 @@ constexpr int kScreenshotMinHeight = 88;
 
 InformedRestoreContentsView::InformedRestoreContentsView() :
     creation_time_(base::TimeTicks::Now()) {
-  SetBackground(views::CreateRoundedRectBackground(
-      cros_tokens::kCrosSysSystemBaseElevated, kContentsRounding));
+  SetBackground(
+      views::CreateSolidBackground(cros_tokens::kCrosSysSystemBaseElevated));
   SetBetweenChildSpacing(kContentsChildSpacing);
   SetInsideBorderInsets(kContentsInsets);
 
