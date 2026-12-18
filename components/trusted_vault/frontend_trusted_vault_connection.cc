@@ -12,6 +12,7 @@
 #include "components/trusted_vault/trusted_vault_access_token_fetcher_frontend.h"
 #include "components/trusted_vault/trusted_vault_connection_impl.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 

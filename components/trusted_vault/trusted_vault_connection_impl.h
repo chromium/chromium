@@ -7,23 +7,24 @@
 
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <vector>
 
-#include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
 #include "components/trusted_vault/securebox.h"
-#include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
-#include "url/gurl.h"
+
+class GURL;
 
 namespace network {
 class PendingSharedURLLoaderFactory;
-class SharedURLLoaderFactory;
 }  // namespace network
 
 namespace trusted_vault {
 
 enum class SecurityDomainId;
+class SecurityDomainServiceClient;
+class TrustedVaultAccessTokenFetcher;
 struct TrustedVaultKeyAndVersion;
 
 // This class is created on UI thread and used/destroyed on trusted vault
@@ -44,6 +45,10 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
   static constexpr base::TimeDelta kMaxKeyRotationRetryDuration =
       base::Seconds(10);
 
+  // `security_domain_service_client` must not be null.
+  explicit TrustedVaultConnectionImpl(
+      std::unique_ptr<SecurityDomainServiceClient>
+          security_domain_service_client);
   TrustedVaultConnectionImpl(
       const GURL& trusted_vault_service_url,
       std::unique_ptr<network::PendingSharedURLLoaderFactory>
@@ -119,18 +124,8 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
           authentication_factor_type_and_registration_params,
       JoinSecurityDomainsCallback callback);
 
-  // SharedURLLoaderFactory is created lazily, because it needs to be done on
-  // the backend sequence, while this class ctor is called on UI thread.
-  scoped_refptr<network::SharedURLLoaderFactory> GetOrCreateURLLoaderFactory();
-
-  std::unique_ptr<network::PendingSharedURLLoaderFactory>
-      pending_url_loader_factory_;
-  const std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
-
-  // Instantiated upon first need using |pending_url_loader_factory_|.
-  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-
-  GURL trusted_vault_service_url_;
+  const std::unique_ptr<SecurityDomainServiceClient>
+      security_domain_service_client_;
 };
 
 }  // namespace trusted_vault

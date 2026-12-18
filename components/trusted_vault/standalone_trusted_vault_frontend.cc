@@ -33,6 +33,7 @@
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 

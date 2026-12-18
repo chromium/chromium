@@ -319,7 +319,8 @@ class TrustedVaultConnection {
                               /*new_key_version=*/int)>;
 
   // Used to control ongoing request lifetime, destroying Request object causes
-  // request cancellation.
+  // request cancellation. Callers must destroy returned `Request` objects
+  // before destroying the `TrustedVaultConnection` that created them.
   class Request {
    public:
     Request() = default;

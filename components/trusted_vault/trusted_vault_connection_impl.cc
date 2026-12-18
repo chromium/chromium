@@ -17,18 +17,25 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
-#include "base/containers/span.h"
-#include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/download_keys_response_handler.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
+#include "components/trusted_vault/security_domain_service_client.h"
+#include "components/trusted_vault/security_domain_service_client_impl.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
@@ -37,8 +44,10 @@
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_request.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
+#include "google_apis/gaia/core_account_id.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 
@@ -53,28 +62,9 @@ TrustedVaultRequest::RecordFetchStatusCallback MakeFetchStatusCallback(
 
 // Returns security domain epoch if valid (>0) and nullopt otherwise.
 std::optional<int> GetLastKeyVersionFromJoinSecurityDomainsResponse(
-    const trusted_vault_pb::JoinSecurityDomainsResponse response) {
+    const trusted_vault_pb::JoinSecurityDomainsResponse& response) {
   if (response.security_domain().current_epoch() > 0) {
     return response.security_domain().current_epoch();
-  }
-  return std::nullopt;
-}
-
-// Returns security domain epoch if input is a valid response for already exists
-// error case and nullopt otherwise.
-std::optional<int> GetLastKeyVersionFromAlreadyExistsResponse(
-    const std::string& response_body) {
-  trusted_vault_pb::RPCStatus rpc_status;
-  rpc_status.ParseFromString(response_body);
-  for (const trusted_vault_pb::Proto3Any& status_detail :
-       rpc_status.details()) {
-    if (status_detail.type_url() != kJoinSecurityDomainsErrorDetailTypeURL) {
-      continue;
-    }
-    trusted_vault_pb::JoinSecurityDomainsErrorDetail error_detail;
-    error_detail.ParseFromString(status_detail.value());
-    return GetLastKeyVersionFromJoinSecurityDomainsResponse(
-        error_detail.already_exists_response());
   }
   return std::nullopt;
 }
@@ -264,63 +254,57 @@ void RunRegisterAuthenticationFactorCallback(
 
 void ProcessJoinSecurityDomainsResponse(
     TrustedVaultConnectionImpl::JoinSecurityDomainsCallback callback,
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) {
-  switch (http_status) {
-    case TrustedVaultRequest::HttpStatus::kSuccess:
-    case TrustedVaultRequest::HttpStatus::kConflict:
-      break;
-    case TrustedVaultRequest::HttpStatus::kNetworkError:
-      std::move(callback).Run(TrustedVaultRegistrationStatus::kNetworkError,
-                              /*last_key_version=*/0);
-      return;
-    case TrustedVaultRequest::HttpStatus::kOtherError:
-      std::move(callback).Run(TrustedVaultRegistrationStatus::kOtherError,
-                              /*last_key_version=*/0);
-      return;
-    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
-      std::move(callback).Run(
-          TrustedVaultRegistrationStatus::kTransientAccessTokenFetchError,
-          /*last_key_version=*/0);
-      return;
-    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
-      std::move(callback).Run(
-          TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError,
-          /*last_key_version=*/0);
-      return;
-    case TrustedVaultRequest::HttpStatus::
-        kPrimaryAccountChangeAccessTokenFetchError:
-      std::move(callback).Run(TrustedVaultRegistrationStatus::
-                                  kPrimaryAccountChangeAccessTokenFetchError,
-                              /*last_key_version=*/0);
-      return;
-    case TrustedVaultRequest::HttpStatus::kNotFound:
-    case TrustedVaultRequest::HttpStatus::kBadRequest:
-      // Local trusted vault keys are outdated.
-      std::move(callback).Run(
-          TrustedVaultRegistrationStatus::kLocalDataObsolete,
-          /*last_key_version=*/0);
-      return;
+    base::expected<SecurityDomainServiceClient::JoinSecurityDomainsResult,
+                   TrustedVaultRequest::HttpStatus> result) {
+  if (!result.has_value()) {
+    switch (result.error()) {
+      case TrustedVaultRequest::HttpStatus::kSuccess:
+        NOTREACHED();
+      case TrustedVaultRequest::HttpStatus::kNetworkError:
+        std::move(callback).Run(TrustedVaultRegistrationStatus::kNetworkError,
+                                /*last_key_version=*/0);
+        return;
+      case TrustedVaultRequest::HttpStatus::kOtherError:
+      case TrustedVaultRequest::HttpStatus::kConflict:
+        std::move(callback).Run(TrustedVaultRegistrationStatus::kOtherError,
+                                /*last_key_version=*/0);
+        return;
+      case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+        std::move(callback).Run(
+            TrustedVaultRegistrationStatus::kTransientAccessTokenFetchError,
+            /*last_key_version=*/0);
+        return;
+      case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+        std::move(callback).Run(
+            TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError,
+            /*last_key_version=*/0);
+        return;
+      case TrustedVaultRequest::HttpStatus::
+          kPrimaryAccountChangeAccessTokenFetchError:
+        std::move(callback).Run(TrustedVaultRegistrationStatus::
+                                    kPrimaryAccountChangeAccessTokenFetchError,
+                                /*last_key_version=*/0);
+        return;
+      case TrustedVaultRequest::HttpStatus::kNotFound:
+      case TrustedVaultRequest::HttpStatus::kBadRequest:
+        // Local trusted vault keys are outdated.
+        std::move(callback).Run(
+            TrustedVaultRegistrationStatus::kLocalDataObsolete,
+            /*last_key_version=*/0);
+        return;
+    }
+    NOTREACHED();
   }
 
-  std::optional<int> last_key_version;
-  if (http_status == TrustedVaultRequest::HttpStatus::kConflict) {
-    last_key_version =
-        GetLastKeyVersionFromAlreadyExistsResponse(response_body);
-  } else {
-    trusted_vault_pb::JoinSecurityDomainsResponse response;
-    response.ParseFromString(response_body);
-    last_key_version =
-        GetLastKeyVersionFromJoinSecurityDomainsResponse(response);
-  }
-
+  std::optional<int> last_key_version =
+      GetLastKeyVersionFromJoinSecurityDomainsResponse(result->response);
   if (!last_key_version.has_value()) {
     std::move(callback).Run(TrustedVaultRegistrationStatus::kOtherError,
                             /*last_key_version=*/0);
     return;
   }
   std::move(callback).Run(
-      http_status == TrustedVaultRequest::HttpStatus::kConflict
+      result->already_exists
           ? TrustedVaultRegistrationStatus::kAlreadyRegistered
           : TrustedVaultRegistrationStatus::kSuccess,
       *last_key_version);
@@ -334,10 +318,10 @@ base::Time ToTime(const trusted_vault_pb::Timestamp& proto) {
 void ProcessDownloadKeysResponse(
     std::unique_ptr<DownloadKeysResponseHandler> response_handler,
     TrustedVaultConnection::DownloadNewKeysCallback callback,
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) {
+    base::expected<trusted_vault_pb::SecurityDomainMember,
+                   TrustedVaultRequest::HttpStatus> response) {
   DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      response_handler->ProcessResponse(http_status, response_body);
+      response_handler->ProcessResponse(response);
   std::move(callback).Run(processed_response.status,
                           processed_response.downloaded_keys,
                           processed_response.last_key_version);
@@ -345,34 +329,18 @@ void ProcessDownloadKeysResponse(
 
 void ProcessDownloadIsRecoverabilityDegradedResponse(
     TrustedVaultConnection::IsRecoverabilityDegradedCallback callback,
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) {
+    base::expected<trusted_vault_pb::SecurityDomain,
+                   TrustedVaultRequest::HttpStatus> security_domain) {
   // TODO(crbug.com/40178774): consider special handling when security domain
   // doesn't exist.
-  switch (http_status) {
-    case TrustedVaultRequest::HttpStatus::kSuccess:
-      break;
-    case TrustedVaultRequest::HttpStatus::kNetworkError:
-    case TrustedVaultRequest::HttpStatus::kOtherError:
-    case TrustedVaultRequest::HttpStatus::kNotFound:
-    case TrustedVaultRequest::HttpStatus::kBadRequest:
-    case TrustedVaultRequest::HttpStatus::kConflict:
-    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
-    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
-    case TrustedVaultRequest::HttpStatus::
-        kPrimaryAccountChangeAccessTokenFetchError:
-      std::move(callback).Run(TrustedVaultRecoverabilityStatus::kError);
-      return;
-  }
-  trusted_vault_pb::SecurityDomain security_domain;
-  if (!security_domain.ParseFromString(response_body) ||
-      !security_domain.security_domain_details().has_sync_details()) {
+  if (!security_domain.has_value() ||
+      !security_domain->security_domain_details().has_sync_details()) {
     std::move(callback).Run(TrustedVaultRecoverabilityStatus::kError);
     return;
   }
   TrustedVaultRecoverabilityStatus status =
       TrustedVaultRecoverabilityStatus::kNotDegraded;
-  if (security_domain.security_domain_details()
+  if (security_domain->security_domain_details()
           .sync_details()
           .degraded_recoverability()) {
     status = TrustedVaultRecoverabilityStatus::kDegraded;
@@ -384,70 +352,41 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
     : public TrustedVaultConnection::Request {
  public:
   DownloadAuthenticationFactorsRegistrationStateRequest(
+      const CoreAccountId& account_id,
       SecurityDomainId security_domain,
-      const GURL& trusted_vault_service_url,
       std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
           recovery_factor_filter,
       bool force_strong_read,
-      const CoreAccountId& account_id,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
+      SecurityDomainServiceClient& security_domain_service_client,
       TrustedVaultConnection::
           DownloadAuthenticationFactorsRegistrationStateCallback callback,
       base::RepeatingClosure keep_alive_callback)
       : security_domain_(security_domain),
-        trusted_vault_service_url_(trusted_vault_service_url),
-        recovery_factor_filter_(std::move(recovery_factor_filter)),
-        force_strong_read_(force_strong_read),
-        account_id_(account_id),
-        url_loader_factory_(std::move(url_loader_factory)),
-        access_token_fetcher_(std::move(access_token_fetcher)),
         callback_(std::move(callback)),
         keep_alive_callback_(std::move(keep_alive_callback)) {
     result_.state =
         DownloadAuthenticationFactorsRegistrationStateResult::State::kEmpty;
-    StartOrContinueRequest(/*next_page_token=*/std::nullopt);
-  }
-
- private:
-  void StartOrContinueRequest(std::optional<std::string_view> next_page_token) {
-    request_ = std::make_unique<TrustedVaultRequest>(
-        account_id_, TrustedVaultRequest::HttpMethod::kGet,
-        GetListSecurityDomainMembersURL(
-            trusted_vault_service_url_, {security_domain_},
-            recovery_factor_filter_, next_page_token, force_strong_read_),
-        /*serialized_request_proto=*/std::nullopt,
-        /*max_retry_duration=*/base::Seconds(0), url_loader_factory_,
-        access_token_fetcher_->Clone(),
+    // Unretained: this object owns `request_`. When `request_` is deleted, any
+    // pending callback is canceled.
+    request_ = security_domain_service_client.ListSecurityDomainMembers(
+        account_id, security_domain_, std::move(recovery_factor_filter),
+        force_strong_read, /*max_retry_duration=*/base::Seconds(0),
         MakeFetchStatusCallback(
             security_domain_,
             TrustedVaultURLFetchReasonForUMA::
-                kDownloadAuthenticationFactorsRegistrationState));
-
-    // Unretained: this object owns `request_`. When `request_` is deleted, so
-    // is the `SimpleURLLoader` and thus any callback is canceled.
-    request_->FetchAccessTokenAndSendRequest(base::BindOnce(
-        &DownloadAuthenticationFactorsRegistrationStateRequest::ProcessResponse,
-        base::Unretained(this)));
+                kDownloadAuthenticationFactorsRegistrationState),
+        base::BindRepeating(
+            &DownloadAuthenticationFactorsRegistrationStateRequest::
+                OnPageReceived,
+            base::Unretained(this)),
+        base::BindOnce(
+            &DownloadAuthenticationFactorsRegistrationStateRequest::OnCompleted,
+            base::Unretained(this)));
   }
 
-  void ProcessResponse(TrustedVaultRequest::HttpStatus http_status,
-                       const std::string& response_body) {
-    if (http_status != TrustedVaultRequest::HttpStatus::kSuccess) {
-      result_.state =
-          DownloadAuthenticationFactorsRegistrationStateResult::State::kError;
-      FinishWithResultAndMaybeDestroySelf();
-      return;
-    }
-
-    trusted_vault_pb::ListSecurityDomainMembersResponse response;
-    if (!response.ParseFromString(response_body)) {
-      result_.state =
-          DownloadAuthenticationFactorsRegistrationStateResult::State::kError;
-      FinishWithResultAndMaybeDestroySelf();
-      return;
-    }
-
+ private:
+  bool OnPageReceived(
+      const trusted_vault_pb::ListSecurityDomainMembersResponse& response) {
     const std::string security_domain_name =
         GetSecurityDomainPath(security_domain_);
     for (const auto& member : response.security_domain_members()) {
@@ -520,18 +459,17 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
       }
     }
 
-    if (!response.next_page_token().empty()) {
-      StartOrContinueRequest(response.next_page_token());
-      if (keep_alive_callback_) {
-        keep_alive_callback_.Run();
-      }
-      return;
+    if (!response.next_page_token().empty() && keep_alive_callback_) {
+      keep_alive_callback_.Run();
     }
-
-    FinishWithResultAndMaybeDestroySelf();
+    return true;
   }
 
-  void FinishWithResultAndMaybeDestroySelf() {
+  void OnCompleted(TrustedVaultRequest::HttpStatus http_status) {
+    if (http_status != TrustedVaultRequest::HttpStatus::kSuccess) {
+      result_.state =
+          DownloadAuthenticationFactorsRegistrationStateResult::State::kError;
+    }
     base::UmaHistogramEnumeration(
         base::StrCat(
             {"TrustedVault.DownloadAuthenticationFactorsRegistrationState.",
@@ -541,18 +479,11 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
   }
 
   const SecurityDomainId security_domain_;
-  const GURL trusted_vault_service_url_;
-  const std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
-      recovery_factor_filter_;
-  const bool force_strong_read_;
-  const CoreAccountId account_id_;
-  const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  const std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       callback_;
   base::RepeatingClosure keep_alive_callback_;
-  std::unique_ptr<TrustedVaultRequest> request_;
   DownloadAuthenticationFactorsRegistrationStateResult result_;
+  std::unique_ptr<TrustedVaultConnection::Request> request_;
 };
 
 TrustedVaultURLFetchReasonForUMA
@@ -591,52 +522,48 @@ std::vector<TrustedVaultKeyAndVersion> ConstantKeySource() {
 
 void ProcessDownloadGaiaPasswordPublicKeyResponse(
     TrustedVaultConnection::DownloadGaiaPasswordPublicKeyCallback callback,
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) {
-  switch (http_status) {
-    case TrustedVaultRequest::HttpStatus::kSuccess:
-      break;
-    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
-      std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
-                                  kTransientAccessTokenFetchError,
-                              std::vector<uint8_t>());
-      return;
-    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
-      std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
-                                  kPersistentAccessTokenFetchError,
-                              std::vector<uint8_t>());
-      return;
-    case TrustedVaultRequest::HttpStatus::
-        kPrimaryAccountChangeAccessTokenFetchError:
-      std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
-                                  kPrimaryAccountChangeAccessTokenFetchError,
-                              std::vector<uint8_t>());
-      return;
-    case TrustedVaultRequest::HttpStatus::kNetworkError:
-      std::move(callback).Run(
-          TrustedVaultDownloadPasswordPublicKeyStatus::kNetworkError,
-          std::vector<uint8_t>());
-      return;
-    case TrustedVaultRequest::HttpStatus::kBadRequest:
-    case TrustedVaultRequest::HttpStatus::kNotFound:
-    case TrustedVaultRequest::HttpStatus::kConflict:
-    case TrustedVaultRequest::HttpStatus::kOtherError:
-      std::move(callback).Run(
-          TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError,
-          std::vector<uint8_t>());
-      return;
-  }
-
-  trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse response;
-  if (!response.ParseFromString(response_body)) {
-    std::move(callback).Run(
-        TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError,
-        std::vector<uint8_t>());
-    return;
+    base::expected<
+        trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse,
+        TrustedVaultRequest::HttpStatus> response) {
+  if (!response.has_value()) {
+    switch (response.error()) {
+      case TrustedVaultRequest::HttpStatus::kSuccess:
+        NOTREACHED();
+      case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+        std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
+                                    kTransientAccessTokenFetchError,
+                                std::vector<uint8_t>());
+        return;
+      case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+        std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
+                                    kPersistentAccessTokenFetchError,
+                                std::vector<uint8_t>());
+        return;
+      case TrustedVaultRequest::HttpStatus::
+          kPrimaryAccountChangeAccessTokenFetchError:
+        std::move(callback).Run(TrustedVaultDownloadPasswordPublicKeyStatus::
+                                    kPrimaryAccountChangeAccessTokenFetchError,
+                                std::vector<uint8_t>());
+        return;
+      case TrustedVaultRequest::HttpStatus::kNetworkError:
+        std::move(callback).Run(
+            TrustedVaultDownloadPasswordPublicKeyStatus::kNetworkError,
+            std::vector<uint8_t>());
+        return;
+      case TrustedVaultRequest::HttpStatus::kBadRequest:
+      case TrustedVaultRequest::HttpStatus::kNotFound:
+      case TrustedVaultRequest::HttpStatus::kConflict:
+      case TrustedVaultRequest::HttpStatus::kOtherError:
+        std::move(callback).Run(
+            TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError,
+            std::vector<uint8_t>());
+        return;
+    }
+    NOTREACHED();
   }
 
   const std::string& key_str =
-      response.current_gaia_password_encryption_key_data().public_key();
+      response->current_gaia_password_encryption_key_data().public_key();
   if (key_str.empty()) {
     std::move(callback).Run(
         TrustedVaultDownloadPasswordPublicKeyStatus::kNoPublicKey,
@@ -663,57 +590,59 @@ void ProcessDownloadGaiaPasswordPublicKeyResponse(
 //    errors.
 class RotateSharedKeyRequest : public TrustedVaultConnection::Request {
  public:
+  // `security_domain_service_client` must not be null and must outlive this
+  // request.
   RotateSharedKeyRequest(
-      SecurityDomainId security_domain,
-      const GURL& trusted_vault_service_url,
       const CoreAccountId& account_id,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
+      SecurityDomainId security_domain,
+      SecurityDomainServiceClient* security_domain_service_client,
       const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
       const std::vector<uint8_t>& new_trusted_vault_key,
       TrustedVaultConnection::RotateSharedKeyCallback callback)
-      : security_domain_(security_domain),
-        trusted_vault_service_url_(trusted_vault_service_url),
-        account_id_(account_id),
-        url_loader_factory_(std::move(url_loader_factory)),
-        access_token_fetcher_(std::move(access_token_fetcher)),
+      : account_id_(account_id),
+        security_domain_(security_domain),
+        security_domain_service_client_(
+            CHECK_DEREF(security_domain_service_client)),
         last_trusted_vault_key_and_version_(last_trusted_vault_key_and_version),
         new_trusted_vault_key_(new_trusted_vault_key),
         callback_(std::move(callback)) {
     CHECK_GT(last_trusted_vault_key_and_version_.version, 0);
-    StartFetchingMembers();
+    // Unretained: this object owns `request_`. When `request_` is deleted, any
+    // pending callback is canceled.
+    std::unique_ptr<TrustedVaultConnection::Request> list_request =
+        security_domain_service_client_->ListSecurityDomainMembers(
+            account_id_, security_domain_, /*recovery_factor_filter=*/{},
+            /*force_strong_read=*/true,
+            /*max_retry_duration=*/
+            TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration,
+            MakeFetchStatusCallback(security_domain_,
+                                    TrustedVaultURLFetchReasonForUMA::
+                                        kDownloadRecoveryFactorsForKeyRotation),
+            base::BindRepeating(&RotateSharedKeyRequest::OnMembersPageReceived,
+                                base::Unretained(this)),
+            base::BindOnce(&RotateSharedKeyRequest::OnMembersListingCompleted,
+                           base::Unretained(this)));
+    // `ListSecurityDomainMembers()` can complete synchronously (e.g. with a
+    // mock), in which case `SendRotateSharedKeyRequest()` may have already
+    // assigned the stage-2 request to `request_`.
+    if (!request_) {
+      request_ = std::move(list_request);
+    }
   }
 
  private:
-  void StartFetchingMembers() {
-    members_.clear();
-    FetchMembersPage(/*next_page_token=*/std::nullopt);
+  bool OnMembersPageReceived(
+      const trusted_vault_pb::ListSecurityDomainMembersResponse& response) {
+    if (std::optional<TrustedVaultKeyRotationStatus> error =
+            ValidateAndAddMembers(response)) {
+      CHECK_NE(*error, TrustedVaultKeyRotationStatus::kSuccess);
+      FinishWithStatus(*error, 0);
+      return false;
+    }
+    return true;
   }
 
-  void FetchMembersPage(std::optional<std::string_view> next_page_token) {
-    request_ = std::make_unique<TrustedVaultRequest>(
-        account_id_, TrustedVaultRequest::HttpMethod::kGet,
-        GetListSecurityDomainMembersURL(trusted_vault_service_url_,
-                                        {security_domain_},
-                                        /*member_filter=*/{}, next_page_token,
-                                        /*force_strong_read=*/true),
-        /*serialized_request_proto=*/std::nullopt,
-        /*max_retry_duration=*/
-        TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration,
-        url_loader_factory_, access_token_fetcher_->Clone(),
-        MakeFetchStatusCallback(security_domain_,
-                                TrustedVaultURLFetchReasonForUMA::
-                                    kDownloadRecoveryFactorsForKeyRotation));
-
-    // Unretained: this object owns `request_`. When `request_` is deleted, so
-    // is the `SimpleURLLoader` and thus any callback is canceled.
-    request_->FetchAccessTokenAndSendRequest(
-        base::BindOnce(&RotateSharedKeyRequest::ProcessListMembersResponse,
-                       base::Unretained(this)));
-  }
-
-  void ProcessListMembersResponse(TrustedVaultRequest::HttpStatus http_status,
-                                  const std::string& response_body) {
+  void OnMembersListingCompleted(TrustedVaultRequest::HttpStatus http_status) {
     switch (http_status) {
       case TrustedVaultRequest::HttpStatus::kSuccess:
         break;
@@ -740,24 +669,6 @@ class RotateSharedKeyRequest : public TrustedVaultConnection::Request {
       case TrustedVaultRequest::HttpStatus::kOtherError:
         FinishWithStatus(TrustedVaultKeyRotationStatus::kOtherError, 0);
         return;
-    }
-
-    trusted_vault_pb::ListSecurityDomainMembersResponse response;
-    if (!response.ParseFromString(response_body)) {
-      FinishWithStatus(TrustedVaultKeyRotationStatus::kOtherError, 0);
-      return;
-    }
-
-    if (std::optional<TrustedVaultKeyRotationStatus> error =
-            ValidateAndAddMembers(response)) {
-      CHECK_NE(*error, TrustedVaultKeyRotationStatus::kSuccess);
-      FinishWithStatus(*error, 0);
-      return;
-    }
-
-    if (!response.next_page_token().empty()) {
-      FetchMembersPage(response.next_page_token());
-      return;
     }
 
     // If the security domain has no members at all, key rotation cannot
@@ -852,68 +763,76 @@ class RotateSharedKeyRequest : public TrustedVaultConnection::Request {
                              last_trusted_vault_key_and_version_.key),
         proto_request.mutable_rotation_proof());
 
-    request_ = std::make_unique<TrustedVaultRequest>(
-        account_id_, TrustedVaultRequest::HttpMethod::kPost,
-        GetRotateSharedKeyURL(trusted_vault_service_url_, security_domain_),
-        /*serialized_request_proto=*/proto_request.SerializeAsString(),
-        /*max_retry_duration=*/
-        TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration,
-        url_loader_factory_, access_token_fetcher_->Clone(),
-        MakeFetchStatusCallback(
-            security_domain_,
-            TrustedVaultURLFetchReasonForUMA::kRotateSharedKey));
-
-    request_->FetchAccessTokenAndSendRequest(
-        base::BindOnce(&RotateSharedKeyRequest::ProcessRotateResponse,
-                       base::Unretained(this)));
+    base::WeakPtr<RotateSharedKeyRequest> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    // Unretained: this object owns `request_` once assigned below. When
+    // `request_` is deleted, any pending callback is canceled.
+    std::unique_ptr<TrustedVaultConnection::Request> rotate_request =
+        security_domain_service_client_->RotateSharedKey(
+            account_id_, security_domain_, proto_request,
+            TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration,
+            MakeFetchStatusCallback(
+                security_domain_,
+                TrustedVaultURLFetchReasonForUMA::kRotateSharedKey),
+            base::BindOnce(&RotateSharedKeyRequest::ProcessRotateResponse,
+                           base::Unretained(this)));
+    if (weak_self) {
+      request_ = std::move(rotate_request);
+    }
   }
 
-  void ProcessRotateResponse(TrustedVaultRequest::HttpStatus http_status,
-                             const std::string& response_body) {
-    switch (http_status) {
-      case TrustedVaultRequest::HttpStatus::kSuccess:
-        break;
-      case TrustedVaultRequest::HttpStatus::kNetworkError:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::kNetworkError, 0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kOtherError:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::kOtherError, 0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
-        FinishWithStatus(
-            TrustedVaultKeyRotationStatus::kTransientAccessTokenFetchError, 0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
-        FinishWithStatus(
-            TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError, 0);
-        return;
-      case TrustedVaultRequest::HttpStatus::
-          kPrimaryAccountChangeAccessTokenFetchError:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::
-                             kPrimaryAccountChangeAccessTokenFetchError,
-                         0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kNotFound:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::kEmptySecurityDomain,
-                         0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kBadRequest:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::kMembershipMismatch, 0);
-        return;
-      case TrustedVaultRequest::HttpStatus::kConflict:
-        FinishWithStatus(TrustedVaultKeyRotationStatus::kLocalDataObsolete, 0);
-        return;
+  void ProcessRotateResponse(
+      base::expected<trusted_vault_pb::RotateSharedKeyResponse,
+                     TrustedVaultRequest::HttpStatus> response) {
+    if (!response.has_value()) {
+      switch (response.error()) {
+        case TrustedVaultRequest::HttpStatus::kSuccess:
+          NOTREACHED();
+        case TrustedVaultRequest::HttpStatus::kNetworkError:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::kNetworkError, 0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kOtherError:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::kOtherError, 0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+          FinishWithStatus(
+              TrustedVaultKeyRotationStatus::kTransientAccessTokenFetchError,
+              0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+          FinishWithStatus(
+              TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError,
+              0);
+          return;
+        case TrustedVaultRequest::HttpStatus::
+            kPrimaryAccountChangeAccessTokenFetchError:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::
+                               kPrimaryAccountChangeAccessTokenFetchError,
+                           0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kNotFound:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::kEmptySecurityDomain,
+                           0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kBadRequest:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::kMembershipMismatch,
+                           0);
+          return;
+        case TrustedVaultRequest::HttpStatus::kConflict:
+          FinishWithStatus(TrustedVaultKeyRotationStatus::kLocalDataObsolete,
+                           0);
+          return;
+      }
+      NOTREACHED();
     }
 
-    trusted_vault_pb::RotateSharedKeyResponse response;
-    if (!response.ParseFromString(response_body) ||
-        response.new_epoch() <= last_trusted_vault_key_and_version_.version ||
-        response.new_epoch() <= 0) {
+    if (response->new_epoch() <= last_trusted_vault_key_and_version_.version ||
+        response->new_epoch() <= 0) {
       FinishWithStatus(TrustedVaultKeyRotationStatus::kOtherError, 0);
       return;
     }
     FinishWithStatus(TrustedVaultKeyRotationStatus::kSuccess,
-                     response.new_epoch());
+                     response->new_epoch());
   }
 
   void FinishWithStatus(TrustedVaultKeyRotationStatus status, int new_epoch) {
@@ -921,30 +840,39 @@ class RotateSharedKeyRequest : public TrustedVaultConnection::Request {
     std::move(callback_).Run(status, new_epoch);
   }
 
-  const SecurityDomainId security_domain_;
-  const GURL trusted_vault_service_url_;
   const CoreAccountId account_id_;
-  const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  const std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
+  const SecurityDomainId security_domain_;
+  // `security_domain_service_client_` must outlive this request (enforced by
+  // callers destroying `TrustedVaultConnection::Request` before
+  // `TrustedVaultConnection`).
+  const raw_ref<SecurityDomainServiceClient> security_domain_service_client_;
   const TrustedVaultKeyAndVersion last_trusted_vault_key_and_version_;
   const std::vector<uint8_t> new_trusted_vault_key_;
   TrustedVaultConnection::RotateSharedKeyCallback callback_;
-  std::unique_ptr<TrustedVaultRequest> request_;
   std::map<std::string, std::unique_ptr<SecureBoxPublicKey>> members_;
+  std::unique_ptr<TrustedVaultConnection::Request> request_;
+  base::WeakPtrFactory<RotateSharedKeyRequest> weak_ptr_factory_{this};
 };
 
 }  // namespace
+
+TrustedVaultConnectionImpl::TrustedVaultConnectionImpl(
+    std::unique_ptr<SecurityDomainServiceClient> security_domain_service_client)
+    : security_domain_service_client_(
+          std::move(security_domain_service_client)) {
+  CHECK(security_domain_service_client_);
+}
 
 TrustedVaultConnectionImpl::TrustedVaultConnectionImpl(
     const GURL& trusted_vault_service_url,
     std::unique_ptr<network::PendingSharedURLLoaderFactory>
         pending_url_loader_factory,
     std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
-    : pending_url_loader_factory_(std::move(pending_url_loader_factory)),
-      access_token_fetcher_(std::move(access_token_fetcher)),
-      trusted_vault_service_url_(trusted_vault_service_url) {
-  DCHECK(trusted_vault_service_url_.is_valid());
-}
+    : TrustedVaultConnectionImpl(
+          std::make_unique<SecurityDomainServiceClientImpl>(
+              trusted_vault_service_url,
+              std::move(pending_url_loader_factory),
+              std::move(access_token_fetcher))) {}
 
 TrustedVaultConnectionImpl::~TrustedVaultConnectionImpl() = default;
 
@@ -987,26 +915,17 @@ TrustedVaultConnectionImpl::DownloadNewKeys(
     DownloadNewKeysCallback callback) {
   // TODO(crbug.com/40255601): consider retries for keys downloading after
   // initial failure returned to the upper layers.
-  auto request = std::make_unique<TrustedVaultRequest>(
-      account_info.account_id, TrustedVaultRequest::HttpMethod::kGet,
-      GetGetSecurityDomainMemberURL(
-          trusted_vault_service_url_,
-          device_key_pair->public_key().ExportToBytes()),
-      /*serialized_request_proto=*/std::nullopt,
-      /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(),
+  const std::vector<uint8_t> public_key_bytes =
+      device_key_pair->public_key().ExportToBytes();
+  return security_domain_service_client_->GetSecurityDomainMember(
+      account_info.account_id, public_key_bytes,
       MakeFetchStatusCallback(security_domain,
-                              TrustedVaultURLFetchReasonForUMA::kDownloadKeys));
-
-  request->FetchAccessTokenAndSendRequest(base::BindOnce(
-      &ProcessDownloadKeysResponse,
-      /*response_processor=*/
-      std::make_unique<DownloadKeysResponseHandler>(security_domain,
-                                                    known_trusted_vault_keys,
-                                                    std::move(device_key_pair)),
-      std::move(callback)));
-
-  return request;
+                              TrustedVaultURLFetchReasonForUMA::kDownloadKeys),
+      base::BindOnce(&ProcessDownloadKeysResponse,
+                     std::make_unique<DownloadKeysResponseHandler>(
+                         security_domain, known_trusted_vault_keys,
+                         std::move(device_key_pair)),
+                     std::move(callback)));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
@@ -1014,40 +933,27 @@ TrustedVaultConnectionImpl::DownloadIsRecoverabilityDegraded(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,
     IsRecoverabilityDegradedCallback callback) {
-  auto request = std::make_unique<TrustedVaultRequest>(
-      account_info.account_id, TrustedVaultRequest::HttpMethod::kGet,
-      GetGetSecurityDomainURL(trusted_vault_service_url_, security_domain),
-      /*serialized_request_proto=*/std::nullopt,
-      /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(),
+  return security_domain_service_client_->GetSecurityDomain(
+      account_info.account_id, security_domain,
       MakeFetchStatusCallback(
           security_domain,
-          TrustedVaultURLFetchReasonForUMA::kDownloadIsRecoverabilityDegraded));
-
-  request->FetchAccessTokenAndSendRequest(base::BindOnce(
-      &ProcessDownloadIsRecoverabilityDegradedResponse, std::move(callback)));
-
-  return request;
+          TrustedVaultURLFetchReasonForUMA::kDownloadIsRecoverabilityDegraded),
+      base::BindOnce(&ProcessDownloadIsRecoverabilityDegradedResponse,
+                     std::move(callback)));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
 TrustedVaultConnectionImpl::DownloadGaiaPasswordPublicKey(
     const CoreAccountInfo& account_info,
     DownloadGaiaPasswordPublicKeyCallback callback) {
-  GURL url = GetDownloadGaiaPasswordPublicKeyURL(trusted_vault_service_url_);
-  auto request = std::make_unique<TrustedVaultRequest>(
-      account_info.account_id, TrustedVaultRequest::HttpMethod::kGet, url,
-      /*serialized_request_proto=*/std::nullopt,
-      /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(),
-      MakeFetchStatusCallback(
-          /*security_domain_id=*/std::nullopt,
-          TrustedVaultURLFetchReasonForUMA::kDownloadGaiaPasswordPublicKey));
-
-  request->FetchAccessTokenAndSendRequest(base::BindOnce(
-      &ProcessDownloadGaiaPasswordPublicKeyResponse, std::move(callback)));
-
-  return request;
+  return security_domain_service_client_
+      ->GetCurrentGaiaPasswordEncryptionKeyData(
+          account_info.account_id,
+          MakeFetchStatusCallback(
+              /*security_domain_id=*/std::nullopt,
+              TrustedVaultURLFetchReasonForUMA::kDownloadGaiaPasswordPublicKey),
+          base::BindOnce(&ProcessDownloadGaiaPasswordPublicKeyResponse,
+                         std::move(callback)));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
@@ -1058,10 +964,9 @@ TrustedVaultConnectionImpl::RotateSharedKey(
     const std::vector<uint8_t>& new_trusted_vault_key,
     RotateSharedKeyCallback callback) {
   return std::make_unique<RotateSharedKeyRequest>(
-      security_domain, trusted_vault_service_url_, account_info.account_id,
-      GetOrCreateURLLoaderFactory(), access_token_fetcher_->Clone(),
-      last_trusted_vault_key_and_version, new_trusted_vault_key,
-      std::move(callback));
+      account_info.account_id, security_domain,
+      security_domain_service_client_.get(), last_trusted_vault_key_and_version,
+      new_trusted_vault_key, std::move(callback));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
@@ -1086,10 +991,9 @@ TrustedVaultConnectionImpl::DownloadAuthenticationFactorsRegistrationState(
     base::RepeatingClosure keep_alive_callback) {
   return std::make_unique<
       DownloadAuthenticationFactorsRegistrationStateRequest>(
-      security_domain, trusted_vault_service_url_,
+      account_info.account_id, security_domain,
       std::move(recovery_factor_filter), force_strong_read,
-      account_info.account_id, GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(callback),
+      *security_domain_service_client_, std::move(callback),
       std::move(keep_alive_callback));
 }
 
@@ -1102,33 +1006,17 @@ TrustedVaultConnectionImpl::SendJoinSecurityDomainsRequest(
     AuthenticationFactorTypeAndRegistrationParams
         authentication_factor_type_and_registration_params,
     JoinSecurityDomainsCallback callback) {
-  auto request = std::make_unique<TrustedVaultRequest>(
-      account_info.account_id, TrustedVaultRequest::HttpMethod::kPost,
-      GetJoinSecurityDomainURL(trusted_vault_service_url_, security_domain),
-      /*serialized_request_proto=*/
+  return security_domain_service_client_->JoinSecurityDomains(
+      account_info.account_id, security_domain,
       CreateJoinSecurityDomainsRequest(
           security_domain, member_keys_source, authentication_factor_public_key,
-          authentication_factor_type_and_registration_params)
-          .SerializeAsString(),
-      kMaxJoinSecurityDomainRetryDuration, GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(),
+          authentication_factor_type_and_registration_params),
+      kMaxJoinSecurityDomainRetryDuration,
       MakeFetchStatusCallback(
           security_domain,
           GetURLFetchReasonForUMAForJoinSecurityDomainsRequest(
-              authentication_factor_type_and_registration_params)));
-
-  request->FetchAccessTokenAndSendRequest(
+              authentication_factor_type_and_registration_params)),
       base::BindOnce(&ProcessJoinSecurityDomainsResponse, std::move(callback)));
-  return request;
-}
-
-scoped_refptr<network::SharedURLLoaderFactory>
-TrustedVaultConnectionImpl::GetOrCreateURLLoaderFactory() {
-  if (!url_loader_factory_) {
-    url_loader_factory_ = network::SharedURLLoaderFactory::Create(
-        std::move(pending_url_loader_factory_));
-  }
-  return url_loader_factory_;
 }
 
 }  // namespace trusted_vault

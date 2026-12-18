@@ -10,8 +10,13 @@
 #include <string>
 #include <vector>
 
+#include "base/types/expected.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_request.h"
+
+namespace trusted_vault_pb {
+class SecurityDomainMember;
+}  // namespace trusted_vault_pb
 
 namespace trusted_vault {
 
@@ -61,6 +66,12 @@ class DownloadKeysResponseHandler {
       const DownloadKeysResponseHandler& other) = delete;
   ~DownloadKeysResponseHandler();
 
+  // Extracts and validates trusted vault keys from `response`. When
+  // `!response.has_value()`, `response.error()` must not be
+  // `TrustedVaultRequest::HttpStatus::kSuccess`.
+  ProcessedResponse ProcessResponse(
+      const base::expected<trusted_vault_pb::SecurityDomainMember,
+                           TrustedVaultRequest::HttpStatus>& response) const;
   ProcessedResponse ProcessResponse(TrustedVaultRequest::HttpStatus http_status,
                                     const std::string& response_body) const;
 

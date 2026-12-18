@@ -175,9 +175,15 @@ Background Sequence (MayBlock)                       v
 
 *   **`TrustedVaultConnection`** / **`TrustedVaultConnectionImpl`**
     (`trusted_vault_connection.h`):
-    Stateless HTTP client (`TrustedVaultRequest`) for SDS endpoints (member
-    registration, key downloading, member listing, Gaia password public key
-    fetching, and shared key rotation).
+    Domain-level client for SDS operations (member registration, key
+    downloading, Gaia password public key fetching, key rotation, member
+    listing) that handles `SecureBox` wrapping/unwrapping and domain-to-proto
+    mapping while delegating wire RPCs to `SecurityDomainServiceClient`.
+*   **`SecurityDomainServiceClient`** / **`SecurityDomainServiceClientImpl`**
+    (`security_domain_service_client.h`):
+    Low-level 1:1 HTTP/protobuf client (`TrustedVaultRequest`) for SDS
+    endpoints, handling URL construction, OAuth token fetching, pagination, and
+    wire-protobuf serialization/parsing.
 *   **`TrustedVaultThrottlingConnectionImpl`**
     (`trusted_vault_throttling_connection_impl.h`):
     Decorator around `TrustedVaultConnection` that blocks repeated requests

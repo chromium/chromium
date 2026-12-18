@@ -14,7 +14,9 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/types/expected.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
@@ -201,9 +203,23 @@ DownloadKeysResponseHandler::ProcessResponse(
 
   trusted_vault_pb::SecurityDomainMember member;
   if (!member.ParseFromString(response_body)) {
-    return ProcessedResponse(
-        /*status=*/TrustedVaultDownloadKeysStatus::kOtherError);
+    return ProcessResponse(
+        base::unexpected(TrustedVaultRequest::HttpStatus::kOtherError));
   }
+  return ProcessResponse(std::move(member));
+}
+
+DownloadKeysResponseHandler::ProcessedResponse
+DownloadKeysResponseHandler::ProcessResponse(
+    const base::expected<trusted_vault_pb::SecurityDomainMember,
+                         TrustedVaultRequest::HttpStatus>& response) const {
+  if (!response.has_value()) {
+    std::optional<TrustedVaultDownloadKeysStatus> error =
+        GetErrorFromHttpStatus(response.error());
+    CHECK(error.has_value());
+    return ProcessedResponse(*error);
+  }
+  const trusted_vault_pb::SecurityDomainMember& member = *response;
 
   // TODO(crbug.com/40143544): consider validation of member public key.
   const trusted_vault_pb::SecurityDomainMember::SecurityDomainMembership*
