@@ -337,7 +337,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Skia
   # and whatever else without interference from each other.
-  'skia_revision': '99baaa206f47aa863fa54415f4ec6344ef1dd325',
+  'skia_revision': '1f2d596a7914af03eb327ff18a8db7e1594aa7aa',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling V8
   # and whatever else without interference from each other.
