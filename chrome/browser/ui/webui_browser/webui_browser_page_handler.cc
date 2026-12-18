@@ -19,14 +19,13 @@
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/toolbar/back_forward_menu_model.h"
+#include "chrome/browser/ui/views/app_menu/action_app_menu.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/tab_search_bubble_host.h"
-#include "chrome/browser/ui/views/toolbar/app_menu.h"
 #include "chrome/browser/ui/webui_browser/webui_browser_side_panel_ui.h"
 #include "chrome/browser/ui/webui_browser/webui_browser_ui.h"
 #include "components/browser_apis/tab_strip/types/node_id.h"
@@ -41,6 +40,7 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -248,16 +248,14 @@ void WebUIBrowserPageHandler::OpenAppMenu() {
       BrowserElements::From(GetBrowser())
           ->GetElement(kToolbarAppMenuButtonElementId);
   CHECK(app_menu_button) << "App menu button not found";
-  menu_model_ =
-      std::make_unique<AppMenuModel>(GetBrowserWindow(), GetBrowser());
-  menu_model_->Init();
-  menu_ = std::make_unique<AppMenu>(
-      GetBrowser(), menu_model_.get(), views::MenuRunner::NO_FLAGS,
+  menu_ = std::make_unique<ActionAppMenu>(
+      GetBrowser(),
       // The WebUI browser architecture doesn't currently use BrowserView or
       // an AppMenuControl that needs to be notified when the menu closes.
       base::DoNothing());
   menu_->RunMenu(GetBrowserWindow()->widget(),
-                 app_menu_button->GetScreenBounds());
+                 app_menu_button->GetScreenBounds(),
+                 views::MenuRunner::NO_FLAGS);
 }
 
 void WebUIBrowserPageHandler::OpenProfileMenu() {

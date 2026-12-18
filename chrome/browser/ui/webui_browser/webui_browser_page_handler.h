@@ -15,8 +15,7 @@
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
-class AppMenu;
-class AppMenuModel;
+class ActionAppMenu;
 class BackForwardMenuModel;
 class BrowserWindowInterface;
 
@@ -69,8 +68,7 @@ class WebUIBrowserPageHandler
   BrowserWindowInterface* GetBrowser();
   WebUIBrowserWindow* GetBrowserWindow();
 
-  std::unique_ptr<AppMenuModel> menu_model_;
-  std::unique_ptr<AppMenu> menu_;
+  std::unique_ptr<ActionAppMenu> menu_;
 
   std::unique_ptr<BackForwardMenuModel> back_forward_menu_model_;
   std::unique_ptr<views::MenuModelAdapter> back_forward_menu_model_adapter_;
