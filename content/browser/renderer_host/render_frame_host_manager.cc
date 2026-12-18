@@ -70,9 +70,11 @@
 #include "content/browser/security/coop/cross_origin_opener_policy_reporter.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_info.h"
+#include "content/browser/site_instance_group.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/webui/web_ui_controller_factory_registry.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/common/features.h"
 #include "content/common/navigation_params_utils.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
@@ -6098,9 +6100,14 @@ void RenderFrameHostManager::CommitPending(
       old_rvh->SetMainFrameRoutingId(IPC::mojom::kRoutingIdNone);
   }
 
-  // Store the old_render_frame_host's current frame size so that it can be used
-  // to initialize the child RWHV.
+  // Only use `old_size` if the old RenderFrameHost was in the same
+  // SiteInstanceGroup as its parent (or outer delegate), since then the size
+  // came from the parent's own process. Otherwise, keep the size the parent
+  // already reported to the connector, since the old frame's process could have
+  // sent a bogus `FrameSizeChanged`.
   std::optional<gfx::Size> old_size = old_render_frame_host->frame_size();
+  SiteInstanceGroupId old_site_instance_group_id =
+      old_render_frame_host->GetSiteInstance()->group()->GetId();
 
   // Store the old_render_frame_host's BrowsingContextState so that it can be
   // used to update/delete proxies.
@@ -6197,9 +6204,18 @@ void RenderFrameHostManager::CommitPending(
   RenderFrameProxyHost* proxy_to_parent_or_outer_delegate =
       GetProxyToParentOrOuterDelegate();
   if (proxy_to_parent_or_outer_delegate) {
+    const gfx::Size* initial_frame_size = nullptr;
+    if (old_size &&
+        (!base::FeatureList::IsEnabled(
+             features::kSeedChildFrameSizeFromEmbedderOnly) ||
+         old_site_instance_group_id ==
+             proxy_to_parent_or_outer_delegate->site_instance_group()
+                 ->GetId())) {
+      initial_frame_size = &*old_size;
+    }
     proxy_to_parent_or_outer_delegate->SetChildRWHView(
         static_cast<RenderWidgetHostViewChildFrame*>(new_view),
-        old_size ? &*old_size : nullptr, allow_paint_holding);
+        initial_frame_size, allow_paint_holding);
   }
 
   UpdateViewVisibilityAfterCommit(/*was_same_render_frame_host=*/false);

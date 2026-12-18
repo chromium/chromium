@@ -9,17 +9,24 @@
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_expected_support.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "cc/base/math_util.h"
 #include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
 #include "content/browser/site_per_process_browsertest.h"
+#include "content/common/features.h"
 #include "content/common/input/actions_parser.h"
 #include "content/common/input/synthetic_pointer_action.h"
 #include "content/common/input/synthetic_touchscreen_pinch_gesture.h"
+#include "content/public/browser/frame_tree_node_id.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_process_host_priority_client.h"
 #include "content/public/browser/site_isolation_policy.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -1182,6 +1189,283 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
   EXPECT_EQ(connector->GetLocalFrameSizeInPixels(),
             rwhv_nested->GetCompositorViewportPixelSize());
 }
+
+class SitePerProcessEmbedderFrameSizeBrowserTest
+    : public SitePerProcessBrowserTest {
+ public:
+  SitePerProcessEmbedderFrameSizeBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        features::kSeedChildFrameSizeFromEmbedderOnly);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(SitePerProcessEmbedderFrameSizeBrowserTest,
+                       CommitPendingAndCreateFrameIgnoreForgedOOPIFFrameSize) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1U, root->child_count());
+  FrameTreeNode* child_node = root->child_at(0);
+
+  RenderFrameProxyHost* proxy_to_parent =
+      child_node->current_frame_host()->GetProxyToParent();
+  ASSERT_TRUE(proxy_to_parent);
+  CrossProcessFrameConnector* connector =
+      proxy_to_parent->cross_process_frame_connector();
+  ASSERT_TRUE(connector);
+  auto* initial_child_view = static_cast<RenderWidgetHostViewBase*>(
+      child_node->current_frame_host()->GetRenderWidgetHost()->GetView());
+  ASSERT_TRUE(initial_child_view);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const std::optional<gfx::Size>& child_size =
+        child_node->current_frame_host()->frame_size();
+    const gfx::Size requested_size_px =
+        initial_child_view->GetRequestedRendererSizeDevicePx();
+    return connector->HasSize() &&
+           !connector->GetLocalFrameSizeInPixels().IsEmpty() &&
+           !requested_size_px.IsEmpty() && child_size &&
+           *child_size == requested_size_px;
+  }));
+
+  const gfx::Size embedder_size_px = connector->GetLocalFrameSizeInPixels();
+  const gfx::Size embedder_size_dip = connector->GetLocalFrameSizeInDip();
+  const GlobalRenderFrameHostId old_rfh_id =
+      child_node->current_frame_host()->GetGlobalId();
+  const gfx::Size forged_size(10000000, 10000000);
+  ASSERT_NE(embedder_size_px, forged_size);
+
+  static_cast<blink::mojom::LocalFrameHost*>(child_node->current_frame_host())
+      ->FrameSizeChanged(forged_size);
+
+  // Drop embedder-originated SynchronizeVisualProperties during the navigation
+  // so CrossProcessFrameConnector retains the size set by CommitPending
+  // instead of being repaired by the embedder.
+  class DropSynchronizeVisualPropertiesInterceptor
+      : public SynchronizeVisualPropertiesInterceptor {
+   public:
+    using SynchronizeVisualPropertiesInterceptor::
+        SynchronizeVisualPropertiesInterceptor;
+
+    void SynchronizeVisualProperties(
+        const blink::FrameVisualProperties& visual_properties) override {}
+  };
+
+  // Inspect sizes synchronously on commit, before the renderer can process
+  // post-commit visual properties updates from WasShown() or the embedder.
+  class PostCommitSizeChecker : public WebContentsObserver {
+   public:
+    PostCommitSizeChecker(WebContents* web_contents,
+                          FrameTreeNodeId child_node_id,
+                          GlobalRenderFrameHostId old_rfh_id,
+                          const gfx::Size& expected_size,
+                          const gfx::Size& forged_size)
+        : WebContentsObserver(web_contents),
+          child_node_id_(child_node_id),
+          old_rfh_id_(old_rfh_id),
+          expected_size_(expected_size),
+          forged_size_(forged_size) {}
+
+    void RenderFrameHostChanged(RenderFrameHost* old_host,
+                                RenderFrameHost* new_host) override {
+      if (old_host && old_host->GetGlobalId() == old_rfh_id_) {
+        EXPECT_EQ(static_cast<RenderFrameHostImpl*>(old_host)->frame_size(),
+                  forged_size_);
+        saw_forged_size_at_commit_ = true;
+      }
+    }
+
+    void DidFinishNavigation(NavigationHandle* handle) override {
+      if (checked_post_commit_ || !handle->HasCommitted() ||
+          handle->GetFrameTreeNodeId() != child_node_id_) {
+        return;
+      }
+      checked_post_commit_ = true;
+      auto* committed_rfh =
+          static_cast<RenderFrameHostImpl*>(handle->GetRenderFrameHost());
+      ASSERT_TRUE(committed_rfh);
+      CrossProcessFrameConnector* post_commit_connector =
+          committed_rfh->GetProxyToParent()->cross_process_frame_connector();
+      ASSERT_TRUE(post_commit_connector);
+      EXPECT_EQ(post_commit_connector->GetLocalFrameSizeInPixels(),
+                expected_size_);
+      auto* child_view = static_cast<RenderWidgetHostViewBase*>(
+          committed_rfh->GetRenderWidgetHost()->GetView());
+      ASSERT_TRUE(child_view);
+      EXPECT_EQ(child_view->GetCompositorViewportPixelSize(), expected_size_);
+      EXPECT_EQ(committed_rfh->frame_size(), expected_size_);
+    }
+
+    bool saw_forged_size_at_commit() const {
+      return saw_forged_size_at_commit_;
+    }
+    bool checked_post_commit() const { return checked_post_commit_; }
+
+   private:
+    FrameTreeNodeId child_node_id_;
+    GlobalRenderFrameHostId old_rfh_id_;
+    gfx::Size expected_size_;
+    gfx::Size forged_size_;
+    bool saw_forged_size_at_commit_ = false;
+    bool checked_post_commit_ = false;
+  };
+
+  {
+    DropSynchronizeVisualPropertiesInterceptor drop_sync(proxy_to_parent);
+    PostCommitSizeChecker checker(web_contents(),
+                                  child_node->frame_tree_node_id(), old_rfh_id,
+                                  embedder_size_px, forged_size);
+    ASSERT_TRUE(NavigateFrameToURL(
+        child_node, embedded_test_server()->GetURL("c.com", "/title1.html")));
+    EXPECT_NE(old_rfh_id, child_node->current_frame_host()->GetGlobalId());
+    EXPECT_TRUE(checker.saw_forged_size_at_commit());
+    EXPECT_TRUE(checker.checked_post_commit());
+    EXPECT_EQ(embedder_size_dip.width(),
+              EvalJs(child_node, "window.innerWidth"));
+    EXPECT_EQ(embedder_size_dip.height(),
+              EvalJs(child_node, "window.innerHeight"));
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(SitePerProcessEmbedderFrameSizeBrowserTest,
+                       CommitPendingSeedsFrameSizeOnLocalToRemoteTransition) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1U, root->child_count());
+  FrameTreeNode* child_node = root->child_at(0);
+  ASSERT_EQ(child_node->current_frame_host()->GetProxyToParent(), nullptr);
+  ASSERT_EQ(
+      child_node->current_frame_host()
+          ->GetSiteInstance()
+          ->GetSiteInstanceGroupId(),
+      root->current_frame_host()->GetSiteInstance()->GetSiteInstanceGroupId());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const std::optional<gfx::Size>& child_size =
+        child_node->current_frame_host()->frame_size();
+    return child_size && !child_size->IsEmpty();
+  }));
+  const gfx::Size local_child_size =
+      *child_node->current_frame_host()->frame_size();
+
+  // Verify CommitPending seeds CrossProcessFrameConnector and CreateFrame
+  // seeds the incoming renderer's initial size from `local_child_size`.
+  class LocalToRemoteSizeChecker : public WebContentsObserver {
+   public:
+    LocalToRemoteSizeChecker(WebContents* web_contents,
+                             FrameTreeNodeId child_node_id,
+                             const gfx::Size& expected_size)
+        : WebContentsObserver(web_contents),
+          child_node_id_(child_node_id),
+          expected_size_(expected_size) {}
+
+    void DidFinishNavigation(NavigationHandle* handle) override {
+      if (checked_post_commit_ || !handle->HasCommitted() ||
+          handle->GetFrameTreeNodeId() != child_node_id_) {
+        return;
+      }
+      checked_post_commit_ = true;
+      auto* committed_rfh =
+          static_cast<RenderFrameHostImpl*>(handle->GetRenderFrameHost());
+      ASSERT_TRUE(committed_rfh);
+      RenderFrameProxyHost* proxy = committed_rfh->GetProxyToParent();
+      ASSERT_TRUE(proxy);
+      CrossProcessFrameConnector* connector =
+          proxy->cross_process_frame_connector();
+      ASSERT_TRUE(connector);
+      EXPECT_TRUE(connector->HasSize());
+      EXPECT_EQ(connector->GetLocalFrameSizeInPixels(), expected_size_);
+      EXPECT_EQ(committed_rfh->frame_size(), expected_size_);
+    }
+
+    bool checked_post_commit() const { return checked_post_commit_; }
+
+   private:
+    FrameTreeNodeId child_node_id_;
+    gfx::Size expected_size_;
+    bool checked_post_commit_ = false;
+  };
+
+  {
+    LocalToRemoteSizeChecker checker(
+        web_contents(), child_node->frame_tree_node_id(), local_child_size);
+    ASSERT_TRUE(NavigateFrameToURL(
+        child_node, embedded_test_server()->GetURL("b.com", "/title1.html")));
+    EXPECT_TRUE(checker.checked_post_commit());
+  }
+  EXPECT_NE(
+      child_node->current_frame_host()
+          ->GetSiteInstance()
+          ->GetSiteInstanceGroupId(),
+      root->current_frame_host()->GetSiteInstance()->GetSiteInstanceGroupId());
+}
+
+IN_PROC_BROWSER_TEST_P(SitePerProcessEmbedderFrameSizeBrowserTest,
+                       MainFrameCrossProcessNavigationReusingRVHSeedsSize) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+
+  // Create an unattached WebContents in the same BrowsingInstance so its
+  // container bounds are empty (forcing the speculative main-frame view to
+  // start at 0x0) and proactive BrowsingInstance swap is disabled (so the
+  // navigation reuses the OOPIF's live RenderViewHost via CreateRenderFrame).
+  WebContents::CreateParams create_params(web_contents()->GetBrowserContext(),
+                                          web_contents()->GetSiteInstance());
+  create_params.initially_hidden = true;
+  std::unique_ptr<WebContents> new_contents =
+      WebContents::Create(create_params);
+  auto* new_contents_impl = static_cast<WebContentsImpl*>(new_contents.get());
+  ASSERT_TRUE(new_contents_impl->GetContainerBounds().IsEmpty());
+
+  ASSERT_TRUE(
+      NavigateToURL(new_contents.get(),
+                    embedded_test_server()->GetURL(
+                        "a.com", "/cross_site_iframe_factory.html?a(b)")));
+
+  FrameTreeNode* root = new_contents_impl->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1U, root->child_count());
+  RenderFrameHostImpl* initial_main_rfh = root->current_frame_host();
+  RenderFrameHostImpl* child_rfh = root->child_at(0)->current_frame_host();
+  const SiteInstanceGroupId initial_main_group_id =
+      initial_main_rfh->GetSiteInstance()->group()->GetId();
+  ASSERT_NE(initial_main_group_id,
+            child_rfh->GetSiteInstance()->group()->GetId());
+
+  RenderViewHostImpl* b_rvh = child_rfh->render_view_host();
+  ASSERT_TRUE(b_rvh->IsRenderViewLive());
+  ASSERT_EQ(b_rvh->GetWidget()->GetView(), nullptr);
+
+  const gfx::Size expected_dip_size(320, 240);
+  const float dsf = initial_main_rfh->GetRenderWidgetHost()
+                        ->GetScreenInfo()
+                        .device_scale_factor;
+  const gfx::Size previous_frame_size_px =
+      gfx::ScaleToRoundedSize(expected_dip_size, dsf);
+  static_cast<blink::mojom::LocalFrameHost*>(initial_main_rfh)
+      ->FrameSizeChanged(previous_frame_size_px);
+  ASSERT_EQ(initial_main_rfh->frame_size(), previous_frame_size_px);
+
+  // Use /green.html (which sets width=device-width) so Android does not scale
+  // window.innerWidth/innerHeight to the 980px desktop fallback viewport.
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      root, embedded_test_server()->GetURL("b.com", "/green.html")));
+  EXPECT_EQ(root->current_frame_host()->render_view_host(), b_rvh);
+  EXPECT_NE(root->current_frame_host()->GetSiteInstance()->group()->GetId(),
+            initial_main_group_id);
+  EXPECT_EQ(expected_dip_size.width(), EvalJs(root, "window.innerWidth"));
+  EXPECT_EQ(expected_dip_size.height(), EvalJs(root, "window.innerHeight"));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SitePerProcessEmbedderFrameSizeBrowserTest,
+                         testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 
 // Verify an OOPIF resize handler doesn't fire immediately after load without
 // the frame having been resized. See https://crbug.com/826457.

@@ -128,6 +128,7 @@
 #include "content/browser/renderer_host/code_cache_host_impl.h"
 #include "content/browser/renderer_host/cookie_utils.h"
 #include "content/browser/renderer_host/crash_report_utils.h"
+#include "content/browser/renderer_host/cross_process_frame_connector.h"
 #include "content/browser/renderer_host/dip_util.h"
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -5123,11 +5124,34 @@ bool RenderFrameHostImpl::CreateRenderFrame(
     auto* previous_rfh = lifecycle_state_ == LifecycleStateImpl::kSpeculative
                              ? frame_tree_node_->current_frame_host()
                              : nullptr;
-    if (previous_rfh) {
-      // When migrating a frame to a new/different render process, use the frame
-      // size we already have from the existing RenderFrameHost.
-      if (params->widget_params->visual_properties.new_size_device_px
-              .IsZero()) {
+    if (previous_rfh &&
+        params->widget_params->visual_properties.new_size_device_px.IsZero()) {
+      const bool is_embedded_frame =
+          rwh->GetView()->IsRenderWidgetHostViewChildFrame() ||
+          GetParentOrOuterDocumentOrEmbedder();
+      if (is_embedded_frame &&
+          base::FeatureList::IsEnabled(
+              features::kSeedChildFrameSizeFromEmbedderOnly)) {
+        // Prefer the parent-reported size from CrossProcessFrameConnector so an
+        // outgoing OOPIF or inner frame tree cannot inject a forged
+        // FrameSizeChanged size into the incoming renderer. Fall back to
+        // `previous_rfh->GetFrameSize()` only when `previous_rfh` lived in the
+        // parent's SiteInstanceGroup.
+        if (RenderFrameProxyHost* proxy =
+                frame_tree_node_->render_manager()
+                    ->GetProxyToParentOrOuterDelegate()) {
+          if (CrossProcessFrameConnector* connector =
+                  proxy->cross_process_frame_connector();
+              connector && connector->HasSize()) {
+            params->widget_params->visual_properties.new_size_device_px =
+                connector->GetLocalFrameSizeInPixels();
+          }
+        } else if (parent_ && previous_rfh->GetSiteInstance()->group() ==
+                                  parent_->GetSiteInstance()->group()) {
+          params->widget_params->visual_properties.new_size_device_px =
+              previous_rfh->GetFrameSize().value_or(gfx::Size());
+        }
+      } else {
         params->widget_params->visual_properties.new_size_device_px =
             previous_rfh->GetFrameSize().value_or(gfx::Size());
       }

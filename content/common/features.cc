@@ -818,6 +818,13 @@ BASE_FEATURE(kSanitizeOriginalUrlDuringNavigation,
 BASE_FEATURE(kSanitizeRedirectParamsDuringNavigation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Killswitch for restricting child frame size seeding during CommitPending and
+// CreateRenderFrame so outgoing out-of-process frames cannot overwrite or seed
+// frame sizes with untrusted FrameSizeChanged values. See
+// https://crbug.com/553142287.
+BASE_FEATURE(kSeedChildFrameSizeFromEmbedderOnly,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kServiceWorkerAvoidMainThreadForInitialization,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
