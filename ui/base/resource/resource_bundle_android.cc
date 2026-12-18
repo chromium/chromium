@@ -269,7 +269,9 @@ FileDescriptor GetMainAndroidPackFd(
 
 FileDescriptor GetCommonResourcesPackFd(
     base::MemoryMappedFile::Region* out_region) {
-  CHECK_GE(g_chrome_100_percent_fd, 0, base::NotFatalUntil::M163);
+  // TODO(crbug.com/597005254): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GE(g_chrome_100_percent_fd, 0);
   *out_region = g_chrome_100_percent_region;
   return g_chrome_100_percent_fd;
 }
