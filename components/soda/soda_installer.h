@@ -72,9 +72,12 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   virtual void Init(PrefService* profile_prefs, PrefService* global_prefs);
 
   // Schedules a SODA language pack for uninstallation. The language pack will
-  // not be uninstalled if it's the default language for a enabled feature that
+  // not be uninstalled if it's the default language for an enabled feature that
   // uses it. The SODA binary will be uninstalled when the last installed
-  // language pack is uninstalled.
+  // language pack is uninstalled. On ChromeOS, on-demand consumers outside
+  // `IsAnyFeatureUsingSodaEnabled()` must call `SetUninstallTimer()` (or
+  // `InstallLanguage()`) on active use so their pack does not expire after 30
+  // days.
   void SetUninstallTimer(PrefService* global_prefs, std::string_view language);
 
   // Gets the directory path of the installed SODA lib bundle, or an empty path
@@ -186,7 +189,10 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   bool WasSodaUsedRecently(PrefService* global_prefs);
 
  protected:
-  // Initializes language and installs the per-language components.
+  // Initializes language state and mounts or installs registered packs. On
+  // ChromeOS, when no feature in `IsAnyFeatureUsingSodaEnabled()` is enabled,
+  // only packs with a non-expired deletion timer are mounted without re-arming
+  // their timers.
   virtual void InitLanguages(PrefService* profile_prefs,
                              PrefService* global_prefs);
 
@@ -226,6 +232,16 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   // installed. The language should be localized in BCP-47, e.g. "en-US".
   bool IsLanguageInstalled(LanguageCode language_code) const;
 
+  // Any new feature whose pref keeps SODA installed across sessions should be
+  // added here. On ChromeOS, on-demand consumers not tracked here must refresh
+  // `SetUninstallTimer()` (or call `InstallLanguage()`) on active use.
+  bool IsAnyFeatureUsingSodaEnabled(PrefService* prefs) const;
+
+  // Returns the scheduled deletion time for `language`, or a null `base::Time`
+  // if no timer is set or `language` is unsupported.
+  base::Time GetScheduledDeletionTime(const PrefService* global_prefs,
+                                      std::string_view language) const;
+
   base::ObserverList<Observer> observers_;
   bool soda_binary_installed_ = false;
   bool soda_installer_initialized_ = false;
@@ -244,14 +260,6 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   friend class SodaInstallerImplChromeOSTest;
   friend class SodaInstallerImplTest;
 
-  // Any new feature using SODA should add its pref here.
-  bool IsAnyFeatureUsingSodaEnabled(PrefService* prefs) const;
-
-  // Returns the scheduled deletion time for `language`, or a null `base::Time`
-  // if no timer is set or `language` is unsupported.
-  base::Time GetScheduledDeletionTime(const PrefService* global_prefs,
-                                      std::string_view language) const;
-
   // Returns the scheduled deletion time stored in
   // `prefs::kSodaRegionalScheduledDeletionTimes` for `regional_key`, or a null
   // `base::Time` if unset or on non-ChromeOS platforms.
@@ -266,6 +274,13 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
   // `kCrosSodaRegionalAutoUninstall` is disabled.
   std::optional<std::string> GetRegionalDeletionTimeKey(
       std::string_view language) const;
+
+  // Clears remaining untimed `kLanguageComponentConfigs` entries (such as the
+  // default `"en-US"` pref entry) on ChromeOS after a current or prior
+  // expiration when no pack was used recently. Returns true if any entry was
+  // removed. Always returns false on non-ChromeOS platforms.
+  bool ClearUntimedLeftoverLanguagePacks(PrefService* global_prefs,
+                                         bool had_expiration_this_pass);
 
 #if !BUILDFLAG(IS_CHROMEOS)
   bool IsLanguageActiveDefault(std::string_view language,

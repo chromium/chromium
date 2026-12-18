@@ -19,6 +19,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice.pb.h"
@@ -197,10 +198,25 @@ void SodaInstallerImplChromeOS::InitLanguages(PrefService* profile_prefs,
     }
   }
 
+  const bool grace_window_only =
+      base::FeatureList::IsEnabled(kCrosSodaGraceWindowCleanup) &&
+      !IsAnyFeatureUsingSodaEnabled(profile_prefs);
   for (const auto& language :
        global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
-    SodaInstaller::GetInstance()->InstallLanguage(language.GetString(),
-                                                  global_prefs);
+    const std::string& language_name = language.GetString();
+    if (grace_window_only) {
+      // Mount only packs with an active deletion timer without calling
+      // `RegisterLanguage()`, so session restarts neither push back the 30-day
+      // window nor download an untimed default `"en-US"` pack.
+      const base::Time deletion_time =
+          GetScheduledDeletionTime(global_prefs, language_name);
+      if (!deletion_time.is_null() && deletion_time > base::Time::Now() &&
+          !never_download_soda_for_testing_) {
+        InstallLanguageInternal(language_name);
+      }
+      continue;
+    }
+    SodaInstaller::GetInstance()->InstallLanguage(language_name, global_prefs);
   }
 }
 

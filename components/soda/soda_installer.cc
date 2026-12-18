@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/check_deref.h"
 #include "base/feature_list.h"
@@ -392,26 +393,6 @@ std::optional<SodaInstaller::ErrorCode> SodaInstaller::GetSodaInstallErrorCode(
   return std::nullopt;
 }
 
-bool SodaInstaller::IsAnyFeatureUsingSodaEnabled(PrefService* prefs) const {
-  // Both standard UI and headless Live Caption use Small Expert Model instead
-  // of SODA when kLiveCaptionSpeechRecognitionSmallExpertModel is enabled.
-  const bool live_or_headless_caption_uses_soda =
-      (prefs->GetBoolean(prefs::kLiveCaptionEnabled) ||
-       prefs->GetBoolean(prefs::kHeadlessCaptionEnabled)) &&
-      !base::FeatureList::IsEnabled(
-          media::kLiveCaptionSpeechRecognitionSmallExpertModel);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  return live_or_headless_caption_uses_soda ||
-         prefs->GetBoolean(ash::prefs::kAccessibilityDictationEnabled) ||
-         prefs->GetBoolean(ash::prefs::kProjectorCreationFlowEnabled) ||
-         prefs->GetString(
-             ash::prefs::kClassManagementToolsAvailabilitySetting) == "teacher";
-#else  // !BUILDFLAG(IS_CHROMEOS)
-  return live_or_headless_caption_uses_soda;
-#endif
-}
-
 std::vector<std::string> SodaInstaller::GetLiveCaptionEnabledLanguages() const {
   std::vector<std::string> enabled_languages = base::SplitString(
       base::GetFieldTrialParamValueByFeature(
@@ -494,8 +475,11 @@ void SodaInstaller::MaybeUninstallSoda(PrefService* profile_prefs,
     UninstallLanguage(language, global_prefs);
   }
 
+  const bool cleared_untimed_leftovers = ClearUntimedLeftoverLanguagePacks(
+      global_prefs, !languages_to_uninstall.empty());
+
   // If no registered language packs remain, uninstall the SODA library.
-  if (!languages_to_uninstall.empty() &&
+  if ((!languages_to_uninstall.empty() || cleared_untimed_leftovers) &&
       !IsAnyFeatureUsingSodaEnabled(profile_prefs) &&
       global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks).empty()) {
     UninstallSoda(global_prefs);
@@ -516,6 +500,26 @@ bool SodaInstaller::WasSodaUsedRecently(PrefService* global_prefs) {
   }
 
   return false;
+}
+
+bool SodaInstaller::IsAnyFeatureUsingSodaEnabled(PrefService* prefs) const {
+  // Both standard UI and headless Live Caption use Small Expert Model instead
+  // of SODA when kLiveCaptionSpeechRecognitionSmallExpertModel is enabled.
+  const bool live_or_headless_caption_uses_soda =
+      (prefs->GetBoolean(prefs::kLiveCaptionEnabled) ||
+       prefs->GetBoolean(prefs::kHeadlessCaptionEnabled)) &&
+      !base::FeatureList::IsEnabled(
+          media::kLiveCaptionSpeechRecognitionSmallExpertModel);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  return live_or_headless_caption_uses_soda ||
+         prefs->GetBoolean(ash::prefs::kAccessibilityDictationEnabled) ||
+         prefs->GetBoolean(ash::prefs::kProjectorCreationFlowEnabled) ||
+         prefs->GetString(
+             ash::prefs::kClassManagementToolsAvailabilitySetting) == "teacher";
+#else  // !BUILDFLAG(IS_CHROMEOS)
+  return live_or_headless_caption_uses_soda;
+#endif
 }
 
 base::Time SodaInstaller::GetScheduledDeletionTime(
@@ -563,6 +567,56 @@ std::optional<std::string> SodaInstaller::GetRegionalDeletionTimeKey(
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
   return std::nullopt;
+}
+
+bool SodaInstaller::ClearUntimedLeftoverLanguagePacks(
+    PrefService* global_prefs,
+    bool had_expiration_this_pass) {
+#if BUILDFLAG(IS_CHROMEOS)
+  const bool had_expiration =
+      had_expiration_this_pass ||
+      !global_prefs->GetList(prefs::kSodaLanguagePacksRemovedDueToExpiration)
+           .empty();
+  if (!had_expiration ||
+      !base::FeatureList::IsEnabled(kCrosSodaGraceWindowCleanup) ||
+      WasSodaUsedRecently(global_prefs)) {
+    return false;
+  }
+
+  // `kSodaRegisteredLanguagePacks` defaults to `["en-US"]` with a null
+  // deletion timer. When only untimed `kLanguageComponentConfigs` entries
+  // remain, clear them so `UninstallSoda()` can reclaim `libsoda`.
+  std::vector<std::string> untimed_leftovers;
+  for (const auto& language :
+       global_prefs->GetList(prefs::kSodaRegisteredLanguagePacks)) {
+    const std::string& language_name = language.GetString();
+    if (!GetLanguageComponentConfig(language_name).has_value() ||
+        !GetScheduledDeletionTime(global_prefs, language_name).is_null()) {
+      return false;
+    }
+    untimed_leftovers.push_back(language_name);
+  }
+  if (untimed_leftovers.empty()) {
+    return false;
+  }
+
+  const std::vector<std::string> available_languages = GetAvailableLanguages();
+  for (const std::string& language : untimed_leftovers) {
+    const std::string canonical = CanonicalizeLocale(language);
+    const bool is_available = std::ranges::any_of(
+        available_languages, [&canonical](const std::string& available) {
+          return base::EqualsCaseInsensitiveASCII(available, canonical);
+        });
+    if (is_available) {
+      UninstallLanguage(language, global_prefs);
+    } else {
+      UnregisterLanguage(language, global_prefs);
+    }
+  }
+  return true;
+#else
+  return false;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

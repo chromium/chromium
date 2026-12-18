@@ -7,3 +7,9 @@ include_rules = [
   "+services/on_device_model/public/mojom",
   "+third_party/blink/public/common/storage_key",
 ]
+
+specific_include_rules = {
+  "recorder_app_ui_unittest\\.cc": [
+    "+components/content_settings/core/common/content_settings_pattern.h",
+  ],
+}

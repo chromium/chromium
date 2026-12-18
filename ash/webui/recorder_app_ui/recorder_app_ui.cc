@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -716,9 +717,17 @@ void RecorderAppUI::InstallSoda(const std::string& language,
     UpdateSodaState(language_code,
                     {recorder_app::mojom::ModelStateType::kInstalling, 0});
     DoInstallSoda(local_state_.get(), language_code);
-  } else if (soda_state != GetCachedSodaState(language_code)) {
-    // Update cached state when it's outdated.
-    UpdateSodaState(language_code, soda_state);
+  } else {
+    if (soda_state.type == recorder_app::mojom::ModelStateType::kInstalled) {
+      // Refresh the uninstall timer when SODA is already installed so active
+      // Recorder-only users keep their language pack mounted.
+      speech::SodaInstaller::GetInstance()->SetUninstallTimer(
+          &local_state_.get(), speech::GetLanguageName(language_code));
+    }
+    if (soda_state != GetCachedSodaState(language_code)) {
+      // Update cached state when it's outdated.
+      UpdateSodaState(language_code, soda_state);
+    }
   }
   std::move(callback).Run();
 }
@@ -802,9 +811,13 @@ void RecorderAppUI::LoadSpeechRecognizer(
     return;
   }
 
+  // Refresh the uninstall timer on active transcription so Recorder-only users
+  // keep their language pack mounted across sessions.
+  const std::string language_name = speech::GetLanguageName(language_code);
+  soda_installer->SetUninstallTimer(&local_state_.get(), language_name);
+
   auto soda_library_path = soda_installer->GetSodaBinaryPath();
-  auto soda_language_path =
-      soda_installer->GetLanguagePath(speech::GetLanguageName(language_code));
+  auto soda_language_path = soda_installer->GetLanguagePath(language_name);
   CHECK(!soda_library_path.empty());
   CHECK(!soda_language_path.empty());
 

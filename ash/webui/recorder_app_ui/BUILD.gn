@@ -48,10 +48,28 @@ source_set("unit_tests") {
 
   deps = [
     ":recorder_app_ui",
+    "//ash/constants",
+    "//ash/webui/recorder_app_ui/mojom",
+    "//base",
     "//base/test:test_support",
+    "//chromeos/services/machine_learning/public/cpp",
+    "//chromeos/services/machine_learning/public/cpp:stub",
+    "//chromeos/services/machine_learning/public/mojom",
+    "//components/content_settings/core/common",
     "//components/metrics/structured:events",
     "//components/metrics/structured:structured_events",
     "//components/metrics/structured:test_support",
+    "//components/prefs:test_support",
+    "//components/soda",
+    "//components/soda:constants",
+    "//components/soda:test_support",
+    "//content/public/browser",
+    "//content/public/common",
+    "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/message_center",
+    "//url",
   ]
 }

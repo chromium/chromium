@@ -64,7 +64,6 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstallerImplChromeOS
   void SetSodaBinaryPath(base::FilePath new_path);
   void SetLanguagePath(const LanguageCode language, base::FilePath new_path);
 
-  // Initializes language and installs the per-language components.
   void InitLanguages(PrefService* profile_prefs,
                      PrefService* global_prefs) override;
 
