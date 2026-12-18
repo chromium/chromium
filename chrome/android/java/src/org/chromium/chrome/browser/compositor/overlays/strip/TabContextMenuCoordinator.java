@@ -334,8 +334,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             // Anchored tab(s) may have been moved to another window or closed between menu open
             // and item click. Drop the action if any tabs are no longer in this TabModel.
             if (tabs.size() < tabIds.size()) return;
-            recordMenuAction(
-                    menuId, tabs.size() > 1, tabModel.isIncognitoBranded(), tabStripLayout);
+            recordMenuAction(menuId, tabs.size() > 1, tabModel.isOffTheRecord(), tabStripLayout);
 
             if (menuId == R.id.add_to_tab_group) {
                 if (tabGroupListBottomSheetCoordinator != null) {
@@ -801,8 +800,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private boolean shouldShowMoveToWindowItem(List<Tab> tabs, AnchorInfo anchorInfo) {
         if (TabGroupUtils.isAnyTabInGroup(tabs)) return false;
         if (MultiWindowUtils.getInstanceCount(
-                                getActiveInstanceTypeForProfileType(
-                                        tabs.get(0).isIncognitoBranded()))
+                                getActiveInstanceTypeForProfileType(tabs.get(0).isOffTheRecord()))
                         == 1
                 && (getTabModel().getTabCountSupplier().get()
                         == anchorInfo.getAllTabIds().size())) {
@@ -931,7 +929,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                             recordMenuAction(
                                     menuId,
                                     isMultipleTabs,
-                                    /* isIncognito= */ false,
+                                    /* isOffTheRecord= */ false,
                                     mTabStripLayout);
                             action.run();
                         })
@@ -975,7 +973,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                 TabGroupUtils.findSingleTabGroupIfPresent(liveTabs);
 
         // "Add to new group" item
-        OnClickListener newGroupClickListener = (v) -> onAddToNewGroupClicked(tabIds, isIncognito);
+        OnClickListener newGroupClickListener = (v) -> onAddToNewGroupClicked(tabIds);
         ListItem newGroupItem =
                 new ListItemBuilder()
                         .withTitleRes(R.string.create_new_group_row_title)
@@ -1197,7 +1195,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private static void recordMenuAction(
             int menuId,
             boolean isMultipleTabs,
-            boolean isIncognito,
+            boolean isOffTheRecord,
             @TabStripLayoutType int tabStripLayout) {
         if (menuId == R.id.add_to_tab_group) {
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
@@ -1209,7 +1207,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.REMOVE_TAB_FROM_TAB_GROUP, isMultipleTabs, tabStripLayout);
         } else if (menuId == R.id.move_to_other_window_menu_id) {
-            if (MultiWindowUtils.getInstanceCount(getActiveInstanceTypeForProfileType(isIncognito))
+            if (MultiWindowUtils.getInstanceCount(
+                            getActiveInstanceTypeForProfileType(isOffTheRecord))
                     == 1) {
                 TabStripMenuMetricsUtils.recordTabMenuUserAction(
                         TabMenuAction.MOVE_TAB_TO_NEW_WINDOW, isMultipleTabs, tabStripLayout);
@@ -1330,7 +1329,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                             ? R.id.add_to_group_incognito_sub_menu_id
                             : R.id.add_to_group_sub_menu_id;
             OnClickListener clickListener =
-                    (v) -> onMoveTabsToGroupClicked(tabIds, tabGroup, menuId, isIncognito);
+                    (v) -> onMoveTabsToGroupClicked(tabIds, tabGroup, menuId);
             Drawable startIconDrawable =
                     TabGroupUtils.createColorDrawableForMenu(
                             mActivity, tabGroup.color, isIncognito, mCircleSize);
@@ -1355,24 +1354,24 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         return areAllTabsOpen ? liveTabs : null;
     }
 
-    private void onAddToNewGroupClicked(List<Integer> tabIds, boolean isIncognito) {
+    private void onAddToNewGroupClicked(List<Integer> tabIds) {
         List<Tab> liveTabs = getLiveTabsIfAllOpen(tabIds);
         if (liveTabs == null) {
             return;
         }
+        TabModel tabModel = getTabModel();
         boolean isMultipleTabs = tabIds.size() > 1;
         recordMenuAction(
-                R.id.add_to_new_group_sub_menu_id, isMultipleTabs, isIncognito, mTabStripLayout);
-        TabModel tabModel = getTabModel();
+                R.id.add_to_new_group_sub_menu_id,
+                isMultipleTabs,
+                tabModel.isOffTheRecord(),
+                mTabStripLayout);
         createNewGroupForTabs(
                 liveTabs, tabModel, /* tabMovedCallback= */ null, mTabGroupCreationCallback);
     }
 
     private void onMoveTabsToGroupClicked(
-            List<Integer> tabIds,
-            GroupWindowInfo tabGroup,
-            @IdRes int menuId,
-            boolean isIncognito) {
+            List<Integer> tabIds, GroupWindowInfo tabGroup, @IdRes int menuId) {
         List<Tab> liveTabs = getLiveTabsIfAllOpen(tabIds);
         if (liveTabs == null) {
             return;
@@ -1397,7 +1396,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         }
         assumeNonNull(mMultiInstanceManager);
         boolean isMultipleTabs = tabIds.size() > 1;
-        recordMenuAction(menuId, isMultipleTabs, isIncognito, mTabStripLayout);
+        recordMenuAction(menuId, isMultipleTabs, tabModel.isOffTheRecord(), mTabStripLayout);
         Runnable moveAction =
                 () ->
                         TabGroupUiUtils.addTabsToGroup(
@@ -1437,7 +1436,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         recordMenuAction(
                 R.id.move_to_new_window_sub_menu_id,
                 tabs.size() > 1,
-                tabModel.isIncognitoBranded(),
+                tabModel.isOffTheRecord(),
                 mTabStripLayout);
         moveAndCleanupSource(
                 mMultiInstanceManager,
@@ -1461,7 +1460,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         recordMenuAction(
                 R.id.move_to_other_window_sub_menu_id,
                 tabs.size() > 1,
-                tabModel.isIncognitoBranded(),
+                tabModel.isOffTheRecord(),
                 mTabStripLayout);
         moveAndCleanupSource(
                 mMultiInstanceManager,

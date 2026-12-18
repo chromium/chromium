@@ -594,7 +594,8 @@ public abstract class TabOverflowMenuCoordinator<T>
             @PluralsRes int pluralsRes,
             @IdRes int menuId,
             boolean allowMoveToNewWindow) {
-        @PersistedInstanceType int instanceType = getActiveInstanceTypeForProfileType(isIncognito);
+        @PersistedInstanceType
+        int instanceType = getActiveInstanceTypeForProfileType(getTabModel().isOffTheRecord());
         List<InstanceInfo> activeInstances = mMultiInstanceManager.getInstanceInfo(instanceType);
         if (activeInstances.size() <= 1) {
             return new ListItemBuilder()
@@ -664,11 +665,11 @@ public abstract class TabOverflowMenuCoordinator<T>
     protected void moveToWindow(InstanceInfo instanceInfo, T id) {}
 
     protected static @PersistedInstanceType int getActiveInstanceTypeForProfileType(
-            boolean isIncognito) {
+            boolean isOffTheRecord) {
         @PersistedInstanceType int instanceType = PersistedInstanceType.ACTIVE;
         if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
             instanceType |=
-                    isIncognito
+                    isOffTheRecord
                             ? PersistedInstanceType.OFF_THE_RECORD
                             : PersistedInstanceType.REGULAR;
         }

@@ -37,6 +37,7 @@ import static org.chromium.ui.listmenu.ListMenuItemProperties.CLICK_LISTENER;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.ENABLED;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.START_ICON_DRAWABLE;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.START_ICON_WIDTH;
+import static org.chromium.ui.listmenu.ListMenuItemProperties.TEXT_APPEARANCE_ID;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 import static org.chromium.ui.listmenu.ListMenuSubmenuItemProperties.SUBMENU_PROVIDER;
 import static org.chromium.ui.listmenu.ListSectionDividerProperties.COLOR_ID;
@@ -1984,6 +1985,42 @@ public class TabContextMenuCoordinatorUnitTest {
                 Collections.singletonList(INCOGNITO_WINDOW_TITLE),
                 mActivity,
                 /* isIncognito= */ true);
+    }
+
+    @Test
+    @Feature("Tab Strip Context Menu")
+    public void
+            testMoveToWindowSubmenu_nonIncognitoOtr_filtersRegularWindowsWithUnbrandedStyling() {
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        when(mTabOutsideOfGroup.isOffTheRecord()).thenReturn(true);
+        initializeCoordinatorForTesting(TabStripLayoutType.HORIZONTAL);
+        MultiWindowUtils.setInstanceCountForTesting(3);
+        when(mMultiInstanceManager.getInstanceInfo(ACTIVE | OFF_THE_RECORD))
+                .thenReturn(List.of(INSTANCE_INFO_1, INSTANCE_INFO_INCOGNITO));
+
+        var modelList = new ModelList();
+        mTabContextMenuCoordinator.configureMenuItemsForTesting(
+                modelList,
+                new AnchorInfo(
+                        TAB_OUTSIDE_OF_GROUP_ID,
+                        Collections.singletonList(TAB_OUTSIDE_OF_GROUP_ID)));
+
+        verify(mMultiInstanceManager).getInstanceInfo(ACTIVE | OFF_THE_RECORD);
+        verify(mMultiInstanceManager, never()).getInstanceInfo(ACTIVE | REGULAR);
+        ListItem moveItem = findItemByPluralsId(modelList, R.plurals.move_tab_to_another_window);
+        assertNotNull(moveItem);
+        assertNotEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                moveItem.model.get(TEXT_APPEARANCE_ID));
+        StripLayoutContextMenuCoordinatorTestUtils.verifyAddToWindowSubmenu(
+                modelList,
+                modelList.indexOf(moveItem),
+                R.plurals.move_tab_to_another_window,
+                Collections.singletonList(INCOGNITO_WINDOW_TITLE),
+                mActivity,
+                /* isIncognito= */ false);
     }
 
     @Test

@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.compositor.overlays.strip.reorder;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -325,6 +326,26 @@ public class StripDragShadowViewUnitTest {
     }
 
     @Test
+    public void testUpdate_DefaultFavicon_UsesIncognitoBranded() {
+        when(mMockTab.isIncognitoBranded()).thenReturn(false);
+        mStripDragShadowView.prepareForTabDrag(mMockTab, /* sourceWidthPx= */ 0);
+        Bitmap unbrandedFavicon = ((BitmapDrawable) mFaviconView.getDrawable()).getBitmap();
+
+        when(mMockTab.isIncognitoBranded()).thenReturn(true);
+        mStripDragShadowView.prepareForTabDrag(mMockTab, /* sourceWidthPx= */ 0);
+        Bitmap incognitoFavicon = ((BitmapDrawable) mFaviconView.getDrawable()).getBitmap();
+
+        assertNotNull(unbrandedFavicon);
+        assertNotNull(incognitoFavicon);
+        assertNotSame(
+                "Default favicon theme should follow Incognito branding.",
+                unbrandedFavicon,
+                incognitoFavicon);
+        verify(mMockTab, never()).isIncognito();
+        verify(mMockTab, never()).isOffTheRecord();
+    }
+
+    @Test
     public void testUpdate_TabTinting_Standard() {
         testUpdate_TabTinting(/* incognito= */ false);
     }
@@ -366,6 +387,29 @@ public class StripDragShadowViewUnitTest {
     @Test
     public void testUpdate_GroupTinting_Incognito() {
         testUpdate_GroupTinting(/* incognito= */ true);
+    }
+
+    @Test
+    public void testPrepareForGroupDrag_NonIncognitoOtrTab_UsesOtrModelAndUnbrandedStyling() {
+        @TabGroupColorId int colorId = TabGroupColorId.GREY;
+        when(mMockTabModelSelector.getModel(true)).thenReturn(mMockTabModel);
+        when(mMockTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
+        when(mMockTab.isOffTheRecord()).thenReturn(true);
+        when(mMockTab.isIncognitoBranded()).thenReturn(false);
+        when(mMockTabModel.getTabGroupColorWithFallback(any(TabGroupId.class))).thenReturn(colorId);
+
+        mStripDragShadowView.prepareForGroupDrag(mMockTab, 0);
+
+        verify(mMockTabModelSelector).getModel(true);
+        verify(mMockTabModelSelector, never()).getModel(false);
+        @ColorInt
+        int expectedGroupColor =
+                TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                        mActivity, colorId, /* isIncognito= */ false);
+        assertEquals(
+                "Unexpected card color.",
+                expectedGroupColor,
+                mCardView.getBackgroundTintList().getDefaultColor());
     }
 
     private void testUpdate_GroupTinting(boolean incognito) {

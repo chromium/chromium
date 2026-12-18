@@ -273,7 +273,7 @@ public class StripDragShadowView extends FrameLayout {
         clear();
         Context context = getContext();
         boolean isIncognito = tab.isIncognitoBranded();
-        TabModel tabModel = mTabModelSelector.getModel(isIncognito);
+        TabModel tabModel = mTabModelSelector.getModel(tab.isOffTheRecord());
         if (tabModel == null) return;
 
         // Background color.
@@ -456,7 +456,7 @@ public class StripDragShadowView extends FrameLayout {
         if (mDefaultFaviconHelper == null) {
             mDefaultFaviconHelper = new DefaultFaviconHelper();
         }
-        boolean isDarkTheme = tab.isIncognito();
+        boolean isDarkTheme = tab.isIncognitoBranded();
         return mDefaultFaviconHelper.getDefaultFaviconBitmap(
                 context, url, !isDarkTheme, /* useIncognitoNtpIcon= */ false);
     }

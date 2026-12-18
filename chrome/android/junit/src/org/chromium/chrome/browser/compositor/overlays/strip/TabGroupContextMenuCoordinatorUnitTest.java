@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -22,6 +23,7 @@ import static org.robolectric.Shadows.shadowOf;
 import static org.chromium.chrome.browser.multiwindow.InstanceInfo.Type.CURRENT;
 import static org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType.ACTIVE;
 import static org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType.OFF_THE_RECORD;
+import static org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType.REGULAR;
 import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.UNSET_TAB_GROUP_TITLE;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 import static org.chromium.ui.listmenu.ListMenuSubmenuItemProperties.SUBMENU_PROVIDER;
@@ -380,6 +382,34 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     }
 
     @Test
+    @Feature("Tab Strip Group Context Menu")
+    public void testListMenuItems_NonIncognitoOtr_FiltersRegularWindowsWithUnbrandedStyling() {
+        setUpCollaborationMocks();
+        setUpCustomViewMocks();
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(true).when(mTabModel).isOffTheRecord();
+        MultiWindowUtils.setInstanceCountForTesting(2);
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(INSTANCE_ID_1);
+        when(mMultiInstanceManager.getInstanceInfo(ACTIVE | OFF_THE_RECORD))
+                .thenReturn(List.of(INSTANCE_INFO_1, INSTANCE_INFO_INCOGNITO));
+        mTabGroupContextMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
+        when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(null);
+
+        mTabGroupContextMenuCoordinator.showMenu(new RectProvider(), TAB_GROUP_ID);
+        ModelList modelList = mTabGroupContextMenuCoordinator.getModelListForTesting();
+
+        verify(mMultiInstanceManager).getInstanceInfo(ACTIVE | OFF_THE_RECORD);
+        verify(mMultiInstanceManager, never()).getInstanceInfo(ACTIVE | REGULAR);
+        assertEquals("Number of items in the list menu is incorrect", 8, modelList.size());
+        verifyNormalListItems(
+                modelList, 4, /* isIncognito= */ false, List.of(INCOGNITO_WINDOW_TITLE));
+        assertNotEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                modelList.get(5).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.DATA_SHARING)
     @Feature("Tab Strip Group Context Menu")
     public void testListMenuItems_DataShareDisabled() {
@@ -388,6 +418,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         when(mCollaborationService.getServiceStatus()).thenReturn(mServiceStatus);
         when(mServiceStatus.isAllowedToCreate()).thenReturn(false);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         mTabGroupContextMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(null);
 
@@ -640,7 +671,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     public void testMenuItemClicked_MoveGroup() {
         when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(INSTANCE_ID_1);
         // Fake a click on the move group action.
         mOnItemClickedCallback.onClick(
@@ -900,6 +931,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     public void testMoveToNewWindow() {
         setUpCollaborationMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(INSTANCE_ID_1);
@@ -930,6 +962,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         setUpCollaborationMocks();
         setUpMultiWindowMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         MultiWindowUtils.setInstanceCountForTesting(2);
         var modelList = new ModelList();
@@ -952,6 +985,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     public void testMoveToWindowItemHidden_WhenOnlyOneWindowAndAllTabsMoving() {
         setUpCollaborationMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         // Set instance count to 1.
         MultiWindowUtils.setInstanceCountForTesting(1);
@@ -1065,6 +1099,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         setUpCollaborationMocks();
         setUpMultiWindowMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         ((MockTab) mTabsInGroup.get(0)).setUrl(new GURL("chrome://newtab/"));
 
@@ -1125,6 +1160,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         setUpMultiWindowMocks();
         setUpCustomViewMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
     }
 
     private void verifyGroupReorderOption(
@@ -1617,6 +1653,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     public void testMoveToWindow_NonEmptyCustomWindowTitle() {
         setUpCollaborationMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(INSTANCE_ID_1);
         final InstanceInfo emptyTitleInstance =
@@ -1657,6 +1694,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     public void testMoveToWindow_EmptyCustomWindowTitle() {
         setUpCollaborationMocks();
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(INSTANCE_ID_1);
         final InstanceInfo emptyTitleInstance =

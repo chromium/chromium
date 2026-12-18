@@ -332,9 +332,9 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.NEW_TAB_IN_GROUP, tabStripLayout);
             } else if (menuId == R.id.move_to_other_window_menu_id) {
-                boolean isIncognito = tabModelSupplier.get().isIncognitoBranded();
+                boolean isOffTheRecord = tabModel.isOffTheRecord();
                 if (MultiWindowUtils.getInstanceCount(
-                                getActiveInstanceTypeForProfileType(isIncognito))
+                                getActiveInstanceTypeForProfileType(isOffTheRecord))
                         == 1) {
                     TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                             GroupMenuAction.MOVE_GROUP_TO_NEW_WINDOW, tabStripLayout);
@@ -485,7 +485,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             int groupTabCount = tabGroupMetadata.tabIdsToUrls.size();
             int activeInstanceCount =
                     MultiWindowUtils.getInstanceCount(
-                            getActiveInstanceTypeForProfileType(isIncognito));
+                            getActiveInstanceTypeForProfileType(getTabModel().isOffTheRecord()));
             boolean currentWindowHasOtherTabs = totalTabCount > groupTabCount;
             // Support moving the tab group to another window only if there are tabs other than the
             // group tabs, or if there are other active instances to move the tab group to.
