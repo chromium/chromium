@@ -149,6 +149,10 @@ class WebTestPermissionManager
   DefaultPermissionStatusMap default_permission_status_ = {
       {blink::PermissionType::STORAGE_ACCESS_GRANT,
        blink::mojom::PermissionStatus::ASK},
+      // Web tests don't support activating the GPU API permission, so it is
+      // granted unless a test sets it, and web APIs that run code on the GPU
+      // work as-is.
+      {blink::PermissionType::GPU, blink::mojom::PermissionStatus::GRANTED},
   };
 
   mojo::ReceiverSet<blink::test::mojom::PermissionAutomation> receivers_;

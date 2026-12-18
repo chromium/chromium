@@ -91,5 +91,28 @@ TEST_F(HeadlessPermissionManagerTest, RequestDeniesRemoteClientDataJson) {
   EXPECT_EQ(results[1].status, PermissionStatus::DENIED);
 }
 
+// Headless doesn't support activating the GPU API permission, so it is always
+// granted and web APIs that run code on the GPU work as-is.
+TEST_F(HeadlessPermissionManagerTest, GpuIsGranted) {
+  EXPECT_EQ(GetStatus(PermissionType::GPU), PermissionStatus::GRANTED);
+}
+
+TEST_F(HeadlessPermissionManagerTest, RequestGrantsGpu) {
+  std::vector<blink::mojom::PermissionDescriptorPtr> descriptors;
+  descriptors.push_back(CreateDescriptor(PermissionType::GPU));
+
+  std::vector<content::PermissionResult> results;
+  manager_.RequestPermissionsFromCurrentDocument(
+      /*render_frame_host=*/nullptr,
+      content::PermissionRequestDescription(std::move(descriptors)),
+      base::BindLambdaForTesting(
+          [&](const std::vector<content::PermissionResult>& result) {
+            results = result;
+          }));
+
+  ASSERT_EQ(results.size(), 1u);
+  EXPECT_EQ(results[0].status, PermissionStatus::GRANTED);
+}
+
 }  // namespace
 }  // namespace headless

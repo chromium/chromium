@@ -20,13 +20,21 @@ namespace headless {
 namespace {
 
 // In headless mode we pretend the user "closes" any permission prompt, so
-// permissions stay ASK. remoteClientDataJSON is the exception: it is never
-// prompted for, and headless never authorizes a caller to use it.
+// permissions stay ASK. There are two exceptions:
+// - remoteClientDataJSON is never prompted for, and headless never authorizes
+//   a caller to use it.
+// - The GPU API permission is always granted, since headless doesn't support
+//   activating it, so web APIs that run code on the GPU work as-is.
 blink::mojom::PermissionStatus GetPermissionStatusForDescriptor(
     const blink::mojom::PermissionDescriptorPtr& permission_descriptor) {
-  if (blink::PermissionDescriptorToPermissionType(permission_descriptor) ==
+  const blink::PermissionType type =
+      blink::PermissionDescriptorToPermissionType(permission_descriptor);
+  if (type ==
       blink::PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON) {
     return blink::mojom::PermissionStatus::DENIED;
+  }
+  if (type == blink::PermissionType::GPU) {
+    return blink::mojom::PermissionStatus::GRANTED;
   }
   return blink::mojom::PermissionStatus::ASK;
 }
