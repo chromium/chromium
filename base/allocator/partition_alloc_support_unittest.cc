@@ -479,7 +479,6 @@ TEST(PartitionAllocSupportTest, GetBrpConfiguration) {
 #else
   EXPECT_TRUE(config.enable_brp);
 #endif
-  EXPECT_FALSE(config.suppress_corruption_detected_crash);
 }
 #endif
 

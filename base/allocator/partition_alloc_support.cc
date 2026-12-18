@@ -1072,8 +1072,6 @@ PartitionAllocSupport::GetBrpConfiguration(std::string_view process_type) {
     return {
         .enable_brp = false,
         .extra_extras_size = 0,
-        .suppress_double_free_detected_crash = false,
-        .suppress_corruption_detected_crash = false,
     };
   }
 #endif  // BUILDFLAG(IS_IOS)
@@ -1089,10 +1087,6 @@ PartitionAllocSupport::GetBrpConfiguration(std::string_view process_type) {
         .enable_brp = true,
         .extra_extras_size = static_cast<size_t>(
             base::features::kBackupRefPtrExtraExtrasSizeParam.Get()),
-        .suppress_double_free_detected_crash = static_cast<bool>(
-            base::features::kBackupRefPtrSuppressDoubleFreeDetectedCrash.Get()),
-        .suppress_corruption_detected_crash = static_cast<bool>(
-            base::features::kBackupRefPtrSuppressCorruptionDetectedCrash.Get()),
     };
   }
 #endif
@@ -1100,8 +1094,6 @@ PartitionAllocSupport::GetBrpConfiguration(std::string_view process_type) {
   return {
       .enable_brp = false,
       .extra_extras_size = 0,
-      .suppress_double_free_detected_crash = false,
-      .suppress_corruption_detected_crash = false,
   };
 }
 
@@ -1233,14 +1225,6 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
   DCHECK_NE(process_type, switches::kZygoteProcess);
   [[maybe_unused]] BrpConfiguration brp_config =
       GetBrpConfiguration(process_type);
-#if PA_BUILDFLAG(IS_IOS) && PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-  if (brp_config.suppress_double_free_detected_crash) {
-    partition_alloc::internal::SuppressDoubleFreeDetectedCrash();
-  }
-  if (brp_config.suppress_corruption_detected_crash) {
-    partition_alloc::internal::SuppressCorruptionDetectedCrash();
-  }
-#endif  // PA_BUILDFLAG(IS_IOS) && PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
   ConfigureHighBrpRefCountDump(brp_config.enable_brp);
 
   // Configure ASAN hooks to report the `MiraclePtr status`. This is enabled
