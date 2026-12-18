@@ -354,10 +354,10 @@ bool KeywordTable::PerformOperations(const Operations& operations) {
 }
 
 bool KeywordTable::GetKeywords(Keywords* keywords,
-                               bool& had_prepopulated_decryption_failure,
-                               bool& had_starter_pack_decryption_failure) {
-  had_prepopulated_decryption_failure = false;
-  had_starter_pack_decryption_failure = false;
+                               bool& needs_prepopulated_reconciliation,
+                               bool& needs_starter_pack_reconciliation) {
+  needs_prepopulated_reconciliation = false;
+  needs_starter_pack_reconciliation = false;
   const std::string query = base::StrCat(
       {"SELECT ", GetKeywordColumns(), " FROM keywords ORDER BY id ASC"});
   sql::Statement s(db()->GetUniqueStatement(query));
@@ -365,8 +365,8 @@ bool KeywordTable::GetKeywords(Keywords* keywords,
   std::set<TemplateURLID> bad_entries;
   while (s.Step()) {
     const auto data =
-        GetKeywordDataFromStatement(s, had_prepopulated_decryption_failure,
-                                    had_starter_pack_decryption_failure);
+        GetKeywordDataFromStatement(s, needs_prepopulated_reconciliation,
+                                    needs_starter_pack_reconciliation);
     if (data) {
       keywords->emplace_back(*std::move(data));
     } else {
@@ -618,8 +618,8 @@ bool KeywordTable::MigrateToVersion152ExpandHashColumn() {
 
 std::optional<TemplateURLData> KeywordTable::GetKeywordDataFromStatement(
     sql::Statement& s,
-    bool& had_prepopulated_decryption_failure,
-    bool& had_starter_pack_decryption_failure) {
+    bool& needs_prepopulated_reconciliation,
+    bool& needs_starter_pack_reconciliation) {
   TemplateURLData data;
 
   data.SetShortName(s.ColumnString16(1));
@@ -689,22 +689,24 @@ std::optional<TemplateURLData> KeywordTable::GetKeywordDataFromStatement(
   if (!encryptor()->IsDecryptionAvailable()) {
     status = HashValidationStatus::kNotVerifiedNoCrypto;
   } else {
+    auto request_builtin_reconciliation = [&] {
+      if (data.prepopulate_id > 0) {
+        // GetKeywords() will remove this rejected row. Request reconciliation
+        // of the built-in engine set from current regional prepopulation data.
+        needs_prepopulated_reconciliation = true;
+      }
+      if (data.starter_pack_id > 0) {
+        // The IDs are unverified, so either may independently require
+        // reconciliation, including when both are positive.
+        needs_starter_pack_reconciliation = true;
+      }
+    };
     os_crypt_async::Encryptor::DecryptFlags flags;
     const auto encrypted_hash = s.ColumnBlob(27);
     const auto hash = encryptor()->DecryptData(encrypted_hash, &flags);
     if (!hash) {
       status = HashValidationStatus::kDecryptFailed;
-      if (data.prepopulate_id > 0) {
-        // GetKeywords() will remove this unverifiable row. Request
-        // reconciliation of the built-in engine set from current regional
-        // prepopulation data.
-        had_prepopulated_decryption_failure = true;
-      }
-      if (data.starter_pack_id > 0) {
-        // The IDs are unverified, so either may independently require
-        // reconciliation, including when both are positive.
-        had_starter_pack_decryption_failure = true;
-      }
+      request_builtin_reconciliation();
       return std::nullopt;
     }
     if (base::FeatureList::IsEnabled(switches::kRejectWeakKeywordHashes) &&
@@ -712,12 +714,18 @@ std::optional<TemplateURLData> KeywordTable::GetKeywordDataFromStatement(
       // This must be true, since if decryption succeeded the data must contain
       // header + nonce which is at least 15 bytes.
       CHECK_GE(encrypted_hash.size(), 2u);
-      // Check for v10 encrypted data - if encrypted with v10 but a better
-      // cipher is available, it's considered invalid. This should never happen
-      // as v20 was shipped in crrev.com/c/5825155 (M130 - Aug 2024) and hashes
-      // were added in crrev.com/c/6040381 (M133 - Dec 2024).
+      // Check for legacy DPAPI-protected (v10) hashes when a different
+      // encryption provider (such as App-Bound v20) is currently preferred, and
+      // reject the row rather than trusting weakly protected data. Although v20
+      // shipped in crrev.com/c/5825155 (M130 - Aug 2024) before hashes were
+      // added in crrev.com/c/6040381 (M133 - Dec 2024), v10 hashes can also be
+      // written while the v20 provider is unavailable, including during
+      // built-in recovery. Checking this before content comparison ensures
+      // weakly protected built-in rows still trigger authoritative
+      // reconciliation instead of falling through to `kIncorrectHash`.
       if (encrypted_hash[1] == '1') {
         status = HashValidationStatus::kWeakAlgorithmUsed;
+        request_builtin_reconciliation();
         return std::nullopt;
       }
     }

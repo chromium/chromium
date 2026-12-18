@@ -1102,9 +1102,8 @@ void GetSearchProvidersUsingKeywordResult(
   GetSearchProvidersUsingLoadedEngines(
       service, template_url_data_resolver, template_urls,
       default_search_provider, search_terms_data, out_updated_keywords_metadata,
-      keyword_result.had_prepopulated_decryption_failure,
-      keyword_result.had_starter_pack_decryption_failure,
-      removed_keyword_guids);
+      keyword_result.needs_prepopulated_reconciliation,
+      keyword_result.needs_starter_pack_reconciliation, removed_keyword_guids);
 
   // If a data change happened, it should not cause a version downgrade.
   // Upgrades (builtin > new) or feature-related merges (builtin == new) only
@@ -1121,8 +1120,8 @@ void GetSearchProvidersUsingLoadedEngines(
     TemplateURL* default_search_provider,
     const SearchTermsData& search_terms_data,
     WDKeywordsResult::Metadata& in_out_keywords_metadata,
-    bool had_prepopulated_decryption_failure,
-    bool had_starter_pack_decryption_failure,
+    bool needs_prepopulated_reconciliation,
+    bool needs_starter_pack_reconciliation,
     std::set<std::string>* removed_keyword_guids) {
   DCHECK(template_urls);
   PrepopulatedEngineVector prepopulated_engines =
@@ -1135,17 +1134,18 @@ void GetSearchProvidersUsingLoadedEngines(
       ComputeMergeEnginesRequirements(template_url_data_resolver,
                                       in_out_keywords_metadata);
 
-  // A prepopulated row discarded after a decryption failure requires regional
-  // reconciliation independently of any version or country update.
+  // A built-in row discarded after a hash decryption failure or weak-hash
+  // rejection requires reconciliation of its set independently of any metadata
+  // update.
   if (required_metadata.HasBuiltinKeywordData() ||
-      had_prepopulated_decryption_failure) {
+      needs_prepopulated_reconciliation) {
     MergeEnginesFromPrepopulateData(
         service, prepopulated_engines, template_urls, default_search_provider,
         template_url_data_resolver, removed_keyword_guids);
   }
 
   if (required_metadata.HasStarterPackData() ||
-      had_starter_pack_decryption_failure) {
+      needs_starter_pack_reconciliation) {
     bool overwrite_user_edits =
         (in_out_keywords_metadata.starter_pack_version <
          template_url_starter_pack_data::GetFirstCompatibleDataVersion());

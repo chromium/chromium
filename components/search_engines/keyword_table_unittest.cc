@@ -4,7 +4,6 @@
 
 #include "components/search_engines/keyword_table.h"
 
-#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,13 +25,14 @@
 #include "build/build_config.h"
 #include "components/os_crypt/async/browser/key_provider.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
+#include "components/os_crypt/async/browser/test_key_provider.h"
 #include "components/os_crypt/async/browser/test_utils.h"
-#include "components/os_crypt/async/common/algorithm.mojom.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/os_crypt/async/common/test_encryptor.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/webdata/common/web_database.h"
+#include "sql/database.h"
 #include "sql/statement.h"
 #include "sql/test/test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -119,20 +119,20 @@ class KeywordTableTest : public testing::Test {
   }
 
   KeywordTable::Keywords GetKeywords(
-      bool expected_prepopulated_decryption_failure = false,
-      bool expected_starter_pack_decryption_failure = false) const {
+      bool expected_prepopulated_reconciliation = false,
+      bool expected_starter_pack_reconciliation = false) const {
     KeywordTable::Keywords keywords;
-    bool had_prepopulated_decryption_failure =
-        !expected_prepopulated_decryption_failure;
-    bool had_starter_pack_decryption_failure =
-        !expected_starter_pack_decryption_failure;
+    bool needs_prepopulated_reconciliation =
+        !expected_prepopulated_reconciliation;
+    bool needs_starter_pack_reconciliation =
+        !expected_starter_pack_reconciliation;
     EXPECT_TRUE(table_->GetKeywords(&keywords,
-                                    had_prepopulated_decryption_failure,
-                                    had_starter_pack_decryption_failure));
-    EXPECT_EQ(expected_prepopulated_decryption_failure,
-              had_prepopulated_decryption_failure);
-    EXPECT_EQ(expected_starter_pack_decryption_failure,
-              had_starter_pack_decryption_failure);
+                                    needs_prepopulated_reconciliation,
+                                    needs_starter_pack_reconciliation));
+    EXPECT_EQ(expected_prepopulated_reconciliation,
+              needs_prepopulated_reconciliation);
+    EXPECT_EQ(expected_starter_pack_reconciliation,
+              needs_starter_pack_reconciliation);
     return keywords;
   }
 
@@ -439,8 +439,8 @@ TEST_F(KeywordTableTest, KeywordBadCrypto) {
     {
       // The test row has both built-in IDs set, so both sets need recovery.
       KeywordTable::Keywords keywords(
-          GetKeywords(/*expected_prepopulated_decryption_failure=*/true,
-                      /*expected_starter_pack_decryption_failure=*/true));
+          GetKeywords(/*expected_prepopulated_reconciliation=*/true,
+                      /*expected_starter_pack_reconciliation=*/true));
       EXPECT_TRUE(keywords.empty());
     }
 
@@ -470,8 +470,8 @@ TEST_F(KeywordTableTest, KeywordBadCryptoEngineTypes) {
       base::HistogramTester histograms;
       EXPECT_TRUE(
           GetKeywords(
-              /*expected_prepopulated_decryption_failure=*/prepopulate_id > 0,
-              /*expected_starter_pack_decryption_failure=*/starter_pack_id > 0)
+              /*expected_prepopulated_reconciliation=*/prepopulate_id > 0,
+              /*expected_starter_pack_reconciliation=*/starter_pack_id > 0)
               .empty());
       histograms.ExpectUniqueSample("Search.KeywordTable.HashValidationStatus",
                                     /*kDecryptFailed=*/1, 1);
@@ -505,8 +505,8 @@ TEST_F(KeywordTableTest, KeywordBadCryptoRecoverySurvivesLaterRows) {
   base::HistogramTester histograms;
   // Neither the later custom decryption failure nor a valid row may clear the
   // earlier requests to reconcile prepopulated and starter pack engines.
-  EXPECT_THAT(GetKeywords(/*expected_prepopulated_decryption_failure=*/true,
-                          /*expected_starter_pack_decryption_failure=*/true),
+  EXPECT_THAT(GetKeywords(/*expected_prepopulated_reconciliation=*/true,
+                          /*expected_starter_pack_reconciliation=*/true),
               testing::ElementsAre(valid));
   histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
                                /*kDecryptFailed=*/1, 3);
@@ -597,44 +597,33 @@ TEST_F(KeywordTableTest, KeywordInvalidHash) {
 
 namespace {
 
-class KeywordHashKeyProvider : public os_crypt_async::KeyProvider {
- public:
-  explicit KeywordHashKeyProvider(std::string tag) : tag_(std::move(tag)) {}
-
-  void GetKey(KeyCallback callback) override {
-    const std::array<uint8_t, os_crypt_async::Encryptor::Key::kAES256GCMKeySize>
-        key{};
-    std::move(callback).Run(
-        tag_, os_crypt_async::Encryptor::Key(
-                  key, os_crypt_async::mojom::Algorithm::kAES256GCM));
+scoped_refptr<os_crypt_async::Encryptor> MakeKeywordHashEncryptor(
+    bool with_strong_provider,
+    std::string legacy_tag = "v10") {
+  std::vector<std::pair<os_crypt_async::OSCryptAsync::Precedence,
+                        std::unique_ptr<os_crypt_async::KeyProvider>>>
+      providers;
+  providers.emplace_back(
+      0, std::make_unique<os_crypt_async::TestKeyProvider>(
+             std::move(legacy_tag), /*use_for_encryption=*/true));
+  if (with_strong_provider) {
+    providers.emplace_back(1, std::make_unique<os_crypt_async::TestKeyProvider>(
+                                  "v20", /*use_for_encryption=*/true));
   }
-
-  bool UseForEncryption() override { return true; }
-
- private:
-  const std::string tag_;
-};
+  os_crypt_async::OSCryptAsync os_crypt(std::move(providers));
+  base::test::TestFuture<scoped_refptr<os_crypt_async::Encryptor>> future;
+  os_crypt.GetInstance(future.GetCallback());
+  return future.Take();
+}
 
 }  // namespace
 
 TEST_F(KeywordTableTest, KeywordWeakHash) {
   base::test::TaskEnvironment task_environment;
-  auto make_encryptor = [](bool with_strong_provider) {
-    std::vector<std::pair<os_crypt_async::OSCryptAsync::Precedence,
-                          std::unique_ptr<os_crypt_async::KeyProvider>>>
-        providers;
-    providers.emplace_back(0, std::make_unique<KeywordHashKeyProvider>("v10"));
-    if (with_strong_provider) {
-      providers.emplace_back(1,
-                             std::make_unique<KeywordHashKeyProvider>("v20"));
-    }
-    os_crypt_async::OSCryptAsync os_crypt(std::move(providers));
-    base::test::TestFuture<scoped_refptr<os_crypt_async::Encryptor>> future;
-    os_crypt.GetInstance(future.GetCallback());
-    return future.Take();
-  };
-  const auto weak_encryptor = make_encryptor(false);
-  const auto strong_encryptor = make_encryptor(true);
+  const auto weak_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/false);
+  const auto strong_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/true);
 
   for (bool reject_weak_hashes : {false, true}) {
     SCOPED_TRACE(reject_weak_hashes);
@@ -642,26 +631,199 @@ TEST_F(KeywordTableTest, KeywordWeakHash) {
     feature_list.InitWithFeatureState(switches::kRejectWeakKeywordHashes,
                                       reject_weak_hashes);
     CloseDatabase();
-    InitDatabase(weak_encryptor);
+    ASSERT_NO_FATAL_FAILURE(InitDatabase(weak_encryptor));
     TemplateURLData starter_pack(CreateAndAddKeyword());
     starter_pack.id = TemplateURLID(2);
     starter_pack.prepopulate_id = 0;
     AddKeyword(starter_pack);
-    EXPECT_EQ(2u, GetKeywords().size());
+    {
+      base::HistogramTester weak_histograms;
+      EXPECT_EQ(2u, GetKeywords().size());
+      weak_histograms.ExpectUniqueSample(
+          "Search.KeywordTable.HashValidationStatus", /*kSuccess=*/0, 2);
+    }
 
     CloseDatabase();
-    InitDatabase(strong_encryptor);
+    ASSERT_NO_FATAL_FAILURE(InitDatabase(strong_encryptor));
     base::HistogramTester histograms;
-    EXPECT_EQ(reject_weak_hashes ? 0u : 2u, GetKeywords().size());
+    EXPECT_EQ(reject_weak_hashes ? 0u : 2u,
+              GetKeywords(reject_weak_hashes, reject_weak_hashes).size());
     histograms.ExpectUniqueSample(
         "Search.KeywordTable.HashValidationStatus",
         reject_weak_hashes ? /*kWeakAlgorithmUsed=*/6 : /*kSuccess=*/0, 2);
     ExpectStoredKeywordCount(reject_weak_hashes ? 0 : 2);
-    if (!reject_weak_hashes) {
+    if (reject_weak_hashes) {
+      // Reconciliation signals describe this load rather than sticking.
+      EXPECT_TRUE(GetKeywords().empty());
+    } else {
       RemoveKeyword(TemplateURLID(1));
       RemoveKeyword(TemplateURLID(2));
     }
   }
+
+  base::test::ScopedFeatureList enable_weak_rejection(
+      switches::kRejectWeakKeywordHashes);
+
+  // A generic `should_reencrypt` signal for a non-v10 prefix is neither
+  // rejected as weak nor treated as needing built-in recovery.
+  CloseDatabase();
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/false, "k2")));
+  const TemplateURLData non_v10_keyword(CreateAndAddKeyword());
+  CloseDatabase();
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/true, "k2")));
+  {
+    base::HistogramTester histograms;
+    EXPECT_THAT(GetKeywords(), testing::ElementsAre(non_v10_keyword));
+    histograms.ExpectUniqueSample("Search.KeywordTable.HashValidationStatus",
+                                  /*kSuccess=*/0, 1);
+    RemoveKeyword(non_v10_keyword.id);
+  }
+
+  // Weak-format rejection continues to occur before hash content comparison.
+  CloseDatabase();
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(weak_encryptor));
+  CreateAndAddKeyword();
+  CloseDatabase();
+  {
+    sql::Database db(sql::test::kTestTag);
+    ASSERT_TRUE(db.Open(file_));
+    ASSERT_TRUE(
+        db.Execute("UPDATE keywords SET url='https://tampered.example/' "
+                   "WHERE id=1"));
+  }
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(strong_encryptor));
+  {
+    base::HistogramTester histograms;
+    EXPECT_TRUE(GetKeywords(/*expected_prepopulated_reconciliation=*/true,
+                            /*expected_starter_pack_reconciliation=*/true)
+                    .empty());
+    histograms.ExpectUniqueSample("Search.KeywordTable.HashValidationStatus",
+                                  /*kWeakAlgorithmUsed=*/6, 1);
+    ExpectStoredKeywordCount(0);
+  }
+}
+
+TEST_F(KeywordTableTest, KeywordWeakHashEngineTypes) {
+  base::test::TaskEnvironment task_environment;
+  base::test::ScopedFeatureList enable_weak_rejection(
+      switches::kRejectWeakKeywordHashes);
+  const auto weak_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/false);
+  const auto strong_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/true);
+
+  for (int prepopulate_id : {-1, 0, 10}) {
+    for (int starter_pack_id : {-1, 0, 1}) {
+      SCOPED_TRACE(prepopulate_id);
+      SCOPED_TRACE(starter_pack_id);
+      CloseDatabase();
+      ASSERT_NO_FATAL_FAILURE(InitDatabase(weak_encryptor));
+      TemplateURLData keyword(CreateAndAddKeyword());
+      keyword.prepopulate_id = prepopulate_id;
+      keyword.starter_pack_id = starter_pack_id;
+      UpdateKeyword(keyword);
+      {
+        base::HistogramTester weak_histograms;
+        EXPECT_EQ(1u, GetKeywords().size());
+        weak_histograms.ExpectUniqueSample(
+            "Search.KeywordTable.HashValidationStatus", /*kSuccess=*/0, 1);
+      }
+      CloseDatabase();
+
+      ASSERT_NO_FATAL_FAILURE(InitDatabase(strong_encryptor));
+      base::HistogramTester histograms;
+      EXPECT_TRUE(
+          GetKeywords(
+              /*expected_prepopulated_reconciliation=*/prepopulate_id > 0,
+              /*expected_starter_pack_reconciliation=*/starter_pack_id > 0)
+              .empty());
+      histograms.ExpectUniqueSample("Search.KeywordTable.HashValidationStatus",
+                                    /*kWeakAlgorithmUsed=*/6, 1);
+      ExpectStoredKeywordCount(0);
+      EXPECT_TRUE(GetKeywords().empty());
+    }
+  }
+}
+
+TEST_F(KeywordTableTest, KeywordWeakHashRecoverySurvivesLaterRows) {
+  base::test::TaskEnvironment task_environment;
+  base::test::ScopedFeatureList enable_weak_rejection(
+      switches::kRejectWeakKeywordHashes);
+  const auto weak_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/false);
+  const auto strong_encryptor =
+      MakeKeywordHashEncryptor(/*with_strong_provider=*/true);
+
+  CloseDatabase();
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(weak_encryptor));
+  TemplateURLData prepopulated(CreateAndAddKeyword());
+  prepopulated.starter_pack_id = 0;
+  UpdateKeyword(prepopulated);
+  TemplateURLData starter_pack = prepopulated;
+  starter_pack.id = TemplateURLID(2);
+  starter_pack.prepopulate_id = 0;
+  starter_pack.starter_pack_id = 1;
+  AddKeyword(starter_pack);
+  TemplateURLData weak_custom = prepopulated;
+  weak_custom.id = TemplateURLID(3);
+  weak_custom.prepopulate_id = 0;
+  weak_custom.starter_pack_id = 0;
+  AddKeyword(weak_custom);
+  EXPECT_EQ(3u, GetKeywords().size());
+  CloseDatabase();
+
+  ASSERT_NO_FATAL_FAILURE(InitDatabase(strong_encryptor));
+  TemplateURLData invalid_hash_builtin = prepopulated;
+  invalid_hash_builtin.id = TemplateURLID(4);
+  invalid_hash_builtin.starter_pack_id = 1;
+  AddKeyword(invalid_hash_builtin);
+  const auto short_encrypted_hash = strong_encryptor->EncryptString("short");
+  ASSERT_TRUE(short_encrypted_hash);
+  {
+    sql::Statement s;
+    GetStatement("UPDATE keywords SET url_hash=? WHERE id=4", &s);
+    s.BindBlob(0, *short_encrypted_hash);
+    ASSERT_TRUE(s.Run());
+  }
+
+  TemplateURLData incorrect_hash_builtin = invalid_hash_builtin;
+  incorrect_hash_builtin.id = TemplateURLID(5);
+  AddKeyword(incorrect_hash_builtin);
+  std::string mismatched_hash(
+      base::as_string_view(incorrect_hash_builtin.GenerateHash()));
+  mismatched_hash.back() ^= 1;
+  const auto mismatched_encrypted_hash =
+      strong_encryptor->EncryptString(mismatched_hash);
+  ASSERT_TRUE(mismatched_encrypted_hash);
+  {
+    sql::Statement s;
+    GetStatement("UPDATE keywords SET url_hash=? WHERE id=5", &s);
+    s.BindBlob(0, *mismatched_encrypted_hash);
+    ASSERT_TRUE(s.Run());
+  }
+
+  TemplateURLData valid = weak_custom;
+  valid.id = TemplateURLID(6);
+  AddKeyword(valid);
+
+  base::HistogramTester histograms;
+  // Later weak custom, invalid-hash, incorrect-hash, or valid rows must not
+  // clear earlier built-in reconciliation requests.
+  EXPECT_THAT(GetKeywords(/*expected_prepopulated_reconciliation=*/true,
+                          /*expected_starter_pack_reconciliation=*/true),
+              testing::ElementsAre(valid));
+  histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
+                               /*kWeakAlgorithmUsed=*/6, 3);
+  histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
+                               /*kInvalidHash=*/2, 1);
+  histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
+                               /*kIncorrectHash=*/3, 1);
+  histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
+                               /*kSuccess=*/0, 1);
+  ExpectStoredKeywordCount(1);
+  EXPECT_THAT(GetKeywords(), testing::ElementsAre(valid));
 }
 #endif  // BUILDFLAG(IS_WIN)
 

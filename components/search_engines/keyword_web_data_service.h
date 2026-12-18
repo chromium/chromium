@@ -33,14 +33,19 @@ struct WDKeywordsResult {
   KeywordTable::Keywords keywords;
 
   // At least one row with a positive prepopulate_id was rejected because its
-  // hash could not be decrypted. Reconcile the regional built-in engine set
-  // from authoritative data, even when the keyword metadata is current.
-  bool had_prepopulated_decryption_failure = false;
+  // hash could not be decrypted or used a disallowed weak algorithm, and was
+  // removed during this `GetKeywords()` read. This is a one-shot signal for the
+  // current result rather than durable state; callers should reconcile the
+  // regional built-in engine set from authoritative data using this
+  // `WDKeywordsResult`, even when keyword metadata is current.
+  bool needs_prepopulated_reconciliation = false;
 
   // At least one row with a positive starter_pack_id was rejected because its
-  // hash could not be decrypted, regardless of prepopulate_id. Reconcile the
-  // starter pack engine set even when its metadata is current.
-  bool had_starter_pack_decryption_failure = false;
+  // hash could not be decrypted or used a disallowed weak algorithm (regardless
+  // of prepopulate_id) and was removed during this `GetKeywords()` read. As
+  // above, callers should reconcile the starter pack engine set from this
+  // `WDKeywordsResult` even when starter pack metadata is current.
+  bool needs_starter_pack_reconciliation = false;
 
   // Context qualifying the built-in keywords and starter pack engines data.
   struct Metadata {

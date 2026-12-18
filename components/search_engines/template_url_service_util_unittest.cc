@@ -9,10 +9,13 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/containers/span.h"
+#include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -27,9 +30,13 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/country_codes/country_codes.h"
+#include "components/os_crypt/async/browser/key_provider.h"
+#include "components/os_crypt/async/browser/os_crypt_async.h"
+#include "components/os_crypt/async/browser/test_key_provider.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/os_crypt/async/common/test_encryptor.h"
@@ -43,10 +50,13 @@
 #include "components/search_engines/keyword_web_data_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engines_pref_names.h"
+#include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/search_terms_data.h"
 #include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_id.h"
 #include "components/search_engines/template_url_prepopulate_data.h"
 #include "components/search_engines/template_url_prepopulate_data_resolver.h"
 #include "components/search_engines/template_url_service.h"
@@ -55,9 +65,13 @@
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/search_engines/util.h"
 #include "components/webdata/common/web_data_service_consumer.h"
+#include "components/webdata/common/web_database.h"
 #include "components/webdata/common/web_database_service.h"
 #include "components/webdata/common/webdata_constants.h"
+#include "sql/database.h"
+#include "sql/init_status.h"
 #include "sql/statement.h"
+#include "sql/test/test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
@@ -530,9 +544,8 @@ class TemplateURLServiceUtilLoadTest : public testing::Test {
           template_urls,
           /*default_search_provider=*/nullptr, search_terms_data,
           inout_resource_metadata,
-          /*had_prepopulated_decryption_failure=*/false,
-          /*had_starter_pack_decryption_failure=*/false,
-          &removed_keyword_guids);
+          /*needs_prepopulated_reconciliation=*/false,
+          /*needs_starter_pack_reconciliation=*/false, &removed_keyword_guids);
 
       EXPECT_TRUE(removed_keyword_guids.empty());
     }
@@ -719,7 +732,7 @@ TEST_F(TemplateURLServiceUtilLoadTest,
   EXPECT_EQ(output, KeywordTestMetadata{});
 }
 
-TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
+TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedReconciliation) {
   for (bool in_eea : {false, true}) {
     SCOPED_TRACE(in_eea);
     regional_capabilities_service().SetCacheForTesting(
@@ -762,10 +775,10 @@ TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
     result.keywords.push_back(edited);
     TemplateURL default_search_provider(edited);
 
-    for (bool had_prepopulated_decryption_failure : {false, true}) {
-      SCOPED_TRACE(had_prepopulated_decryption_failure);
-      result.had_prepopulated_decryption_failure =
-          had_prepopulated_decryption_failure;
+    for (bool needs_prepopulated_reconciliation : {false, true}) {
+      SCOPED_TRACE(needs_prepopulated_reconciliation);
+      result.needs_prepopulated_reconciliation =
+          needs_prepopulated_reconciliation;
       TemplateURLService::OwnedTemplateURLVector urls;
       WDKeywordsResult::Metadata updated_metadata;
       std::set<std::string> removed_guids;
@@ -777,9 +790,8 @@ TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
       EXPECT_FALSE(updated_metadata.HasBuiltinKeywordData());
       EXPECT_FALSE(updated_metadata.HasStarterPackData());
       EXPECT_TRUE(removed_guids.empty());
-      EXPECT_EQ(
-          had_prepopulated_decryption_failure ? prepopulated.size() + 1 : 2,
-          urls.size());
+      EXPECT_EQ(needs_prepopulated_reconciliation ? prepopulated.size() + 1 : 2,
+                urls.size());
       auto custom_it =
           std::ranges::find(urls, custom.sync_guid, &TemplateURL::sync_guid);
       ASSERT_NE(custom_it, urls.end());
@@ -790,7 +802,7 @@ TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
       EXPECT_EQ((*edited_it)->keyword(), edited.keyword());
       EXPECT_EQ((*edited_it)->short_name(), edited.short_name());
       EXPECT_EQ((*edited_it)->sync_guid(), edited.sync_guid);
-      if (had_prepopulated_decryption_failure) {
+      if (needs_prepopulated_reconciliation) {
         for (const PrepopulatedEngine* engine : prepopulated) {
           EXPECT_NE(
               std::ranges::find(urls, engine->id, &TemplateURL::prepopulate_id),
@@ -801,7 +813,7 @@ TEST_F(TemplateURLServiceUtilLoadTest, PrepopulatedDecryptionRecovery) {
   }
 }
 
-TEST_F(TemplateURLServiceUtilLoadTest, StarterPackDecryptionRecovery) {
+TEST_F(TemplateURLServiceUtilLoadTest, StarterPackReconciliation) {
   auto& resolver = search_engines_test_environment_.prepopulate_data_resolver();
   const auto current_metadata = resolver.ComputeDatabaseUpdateRequirements({});
   ASSERT_TRUE(current_metadata);
@@ -835,9 +847,10 @@ TEST_F(TemplateURLServiceUtilLoadTest, StarterPackDecryptionRecovery) {
     SCOPED_TRACE(outdated_metadata);
     result.metadata.starter_pack_version =
         template_url_starter_pack_data::GetDataVersion() - outdated_metadata;
-    for (bool decryption_failure : {false, true}) {
-      SCOPED_TRACE(decryption_failure);
-      result.had_starter_pack_decryption_failure = decryption_failure;
+    for (bool needs_starter_pack_reconciliation : {false, true}) {
+      SCOPED_TRACE(needs_starter_pack_reconciliation);
+      result.needs_starter_pack_reconciliation =
+          needs_starter_pack_reconciliation;
       TemplateURLService::OwnedTemplateURLVector urls;
       WDKeywordsResult::Metadata updated_metadata;
       std::set<std::string> removed_guids;
@@ -854,7 +867,8 @@ TEST_F(TemplateURLServiceUtilLoadTest, StarterPackDecryptionRecovery) {
                     ? template_url_starter_pack_data::GetDataVersion()
                     : 0);
       EXPECT_TRUE(removed_guids.empty());
-      const bool reconciled = outdated_metadata || decryption_failure;
+      const bool reconciled =
+          outdated_metadata || needs_starter_pack_reconciliation;
       EXPECT_EQ(reconciled ? starter_pack.size() + 1 : 2, urls.size());
       auto custom_it =
           std::ranges::find(urls, custom.sync_guid, &TemplateURL::sync_guid);
@@ -887,29 +901,54 @@ class TemplateURLServiceDecryptionLoadTest
  protected:
   enum class EngineSet { kPrepopulated, kStarterPack, kCustom, kAllBuiltins };
 
+  struct SelectedDefaultInfo {
+    int fallback_id = 0;
+    int selected_id = 0;
+    std::string selected_guid;
+  };
+
   void SetUp() override {
     regional_capabilities_service().SetCacheForTesting(
         kRawNonEeaCountryId, regional_capabilities::GetSettingsForProgram(
                                  regional_capabilities::Program::kDefault));
-    auto task_runner = task_environment_.GetMainThreadTaskRunner();
-    database_ = base::MakeRefCounted<WebDatabaseService>(
-        base::FilePath(WebDatabase::kInMemoryPath), task_runner, task_runner);
-    database_->AddTable(std::make_unique<KeywordTable>());
-    database_->LoadDatabase(os_crypt_.get());
-    keyword_service_ =
-        base::MakeRefCounted<KeywordWebDataService>(database_, task_runner);
-    keyword_service_->Init(base::DoNothing());
+    InitDatabaseAndKeywordService(base::FilePath(WebDatabase::kInMemoryPath),
+                                  os_crypt_.get());
     LoadService();
   }
 
-  void TearDown() override {
+  void TearDown() override { ShutdownServicesAndDatabase(); }
+
+  void InitDatabaseAndKeywordService(const base::FilePath& db_path,
+                                     os_crypt_async::OSCryptAsync* os_crypt) {
+    auto task_runner = task_environment_.GetMainThreadTaskRunner();
+    database_ = base::MakeRefCounted<WebDatabaseService>(db_path, task_runner,
+                                                         task_runner);
+    database_->RegisterDBErrorCallback(base::BindLambdaForTesting(
+        [](sql::InitStatus status, const std::string& diagnostics) {
+          ADD_FAILURE() << "WebDatabase init failed with status "
+                        << static_cast<int>(status) << ": " << diagnostics;
+        }));
+    database_->AddTable(std::make_unique<KeywordTable>());
+    database_->LoadDatabase(os_crypt);
+    keyword_service_ =
+        base::MakeRefCounted<KeywordWebDataService>(database_, task_runner);
+    keyword_service_->Init(base::DoNothing());
+  }
+
+  void ShutdownServicesAndDatabase() {
     if (service_) {
       service_->Shutdown();
       service_.reset();
     }
-    keyword_service_->ShutdownOnUISequence();
-    database_->ShutdownDatabase();
-    WaitForPendingDatabaseTasks();
+    if (keyword_service_) {
+      keyword_service_->ShutdownOnUISequence();
+    }
+    if (database_) {
+      database_->ShutdownDatabase();
+      WaitForPendingDatabaseTasks();
+    }
+    keyword_service_.reset();
+    database_.reset();
   }
 
   void WaitForPendingDatabaseTasks() {
@@ -937,8 +976,8 @@ class TemplateURLServiceDecryptionLoadTest
     // version or country migration.
     auto keywords = ReadKeywords();
     ASSERT_TRUE(keywords);
-    EXPECT_FALSE(keywords->had_prepopulated_decryption_failure);
-    EXPECT_FALSE(keywords->had_starter_pack_decryption_failure);
+    EXPECT_FALSE(keywords->needs_prepopulated_reconciliation);
+    EXPECT_FALSE(keywords->needs_starter_pack_reconciliation);
     ASSERT_EQ(keywords->metadata.starter_pack_version,
               template_url_starter_pack_data::GetDataVersion());
     ASSERT_FALSE(search_engines_test_environment_.prepopulate_data_resolver()
@@ -1011,9 +1050,12 @@ class TemplateURLServiceDecryptionLoadTest
                                          return url->prepopulate_id() > 0;
                                        })));
     for (const PrepopulatedEngine* engine : prepopulated) {
-      EXPECT_NE(
-          std::ranges::find(urls, engine->id, &TemplateURL::prepopulate_id),
-          urls.end());
+      const auto expected = TemplateURLDataFromPrepopulatedEngine(*engine);
+      const auto found =
+          std::ranges::find(urls, engine->id, &TemplateURL::prepopulate_id);
+      ASSERT_NE(found, urls.end());
+      EXPECT_EQ((*found)->url(), expected->url());
+      EXPECT_EQ((*found)->keyword(), expected->keyword());
     }
   }
 
@@ -1035,6 +1077,50 @@ class TemplateURLServiceDecryptionLoadTest
           &TemplateURL::starter_pack_id);
       ASSERT_NE(found, urls.end());
       EXPECT_EQ((*found)->url(), engine->url());
+      EXPECT_EQ((*found)->keyword(), engine->keyword());
+    }
+  }
+
+  void SelectNonFallbackUserDefault(SelectedDefaultInfo& out_info) {
+    auto& resolver =
+        search_engines_test_environment_.prepopulate_data_resolver();
+    const auto prepopulated = resolver.GetPrepopulatedEngines();
+    ASSERT_GT(prepopulated.size(), 1u);
+    out_info.fallback_id = resolver.GetFallbackSearch()->prepopulate_id;
+    const auto selected = std::ranges::find_if(
+        prepopulated,
+        [fallback_id = out_info.fallback_id](const PrepopulatedEngine* engine) {
+          return engine->id != fallback_id;
+        });
+    ASSERT_NE(selected, prepopulated.end());
+    TemplateURL* selected_engine =
+        service_->GetTemplateURLForKeyword((*selected)->keyword);
+    ASSERT_TRUE(selected_engine);
+    service_->SetUserSelectedDefaultSearchProvider(selected_engine);
+    out_info.selected_id = selected_engine->prepopulate_id();
+    out_info.selected_guid = selected_engine->sync_guid();
+  }
+
+  void ClearDefaultSearchPrefs() {
+    auto& prefs = search_engines_test_environment_.pref_service();
+    prefs.ClearPref(DefaultSearchManager::kDefaultSearchProviderDataPrefName);
+    prefs.ClearPref(
+        DefaultSearchManager::kMirroredDefaultSearchProviderDataPrefName);
+    prefs.ClearPref(prefs::kDefaultSearchProviderGUID);
+  }
+
+  void ExpectDefaultSearchOwnership(const SelectedDefaultInfo& info,
+                                    bool expect_user_selected) {
+    ASSERT_TRUE(service_->GetDefaultSearchProvider());
+    EXPECT_EQ(expect_user_selected ? info.selected_id : info.fallback_id,
+              service_->GetDefaultSearchProvider()->prepopulate_id());
+    EXPECT_EQ(
+        expect_user_selected ? DefaultSearchManager::FROM_USER
+                             : DefaultSearchManager::FROM_FALLBACK,
+        service_->GetDefaultSearchManager()->GetDefaultSearchEngineSource());
+    if (expect_user_selected) {
+      EXPECT_EQ(info.selected_guid,
+                service_->GetDefaultSearchProvider()->sync_guid());
     }
   }
 
@@ -1048,8 +1134,8 @@ TEST_F(TemplateURLServiceDecryptionLoadTest,
   MakeHashesUndecryptable(EngineSet::kPrepopulated);
   const auto result = ReadKeywords();
   ASSERT_TRUE(result);
-  EXPECT_TRUE(result->had_prepopulated_decryption_failure);
-  EXPECT_FALSE(result->had_starter_pack_decryption_failure);
+  EXPECT_TRUE(result->needs_prepopulated_reconciliation);
+  EXPECT_FALSE(result->needs_starter_pack_reconciliation);
   EXPECT_FALSE(search_engines_test_environment_.prepopulate_data_resolver()
                    .ComputeDatabaseUpdateRequirements(result->metadata));
   EXPECT_TRUE(std::ranges::none_of(
@@ -1063,8 +1149,8 @@ TEST_P(TemplateURLServiceDecryptionLoadTest,
                                      : EngineSet::kStarterPack);
   const auto result = ReadKeywords();
   ASSERT_TRUE(result);
-  EXPECT_EQ(result->had_prepopulated_decryption_failure, GetParam());
-  EXPECT_TRUE(result->had_starter_pack_decryption_failure);
+  EXPECT_EQ(result->needs_prepopulated_reconciliation, GetParam());
+  EXPECT_TRUE(result->needs_starter_pack_reconciliation);
   EXPECT_EQ(result->metadata.starter_pack_version,
             template_url_starter_pack_data::GetDataVersion());
   EXPECT_FALSE(search_engines_test_environment_.prepopulate_data_resolver()
@@ -1075,31 +1161,20 @@ TEST_P(TemplateURLServiceDecryptionLoadTest,
 }
 
 TEST_P(TemplateURLServiceDecryptionLoadTest, StarterPackDecryptionRecovery) {
-  auto& env = search_engines_test_environment_;
   const auto prepopulated =
-      env.prepopulate_data_resolver().GetPrepopulatedEngines();
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
   ASSERT_GT(prepopulated.size(), 2u);
-  const int fallback_id =
-      env.prepopulate_data_resolver().GetFallbackSearch()->prepopulate_id;
-  const auto selected = std::ranges::find_if(
-      prepopulated, [fallback_id](const PrepopulatedEngine* engine) {
-        return engine->id != fallback_id;
-      });
-  ASSERT_NE(selected, prepopulated.end());
-  auto* selected_engine =
-      service_->GetTemplateURLForKeyword((*selected)->keyword);
-  ASSERT_TRUE(selected_engine);
-  service_->SetUserSelectedDefaultSearchProvider(selected_engine);
-  const int selected_id = selected_engine->prepopulate_id();
-  const std::string selected_guid = selected_engine->sync_guid();
+  SelectedDefaultInfo dse_info;
+  ASSERT_NO_FATAL_FAILURE(SelectNonFallbackUserDefault(dse_info));
 
   std::u16string removed_keyword;
   if (!GetParam()) {
     // A starter pack failure must not undo a deliberate regional deletion.
     const auto removed = std::ranges::find_if(
-        prepopulated,
-        [fallback_id, selected_id](const PrepopulatedEngine* engine) {
-          return engine->id != fallback_id && engine->id != selected_id;
+        prepopulated, [&dse_info](const PrepopulatedEngine* engine) {
+          return engine->id != dse_info.fallback_id &&
+                 engine->id != dse_info.selected_id;
         });
     ASSERT_NE(removed, prepopulated.end());
     removed_keyword = (*removed)->keyword;
@@ -1127,12 +1202,7 @@ TEST_P(TemplateURLServiceDecryptionLoadTest, StarterPackDecryptionRecovery) {
   } else {
     EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_keyword));
   }
-  ASSERT_TRUE(service_->GetDefaultSearchProvider());
-  EXPECT_EQ(service_->GetDefaultSearchProvider()->prepopulate_id(),
-            selected_id);
-  EXPECT_EQ(service_->GetDefaultSearchProvider()->sync_guid(), selected_guid);
-  EXPECT_EQ(service_->GetDefaultSearchManager()->GetDefaultSearchEngineSource(),
-            DefaultSearchManager::FROM_USER);
+  ExpectDefaultSearchOwnership(dse_info, /*expect_user_selected=*/true);
   const auto* custom_engine =
       service_->GetTemplateURLForKeyword(custom.keyword());
   ASSERT_TRUE(custom_engine);
@@ -1142,8 +1212,8 @@ TEST_P(TemplateURLServiceDecryptionLoadTest, StarterPackDecryptionRecovery) {
   // Flush the reconstructed rows and verify that neither failure signal sticks.
   const auto persisted = ReadKeywords();
   ASSERT_TRUE(persisted);
-  EXPECT_FALSE(persisted->had_prepopulated_decryption_failure);
-  EXPECT_FALSE(persisted->had_starter_pack_decryption_failure);
+  EXPECT_FALSE(persisted->needs_prepopulated_reconciliation);
+  EXPECT_FALSE(persisted->needs_starter_pack_reconciliation);
   EXPECT_EQ(persisted->metadata.starter_pack_version,
             template_url_starter_pack_data::GetDataVersion());
   service_->Shutdown();
@@ -1204,23 +1274,11 @@ TEST_F(TemplateURLServiceDecryptionLoadTest,
 
 TEST_P(TemplateURLServiceDecryptionLoadTest,
        RecoveryPreservesDefaultSearchOwnership) {
-  auto& env = search_engines_test_environment_;
   const auto prepopulated =
-      env.prepopulate_data_resolver().GetPrepopulatedEngines();
-  ASSERT_GT(prepopulated.size(), 1u);
-  const int fallback_id =
-      env.prepopulate_data_resolver().GetFallbackSearch()->prepopulate_id;
-  const auto selected = std::ranges::find_if(
-      prepopulated, [fallback_id](const PrepopulatedEngine* engine) {
-        return engine->id != fallback_id;
-      });
-  ASSERT_NE(selected, prepopulated.end());
-  const int selected_id = (*selected)->id;
-  auto* selected_engine =
-      service_->GetTemplateURLForKeyword((*selected)->keyword);
-  ASSERT_TRUE(selected_engine);
-  service_->SetUserSelectedDefaultSearchProvider(selected_engine);
-  const std::string selected_guid = selected_engine->sync_guid();
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  SelectedDefaultInfo dse_info;
+  ASSERT_NO_FATAL_FAILURE(SelectNonFallbackUserDefault(dse_info));
 
   TemplateURLData custom;
   custom.SetShortName(u"Custom");
@@ -1230,14 +1288,11 @@ TEST_P(TemplateURLServiceDecryptionLoadTest,
   ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
   MakeHashesUndecryptable(EngineSet::kPrepopulated);
 
-  if (!GetParam()) {
+  const bool keep_user_default_prefs = GetParam();
+  if (!keep_user_default_prefs) {
     // Model the result of the separate tracked-pref reset path. Keyword
     // recovery must not resurrect a selection that prefs no longer trust.
-    env.pref_service().ClearPref(
-        DefaultSearchManager::kDefaultSearchProviderDataPrefName);
-    env.pref_service().ClearPref(
-        DefaultSearchManager::kMirroredDefaultSearchProviderDataPrefName);
-    env.pref_service().ClearPref(prefs::kDefaultSearchProviderGUID);
+    ClearDefaultSearchPrefs();
   }
 
   base::HistogramTester histograms;
@@ -1245,16 +1300,7 @@ TEST_P(TemplateURLServiceDecryptionLoadTest,
   histograms.ExpectBucketCount("Search.KeywordTable.HashValidationStatus",
                                /*kDecryptFailed=*/1, prepopulated.size());
   ExpectRegionalEngines();
-  ASSERT_TRUE(service_->GetDefaultSearchProvider());
-  EXPECT_EQ(GetParam() ? selected_id : fallback_id,
-            service_->GetDefaultSearchProvider()->prepopulate_id());
-  EXPECT_EQ(
-      GetParam() ? DefaultSearchManager::FROM_USER
-                 : DefaultSearchManager::FROM_FALLBACK,
-      service_->GetDefaultSearchManager()->GetDefaultSearchEngineSource());
-  if (GetParam()) {
-    EXPECT_EQ(selected_guid, service_->GetDefaultSearchProvider()->sync_guid());
-  }
+  ExpectDefaultSearchOwnership(dse_info, keep_user_default_prefs);
   auto* restored_custom = service_->GetTemplateURLForKeyword(custom.keyword());
   ASSERT_TRUE(restored_custom);
   EXPECT_EQ(custom.url(), restored_custom->url());
@@ -1270,6 +1316,768 @@ TEST_P(TemplateURLServiceDecryptionLoadTest,
 INSTANTIATE_TEST_SUITE_P(,
                          TemplateURLServiceDecryptionLoadTest,
                          testing::Bool());
+
+class TemporarilyUnavailableKeyProvider : public os_crypt_async::KeyProvider {
+ public:
+  explicit TemporarilyUnavailableKeyProvider(std::string tag)
+      : tag_(std::move(tag)) {}
+
+  void GetKey(KeyCallback callback) override {
+    std::move(callback).Run(
+        tag_, base::unexpected(KeyError::kTemporarilyUnavailable));
+  }
+
+  bool UseForEncryption() override { return true; }
+
+ private:
+  const std::string tag_;
+};
+
+class TemplateURLServiceWeakHashLoadTest
+    : public TemplateURLServiceDecryptionLoadTest {
+ protected:
+  enum class CryptoPhase {
+    kStrongV20,
+    kV20TemporarilyUnavailable,
+    kLegacyV10Only,
+  };
+
+  static constexpr char kLegacyProviderTag[] = "v10";
+  static constexpr char kStrongProviderTag[] = "v20";
+  static constexpr char kHashValidationHistogram[] =
+      "Search.KeywordTable.HashValidationStatus";
+  static constexpr base::HistogramBase::Sample32 kSuccessBucket = 0;
+  static constexpr base::HistogramBase::Sample32 kDecryptFailedBucket = 1;
+  static constexpr base::HistogramBase::Sample32 kWeakAlgorithmUsedBucket = 6;
+
+  void SetUp() override {
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    db_path_ = temp_dir_.GetPath().Append(kWebDataFilename);
+    ConfigureRegion(/*in_eea=*/false);
+  }
+
+  void TearDown() override { ClosePhase(); }
+
+  void ConfigureRegion(bool in_eea) {
+    regional_capabilities_service().SetCacheForTesting(
+        in_eea ? kRawEeaCountryId : kRawNonEeaCountryId,
+        regional_capabilities::GetSettingsForProgram(
+            in_eea ? regional_capabilities::Program::kWaffle
+                   : regional_capabilities::Program::kDefault));
+  }
+
+  static os_crypt_async::OSCryptAsync CreateOSCryptAsync(CryptoPhase phase) {
+    std::vector<std::pair<os_crypt_async::OSCryptAsync::Precedence,
+                          std::unique_ptr<os_crypt_async::KeyProvider>>>
+        providers;
+    providers.emplace_back(
+        0, std::make_unique<os_crypt_async::TestKeyProvider>(
+               kLegacyProviderTag, /*use_for_encryption=*/true));
+    switch (phase) {
+      case CryptoPhase::kStrongV20:
+        providers.emplace_back(
+            1, std::make_unique<os_crypt_async::TestKeyProvider>(
+                   kStrongProviderTag, /*use_for_encryption=*/true));
+        break;
+      case CryptoPhase::kV20TemporarilyUnavailable:
+        providers.emplace_back(
+            1, std::make_unique<TemporarilyUnavailableKeyProvider>(
+                   kStrongProviderTag));
+        break;
+      case CryptoPhase::kLegacyV10Only:
+        break;
+    }
+    return os_crypt_async::OSCryptAsync(std::move(providers));
+  }
+
+  static scoped_refptr<os_crypt_async::Encryptor> GetEncryptor(
+      os_crypt_async::OSCryptAsync& os_crypt) {
+    base::test::TestFuture<scoped_refptr<os_crypt_async::Encryptor>> future;
+    os_crypt.GetInstance(future.GetCallback());
+    return future.Take();
+  }
+
+  void OpenDatabaseWithoutService(CryptoPhase phase) {
+    ClosePhase();
+    auto os_crypt = CreateOSCryptAsync(phase);
+    const auto encryptor = GetEncryptor(os_crypt);
+    ASSERT_TRUE(encryptor);
+    EXPECT_EQ(encryptor->provider_for_encryption(),
+              phase == CryptoPhase::kStrongV20 ? kStrongProviderTag
+                                               : kLegacyProviderTag);
+
+    InitDatabaseAndKeywordService(db_path_, &os_crypt);
+    WaitForPendingDatabaseTasks();
+  }
+
+  void OpenDatabaseAndLoadService(CryptoPhase phase) {
+    ASSERT_NO_FATAL_FAILURE(OpenDatabaseWithoutService(phase));
+    LoadService();
+  }
+
+  void ClosePhase() { ShutdownServicesAndDatabase(); }
+
+  void ExpectCurrentMetadata(const WDKeywordsResult::Metadata& metadata) {
+    EXPECT_EQ(metadata.starter_pack_version,
+              template_url_starter_pack_data::GetDataVersion());
+    EXPECT_FALSE(search_engines_test_environment_.prepopulate_data_resolver()
+                     .ComputeDatabaseUpdateRequirements(metadata));
+  }
+
+  void ExpectCurrentMetadataInTable(KeywordTable& table) {
+    WDKeywordsResult::Metadata metadata;
+    metadata.builtin_keyword_data_version =
+        table.GetBuiltinKeywordDataVersion();
+    metadata.builtin_keyword_country =
+        CountryIdHolder(table.GetBuiltinKeywordCountry());
+    metadata.prepopulated_engines_migration_state =
+        table.GetPrepopulatedEnginesMigrationState();
+    metadata.starter_pack_version = table.GetStarterPackKeywordVersion();
+    ExpectCurrentMetadata(metadata);
+  }
+
+  // Inspects the closed on-disk database directly so recovery signals are not
+  // consumed before the load under test.
+  void ExpectPersistedHashesAndCurrentMetadata(std::string_view expected_prefix,
+                                               size_t expected_row_count) {
+    {
+      sql::Database db(sql::test::kTestTag);
+      ASSERT_TRUE(db.Open(db_path_));
+      sql::Statement s(db.GetUniqueStatement("SELECT url_hash FROM keywords"));
+      size_t row_count = 0;
+      while (s.Step()) {
+        ++row_count;
+        const auto blob = s.ColumnBlob(0);
+        ASSERT_GE(blob.size(), expected_prefix.size());
+        EXPECT_EQ(base::as_string_view(blob.first(expected_prefix.size())),
+                  expected_prefix);
+      }
+      ASSERT_TRUE(s.Succeeded());
+      EXPECT_EQ(row_count, expected_row_count);
+    }
+
+    KeywordTable table;
+    WebDatabase db;
+    db.AddTable(&table);
+    ASSERT_EQ(sql::INIT_OK,
+              db.Init(db_path_, os_crypt_async::GetTestEncryptorForTesting()));
+    ExpectCurrentMetadataInTable(table);
+  }
+
+  static bool MatchesEngineSet(const TemplateURLData& data,
+                               EngineSet engine_set) {
+    switch (engine_set) {
+      case EngineSet::kPrepopulated:
+        return data.prepopulate_id > 0;
+      case EngineSet::kStarterPack:
+        return data.starter_pack_id > 0;
+      case EngineSet::kCustom:
+        return data.prepopulate_id == 0 && data.starter_pack_id == 0;
+      case EngineSet::kAllBuiltins:
+        return data.prepopulate_id > 0 || data.starter_pack_id > 0;
+    }
+  }
+
+  void PerformLegacyV10Operations(const KeywordTable::Operations& operations) {
+    auto v10_os_crypt = CreateOSCryptAsync(CryptoPhase::kLegacyV10Only);
+    const auto v10_encryptor = GetEncryptor(v10_os_crypt);
+    KeywordTable table;
+    WebDatabase db;
+    db.AddTable(&table);
+    ASSERT_EQ(sql::INIT_OK, db.Init(db_path_, v10_encryptor));
+    ASSERT_TRUE(table.PerformOperations(operations));
+  }
+
+  // Rewrites matching rows through `KeywordTable` using the legacy v10
+  // encryptor so each row gets its own valid legacy-protected `GenerateHash()`,
+  // while non-matching rows keep their strong v20 protection.
+  void RewriteEngineSetWithValidWeakHashes(EngineSet engine_set) {
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseWithoutService(CryptoPhase::kStrongV20));
+    const auto snapshot = ReadKeywords();
+    ASSERT_TRUE(snapshot);
+    EXPECT_FALSE(snapshot->needs_prepopulated_reconciliation);
+    EXPECT_FALSE(snapshot->needs_starter_pack_reconciliation);
+    ExpectCurrentMetadata(snapshot->metadata);
+    ClosePhase();
+
+    KeywordTable::Operations updates;
+    for (const TemplateURLData& row : snapshot->keywords) {
+      if (MatchesEngineSet(row, engine_set)) {
+        updates.emplace_back(KeywordTable::UPDATE, row);
+      }
+    }
+    ASSERT_FALSE(updates.empty());
+    ASSERT_NO_FATAL_FAILURE(PerformLegacyV10Operations(updates));
+
+    // Verify that every stored hash (both rewritten v10 rows and untouched v20
+    // rows) passes full decrypted hash length and content validation when weak
+    // rejection is disabled.
+    {
+      base::test::ScopedFeatureList disable_weak_rejection;
+      disable_weak_rejection.InitAndDisableFeature(
+          switches::kRejectWeakKeywordHashes);
+      base::HistogramTester histograms;
+      auto v20_os_crypt = CreateOSCryptAsync(CryptoPhase::kStrongV20);
+      const auto v20_encryptor = GetEncryptor(v20_os_crypt);
+      KeywordTable table;
+      WebDatabase db;
+      db.AddTable(&table);
+      ASSERT_EQ(sql::INIT_OK, db.Init(db_path_, v20_encryptor));
+      KeywordTable::Keywords verified_rows;
+      bool needs_prepopulated_reconciliation = false;
+      bool needs_starter_pack_reconciliation = false;
+      ASSERT_TRUE(table.GetKeywords(&verified_rows,
+                                    needs_prepopulated_reconciliation,
+                                    needs_starter_pack_reconciliation));
+      EXPECT_FALSE(needs_prepopulated_reconciliation);
+      EXPECT_FALSE(needs_starter_pack_reconciliation);
+      EXPECT_EQ(verified_rows.size(), snapshot->keywords.size());
+      histograms.ExpectUniqueSample(kHashValidationHistogram, kSuccessBucket,
+                                    snapshot->keywords.size());
+    }
+  }
+
+  base::test::ScopedFeatureList enable_weak_hash_rejection_{
+      switches::kRejectWeakKeywordHashes};
+  base::ScopedTempDir temp_dir_;
+  base::FilePath db_path_;
+};
+
+TEST_P(TemplateURLServiceWeakHashLoadTest, ProviderOutageAndWeakHashRecovery) {
+  const bool in_eea = GetParam();
+  ConfigureRegion(in_eea);
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  const auto starter_pack =
+      template_url_starter_pack_data::GetStarterPackEngines();
+  const size_t total_builtins = prepopulated.size() + starter_pack.size();
+
+  // Phase A: Healthy v20 baseline writes current metadata and v20 hashes.
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  ExpectRegionalEngines();
+  ExpectStarterPackEngines();
+  ClosePhase();
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectPersistedHashesAndCurrentMetadata("v20", total_builtins));
+
+  // Phase B: Temporary App-Bound (v20) outage falls back to v10 for encryption.
+  // Old v20 rows fail decryption, built-in recovery reconstructs authoritative
+  // sets, and the recovered rows are persisted with valid v10 hashes.
+  {
+    base::HistogramTester histograms_b;
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseAndLoadService(CryptoPhase::kV20TemporarilyUnavailable));
+    histograms_b.ExpectUniqueSample(kHashValidationHistogram,
+                                    kDecryptFailedBucket, total_builtins);
+    ExpectRegionalEngines();
+    ExpectStarterPackEngines();
+
+    // Flush and validate Phase B's recovered rows under the active v10
+    // encryptor before closing Phase B.
+    base::HistogramTester verify_b_histograms;
+    const auto b_persisted = ReadKeywords();
+    ASSERT_TRUE(b_persisted);
+    EXPECT_FALSE(b_persisted->needs_prepopulated_reconciliation);
+    EXPECT_FALSE(b_persisted->needs_starter_pack_reconciliation);
+    EXPECT_EQ(b_persisted->keywords.size(), total_builtins);
+    ExpectCurrentMetadata(b_persisted->metadata);
+    verify_b_histograms.ExpectUniqueSample(kHashValidationHistogram,
+                                           kSuccessBucket, total_builtins);
+  }
+  ClosePhase();
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectPersistedHashesAndCurrentMetadata("v10", total_builtins));
+
+  // Phase C: App-Bound (v20) returns while retaining K10. B's v10 hashes
+  // decrypt successfully and hit kWeakAlgorithmUsed; authoritative built-in
+  // sets must still reconcile despite current metadata and persist v20 hashes.
+  {
+    base::HistogramTester histograms_c;
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+    histograms_c.ExpectUniqueSample(kHashValidationHistogram,
+                                    kWeakAlgorithmUsedBucket, total_builtins);
+    ExpectRegionalEngines();
+    ExpectStarterPackEngines();
+  }
+  ClosePhase();
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectPersistedHashesAndCurrentMetadata("v20", total_builtins));
+
+  // Phase D: Subsequent normal v20 load validates all reconstructed rows
+  // cleanly without triggering further recovery.
+  {
+    base::HistogramTester histograms_d;
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+    histograms_d.ExpectUniqueSample(kHashValidationHistogram, kSuccessBucket,
+                                    total_builtins);
+    ExpectRegionalEngines();
+    ExpectStarterPackEngines();
+    const auto d_persisted = ReadKeywords();
+    ASSERT_TRUE(d_persisted);
+    EXPECT_FALSE(d_persisted->needs_prepopulated_reconciliation);
+    EXPECT_FALSE(d_persisted->needs_starter_pack_reconciliation);
+  }
+}
+
+TEST_F(TemplateURLServiceWeakHashLoadTest,
+       WeakHashRejectionPropagatesToResult) {
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  const auto starter_pack =
+      template_url_starter_pack_data::GetStarterPackEngines();
+
+  struct Case {
+    EngineSet set;
+    bool expected_prepopulated_signal;
+    bool expected_starter_pack_signal;
+  };
+  for (const Case& test_case : {
+           Case{EngineSet::kPrepopulated, true, false},
+           Case{EngineSet::kStarterPack, false, true},
+           Case{EngineSet::kAllBuiltins, true, true},
+           Case{EngineSet::kCustom, false, false},
+       }) {
+    SCOPED_TRACE(static_cast<int>(test_case.set));
+    // Start each case from a fresh DB file.
+    ClosePhase();
+    ASSERT_TRUE(temp_dir_.Delete());
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    db_path_ = temp_dir_.GetPath().Append(kWebDataFilename);
+
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+    TemplateURLData custom;
+    custom.SetShortName(u"Custom");
+    custom.SetKeyword(u"custom");
+    custom.SetURL("https://custom.example/?q={searchTerms}");
+    ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
+    ASSERT_NO_FATAL_FAILURE(RewriteEngineSetWithValidWeakHashes(test_case.set));
+
+    base::HistogramTester histograms;
+    ASSERT_NO_FATAL_FAILURE(
+        OpenDatabaseWithoutService(CryptoPhase::kStrongV20));
+    const auto result = ReadKeywords();
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->needs_prepopulated_reconciliation,
+              test_case.expected_prepopulated_signal);
+    EXPECT_EQ(result->needs_starter_pack_reconciliation,
+              test_case.expected_starter_pack_signal);
+    ExpectCurrentMetadata(result->metadata);
+
+    size_t expected_weak_count = 0;
+    switch (test_case.set) {
+      case EngineSet::kPrepopulated:
+        expected_weak_count = prepopulated.size();
+        EXPECT_TRUE(std::ranges::none_of(result->keywords, [](const auto& d) {
+          return d.prepopulate_id > 0;
+        }));
+        break;
+      case EngineSet::kStarterPack:
+        expected_weak_count = starter_pack.size();
+        EXPECT_TRUE(std::ranges::none_of(result->keywords, [](const auto& d) {
+          return d.starter_pack_id > 0;
+        }));
+        break;
+      case EngineSet::kAllBuiltins:
+        expected_weak_count = prepopulated.size() + starter_pack.size();
+        EXPECT_EQ(result->keywords.size(), 1u);
+        break;
+      case EngineSet::kCustom:
+        expected_weak_count = 1u;
+        EXPECT_EQ(result->keywords.size(),
+                  prepopulated.size() + starter_pack.size());
+        break;
+    }
+    histograms.ExpectBucketCount(kHashValidationHistogram,
+                                 kWeakAlgorithmUsedBucket, expected_weak_count);
+  }
+}
+
+TEST_P(TemplateURLServiceWeakHashLoadTest, StarterPackAndRegionalIndependence) {
+  const bool reject_both_builtin_sets = GetParam();
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  ASSERT_GT(prepopulated.size(), 2u);
+
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  SelectedDefaultInfo dse_info;
+  ASSERT_NO_FATAL_FAILURE(SelectNonFallbackUserDefault(dse_info));
+
+  std::u16string removed_keyword;
+  if (!reject_both_builtin_sets) {
+    const auto removed = std::ranges::find_if(
+        prepopulated, [&dse_info](const PrepopulatedEngine* engine) {
+          return engine->id != dse_info.fallback_id &&
+                 engine->id != dse_info.selected_id;
+        });
+    ASSERT_NE(removed, prepopulated.end());
+    removed_keyword = (*removed)->keyword;
+    auto* removed_engine = service_->GetTemplateURLForKeyword(removed_keyword);
+    ASSERT_TRUE(removed_engine);
+    service_->Remove(removed_engine);
+  }
+
+  TemplateURLData custom;
+  custom.SetShortName(u"Custom");
+  custom.SetKeyword(u"custom");
+  custom.SetURL("https://custom.example/?q={searchTerms}");
+  custom.safe_for_autoreplace = false;
+  ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
+
+  ASSERT_NO_FATAL_FAILURE(RewriteEngineSetWithValidWeakHashes(
+      reject_both_builtin_sets ? EngineSet::kAllBuiltins
+                               : EngineSet::kStarterPack));
+
+  base::HistogramTester histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  const size_t starter_pack_count =
+      template_url_starter_pack_data::GetStarterPackEngines().size();
+  histograms.ExpectBucketCount(
+      kHashValidationHistogram, kWeakAlgorithmUsedBucket,
+      starter_pack_count +
+          (reject_both_builtin_sets ? prepopulated.size() : 0));
+  histograms.ExpectBucketCount(
+      kHashValidationHistogram, kSuccessBucket,
+      1 + (reject_both_builtin_sets ? 0 : prepopulated.size() - 1));
+
+  ExpectStarterPackEngines();
+  if (reject_both_builtin_sets) {
+    ExpectRegionalEngines();
+  } else {
+    EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_keyword));
+  }
+  ExpectDefaultSearchOwnership(dse_info, /*expect_user_selected=*/true);
+  const auto* custom_engine =
+      service_->GetTemplateURLForKeyword(custom.keyword());
+  ASSERT_TRUE(custom_engine);
+  EXPECT_EQ(custom_engine->url(), custom.url());
+  EXPECT_EQ(custom_engine->sync_guid(), custom.sync_guid);
+
+  // Reconstructed rows are persisted with v20 protection and do not re-trigger
+  // recovery on subsequent reload.
+  ClosePhase();
+  base::HistogramTester reload_histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  const size_t expected_reloaded_rows =
+      starter_pack_count + 1 +
+      (reject_both_builtin_sets ? prepopulated.size()
+                                : prepopulated.size() - 1);
+  reload_histograms.ExpectUniqueSample(kHashValidationHistogram, kSuccessBucket,
+                                       expected_reloaded_rows);
+  ExpectStarterPackEngines();
+  if (!reject_both_builtin_sets) {
+    EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_keyword));
+  }
+}
+
+TEST_F(TemplateURLServiceWeakHashLoadTest,
+       CustomWeakHashDoesNotReconcileBuiltinEngines) {
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  ASSERT_GT(prepopulated.size(), 1u);
+
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  const TemplateURL* default_provider = service_->GetDefaultSearchProvider();
+  ASSERT_TRUE(default_provider);
+  const int default_id = default_provider->prepopulate_id();
+  const auto removed_regional = std::ranges::find_if(
+      prepopulated, [default_id](const PrepopulatedEngine* engine) {
+        return engine->id != default_id;
+      });
+  ASSERT_NE(removed_regional, prepopulated.end());
+  auto* removed_regional_url =
+      service_->GetTemplateURLForKeyword((*removed_regional)->keyword);
+  ASSERT_TRUE(removed_regional_url);
+  service_->Remove(removed_regional_url);
+
+  const auto starter_pack =
+      template_url_starter_pack_data::GetStarterPackEngines();
+  ASSERT_FALSE(starter_pack.empty());
+  const std::u16string removed_starter_keyword =
+      starter_pack.front()->keyword();
+  auto* removed_starter_url =
+      service_->GetTemplateURLForKeyword(removed_starter_keyword);
+  ASSERT_TRUE(removed_starter_url);
+  service_->Remove(removed_starter_url);
+
+  TemplateURLData custom;
+  custom.SetShortName(u"Custom");
+  custom.SetKeyword(u"custom");
+  custom.SetURL("https://custom.example/?q={searchTerms}");
+  ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
+
+  ASSERT_NO_FATAL_FAILURE(
+      RewriteEngineSetWithValidWeakHashes(EngineSet::kCustom));
+
+  base::HistogramTester histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  histograms.ExpectBucketCount(kHashValidationHistogram,
+                               kWeakAlgorithmUsedBucket, 1);
+  histograms.ExpectBucketCount(
+      kHashValidationHistogram, kSuccessBucket,
+      (prepopulated.size() - 1) + (starter_pack.size() - 1));
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(custom.keyword()));
+  EXPECT_FALSE(
+      service_->GetTemplateURLForKeyword((*removed_regional)->keyword));
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_starter_keyword));
+
+  // A subsequent load with current metadata and no rejection event must also
+  // leave deliberately removed built-in engines absent.
+  ClosePhase();
+  base::HistogramTester reload_histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  reload_histograms.ExpectUniqueSample(
+      kHashValidationHistogram, kSuccessBucket,
+      (prepopulated.size() - 1) + (starter_pack.size() - 1));
+  EXPECT_FALSE(
+      service_->GetTemplateURLForKeyword((*removed_regional)->keyword));
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_starter_keyword));
+}
+
+TEST_F(TemplateURLServiceWeakHashLoadTest,
+       PreservesAcceptedSurvivorsAndIgnoresRejectedRowConfig) {
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  ASSERT_GT(prepopulated.size(), 2u);
+  const auto starter_pack =
+      template_url_starter_pack_data::GetStarterPackEngines();
+  ASSERT_GT(starter_pack.size(), 1u);
+
+  // Find a genuine prepopulated engine outside the current region's set.
+  const auto out_of_region_it = std::ranges::find_if(
+      TemplateURLPrepopulateData::kAllEngines,
+      [&prepopulated](const PrepopulatedEngine* candidate) {
+        return std::ranges::none_of(
+            prepopulated, [id = candidate->id](const PrepopulatedEngine* cur) {
+              return cur->id == id;
+            });
+      });
+  ASSERT_NE(out_of_region_it, TemplateURLPrepopulateData::kAllEngines.end());
+  const PrepopulatedEngine* out_of_region_engine = *out_of_region_it;
+
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+
+  // User-edit one regional engine and one starter-pack engine, and add a
+  // custom engine. These three remain strong v20-protected survivors.
+  const TemplateURL* default_provider = service_->GetDefaultSearchProvider();
+  ASSERT_TRUE(default_provider);
+  const int default_id = default_provider->prepopulate_id();
+  const auto survivor_regional_def = std::ranges::find_if(
+      prepopulated, [default_id](const PrepopulatedEngine* engine) {
+        return engine->id != default_id;
+      });
+  ASSERT_NE(survivor_regional_def, prepopulated.end());
+  TemplateURL* survivor_regional =
+      service_->GetTemplateURLForKeyword((*survivor_regional_def)->keyword);
+  ASSERT_TRUE(survivor_regional);
+  const int survivor_regional_id = survivor_regional->prepopulate_id();
+  const std::string survivor_regional_guid = survivor_regional->sync_guid();
+  service_->ResetTemplateURL(survivor_regional, u"Edited Regional",
+                             u"edited_reg", survivor_regional->url());
+
+  TemplateURL* survivor_starter =
+      service_->GetTemplateURLForKeyword(starter_pack.front()->keyword());
+  ASSERT_TRUE(survivor_starter);
+  const auto survivor_starter_id = survivor_starter->starter_pack_id();
+  const std::string survivor_starter_guid = survivor_starter->sync_guid();
+  service_->ResetTemplateURL(survivor_starter, u"Edited Starter", u"@edited",
+                             survivor_starter->url());
+
+  TemplateURLData custom;
+  custom.SetShortName(u"Strong Custom");
+  custom.SetKeyword(u"strong_custom");
+  custom.SetURL("https://strong-custom.example/?q={searchTerms}");
+  custom.safe_for_autoreplace = false;
+  ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
+
+  // Rewrite all other built-ins under v10, including altered URLs/keywords and
+  // an injected out-of-region built-in row, each with a valid v10 hash.
+  const auto snapshot = ReadKeywords();
+  ASSERT_TRUE(snapshot);
+  ClosePhase();
+
+  KeywordTable::Operations v10_ops;
+  bool altered_one_regional = false;
+  bool altered_one_starter = false;
+  TemplateURLID max_id = TemplateURLID(0);
+  for (const TemplateURLData& row : snapshot->keywords) {
+    if (row.id > max_id) {
+      max_id = row.id;
+    }
+    if (row.sync_guid == survivor_regional_guid ||
+        row.sync_guid == survivor_starter_guid ||
+        row.sync_guid == custom.sync_guid) {
+      continue;  // Keep strong v20 protection on the three accepted survivors.
+    }
+    TemplateURLData& updated =
+        v10_ops.emplace_back(KeywordTable::UPDATE, row).second;
+    if (row.prepopulate_id > 0 && !altered_one_regional) {
+      updated.SetURL("https://altered-regional.example/?q={searchTerms}");
+      updated.SetKeyword(u"altered_reg");
+      updated.safe_for_autoreplace = false;
+      altered_one_regional = true;
+    } else if (row.starter_pack_id > 0 && !altered_one_starter) {
+      updated.SetURL("https://altered-starter.example/?q={searchTerms}");
+      updated.SetKeyword(u"@altered");
+      updated.safe_for_autoreplace = false;
+      altered_one_starter = true;
+    }
+  }
+  ASSERT_TRUE(altered_one_regional);
+  ASSERT_TRUE(altered_one_starter);
+
+  TemplateURLData out_of_region_data =
+      *TemplateURLDataFromPrepopulatedEngine(*out_of_region_engine);
+  out_of_region_data.id = TemplateURLID(max_id.value() + 1);
+  out_of_region_data.safe_for_autoreplace = false;
+  v10_ops.emplace_back(KeywordTable::ADD, out_of_region_data);
+
+  ASSERT_NO_FATAL_FAILURE(PerformLegacyV10Operations(v10_ops));
+
+  base::HistogramTester histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  histograms.ExpectBucketCount(kHashValidationHistogram,
+                               kWeakAlgorithmUsedBucket, v10_ops.size());
+  histograms.ExpectBucketCount(kHashValidationHistogram, kSuccessBucket, 3);
+
+  const auto urls = service_->GetTemplateURLs();
+  // Rejected altered/out-of-region configurations must not be trusted.
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(u"altered_reg"));
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(u"@altered"));
+  EXPECT_FALSE(std::ranges::contains(urls, out_of_region_engine->id,
+                                     &TemplateURL::prepopulate_id));
+  EXPECT_TRUE(std::ranges::none_of(urls, [](const TemplateURL* turl) {
+    return turl->url().contains("altered-");
+  }));
+
+  // All regional and starter-pack IDs are present; non-survivors use canonical
+  // definitions while accepted v20 survivors retain their user edits.
+  EXPECT_EQ(prepopulated.size(), static_cast<size_t>(std::ranges::count_if(
+                                     urls, [](const TemplateURL* url) {
+                                       return url->prepopulate_id() > 0;
+                                     })));
+  for (const PrepopulatedEngine* engine : prepopulated) {
+    const auto expected = TemplateURLDataFromPrepopulatedEngine(*engine);
+    const auto found =
+        std::ranges::find(urls, engine->id, &TemplateURL::prepopulate_id);
+    ASSERT_NE(found, urls.end());
+    EXPECT_EQ((*found)->url(), expected->url());
+    if (engine->id == survivor_regional_id) {
+      EXPECT_EQ((*found)->short_name(), u"Edited Regional");
+      EXPECT_EQ((*found)->keyword(), u"edited_reg");
+      EXPECT_EQ((*found)->sync_guid(), survivor_regional_guid);
+    } else {
+      EXPECT_EQ((*found)->keyword(), expected->keyword());
+    }
+  }
+
+  EXPECT_EQ(starter_pack.size(),
+            static_cast<size_t>(
+                std::ranges::count_if(urls, [](const TemplateURL* url) {
+                  return url->starter_pack_id() !=
+                         template_url_starter_pack_data::StarterPackId::kNone;
+                })));
+  for (const auto& engine : starter_pack) {
+    const auto id = static_cast<template_url_starter_pack_data::StarterPackId>(
+        engine->starter_pack_id);
+    const auto found =
+        std::ranges::find(urls, id, &TemplateURL::starter_pack_id);
+    ASSERT_NE(found, urls.end());
+    EXPECT_EQ((*found)->url(), engine->url());
+    if (id == survivor_starter_id) {
+      EXPECT_EQ((*found)->short_name(), u"Edited Starter");
+      EXPECT_EQ((*found)->keyword(), u"@edited");
+      EXPECT_EQ((*found)->sync_guid(), survivor_starter_guid);
+    } else {
+      EXPECT_EQ((*found)->keyword(), engine->keyword());
+    }
+  }
+
+  const TemplateURL* restored_custom =
+      service_->GetTemplateURLForKeyword(custom.keyword());
+  ASSERT_TRUE(restored_custom);
+  EXPECT_EQ(restored_custom->url(), custom.url());
+  EXPECT_EQ(restored_custom->short_name(), custom.short_name());
+  EXPECT_EQ(restored_custom->sync_guid(), custom.sync_guid);
+}
+
+TEST_P(TemplateURLServiceWeakHashLoadTest,
+       WeakHashRecoveryPreservesDefaultSearchOwnership) {
+  const bool keep_user_default_prefs = GetParam();
+  const auto prepopulated =
+      search_engines_test_environment_.prepopulate_data_resolver()
+          .GetPrepopulatedEngines();
+  const auto starter_pack =
+      template_url_starter_pack_data::GetStarterPackEngines();
+  ASSERT_GT(starter_pack.size(), 1u);
+
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  SelectedDefaultInfo dse_info;
+  ASSERT_NO_FATAL_FAILURE(SelectNonFallbackUserDefault(dse_info));
+
+  // Regional-only weak-hash recovery must not restore a deliberately removed
+  // starter-pack shortcut.
+  const std::u16string removed_starter_keyword =
+      starter_pack.front()->keyword();
+  TemplateURL* removed_starter =
+      service_->GetTemplateURLForKeyword(removed_starter_keyword);
+  ASSERT_TRUE(removed_starter);
+  service_->Remove(removed_starter);
+
+  TemplateURLData custom;
+  custom.SetShortName(u"Custom");
+  custom.SetKeyword(u"custom");
+  custom.SetURL("https://custom.example/?q={searchTerms}");
+  custom.safe_for_autoreplace = false;
+  ASSERT_TRUE(service_->Add(std::make_unique<TemplateURL>(custom)));
+
+  ASSERT_NO_FATAL_FAILURE(
+      RewriteEngineSetWithValidWeakHashes(EngineSet::kPrepopulated));
+
+  if (!keep_user_default_prefs) {
+    ClearDefaultSearchPrefs();
+  }
+
+  base::HistogramTester histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  histograms.ExpectBucketCount(kHashValidationHistogram,
+                               kWeakAlgorithmUsedBucket, prepopulated.size());
+  histograms.ExpectBucketCount(kHashValidationHistogram, kSuccessBucket,
+                               (starter_pack.size() - 1) + 1);
+  ExpectRegionalEngines();
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_starter_keyword));
+  EXPECT_EQ(starter_pack.size() - 1,
+            static_cast<size_t>(std::ranges::count_if(
+                service_->GetTemplateURLs(), [](const TemplateURL* url) {
+                  return url->starter_pack_id() !=
+                         template_url_starter_pack_data::StarterPackId::kNone;
+                })));
+  ExpectDefaultSearchOwnership(dse_info, keep_user_default_prefs);
+  const auto* restored_custom =
+      service_->GetTemplateURLForKeyword(custom.keyword());
+  ASSERT_TRUE(restored_custom);
+  EXPECT_EQ(custom.url(), restored_custom->url());
+  EXPECT_EQ(custom.sync_guid, restored_custom->sync_guid());
+
+  ClosePhase();
+  base::HistogramTester reload_histograms;
+  ASSERT_NO_FATAL_FAILURE(OpenDatabaseAndLoadService(CryptoPhase::kStrongV20));
+  reload_histograms.ExpectUniqueSample(
+      kHashValidationHistogram, kSuccessBucket,
+      prepopulated.size() + (starter_pack.size() - 1) + 1);
+  ExpectRegionalEngines();
+  EXPECT_FALSE(service_->GetTemplateURLForKeyword(removed_starter_keyword));
+}
+
+INSTANTIATE_TEST_SUITE_P(, TemplateURLServiceWeakHashLoadTest, testing::Bool());
 #endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace
