@@ -11,6 +11,7 @@ include_rules = [
   "+chrome/test/chromedriver",
 
   "+components/crx_file",
+  "+components/devtools/protocol_helpers",
 
   "+third_party/selenium-atoms",
   "+third_party/zlib",

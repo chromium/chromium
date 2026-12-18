@@ -13,12 +13,12 @@
 #include "base/check_deref.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
-#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/display/display.h"
@@ -226,8 +226,6 @@ Response EmulationHandler::AddScreen(
     return Response::ServerError("Method is only available in headless mode");
   }
 
-  gfx::Rect bounds(left, top, width, height);
-
   gfx::Insets insets;
   if (work_area_insets) {
     insets.set_top(work_area_insets->GetTop(0));
@@ -236,9 +234,25 @@ Response EmulationHandler::AddScreen(
     insets.set_right(work_area_insets->GetRight(0));
   }
 
+  if (Response response = devtools::protocol_helpers::ValidateScreenGeometry(
+          left, top, width, height,
+          work_area_insets ? work_area_insets->GetTop() : std::nullopt,
+          work_area_insets ? work_area_insets->GetLeft() : std::nullopt,
+          work_area_insets ? work_area_insets->GetBottom() : std::nullopt,
+          work_area_insets ? work_area_insets->GetRight() : std::nullopt,
+          device_pixel_ratio);
+      !response.IsSuccess()) {
+    return response;
+  }
+
+  gfx::Rect bounds(left, top, width, height);
+
   display::Display display;
   headless::SetDisplayGeometry(display, bounds, insets,
                                device_pixel_ratio.value_or(1.0f));
+  if (display.bounds().IsEmpty() || display.work_area().IsEmpty()) {
+    return Response::InvalidParams("Screen work area cannot be empty");
+  }
 
   if (rotation) {
     if (!display::Display::IsValidRotation(*rotation)) {
@@ -314,18 +328,11 @@ Response EmulationHandler::UpdateScreen(
     right_work_area_inset = work_area_insets->GetRight();
   }
 
-  if (device_pixel_ratio) {
-    // Apply the same constrains as in Display::SetScale().
-    if (*device_pixel_ratio < 0.5f) {
-      return Response::InvalidParams(
-          "Invalid device pixel ratio, must be >= 0.5");
-    }
-#if BUILDFLAG(IS_MAC)
-    if (*device_pixel_ratio != static_cast<int>(*device_pixel_ratio)) {
-      return Response::InvalidParams(
-          "Invalid device pixel ratio, must be integral");
-    }
-#endif
+  if (Response response = devtools::protocol_helpers::ValidateScreenGeometry(
+          left, top, width, height, top_work_area_inset, left_work_area_inset,
+          bottom_work_area_inset, right_work_area_inset, device_pixel_ratio);
+      !response.IsSuccess()) {
+    return response;
   }
 
   if (rotation) {
@@ -333,6 +340,17 @@ Response EmulationHandler::UpdateScreen(
       return Response::InvalidParams("Invalid screen rotation: " +
                                      base::NumberToString(*rotation));
     }
+  }
+
+  display::Display validated_display = *display;
+  headless::UpdateDisplay(validated_display, left, top, width, height,
+                          top_work_area_inset, left_work_area_inset,
+                          bottom_work_area_inset, right_work_area_inset,
+                          device_pixel_ratio, rotation, color_depth, label,
+                          /*is_internal=*/std::nullopt);
+  if (validated_display.bounds().IsEmpty() ||
+      validated_display.work_area().IsEmpty()) {
+    return Response::InvalidParams("Screen work area cannot be empty");
   }
 
   headless::UpdateDisplay(

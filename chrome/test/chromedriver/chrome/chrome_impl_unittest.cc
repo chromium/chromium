@@ -183,6 +183,13 @@ TEST_F(ChromeImplWindowTest, SendsIndependentComponents) {
       {R"({"y": -20, "height": 500})", R"({"top": -20, "height": 500})"},
       {R"({"x": 10, "y": 20, "width": 700, "height": 500})",
        R"({"left": 10, "top": 20, "width": 700, "height": 500})"},
+      {R"({"x": 0, "y": 0, "width": 0, "height": 0})",
+       R"({"left": 0, "top": 0, "width": 0, "height": 0})"},
+      {R"({"x": -2147483648, "y": 2147483647,
+            "width": 2147483647, "height": 2147483647})",
+       R"({"left": -10000000, "top": 10000000,
+            "width": 16384, "height": 16384})"},
+      {R"({"height": 2147483647})", R"({"height": 131072})"},
       {R"({})", R"({})"},
   };
   for (const auto& test : cases) {

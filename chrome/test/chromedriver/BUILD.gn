@@ -288,6 +288,7 @@ source_set("automation_client_lib") {
     "//build:branding_buildflags",
     "//chrome/common:non_code_constants",
     "//chrome/common:version_header",
+    "//components/devtools/protocol_helpers:constants",
     "//net",
     "//net/traffic_annotation:test_support",
     "//services/network/public/cpp",

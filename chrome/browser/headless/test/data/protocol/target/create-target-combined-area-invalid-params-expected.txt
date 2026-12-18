@@ -1,0 +1,5 @@
+Tests Target.createTarget rejects combined area overflow.
+tall window single width: -32602
+wide window single height: -32602
+valid size: ok
+target count leaked: 0

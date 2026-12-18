@@ -4,6 +4,7 @@
 
 #include "chrome/browser/devtools/protocol/browser_handler_android.h"
 
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/base/base_window.h"
 #include "ui/gfx/geometry/rect.h"
@@ -274,13 +276,6 @@ Response BrowserHandlerAndroid::SetWindowBounds(
   const bool set_bounds = window_bounds->HasLeft() || window_bounds->HasTop() ||
                           window_bounds->HasWidth() ||
                           window_bounds->HasHeight();
-  if (set_bounds) {
-    bounds.set_x(window_bounds->GetLeft(bounds.x()));
-    bounds.set_y(window_bounds->GetTop(bounds.y()));
-    bounds.set_width(window_bounds->GetWidth(bounds.width()));
-    bounds.set_height(window_bounds->GetHeight(bounds.height()));
-  }
-
   const std::string window_state =
       window_bounds->GetWindowState(protocol::Browser::WindowStateEnum::Normal);
   if (set_bounds &&
@@ -288,6 +283,19 @@ Response BrowserHandlerAndroid::SetWindowBounds(
     return Response::InvalidParams(
         "The 'minimized', 'maximized' and 'fullscreen' states cannot be "
         "combined with 'left', 'top', 'width' or 'height'");
+  }
+  if (set_bounds) {
+    if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+            window_bounds->GetLeft(), window_bounds->GetTop(),
+            window_bounds->GetWidth(), window_bounds->GetHeight(),
+            /*min_dimension=*/0, "Window", bounds.width(), bounds.height());
+        !response.IsSuccess()) {
+      return response;
+    }
+    bounds.set_x(window_bounds->GetLeft(bounds.x()));
+    bounds.set_y(window_bounds->GetTop(bounds.y()));
+    bounds.set_width(window_bounds->GetWidth(bounds.width()));
+    bounds.set_height(window_bounds->GetHeight(bounds.height()));
   }
 
   if (window_state == protocol::Browser::WindowStateEnum::Fullscreen) {

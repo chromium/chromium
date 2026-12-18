@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -25,6 +27,7 @@
 #include "chrome/test/chromedriver/chrome/tab_tracker.h"
 #include "chrome/test/chromedriver/chrome/target_utils.h"
 #include "chrome/test/chromedriver/chrome/web_view_impl.h"
+#include "components/devtools/protocol_helpers/bounds_constants.h"
 
 namespace {
 Status MakeFailedStatus(const std::string& desired_state,
@@ -471,10 +474,48 @@ Status ChromeImpl::SetWindowRect(const std::string& target_id,
   }
 
   internal::WindowBounds bounds;
-  bounds.left = params.FindInt("x");
-  bounds.top = params.FindInt("y");
-  bounds.width = params.FindInt("width");
-  bounds.height = params.FindInt("height");
+  auto clamp_coord = [](std::optional<int> value) -> std::optional<int> {
+    if (!value) {
+      return std::nullopt;
+    }
+    return std::clamp(*value, -devtools::protocol_helpers::kMaxWindowCoordinate,
+                      devtools::protocol_helpers::kMaxWindowCoordinate);
+  };
+  auto clamp_dim = [](std::optional<int> value) -> std::optional<int> {
+    if (!value) {
+      return std::nullopt;
+    }
+    return std::clamp(*value, 0,
+                      devtools::protocol_helpers::kMaxWindowDimension);
+  };
+  bounds.left = clamp_coord(params.FindInt("x"));
+  bounds.top = clamp_coord(params.FindInt("y"));
+  bounds.width = clamp_dim(params.FindInt("width"));
+  bounds.height = clamp_dim(params.FindInt("height"));
+
+  const int effective_width = bounds.width.value_or(window.width);
+  const int effective_height = bounds.height.value_or(window.height);
+  if (effective_width > 0 && effective_height > 0 &&
+      int64_t{effective_width} * effective_height >
+          devtools::protocol_helpers::kMaxWindowArea) {
+    if (bounds.width && bounds.height) {
+      const double scale = std::sqrt(
+          static_cast<double>(devtools::protocol_helpers::kMaxWindowArea) /
+          (static_cast<double>(*bounds.width) * *bounds.height));
+      bounds.width = static_cast<int>(*bounds.width * scale);
+      bounds.height = static_cast<int>(*bounds.height * scale);
+      if (int64_t{*bounds.width} * *bounds.height >
+          devtools::protocol_helpers::kMaxWindowArea) {
+        --(*bounds.width);
+      }
+    } else if (bounds.width) {
+      bounds.width = static_cast<int>(
+          devtools::protocol_helpers::kMaxWindowArea / effective_height);
+    } else if (bounds.height) {
+      bounds.height = static_cast<int>(
+          devtools::protocol_helpers::kMaxWindowArea / effective_width);
+    }
+  }
 
   return SetWindowBounds(window, target_id, bounds);
 }

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/devtools/protocol/browser_handler.h"
 
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -158,13 +160,6 @@ Response BrowserHandler::SetWindowBounds(
   const bool set_bounds = window_bounds->HasLeft() || window_bounds->HasTop() ||
                           window_bounds->HasWidth() ||
                           window_bounds->HasHeight();
-  if (set_bounds) {
-    bounds.set_x(window_bounds->GetLeft(bounds.x()));
-    bounds.set_y(window_bounds->GetTop(bounds.y()));
-    bounds.set_width(window_bounds->GetWidth(bounds.width()));
-    bounds.set_height(window_bounds->GetHeight(bounds.height()));
-  }
-
   const std::string window_state = window_bounds->GetWindowState("normal");
   // The protocol layer does not validate enum strings, so `window_state` can
   // be any string sent by the client.
@@ -176,6 +171,19 @@ Response BrowserHandler::SetWindowBounds(
     return Response::InvalidParams(
         "The 'minimized', 'maximized' and 'fullscreen' states cannot be "
         "combined with 'left', 'top', 'width' or 'height'");
+  }
+  if (set_bounds) {
+    if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+            window_bounds->GetLeft(), window_bounds->GetTop(),
+            window_bounds->GetWidth(), window_bounds->GetHeight(),
+            /*min_dimension=*/0, "Window", bounds.width(), bounds.height());
+        !response.IsSuccess()) {
+      return response;
+    }
+    bounds.set_x(window_bounds->GetLeft(bounds.x()));
+    bounds.set_y(window_bounds->GetTop(bounds.y()));
+    bounds.set_width(window_bounds->GetWidth(bounds.width()));
+    bounds.set_height(window_bounds->GetHeight(bounds.height()));
   }
 
   if (window_state == "fullscreen") {
@@ -241,13 +249,11 @@ protocol::Response BrowserHandler::SetContentsSize(int window_id,
         "At least one of 'width' or 'height' must be specified");
   }
 
-  if (width && width.value() <= 0) {
-    return Response::InvalidParams("Contents 'width' must be a positive value");
-  }
-
-  if (height && height.value() <= 0) {
-    return Response::InvalidParams(
-        "Contents 'height' must be a positive value");
+  if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+          std::nullopt, std::nullopt, width, height, /*min_dimension=*/1,
+          "Contents", contents_size.width(), contents_size.height());
+      !response.IsSuccess()) {
+    return response;
   }
 
   // We cannot just call BrowserView::SetContentsSize() here because it will

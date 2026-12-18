@@ -1,0 +1,33 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("constants") {
+  sources = [ "bounds_constants.h" ]
+}
+
+source_set("protocol_helpers") {
+  sources = [
+    "bounds_validation.cc",
+    "bounds_validation.h",
+  ]
+
+  deps = [
+    ":constants",
+    "//base",
+    "//third_party/inspector_protocol:crdtp",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "bounds_validation_unittest.cc" ]
+
+  deps = [
+    ":constants",
+    ":protocol_helpers",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/inspector_protocol:crdtp",
+  ]
+}

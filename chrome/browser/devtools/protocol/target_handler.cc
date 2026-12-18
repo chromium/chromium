@@ -4,6 +4,7 @@
 
 #include "chrome/browser/devtools/protocol/target_handler.h"
 
+#include <optional>
 #include <ranges>
 #include <string_view>
 
@@ -22,6 +23,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client_channel.h"
@@ -222,9 +224,17 @@ protocol::Response TargetHandler::CreateTarget(
   create_new_window = !target_browser_interface;
 
   const bool set_window_position = left || top || width || height;
-  if (set_window_position && !create_new_window) {
-    return protocol::Response::InvalidParams(
-        "Target position can only be set for new windows");
+  if (set_window_position) {
+    if (!create_new_window) {
+      return protocol::Response::InvalidParams(
+          "Target position can only be set for new windows");
+    }
+    if (protocol::Response response =
+            devtools::protocol_helpers::ValidateWindowBounds(left, top, width,
+                                                             height);
+        !response.IsSuccess()) {
+      return response;
+    }
   }
 
   static std::string_view kActionableWindowStates[] = {
@@ -256,15 +266,19 @@ protocol::Response TargetHandler::CreateTarget(
   if (!params.navigated_or_inserted_contents) {
     return protocol::Response::ServerError("Failed to open a new tab");
   }
-  if (ChromeDevToolsManagerDelegate* delegate =
-          ChromeDevToolsManagerDelegate::GetInstance()) {
-    delegate->OnTargetCreated(channel_, params.navigated_or_inserted_contents);
-  }
 
   if (set_window_position) {
     ui::BaseWindow* browser_window = params.browser->GetWindow();
     CHECK(browser_window);
     gfx::Rect bounds = browser_window->GetBounds();
+    if (protocol::Response response =
+            devtools::protocol_helpers::ValidateWindowBounds(
+                left, top, width, height, /*min_dimension=*/0, "Window",
+                bounds.width(), bounds.height());
+        !response.IsSuccess()) {
+      browser_window->Close();
+      return response;
+    }
     if (left) {
       bounds.set_x(left.value());
     }
@@ -278,6 +292,11 @@ protocol::Response TargetHandler::CreateTarget(
       bounds.set_height(height.value());
     }
     browser_window->SetBounds(bounds);
+  }
+
+  if (ChromeDevToolsManagerDelegate* delegate =
+          ChromeDevToolsManagerDelegate::GetInstance()) {
+    delegate->OnTargetCreated(channel_, params.navigated_or_inserted_contents);
   }
 
   if (set_window_state) {

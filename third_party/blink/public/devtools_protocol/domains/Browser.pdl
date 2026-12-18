@@ -21,12 +21,16 @@ domain Browser
   experimental type Bounds extends object
     properties
       # The offset from the left edge of the screen to the window in pixels.
+      # Must be between -10000000 and 10000000.
       optional integer left
       # The offset from the top edge of the screen to the window in pixels.
+      # Must be between -10000000 and 10000000.
       optional integer top
-      # The window width in pixels.
+      # The window width in pixels. Must be between 0 and 131072, and
+      # width * height must not exceed 268435456.
       optional integer width
-      # The window height in pixels.
+      # The window height in pixels. Must be between 0 and 131072, and
+      # width * height must not exceed 268435456.
       optional integer height
       # The window state. Default to normal.
       optional WindowState windowState
@@ -325,10 +329,12 @@ domain Browser
       # Browser window id.
       WindowID windowId
       # The window contents width in DIP. Assumes current width if omitted.
-      # Must be specified if 'height' is omitted.
+      # Must be specified if 'height' is omitted. Must be between 1 and 131072,
+      # and width * height must not exceed 268435456.
       optional integer width
       # The window contents height in DIP. Assumes current height if omitted.
-      # Must be specified if 'width' is omitted.
+      # Must be specified if 'width' is omitted. Must be between 1 and 131072,
+      # and width * height must not exceed 268435456.
       optional integer height
 
   # Set dock tile details, platform-specific.

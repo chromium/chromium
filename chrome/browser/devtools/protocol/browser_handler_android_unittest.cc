@@ -22,6 +22,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/inspector_protocol/crdtp/dispatch.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -787,4 +788,59 @@ TEST_F(BrowserHandlerAndroidMutationTest, RejectsNormalFromFullscreen) {
 
   EXPECT_FALSE(response.IsSuccess());
   EXPECT_EQ("Cannot exit fullscreen on Android", response.Message());
+}
+
+TEST_F(BrowserHandlerAndroidMutationTest, RejectsOutOfRangeBounds) {
+  FakeBaseWindow window(gfx::Rect(0, 0, 800, 600), gfx::Rect(), false, false,
+                        false);
+  RegisterLiveWindow(&window);
+
+  {
+    auto bounds = protocol::Browser::Bounds::Create()  // nocheck
+                      .SetWidth(131073)
+                      .Build();
+    protocol::Response response = SetWindowBounds(std::move(bounds));
+    EXPECT_EQ(crdtp::DispatchCode::INVALID_PARAMS, response.Code());
+    EXPECT_EQ("Window 'width' must be between 0 and 131072",
+              response.Message());
+  }
+  {
+    auto bounds = protocol::Browser::Bounds::Create()  // nocheck
+                      .SetHeight(-1)
+                      .Build();
+    protocol::Response response = SetWindowBounds(std::move(bounds));
+    EXPECT_EQ(crdtp::DispatchCode::INVALID_PARAMS, response.Code());
+    EXPECT_EQ("Window 'height' must be between 0 and 131072",
+              response.Message());
+  }
+  {
+    auto bounds = protocol::Browser::Bounds::Create()  // nocheck
+                      .SetWidth(32768)
+                      .SetHeight(32768)
+                      .Build();
+    protocol::Response response = SetWindowBounds(std::move(bounds));
+    EXPECT_EQ(crdtp::DispatchCode::INVALID_PARAMS, response.Code());
+    EXPECT_EQ("Window area ('width' * 'height') must not exceed 268435456",
+              response.Message());
+  }
+  {
+    auto bounds = protocol::Browser::Bounds::Create()  // nocheck
+                      .SetLeft(-10000001)
+                      .Build();
+    protocol::Response response = SetWindowBounds(std::move(bounds));
+    EXPECT_EQ(crdtp::DispatchCode::INVALID_PARAMS, response.Code());
+    EXPECT_EQ("Window 'left' must be between -10000000 and 10000000",
+              response.Message());
+  }
+  {
+    auto bounds = protocol::Browser::Bounds::Create()  // nocheck
+                      .SetTop(10000001)
+                      .Build();
+    protocol::Response response = SetWindowBounds(std::move(bounds));
+    EXPECT_EQ(crdtp::DispatchCode::INVALID_PARAMS, response.Code());
+    EXPECT_EQ("Window 'top' must be between -10000000 and 10000000",
+              response.Message());
+  }
+
+  EXPECT_EQ(gfx::Rect(0, 0, 800, 600), window.GetBounds());
 }

@@ -4,7 +4,10 @@
 
 #include "headless/lib/browser/protocol/browser_handler.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
@@ -116,6 +119,19 @@ Response BrowserHandler::SetWindowBounds(
     }
   }
 
+  if (set_bounds) {
+    const gfx::Rect current_bounds =
+        web_contents->web_contents()->GetContainerBounds();
+    if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+            window_bounds->GetLeft(), window_bounds->GetTop(),
+            window_bounds->GetWidth(), window_bounds->GetHeight(),
+            /*min_dimension=*/0, "Window", current_bounds.width(),
+            current_bounds.height());
+        !response.IsSuccess()) {
+      return response;
+    }
+  }
+
   if (set_bounds &&
       web_contents->GetWindowState() != HeadlessWindowState::kNormal) {
     return Response::ServerError(
@@ -161,16 +177,14 @@ Response BrowserHandler::SetContentsSize(int window_id,
         "At least one of 'width' or 'height' must be specified");
   }
 
-  if (width && width.value() <= 0) {
-    return Response::InvalidParams("Contents 'width' must be a positive value");
-  }
-
-  if (height && height.value() <= 0) {
-    return Response::InvalidParams(
-        "Contents 'height' must be a positive value");
-  }
-
   gfx::Rect bounds = web_contents->web_contents()->GetContainerBounds();
+  if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+          std::nullopt, std::nullopt, width, height, /*min_dimension=*/1,
+          "Contents", bounds.width(), bounds.height());
+      !response.IsSuccess()) {
+    return response;
+  }
+
   bounds.set_width(width.value_or(bounds.width()));
   bounds.set_height(height.value_or(bounds.height()));
 

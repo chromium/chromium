@@ -4,10 +4,12 @@
 
 #include "headless/lib/browser/protocol/target_handler.h"
 
+#include <optional>
 #include <ranges>
 #include <string_view>
 
 #include "build/build_config.h"
+#include "components/devtools/protocol_helpers/bounds_validation.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -59,6 +61,14 @@ Response TargetHandler::CreateTarget(
     std::optional<bool> hidden,
     std::optional<bool> focus,
     std::string* out_target_id) {
+  if (Response response = devtools::protocol_helpers::ValidateWindowBounds(
+          left, top, width, height, /*min_dimension=*/0, "Window",
+          browser_->options()->window_size.width(),
+          browser_->options()->window_size.height());
+      !response.IsSuccess()) {
+    return response;
+  }
+
   std::optional<HeadlessWindowState> headless_window_state;
   if (window_state) {
     headless_window_state = GetWindowStateFromProtocol(*window_state);

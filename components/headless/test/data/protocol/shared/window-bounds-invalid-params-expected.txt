@@ -1,0 +1,13 @@
+Tests Browser.setContentsSize and setWindowBounds reject out-of-range bounds.
+setContentsSize max width: -32602
+setContentsSize above limit: -32602
+setContentsSize above area limit: -32602
+setContentsSize zero height: -32602
+setContentsSize max height: -32602
+setContentsSize valid: ok
+setWindowBounds max width: -32602
+setWindowBounds above area limit: -32602
+setWindowBounds negative height: -32602
+setWindowBounds zero height: ok
+setWindowBounds max left: -32602
+setWindowBounds valid: ok

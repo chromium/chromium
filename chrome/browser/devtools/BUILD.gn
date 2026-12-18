@@ -173,6 +173,7 @@ static_library("devtools") {
     "//chrome/browser/ui/navigator",
     "//components/autofill/content/browser",
     "//components/autofill/core/browser",
+    "//components/devtools/protocol_helpers",
     "//components/enterprise/buildflags",
     "//components/optimization_guide/content/browser",
     "//components/optimization_guide/proto:optimization_guide_proto",
@@ -643,6 +644,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/inspector_protocol:crdtp",
     "//ui/base:test_support",
     "//ui/native_theme",
     "//ui/native_theme:test_support",
@@ -688,7 +690,6 @@ source_set("unit_tests") {
         "//components/infobars/content",
         "//components/infobars/core",
         "//testing/gmock",
-        "//third_party/inspector_protocol:crdtp",
       ]
       if (enterprise_cdp_attribution) {
         deps += [

@@ -1,0 +1,14 @@
+Tests Emulation.addScreen and updateScreen reject empty work areas and invalid bounds.
+updateScreen oversized insets: -32602
+updateScreen out-of-range width: -32602
+updateScreen out-of-range left: -32602
+updateScreen out-of-range devicePixelRatio: -32602
+updateScreen low devicePixelRatio: -32602
+addScreen empty work area: -32602
+addScreen scaled empty work area: -32602
+addScreen huge devicePixelRatio: -32602
+addScreen zero width: -32602
+addScreen max width: -32602
+addScreen above limit width: -32602
+addScreen negative inset: -32602
+createTarget after rejections: ok

@@ -364,6 +364,9 @@ HEADLESS_PROTOCOL_TEST(WindowInnerSizeScaled,
 HEADLESS_PROTOCOL_TEST(WindowInnerSizeLargerThanScreen,
                        "shared/window-inner-size-larger-than-screen.js")
 
+HEADLESS_PROTOCOL_TEST(WindowBoundsInvalidParams,
+                       "shared/window-bounds-invalid-params.js")
+
 // This is not shared because Chrome Headless Mode window.resizeTo() only works
 // under certain conditions which are note currently satisfied by the test.
 HEADLESS_PROTOCOL_TEST(WindowResizeTo, "sanity/window-resize-to.js")
@@ -419,6 +422,9 @@ HEADLESS_PROTOCOL_TEST(HiddenTargetPageEnable,
 #endif
 HEADLESS_PROTOCOL_TEST(MAYBE_CreateTargetPosition,
                        "shared/create-target-position.js")
+
+HEADLESS_PROTOCOL_TEST(CreateTargetBoundsInvalidParams,
+                       "shared/create-target-bounds-invalid-params.js")
 
 HEADLESS_PROTOCOL_TEST(WindowSizeOnStart, "sanity/window-size-on-start.js")
 
@@ -817,6 +823,9 @@ HEADLESS_PROTOCOL_TEST(UpdateScreenBounds, "shared/update-screen-bounds.js")
 
 HEADLESS_PROTOCOL_TEST(UpdateScreenWorkArea,
                        "shared/update-screen-work-area.js")
+
+HEADLESS_PROTOCOL_TEST(ScreenBoundsInvalidParams,
+                       "shared/screen-bounds-invalid-params.js")
 
 HEADLESS_PROTOCOL_TEST(UpdateScreenDevicePixelRatio,
                        "shared/update-screen-device-pixel-ratio.js")

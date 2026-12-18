@@ -373,6 +373,7 @@ source_set("headless_browser") {
     "//build:branding_buildflags",
     "//build/config/linux/dbus:buildflags",
     "//components/cookie_config",
+    "//components/devtools/protocol_helpers",
     "//components/embedder_support",
     "//components/embedder_support:user_agent",
     "//components/headless/clipboard",

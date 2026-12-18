@@ -1,0 +1,8 @@
+Tests Target.createTarget rejects out-of-range window bounds.
+max width: -32602
+above limit width: -32602
+above area limit: -32602
+negative width: -32602
+zero width: ok
+max left: -32602
+negative left: -32602
