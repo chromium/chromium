@@ -154,7 +154,7 @@ class CONTENT_EXPORT MediaStreamManager
 
   // Adds |message| to native logs for outstanding device requests, for use by
   // render processes hosts whose corresponding render processes are requesting
-  // logging from webrtcLoggingPrivate API. Safe to call from any thread.
+  // WebRTC diagnostic logging. Safe to call from any thread.
   static void SendMessageToNativeLog(const std::string& message);
 
   // Returns the current MediaStreamManager instance. This is used to get access
@@ -340,8 +340,8 @@ class CONTENT_EXPORT MediaStreamManager
   void WillDestroyCurrentMessageLoop() override;
 
   // Sends log messages to the render process hosts whose corresponding render
-  // processes are making device requests, to be used by the
-  // webrtcLoggingPrivate API if requested.
+  // processes are making device requests, to be used for WebRTC diagnostic
+  // logging if requested.
   void AddLogMessageOnIOThread(const std::string& message);
 
   // Called by the tests to specify a factory for creating

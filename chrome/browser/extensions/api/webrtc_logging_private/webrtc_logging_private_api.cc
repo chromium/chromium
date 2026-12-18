@@ -4,18 +4,19 @@
 
 #include "chrome/browser/extensions/api/webrtc_logging_private/webrtc_logging_private_api.h"
 
-#include <memory>
+#include <optional>
 #include <utility>
 
-#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
-#include "base/hash/hash.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/supports_user_data.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/media/webrtc/audio_debug_recordings_handler.h"
+#include "chrome/browser/media/webrtc/rtp_dump_type.h"
+#include "chrome/browser/media/webrtc/webrtc_logging_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/guest_view/buildflags/buildflags.h"
@@ -59,32 +60,12 @@ bool CanEnableAudioDebugRecordingsFromExtension(
 
 namespace extensions {
 
-using api::webrtc_logging_private::MetaDataEntry;
-using content::BrowserThread;
-
-namespace Discard = api::webrtc_logging_private::Discard;
-namespace SetMetaData = api::webrtc_logging_private::SetMetaData;
-namespace SetUploadOnRenderClose =
-    api::webrtc_logging_private::SetUploadOnRenderClose;
-namespace Start = api::webrtc_logging_private::Start;
 namespace StartRtpDump = api::webrtc_logging_private::StartRtpDump;
-namespace Stop = api::webrtc_logging_private::Stop;
 namespace StopRtpDump = api::webrtc_logging_private::StopRtpDump;
-namespace Store = api::webrtc_logging_private::Store;
-namespace Upload = api::webrtc_logging_private::Upload;
 namespace StartAudioDebugRecordings =
     api::webrtc_logging_private::StartAudioDebugRecordings;
 namespace StopAudioDebugRecordings =
     api::webrtc_logging_private::StopAudioDebugRecordings;
-namespace StartEventLogging = api::webrtc_logging_private::StartEventLogging;
-namespace GetLogsDirectory = api::webrtc_logging_private::GetLogsDirectory;
-
-namespace {
-std::string HashIdWithOrigin(const std::string& security_origin,
-                             const std::string& log_id) {
-  return base::NumberToString(base::Hash(security_origin + log_id));
-}
-}  // namespace
 
 // TODO(hlundin): Consolidate with WebrtcAudioPrivateFunction and improve.
 // http://crbug.com/40515008
@@ -185,49 +166,54 @@ content::RenderProcessHost* WebrtcLoggingPrivateFunction::RphFromRequest(
   return rph;
 }
 
-WebRtcLoggingController*
-WebrtcLoggingPrivateFunction::LoggingControllerFromRequest(
+ExtensionFunction::ResponseAction
+WebrtcLoggingPrivateRtpDumpFunction::RunRtpDump(
     const api::webrtc_logging_private::RequestInfo& request,
     const std::string& security_origin,
-    std::string* error) {
+    bool incoming,
+    bool outgoing,
+    Action action) {
+  if (!incoming && !outgoing) {
+    return RespondNow(Error("Either incoming or outgoing must be true."));
+  }
+
+  RtpDumpType type = (incoming && outgoing)
+                         ? RTP_DUMP_BOTH
+                         : (incoming ? RTP_DUMP_INCOMING : RTP_DUMP_OUTGOING);
+
+  std::string error;
   content::RenderProcessHost* host =
-      RphFromRequest(request, security_origin, error);
+      RphFromRequest(request, security_origin, &error);
   if (!host) {
-    DCHECK(!error->empty()) << "|error| must be set by RphFromRequest()";
-    return nullptr;
+    return RespondNow(Error(std::move(error)));
   }
-  return WebRtcLoggingController::FromRenderProcessHost(host);
-}
 
-WebRtcLoggingController*
-WebrtcLoggingPrivateFunctionWithGenericCallback::PrepareTask(
-    const api::webrtc_logging_private::RequestInfo& request,
-    const std::string& security_origin,
-    WebRtcLoggingController::GenericDoneCallback* callback,
-    std::string* error) {
-  *callback = base::BindOnce(
-      &WebrtcLoggingPrivateFunctionWithGenericCallback::FireCallback, this);
-  return LoggingControllerFromRequest(request, security_origin, error);
-}
-
-void WebrtcLoggingPrivateFunctionWithGenericCallback::FireCallback(
-    bool success, const std::string& error_message) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  if (success) {
-    Respond(NoArguments());
-  } else {
-    Respond(Error(error_message));
+  WebRtcLoggingController* webrtc_logging_controller =
+      WebRtcLoggingController::FromRenderProcessHost(host);
+  if (!webrtc_logging_controller) {
+    return RespondNow(Error("WebRTC logging controller not found."));
   }
+
+  WebRtcLoggingController::GenericDoneCallback callback =
+      base::BindOnce(&WebrtcLoggingPrivateRtpDumpFunction::FireCallback, this);
+
+  switch (action) {
+    case Action::kStart:
+      webrtc_logging_controller->StartRtpDump(type, std::move(callback));
+      break;
+    case Action::kStop:
+      webrtc_logging_controller->StopRtpDump(type, std::move(callback));
+      break;
+  }
+  return did_respond() ? AlreadyResponded() : RespondLater();
 }
 
-void WebrtcLoggingPrivateFunctionWithUploadCallback::FireCallback(
-    bool success, const std::string& report_id,
+void WebrtcLoggingPrivateRtpDumpFunction::FireCallback(
+    bool success,
     const std::string& error_message) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   if (success) {
-    api::webrtc_logging_private::UploadResult result;
-    result.report_id = report_id;
-    Respond(WithArguments(result.ToValue()));
+    Respond(NoArguments());
   } else {
     Respond(Error(error_message));
   }
@@ -252,165 +238,12 @@ void WebrtcLoggingPrivateFunctionWithRecordingDoneCallback::FireCallback(
 }
 
 ExtensionFunction::ResponseAction
-WebrtcLoggingPrivateSetMetaDataFunction::Run() {
-  std::optional<SetMetaData::Params> params =
-      SetMetaData::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  WebRtcLoggingController::GenericDoneCallback callback;
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller =
-      PrepareTask(params->request, params->security_origin, &callback, &error);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  std::unique_ptr<WebRtcLogMetaDataMap> meta_data(new WebRtcLogMetaDataMap());
-  for (const MetaDataEntry& entry : params->meta_data) {
-    (*meta_data)[entry.key] = entry.value;
-  }
-
-  webrtc_logging_controller->SetMetaData(std::move(meta_data),
-                                         std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction WebrtcLoggingPrivateStartFunction::Run() {
-  std::optional<Start::Params> params = Start::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  WebRtcLoggingController::GenericDoneCallback callback;
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller =
-      PrepareTask(params->request, params->security_origin, &callback, &error);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  webrtc_logging_controller->StartLogging(std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction
-WebrtcLoggingPrivateSetUploadOnRenderCloseFunction::Run() {
-  std::optional<SetUploadOnRenderClose::Params> params =
-      SetUploadOnRenderClose::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller(
-      LoggingControllerFromRequest(params->request, params->security_origin,
-                                   &error));
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  webrtc_logging_controller->set_upload_log_on_render_close(
-      params->should_upload);
-
-  return RespondNow(NoArguments());
-}
-
-ExtensionFunction::ResponseAction WebrtcLoggingPrivateStopFunction::Run() {
-  std::optional<Stop::Params> params = Stop::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  WebRtcLoggingController::GenericDoneCallback callback;
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller =
-      PrepareTask(params->request, params->security_origin, &callback, &error);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  webrtc_logging_controller->StopLogging(std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction WebrtcLoggingPrivateStoreFunction::Run() {
-  std::optional<Store::Params> params = Store::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  WebRtcLoggingController::GenericDoneCallback callback;
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller =
-      PrepareTask(params->request, params->security_origin, &callback, &error);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  const std::string local_log_id(HashIdWithOrigin(params->security_origin,
-                                                  params->log_id));
-
-  webrtc_logging_controller->StoreLog(local_log_id, std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction WebrtcLoggingPrivateUploadFunction::Run() {
-  std::optional<Upload::Params> params = Upload::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  std::string error;
-  WebRtcLoggingController* logging_controller = LoggingControllerFromRequest(
-      params->request, params->security_origin, &error);
-  if (!logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  WebRtcLoggingController::UploadDoneCallback callback =
-      base::BindOnce(&WebrtcLoggingPrivateUploadFunction::FireCallback, this);
-
-  logging_controller->UploadLog(std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction WebrtcLoggingPrivateDiscardFunction::Run() {
-  std::optional<Discard::Params> params = Discard::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  WebRtcLoggingController::GenericDoneCallback callback;
-  std::string error;
-  WebRtcLoggingController* webrtc_logging_controller =
-      PrepareTask(params->request, params->security_origin, &callback, &error);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  webrtc_logging_controller->DiscardLog(std::move(callback));
-  return RespondLater();
-}
-
-ExtensionFunction::ResponseAction
 WebrtcLoggingPrivateStartRtpDumpFunction::Run() {
   std::optional<StartRtpDump::Params> params =
       StartRtpDump::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-
-  if (!params->incoming && !params->outgoing) {
-    FireCallback(false, "Either incoming or outgoing must be true.");
-    return AlreadyResponded();
-  }
-
-  RtpDumpType type =
-      (params->incoming && params->outgoing)
-          ? RTP_DUMP_BOTH
-          : (params->incoming ? RTP_DUMP_INCOMING : RTP_DUMP_OUTGOING);
-
-  std::string error;
-  content::RenderProcessHost* host =
-      RphFromRequest(params->request, params->security_origin, &error);
-  if (!host) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  WebRtcLoggingController* webrtc_logging_controller =
-      WebRtcLoggingController::FromRenderProcessHost(host);
-
-  WebRtcLoggingController::GenericDoneCallback callback = base::BindOnce(
-      &WebrtcLoggingPrivateStartRtpDumpFunction::FireCallback, this);
-
-  webrtc_logging_controller->StartRtpDump(type, std::move(callback));
-  return RespondLater();
+  return RunRtpDump(params->request, params->security_origin, params->incoming,
+                    params->outgoing, Action::kStart);
 }
 
 ExtensionFunction::ResponseAction
@@ -418,32 +251,8 @@ WebrtcLoggingPrivateStopRtpDumpFunction::Run() {
   std::optional<StopRtpDump::Params> params =
       StopRtpDump::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-
-  if (!params->incoming && !params->outgoing) {
-    FireCallback(false, "Either incoming or outgoing must be true.");
-    return AlreadyResponded();
-  }
-
-  RtpDumpType type =
-      (params->incoming && params->outgoing)
-          ? RTP_DUMP_BOTH
-          : (params->incoming ? RTP_DUMP_INCOMING : RTP_DUMP_OUTGOING);
-
-  std::string error;
-  content::RenderProcessHost* host =
-      RphFromRequest(params->request, params->security_origin, &error);
-  if (!host) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  WebRtcLoggingController* webrtc_logging_controller =
-      WebRtcLoggingController::FromRenderProcessHost(host);
-
-  WebRtcLoggingController::GenericDoneCallback callback = base::BindOnce(
-      &WebrtcLoggingPrivateStopRtpDumpFunction::FireCallback, this);
-
-  webrtc_logging_controller->StopRtpDump(type, std::move(callback));
-  return RespondLater();
+  return RunRtpDump(params->request, params->security_origin, params->incoming,
+                    params->outgoing, Action::kStop);
 }
 
 ExtensionFunction::ResponseAction
@@ -513,99 +322,6 @@ WebrtcLoggingPrivateStopAudioDebugRecordingsFunction::Run() {
                          FireErrorCallback,
                      this));
   return RespondLater();
-}
-
-ExtensionFunction::ResponseAction
-WebrtcLoggingPrivateStartEventLoggingFunction::Run() {
-  std::optional<StartEventLogging::Params> params =
-      StartEventLogging::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  std::string error;
-  content::RenderProcessHost* host =
-      RphFromRequest(params->request, params->security_origin, &error);
-  if (!host) {
-    return RespondNow(Error(std::move(error)));
-  }
-
-  WebRtcLoggingController* webrtc_logging_controller =
-      WebRtcLoggingController::FromRenderProcessHost(host);
-  if (!webrtc_logging_controller) {
-    return RespondNow(Error("WebRTC logging controller not found."));
-  }
-
-  WebRtcLoggingController::StartEventLoggingCallback callback = base::BindOnce(
-      &WebrtcLoggingPrivateStartEventLoggingFunction::FireCallback, this);
-
-  webrtc_logging_controller->StartEventLogging(
-      webrtc_logging::ApiType::kExtension, params->session_id,
-      params->max_log_size_bytes, params->output_period_ms, params->web_app_id,
-      std::move(callback));
-  return RespondLater();
-}
-
-void WebrtcLoggingPrivateStartEventLoggingFunction::FireCallback(
-    bool success,
-    const std::string& log_id,
-    const std::string& error_message) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  if (success) {
-    CHECK(!log_id.empty(), base::NotFatalUntil::M161);
-    CHECK(error_message.empty(), base::NotFatalUntil::M161);
-    api::webrtc_logging_private::StartEventLoggingResult result;
-    result.log_id = log_id;
-    Respond(WithArguments(result.ToValue()));
-  } else {
-    CHECK(log_id.empty(), base::NotFatalUntil::M161);
-    CHECK(!error_message.empty(), base::NotFatalUntil::M161);
-    Respond(Error(error_message));
-  }
-}
-
-ExtensionFunction::ResponseAction
-WebrtcLoggingPrivateGetLogsDirectoryFunction::Run() {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-  // Unlike other WebrtcLoggingPrivate functions that take a RequestInfo object,
-  // this function shouldn't be called by a component extension on behalf of
-  // some web code. It returns a DirectoryEntry for use directly in the calling
-  // app or extension. Consequently, this function should run with the
-  // extension's render process host, since that is the caller's render process
-  // that should be granted access to the logs directory.
-  content::RenderProcessHost* host = render_frame_host()->GetProcess();
-
-  WebRtcLoggingController* webrtc_logging_controller =
-      WebRtcLoggingController::FromRenderProcessHost(host);
-  if (!webrtc_logging_controller) {
-    FireErrorCallback("WebRTC logging controller not found.");
-    return AlreadyResponded();
-  }
-
-  webrtc_logging_controller->GetLogsDirectory(
-      base::BindOnce(
-          &WebrtcLoggingPrivateGetLogsDirectoryFunction::FireCallback, this),
-      base::BindOnce(
-          &WebrtcLoggingPrivateGetLogsDirectoryFunction::FireErrorCallback,
-          this));
-  return RespondLater();
-#else
-  return RespondNow(Error("Not supported on the current OS"));
-#endif
-}
-
-void WebrtcLoggingPrivateGetLogsDirectoryFunction::FireCallback(
-    const std::string& filesystem_id,
-    const std::string& base_name) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  base::DictValue dict;
-  dict.Set("fileSystemId", filesystem_id);
-  dict.Set("baseName", base_name);
-  Respond(WithArguments(std::move(dict)));
-}
-
-void WebrtcLoggingPrivateGetLogsDirectoryFunction::FireErrorCallback(
-    const std::string& error_message) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  Respond(Error(error_message));
 }
 
 }  // namespace extensions
