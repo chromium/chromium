@@ -1158,7 +1158,7 @@ const char* ToString(ax::mojom::StringAttribute string_attribute) {
       return "value";
     case ax::mojom::StringAttribute::kAriaValueText:
       return "ariaValueText";
-    case ax::mojom::StringAttribute::kVirtualContent:
+    case ax::mojom::StringAttribute::kVirtualContentDeprecated:
       return "virtualContent";
   }
 
@@ -1224,7 +1224,8 @@ ax::mojom::StringAttribute StringToStringAttribute(
           {"kUrl", ax::mojom::StringAttribute::kUrl},
           {"kValue", ax::mojom::StringAttribute::kValue},
           {"kAriaValueText", ax::mojom::StringAttribute::kAriaValueText},
-          {"kVirtualContent", ax::mojom::StringAttribute::kVirtualContent},
+          {"kVirtualContentDeprecated",
+           ax::mojom::StringAttribute::kVirtualContentDeprecated},
       });
   return LookupEnumFromString(kMap, string_attribute,
                               "An invalid StringAttribute was provided: ");
@@ -1270,7 +1271,7 @@ const char* ToString(ax::mojom::IntAttribute int_attribute) {
       return "tableRowCount";
     case ax::mojom::IntAttribute::kTableColumnCount:
       return "tableColumnCount";
-    case ax::mojom::IntAttribute::kTableHeaderId:
+    case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
       return "tableHeaderId";
     case ax::mojom::IntAttribute::kTableRowIndex:
       return "tableRowIndex";
@@ -1399,7 +1400,8 @@ ax::mojom::IntAttribute StringToIntAttribute(const std::string& int_attribute) {
       {"kAriaCellRowSpan", ax::mojom::IntAttribute::kAriaCellRowSpan},
       {"kTableRowCount", ax::mojom::IntAttribute::kTableRowCount},
       {"kTableColumnCount", ax::mojom::IntAttribute::kTableColumnCount},
-      {"kTableHeaderId", ax::mojom::IntAttribute::kTableHeaderId},
+      {"kTableHeaderIdDeprecated",
+       ax::mojom::IntAttribute::kTableHeaderIdDeprecated},
       {"kTableRowIndex", ax::mojom::IntAttribute::kTableRowIndex},
       {"kTableRowHeaderId", ax::mojom::IntAttribute::kTableRowHeaderId},
       {"kTableColumnIndex", ax::mojom::IntAttribute::kTableColumnIndex},
@@ -1501,7 +1503,7 @@ const char* ToString(ax::mojom::BoolAttribute bool_attribute) {
       return "liveAtomic";
     case ax::mojom::BoolAttribute::kModal:
       return "modal";
-    case ax::mojom::BoolAttribute::kUpdateLocationOnly:
+    case ax::mojom::BoolAttribute::kUpdateLocationOnlyDeprecated:
       return "updateLocationOnly";
     case ax::mojom::BoolAttribute::kCanvasHasFallback:
       return "canvasHasFallback";
@@ -1554,8 +1556,8 @@ ax::mojom::BoolAttribute StringToBoolAttribute(
           {"kGrabbedDeprecated", ax::mojom::BoolAttribute::kGrabbedDeprecated},
           {"kLiveAtomic", ax::mojom::BoolAttribute::kLiveAtomic},
           {"kModal", ax::mojom::BoolAttribute::kModal},
-          {"kUpdateLocationOnly",
-           ax::mojom::BoolAttribute::kUpdateLocationOnly},
+          {"kUpdateLocationOnlyDeprecated",
+           ax::mojom::BoolAttribute::kUpdateLocationOnlyDeprecated},
           {"kCanvasHasFallback", ax::mojom::BoolAttribute::kCanvasHasFallback},
           {"kScrollable", ax::mojom::BoolAttribute::kScrollable},
           {"kClickable", ax::mojom::BoolAttribute::kClickable},

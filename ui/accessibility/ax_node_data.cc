@@ -102,7 +102,7 @@ bool IsNodeIdIntAttribute(ax::mojom::IntAttribute attr) {
     case ax::mojom::IntAttribute::kNextOnLineId:
     case ax::mojom::IntAttribute::kPopupForId:
     case ax::mojom::IntAttribute::kPreviousOnLineId:
-    case ax::mojom::IntAttribute::kTableHeaderId:
+    case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
     case ax::mojom::IntAttribute::kTableColumnHeaderId:
     case ax::mojom::IntAttribute::kTableRowHeaderId:
     case ax::mojom::IntAttribute::kNextFocusId:
@@ -1113,7 +1113,7 @@ std::string AXNodeData::ToString(bool verbose) const {
       case ax::mojom::IntAttribute::kTableColumnIndex:
         base::StrAppend(&result, {" column_index=", value});
         break;
-      case ax::mojom::IntAttribute::kTableHeaderId:
+      case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
         base::StrAppend(&result, {" header_id=", value});
         break;
       case ax::mojom::IntAttribute::kTableRowHeaderId:
@@ -1567,7 +1567,7 @@ std::string AXNodeData::ToString(bool verbose) const {
       case ax::mojom::StringAttribute::kAriaValueText:
         base::StrAppend(&result, {" aria_valuetext=", value});
         break;
-      case ax::mojom::StringAttribute::kVirtualContent:
+      case ax::mojom::StringAttribute::kVirtualContentDeprecated:
         base::StrAppend(&result, {" virtual_content=", value});
         break;
       case ax::mojom::StringAttribute::kClassName:
@@ -1635,7 +1635,7 @@ std::string AXNodeData::ToString(bool verbose) const {
       case ax::mojom::BoolAttribute::kContainerLiveBusy:
         base::StrAppend(&result, {" container_busy=", value});
         break;
-      case ax::mojom::BoolAttribute::kUpdateLocationOnly:
+      case ax::mojom::BoolAttribute::kUpdateLocationOnlyDeprecated:
         base::StrAppend(&result, {" update_location_only=", value});
         break;
       case ax::mojom::BoolAttribute::kCanvasHasFallback:

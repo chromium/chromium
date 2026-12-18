@@ -105,7 +105,7 @@ bool IsValidEnumIntAttribute(ax::mojom::IntAttribute attribute, int32_t value) {
     case ax::mojom::IntAttribute::kAriaCellRowSpan:
     case ax::mojom::IntAttribute::kTableRowCount:
     case ax::mojom::IntAttribute::kTableColumnCount:
-    case ax::mojom::IntAttribute::kTableHeaderId:
+    case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
     case ax::mojom::IntAttribute::kTableRowIndex:
     case ax::mojom::IntAttribute::kTableRowHeaderId:
     case ax::mojom::IntAttribute::kTableColumnIndex:

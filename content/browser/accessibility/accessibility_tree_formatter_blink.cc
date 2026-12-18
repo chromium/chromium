@@ -180,7 +180,7 @@ std::string IntAttrToString(const ui::AXNode& node,
     case ax::mojom::IntAttribute::kTableColumnCount:
     case ax::mojom::IntAttribute::kTableColumnHeaderId:
     case ax::mojom::IntAttribute::kTableColumnIndex:
-    case ax::mojom::IntAttribute::kTableHeaderId:
+    case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
     case ax::mojom::IntAttribute::kTableRowCount:
     case ax::mojom::IntAttribute::kTableRowHeaderId:
     case ax::mojom::IntAttribute::kTableRowIndex:
@@ -237,7 +237,6 @@ void AccessibilityTreeFormatterBlink::AddDefaultFilters(
                     AXPropertyFilter::DENY);  // Don't show false value
   AddPropertyFilter(property_filters, "roleDescription=*");
   AddPropertyFilter(property_filters, "errormessageId=*");
-  AddPropertyFilter(property_filters, "virtualContent=*");
   AddPropertyFilter(property_filters, "descriptionFrom=prohibitedNameRepair");
   // Add the rare name-from values.
   AddPropertyFilter(property_filters, "nameFrom=caption");

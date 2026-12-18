@@ -135,7 +135,7 @@ optimization_guide::proto::AXStringAttribute StringAttributeToProto(
       return optimization_guide::proto::AXStringAttribute::AX_SA_URL;
     case ax::mojom::StringAttribute::kValue:
       return optimization_guide::proto::AXStringAttribute::AX_SA_VALUE;
-    case ax::mojom::StringAttribute::kVirtualContent:
+    case ax::mojom::StringAttribute::kVirtualContentDeprecated:
       return optimization_guide::proto::AXStringAttribute::AX_SA_VIRTUALCONTENT;
     case ax::mojom::StringAttribute::kCanvasAnnotation:
       return optimization_guide::proto::AXStringAttribute::
@@ -186,7 +186,7 @@ optimization_guide::proto::AXIntAttribute IntAttributeToProto(
       return optimization_guide::proto::AXIntAttribute::AX_IA_TABLEROWCOUNT;
     case ax::mojom::IntAttribute::kTableColumnCount:
       return optimization_guide::proto::AXIntAttribute::AX_IA_TABLECOLUMNCOUNT;
-    case ax::mojom::IntAttribute::kTableHeaderId:
+    case ax::mojom::IntAttribute::kTableHeaderIdDeprecated:
       return optimization_guide::proto::AXIntAttribute::AX_IA_TABLEHEADERID;
     case ax::mojom::IntAttribute::kTableRowIndex:
       return optimization_guide::proto::AXIntAttribute::AX_IA_TABLEROWINDEX;
@@ -355,7 +355,7 @@ optimization_guide::proto::AXBoolAttribute BoolAttributeToProto(
       return optimization_guide::proto::AXBoolAttribute::AX_BA_LIVEATOMIC;
     case ax::mojom::BoolAttribute::kModal:
       return optimization_guide::proto::AXBoolAttribute::AX_BA_MODAL;
-    case ax::mojom::BoolAttribute::kUpdateLocationOnly:
+    case ax::mojom::BoolAttribute::kUpdateLocationOnlyDeprecated:
       return optimization_guide::proto::AXBoolAttribute::
           AX_BA_UPDATELOCATIONONLY;
     case ax::mojom::BoolAttribute::kCanvasHasFallback:

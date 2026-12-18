@@ -82,7 +82,6 @@ TEST(CombineAXTreesTest, MapAllIdAttributes) {
   tree.nodes[0].id = 1;
   tree.nodes[0].child_ids.push_back(22);
   tree.nodes[0].child_ids.push_back(100);
-  tree.nodes[0].AddIntAttribute(ax::mojom::IntAttribute::kTableHeaderId, 22);
   tree.nodes[0].AddIntAttribute(ax::mojom::IntAttribute::kTableRowHeaderId, 22);
   tree.nodes[0].AddIntAttribute(ax::mojom::IntAttribute::kTableColumnHeaderId,
                                 22);
@@ -132,8 +131,6 @@ TEST(CombineAXTreesTest, MapAllIdAttributes) {
   EXPECT_EQ(2, combined.nodes[0].child_ids[0]);
   EXPECT_EQ(2, combined.nodes[1].id);
 
-  EXPECT_EQ(2, combined.nodes[0].GetIntAttribute(
-                   ax::mojom::IntAttribute::kTableHeaderId));
   EXPECT_EQ(2, combined.nodes[0].GetIntAttribute(
                    ax::mojom::IntAttribute::kTableRowHeaderId));
   EXPECT_EQ(2, combined.nodes[0].GetIntAttribute(

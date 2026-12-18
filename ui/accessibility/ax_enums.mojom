@@ -670,9 +670,8 @@ enum StringAttribute {
   kTooltip = 27,
   kUrl = 28,
   kValue = 29,
-  // TODO(bebeaudr): kAriaVirtualContent is currently a string attribute to
-  // facilitate prototyping. Make it an enum when we're done prototyping.
-  kVirtualContent = 30,
+  // Deprecated - Do not use.
+  kVirtualContentDeprecated = 30,
   [MinVersion=11] kAriaValueText = 46,
 };
 
@@ -705,7 +704,8 @@ enum IntAttribute {
   // Table attributes.
   kTableRowCount = 16,
   kTableColumnCount = 17,
-  kTableHeaderId = 18,
+  // Deprecated - Do not use.
+  kTableHeaderIdDeprecated = 18,
 
   // Table row attributes.
   kTableRowIndex = 19,
@@ -903,9 +903,8 @@ enum BoolAttribute {
   // If a dialog box is marked as explicitly modal
   kModal = 6,
 
-  // If this is set, all of the other fields in this struct should
-  // be ignored and only the locations should change.
-  kUpdateLocationOnly = 7,
+  // Deprecated - Do not use.
+  kUpdateLocationOnlyDeprecated = 7,
 
   // Set on a canvas element if it has fallback content.
   kCanvasHasFallback = 8,
