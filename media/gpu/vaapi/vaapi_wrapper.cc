@@ -2084,6 +2084,28 @@ base::expected<scoped_refptr<VaapiWrapper>, DecoderStatus> VaapiWrapper::Create(
     return base::unexpected(DecoderStatus::Codes::kFailed);
   }
 
+  // VASupportedProfiles applies the driver blocklist (IsBlockedDriver()) only
+  // once per process, using whichever driver backed the VADisplay at that time.
+  // However, the VADisplay is re-initialized whenever a VADisplayStateHandle is
+  // requested after all the previous ones have been destroyed, and libva could
+  // in theory load a different driver then. Therefore, we check the blocklist
+  // again against the driver that actually backs |va_display_state_handle|.
+  const std::string& va_vendor_string =
+      va_display_state_handle->vendor_string();
+  if (IsBlockedDriver(mode, va_profile, va_vendor_string)) {
+    LOG(ERROR) << "The VA-API driver is blocked for va_profile "
+               << vaProfileStr(va_profile) << ": " << va_vendor_string;
+    return base::unexpected(DecoderStatus::Codes::kUnsupportedProfile);
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (mode == kDecodeProtected &&
+      IsBlockedDriver(mode, VAProfileProtected, va_vendor_string)) {
+    LOG(ERROR) << "The VA-API driver is blocked for protected content: "
+               << va_vendor_string;
+    return base::unexpected(DecoderStatus::Codes::kUnsupportedEncryptionMode);
+  }
+#endif
+
   if (mode == kDecode) {
     static const auto decoder_instances_limit =
         VaapiWrapper::GetMaxNumDecoderInstances();
