@@ -278,12 +278,15 @@ void AudioContext::SetSinkIdResolver::Start() {
                audio_utilities::GetSinkIdForTracing(sink_descriptor_));
   DCHECK(IsMainThread());
 
-  if (!resolver_ || !resolver_->GetExecutionContext() || !audio_context_ ||
-      audio_context_->IsContextCleared()) {
+  if (is_started_ || !resolver_ || !resolver_->GetExecutionContext() ||
+      !audio_context_ || audio_context_->IsContextCleared() ||
+      audio_context_->PendingDeviceListUpdates() != 0 ||
+      audio_context_->is_sink_change_event_pending_) {
     // No point in rejecting promise, as it will bail out upon detached
-    // context anyway.
+    // context anyway, or wait until pending updates / sinkchange finish.
     return;
   }
+  is_started_ = true;
 
   // Refer to
   // https://webaudio.github.io/web-audio-api/#validating-sink-identifier for
@@ -408,26 +411,11 @@ void AudioContext::SetSinkIdResolver::OnSetSinkIdComplete(
   CHECK(!resolvers.empty());
   CHECK_EQ(resolvers.front(), this);
   resolvers.pop_front();
-  SetSinkIdResolver* next_resolver = nullptr;
-  if (!resolvers.empty() && audio_context_->PendingDeviceListUpdates() == 0) {
-    next_resolver = resolvers.front();
-  }
 
   HandleOutputDeviceStatus(status);
 
-  // Skip scheduling the next request if the context is no longer active.
-  if (!next_resolver || !audio_context_ || audio_context_->IsContextCleared()) {
-    return;
-  }
-
-  if (ExecutionContext* next_execution_context =
-          audio_context_->GetExecutionContext()) {
-    // Prevent potential stack overflow under heavy load by scheduling the next
-    // resolver start asynchronously instead of invoking it directly.
-    auto next_start_task = blink::BindOnce(&SetSinkIdResolver::Start,
-                                           WrapWeakPersistent(next_resolver));
-    next_execution_context->GetTaskRunner(TaskType::kInternalMediaRealTime)
-        ->PostTask(FROM_HERE, std::move(next_start_task));
+  if (audio_context_) {
+    audio_context_->ScheduleNextSetSinkIdResolver();
   }
 }
 
@@ -2120,6 +2108,8 @@ void AudioContext::NotifySetSinkIdIsDone(
   // queued by the promise resolution above to execute first.
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
   DCHECK(execution_context);
+  DCHECK(!is_sink_change_event_pending_);
+  is_sink_change_event_pending_ = true;
   execution_context->GetTaskRunner(TaskType::kMediaElementEvent)
       ->PostTask(FROM_HERE,
                  blink::BindOnce(&AudioContext::DispatchSinkChangeEvent,
@@ -2129,17 +2119,40 @@ void AudioContext::NotifySetSinkIdIsDone(
 
 void AudioContext::DispatchSinkChangeEvent(ScriptState* script_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
-  if (IsContextCleared() || !script_state->ContextIsValid()) {
+  if (IsContextCleared()) {
+    is_sink_change_event_pending_ = false;
     return;
   }
 
-  ScriptState::Scope scope(script_state);
-
-  DispatchEvent(*Event::Create(event_type_names::kSinkchange));
+  if (script_state->ContextIsValid()) {
+    ScriptState::Scope scope(script_state);
+    DispatchEvent(*Event::Create(event_type_names::kSinkchange));
+  }
 
   if (sink_transition_flag_was_running_) {
     SetContextState(V8AudioContextState::Enum::kRunning);
     sink_transition_flag_was_running_ = false;
+  }
+
+  is_sink_change_event_pending_ = false;
+  ScheduleNextSetSinkIdResolver();
+}
+
+void AudioContext::ScheduleNextSetSinkIdResolver() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
+  if (IsContextCleared() || set_sink_id_resolvers_.empty() ||
+      pending_device_list_updates_ != 0 || is_sink_change_event_pending_) {
+    return;
+  }
+
+  if (ExecutionContext* execution_context = GetExecutionContext()) {
+    // Prevent potential stack overflow under heavy load by scheduling the next
+    // resolver start asynchronously instead of invoking it directly.
+    execution_context->GetTaskRunner(TaskType::kMediaElementEvent)
+        ->PostTask(FROM_HERE,
+                   blink::BindOnce(&SetSinkIdResolver::Start,
+                                   WrapWeakPersistent(
+                                       set_sink_id_resolvers_.front().Get())));
   }
 }
 

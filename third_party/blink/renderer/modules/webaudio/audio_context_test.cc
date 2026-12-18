@@ -503,6 +503,26 @@ v8::Local<v8::Promise> SetSinkIdPromise(AudioContext* context,
       .V8Promise();
 }
 
+class ChainSetSinkId final : public ThenCallable<IDLUndefined, ChainSetSinkId> {
+ public:
+  ChainSetSinkId(AudioContext* context, String sink_id)
+      : context_(context), sink_id_(std::move(sink_id)) {}
+
+  void React(ScriptState* script_state) {
+    EXPECT_EQ(context_->ContextState(), V8AudioContextState::Enum::kSuspended);
+    SetSinkIdPromise(context_, script_state, sink_id_);
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(context_);
+    ThenCallable<IDLUndefined, ChainSetSinkId>::Trace(visitor);
+  }
+
+ private:
+  Member<AudioContext> context_;
+  String sink_id_;
+};
+
 // Runs `callback` once on the first promise rejected without a handler.
 class ScopedPromiseRejectCallback {
   STACK_ALLOCATED();
@@ -2492,6 +2512,42 @@ TEST_F(AudioContextTest, SetSinkIdRunning) {
   EXPECT_TRUE(context->destinationNode()
                   ->GetAudioDestinationHandler()
                   .get_platform_destination_is_playing_for_testing());
+}
+
+// Consecutive setSinkId() calls on a running AudioContext must wait for the
+// pending sinkchange task to restore running state.
+TEST_F(AudioContextTest, SetSinkIdConsecutiveWhileRunning) {
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope scope(script_state);
+  AudioContext* context = CreateAudioContextWithSecurityOrigin();
+  ExpectContextBecomesRunningAsync(context);
+  ExpectContextRunning(context);
+
+  // Back-to-back queued calls.
+  v8::Local<v8::Promise> first =
+      SetSinkIdPromise(context, script_state, kFakeAudioOutput1);
+  v8::Local<v8::Promise> second =
+      SetSinkIdPromise(context, script_state, kFakeAudioOutput2);
+  FlushMediaDevicesDispatcherHost();
+  test::RunPendingTasks();
+  EXPECT_EQ(first->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(second->State(), v8::Promise::kFulfilled);
+  EXPECT_EQ(context->GetSinkDescriptor().SinkId(), kFakeAudioOutput2);
+  ExpectContextRunning(context);
+
+  // Calling setSinkId() from a fulfillment microtask (before the pending
+  // sinkchange task restores running state).
+  context
+      ->setSinkId(script_state,
+                  MakeGarbageCollected<V8UnionAudioSinkOptionsOrString>(
+                      kFakeAudioOutput1),
+                  ASSERT_NO_EXCEPTION)
+      .Then(script_state, MakeGarbageCollected<ChainSetSinkId>(
+                              context, String(kFakeAudioOutput2)));
+  test::RunPendingTasks();
+  EXPECT_EQ(context->GetSinkDescriptor().SinkId(), kFakeAudioOutput2);
+  EXPECT_TRUE(context->GetSetSinkIdResolver().empty());
+  ExpectContextRunning(context);
 }
 
 TEST_F(AudioContextTest, SetSinkIdSuspended) {

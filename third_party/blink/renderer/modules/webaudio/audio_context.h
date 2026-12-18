@@ -118,6 +118,7 @@ class MODULES_EXPORT AudioContext final
     WeakMember<AudioContext> audio_context_;
     Member<ScriptPromiseResolver<IDLUndefined>> resolver_;
     WebAudioSinkDescriptor sink_descriptor_;
+    bool is_started_ = false;
   };
 
   static AudioContext* Create(ExecutionContext*,
@@ -297,6 +298,8 @@ class MODULES_EXPORT AudioContext final
   // ensure that the microtasks queued by the setSinkId() promise resolution
   // execute *before* the synchronous event dispatch, as required by the spec.
   void DispatchSinkChangeEvent(ScriptState* script_state);
+  void ScheduleNextSetSinkIdResolver();
+
   friend class AudioContextAutoplayTest;
   friend class AudioContextTest;
   friend class AudioContextStatsTest;
@@ -590,6 +593,9 @@ class MODULES_EXPORT AudioContext final
   // `wasRunning` flag for `setSinkId()` state transition. See the
   // implementation of `NotifySetSinkIdBegins()` for details.
   bool sink_transition_flag_was_running_ = false;
+
+  // True while a `DispatchSinkChangeEvent()` task is queued or running.
+  bool is_sink_change_event_pending_ = false;
 
   // To keep the record of any render errors reported from the infra during
   // the life cycle of the context.
