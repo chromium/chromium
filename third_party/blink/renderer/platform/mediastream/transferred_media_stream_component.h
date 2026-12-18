@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_TRANSFERRED_MEDIA_STREAM_COMPONENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_TRANSFERRED_MEDIA_STREAM_COMPONENT_H_
 
+#include <cstdint>
+
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/blink/public/platform/media/video_capture.h"
@@ -48,7 +50,7 @@ class PLATFORM_EXPORT TransferredMediaStreamComponent final
   MediaStreamSource* Source() const override;
 
   String Id() const override;
-  int UniqueId() const override;
+  uint64_t UniqueId() const override;
   MediaStreamSource::StreamType GetSourceType() const override;
   const String& GetSourceName() const override;
   MediaStreamSource::ReadyState GetReadyState() const override;

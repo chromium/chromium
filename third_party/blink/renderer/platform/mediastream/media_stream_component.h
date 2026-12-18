@@ -32,6 +32,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_MEDIA_STREAM_COMPONENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_MEDIASTREAM_MEDIA_STREAM_COMPONENT_H_
 
+#include <cstdint>
+
 #include "base/functional/callback_forward.h"
 #include "third_party/blink/public/platform/media/video_capture.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_media_stream_sink.h"
@@ -63,8 +65,9 @@ class PLATFORM_EXPORT MediaStreamComponent : public GarbageCollectedMixin {
   // |RTCPeerConnection|s or a remote track ID is signaled to be added, removed
   // and then re-added resulting in a new track object the second time around.
   virtual String Id() const = 0;
-  // Uniquely identifies this component.
-  virtual int UniqueId() const = 0;
+  // Uniquely identifies this component within the process. Uninitialized
+  // transferred components return 0.
+  virtual uint64_t UniqueId() const = 0;
   virtual MediaStreamSource::StreamType GetSourceType() const = 0;
   virtual const String& GetSourceName() const = 0;
   virtual MediaStreamSource::ReadyState GetReadyState() const = 0;
