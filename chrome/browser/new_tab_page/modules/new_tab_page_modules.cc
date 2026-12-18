@@ -12,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
+#include "build/build_config.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/modules_switches.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
@@ -57,10 +58,12 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
                          IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE);
   }
 
+#if !BUILDFLAG(IS_ANDROID)
   if (ntp_features::kNtpWidgetPlatformChromeShortcutsParam.Get()) {
     details.emplace_back(ntp_modules::kChromeShortcutsModuleId,
                          IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE);
   }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   if (ntp_features::kNtpWidgetPlatformOpenWindowsParam.Get()) {
     details.emplace_back(ntp_modules::kOpenWindowsModuleId,

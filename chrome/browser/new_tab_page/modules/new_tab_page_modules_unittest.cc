@@ -95,6 +95,14 @@ constexpr bool IsDriveSupportedOnOs() {
 #endif
 }
 
+constexpr bool IsChromeShortcutsSupportedOnOs() {
+#if BUILDFLAG(IS_ANDROID)
+  return false;
+#else
+  return true;
+#endif
+}
+
 }  // namespace
 
 class NewTabPageModulesTest : public testing::Test {
@@ -171,7 +179,9 @@ TEST_F(NewTabPageModulesTest,
   const std::vector<ntp::ModuleIdDetail> module_id_details =
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
                                /*profile=*/&profile());
-  ASSERT_EQ(IsDriveSupportedOnOs() ? 7u : 6u, module_id_details.size());
+  const size_t expected_size = 5u + (IsDriveSupportedOnOs() ? 1u : 0u) +
+                               (IsChromeShortcutsSupportedOnOs() ? 1u : 0u);
+  ASSERT_EQ(expected_size, module_id_details.size());
   size_t index = 0;
   const auto& calendar_details = module_id_details[index++];
   EXPECT_EQ(ntp_modules::kGoogleCalendarModuleId, calendar_details.id_);
@@ -200,12 +210,14 @@ TEST_F(NewTabPageModulesTest,
   EXPECT_EQ(IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE,
             recently_closed_details.name_message_id_);
   EXPECT_EQ(std::nullopt, recently_closed_details.description_message_id_);
-  const auto& chrome_shortcuts_details = module_id_details[index++];
-  EXPECT_EQ(ntp_modules::kChromeShortcutsModuleId,
-            chrome_shortcuts_details.id_);
-  EXPECT_EQ(IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE,
-            chrome_shortcuts_details.name_message_id_);
-  EXPECT_EQ(std::nullopt, chrome_shortcuts_details.description_message_id_);
+  if (IsChromeShortcutsSupportedOnOs()) {
+    const auto& chrome_shortcuts_details = module_id_details[index++];
+    EXPECT_EQ(ntp_modules::kChromeShortcutsModuleId,
+              chrome_shortcuts_details.id_);
+    EXPECT_EQ(IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE,
+              chrome_shortcuts_details.name_message_id_);
+    EXPECT_EQ(std::nullopt, chrome_shortcuts_details.description_message_id_);
+  }
   const auto& open_windows_details = module_id_details[index++];
   EXPECT_EQ(ntp_modules::kOpenWindowsModuleId, open_windows_details.id_);
   EXPECT_EQ(IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE,
@@ -383,7 +395,8 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadParamDisabled) {
   EXPECT_FALSE(HasModuleId(module_id_details, ntp_modules::kLaunchpadModuleId));
   EXPECT_TRUE(
       HasModuleId(module_id_details, ntp_modules::kRecentlyClosedModuleId));
-  EXPECT_TRUE(
+  EXPECT_EQ(
+      IsChromeShortcutsSupportedOnOs(),
       HasModuleId(module_id_details, ntp_modules::kChromeShortcutsModuleId));
 }
 
@@ -399,7 +412,8 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_ChromeShortcutsSignedOut) {
   const std::vector<ntp::ModuleIdDetail> module_id_details =
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
                                /*profile=*/&profile());
-  EXPECT_TRUE(
+  EXPECT_EQ(
+      IsChromeShortcutsSupportedOnOs(),
       HasModuleId(module_id_details, ntp_modules::kChromeShortcutsModuleId));
 }
 

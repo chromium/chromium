@@ -7538,11 +7538,11 @@ const FeatureEntry kFeatureEntries[] = {
     {"ntp-shortcuts-redesign", flag_descriptions::kNtpShortcutsRedesignName,
      flag_descriptions::kNtpShortcutsRedesignDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(ntp_features::kNtpShortcutsRedesign)},
+#endif  // !BUILDFLAG(IS_ANDROID)
 
     {"ntp-widget-platform", flag_descriptions::kNtpWidgetPlatformName,
-     flag_descriptions::kNtpWidgetPlatformDescription, kOsDesktop,
+     flag_descriptions::kNtpWidgetPlatformDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(ntp_features::kNtpWidgetPlatform)},
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(CHROME_WIDE_ECHO_CANCELLATION)
     {"chrome-wide-echo-cancellation",
