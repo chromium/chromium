@@ -2089,9 +2089,6 @@ GridLanesLayoutAlgorithm::PlaceGridLanesItemsForFragmentation(
       if (!has_inflow_child_break_inside_lane[grid_lane_idx]) {
         grid_lanes[grid_lane_idx].has_unfinished_items = false;
       }
-
-      // TODO(almaher): Additional tracking needed for offset adjustments and
-      // for container separation tracking.
     }
   }
 
@@ -2437,12 +2434,8 @@ void GridLanesLayoutAlgorithm::ApplyStackingAxisAlignment(
                        : item_style.ResolvedJustifySelf(normal_value, &style);
 
     if (stacking_alignment.GetComputedPosition() == ItemPosition::kStretch) {
-      // TODO(celestepan): Whether or not the explicit size overrides stretch
-      // alignment is still in discussion with the CSSWG:
-      // https://github.com/w3c/csswg-drafts/issues/13950.
-      //
-      // At the moment, we are assuming that if a stretch item has an explicit
-      // size, then no alignment changes should be made to it.
+      // As in flex and grid, stretch alignment doesn't override an explicit
+      // size: https://github.com/w3c/csswg-drafts/issues/13950.
       const bool has_explicit_stacking_size =
           is_for_columns ? !item_style.LogicalHeight().IsAuto()
                          : !item_style.LogicalWidth().IsAuto();
@@ -2955,11 +2948,8 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
                            final_start_offset_in_stacking_axis;
 
       // Adjust item's position in the track based on style. We only want offset
-      // applied to the grid axis at the moment.
-      //
-      // TODO(celestepan): Update alignment logic if needed once we resolve on
-      // https://github.com/w3c/csswg-drafts/issues/10275.
-
+      // applied to the grid axis here (alignment is handled in
+      // ApplyStackingAxisAlignment).
       const auto inline_alignment = is_for_columns
                                         ? grid_lanes_item.Alignment(kForColumns)
                                         : AxisEdge::kStart;
@@ -4598,9 +4588,6 @@ void GridLanesLayoutAlgorithm::ComputeBaselineAlignment(
 
   // Pass `nullopt` so that subgrids handle baseline alignment for both axes,
   // since a subgrid nested in grid-lanes may have a standalone axis.
-  //
-  // TODO(almaher): We will eventually need to handle this in a different
-  // way once we support grid lanes subgrids.
   ComputeBaselineAlignmentForEachSubgrid(sizing_subtree, *this, layout_tree,
                                          /*opt_track_direction=*/std::nullopt,
                                          SizingConstraint::kLayout,
