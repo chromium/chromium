@@ -5,7 +5,6 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_SAFE_BROWSING_AW_ADVANCED_PROTECTION_STATUS_MANAGER_BRIDGE_H_
 #define ANDROID_WEBVIEW_BROWSER_SAFE_BROWSING_AW_ADVANCED_PROTECTION_STATUS_MANAGER_BRIDGE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
 

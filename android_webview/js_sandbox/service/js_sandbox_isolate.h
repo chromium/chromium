@@ -12,7 +12,6 @@
 
 #include "android_webview/js_sandbox/service/js_sandbox_memory_budget.h"
 #include "android_webview/js_sandbox/service/js_sandbox_message_port.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
 #include "base/files/scoped_file.h"
@@ -20,6 +19,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "v8/include/cppgc/persistent.h"
 #include "v8/include/v8-array-buffer.h"
 #include "v8/include/v8-inspector.h"
@@ -50,18 +50,17 @@ class JsSandboxMessagePort;
 
 class JsSandboxIsolate {
  public:
-  explicit JsSandboxIsolate(const base::android::JavaRef<jobject>& j_isolate_,
+  explicit JsSandboxIsolate(jni_zero::JavaRef<jobject> j_isolate_,
                             size_t max_heap_size_bytes);
   ~JsSandboxIsolate();
 
   bool EvaluateJavascript(std::string&& code,
-                          const base::android::JavaRef<jobject>& j_callback);
-  bool EvaluateJavascriptWithFd(
-      const int32_t fd,
-      const int64_t length,
-      const int64_t offset,
-      const base::android::JavaRef<jobject>& j_callback,
-      const base::android::JavaRef<jobject>& pfd);
+                          jni_zero::JavaRef<jobject> j_callback);
+  bool EvaluateJavascriptWithFd(const int32_t fd,
+                                const int64_t length,
+                                const int64_t offset,
+                                jni_zero::JavaRef<jobject> j_callback,
+                                jni_zero::JavaRef<jobject> pfd);
   void DestroyNative();
   bool ProvideNamedData(const std::string& name,
                         const int32_t fd,
@@ -69,9 +68,8 @@ class JsSandboxIsolate {
   // May enable or disable inspection, as needed.
   void SetConsoleEnabled(bool enable);
 
-  void ProvideMessagePort(
-      std::string name,
-      const base::android::JavaRef<jobject>& j_message_port);
+  void ProvideMessagePort(std::string name,
+                          jni_zero::JavaRef<jobject> j_message_port);
 
   gin::ContextHolder* GetContextHolder();
 
@@ -110,16 +108,16 @@ class JsSandboxIsolate {
       int fd,
       int64_t length,
       int64_t offset,
-      base::android::ScopedJavaGlobalRef<jobject> pfd,
+      jni_zero::ScopedJavaGlobalRef<jobject> pfd,
       scoped_refptr<JsSandboxIsolateCallback> callback);
   void ReadFileDescriptorOnThread(
       int fd,
       int64_t length,
       int64_t offset,
-      base::android::ScopedJavaGlobalRef<jobject> pfd,
+      jni_zero::ScopedJavaGlobalRef<jobject> pfd,
       scoped_refptr<JsSandboxIsolateCallback> callback);
   void ReportFileDescriptorIOError(
-      base::android::ScopedJavaGlobalRef<jobject> pfd,
+      jni_zero::ScopedJavaGlobalRef<jobject> pfd,
       scoped_refptr<JsSandboxIsolateCallback> callback,
       std::string errorMessage);
 
@@ -155,7 +153,7 @@ class JsSandboxIsolate {
 
   void ProvideMessagePortOnIsolateThread(
       std::string name,
-      const base::android::ScopedJavaGlobalRef<jobject> j_message_port);
+      const jni_zero::ScopedJavaGlobalRef<jobject> j_message_port);
 
   // Remove a callback from the ongoing_evaluation_callbacks_ set and return it.
   //
@@ -164,7 +162,7 @@ class JsSandboxIsolate {
       const scoped_refptr<JsSandboxIsolateCallback>& callback);
 
   // Java-side JsSandboxIsolate object corresponding to this isolate.
-  const base::android::ScopedJavaGlobalRef<jobject> j_isolate_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> j_isolate_;
 
   // V8 heap size limit. Must be non-negative.
   //

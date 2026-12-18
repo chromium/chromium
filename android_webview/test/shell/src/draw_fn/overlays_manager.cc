@@ -118,10 +118,9 @@ void OverlaysManager::RemoveOverlays(FunctorData& functor) {
   }
 }
 
-void OverlaysManager::SetSurface(
-    int current_functor,
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface) {
+void OverlaysManager::SetSurface(int current_functor,
+                                 JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> surface) {
   if (java_surface_.j_surface().obj() == surface.obj()) {
     return;
   }

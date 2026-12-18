@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/run_loop.h"
@@ -26,6 +24,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace android_webview {
@@ -96,8 +95,8 @@ class AwContentsIoThreadClientTest : public testing::Test {
 
 TEST_F(AwContentsIoThreadClientTest,
        AssociateRegistersPreExistingLiveSubframeAndHandlesSpeculativeRfh) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> fake_java_client(
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> fake_java_client(
       base::android::ConvertUTF8ToJavaString(env, "fake_client"));
 
   // Pre-attach live subframe plus committing a pre-attach speculative RFH.

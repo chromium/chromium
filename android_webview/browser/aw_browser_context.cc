@@ -38,10 +38,8 @@
 #include "android_webview/common/aw_switches.h"
 #include "android_webview/common/crash_reporter/crash_keys.h"
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/base_paths_posix.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -243,7 +241,7 @@ AwBrowserContext::AwBrowserContext(std::string name,
 
 AwBrowserContext::~AwBrowserContext() {
   if (obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     obj_->onNativeDestroyed(env);
     obj_.Reset();
   }
@@ -689,7 +687,7 @@ void AwBrowserContext::ClearPersistentOriginTrialStorageForTesting() {
 jni_zero::ScopedJavaLocalRef<JAwBrowserContext>
 AwBrowserContext::GetJavaBrowserContext() {
   if (!obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     obj_ = AwBrowserContextJni::create(
         env, jni_zero::MakeRaw(this), name_, relative_path_.value(),
         GetCookieManager()->GetJavaCookieManager().As<JAwCookieManager>(),
@@ -893,9 +891,9 @@ void AwBrowserContext::AddQuicHints(
 }
 
 void AwBrowserContext::SetServiceWorkerIoThreadClient(
-    const base::android::JavaRef<jobject>& io_thread_client) {
+    jni_zero::JavaRef<jobject> io_thread_client) {
   sw_io_thread_client_ =
-      base::android::ScopedJavaGlobalRef<jobject>(io_thread_client);
+      jni_zero::ScopedJavaGlobalRef<jobject>(io_thread_client);
 }
 
 int AwBrowserContext::AllowedPrerenderingCount() const {
@@ -928,8 +926,8 @@ void AwBrowserContext::WarmUpSpareRenderer() {
 
 std::unique_ptr<AwContentsIoThreadClient>
 AwBrowserContext::GetServiceWorkerIoThreadClientThreadSafe() {
-  base::android::ScopedJavaLocalRef<jobject> java_delegate =
-      base::android::ScopedJavaLocalRef<jobject>(sw_io_thread_client_);
+  jni_zero::ScopedJavaLocalRef<jobject> java_delegate =
+      jni_zero::ScopedJavaLocalRef<jobject>(sw_io_thread_client_);
   if (java_delegate) {
     return std::make_unique<AwContentsIoThreadClient>(java_delegate);
   }
@@ -941,7 +939,7 @@ bool AwBrowserContext::ShouldBlockServiceWorkerNetworkLoads() {
   if (!obj_) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return obj_->shouldBlockServiceWorkerNetworkLoads(env);
 }
 
@@ -984,13 +982,13 @@ void AwBrowserContext::DeleteContext(const base::FilePath& relative_path) {
   bool cache_deleted = base::DeletePathRecursively(cache_path);
   CHECK(cache_deleted);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   AwBrowserContextJni::deleteSharedPreferences(env, relative_path.value());
 }
 blink::mojom::PermissionStatus AwBrowserContext::GetGeolocationPermission(
     const GURL& origin) const {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!obj_) {
     return blink::mojom::PermissionStatus::ASK;
   }

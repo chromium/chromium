@@ -8,12 +8,11 @@
 #include <string>
 
 #include "android_webview/js_sandbox/service/js_sandbox_isolate.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "gin/wrappable.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "v8/include/v8-traced-handle.h"
 
 namespace gin {
@@ -38,11 +37,10 @@ class JsSandboxMessagePort : public gin::Wrappable<JsSandboxMessagePort> {
 
   static JsSandboxMessagePort* Create(
       JsSandboxIsolate* js_sandbox_isolate,
-      const base::android::JavaRef<jobject>& j_message_port);
+      jni_zero::JavaRef<jobject> j_message_port);
 
-  explicit JsSandboxMessagePort(
-      JsSandboxIsolate* js_sandbox_isolate,
-      const base::android::JavaRef<jobject>& j_message_port);
+  explicit JsSandboxMessagePort(JsSandboxIsolate* js_sandbox_isolate,
+                                jni_zero::JavaRef<jobject> j_message_port);
   ~JsSandboxMessagePort() override;
 
   JsSandboxMessagePort(const JsSandboxMessagePort&) = delete;
@@ -56,10 +54,9 @@ class JsSandboxMessagePort : public gin::Wrappable<JsSandboxMessagePort> {
   // JNI entry point for receiving array buffer messages.
   // Called from a Binder thread.
   // Offloads array buffer handling to the isolate thread.
-  void HandleArrayBuffer(
-      JNIEnv* env,
-      const base::android::JavaRef<jbyteArray>& j_array_buffer,
-      int64_t size);
+  void HandleArrayBuffer(JNIEnv* env,
+                         jni_zero::JavaRef<jbyteArray> j_array_buffer,
+                         int64_t size);
 
   // Closes the message port.
   //
@@ -116,11 +113,11 @@ class JsSandboxMessagePort : public gin::Wrappable<JsSandboxMessagePort> {
   void HandleStringOnIsolateThread(std::string string, size_t size);
   // Executes onmessage callback with the given ArrayBuffer as a MessageEvent.
   void HandleArrayBufferOnIsolateThread(
-      base::android::ScopedJavaGlobalRef<jbyteArray> j_array_buffer,
+      jni_zero::ScopedJavaGlobalRef<jbyteArray> j_array_buffer,
       size_t size);
 
   // Java-side JsSandboxMessagePort object corresponding to this message port.
-  base::android::ScopedJavaGlobalRef<jobject> j_js_sandbox_message_port_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_js_sandbox_message_port_;
   // Called for each message received.
   v8::TracedReference<v8::Function> onmessage_;
   // Used to interact with the isolate that owns this message port.

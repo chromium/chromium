@@ -9,8 +9,6 @@
 
 #include "android_webview/browser/aw_contents_io_thread_client.h"
 #include "android_webview/common/aw_features.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -34,11 +32,12 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace android_webview {
 
@@ -49,7 +48,7 @@ class AwWebContentsDelegateTest : public testing::Test {
   void SetUp() override {
     JNIEnv* env = AttachCurrentThread();
     delegate_ = std::make_unique<AwWebContentsDelegate>(
-        env, base::android::ScopedJavaLocalRef<jobject>());
+        env, jni_zero::ScopedJavaLocalRef<jobject>());
   }
 
   void TearDown() override {

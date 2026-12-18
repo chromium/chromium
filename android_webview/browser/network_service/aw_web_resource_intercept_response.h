@@ -12,9 +12,8 @@
 
 #include "android_webview/browser_jni_headers/AwWebResourceInterceptResponse_shared_jni.h"
 #include "base/android/java_runtime.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace embedder_support {
 class WebResourceResponse;
@@ -34,8 +33,7 @@ class AwWebResourceInterceptResponse {
 
   // It is expected that |obj| is an instance of the Java-side
   // org.chromium.android_webview.AwWebResourceInterceptResponse class.
-  explicit AwWebResourceInterceptResponse(
-      const base::android::JavaRef<jobject>& obj);
+  explicit AwWebResourceInterceptResponse(jni_zero::JavaRef<jobject> obj);
 
   ~AwWebResourceInterceptResponse();
 
@@ -52,7 +50,7 @@ class AwWebResourceInterceptResponse {
       JNIEnv* env) const;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace android_webview

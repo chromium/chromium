@@ -9,7 +9,6 @@
 #include "android_webview/browser/gfx/compositor_frame_consumer.h"
 #include "android_webview/browser/gfx/render_thread_manager.h"
 #include "android_webview/public/browser/draw_fn.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/circular_deque.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkRefCnt.h"

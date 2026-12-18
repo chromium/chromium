@@ -9,8 +9,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/lru_cache.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
@@ -82,7 +80,7 @@ class AwPreconnector : public content::PreconnectManager::Delegate,
   // Preconnects to the given URL. Returns false if the URL is invalid.
   bool Preconnect(JNIEnv* env, const GURL& url);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaAwPreconnector();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaAwPreconnector();
 
   // PreconnectManager::Delegate:
   void PreconnectInitiated(const GURL& url,
@@ -165,7 +163,7 @@ class AwPreconnector : public content::PreconnectManager::Delegate,
   // (`kWebViewPrewarmDictionaryOnPreconnectMaxEntries`) is exceeded.
   PrewarmedDictionaryMap prewarmed_shared_dictionaries_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   base::WeakPtrFactory<AwPreconnector> weak_factory_{this};
 };
 

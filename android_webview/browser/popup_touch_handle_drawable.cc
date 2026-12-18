@@ -7,13 +7,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/PopupTouchHandleDrawable_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
 PopupTouchHandleDrawable::PopupTouchHandleDrawable(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj)
+    jni_zero::JavaRef<jobject> obj)
     : java_ref_(env, obj),
       drawable_horizontal_padding_ratio_(
           Java_PopupTouchHandleDrawable_getHorizontalPaddingRatio(env)) {

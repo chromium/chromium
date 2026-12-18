@@ -7,6 +7,7 @@
 
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -30,7 +31,7 @@ class AwContextMenuHelper
   explicit AwContextMenuHelper(content::WebContents* web_contents);
   friend class content::WebContentsUserData<AwContextMenuHelper>;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

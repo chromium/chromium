@@ -5,16 +5,15 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_POPUP_TOUCH_HANDLE_DRAWABLE_H_
 #define ANDROID_WEBVIEW_BROWSER_POPUP_TOUCH_HANDLE_DRAWABLE_H_
 
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/touch_selection/touch_handle.h"
-
-#include "base/android/jni_weak_ref.h"
 
 namespace android_webview {
 
 // Touch handle drawable backed by an Android PopupWindow.
 class PopupTouchHandleDrawable : public ui::TouchHandleDrawable {
  public:
-  PopupTouchHandleDrawable(JNIEnv* env, const jni_zero::JavaRef<jobject>& obj);
+  PopupTouchHandleDrawable(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
 
   PopupTouchHandleDrawable(const PopupTouchHandleDrawable&) = delete;
   PopupTouchHandleDrawable& operator=(const PopupTouchHandleDrawable&) = delete;
@@ -32,7 +31,7 @@ class PopupTouchHandleDrawable : public ui::TouchHandleDrawable {
   float GetDrawableHorizontalPaddingRatio() const override;
 
  private:
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 
   const float drawable_horizontal_padding_ratio_;
 };

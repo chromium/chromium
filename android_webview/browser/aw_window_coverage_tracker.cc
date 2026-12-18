@@ -4,9 +4,8 @@
 
 #include "android_webview/browser/aw_browser_process.h"
 #include "android_webview/browser/metrics/visibility_metrics_logger.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after JNI headers.
 #include "android_webview/browser_jni_headers/AwWindowCoverageTracker_jni.h"
@@ -19,8 +18,8 @@ namespace android_webview {
 static void JNI_AwWindowCoverageTracker_UpdateScreenCoverage(
     JNIEnv* env,
     int32_t global_percentage,
-    const base::android::JavaRef<jobjectArray>& jschemes,
-    const base::android::JavaRef<jintArray>& jscheme_percentages) {
+    jni_zero::JavaRef<jobjectArray> jschemes,
+    jni_zero::JavaRef<jintArray> jscheme_percentages) {
   std::vector<std::string> schemes;
   AppendJavaStringArrayToStringVector(env, jschemes, &schemes);
 

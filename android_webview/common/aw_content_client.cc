@@ -11,7 +11,6 @@
 #include "android_webview/common/aw_resource.h"
 #include "android_webview/common/crash_reporter/crash_keys.h"
 #include "android_webview/common/url_constants.h"
-#include "base/android/jni_android.h"
 #include "base/command_line.h"
 #include "base/debug/crash_logging.h"
 #include "base/feature_list.h"
@@ -32,6 +31,7 @@
 #include "gpu/config/gpu_util.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/widevine/cdm/buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -165,8 +165,8 @@ base::TimeDelta AwContentClient::GetIgnoreDuplicateNavsThreshold() const {
 
 bool IsDisableOriginTrialsSafeModeActionOn() {
   // TODO(crbug.com/393461816) - fix origin trial safemode for renderers.
-  if (base::android::IsJavaAvailable()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+  if (jni_zero::GetVM() != nullptr) {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return Java_DisableOriginTrialsSafeModeUtils_isDisableOriginTrialsEnabled(
         env);
   } else {

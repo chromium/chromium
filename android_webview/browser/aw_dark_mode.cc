@@ -6,7 +6,6 @@
 
 #include "android_webview/browser/aw_contents.h"
 #include "android_webview/common/aw_features.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/web_contents.h"
@@ -17,8 +16,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwDarkMode_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 namespace {
@@ -34,8 +33,8 @@ bool IsForceDarkEnabled(content::WebContents* web_contents) {
 // static
 static jni_zero::JniRawPtr<AwDarkMode> JNI_AwDarkMode_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> obj,
+    JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   DCHECK(web_contents);
@@ -56,14 +55,14 @@ AwDarkMode* AwDarkMode::FromWebContents(content::WebContents* contents) {
 }
 
 AwDarkMode::AwDarkMode(JNIEnv* env,
-                       const jni_zero::JavaRef<jobject>& obj,
+                       jni_zero::JavaRef<jobject> obj,
                        content::WebContents* web_contents)
     : content::WebContentsObserver(web_contents), jobj_(env, obj) {
   web_contents->SetUserData(kAwDarkModeUserDataKey, base::WrapUnique(this));
 }
 
 AwDarkMode::~AwDarkMode() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> scoped_obj = jobj_.get(env);
   if (scoped_obj)
     Java_AwDarkMode_onNativeObjectDestroyed(env, scoped_obj);
@@ -156,7 +155,7 @@ void AwDarkMode::PopulateWebPreferencesForLegacy(
 }
 
 bool AwDarkMode::IsAppUsingDarkTheme() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> scoped_obj = jobj_.get(env);
   if (!scoped_obj)
     return false;

@@ -9,12 +9,12 @@
 #include <map>
 
 #include "android_webview/browser/lifecycle/webview_app_state_observer.h"
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -111,7 +111,7 @@ class AwContentsLifecycleNotifier {
   WebViewAppStateObserver::State app_state_ =
       WebViewAppStateObserver::State::kDestroyed;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

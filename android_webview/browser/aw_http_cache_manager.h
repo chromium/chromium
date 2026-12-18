@@ -9,9 +9,9 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "components/prefs/pref_name_set.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PrefRegistrySimple;
 
@@ -38,7 +38,7 @@ class AwHttpCacheManager {
   AwHttpCacheManager& operator=(const AwHttpCacheManager&) = delete;
 
   // Get the corresponding AwHttpCacheManager Java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaHttpCacheManager();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaHttpCacheManager();
 
   // |PrefRegistrySimple| must be non-null.
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
@@ -79,7 +79,7 @@ class AwHttpCacheManager {
   const raw_ref<AwBrowserContext> browser_context_;
 
   // Corresponding AwHttpCacheManager Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // Stores the last value passed to SetQuotaBytes (or the default if
   // UseDefaultQuota was called). Used only for histograms.

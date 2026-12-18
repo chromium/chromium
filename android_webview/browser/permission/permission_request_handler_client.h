@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 
 namespace android_webview {

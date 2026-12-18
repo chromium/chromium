@@ -10,7 +10,6 @@
 
 #include "android_webview/browser/aw_cookie_access_policy.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/circular_deque.h"
 #include "base/files/file_path.h"
 #include "base/gtest_prod_util.h"
@@ -21,6 +20,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
 
@@ -119,7 +119,7 @@ class CookieManager {
       mojo::PendingRemote<network::mojom::CookieStoreReadyCallback>
           ready_callback);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaCookieManager();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaCookieManager();
 
   // Configure whether or not this CookieManager should workaround cookies
   // specified for insecure URLs with the 'Secure' directive. See
@@ -271,7 +271,7 @@ class CookieManager {
   base::FilePath GetContextPath() const;
 
   // Java object reference.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // If this is the CookieManager for the default profile this will be null,
   // otherwise it will point to the non-default AwBrowserContext which owns the

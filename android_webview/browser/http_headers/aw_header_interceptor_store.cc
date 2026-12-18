@@ -9,11 +9,11 @@
 #include <vector>
 
 #include "android_webview/browser/request_matcher/aw_request_matcher.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwHeaderInterceptorStore_jni.h"
@@ -23,7 +23,7 @@ namespace android_webview {
 AwHeaderInterceptorStore::InterceptorEntry::InterceptorEntry(
     int32_t id,
     std::unique_ptr<AwRequestMatcher> request_matcher,
-    base::android::ScopedJavaGlobalRef<jobject> interceptor)
+    jni_zero::ScopedJavaGlobalRef<jobject> interceptor)
     : id(id),
       request_matcher(std::move(request_matcher)),
       interceptor(std::move(interceptor)) {}
@@ -40,7 +40,7 @@ AwHeaderInterceptorStore& AwHeaderInterceptorStore::operator=(
     AwHeaderInterceptorStore&&) = default;
 
 int32_t AwHeaderInterceptorStore::AddInterceptor(
-    base::android::ScopedJavaGlobalRef<jobject> interceptor,
+    jni_zero::ScopedJavaGlobalRef<jobject> interceptor,
     std::unique_ptr<AwRequestMatcher> request_matcher) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
   int32_t id = next_id_++;
@@ -54,7 +54,7 @@ int32_t AwHeaderInterceptorStore::AddInterceptor(
 
 int32_t AwHeaderInterceptorStore::AddInterceptorFromJava(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& interceptor,
+    jni_zero::JavaRef<jobject> interceptor,
     const std::vector<std::string>& url_patterns) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -65,9 +65,8 @@ int32_t AwHeaderInterceptorStore::AddInterceptorFromJava(
     return -1;
   }
 
-  return AddInterceptor(
-      base::android::ScopedJavaGlobalRef<jobject>(interceptor),
-      std::move(matcher.value()));
+  return AddInterceptor(jni_zero::ScopedJavaGlobalRef<jobject>(interceptor),
+                        std::move(matcher.value()));
 }
 
 void AwHeaderInterceptorStore::RemoveInterceptor(int32_t id) {

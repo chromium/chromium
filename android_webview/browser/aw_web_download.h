@@ -8,11 +8,11 @@
 #include <cstdint>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_target_info.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -70,7 +70,7 @@ class AwWebDownload final : public download::DownloadItem::Observer {
   // Called from Java on the UI thread.
   // Uses `target` (an absolute file path or a content:// URI) as the download
   // target and reports the outcome to `java_download`.
-  void SaveTo(const base::android::JavaRef<jobject>& java_download,
+  void SaveTo(jni_zero::JavaRef<jobject> java_download,
               const std::string& target);
   void Cancel();
 
@@ -88,7 +88,7 @@ class AwWebDownload final : public download::DownloadItem::Observer {
   // Null once the embedder decided or the download ended.
   download::DownloadTargetCallback target_callback_;
   // Set while the result of saveTo() is pending.
-  base::android::ScopedJavaGlobalRef<jobject> java_download_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_download_;
 };
 
 }  // namespace android_webview

@@ -7,7 +7,6 @@
 #include "android_webview/common/aw_features.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/strings/string_util.h"
 #include "content/public/common/content_features.h"
 #include "net/http/http_no_vary_search_data.h"
@@ -21,7 +20,7 @@ namespace android_webview {
 
 net::HttpRequestHeaders GetAdditionalHeadersFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params) {
+    jni_zero::JavaRef<jobject> prefetch_params) {
   // TODO(crbug.com/372915075): Implement tests for adding additional headers.
   net::HttpRequestHeaders additional_headers = {};
   if (prefetch_params) {
@@ -38,12 +37,12 @@ net::HttpRequestHeaders GetAdditionalHeadersFromPrefetchParameters(
 std::optional<net::HttpNoVarySearchData>
 GetExpectedNoVarySearchFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params) {
+    jni_zero::JavaRef<jobject> prefetch_params) {
   // TODO(crbug.com/372915075): Implement tests for constructing expected no
   // vary search.
   std::optional<net::HttpNoVarySearchData> expected_no_vary_search;
   if (prefetch_params) {
-    base::android::ScopedJavaLocalRef<jobject> no_vary_search_jobj =
+    jni_zero::ScopedJavaLocalRef<jobject> no_vary_search_jobj =
         Java_AwPrefetchParameters_getExpectedNoVarySearch(env, prefetch_params);
 
     if (no_vary_search_jobj) {
@@ -73,7 +72,7 @@ GetExpectedNoVarySearchFromPrefetchParameters(
 
 bool GetIsJavaScriptEnabledFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params) {
+    jni_zero::JavaRef<jobject> prefetch_params) {
   if (!prefetch_params) {
     return false;
   }
@@ -82,12 +81,12 @@ bool GetIsJavaScriptEnabledFromPrefetchParameters(
 
 std::optional<int> GetVariationsIdFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params) {
+    jni_zero::JavaRef<jobject> prefetch_params) {
   if (!prefetch_params) {
     return std::nullopt;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> j_integer =
+  jni_zero::ScopedJavaLocalRef<jobject> j_integer =
       Java_AwPrefetchParameters_getVariationsId(env, prefetch_params);
   if (!j_integer) {
     return std::nullopt;

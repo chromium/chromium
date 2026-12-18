@@ -16,8 +16,8 @@
 #include "android_webview/browser_jni_headers/AndroidMetricsLogUploader_jni.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
 
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace metrics {
 

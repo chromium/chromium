@@ -14,7 +14,6 @@
 
 #include "android_webview/browser/aw_settings.h"
 #include "android_webview/browser/http_headers/aw_header_interceptor_store.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback_forward.h"
@@ -24,6 +23,7 @@
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/global_routing_id.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -117,7 +117,7 @@ class AwContentsIoThreadClient {
   // AwContentsIoThreadClient Java interface) with the |web_contents|.
   // This should be called at most once per |web_contents|.
   static void Associate(content::WebContents* web_contents,
-                        const base::android::JavaRef<jobject>& jclient);
+                        jni_zero::JavaRef<jobject> jclient);
 
   // Marks a newly created popup `web_contents` as pending on the UI thread so
   // framed URL loader factories created for it defer requests until
@@ -132,8 +132,7 @@ class AwContentsIoThreadClient {
       content::WebContents* web_contents);
 
   // |jclient| must hold a non-null Java object.
-  explicit AwContentsIoThreadClient(
-      const base::android::JavaRef<jobject>& jclient);
+  explicit AwContentsIoThreadClient(jni_zero::JavaRef<jobject> jclient);
 
   AwContentsIoThreadClient(const AwContentsIoThreadClient&) = delete;
   AwContentsIoThreadClient& operator=(const AwContentsIoThreadClient&) = delete;
@@ -224,7 +223,7 @@ class AwContentsIoThreadClient {
   bool ShouldIncludeCookiesOnIntercept() const;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace android_webview

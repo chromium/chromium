@@ -78,6 +78,7 @@
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trial_feature.mojom-shared.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -561,7 +562,7 @@ void InterceptedRequest::InterceptResponseReceived(
   AwProxyingURLLoaderFactory::SetRequestedWithHeader(
       request_, request_.cors_exempt_headers);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (async_result.response && async_result.response->RaisedException(env)) {
     // The JNI handler has already raised an exception. Fail the resource load
     // as it may be insecure to load on error.

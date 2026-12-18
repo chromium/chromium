@@ -9,15 +9,14 @@
 #include <utility>
 
 #include "android_webview/common/url_constants.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "components/embedder_support/android/util/input_stream.h"
 #include "content/public/common/url_constants.h"
 #include "net/base/io_buffer.h"
 #include "net/base/mime_util.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -25,11 +24,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AndroidProtocolHandler_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using embedder_support::InputStream;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 

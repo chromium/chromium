@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -23,7 +23,7 @@ class JsSandboxIsolateCallback final
   };
 
   explicit JsSandboxIsolateCallback(
-      base::android::ScopedJavaGlobalRef<jobject>&& callback,
+      jni_zero::ScopedJavaGlobalRef<jobject>&& callback,
       bool use_fd);
   JsSandboxIsolateCallback(const JsSandboxIsolateCallback&) = delete;
   JsSandboxIsolateCallback& operator=(const JsSandboxIsolateCallback&) = delete;
@@ -47,11 +47,11 @@ class JsSandboxIsolateCallback final
   friend class base::RefCounted<JsSandboxIsolateCallback>;
   ~JsSandboxIsolateCallback();
 
-  base::android::ScopedJavaGlobalRef<jobject> UseCallback();
+  jni_zero::ScopedJavaGlobalRef<jobject> UseCallback();
 
   // Access this via UseCallback() to ensure the callback isn't used multiple
   // times. This value with be reset (null) when it is used.
-  base::android::ScopedJavaGlobalRef<jobject> callback_;
+  jni_zero::ScopedJavaGlobalRef<jobject> callback_;
   // If true, |callback_| is of Java type JsSandboxIsolateFdCallback.
   // If false, |callback_| is of Java type JsSandboxIsolateCallback.
   bool use_fd;

@@ -20,7 +20,6 @@
 #include "base/allocator/partition_alloc_features.h"
 #include "base/allocator/partition_alloc_support.h"
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -59,6 +58,7 @@
 #include "gin/v8_initializer.h"
 #include "js_sandbox_isolate.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "v8/include/v8-array-buffer.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-inspector.h"
@@ -69,8 +69,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/js_sandbox/js_sandbox_jni_headers/JsSandboxIsolate_jni.h"
-
-using base::android::JavaRef;
 
 namespace {
 
@@ -215,7 +213,7 @@ int32_t remapConsoleMessageErrorLevel(
 }
 
 // Converts a V8 inspector (UTF-8 or UTF-16) StringView to a jstring.
-base::android::ScopedJavaLocalRef<jstring> StringViewToJavaString(
+jni_zero::ScopedJavaLocalRef<jstring> StringViewToJavaString(
     JNIEnv* const env,
     const v8_inspector::StringView& string_view) {
   if (string_view.is8Bit()) {
@@ -290,14 +288,14 @@ class JsSandboxIsolate::InspectorClient final
       return;
     }
 
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     const int32_t converted_level = remapConsoleMessageErrorLevel(level);
-    base::android::ScopedJavaLocalRef<jstring> java_string_message =
+    jni_zero::ScopedJavaLocalRef<jstring> java_string_message =
         StringViewToJavaString(env, message);
     // url is actually just the source (file/expression) identifier.
-    base::android::ScopedJavaLocalRef<jstring> java_string_source =
+    jni_zero::ScopedJavaLocalRef<jstring> java_string_source =
         StringViewToJavaString(env, url);
-    base::android::ScopedJavaLocalRef<jstring> java_string_trace;
+    jni_zero::ScopedJavaLocalRef<jstring> java_string_trace;
     if (trace && !trace->isEmpty()) {
       StringViewToJavaString(env, trace->toString()->string());
     }
@@ -313,7 +311,7 @@ class JsSandboxIsolate::InspectorClient final
     if (!isolate_->console_enabled_) {
       return;
     }
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     android_webview::Java_JsSandboxIsolate_consoleClear(
         env, isolate_->j_isolate_, static_cast<int32_t>(context_group_id));
   }
@@ -328,9 +326,8 @@ class JsSandboxIsolate::InspectorClient final
   const raw_ref<JsSandboxIsolate> isolate_;
 };
 
-JsSandboxIsolate::JsSandboxIsolate(
-    const base::android::JavaRef<jobject>& j_isolate,
-    const size_t max_heap_size_bytes)
+JsSandboxIsolate::JsSandboxIsolate(jni_zero::JavaRef<jobject> j_isolate,
+                                   const size_t max_heap_size_bytes)
     : j_isolate_(j_isolate),
       isolate_max_heap_size_bytes_(max_heap_size_bytes),
       memory_budget_(std::make_unique<JsSandboxMemoryBudget>(
@@ -373,10 +370,10 @@ JsSandboxIsolate::~JsSandboxIsolate() {
 // isolate_task_runner_.
 bool JsSandboxIsolate::EvaluateJavascript(
     std::string&& code,
-    const base::android::JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_callback) {
   scoped_refptr<JsSandboxIsolateCallback> callback =
       base::MakeRefCounted<JsSandboxIsolateCallback>(
-          base::android::ScopedJavaGlobalRef<jobject>(j_callback), false);
+          jni_zero::ScopedJavaGlobalRef<jobject>(j_callback), false);
   control_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&JsSandboxIsolate::PostEvaluationToIsolateThread,
@@ -392,17 +389,17 @@ bool JsSandboxIsolate::EvaluateJavascriptWithFd(
     const int32_t fd,
     const int64_t length,
     const int64_t offset,
-    const base::android::JavaRef<jobject>& j_callback,
-    const base::android::JavaRef<jobject>& j_pfd) {
+    jni_zero::JavaRef<jobject> j_callback,
+    jni_zero::JavaRef<jobject> j_pfd) {
   scoped_refptr<JsSandboxIsolateCallback> callback =
       base::MakeRefCounted<JsSandboxIsolateCallback>(
-          base::android::ScopedJavaGlobalRef<jobject>(j_callback), true);
+          jni_zero::ScopedJavaGlobalRef<jobject>(j_callback), true);
 
   control_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&JsSandboxIsolate::PostFileDescriptorReadToIsolateThread,
                      base::Unretained(this), fd, length, offset,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_pfd),
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_pfd),
                      std::move(callback)));
 
   return true;
@@ -449,7 +446,7 @@ void JsSandboxIsolate::PostFileDescriptorReadToIsolateThread(
     int fd,
     int64_t length,
     int64_t offset,
-    base::android::ScopedJavaGlobalRef<jobject> pfd,
+    jni_zero::ScopedJavaGlobalRef<jobject> pfd,
     scoped_refptr<JsSandboxIsolateCallback> callback) {
   cancelable_task_tracker_->PostTask(
       isolate_task_runner_.get(), FROM_HERE,
@@ -515,7 +512,7 @@ void JsSandboxIsolate::ReadFileDescriptorOnThread(
     int fd,
     int64_t length,
     int64_t offset,
-    base::android::ScopedJavaGlobalRef<jobject> pfd,
+    jni_zero::ScopedJavaGlobalRef<jobject> pfd,
     scoped_refptr<JsSandboxIsolateCallback> callback) {
   std::string code;
 
@@ -559,7 +556,7 @@ void JsSandboxIsolate::ReadFileDescriptorOnThread(
     }
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // check for error on the client side irrespective of errorCode
   std::string error =
@@ -577,10 +574,10 @@ void JsSandboxIsolate::ReadFileDescriptorOnThread(
 }
 
 void JsSandboxIsolate::ReportFileDescriptorIOError(
-    base::android::ScopedJavaGlobalRef<jobject> pfd,
+    jni_zero::ScopedJavaGlobalRef<jobject> pfd,
     scoped_refptr<JsSandboxIsolateCallback> callback,
     std::string errorMessage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // check for error on the client side irrespective of errorCode
   std::string error =
@@ -927,7 +924,7 @@ void JsSandboxIsolate::ReportOutOfMemory() {
   const std::string details_str = details.str();
   LOG(ERROR) << details_str;
 
-  JNIEnv* const env = base::android::AttachCurrentThread();
+  JNIEnv* const env = jni_zero::AttachCurrentThread();
 
   const bool client_got_termination =
       android_webview::Java_JsSandboxIsolate_sendTermination(
@@ -1086,7 +1083,7 @@ scoped_refptr<JsSandboxIsolateCallback> JsSandboxIsolate::UseCallback(
 // Called from isolate thread.
 void JsSandboxIsolate::ProvideMessagePortOnIsolateThread(
     std::string name,
-    const base::android::ScopedJavaGlobalRef<jobject> j_message_port) {
+    const jni_zero::ScopedJavaGlobalRef<jobject> j_message_port) {
   v8::Isolate* isolate = isolate_holder_->isolate();
   v8::HandleScope handle_scope(isolate);
   v8::Context::Scope context_scope(context_holder_->context());
@@ -1115,13 +1112,12 @@ void JsSandboxIsolate::ProvideMessagePortOnIsolateThread(
 // Called from binder thread
 void JsSandboxIsolate::ProvideMessagePort(
     std::string name,
-    const base::android::JavaRef<jobject>& j_message_port) {
+    jni_zero::JavaRef<jobject> j_message_port) {
   isolate_task_runner_->PostTask(
       FROM_HERE,
-      base::BindOnce(
-          &JsSandboxIsolate::ProvideMessagePortOnIsolateThread,
-          base::Unretained(this), std::move(name),
-          base::android::ScopedJavaGlobalRef<jobject>(j_message_port)));
+      base::BindOnce(&JsSandboxIsolate::ProvideMessagePortOnIsolateThread,
+                     base::Unretained(this), std::move(name),
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_message_port)));
 }
 
 // Called from isolate thread
@@ -1194,7 +1190,7 @@ static void JNI_JsSandboxIsolate_InitializeEnvironment() {
 }
 
 static int64_t JNI_JsSandboxIsolate_CreateNativeJsSandboxIsolateWrapper(
-    const base::android::JavaRef<jobject>& j_sandbox_isolate,
+    jni_zero::JavaRef<jobject> j_sandbox_isolate,
     int64_t max_heap_size_bytes) {
   CHECK_GE(max_heap_size_bytes, 0);
   JsSandboxIsolate* processor = new JsSandboxIsolate(

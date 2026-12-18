@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "android_webview/browser_jni_headers/AwWebResourceRequest_shared_jni.h"
-#include "base/android/scoped_java_ref.h"
 #include "net/http/http_response_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
 class HttpRequestHeaders;

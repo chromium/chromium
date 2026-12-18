@@ -7,24 +7,23 @@
 #include <vector>
 
 #include "android_webview/browser/network_service/aw_proxy_config_monitor.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/task/current_thread.h"
 #include "content/public/browser/browser_thread.h"
 #include "net/proxy_resolution/proxy_config_service_android.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwProxyController_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::HasException;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::HasException;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace android_webview {
 

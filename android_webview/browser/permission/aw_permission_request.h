@@ -7,9 +7,8 @@
 
 #include <stdint.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace android_webview {
@@ -36,7 +35,7 @@ class AwPermissionRequest {
 
   // Take the ownership of |delegate|. Returns the native pointer in
   // |weak_ptr|, which is owned by the returned java peer.
-  static base::android::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<jobject> Create(
       std::unique_ptr<AwPermissionRequestDelegate> delegate,
       base::WeakPtr<AwPermissionRequest>* weak_ptr);
 
@@ -46,7 +45,7 @@ class AwPermissionRequest {
   ~AwPermissionRequest();
 
   // Return the Java peer. Must be null-checked.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Invoked by Java peer when request is processed, |granted| indicates the
   // request was granted or not.
@@ -74,7 +73,7 @@ class AwPermissionRequest {
   void DeleteThis();
 
   std::unique_ptr<AwPermissionRequestDelegate> delegate_;
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 
   bool processed_;
   base::WeakPtrFactory<AwPermissionRequest> weak_factory_{this};

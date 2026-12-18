@@ -5,8 +5,6 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_SUPERVISED_USER_AW_SUPERVISED_USER_SAFEMODE_ACTION_H_
 #define ANDROID_WEBVIEW_BROWSER_SUPERVISED_USER_AW_SUPERVISED_USER_SAFEMODE_ACTION_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
 

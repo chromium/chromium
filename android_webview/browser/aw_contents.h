@@ -25,8 +25,6 @@
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_allowlist_manager.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_ui_manager.h"
 #include "android_webview/browser/signin/aw_google_accounts_delegate.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -120,21 +118,20 @@ class AwContents : public FindHelper::Listener,
 
   // |handler| is an instance of
   // org.chromium.android_webview.AwHttpAuthHandler.
-  bool OnReceivedHttpAuthRequest(const base::android::JavaRef<jobject>& handler,
+  bool OnReceivedHttpAuthRequest(jni_zero::JavaRef<jobject> handler,
                                  const std::string& host,
                                  const std::string& realm);
 
   void SetOffscreenPreRaster(bool enabled);
 
   // Methods called from Java.
-  void SetJavaPeers(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& aw_contents,
-      const base::android::JavaRef<jobject>& web_contents_delegate,
-      const base::android::JavaRef<jobject>& contents_client_bridge,
-      const base::android::JavaRef<jobject>& io_thread_client,
-      const base::android::JavaRef<jobject>& intercept_navigation_delegate,
-      const base::android::JavaRef<jobject>& navigation_client);
+  void SetJavaPeers(JNIEnv* env,
+                    jni_zero::JavaRef<jobject> aw_contents,
+                    jni_zero::JavaRef<jobject> web_contents_delegate,
+                    jni_zero::JavaRef<jobject> contents_client_bridge,
+                    jni_zero::JavaRef<jobject> io_thread_client,
+                    jni_zero::JavaRef<jobject> intercept_navigation_delegate,
+                    jni_zero::JavaRef<jobject> navigation_client);
   // Moves the registered header interceptors from this native AwContents to
   // `new_aw_contents` when the Java AwContents is adopting a new native
   // instance (e.g., for popup windows or profile changes).
@@ -144,15 +141,14 @@ class AwContents : public FindHelper::Listener,
                                              AwContents* new_aw_contents);
   void InitializeAndroidAutofill(JNIEnv* env);
   void InitSensitiveContentClient(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetWebContents(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetBrowserContext(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetWebContents(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetBrowserContext(JNIEnv* env);
   void SetCompositorFrameConsumer(JNIEnv* env,
                                   int64_t compositor_frame_consumer);
-  base::android::ScopedJavaLocalRef<jobject> GetRenderProcess(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetRenderProcess(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
   bool GetShouldDownloadFaviconsOnNavigation(JNIEnv* env);
-  void DocumentHasImages(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& message);
+  void DocumentHasImages(JNIEnv* env, jni_zero::JavaRef<jobject> message);
   // Delivers a SharedArrayBuffer message from the embedding application to the
   // main frame's document. This exists separately from
   // WebContents::PostMessageToMainFrame() because the shared memory region
@@ -161,16 +157,15 @@ class AwContents : public FindHelper::Listener,
   // wildcard.
   void PostSharedArrayBufferMessageToMainFrame(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& payload_obj,
+      jni_zero::JavaRef<jobject> payload_obj,
       const std::u16string& target_origin,
-      const base::android::JavaRef<jobjectArray>& ports);
+      jni_zero::JavaRef<jobjectArray> ports);
   void GenerateMHTML(JNIEnv* env,
                      const std::string& path,
-                     const base::android::JavaRef<jobject>& callback);
-  void CreatePdfExporter(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& pdfExporter);
+                     jni_zero::JavaRef<jobject> callback);
+  void CreatePdfExporter(JNIEnv* env, jni_zero::JavaRef<jobject> pdfExporter);
   void AddVisitedLinks(const std::vector<std::string>& visited_links);
-  base::android::ScopedJavaLocalRef<jbyteArray> GetCertificate(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jbyteArray> GetCertificate(JNIEnv* env);
   void UpdateLastHitTestData(JNIEnv* env);
   void OnSizeChanged(JNIEnv* env, int w, int h, int ow, int oh);
   void OnTopControlsLayoutChanged(JNIEnv* env);
@@ -182,16 +177,15 @@ class AwContents : public FindHelper::Listener,
   void OnDetachedFromWindow(JNIEnv* env);
   bool IsVisible(JNIEnv* env);
   bool IsDisplayingInterstitialForTesting(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jbyteArray>
+  jni_zero::ScopedJavaLocalRef<jbyteArray>
   GetOpaqueState(JNIEnv* env, int32_t max_size, bool include_forward_state);
-  bool RestoreFromOpaqueState(JNIEnv* env,
-                              const base::android::JavaRef<jbyteArray>& state);
+  bool RestoreFromOpaqueState(JNIEnv* env, jni_zero::JavaRef<jbyteArray> state);
   void FocusFirstNode(JNIEnv* env);
   void SetBackgroundColor(JNIEnv* env, int32_t color);
   void ZoomBy(JNIEnv* env, float delta);
   void OnComputeScroll(JNIEnv* env, int64_t animation_time_millis);
   bool OnDraw(JNIEnv* env,
-              const base::android::JavaRef<jobject>& canvas,
+              jni_zero::JavaRef<jobject> canvas,
               bool is_hardware_accelerated,
               int32_t scroll_x,
               int32_t scroll_y,
@@ -204,10 +198,9 @@ class AwContents : public FindHelper::Listener,
   bool NeedToDrawBackgroundColor(JNIEnv* env);
   jni_zero::JniUniquePtr<AwPicture> CapturePicture(int width, int height);
   void EnableOnNewPicture(JNIEnv* env, bool enabled);
-  void InsertVisualStateCallback(
-      JNIEnv* env,
-      int64_t request_id,
-      const base::android::JavaRef<jobject>& callback);
+  void InsertVisualStateCallback(JNIEnv* env,
+                                 int64_t request_id,
+                                 jni_zero::JavaRef<jobject> callback);
   void ClearView(JNIEnv* env);
   void SetExtraHeadersForUrl(const std::string& url,
                              const std::string& extra_headers);
@@ -228,7 +221,7 @@ class AwContents : public FindHelper::Listener,
   void RemovePersistentJavaScript(JNIEnv* env, int32_t script_id);
 
   std::u16string AddWebMessageListener(
-      const base::android::JavaRef<jobject>& listener,
+      jni_zero::JavaRef<jobject> listener,
       const std::u16string& js_object_name,
       const std::vector<std::string>& allowed_origin_rules,
       int32_t world_id);
@@ -248,12 +241,11 @@ class AwContents : public FindHelper::Listener,
   // Returns a non-negative non-zero integer when prerendering successfully
   // started. The returned integer can be passed to CancelPrerendering().
   // Returns -1 when prerendering failed to start.
-  int64_t StartPrerendering(
-      JNIEnv* env,
-      const std::string& prerendering_url,
-      const base::android::JavaRef<jobject>& j_prefetch_params,
-      base::OnceClosure&& activation_callback,
-      base::OnceClosure&& error_callback);
+  int64_t StartPrerendering(JNIEnv* env,
+                            const std::string& prerendering_url,
+                            jni_zero::JavaRef<jobject> j_prefetch_params,
+                            base::OnceClosure&& activation_callback,
+                            base::OnceClosure&& error_callback);
 
   // `prerender_id` should be a returned value of StartPrerendering(). If a
   // corresponding prerendering has already been canceled or activated, this
@@ -424,7 +416,7 @@ class AwContents : public FindHelper::Listener,
   // The height that the page is laid out for in a view of `view_height`.
   int GetLayoutHeight(int view_height) const;
 
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
   BrowserViewRenderer browser_view_renderer_;  // Must outlive |web_contents_|.
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<AwWebContentsDelegate> web_contents_delegate_;

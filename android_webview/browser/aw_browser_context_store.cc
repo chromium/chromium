@@ -263,7 +263,7 @@ static bool JNI_AwBrowserContextStore_CheckNamedContextExists(
   return AwBrowserContextStore::GetInstance()->Exists(jname);
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AwBrowserContextStore_GetNamedContextJava(JNIEnv* const env,
                                               const std::string& jname,
                                               bool create_if_needed) {
@@ -305,7 +305,7 @@ static std::string JNI_AwBrowserContextStore_GetNamedContextPathForTesting(
   return path.value();
 }
 
-static base::android::ScopedJavaLocalRef<jobjectArray>
+static jni_zero::ScopedJavaLocalRef<jobjectArray>
 JNI_AwBrowserContextStore_ListAllContexts(JNIEnv* env) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   const std::vector<std::string> names =

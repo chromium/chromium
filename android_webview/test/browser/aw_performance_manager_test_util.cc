@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/performance_manager/public/graph/frame_node.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/graph/page_node.h"
@@ -11,6 +10,7 @@
 #include "components/performance_manager/public/graph/worker_node.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/test/webview_instrumentation_test_native_jni/AwPerformanceManagerTestUtil_jni.h"

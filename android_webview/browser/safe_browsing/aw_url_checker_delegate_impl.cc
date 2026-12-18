@@ -17,7 +17,6 @@
 #include "android_webview/browser/network_service/aw_web_resource_request.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_allowlist_manager.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_ui_manager.h"
-#include "base/android/jni_android.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -37,6 +36,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -119,7 +119,7 @@ bool AwUrlCheckerDelegateImpl::ShouldSkipRequestCheck(
     int child_id,
     base::optional_ref<const base::UnguessableToken> render_frame_token,
     bool originated_from_service_worker) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_AwSafeBrowsingSafeModeAction_isSafeBrowsingDisabled(env)) {
     return true;
   }

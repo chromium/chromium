@@ -5,13 +5,14 @@
 #include "android_webview/browser/gfx/java_browser_view_renderer_helper.h"
 
 #include <android/bitmap.h>
+
 #include <memory>
 
 #include "android_webview/public/browser/draw_sw.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
@@ -20,7 +21,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/JavaBrowserViewRendererHelper_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
@@ -33,7 +34,7 @@ AwDrawSWFunctionTable* g_sw_draw_functions = NULL;
 class JavaCanvasHolder : public SoftwareCanvasHolder {
  public:
   JavaCanvasHolder(JNIEnv* env,
-                   const base::android::JavaRef<jobject>& java_canvas,
+                   jni_zero::JavaRef<jobject> java_canvas,
                    const gfx::Point& scroll_correction);
 
   JavaCanvasHolder(const JavaCanvasHolder&) = delete;
@@ -48,10 +49,9 @@ class JavaCanvasHolder : public SoftwareCanvasHolder {
   std::unique_ptr<SkCanvas> canvas_;
 };
 
-JavaCanvasHolder::JavaCanvasHolder(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_canvas,
-    const gfx::Point& scroll)
+JavaCanvasHolder::JavaCanvasHolder(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> java_canvas,
+                                   const gfx::Point& scroll)
     : pixels_(nullptr) {
   if (!g_sw_draw_functions)
     return;
@@ -85,7 +85,7 @@ SkCanvas* JavaCanvasHolder::GetCanvas() {
 class AuxiliaryCanvasHolder : public SoftwareCanvasHolder {
  public:
   AuxiliaryCanvasHolder(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& java_canvas,
+                        jni_zero::JavaRef<jobject> java_canvas,
                         const gfx::Point& scroll_correction,
                         const gfx::Size size);
 
@@ -106,7 +106,7 @@ class AuxiliaryCanvasHolder : public SoftwareCanvasHolder {
 
 AuxiliaryCanvasHolder::AuxiliaryCanvasHolder(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_canvas,
+    jni_zero::JavaRef<jobject> java_canvas,
     const gfx::Point& scroll_correction,
     const gfx::Size size)
     : jcanvas_(env, java_canvas), scroll_(scroll_correction) {
@@ -161,7 +161,7 @@ void RasterHelperSetAwDrawSWFunctionTable(AwDrawSWFunctionTable* table) {
 
 // static
 std::unique_ptr<SoftwareCanvasHolder> SoftwareCanvasHolder::Create(
-    const base::android::JavaRef<jobject>& java_canvas,
+    jni_zero::JavaRef<jobject> java_canvas,
     const gfx::Point& scroll_correction,
     const gfx::Size& auxiliary_bitmap_size,
     bool force_auxiliary_bitmap) {

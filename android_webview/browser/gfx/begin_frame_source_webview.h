@@ -7,13 +7,13 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/service/frame_sinks/external_begin_frame_source_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -100,7 +100,7 @@ class RootBeginFrameSourceWebView : public BeginFrameSourceWebView {
 
   viz::ExternalBeginFrameSourceAndroid begin_frame_source_;
   std::vector<base::ScopedClosureRunner> after_begin_frame_callbacks_;
-  base::android::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
 };
 
 }  // namespace android_webview

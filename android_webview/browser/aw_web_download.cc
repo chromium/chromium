@@ -7,7 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -22,6 +21,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebDownload_jni.h"
@@ -116,7 +116,7 @@ AwWebDownload::~AwWebDownload() {
   CHECK(!item_);
 }
 
-void AwWebDownload::SaveTo(const base::android::JavaRef<jobject>& java_download,
+void AwWebDownload::SaveTo(jni_zero::JavaRef<jobject> java_download,
                            const std::string& target) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   java_download_.Reset(java_download);
@@ -205,10 +205,10 @@ void AwWebDownload::ReportResult(Result result, int64_t total_bytes) {
   }
   // Releasing the reference lets the Java peer be garbage collected.
   // onFinished() destroys this object, so callers must not touch it afterwards.
-  base::android::ScopedJavaGlobalRef<jobject> java_download =
+  jni_zero::ScopedJavaGlobalRef<jobject> java_download =
       std::move(java_download_);
-  Java_AwWebDownload_onFinished(base::android::AttachCurrentThread(),
-                                java_download, result, total_bytes);
+  Java_AwWebDownload_onFinished(jni_zero::AttachCurrentThread(), java_download,
+                                result, total_bytes);
 }
 
 }  // namespace android_webview

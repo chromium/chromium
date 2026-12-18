@@ -12,7 +12,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwPicture_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace android_webview {
 
@@ -30,7 +30,7 @@ int32_t AwPicture::GetHeight() const {
   return picture_->cullRect().roundOut().height();
 }
 
-void AwPicture::Draw(const JavaRef<jobject>& canvas) {
+void AwPicture::Draw(JavaRef<jobject> canvas) {
   const SkIRect bounds = picture_->cullRect().roundOut();
   if (bounds.isEmpty()) {
     return;

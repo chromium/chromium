@@ -7,9 +7,9 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/js_injection/browser/web_message_host_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace js_injection {
 class JsCommunicationHost;
@@ -22,8 +22,7 @@ namespace android_webview {
 // AwContents::AddWebMessageListener() creates a new AwWebMessageHostFactory.
 class AwWebMessageHostFactory : public js_injection::WebMessageHostFactory {
  public:
-  explicit AwWebMessageHostFactory(
-      const base::android::JavaRef<jobject>& listener);
+  explicit AwWebMessageHostFactory(jni_zero::JavaRef<jobject> listener);
   AwWebMessageHostFactory(const AwWebMessageHostFactory&) = delete;
   AwWebMessageHostFactory& operator=(const AwWebMessageHostFactory&) = delete;
   ~AwWebMessageHostFactory() override;
@@ -45,7 +44,7 @@ class AwWebMessageHostFactory : public js_injection::WebMessageHostFactory {
  private:
   // The WebMessageListenerHost that was supplied to
   // AwContents::AddWebMessageListener().
-  base::android::ScopedJavaGlobalRef<jobject> listener_;
+  jni_zero::ScopedJavaGlobalRef<jobject> listener_;
   base::WeakPtrFactory<AwWebMessageHostFactory> weak_factory_{this};
 };
 

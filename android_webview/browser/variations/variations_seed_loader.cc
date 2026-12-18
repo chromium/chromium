@@ -85,7 +85,7 @@ static bool JNI_VariationsSeedLoader_ParseAndSaveSeedProto(
 
 static bool JNI_VariationsSeedLoader_ParseAndSaveSeedProtoFromByteArray(
     JNIEnv* env,
-    const jni_zero::JavaRef<jbyteArray>& seed_as_bytes) {
+    jni_zero::JavaRef<jbyteArray> seed_as_bytes) {
   // Parse the proto.
   std::unique_ptr<AwVariationsSeed> seed =
       std::make_unique<AwVariationsSeed>(AwVariationsSeed::default_instance());

@@ -8,11 +8,10 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/login_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -43,7 +42,7 @@ class AwHttpAuthHandler : public content::LoginDelegate {
   void Start();
 
   base::WeakPtr<content::WebContents> web_contents_;
-  base::android::ScopedJavaGlobalRef<jobject> http_auth_handler_;
+  jni_zero::ScopedJavaGlobalRef<jobject> http_auth_handler_;
   std::string host_;
   std::string realm_;
   content::LoginDelegate::LoginAuthRequiredCallback callback_;

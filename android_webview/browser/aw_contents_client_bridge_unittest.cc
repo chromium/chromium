@@ -9,9 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -25,12 +23,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/test/android_webview_unittests_jni/MockAwContentsClientBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
 using net::SSLCertRequestInfo;
 using net::SSLPrivateKey;
 using net::X509Certificate;
@@ -56,7 +54,7 @@ class AwContentsClientBridgeTest : public Test {
                                const std::vector<std::string>& expected_names);
   // Create the TestBrowserThreads. Just instantiate the member variable.
   content::BrowserTaskEnvironment task_environment_;
-  base::android::ScopedJavaGlobalRef<jobject> jbridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jbridge_;
   std::unique_ptr<AwContentsClientBridge> bridge_;
   scoped_refptr<SSLCertRequestInfo> cert_request_info_;
   scoped_refptr<X509Certificate> selected_cert_;

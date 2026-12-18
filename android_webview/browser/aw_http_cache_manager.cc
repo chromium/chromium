@@ -9,7 +9,6 @@
 #include "android_webview/browser/aw_browser_context.h"
 #include "android_webview/browser/network_service/net_helpers.h"
 #include "android_webview/common/aw_features.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/byte_size.h"
 #include "base/check.h"
 #include "base/metrics/histogram_functions.h"
@@ -20,6 +19,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/storage_partition.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Has to come after all the FromJniType() / ToJniType() headers.
 #include "android_webview/browser_jni_headers/AwHttpCacheManager_jni.h"
@@ -67,15 +67,15 @@ AwHttpCacheManager::~AwHttpCacheManager() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 AwHttpCacheManager::GetJavaHttpCacheManager() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!java_obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_obj_ =
         Java_AwHttpCacheManager_create(env, reinterpret_cast<intptr_t>(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 // static

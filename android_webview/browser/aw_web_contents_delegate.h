@@ -7,6 +7,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "components/embedder_support/android/delegate/web_contents_delegate_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 namespace android_webview {
@@ -17,7 +18,7 @@ namespace android_webview {
 class AwWebContentsDelegate
     : public web_contents_delegate_android::WebContentsDelegateAndroid {
  public:
-  AwWebContentsDelegate(JNIEnv* env, const jni_zero::JavaRef<jobject>& obj);
+  AwWebContentsDelegate(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
   ~AwWebContentsDelegate() override;
 
   void RendererUnresponsive(

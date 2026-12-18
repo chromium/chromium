@@ -24,8 +24,6 @@
 #include "android_webview/browser/network_service/aw_proxy_config_monitor.h"
 #include "android_webview/browser/prefetch/aw_prefetch_manager.h"
 #include "android_webview/browser_jni_headers/AwBrowserContext_shared_jni.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/lazy_instance.h"
@@ -127,12 +125,12 @@ class AwBrowserContext : public content::BrowserContext,
 
   bool IsDefaultBrowserContext() const;
 
-  base::android::ScopedJavaLocalRef<jobjectArray>
+  jni_zero::ScopedJavaLocalRef<jobjectArray>
   UpdateServiceWorkerXRequestedWithAllowListOriginMatcher(
       JNIEnv* env,
-      const base::android::JavaRef<jobjectArray>& rules);
+      jni_zero::JavaRef<jobjectArray> rules);
   void SetServiceWorkerIoThreadClient(
-      const base::android::JavaRef<jobject>& io_thread_client);
+      jni_zero::JavaRef<jobject> io_thread_client);
 
   // Returns the ServiceWorkerWebSettings BlockNetworkLoads value of this
   // context, which also applies to shared workers. Called on the UI thread.
@@ -389,7 +387,7 @@ class AwBrowserContext : public content::BrowserContext,
       content_restriction_blocked_navigation_tracker_;
 
   // The IO thread client that should be used by service workers.
-  base::android::ScopedJavaGlobalRef<jobject> sw_io_thread_client_;
+  jni_zero::ScopedJavaGlobalRef<jobject> sw_io_thread_client_;
 
   // The maximum number of concurrent prerendering attempts that can be
   // triggered by AwContents::StartPrerendering().

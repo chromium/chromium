@@ -6,7 +6,6 @@
 #define ANDROID_WEBVIEW_BROWSER_HTTP_HEADERS_AW_ORIGIN_MATCHED_HEADER_H_
 
 #include "android_webview/browser_jni_headers/AwOriginMatchedHeader_shared_jni.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"

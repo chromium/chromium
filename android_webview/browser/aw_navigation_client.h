@@ -5,9 +5,8 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_NAVIGATION_CLIENT_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_NAVIGATION_CLIENT_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/page.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -18,7 +17,7 @@ namespace android_webview {
 // Lifetime: WebView
 class AwNavigationClient {
  public:
-  AwNavigationClient(JNIEnv* env, const jni_zero::JavaRef<jobject>& obj);
+  AwNavigationClient(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
   ~AwNavigationClient() = default;
 
   void OnFirstContentfulPaint(content::Page& page,
@@ -30,7 +29,7 @@ class AwNavigationClient {
                          const base::TimeDelta& mark_time);
 
  private:
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 };
 }  // namespace android_webview
 

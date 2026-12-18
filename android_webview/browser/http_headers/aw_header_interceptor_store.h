@@ -9,10 +9,10 @@
 #include <vector>
 
 #include "android_webview/browser/request_matcher/aw_request_matcher.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -49,7 +49,7 @@ class AwHeaderInterceptorStore {
    public:
     InterceptorEntry(int32_t id,
                      std::unique_ptr<AwRequestMatcher> request_matcher,
-                     base::android::ScopedJavaGlobalRef<jobject> interceptor);
+                     jni_zero::ScopedJavaGlobalRef<jobject> interceptor);
 
     // An id used to identify the interceptor. It is unique within this store.
     const int32_t id;
@@ -57,7 +57,7 @@ class AwHeaderInterceptorStore {
     // applies to.
     const std::unique_ptr<const AwRequestMatcher> request_matcher;
     // A Java reference to the interceptor (an instance of AwHeaderInterceptor).
-    const base::android::ScopedJavaGlobalRef<jobject> interceptor;
+    const jni_zero::ScopedJavaGlobalRef<jobject> interceptor;
 
    private:
     friend struct content::BrowserThread::DeleteOnThread<
@@ -76,17 +76,15 @@ class AwHeaderInterceptorStore {
   // Adds an interceptor with its associated request matcher. Returns a
   // monotonically increasing ID for the registered interceptor.
   // This method can only be called from the UI thread.
-  int32_t AddInterceptor(
-      base::android::ScopedJavaGlobalRef<jobject> interceptor,
-      std::unique_ptr<AwRequestMatcher> request_matcher);
+  int32_t AddInterceptor(jni_zero::ScopedJavaGlobalRef<jobject> interceptor,
+                         std::unique_ptr<AwRequestMatcher> request_matcher);
 
   // Variant of `AddInterceptor()` to be called via JNI. C++ usages should
   // prefer `AddInterceptor(ScopedJavaGlobalRef<jobject>,
   // unique_ptr<AwRequestMatcher>)`.
-  int32_t AddInterceptorFromJava(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& interceptor,
-      const std::vector<std::string>& url_patterns);
+  int32_t AddInterceptorFromJava(JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> interceptor,
+                                 const std::vector<std::string>& url_patterns);
 
   // Removes the interceptor and request matcher associated with the given ID.
   // This method can only be called from the UI thread.

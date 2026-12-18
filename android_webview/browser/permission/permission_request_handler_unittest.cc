@@ -14,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -107,7 +108,7 @@ class TestPermissionRequestHandlerClient
   }
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> java_request_;
+  jni_zero::ScopedJavaLocalRef<jobject> java_request_;
   raw_ptr<AwPermissionRequest> request_;
   Permission requested_permission_;
   Permission canceled_permission_;

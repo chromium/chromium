@@ -11,8 +11,8 @@
 #include "base/compiler_specific.h"
 #include "content/public/browser/browser_thread.h"
 
-using base::android::AttachCurrentThread;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
 
 namespace android_webview {
 

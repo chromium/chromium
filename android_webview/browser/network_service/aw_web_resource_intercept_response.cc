@@ -7,18 +7,16 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "components/embedder_support/android/util/web_resource_response.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebResourceInterceptResponse_jni.h"
 
-using base::android::ScopedJavaLocalRef;
-
 namespace android_webview {
 
 AwWebResourceInterceptResponse::AwWebResourceInterceptResponse(
-    const base::android::JavaRef<jobject>& obj)
+    jni_zero::JavaRef<jobject> obj)
     : java_object_(obj) {}
 
 AwWebResourceInterceptResponse::~AwWebResourceInterceptResponse() = default;

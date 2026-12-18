@@ -7,7 +7,6 @@
 #include "android_webview/browser/aw_browser_process.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
@@ -16,6 +15,7 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "net/http/http_request_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -24,7 +24,7 @@
 namespace android_webview {
 
 AwContentRestrictionManagerClient::Delegate::Delegate(
-    const base::android::JavaRef<jobject>& java_bridge)
+    jni_zero::JavaRef<jobject> java_bridge)
     : java_bridge_(java_bridge) {}
 
 AwContentRestrictionManagerClient::Delegate::~Delegate() = default;
@@ -32,7 +32,7 @@ AwContentRestrictionManagerClient::Delegate::~Delegate() = default;
 bool AwContentRestrictionManagerClient::Delegate::
     IsContentRestrictionEnabled() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_AwContentRestrictionManagerBridge_isContentRestrictionEnabled(
       env, java_bridge_);
 }
@@ -43,7 +43,7 @@ void AwContentRestrictionManagerClient::Delegate::RequestContentClassification(
     const std::string& mime_type,
     ContentClassificationCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AwContentRestrictionManagerBridge_requestContentClassification(
       env, java_bridge_, navigation_id, url, mime_type,
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
@@ -52,7 +52,7 @@ void AwContentRestrictionManagerClient::Delegate::RequestContentClassification(
 bool AwContentRestrictionManagerClient::Delegate::
     SendShowRestrictedContentIntent(const GURL& url) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_AwContentRestrictionManagerBridge_sendShowRestrictedContentIntent(
       env, java_bridge_, url.spec());
 }
@@ -60,7 +60,7 @@ bool AwContentRestrictionManagerClient::Delegate::
 int AwContentRestrictionManagerClient::Delegate::
     CreateRequestBodyPipeAndGetWriteFd(int64_t navigation_id) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_AwContentRestrictionManagerBridge_createRequestBodyPipeAndGetWriteFd(
       env, java_bridge_, navigation_id);
 }
@@ -146,8 +146,8 @@ void AwContentRestrictionManagerClient::RegisterPrefs(
 std::unique_ptr<AwContentRestrictionManagerClient>
 AwContentRestrictionManagerClient::Create() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge(
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
       Java_AwContentRestrictionManagerBridge_Constructor(env));
   auto delegate = std::make_unique<Delegate>(java_bridge);
   PrefService* pref_service = nullptr;
@@ -200,7 +200,7 @@ void AwContentRestrictionManagerClient::SyncContentRestrictionEnabledState() {
 AwContentRestrictionManagerClient::~AwContentRestrictionManagerClient() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!java_bridge_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AwContentRestrictionManagerBridge_destroy(env, java_bridge_);
   }
 }

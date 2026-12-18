@@ -5,12 +5,11 @@
 #include "android_webview/browser/page_load_metrics/aw_load_url_metrics_observer.h"
 
 #include "android_webview/browser/page_load_metrics/aw_load_url_metrics_state.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/metrics/histogram_macros.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -98,7 +97,7 @@ void AwLoadUrlMetricsObserver::OnFirstContentfulPaintInPage(
 static void JNI_AwLoadUrlMetricsObserver_SetPendingLoadUrlTimestamp(
     JNIEnv* env,
     int64_t uptime_millis,
-    const base::android::JavaRef<jobject>& j_web_contents) {
+    jni_zero::JavaRef<jobject> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   if (!web_contents) {

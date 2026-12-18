@@ -5,12 +5,12 @@
 #include "android_webview/js_sandbox/service/js_sandbox_isolate_callback.h"
 
 #include <jni.h>
+
 #include <sstream>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/js_sandbox/js_sandbox_jni_headers/JsSandboxIsolateCallback_jni.h"
@@ -19,7 +19,7 @@
 namespace android_webview {
 
 JsSandboxIsolateCallback::JsSandboxIsolateCallback(
-    base::android::ScopedJavaGlobalRef<jobject>&& callback,
+    jni_zero::ScopedJavaGlobalRef<jobject>&& callback,
     bool use_fd)
     : callback_(std::move(callback)), use_fd(use_fd) {
   CHECK(callback_) << "JsSandboxIsolateCallback java object is null";
@@ -28,7 +28,7 @@ JsSandboxIsolateCallback::JsSandboxIsolateCallback(
 JsSandboxIsolateCallback::~JsSandboxIsolateCallback() = default;
 
 void JsSandboxIsolateCallback::ReportResult(const std::string& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (use_fd) {
     base::ScopedFD read_fd, write_fd;
     CHECK(base::CreatePipe(&read_fd, &write_fd));
@@ -71,7 +71,7 @@ void JsSandboxIsolateCallback::ReportMemoryLimitExceededError(
 
 void JsSandboxIsolateCallback::ReportError(const ErrorType error_type,
                                            const std::string& error) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (use_fd) {
     base::ScopedFD read_fd, write_fd;
     CHECK(base::CreatePipe(&read_fd, &write_fd));
@@ -88,8 +88,7 @@ void JsSandboxIsolateCallback::ReportError(const ErrorType error_type,
   }
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
-JsSandboxIsolateCallback::UseCallback() {
+jni_zero::ScopedJavaGlobalRef<jobject> JsSandboxIsolateCallback::UseCallback() {
   CHECK(callback_) << "Double use of isolate callback";
   // Move resets callback_ to null
   return std::move(callback_);

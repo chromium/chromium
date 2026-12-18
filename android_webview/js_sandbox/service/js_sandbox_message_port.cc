@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "android_webview/js_sandbox/service/message_event.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
@@ -75,7 +74,7 @@ void JsSandboxMessagePort::Trace(cppgc::Visitor* visitor) const {
 
 JsSandboxMessagePort* JsSandboxMessagePort::Create(
     JsSandboxIsolate* js_sandbox_isolate,
-    const base::android::JavaRef<jobject>& j_message_port) {
+    jni_zero::JavaRef<jobject> j_message_port) {
   v8::Isolate* isolate = js_sandbox_isolate->GetIsolate();
   JsSandboxMessagePort* message_port =
       cppgc::MakeGarbageCollected<JsSandboxMessagePort>(
@@ -86,9 +85,9 @@ JsSandboxMessagePort* JsSandboxMessagePort::Create(
 
 JsSandboxMessagePort::JsSandboxMessagePort(
     JsSandboxIsolate* js_sandbox_isolate,
-    const base::android::JavaRef<jobject>& j_message_port)
+    jni_zero::JavaRef<jobject> j_message_port)
     : js_sandbox_isolate_(js_sandbox_isolate) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   j_js_sandbox_message_port_ = Java_JsSandboxMessagePort_create(
       env, j_message_port, jni_zero::MakeRaw(this));
 }
@@ -111,9 +110,9 @@ void JsSandboxMessagePort::HandleString(JNIEnv* env,
 
 void JsSandboxMessagePort::HandleArrayBuffer(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& j_array_buffer,
+    jni_zero::JavaRef<jbyteArray> j_array_buffer,
     int64_t size) {
-  base::android::ScopedJavaGlobalRef<jbyteArray> j_array_buffer_global(
+  jni_zero::ScopedJavaGlobalRef<jbyteArray> j_array_buffer_global(
       j_array_buffer);
   // TODO(crbug.com/450579523): Post tasks via control thread, so that the tasks
   // are cancellable (like evaluateJavaScriptAsync).
@@ -125,7 +124,7 @@ void JsSandboxMessagePort::HandleArrayBuffer(
 }
 
 void JsSandboxMessagePort::PostMessage(gin::Arguments* args) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   v8::Isolate* isolate = js_sandbox_isolate_->GetIsolate();
   v8::HandleScope handle_scope(isolate);
 
@@ -149,7 +148,7 @@ void JsSandboxMessagePort::PostMessage(gin::Arguments* args) {
     android_webview::Java_JsSandboxMessagePort_postString(
         env, j_js_sandbox_message_port_, string);
   } else if (value->IsArrayBuffer()) {
-    base::android::ScopedJavaLocalRef<jbyteArray> j_array_buffer =
+    jni_zero::ScopedJavaLocalRef<jbyteArray> j_array_buffer =
         base::android::ToJavaByteArray(
             env, gin::ArrayBuffer(value.As<v8::ArrayBuffer>()).span());
 
@@ -187,7 +186,7 @@ void JsSandboxMessagePort::SetOnMessage(gin::Arguments* args) {
 }
 
 void JsSandboxMessagePort::Close() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JsSandboxMessagePort_close(env, j_js_sandbox_message_port_);
 }
 
@@ -251,9 +250,9 @@ void JsSandboxMessagePort::HandleStringOnIsolateThread(std::string string,
 }
 
 void JsSandboxMessagePort::HandleArrayBufferOnIsolateThread(
-    base::android::ScopedJavaGlobalRef<jbyteArray> j_array_buffer,
+    jni_zero::ScopedJavaGlobalRef<jbyteArray> j_array_buffer,
     size_t size) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   v8::Isolate* isolate = js_sandbox_isolate_->GetIsolate();
   v8::HandleScope handle_scope(isolate);
   v8::Local<v8::Context> context =

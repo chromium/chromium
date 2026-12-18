@@ -15,14 +15,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwPermissionRequest_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
 // static
-base::android::ScopedJavaLocalRef<jobject> AwPermissionRequest::Create(
+jni_zero::ScopedJavaLocalRef<jobject> AwPermissionRequest::Create(
     std::unique_ptr<AwPermissionRequestDelegate> delegate,
     base::WeakPtr<AwPermissionRequest>* weak_ptr) {
   JNIEnv* env = AttachCurrentThread();
@@ -35,7 +34,7 @@ base::android::ScopedJavaLocalRef<jobject> AwPermissionRequest::Create(
   ScopedJavaLocalRef<jobject> java_peer = Java_AwPermissionRequest_create(
       env, jni_zero::MakeUnique(std::move(permission_request)), origin,
       resources);
-  raw_request->java_ref_ = JavaObjectWeakGlobalRef(env, java_peer);
+  raw_request->java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
   return java_peer;
 }
 

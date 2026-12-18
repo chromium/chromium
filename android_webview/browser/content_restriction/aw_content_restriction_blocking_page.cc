@@ -6,7 +6,6 @@
 
 #include "android_webview/browser/aw_browser_context.h"
 #include "android_webview/browser/content_restriction/aw_content_restriction_manager_client.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/memory/ptr_util.h"

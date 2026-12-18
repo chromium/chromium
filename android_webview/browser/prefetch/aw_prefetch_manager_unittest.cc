@@ -7,7 +7,6 @@
 #include "android_webview/browser/metrics/aw_metrics_test_utils.h"
 #include "android_webview/browser/prefetch/aw_prefetch_manager_data.h"
 #include "android_webview/common/aw_features.h"
-#include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -22,6 +21,7 @@
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -36,7 +36,7 @@ class AwPrefetchManagerTest : public AwMetricsTestBase {
  protected:
   void SetUp() override {
     AwMetricsTestBase::SetUp();
-    env_ = base::android::AttachCurrentThread();
+    env_ = jni_zero::AttachCurrentThread();
     browser_context_ = std::make_unique<content::TestBrowserContext>();
     prefs_->registry()->RegisterStringPref(prefs::kAwPrefetchLatestOrigin, "");
     prefs_->registry()->RegisterBooleanPref(

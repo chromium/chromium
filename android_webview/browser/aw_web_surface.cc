@@ -5,25 +5,25 @@
 #include "android_webview/browser/aw_web_surface.h"
 
 #include "android_webview/browser/gfx/browser_view_renderer.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "cc/input/overscroll_behavior.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebSurface_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace android_webview {
 
 static void JNI_AwWebSurface_SetForWebContents(
     JNIEnv* env,
     content::WebContents* web_contents,
-    const JavaRef<jobject>& jsurface) {
+    JavaRef<jobject> jsurface) {
   web_contents->RemoveUserData(AwWebSurface::UserDataKey());
   if (jsurface) {
     AwWebSurface::CreateForWebContents(web_contents, jsurface);
@@ -31,7 +31,7 @@ static void JNI_AwWebSurface_SetForWebContents(
 }
 
 AwWebSurface::AwWebSurface(content::WebContents* web_contents,
-                           const JavaRef<jobject>& obj)
+                           JavaRef<jobject> obj)
     : content::WebContentsUserData<AwWebSurface>(*web_contents),
       java_surface_(obj) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);

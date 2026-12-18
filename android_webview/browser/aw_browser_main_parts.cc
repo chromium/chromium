@@ -154,7 +154,7 @@ int AwBrowserMainParts::PreEarlyInitialization() {
 
 int AwBrowserMainParts::PreCreateThreads() {
   base::android::MemoryPressureListenerAndroid::Initialize(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
   child_exit_observer_ =
       std::make_unique<::crash_reporter::ChildExitObserver>();
 
@@ -275,7 +275,7 @@ int AwBrowserMainParts::PreMainMessageLoopRun() {
   metrics_logger_ = std::make_unique<metrics::MemoryMetricsLogger>();
 
   Java_AwInterfaceRegistrar_registerMojoInterfaces(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 
   // The global NetworkService instance (network::NetworkService) is profile
   // agnostic and operates asynchronously on a dedicated IO/Network thread.

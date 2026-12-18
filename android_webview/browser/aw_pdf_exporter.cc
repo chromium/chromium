@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
@@ -26,8 +25,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwPdfExporter_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
@@ -36,7 +35,7 @@ namespace {
 
 static void JNI_AwPdfExporter_GetPageRanges(
     JNIEnv* env,
-    const JavaRef<jintArray>& int_arr,
+    JavaRef<jintArray> int_arr,
     printing::PageRanges* range_vector) {
   std::vector<int> pages;
   base::android::JavaIntArrayToIntVector(env, int_arr, &pages);
@@ -52,7 +51,7 @@ static void JNI_AwPdfExporter_GetPageRanges(
 #endif  // BUILDFLAG(ENABLE_PRINTING)
 
 AwPdfExporter::AwPdfExporter(JNIEnv* env,
-                             const JavaRef<jobject>& obj,
+                             JavaRef<jobject> obj,
                              content::WebContents* web_contents)
     : java_ref_(env, obj), web_contents_(web_contents) {
   DCHECK(obj);
@@ -60,7 +59,7 @@ AwPdfExporter::AwPdfExporter(JNIEnv* env,
 }
 
 AwPdfExporter::~AwPdfExporter() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (!obj)
     return;
@@ -69,10 +68,10 @@ AwPdfExporter::~AwPdfExporter() {
 }
 
 void AwPdfExporter::ExportToPdf(JNIEnv* env,
-                                const JavaRef<jobject>& obj,
+                                JavaRef<jobject> obj,
                                 int fd,
-                                const JavaRef<jintArray>& pages,
-                                const JavaRef<jobject>& cancel_signal) {
+                                JavaRef<jintArray> pages,
+                                JavaRef<jobject> cancel_signal) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   // Wrap the file descriptor in a ScopedFD to take ownership, since
@@ -127,7 +126,7 @@ int MilsToDeviceMicrons(int val, int dpi) {
 
 std::unique_ptr<printing::PrintSettings> AwPdfExporter::CreatePdfSettings(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     const printing::PageRanges& page_ranges) {
   auto settings = std::make_unique<printing::PrintSettings>();
   int dpi = Java_AwPdfExporter_getDpi(env, obj);
@@ -168,7 +167,7 @@ std::unique_ptr<printing::PrintSettings> AwPdfExporter::CreatePdfSettings(
 #endif  // BUILDFLAG(ENABLE_PRINTING)
 
 void AwPdfExporter::DidExportPdf(int page_count) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (!obj)
     return;

@@ -16,7 +16,7 @@ namespace android_webview {
 
 class AwUserAgentMetadataTest : public testing::Test {
  public:
-  AwUserAgentMetadataTest() : env_(base::android::AttachCurrentThread()) {}
+  AwUserAgentMetadataTest() : env_(jni_zero::AttachCurrentThread()) {}
   ~AwUserAgentMetadataTest() override = default;
 
   JNIEnv* env() { return env_; }

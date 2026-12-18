@@ -7,9 +7,8 @@
 
 #include <optional>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace js_injection {
 class WebMessageReplyProxy;
@@ -26,13 +25,13 @@ class JsReplyProxy {
 
   ~JsReplyProxy();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPeer();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
 
-  void PostMessage(JNIEnv* env, const base::android::JavaRef<jobject>& payload);
+  void PostMessage(JNIEnv* env, jni_zero::JavaRef<jobject> payload);
 
   void ExecuteJavaScript(JNIEnv* env,
                          const std::u16string& java_script,
-                         const base::android::JavaRef<jobject>& callback);
+                         jni_zero::JavaRef<jobject> callback);
 
   // Returns whether the frame this proxy belongs to is cross-origin isolated,
   // or nullopt if there is no frame to post messages to.
@@ -40,7 +39,7 @@ class JsReplyProxy {
 
  private:
   raw_ptr<js_injection::WebMessageReplyProxy> reply_proxy_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace android_webview

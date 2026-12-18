@@ -13,10 +13,8 @@
 #include "android_webview/browser/network_service/net_helpers.h"
 #include "android_webview/common/devtools_instrumentation.h"
 #include "android_webview/grit/components_strings.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
@@ -41,12 +39,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwContentsClientBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::HasException;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserThread;
 using content::WebContents;
+using jni_zero::AttachCurrentThread;
+using jni_zero::HasException;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 using std::vector;
 
 namespace android_webview {
@@ -103,7 +101,7 @@ AwContentsClientBridge* AwContentsClientBridge::FromWebContents(
 }
 
 AwContentsClientBridge::AwContentsClientBridge(JNIEnv* env,
-                                               const JavaRef<jobject>& obj)
+                                               JavaRef<jobject> obj)
     : java_ref_(env, obj) {
   DCHECK(obj);
   Java_AwContentsClientBridge_setNativeContentsClientBridge(
@@ -176,7 +174,7 @@ void AwContentsClientBridge::SelectClientCertificate(
     std::unique_ptr<content::ClientCertificateDelegate> delegate) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (!obj) {
     return;
@@ -201,7 +199,7 @@ void AwContentsClientBridge::ProvideClientCertificateResponse(
     JNIEnv* env,
     int request_id,
     const std::optional<std::vector<std::string>>& encoded_chain_strings,
-    const JavaRef<jobject>& private_key_ref) {
+    JavaRef<jobject> private_key_ref) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   std::unique_ptr<content::ClientCertificateDelegate> delegate =

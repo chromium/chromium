@@ -36,8 +36,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwContentsStatics_jni.h"
 
-using base::android::AttachCurrentThread;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
 
 namespace android_webview {
 

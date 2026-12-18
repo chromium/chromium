@@ -9,13 +9,13 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PrefRegistrySimple;
 class PrefService;
@@ -63,7 +63,7 @@ class AwContentRestrictionManagerClient {
   // `AwContentRestrictionManagerBridge`. Can be overridden to simplify testing.
   class Delegate {
    public:
-    explicit Delegate(const base::android::JavaRef<jobject>& java_bridge);
+    explicit Delegate(jni_zero::JavaRef<jobject> java_bridge);
     Delegate(const Delegate&) = delete;
     Delegate& operator=(const Delegate&) = delete;
     virtual ~Delegate();
@@ -78,7 +78,7 @@ class AwContentRestrictionManagerClient {
     virtual int CreateRequestBodyPipeAndGetWriteFd(int64_t navigation_id);
 
    private:
-    base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+    jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
   };
 
   // Static factory helpers.
@@ -158,7 +158,7 @@ class AwContentRestrictionManagerClient {
   // minimize subsequent IPC hops. Triggered asynchronously on session startup.
   void SyncContentRestrictionEnabledState();
 
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
   const std::unique_ptr<Delegate> delegate_;
   raw_ptr<PrefService> pref_service_ = nullptr;
   ClassificationRequestTracker request_tracker_;

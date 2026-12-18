@@ -16,7 +16,6 @@
 #include "android_webview/browser/metrics/aw_metrics_service_accessor.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/barrier_closure.h"
 #include "base/base_paths_android.h"
@@ -70,6 +69,7 @@
 #include "content/public/browser/web_contents.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwMetricsServiceClient_jni.h"
@@ -482,7 +482,7 @@ void AwMetricsServiceClient::RegisterSyntheticFieldTrial(
 
 void AwMetricsServiceClient::FlushPendingSyntheticTrialsFromJava() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AwMetricsServiceClient_flushPendingSyntheticTrials(env);
 }
 
@@ -720,7 +720,7 @@ int AwMetricsServiceClient::GetSampleBucketValue() const {
 InstallerPackageType AwMetricsServiceClient::GetInstallerPackageType() {
   // Check with Java side, to see if it's OK to log the package name for this
   // type of app (see Java side for the specific requirements).
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   int type = Java_AwMetricsServiceClient_getInstallerPackageType(env);
   return static_cast<InstallerPackageType>(type);
 }
@@ -852,7 +852,7 @@ void AwMetricsServiceClient::RegisterMetricsPrefs(
 
 // static
 base::FilePath AwMetricsServiceClient::GetNoBackupFilesDir() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::FilePath(
       Java_AwMetricsServiceClient_getNoBackupFilesDirForMetrics(env));
 }

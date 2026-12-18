@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "android_webview/browser/aw_contents.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -20,7 +19,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwHttpAuthHandler_jni.h"
 
-using base::android::JavaRef;
 using content::BrowserThread;
 
 namespace android_webview {
@@ -37,7 +35,7 @@ AwHttpAuthHandler::AwHttpAuthHandler(
   if (web_contents) {
     web_contents_ = web_contents->GetWeakPtr();
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   http_auth_handler_.Reset(Java_AwHttpAuthHandler_create(
       env, jni_zero::MakeRaw(this), first_auth_attempt));
 
@@ -48,7 +46,7 @@ AwHttpAuthHandler::AwHttpAuthHandler(
 
 AwHttpAuthHandler::~AwHttpAuthHandler() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  Java_AwHttpAuthHandler_handlerDestroyed(base::android::AttachCurrentThread(),
+  Java_AwHttpAuthHandler_handlerDestroyed(jni_zero::AttachCurrentThread(),
                                           http_auth_handler_);
 }
 

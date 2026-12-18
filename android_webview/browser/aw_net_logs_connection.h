@@ -9,7 +9,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "net/log/file_net_log_observer.h"
 
 namespace android_webview {

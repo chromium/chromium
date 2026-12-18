@@ -7,7 +7,6 @@
 #include <string>
 
 #include "android_webview/browser/js_java_interaction/js_reply_proxy.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/js_injection/browser/js_communication_host.h"
@@ -16,6 +15,7 @@
 #include "components/origin_matcher/origin_matcher.h"
 #include "content/public/browser/android/message_payload.h"
 #include "content/public/browser/android/message_port_helper.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/WebMessageListenerHolder_jni.h"
@@ -28,7 +28,7 @@ namespace {
 class AwWebMessageHost : public js_injection::WebMessageHost {
  public:
   AwWebMessageHost(js_injection::WebMessageReplyProxy* reply_proxy,
-                   const base::android::ScopedJavaGlobalRef<jobject>& listener,
+                   const jni_zero::ScopedJavaGlobalRef<jobject>& listener,
                    const std::string& top_level_origin_string,
                    const std::string& origin_string,
                    bool is_main_frame)
@@ -43,10 +43,10 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
   // js_injection::WebMessageHost:
   void OnPostMessage(
       std::unique_ptr<js_injection::WebMessage> message) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     // We do manual conversion here to explicitly pass ownership which is
     // not done automatically by the default JniZero converter.
-    base::android::ScopedJavaLocalRef<jobjectArray> jports =
+    jni_zero::ScopedJavaLocalRef<jobjectArray> jports =
         content::android::CreateJavaMessagePort(std::move(message->ports));
     Java_WebMessageListenerHolder_onPostMessage(
         env, listener_, message->message, top_level_origin_string_,
@@ -55,7 +55,7 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
 
  private:
   JsReplyProxy reply_proxy_;
-  base::android::ScopedJavaGlobalRef<jobject> listener_;
+  jni_zero::ScopedJavaGlobalRef<jobject> listener_;
   const std::string top_level_origin_string_;
   const std::string origin_string_;
   const bool is_main_frame_;
@@ -64,7 +64,7 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
 }  // namespace
 
 AwWebMessageHostFactory::AwWebMessageHostFactory(
-    const base::android::JavaRef<jobject>& listener)
+    jni_zero::JavaRef<jobject> listener)
     : listener_(listener) {}
 
 AwWebMessageHostFactory::~AwWebMessageHostFactory() = default;

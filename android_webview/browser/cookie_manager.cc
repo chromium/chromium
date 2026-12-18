@@ -21,7 +21,6 @@
 #include "base/android/apk_info.h"
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/command_line.h"
 #include "base/containers/circular_deque.h"
 #include "base/containers/span.h"
@@ -55,6 +54,7 @@
 #include "services/network/cookie_access_delegate_impl.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/url_constants.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -517,14 +517,13 @@ void CookieManager::OnProvisionalStoreOperationComplete() {
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-CookieManager::GetJavaCookieManager() {
+jni_zero::ScopedJavaLocalRef<jobject> CookieManager::GetJavaCookieManager() {
   if (!java_obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_obj_ =
         Java_AwCookieManager_create(env, reinterpret_cast<intptr_t>(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 void CookieManager::SetWorkaroundHttpSecureCookiesForTesting(JNIEnv* env,

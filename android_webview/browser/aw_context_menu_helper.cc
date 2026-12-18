@@ -9,27 +9,25 @@
 #include "content/public/browser/render_frame_host.h"
 #include "ui/android/view_android.h"
 
-using base::android::JavaRef;
-
 namespace android_webview {
 
 AwContextMenuHelper::AwContextMenuHelper(content::WebContents* web_contents)
     : content::WebContentsUserData<AwContextMenuHelper>(*web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(env, Java_AwContextMenuHelper_create(
                            env, web_contents->GetJavaWebContents()));
   DCHECK(!java_obj_.is_null());
 }
 
 AwContextMenuHelper::~AwContextMenuHelper() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AwContextMenuHelper_destroy(env, java_obj_);
 }
 
 void AwContextMenuHelper::ShowContextMenu(
     content::RenderFrameHost& render_frame_host,
     const content::ContextMenuParams& params) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   gfx::NativeView view = GetWebContents().GetNativeView();
   Java_AwContextMenuHelper_showContextMenu(
       env, java_obj_,
@@ -39,7 +37,7 @@ void AwContextMenuHelper::ShowContextMenu(
 }
 
 void AwContextMenuHelper::DismissContextMenu() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AwContextMenuHelper_dismissContextMenu(env, java_obj_);
 }
 

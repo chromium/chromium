@@ -8,7 +8,7 @@
 #include <jni.h>
 
 #include "android_webview/test/shell/src/draw_fn/overlays_manager.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_a_native_window.h"
 #include "ui/gl/android/scoped_java_surface.h"
 
@@ -20,14 +20,13 @@ class ContextManager {
   virtual ~ContextManager();
 
   void SetSurface(JNIEnv* env,
-                  const base::android::JavaRef<jobject>& surface,
+                  jni_zero::JavaRef<jobject> surface,
                   int width,
                   int height);
   virtual void ResizeSurface(JNIEnv* env, int width, int height) = 0;
-  void SetOverlaysSurface(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& surface);
+  void SetOverlaysSurface(JNIEnv* env, jni_zero::JavaRef<jobject> surface);
   void Sync(JNIEnv* env, int functor, bool apply_force_dark);
-  virtual base::android::ScopedJavaLocalRef<jintArray> Draw(
+  virtual jni_zero::ScopedJavaLocalRef<jintArray> Draw(
       JNIEnv* env,
       int width,
       int height,
@@ -37,7 +36,7 @@ class ContextManager {
 
  protected:
   void CreateContext(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& surface,
+                     jni_zero::JavaRef<jobject> surface,
                      int width,
                      int height);
   virtual void DoCreateContext(JNIEnv* env, int width, int height) = 0;

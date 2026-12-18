@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
 class SkPicture;
@@ -29,7 +29,7 @@ class AwPicture {
   // Methods called from Java.
   int32_t GetWidth() const;
   int32_t GetHeight() const;
-  void Draw(const base::android::JavaRef<jobject>& canvas);
+  void Draw(jni_zero::JavaRef<jobject> canvas);
 
  private:
   sk_sp<SkPicture> picture_;

@@ -112,7 +112,7 @@ AwPreconnector::AwPreconnector(content::BrowserContext* browser_context)
 
 AwPreconnector::~AwPreconnector() {
   if (java_obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AwPreconnector_destroy(env, java_obj_);
   }
 }
@@ -194,15 +194,14 @@ bool AwPreconnector::IsPreconnectEnabled() {
   return true;
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-AwPreconnector::GetJavaAwPreconnector() {
+jni_zero::ScopedJavaLocalRef<jobject> AwPreconnector::GetJavaAwPreconnector() {
   if (!java_obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_obj_ =
         Java_AwPreconnector_create(env, reinterpret_cast<intptr_t>(this));
   }
 
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 content::PreconnectManager& AwPreconnector::GetPreconnectManager() {

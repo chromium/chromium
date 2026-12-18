@@ -5,9 +5,8 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_SETTINGS_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_SETTINGS_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace blink {
 namespace web_pref {
@@ -59,7 +58,7 @@ class AwSettings : public content::WebContentsObserver {
   static bool GetAllowSniffingFileUrls();
 
   AwSettings(JNIEnv* env,
-             const jni_zero::JavaRef<jobject>& obj,
+             jni_zero::JavaRef<jobject> obj,
              content::WebContents* web_contents);
   ~AwSettings() override;
 
@@ -74,77 +73,62 @@ class AwSettings : public content::WebContentsObserver {
 
   // Called from Java. Methods with "Locked" suffix require that the settings
   // access lock is held during their execution.
-  void Destroy(JNIEnv* env, const base::android::JavaRef<jobject>& obj);
+  void Destroy(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
   void PopulateWebPreferencesLocked(JNIEnv* env,
-                                    const base::android::JavaRef<jobject>& obj,
+                                    jni_zero::JavaRef<jobject> obj,
                                     int64_t web_prefs);
-  void ResetScrollAndScaleState(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& obj);
-  void UpdateEverythingLocked(JNIEnv* env,
-                              const base::android::JavaRef<jobject>& obj);
+  void ResetScrollAndScaleState(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  void UpdateEverythingLocked(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
   void UpdateInitialPageScaleLocked(JNIEnv* env,
-                                    const base::android::JavaRef<jobject>& obj);
-  void UpdateWillSuppressErrorStateLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
-  void UpdateUserAgentLocked(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& obj);
-  void UpdateWebkitPreferencesLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
-  void UpdateRendererPreferencesLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+                                    jni_zero::JavaRef<jobject> obj);
+  void UpdateWillSuppressErrorStateLocked(JNIEnv* env,
+                                          jni_zero::JavaRef<jobject> obj);
+  void UpdateUserAgentLocked(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  void UpdateWebkitPreferencesLocked(JNIEnv* env,
+                                     jni_zero::JavaRef<jobject> obj);
+  void UpdateRendererPreferencesLocked(JNIEnv* env,
+                                       jni_zero::JavaRef<jobject> obj);
   void UpdateJavaScriptPolicyLocked(JNIEnv* env,
-                                    const base::android::JavaRef<jobject>& obj);
-  void UpdateCookiePolicyLocked(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& obj);
-  void UpdateOffscreenPreRasterLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
-  void UpdateAllowFileAccessLocked(JNIEnv* env,
-                                   const base::android::JavaRef<jobject>& obj);
-  void UpdateDownloadFaviconsEnabledLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+                                    jni_zero::JavaRef<jobject> obj);
+  void UpdateCookiePolicyLocked(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  void UpdateOffscreenPreRasterLocked(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> obj);
+  void UpdateAllowFileAccessLocked(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  void UpdateDownloadFaviconsEnabledLocked(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> obj);
   void UpdateMixedContentModeLocked(JNIEnv* env,
-                                    const base::android::JavaRef<jobject>& obj);
-  void UpdateSpeculativeLoadingAllowedLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
-  void UpdateBackForwardCacheEnabledLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+                                    jni_zero::JavaRef<jobject> obj);
+  void UpdateSpeculativeLoadingAllowedLocked(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> obj);
+  void UpdateBackForwardCacheEnabledLocked(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> obj);
   void UpdateBackForwardCacheSettingsTimeoutLocked(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
   void UpdateBackForwardCacheSettingsMaxPagesInCacheLocked(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
   void UpdateBackForwardCacheSettingsKeepForwardEntriesLocked(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
-  void UpdateGeolocationEnabledLocked(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
+  void UpdateGeolocationEnabledLocked(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> obj);
 
   void PopulateWebPreferences(blink::web_pref::WebPreferences* web_prefs);
   bool GetAllowFileAccess();
   // Reads WebSettings#getBlockNetworkLoads() from the Java peer.
   bool GetBlockNetworkLoads();
-  bool IsForceDarkApplied(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& obj);
-  bool PrefersDarkFromTheme(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& obj);
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  bool IsForceDarkApplied(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  bool PrefersDarkFromTheme(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   void SetEnterpriseAuthenticationAppLinkPolicyEnabled(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> obj,
       bool enabled);
   bool GetEnterpriseAuthenticationAppLinkPolicyEnabled(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj);
+      jni_zero::JavaRef<jobject> obj);
 
   inline bool enterprise_authentication_app_link_policy_enabled() {
     return enterprise_authentication_app_link_policy_enabled_;
@@ -156,10 +140,10 @@ class AwSettings : public content::WebContentsObserver {
 
   bool ShouldDownloadFavicon();
 
-  base::android::ScopedJavaLocalRef<jobjectArray>
+  jni_zero::ScopedJavaLocalRef<jobjectArray>
   UpdateXRequestedWithAllowListOriginMatcher(
       JNIEnv* env,
-      const base::android::JavaRef<jobjectArray>& rules);
+      jni_zero::JavaRef<jobjectArray> rules);
 
   bool geolocation_enabled() { return geolocation_enabled_; }
 
@@ -189,7 +173,7 @@ class AwSettings : public content::WebContentsObserver {
   bool back_forward_cache_keep_forward_entries_{true};
   bool geolocation_enabled_{false};
 
-  JavaObjectWeakGlobalRef aw_settings_;
+  jni_zero::ScopedJavaGlobalWeakRef aw_settings_;
 
   bool in_update_everything_locked_{false};
 };

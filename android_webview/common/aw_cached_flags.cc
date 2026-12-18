@@ -8,9 +8,9 @@
 
 #include "android_webview/common/aw_feature_map.h"
 #include "base/android/feature_map.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/common_jni/WebViewCachedFlags_jni.h"
@@ -18,13 +18,13 @@
 namespace android_webview {
 
 bool CachedFlags::IsEnabled(const base::Feature& feature) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_WebViewCachedFlags_isFeatureEnabled(env,
                                                   std::string(feature.name));
 }
 
 bool CachedFlags::IsCachedFeatureOverridden(const base::Feature& feature) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_WebViewCachedFlags_isFeatureOverridden(env,
                                                      std::string(feature.name));
 }

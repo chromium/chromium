@@ -5,7 +5,6 @@
 #include "android_webview/browser/supervised_user/aw_supervised_user_blocking_page.h"
 
 #include "android_webview/browser/aw_browser_context.h"
-#include "base/android/jni_android.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/grit/components_resources.h"
@@ -14,6 +13,7 @@
 #include "components/security_interstitials/content/settings_page_helper.h"
 #include "components/security_interstitials/core/metrics_helper.h"
 #include "components/strings/grit/components_strings.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -77,7 +77,7 @@ void AwSupervisedUserBlockingPage::CommandReceived(const std::string& command) {
 
   switch (cmd) {
     case security_interstitials::CMD_OPEN_HELP_CENTER: {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       Java_AwSupervisedUserHelper_openHelpCenterInDefaultBrowser(env);
       break;
     }

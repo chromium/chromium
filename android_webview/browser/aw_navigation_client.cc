@@ -4,21 +4,21 @@
 
 #include "android_webview/browser/aw_navigation_client.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwNavigationClient_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
 AwNavigationClient::AwNavigationClient(JNIEnv* env,
-                                       const jni_zero::JavaRef<jobject>& obj)
+                                       jni_zero::JavaRef<jobject> obj)
     : java_ref_(env, obj) {}
 
 void AwNavigationClient::OnFirstContentfulPaint(

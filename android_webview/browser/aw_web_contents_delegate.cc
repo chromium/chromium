@@ -15,7 +15,6 @@
 #include "android_webview/browser/permission/permission_request_handler.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/location.h"
@@ -40,6 +39,7 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -47,16 +47,15 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebContentsDelegate_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using blink::mojom::FileChooserFileInfo;
 using blink::mojom::FileChooserFileInfoPtr;
 using blink::mojom::FileChooserParams;
 using content::GlobalRenderFrameHostId;
 using content::WebContents;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
 
@@ -80,9 +79,8 @@ bool IsMediaAccessOriginPotentiallyTrustworthy(
 
 }  // namespace
 
-AwWebContentsDelegate::AwWebContentsDelegate(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj)
+AwWebContentsDelegate::AwWebContentsDelegate(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> obj)
     : WebContentsDelegateAndroid(env, obj) {}
 
 AwWebContentsDelegate::~AwWebContentsDelegate() = default;

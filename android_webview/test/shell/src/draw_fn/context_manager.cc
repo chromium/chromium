@@ -82,7 +82,7 @@ class ContextManagerGL : public ContextManager {
   ~ContextManagerGL() override;
 
   void ResizeSurface(JNIEnv* env, int width, int height) override {}
-  base::android::ScopedJavaLocalRef<jintArray> Draw(
+  jni_zero::ScopedJavaLocalRef<jintArray> Draw(
       JNIEnv* env,
       int width,
       int height,
@@ -101,7 +101,7 @@ ContextManagerGL::ContextManagerGL() = default;
 
 ContextManagerGL::~ContextManagerGL() = default;
 
-base::android::ScopedJavaLocalRef<jintArray> ContextManagerGL::Draw(
+jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerGL::Draw(
     JNIEnv* env,
     int width,
     int height,
@@ -296,7 +296,7 @@ class ContextManagerVulkan : public ContextManager {
   ~ContextManagerVulkan() override;
 
   void ResizeSurface(JNIEnv* env, int width, int height) override;
-  base::android::ScopedJavaLocalRef<jintArray> Draw(
+  jni_zero::ScopedJavaLocalRef<jintArray> Draw(
       JNIEnv* env,
       int width,
       int height,
@@ -345,7 +345,7 @@ void ContextManagerVulkan::ResizeSurface(JNIEnv* env, int width, int height) {
   sk_surfaces_.resize(vulkan_surface_->swap_chain()->num_images());
 }
 
-base::android::ScopedJavaLocalRef<jintArray> ContextManagerVulkan::Draw(
+jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerVulkan::Draw(
     JNIEnv* env,
     int width,
     int height,
@@ -574,7 +574,7 @@ ContextManager::ContextManager() = default;
 ContextManager::~ContextManager() = default;
 
 void ContextManager::SetSurface(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& surface,
+                                jni_zero::JavaRef<jobject> surface,
                                 int width,
                                 int height) {
   if (!java_surface_.IsEmpty()) {
@@ -585,9 +585,8 @@ void ContextManager::SetSurface(JNIEnv* env,
   }
 }
 
-void ContextManager::SetOverlaysSurface(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface) {
+void ContextManager::SetOverlaysSurface(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> surface) {
   overlays_manager_.SetSurface(current_functor_, env, surface);
 }
 
@@ -609,11 +608,10 @@ void ContextManager::Sync(JNIEnv* env, int functor, bool apply_force_dark) {
     CurrentFunctorChanged();
 }
 
-void ContextManager::CreateContext(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface,
-    int width,
-    int height) {
+void ContextManager::CreateContext(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> surface,
+                                   int width,
+                                   int height) {
   java_surface_ = gl::ScopedJavaSurface(surface, /*auto_release=*/false);
   if (!java_surface_.IsValid()) {
     return;

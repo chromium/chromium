@@ -6,20 +6,19 @@
 
 #include "android_webview/browser/aw_render_process_keep_alive.h"
 #include "base/android/child_process_binding_types.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "ipc/ipc_channel_proxy.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwRenderProcess_jni.h"
 
-using base::android::AttachCurrentThread;
 using content::BrowserThread;
 using content::ChildProcessTerminationInfo;
 using content::RenderProcessHost;
+using jni_zero::AttachCurrentThread;
 
 namespace android_webview {
 
@@ -151,10 +150,10 @@ base::android::ChildBindingState AwRenderProcess::GetEffectiveChildBindingState(
   return render_process_host_->GetEffectiveChildBindingState();
 }
 
-base::android::ScopedJavaLocalRef<jobject> AwRenderProcess::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> AwRenderProcess::GetJavaObject() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 void AwRenderProcess::RenderProcessReady(RenderProcessHost* host) {

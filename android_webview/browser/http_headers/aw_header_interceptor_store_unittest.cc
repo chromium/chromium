@@ -8,12 +8,12 @@
 #include <utility>
 
 #include "android_webview/browser/request_matcher/aw_request_matcher.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/gmock_expected_support.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace android_webview {
@@ -33,8 +33,8 @@ class AwHeaderInterceptorStoreTest : public testing::Test {
     return std::move(result.value());
   }
 
-  base::android::ScopedJavaGlobalRef<jobject> CreateJavaRef() {
-    return base::android::ScopedJavaGlobalRef<jobject>();
+  jni_zero::ScopedJavaGlobalRef<jobject> CreateJavaRef() {
+    return jni_zero::ScopedJavaGlobalRef<jobject>();
   }
 };
 

@@ -9,8 +9,8 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "net/http/http_request_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
 class HttpNoVarySearchData;
@@ -22,20 +22,20 @@ constexpr char kDisableHttpCacheHeader[] = "X-Disable-HTTP-Cache";
 
 net::HttpRequestHeaders GetAdditionalHeadersFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params);
+    jni_zero::JavaRef<jobject> prefetch_params);
 
 std::optional<net::HttpNoVarySearchData>
 GetExpectedNoVarySearchFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params);
+    jni_zero::JavaRef<jobject> prefetch_params);
 
 bool GetIsJavaScriptEnabledFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params);
+    jni_zero::JavaRef<jobject> prefetch_params);
 
 std::optional<int> GetVariationsIdFromPrefetchParameters(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& prefetch_params);
+    jni_zero::JavaRef<jobject> prefetch_params);
 
 // TODO(crbug.com/455296998): Remove this code for M145.
 bool GetShouldBypassHttpCacheFromHeaders(net::HttpRequestHeaders& headers,

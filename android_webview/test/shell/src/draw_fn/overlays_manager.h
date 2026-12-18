@@ -7,7 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
 #include "ui/gl/android/scoped_a_native_window.h"
 #include "ui/gl/android/scoped_java_surface.h"
@@ -42,7 +42,7 @@ class OverlaysManager {
   void RemoveOverlays(FunctorData& functor);
   void SetSurface(int current_functor,
                   JNIEnv* env,
-                  const base::android::JavaRef<jobject>& surface);
+                  jni_zero::JavaRef<jobject> surface);
 
  private:
   gl::ScopedJavaSurface java_surface_;
