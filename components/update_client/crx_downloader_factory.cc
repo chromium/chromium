@@ -90,7 +90,7 @@ scoped_refptr<CrxDownloader> CrxDownloaderFactoryChromium::MakeCrxDownloader(
       // on the host, the DO downloader fails fast and the download falls
       // through to BITS.
       return base::MakeRefCounted<DeliveryOptimizationDownloader>(
-          bits_downloader, prod_id);
+          bits_downloader, prod_id, allow_updates_on_metered_connection);
     }
     return bits_downloader;
 #endif

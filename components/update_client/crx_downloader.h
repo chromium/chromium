@@ -99,9 +99,11 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
   // bytes (-1 means unknown). Returns a
   // callback that cancels the download and passes `CancelMode` to the attempt
   // in progress, whether for a fallback URL or in a successor downloader, if
-  // that downloader supports it (Windows BITS supports both modes, and
-  // `UrlFetcherDownloader` interrupts its transfer; Delivery Optimization and
-  // the macOS `BackgroundDownloader` do not yet support cancellation).
+  // that downloader supports it (Windows `BackgroundDownloader` and
+  // `DeliveryOptimizationDownloader` support both modes, and
+  // `UrlFetcherDownloader` supports both modes when configured with a download
+  // cache and otherwise interrupts its transfer; the macOS
+  // `BackgroundDownloader` does not yet support cancellation).
   // In any case, no other URL or successor downloader is tried afterwards, and
   // a cancelled download that fails completes with
   // `CrxDownloaderError::CANCELLED`. A downloader that can't interrupt its

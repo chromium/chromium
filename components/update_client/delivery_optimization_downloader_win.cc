@@ -6,10 +6,12 @@
 
 #include <objbase.h>
 
+#include <unknwn.h>
 #include <windows.h>
 
 #include <deliveryoptimization.h>
 #include <deliveryoptimizationerrors.h>
+#include <objidl.h>
 #include <oleauto.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -17,6 +19,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -32,12 +35,12 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
@@ -48,6 +51,7 @@
 #include "base/threading/scoped_thread_priority.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/types/pass_key.h"
 #include "base/win/com_init_util.h"
 #include "base/win/scoped_variant.h"
 #include "components/update_client/cancellation.h"
@@ -70,11 +74,11 @@
 // is already an existing download for that url, in which case, the downloader
 // connects to it. Once a download is associated with the url, the code looks
 // for changes in the DO download state. The checks are triggered by a timer.
-// A DO download contains just one file. If Chrome closes down before the
-// download is complete, the download remains owned by the DO service and may
-// finish in the background. The download can be completed next time the code
-// runs, if the file is still needed, otherwise it will be cleaned up on a
-// periodic basis.
+// A DO download contains just one file. On metered-network cancellation or
+// clean Chrome shutdown (best-effort), `DeliveryOptimizationDownloader`
+// pauses the DO download and keeps its partial state for a later launch to
+// reopen and resume, purging stale downloads after a few days; if `Pause()`
+// does not run before exit, the download may finish in the background.
 //
 // The download state machine implemented by DO is:
 //
@@ -175,7 +179,7 @@ bool IsDoIncompatibilityError(HRESULT error) {
 // Returns the HTTP status encoded in `error`, else in `extended_error`, else
 // in `download`'s `DODownloadProperty_HttpStatusCode` if either error is
 // HTTP-related, or 0 if none has one. `download` may be null.
-int GetDownloadHttpStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
+int GetDownloadHttpStatus(IDODownload* download,
                           HRESULT error,
                           HRESULT extended_error) {
   if (const int http_status =
@@ -200,7 +204,7 @@ int GetDownloadHttpStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
   return 0;
 }
 
-HRESULT SetDownloadProperty(const Microsoft::WRL::ComPtr<IDODownload>& download,
+HRESULT SetDownloadProperty(IDODownload* download,
                             DODownloadProperty property,
                             const base::win::ScopedVariant& value) {
   const HRESULT hr = download->SetProperty(property, value.ptr());
@@ -209,11 +213,26 @@ HRESULT SetDownloadProperty(const Microsoft::WRL::ComPtr<IDODownload>& download,
   return hr;
 }
 
+bool IsCostPolicyBlockedError(HRESULT error) {
+  return error == DO_E_BLOCKED_BY_COST_TRANSFER_POLICY ||
+         error == DO_E_BLOCKED_BY_CELLULAR_POLICY;
+}
+
+HRESULT GetCostPolicyBlockedError(HRESULT error,
+                                  HRESULT extended_error = S_OK) {
+  if (IsCostPolicyBlockedError(error)) {
+    return error;
+  }
+  if (IsCostPolicyBlockedError(extended_error)) {
+    return extended_error;
+  }
+  return S_OK;
+}
+
 // Returns a string property of the download, such as its uri or local path.
-HRESULT GetDownloadStringProperty(
-    const Microsoft::WRL::ComPtr<IDODownload>& download,
-    DODownloadProperty property,
-    std::wstring* value) {
+HRESULT GetDownloadStringProperty(IDODownload* download,
+                                  DODownloadProperty property,
+                                  std::wstring* value) {
   if (!download) {
     return E_FAIL;
   }
@@ -230,9 +249,8 @@ HRESULT GetDownloadStringProperty(
   return S_OK;
 }
 
-HRESULT GetDownloadLocalPath(
-    const Microsoft::WRL::ComPtr<IDODownload>& download,
-    base::FilePath* local_path) {
+HRESULT GetDownloadLocalPath(IDODownload* download,
+                             base::FilePath* local_path) {
   std::wstring path;
   const HRESULT hr =
       GetDownloadStringProperty(download, DODownloadProperty_LocalPath, &path);
@@ -243,8 +261,7 @@ HRESULT GetDownloadLocalPath(
   return S_OK;
 }
 
-HRESULT GetDownloadStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
-                          DO_DOWNLOAD_STATUS* status) {
+HRESULT GetDownloadStatus(IDODownload* download, DO_DOWNLOAD_STATUS* status) {
   *status = {};
   if (!download) {
     return E_FAIL;
@@ -260,7 +277,7 @@ HRESULT GetDownloadStatus(const Microsoft::WRL::ComPtr<IDODownload>& download,
 template <class Predicate>
 HRESULT FindDownloadsIf(
     Predicate pred,
-    const Microsoft::WRL::ComPtr<IDOManager>& do_manager,
+    IDOManager* do_manager,
     std::vector<Microsoft::WRL::ComPtr<IDODownload>>* downloads) {
   const DO_DOWNLOAD_ENUM_CATEGORY category = {
       .Property = DODownloadProperty_DisplayName, .Value = kDownloadName};
@@ -287,7 +304,7 @@ HRESULT FindDownloadsIf(
       break;
     }
     Microsoft::WRL::ComPtr<IDODownload> download;
-    if (SUCCEEDED(unknown.As(&download)) && download && pred(download)) {
+    if (SUCCEEDED(unknown.As(&download)) && download && pred(download.Get())) {
       downloads->push_back(download);
     }
   }
@@ -295,9 +312,7 @@ HRESULT FindDownloadsIf(
   return downloads->empty() ? S_FALSE : S_OK;
 }
 
-bool DownloadUrlEqualPredicate(
-    const Microsoft::WRL::ComPtr<IDODownload>& download,
-    const GURL& url) {
+bool DownloadUrlEqualPredicate(IDODownload* download, const GURL& url) {
   std::wstring uri;
   return SUCCEEDED(GetDownloadStringProperty(download, DODownloadProperty_Uri,
                                              &uri)) &&
@@ -306,8 +321,7 @@ bool DownloadUrlEqualPredicate(
 
 // Returns true if the download has a local path and the directory which is
 // supposed to contain the downloaded file still exists.
-bool HasDownloadDirectory(const Microsoft::WRL::ComPtr<IDODownload>& download,
-                          base::FilePath* local_path) {
+bool HasDownloadDirectory(IDODownload* download, base::FilePath* local_path) {
   return SUCCEEDED(GetDownloadLocalPath(download, local_path)) &&
          !local_path->empty() && base::DirectoryExists(local_path->DirName());
 }
@@ -325,7 +339,7 @@ bool HasDownloadDirectory(const Microsoft::WRL::ComPtr<IDODownload>& download,
 //
 // When the function returns false, |local_path|, if provided, receives the
 // path of the downloaded file.
-bool IsDownloadUnusable(const Microsoft::WRL::ComPtr<IDODownload>& download,
+bool IsDownloadUnusable(IDODownload* download,
                         base::FilePath* local_path = nullptr) {
   DO_DOWNLOAD_STATUS status = {};
   if (FAILED(GetDownloadStatus(download, &status)) ||
@@ -347,9 +361,7 @@ bool IsDownloadUnusable(const Microsoft::WRL::ComPtr<IDODownload>& download,
 // creates for each download. Unusable downloads are considered stale as well,
 // irrespective of their age. Finalized downloads are only removed here, once
 // they are old enough that their file can't be in use anymore.
-bool DownloadOlderThanDaysPredicate(
-    const Microsoft::WRL::ComPtr<IDODownload>& download,
-    int num_days) {
+bool DownloadOlderThanDaysPredicate(IDODownload* download, int num_days) {
   base::FilePath local_path;
   base::File::Info info;
   if (IsDownloadUnusable(download, &local_path) ||
@@ -412,7 +424,7 @@ void RecordFinalDownloadState(
     }
   }
   base::UmaHistogramEnumeration(
-      "UpdateClient.DeliveryOptimization.FinalDownloadState", state);
+      "UpdateClient.DeliveryOptimization.FinalDownloadState2", state);
 }
 
 // Allows the DO service to impersonate the caller on calls made through
@@ -450,7 +462,7 @@ HRESULT CreateDeliveryOptimizationManager(
                             IID_PPV_ARGS(&local_do_manager));
   }
   base::UmaHistogramSparse(
-      "UpdateClient.DeliveryOptimization.ManagerCreateResult", hr);
+      "UpdateClient.DeliveryOptimization.ManagerCreateResult2", hr);
 
   if (FAILED(hr)) {
     VLOG(1) << "Delivery Optimization is not available: "
@@ -465,7 +477,7 @@ HRESULT CreateDeliveryOptimizationManager(
   return S_OK;
 }
 
-void CleanupDownload(const Microsoft::WRL::ComPtr<IDODownload>& download) {
+void CleanupDownload(IDODownload* download) {
   if (!download) {
     return;
   }
@@ -492,16 +504,13 @@ void CleanupDownload(const Microsoft::WRL::ComPtr<IDODownload>& download) {
 // that they do not count toward the limit of queued downloads. Unlike the
 // stale download sweep, this clean up is not throttled since it only looks at
 // the downloads already in the queue, which are few.
-void CleanupUnusableDownloads(
-    const Microsoft::WRL::ComPtr<IDOManager>& do_manager) {
+void CleanupUnusableDownloads(IDOManager* do_manager) {
   std::vector<Microsoft::WRL::ComPtr<IDODownload>> downloads;
   FindDownloadsIf(
-      [](const Microsoft::WRL::ComPtr<IDODownload>& download) {
-        return IsDownloadUnusable(download);
-      },
+      [](IDODownload* download) { return IsDownloadUnusable(download); },
       do_manager, &downloads);
   for (const auto& download : downloads) {
-    CleanupDownload(download);
+    CleanupDownload(download.Get());
   }
 }
 
@@ -518,15 +527,134 @@ struct ComObjects {
   Microsoft::WRL::ComPtr<IDODownload> download;
 };
 
+// Pauses `download` so a later attempt can resume it, or leaves/cleans up
+// terminal states; `status` is null if unavailable.
+void PauseOrCleanupForKeepPartial(IDODownload* download,
+                                  const DO_DOWNLOAD_STATUS* status) {
+  if (!download) {
+    return;
+  }
+  if (status && (status->State == DODownloadState_Transferred ||
+                 status->State == DODownloadState_Paused ||
+                 status->State == DODownloadState_Finalized)) {
+    // Leave as-is: `QueueDownload()` reopens `Transferred`/`Paused`, and a
+    // `Finalized` file may still be in use by another caller.
+    return;
+  }
+  if (status && status->State == DODownloadState_Aborted) {
+    CleanupDownload(download);
+    return;
+  }
+  // Keep the download paused so a later download of the same URL reopens and
+  // resumes it.
+  const HRESULT hr = download->Pause();
+  if (FAILED(hr)) {
+    VLOG(1) << "Failed to pause DO download: " << absl::StreamFormat("%#x", hr);
+    DO_DOWNLOAD_STATUS post_status = {};
+    if (FAILED(GetDownloadStatus(download, &post_status)) ||
+        (post_status.State != DODownloadState_Transferred &&
+         post_status.State != DODownloadState_Paused &&
+         post_status.State != DODownloadState_Finalized)) {
+      CleanupDownload(download);
+    }
+  }
+}
+
+// Starts a fresh download or resumes a reopened download (`reopened_status` is
+// non-null when reopened).
+HRESULT StartQueuedDownload(IDODownload* download,
+                            const DO_DOWNLOAD_STATUS* reopened_status,
+                            int64_t expected_size) {
+  if (!reopened_status) {
+    // A new download must be started with an empty ranges structure, which
+    // requests the entire file.
+    DO_DOWNLOAD_RANGES_INFO ranges = {};
+    return download->Start(&ranges);
+  }
+  switch (reopened_status->State) {
+    case DODownloadState_Created: {
+      // The existing download has never been started, so it is started from
+      // scratch; DO rejects resuming a download in this state.
+      DO_DOWNLOAD_RANGES_INFO ranges = {};
+      return download->Start(&ranges);
+    }
+    case DODownloadState_Transferring:
+    case DODownloadState_Transferred:
+      // The download is making progress or only needs to be finalized.
+      // Leave it alone.
+      return S_OK;
+    case DODownloadState_Paused: {
+      // Always resume cost-blocked paused downloads so DO re-evaluates the
+      // current network's cost policy instead of leaving a stale cost error
+      // for `OnStatePaused()`.
+      if (FAILED(GetCostPolicyBlockedError(reopened_status->Error,
+                                           reopened_status->ExtendedError))) {
+        return download->Start(nullptr);
+      }
+      // Don't force a retry of a download paused on a non-retryable error
+      // or with an unexpected total size. `OnStatePaused()` ends the
+      // download without retrying it, consistent with downloads that
+      // encounter the error while being polled.
+      int64_t downloaded_bytes = -1;
+      int64_t total_bytes = -1;
+      DeliveryOptimizationDownloader::GetDownloadByteCount(
+          *reopened_status, &downloaded_bytes, &total_bytes);
+      if (!DeliveryOptimizationDownloader::IsUnexpectedTotalSize(
+              total_bytes, expected_size)) {
+        const int http_status = GetDownloadHttpStatus(
+            download, reopened_status->Error, reopened_status->ExtendedError);
+        if (!DeliveryOptimizationDownloader::IsNonRetryablePausedError(
+                reopened_status->Error, reopened_status->ExtendedError,
+                http_status, reopened_status->BytesTransferred)) {
+          return download->Start(nullptr);
+        }
+      }
+      return S_OK;
+    }
+    default:
+      return download->Start(nullptr);
+  }
+}
+
 }  // namespace
 
 DeliveryOptimizationDownloader::DeliveryOptimizationDownloader(
     scoped_refptr<CrxDownloader> successor,
-    const std::string& prod_id)
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection)
+    : DeliveryOptimizationDownloader(
+          std::move(successor),
+          prod_id,
+          allow_updates_on_metered_connection,
+          base::BindRepeating(&CreateDeliveryOptimizationManager),
+          base::BindRepeating(&SetImpersonateProxyBlanket)) {}
+
+DeliveryOptimizationDownloader::DeliveryOptimizationDownloader(
+    base::PassKey<DeliveryOptimizationDownloaderWinMockTest>,
+    scoped_refptr<CrxDownloader> successor,
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection,
+    DeliveryOptimizationManagerFactory do_manager_factory,
+    ProxyBlanketSetter proxy_blanket_setter)
+    : DeliveryOptimizationDownloader(std::move(successor),
+                                     prod_id,
+                                     allow_updates_on_metered_connection,
+                                     std::move(do_manager_factory),
+                                     std::move(proxy_blanket_setter)) {}
+
+DeliveryOptimizationDownloader::DeliveryOptimizationDownloader(
+    scoped_refptr<CrxDownloader> successor,
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection,
+    DeliveryOptimizationManagerFactory do_manager_factory,
+    ProxyBlanketSetter proxy_blanket_setter)
     : CrxDownloader(std::move(successor)),
       com_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           kTaskTraitsBackgroundDownloader)),
-      prod_id_(base::UTF8ToWide(prod_id)) {
+      prod_id_(base::UTF8ToWide(prod_id)),
+      allow_updates_on_metered_connection_(allow_updates_on_metered_connection),
+      do_manager_factory_(std::move(do_manager_factory)),
+      proxy_blanket_setter_(std::move(proxy_blanket_setter)) {
   DETACH_FROM_SEQUENCE(com_sequence_checker_);
 }
 
@@ -692,6 +820,9 @@ bool DeliveryOptimizationDownloader::IsZeroByteTransferringStuck(
 
 void DeliveryOptimizationDownloader::StartTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_attempt_cancelled_) {
+    return;
+  }
   static constexpr base::TimeDelta kMaxPollingInterval = base::Seconds(4);
   timer_ = std::make_unique<base::OneShotTimer>();
   timer_->Start(FROM_HERE, polling_interval_, this,
@@ -712,10 +843,27 @@ CancelCallback DeliveryOptimizationDownloader::DoStartDownload(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   static constexpr base::TimeDelta kInitialPollingInterval = base::Seconds(1);
   polling_interval_ = kInitialPollingInterval;
+  is_attempt_cancelled_ = false;
+  cancel_requested_.store(false, std::memory_order_release);
+  timer_.reset();
   com_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&DeliveryOptimizationDownloader::BeginDownload,
                                 this, url, expected_size()));
-  return base::DoNothing();
+  return base::BindOnce(&DeliveryOptimizationDownloader::Cancel, this);
+}
+
+void DeliveryOptimizationDownloader::Cancel(CancelMode mode) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_attempt_cancelled_) {
+    return;
+  }
+  is_attempt_cancelled_ = true;
+  cancel_requested_.store(true, std::memory_order_release);
+  timer_.reset();
+  com_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&DeliveryOptimizationDownloader::CancelOnComSequence, this,
+                     mode, S_OK));
 }
 
 // Called one time when this class is asked to do a download.
@@ -727,6 +875,7 @@ void DeliveryOptimizationDownloader::BeginDownload(const GURL& url,
   // This function is called once for each url the downloader is asked to try,
   // so all per-download state is reset here, and not only the timestamps.
   expected_size_ = expected_size;
+  is_com_attempt_active_ = true;
   download_start_time_ = base::TimeTicks::Now();
   job_stuck_begin_time_ = download_start_time_;
   last_resume_time_ = download_start_time_;
@@ -737,9 +886,20 @@ void DeliveryOptimizationDownloader::BeginDownload(const GURL& url,
   total_bytes_ = -1;
   response_.clear();
 
+  if (cancel_requested_.load(std::memory_order_acquire)) {
+    return;
+  }
+
   HRESULT hr = BeginDownloadHelper(url);
   if (FAILED(hr)) {
-    EndDownload(hr);
+    if (cancel_requested_.load(std::memory_order_acquire)) {
+      return;
+    }
+    if (IsCostPolicyBlockedError(hr)) {
+      CancelOnComSequence(CancelMode::kKeepPartialDownload, hr);
+    } else {
+      EndDownload(hr);
+    }
     return;
   }
 
@@ -755,7 +915,7 @@ HRESULT DeliveryOptimizationDownloader::BeginDownloadHelper(const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
-  HRESULT hr = CreateDeliveryOptimizationManager(&do_manager_);
+  HRESULT hr = do_manager_factory_.Run(&do_manager_);
   if (FAILED(hr)) {
     return hr;
   }
@@ -773,8 +933,16 @@ void DeliveryOptimizationDownloader::OnDownloading() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
+  if (!is_com_attempt_active_ ||
+      cancel_requested_.load(std::memory_order_acquire)) {
+    return;
+  }
+
   DO_DOWNLOAD_STATUS status = {};
-  HRESULT hr = GetDownloadStatus(download_, &status);
+  HRESULT hr = GetDownloadStatus(download_.Get(), &status);
+  if (cancel_requested_.load(std::memory_order_acquire)) {
+    return;
+  }
   if (FAILED(hr)) {
     VLOG(1) << "GetStatus failed: " << absl::StreamFormat("%#x", hr);
     EndDownload(hr);
@@ -832,14 +1000,21 @@ void DeliveryOptimizationDownloader::OnDownloading() {
 }
 
 // Completes the DO download, picks up the file path of the response, and
-// notifies the CrxDownloader. The function should be called only once.
-// |http_status| is the HTTP status of the download, if the caller has already
-// retrieved it, which avoids querying DO for it a second time.
+// notifies the CrxDownloader. Does nothing if the attempt has already ended or
+// been cancelled. `http_status` is the HTTP status of the download, if the
+// caller has already retrieved it, which avoids querying DO for it a second
+// time.
 void DeliveryOptimizationDownloader::EndDownload(
     HRESULT error,
     std::optional<int> http_status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
+
+  if (!is_com_attempt_active_ ||
+      cancel_requested_.load(std::memory_order_acquire)) {
+    return;
+  }
+  is_com_attempt_active_ = false;
 
   const uint64_t download_time_ms =
       ElapsedMillisecondsSince(download_start_time_);
@@ -857,7 +1032,7 @@ void DeliveryOptimizationDownloader::EndDownload(
   // (5xx) or DO reported a 429 rate-limit status, so that no other downloader
   // adds to its load.
   if (FAILED(error) && !http_status && !IsDoIncompatibilityError(error)) {
-    http_status = GetDownloadHttpStatus(download_, error, extended_error);
+    http_status = GetDownloadHttpStatus(download_.Get(), error, extended_error);
   }
   const bool is_handled =
       IsDownloadHandled(error, extended_error, http_status.value_or(0));
@@ -865,7 +1040,7 @@ void DeliveryOptimizationDownloader::EndDownload(
   RecordFinalDownloadState(download_ != nullptr, last_status_);
 
   if (FAILED(error)) {
-    CleanupDownload(download_);
+    CleanupDownload(download_.Get());
   }
 
   download_ = nullptr;
@@ -894,6 +1069,70 @@ void DeliveryOptimizationDownloader::EndDownload(
                      is_handled, result, download_metrics));
 }
 
+void DeliveryOptimizationDownloader::CancelOnComSequence(CancelMode mode,
+                                                         HRESULT cost_error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
+  CheckIsMta();
+
+  if (!is_com_attempt_active_ ||
+      (FAILED(cost_error) &&
+       cancel_requested_.load(std::memory_order_acquire))) {
+    return;
+  }
+  is_com_attempt_active_ = false;
+
+  const uint64_t download_time_ms =
+      ElapsedMillisecondsSince(download_start_time_);
+
+  DO_DOWNLOAD_STATUS status = {};
+  const bool has_status =
+      download_ && SUCCEEDED(GetDownloadStatus(download_.Get(), &status));
+  if (has_status) {
+    RecordStatus(status);
+  }
+
+  if (!response_.empty()) {
+    // This attempt finalized `download_` before yielding to cancellation;
+    // finalized DO downloads cannot be reopened and no caller received
+    // `response_`, so delete it regardless of `mode`.
+    DeleteFileAndEmptyParentDirectory(response_);
+    response_.clear();
+  } else {
+    switch (mode) {
+      case CancelMode::kKeepPartialDownload:
+        PauseOrCleanupForKeepPartial(download_.Get(),
+                                     has_status ? &status : nullptr);
+        break;
+      case CancelMode::kDeletePartialDownload:
+        if (!has_status || status.State != DODownloadState_Finalized) {
+          CleanupDownload(download_.Get());
+        }
+        break;
+    }
+  }
+
+  download_ = nullptr;
+  do_manager_ = nullptr;
+
+  const int cancelled_error = std::to_underlying(CrxDownloaderError::CANCELLED);
+  const bool has_cost_error = FAILED(cost_error);
+  const int extra = has_cost_error ? static_cast<int>(cost_error) : 0;
+  const DownloadMetrics download_metrics = {
+      .url = url(),
+      .downloader = DownloadMetrics::kDeliveryOptimization,
+      .error = has_cost_error ? extra : cancelled_error,
+      .downloaded_bytes = downloaded_bytes_,
+      .total_bytes = total_bytes_,
+      .download_time_ms = download_time_ms};
+
+  main_task_runner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&DeliveryOptimizationDownloader::OnDownloadComplete, this,
+                     /*is_handled=*/true,
+                     Result{.error = cancelled_error, .extra_code1 = extra},
+                     download_metrics));
+}
+
 // Called when the DO download has been transferred successfully. Completes the
 // download by finalizing it and making the download available to the caller.
 bool DeliveryOptimizationDownloader::OnStateTransferred() {
@@ -909,6 +1148,12 @@ bool DeliveryOptimizationDownloader::OnStateAborted(
     const DO_DOWNLOAD_STATUS& status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
+  if (const HRESULT cost_error =
+          GetCostPolicyBlockedError(status.Error, status.ExtendedError);
+      FAILED(cost_error)) {
+    CancelOnComSequence(CancelMode::kDeletePartialDownload, cost_error);
+    return true;
+  }
   const HRESULT error = GetDownloadError(status);
   EndDownload(FAILED(error) ? error : E_UNEXPECTED);
   return true;
@@ -953,16 +1198,36 @@ bool DeliveryOptimizationDownloader::OnStateUnknown() {
   return true;
 }
 
-// Called when the download has been paused by DO after a transient error, such
-// as a network disconnect, a server error, or some other recoverable error.
+// Called when the download has been paused by DO (on demand, due to cost
+// policy, or after a transient error such as a network disconnect or server
+// error).
 bool DeliveryOptimizationDownloader::OnStatePaused(
     const DO_DOWNLOAD_STATUS& status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
+  int64_t downloaded_bytes = -1;
+  int64_t total_bytes = -1;
+  GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+  const bool unexpected_total_size =
+      IsUnexpectedTotalSize(total_bytes, expected_size_);
+
+  if (const HRESULT cost_error =
+          GetCostPolicyBlockedError(status.Error, status.ExtendedError);
+      FAILED(cost_error)) {
+    CancelOnComSequence(downloaded_bytes_ > 0 && !unexpected_total_size
+                            ? CancelMode::kKeepPartialDownload
+                            : CancelMode::kDeletePartialDownload,
+                        cost_error);
+    return true;
+  }
+
   const HRESULT error = GetDownloadError(status);
-  const int http_status =
-      GetDownloadHttpStatus(download_, status.Error, status.ExtendedError);
+  const int http_status = GetDownloadHttpStatus(download_.Get(), status.Error,
+                                                status.ExtendedError);
+  if (cancel_requested_.load(std::memory_order_acquire)) {
+    return true;
+  }
   // `EndDownload()` lets the successors try the url unless the response was
   // a 5xx or a 429 whose status DO reported.
   if (IsNonRetryablePausedError(status.Error, status.ExtendedError, http_status,
@@ -971,10 +1236,7 @@ bool DeliveryOptimizationDownloader::OnStatePaused(
     return true;
   }
 
-  int64_t downloaded_bytes = -1;
-  int64_t total_bytes = -1;
-  GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
-  if (IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+  if (unexpected_total_size) {
     VLOG(1) << "DO download paused with unexpected total size: " << total_bytes
             << ", expected: " << expected_size_;
     EndDownload(MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
@@ -992,7 +1254,17 @@ bool DeliveryOptimizationDownloader::OnStatePaused(
   const base::TimeTicks now = base::TimeTicks::Now();
   if (last_resume_time_ + base::Minutes(kMinimumRetryDelayMin) < now) {
     last_resume_time_ = now;
-    download_->Start(nullptr);
+    const HRESULT hr = download_->Start(nullptr);
+    if (cancel_requested_.load(std::memory_order_acquire)) {
+      return true;
+    }
+    if (IsCostPolicyBlockedError(hr)) {
+      CancelOnComSequence(downloaded_bytes_ > 0
+                              ? CancelMode::kKeepPartialDownload
+                              : CancelMode::kDeletePartialDownload,
+                          hr);
+      return true;
+    }
   }
 
   return false;
@@ -1061,7 +1333,7 @@ HRESULT DeliveryOptimizationDownloader::QueueDownload(
   // the DO queue before creating new ones, so that they do not count toward
   // the limit of queued downloads. The former is done every time, since DO
   // may abort downloads in the background, while the latter is throttled.
-  CleanupUnusableDownloads(do_manager_);
+  CleanupUnusableDownloads(do_manager_.Get());
   CleanupStaleJobs();
 
   size_t num_downloads = std::numeric_limits<size_t>::max();
@@ -1077,67 +1349,118 @@ HRESULT DeliveryOptimizationDownloader::QueueDownload(
   }
 
   Microsoft::WRL::ComPtr<IDODownload> local_download;
-  hr = CreateOrOpenDownload(url, &local_download);
+  bool is_reopened = false;
+  DO_DOWNLOAD_STATUS status = {};
+  hr = CreateAndConfigureDownload(url, local_download, is_reopened, status);
   if (FAILED(hr)) {
-    CleanupDownload(local_download);
     return hr;
   }
 
-  if (hr == S_OK) {
-    // A new download must be started with an empty ranges structure, which
-    // requests the entire file.
-    DO_DOWNLOAD_RANGES_INFO ranges = {};
-    hr = local_download->Start(&ranges);
-  } else {
-    DO_DOWNLOAD_STATUS status = {};
-    hr = GetDownloadStatus(local_download, &status);
-    if (SUCCEEDED(hr)) {
-      switch (status.State) {
-        case DODownloadState_Created: {
-          // The existing download has never been started, so it is started
-          // from scratch; DO rejects resuming a download in this state.
-          DO_DOWNLOAD_RANGES_INFO ranges = {};
-          hr = local_download->Start(&ranges);
-          break;
-        }
-        case DODownloadState_Transferring:
-        case DODownloadState_Transferred:
-          // The download is making progress or only needs to be finalized.
-          // Leave it alone.
-          break;
-        case DODownloadState_Paused: {
-          // Don't force a retry of a download paused on a non-retryable error
-          // or with an unexpected total size. `OnStatePaused()` ends the
-          // download without retrying it, consistent with downloads that
-          // encounter the error while being polled.
-          int64_t downloaded_bytes = -1;
-          int64_t total_bytes = -1;
-          GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
-          if (!IsUnexpectedTotalSize(total_bytes, expected_size_)) {
-            const int http_status = GetDownloadHttpStatus(
-                local_download, status.Error, status.ExtendedError);
-            if (!IsNonRetryablePausedError(status.Error, status.ExtendedError,
-                                           http_status,
-                                           status.BytesTransferred)) {
-              hr = local_download->Start(nullptr);
-            }
-          }
-          break;
-        }
-        default:
-          hr = local_download->Start(nullptr);
-          break;
-      }
-    }
-  }
+  hr = StartQueuedDownload(local_download.Get(),
+                           is_reopened ? &status : nullptr, expected_size_);
   if (FAILED(hr)) {
     VLOG(1) << "Failed to start DO download: " << absl::StreamFormat("%#x", hr);
-    CleanupDownload(local_download);
+    int64_t downloaded_bytes = -1;
+    int64_t total_bytes = -1;
+    if (is_reopened) {
+      GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+    }
+    if (is_reopened && IsCostPolicyBlockedError(hr) &&
+        status.BytesTransferred > 0u &&
+        !IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+      // Keep the paused partial download so a later attempt on an unmetered
+      // network can resume it, and retain `download_` so a racing cancel can
+      // still abort it.
+      RecordStatus(status);
+      *download = local_download;
+    } else {
+      DO_DOWNLOAD_STATUS post_status = {};
+      if (!is_reopened ||
+          FAILED(GetDownloadStatus(local_download.Get(), &post_status)) ||
+          post_status.State != DODownloadState_Finalized) {
+        CleanupDownload(local_download.Get());
+      }
+    }
     return hr;
   }
 
   *download = local_download;
   return S_OK;
+}
+
+HRESULT DeliveryOptimizationDownloader::CreateAndConfigureDownload(
+    const GURL& url,
+    Microsoft::WRL::ComPtr<IDODownload>& download,
+    bool& is_reopened,
+    DO_DOWNLOAD_STATUS& status) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
+  CheckIsMta();
+
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    Microsoft::WRL::ComPtr<IDODownload> local_download;
+    HRESULT hr = CreateOrOpenDownload(url, &local_download);
+    if (FAILED(hr)) {
+      CleanupDownload(local_download.Get());
+      return hr;
+    }
+    const bool reopened = (hr == S_FALSE);
+    DO_DOWNLOAD_STATUS local_status = {};
+    if (reopened) {
+      hr = GetDownloadStatus(local_download.Get(), &local_status);
+      if (SUCCEEDED(hr)) {
+        if (local_status.State == DODownloadState_Finalized) {
+          if (attempt == 0) {
+            continue;
+          }
+          return DO_E_INVALID_STATE;
+        }
+        if (local_status.State == DODownloadState_Aborted) {
+          CleanupDownload(local_download.Get());
+          if (attempt == 0) {
+            continue;
+          }
+          return DO_E_INVALID_STATE;
+        }
+        if (local_status.State != DODownloadState_Transferred) {
+          hr = ConfigureDownloadCostPolicy(local_download.Get(),
+                                           /*is_reopened=*/true);
+          if (FAILED(hr)) {
+            VLOG(1) << "Failed to update DO cost policy on reopened download: "
+                    << absl::StreamFormat("%#x", hr);
+            DO_DOWNLOAD_STATUS post_status = {};
+            const bool has_post_status = SUCCEEDED(
+                GetDownloadStatus(local_download.Get(), &post_status));
+            if (has_post_status &&
+                post_status.State == DODownloadState_Transferred) {
+              local_status = post_status;
+              hr = S_OK;
+            } else {
+              if (!has_post_status ||
+                  post_status.State != DODownloadState_Finalized) {
+                CleanupDownload(local_download.Get());
+              }
+              if (attempt == 0) {
+                continue;
+              }
+              return hr;
+            }
+          }
+        }
+      }
+    } else {
+      hr = ConfigureDownloadCostPolicy(local_download.Get(),
+                                       /*is_reopened=*/false);
+    }
+    if (FAILED(hr)) {
+      CleanupDownload(local_download.Get());
+      return hr;
+    }
+    download = std::move(local_download);
+    is_reopened = reopened;
+    status = local_status;
+    return S_OK;
+  }
+  NOTREACHED();
 }
 
 HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
@@ -1148,10 +1471,10 @@ HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
 
   std::vector<Microsoft::WRL::ComPtr<IDODownload>> downloads;
   HRESULT hr = FindDownloadsIf(
-      [&url](const Microsoft::WRL::ComPtr<IDODownload>& download) {
+      [&url](IDODownload* download) {
         return DownloadUrlEqualPredicate(download, url);
       },
-      do_manager_, &downloads);
+      do_manager_.Get(), &downloads);
   if (SUCCEEDED(hr) && !downloads.empty()) {
     for (const auto& existing : downloads) {
       // Aborted downloads can't be resumed, and downloads whose temporary
@@ -1159,19 +1482,19 @@ HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
       // removed by |CleanupUnusableDownloads| before getting here, but DO may
       // change the state of a download at any time. Clean them up so that a
       // new download can be created below.
-      if (IsDownloadUnusable(existing)) {
-        CleanupDownload(existing);
+      if (IsDownloadUnusable(existing.Get())) {
+        CleanupDownload(existing.Get());
         continue;
       }
       // A finalized download can't be resumed either, but its file may still
       // be in use by the caller it was handed over to, so it is left alone for
       // the stale download sweep, and a new download is created below.
       DO_DOWNLOAD_STATUS status = {};
-      if (FAILED(GetDownloadStatus(existing, &status)) ||
+      if (FAILED(GetDownloadStatus(existing.Get(), &status)) ||
           status.State == DODownloadState_Finalized) {
         continue;
       }
-      hr = SetImpersonateProxyBlanket(existing.Get());
+      hr = proxy_blanket_setter_.Run(existing.Get());
       if (FAILED(hr)) {
         return hr;
       }
@@ -1185,21 +1508,21 @@ HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
   if (FAILED(hr)) {
     VLOG(1) << "Failed to create DO download: "
             << absl::StreamFormat("%#x", hr);
-    CleanupDownload(local_download);
+    CleanupDownload(local_download.Get());
     return hr;
   }
 
   // The download object is a distinct proxy from the manager and needs its
   // own security blanket.
-  hr = SetImpersonateProxyBlanket(local_download.Get());
+  hr = proxy_blanket_setter_.Run(local_download.Get());
   if (FAILED(hr)) {
-    CleanupDownload(local_download);
+    CleanupDownload(local_download.Get());
     return hr;
   }
 
-  hr = InitializeNewDownload(local_download, url);
+  hr = InitializeNewDownload(local_download.Get(), url);
   if (FAILED(hr)) {
-    CleanupDownload(local_download);
+    CleanupDownload(local_download.Get());
     return hr;
   }
 
@@ -1208,7 +1531,7 @@ HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
 }
 
 HRESULT DeliveryOptimizationDownloader::InitializeNewDownload(
-    const Microsoft::WRL::ComPtr<IDODownload>& download,
+    IDODownload* download,
     const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
@@ -1272,16 +1595,56 @@ HRESULT DeliveryOptimizationDownloader::InitializeNewDownload(
     return hr;
   }
 
-  // Ask DO to persist the download so that it survives restarts of the DO
-  // service and of the machine, similar to a BITS job. The property is not
-  // available on older versions of DO, in which case the failure is ignored
-  // and the download is merely not persisted. The property is set directly
-  // rather than through |SetDownloadProperty| so that the expected failure is
-  // not logged.
+  // Ask DO to persist the download across DO service and machine restarts so
+  // in-flight or paused downloads survive until resumed or swept as stale. The
+  // property is not available on older versions of DO, in which case the
+  // failure is ignored and the download is merely not persisted. The property
+  // is set directly rather than through `SetDownloadProperty()` so that the
+  // expected failure is not logged.
   download->SetProperty(DODownloadProperty_NonVolatile,
                         base::win::ScopedVariant(true).ptr());
 
   return S_OK;
+}
+
+HRESULT DeliveryOptimizationDownloader::ConfigureDownloadCostPolicy(
+    IDODownload* download,
+    bool is_reopened) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
+  CheckIsMta();
+  if (!download) {
+    return E_POINTER;
+  }
+  if (allow_updates_on_metered_connection_ && !is_reopened) {
+    return S_OK;
+  }
+
+  const uint32_t desired_policy = static_cast<uint32_t>(
+      allow_updates_on_metered_connection_ ? DODownloadCostPolicy_Standard
+                                           : DODownloadCostPolicy_Unrestricted);
+  if (is_reopened) {
+    base::win::ScopedVariant current_policy;
+    const HRESULT get_hr = download->GetProperty(DODownloadProperty_CostPolicy,
+                                                 current_policy.Receive());
+    if (allow_updates_on_metered_connection_) {
+      // Leave never-restricted (`E_NOT_SET`) or already-non-unrestricted
+      // reopened downloads untouched.
+      if (get_hr == E_NOT_SET ||
+          (SUCCEEDED(get_hr) && current_policy.type() == VT_UI4 &&
+           V_UI4(current_policy.ptr()) !=
+               static_cast<uint32_t>(DODownloadCostPolicy_Unrestricted))) {
+        return S_OK;
+      }
+    } else if (SUCCEEDED(get_hr) && current_policy.type() == VT_UI4 &&
+               V_UI4(current_policy.ptr()) == desired_policy) {
+      return S_OK;
+    }
+  }
+
+  base::win::ScopedVariant cost_policy;
+  cost_policy.Set(desired_policy);
+  return SetDownloadProperty(download, DODownloadProperty_CostPolicy,
+                             cost_policy);
 }
 
 bool DeliveryOptimizationDownloader::IsStuck() {
@@ -1338,7 +1701,7 @@ HRESULT DeliveryOptimizationDownloader::CompleteDownload() {
   }
 
   base::FilePath local_path;
-  HRESULT hr = GetDownloadLocalPath(download_, &local_path);
+  HRESULT hr = GetDownloadLocalPath(download_.Get(), &local_path);
   if (FAILED(hr)) {
     VLOG(1) << "Failed to get DO download local path: "
             << absl::StreamFormat("%#x", hr);
@@ -1352,6 +1715,9 @@ HRESULT DeliveryOptimizationDownloader::CompleteDownload() {
   // A transferred download holds its content in the DO cache. The file at the
   // local path is only written when the download is finalized, so the file
   // can't be checked for before this call.
+  if (cancel_requested_.load(std::memory_order_acquire)) {
+    return E_ABORT;
+  }
   hr = download_->Finalize();
   if (FAILED(hr)) {
     VLOG(1) << "Failed to finalize DO download: "
@@ -1376,9 +1742,8 @@ HRESULT DeliveryOptimizationDownloader::GetDownloaderDownloadCount(
   CHECK(do_manager_);
 
   std::vector<Microsoft::WRL::ComPtr<IDODownload>> downloads;
-  const HRESULT hr = FindDownloadsIf(
-      [](const Microsoft::WRL::ComPtr<IDODownload>&) { return true; },
-      do_manager_, &downloads);
+  const HRESULT hr = FindDownloadsIf([](IDODownload*) { return true; },
+                                     do_manager_.Get(), &downloads);
   if (FAILED(hr)) {
     return hr;
   }
@@ -1411,14 +1776,14 @@ void DeliveryOptimizationDownloader::CleanupStaleJobs() {
 
   std::vector<Microsoft::WRL::ComPtr<IDODownload>> downloads;
   FindDownloadsIf(
-      [](const Microsoft::WRL::ComPtr<IDODownload>& download) {
+      [](IDODownload* download) {
         return DownloadOlderThanDaysPredicate(download,
                                               kPurgeStaleDownloadsAfterDays);
       },
-      do_manager_, &downloads);
+      do_manager_.Get(), &downloads);
 
   for (const auto& download : downloads) {
-    CleanupDownload(download);
+    CleanupDownload(download.Get());
   }
 
   CleanupStaleDownloads();
