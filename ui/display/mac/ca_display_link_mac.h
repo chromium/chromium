@@ -96,7 +96,20 @@ class DISPLAY_EXPORT CADisplayLinkMac : public DisplayLinkMac {
   static scoped_refptr<DisplayLinkMac> GetForDisplay(
       CGDirectDisplayID display_id);
 
+  // Computes the expected display time for a CADisplayLink-backed VSync stream
+  // (where `next_display_time` is one frame interval ahead of the callback).
+  // Shared with ExternalDisplayLinkMac.
+  static base::TimeTicks ComputeCADisplayTime(base::TimeTicks latch_time,
+                                              base::TimeTicks next_display_time,
+                                              base::TimeDelta frame_interval);
+
   // DisplayLinkMac implementation
+  base::TimeTicks ComputeDisplayTime(
+      base::TimeTicks latch_time,
+      base::TimeTicks current_display_time,
+      base::TimeTicks next_display_time,
+      base::TimeDelta frame_interval) const override;
+
   std::unique_ptr<VSyncCallbackMac> RegisterCallback(
       VSyncCallbackMac::Callback callback) override;
 

@@ -37,7 +37,7 @@ class MockCALayerTreeCoordinator : public ui::CALayerTreeCoordinator {
 
   MOCK_METHOD(void,
               CommitPresentedFrameToCA,
-              (base::TimeDelta, base::TimeTicks),
+              (base::TimeDelta, base::TimeTicks, const ui::DisplayLinkMac*),
               (override));
 
   void Present(
@@ -113,7 +113,8 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
   // On Mac, it will commit immediately when it's not handling interaction.
 
   // The first frame is committed immediately.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .WillOnce([this]() {
         mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
       });
@@ -121,7 +122,8 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 
   // The second frame is committed immediately.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .WillOnce([this]() {
         mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
       });
@@ -133,14 +135,16 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
 TEST_F(ImageTransportSurfaceOverlayMacTest,
        PresentDelaysCommitWhenHandlingInteraction) {
   // The first two frames will be pending.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .Times(0);
   PresentFrame(/*is_handling_interaction=*/true);
   PresentFrame(/*is_handling_interaction=*/true);
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 
   // At the first VSync callback, the first frame is committed.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .WillOnce([this]() {
         mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
       });
@@ -149,7 +153,8 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 
   // At the second VSync callback, the second frame is committed.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .WillOnce([this]() {
         mock_ca_layer_tree_coordinator_->DecreasePendingSwaps();
       });
@@ -161,14 +166,16 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
        PresentDelaysCommitWhenFramesArePending) {
   // Simulate more than one pending frame.
   // The first frame is pending.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .Times(0);
   PresentFrame(/*is_handling_interaction=*/true);
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 
   // With a previous pending frame, it can't commit the second frame
   // immediately even if it's not handling interaction.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .Times(0);
   PresentFrame(/*is_handling_interaction=*/false);
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
@@ -177,7 +184,8 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
 TEST_F(ImageTransportSurfaceOverlayMacTest,
        PresentCommitsImmediatelyIfTooManyFramesPending) {
   // Simulate that we have reached the maximum number of pending swaps.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .Times(0);
 
   PresentFrame(/*is_handling_interaction=*/true);
@@ -185,7 +193,8 @@ TEST_F(ImageTransportSurfaceOverlayMacTest,
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);
 
   // Even if interacting.
-  EXPECT_CALL(*mock_ca_layer_tree_coordinator_, CommitPresentedFrameToCA(_, _))
+  EXPECT_CALL(*mock_ca_layer_tree_coordinator_,
+              CommitPresentedFrameToCA(_, _, _))
       .Times(1);
   PresentFrame(/*is_handling_interaction=*/true);
   testing::Mock::VerifyAndClearExpectations(mock_ca_layer_tree_coordinator_);

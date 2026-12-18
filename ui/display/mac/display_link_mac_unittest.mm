@@ -24,6 +24,7 @@
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/display/display_features.h"
+#include "ui/display/mac/ca_display_link_mac.h"
 #include "ui/display/types/display_constants.h"
 
 namespace ui {
@@ -240,6 +241,121 @@ TEST_P(DisplayLinkMacTest, CallbackIntervalIsAccurate) {
   EXPECT_EQ(samples.size(), sample_count_after_reset);
 }
 
+TEST_P(DisplayLinkMacTest, ComputeDisplayTime) {
+  if (!IsSupported()) {
+    GTEST_SKIP() << "Not supported on this macOS version";
+  }
+
+  const CGDirectDisplayID display_id = CGMainDisplayID();
+  if (display_id == kCGNullDirectDisplay) {
+    GTEST_SKIP() << "No main display";
+  }
+
+  constexpr base::TimeDelta kInterval = base::Milliseconds(16);
+  constexpr base::TimeDelta kBuffer = DisplayLinkMac::kLatchBufferTime;
+  const base::TimeTicks kBaseTime = base::TimeTicks() + base::Milliseconds(100);
+
+  if (GetParam() == DisplayLinkKind::kCVDisplayLink) {
+    scoped_refptr<DisplayLinkMac> display_link =
+        DisplayLinkMac::GetForDisplay(display_id);
+    ASSERT_TRUE(display_link);
+
+    // CVDisplayLink: current_display_time is ~0.5x interval ahead of callback
+    // and next_display_time is ~1.5x interval ahead.
+    const base::TimeTicks current_display = kBaseTime + base::Milliseconds(8);
+    const base::TimeTicks next_display = current_display + kInterval;
+    const base::TimeTicks deadline = current_display - kBuffer;
+
+    // Missing timing info falls back to latch_time.
+    EXPECT_EQ(kBaseTime,
+              display_link->ComputeDisplayTime(kBaseTime, current_display,
+                                               base::TimeTicks(), kInterval));
+    EXPECT_EQ(current_display, display_link->ComputeDisplayTime(
+                                   current_display, current_display,
+                                   next_display, base::TimeDelta()));
+
+    // On-time commit before (current_display - kLatchBufferTime).
+    EXPECT_EQ(next_display, display_link->ComputeDisplayTime(
+                                deadline - base::Microseconds(1),
+                                current_display, next_display, kInterval));
+
+    // Exact boundary lands on (next_display - kLatchBufferTime - kInterval),
+    // which SnappedToNextTick keeps at next_display.
+    EXPECT_EQ(next_display,
+              display_link->ComputeDisplayTime(deadline, current_display,
+                                               next_display, kInterval));
+
+    // Past the latch deadline by 1 us snaps to the tick after next_display.
+    EXPECT_EQ(next_display + kInterval,
+              display_link->ComputeDisplayTime(deadline + base::Microseconds(1),
+                                               current_display, next_display,
+                                               kInterval));
+
+    // Commit past current_display but before (next_display - kLatchBufferTime)
+    // displays at (next_display + kInterval).
+    EXPECT_EQ(next_display + kInterval,
+              display_link->ComputeDisplayTime(
+                  current_display + base::Milliseconds(2), current_display,
+                  next_display, kInterval));
+
+    // Commit past (next_display - kLatchBufferTime) misses another VSync.
+    EXPECT_EQ(next_display + 2 * kInterval,
+              display_link->ComputeDisplayTime(
+                  next_display - kBuffer + base::Microseconds(1),
+                  current_display, next_display, kInterval));
+
+    // Stale next_display multiple intervals in the past snaps forward.
+    EXPECT_EQ(next_display + 3 * kInterval,
+              display_link->ComputeDisplayTime(
+                  next_display + kInterval + base::Milliseconds(5),
+                  current_display, next_display, kInterval));
+  } else {
+    // Call CADisplayLinkMac::GetForDisplay() directly instead of
+    // DisplayLinkMac::GetForDisplay() so the test skips rather than silently
+    // falling back to CVDisplayLinkMac when CADisplayLink is unavailable.
+    scoped_refptr<DisplayLinkMac> display_link =
+        CADisplayLinkMac::GetForDisplay(display_id);
+    if (!display_link) {
+      GTEST_SKIP() << "CADisplayLink is unavailable on this display";
+    }
+
+    // CADisplayLink: next_display_time is ~1x interval ahead of callback.
+    const base::TimeTicks current_display = kBaseTime;
+    const base::TimeTicks next_display = kBaseTime + kInterval;
+    const base::TimeTicks deadline = next_display - kBuffer;
+
+    // Missing timing info falls back to latch_time.
+    EXPECT_EQ(kBaseTime,
+              display_link->ComputeDisplayTime(kBaseTime, current_display,
+                                               base::TimeTicks(), kInterval));
+    EXPECT_EQ(kBaseTime,
+              display_link->ComputeDisplayTime(
+                  kBaseTime, current_display, next_display, base::TimeDelta()));
+
+    // On-time commit before (next_display - kLatchBufferTime).
+    EXPECT_EQ(next_display, display_link->ComputeDisplayTime(
+                                kBaseTime + base::Milliseconds(3),
+                                current_display, next_display, kInterval));
+
+    // Exact boundary does not push to the next tick.
+    EXPECT_EQ(next_display,
+              display_link->ComputeDisplayTime(deadline, current_display,
+                                               next_display, kInterval));
+
+    // Past the latch deadline by 1 us snaps to the next tick.
+    EXPECT_EQ(next_display + kInterval,
+              display_link->ComputeDisplayTime(deadline + base::Microseconds(1),
+                                               current_display, next_display,
+                                               kInterval));
+
+    // Stale next_display multiple intervals in the past snaps forward.
+    EXPECT_EQ(next_display + 3 * kInterval,
+              display_link->ComputeDisplayTime(
+                  next_display + 2 * kInterval + base::Milliseconds(3),
+                  current_display, next_display, kInterval));
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          DisplayLinkMacTest,
                          testing::Values(DisplayLinkKind::kCVDisplayLink,
@@ -289,6 +405,100 @@ TEST(DisplayLinkMacVersionTest, SupportsCADisplayLinkInGPU) {
           base::NumberToString(current_major + 1)}});
     EXPECT_FALSE(DisplayLinkMac::SupportsCADisplayLinkInGPU());
   }
+}
+
+class StubDisplayLinkMac : public DisplayLinkMac {
+ public:
+  std::unique_ptr<VSyncCallbackMac> RegisterCallback(
+      VSyncCallbackMac::Callback callback) override {
+    return nullptr;
+  }
+  base::TimeDelta GetRefreshInterval() const override {
+    return base::Hertz(60);
+  }
+  void GetRefreshIntervalRange(base::TimeDelta& min_interval,
+                               base::TimeDelta& max_interval,
+                               base::TimeDelta& granularity) const override {}
+  void SetPreferredInterval(base::TimeDelta interval) override {}
+  base::TimeTicks GetCurrentTime() const override { return base::TimeTicks(); }
+
+ protected:
+  ~StubDisplayLinkMac() override = default;
+};
+
+TEST(DisplayLinkMacComputeDisplayTimeTest, BaseClassReturnsLatchTime) {
+  scoped_refptr<DisplayLinkMac> display_link =
+      base::MakeRefCounted<StubDisplayLinkMac>();
+  const base::TimeTicks latch_time = base::TimeTicks() + base::Milliseconds(50);
+  const base::TimeTicks current_display =
+      base::TimeTicks() + base::Milliseconds(60);
+  const base::TimeTicks next_display =
+      base::TimeTicks() + base::Milliseconds(76);
+  EXPECT_EQ(latch_time, display_link->ComputeDisplayTime(
+                            latch_time, current_display, next_display,
+                            base::Milliseconds(16)));
+}
+
+TEST(DisplayLinkMacComputeDisplayTimeTest, CADisplayLinkMissingTimingInfo) {
+  const base::TimeTicks latch_time =
+      base::TimeTicks() + base::Milliseconds(100);
+  const base::TimeTicks next_display =
+      base::TimeTicks() + base::Milliseconds(116);
+  constexpr base::TimeDelta kInterval = base::Milliseconds(16);
+
+  EXPECT_EQ(latch_time, CADisplayLinkMac::ComputeCADisplayTime(
+                            latch_time, next_display, base::TimeDelta()));
+  EXPECT_EQ(latch_time, CADisplayLinkMac::ComputeCADisplayTime(
+                            latch_time, next_display, -kInterval));
+  EXPECT_EQ(latch_time, CADisplayLinkMac::ComputeCADisplayTime(
+                            latch_time, base::TimeTicks(), kInterval));
+}
+
+TEST(DisplayLinkMacComputeDisplayTimeTest,
+     CADisplayLinkOnTimeAndMissedDeadline) {
+  constexpr base::TimeDelta kInterval = base::Milliseconds(16);
+  constexpr base::TimeDelta kBuffer = DisplayLinkMac::kLatchBufferTime;
+  const base::TimeTicks next_display =
+      base::TimeTicks() + base::Milliseconds(116);
+  const base::TimeTicks deadline = next_display - kBuffer;
+
+  // Well before the latch deadline.
+  EXPECT_EQ(next_display, CADisplayLinkMac::ComputeCADisplayTime(
+                              next_display - base::Milliseconds(10),
+                              next_display, kInterval));
+
+  // Exact latch deadline boundary stays on next_display.
+  EXPECT_EQ(next_display, CADisplayLinkMac::ComputeCADisplayTime(
+                              deadline, next_display, kInterval));
+
+  // 1 us past the latch deadline snaps to the following VSync.
+  EXPECT_EQ(next_display + kInterval,
+            CADisplayLinkMac::ComputeCADisplayTime(
+                deadline + base::Microseconds(1), next_display, kInterval));
+
+  // Latching right at next_display snaps to the following VSync.
+  EXPECT_EQ(next_display + kInterval,
+            CADisplayLinkMac::ComputeCADisplayTime(next_display, next_display,
+                                                   kInterval));
+}
+
+TEST(DisplayLinkMacComputeDisplayTimeTest, CADisplayLinkStaleNextDisplayTime) {
+  constexpr base::TimeDelta kInterval = base::Milliseconds(16);
+  constexpr base::TimeDelta kBuffer = DisplayLinkMac::kLatchBufferTime;
+  const base::TimeTicks next_display =
+      base::TimeTicks() + base::Milliseconds(116);
+
+  // Two intervals later, comfortably before the third tick's latch deadline.
+  EXPECT_EQ(next_display + 3 * kInterval,
+            CADisplayLinkMac::ComputeCADisplayTime(
+                next_display + 2 * kInterval + base::Milliseconds(3),
+                next_display, kInterval));
+
+  // Inside the 1.5 ms latch buffer before the second tick snaps to the third.
+  EXPECT_EQ(next_display + 3 * kInterval,
+            CADisplayLinkMac::ComputeCADisplayTime(
+                next_display + 2 * kInterval - kBuffer + base::Microseconds(1),
+                next_display, kInterval));
 }
 
 }  // namespace

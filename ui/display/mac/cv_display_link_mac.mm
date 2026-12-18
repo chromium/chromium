@@ -354,6 +354,42 @@ base::TimeTicks CVDisplayLinkMac::GetCurrentTime() const {
   }
 }
 
+base::TimeTicks CVDisplayLinkMac::ComputeDisplayTime(
+    base::TimeTicks latch_time,
+    base::TimeTicks current_display_time,
+    base::TimeTicks next_display_time,
+    base::TimeDelta frame_interval) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  // From the CVDisplayLink params dump:
+  // `next_display_time` ~= `current_display_time` + `frame_interval`.
+  // `params.display_timebase` ~=
+  //     `params.callback_timebase` + 1.5x `frame_interval`.
+  //
+  // Experimentally, frames committed before
+  // (`current_display_time` - `kLatchBufferTime`) are displayed at
+  // `next_display_time`. 1.5 ms is roughly the safe margin for the latch
+  // deadline; results are inconsistent if a commit is too close to
+  // `current_display_time`.
+  if (!next_display_time.is_null() &&
+      latch_time < current_display_time - kLatchBufferTime) {
+    return next_display_time;
+  }
+
+  // Missed the latch deadline for `next_display_time`; snap to the next VSync
+  // tick after `next_display_time`.
+  if (frame_interval.is_positive() && !next_display_time.is_null()) {
+    return latch_time.SnappedToNextTick(next_display_time - kLatchBufferTime,
+                                        frame_interval) +
+           kLatchBufferTime + frame_interval;
+  }
+
+  // When there is no display time info, fall back to `latch_time`. This happens
+  // before the first VSync callback arrives (e.g., at startup or after
+  // switching displays).
+  return latch_time;
+}
+
 void CVDisplayLinkMac::RunCallbacks(const VSyncParamsMac& params) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 

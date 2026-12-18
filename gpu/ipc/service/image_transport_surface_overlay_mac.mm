@@ -247,14 +247,15 @@ void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
   {
     base::TimeTicks display_time;
     base::TimeDelta frame_interval;
+    const ui::DisplayLinkMac* display_link_mac = nullptr;
 #if BUILDFLAG(IS_MAC)
     display_time = GetDisplaytime(base::TimeTicks::Now());
     frame_interval = frame_interval_;
+    display_link_mac = display_link_mac_.get();
 #endif
-    TRACE_EVENT1("gpu", "CommitPresentedFrameToCA", "now_to_display",
-                 (display_time - base::TimeTicks::Now()).InMicroseconds());
-    ca_layer_tree_coordinator_->CommitPresentedFrameToCA(frame_interval,
-                                                         display_time);
+    TRACE_EVENT("gpu", "CommitPresentedFrameToCA");
+    ca_layer_tree_coordinator_->CommitPresentedFrameToCA(
+        frame_interval, display_time, display_link_mac);
   }
 }
 
@@ -308,41 +309,23 @@ void ImageTransportSurfaceOverlayMacEGL::SetVSyncDisplayID(int64_t display_id,
     OnVSyncPresentation(ui::VSyncParamsMac());
   }
 
+  // Reset parameters set by the previous DisplayLink.
+  frame_interval_ = base::TimeDelta();
+  current_display_time_ = base::TimeTicks();
+  next_display_time_ = base::TimeTicks();
+
   display_link_mac_ = ui::DisplayLinkMac::GetForDisplay(display_id);
 
   display_id_ = display_id;
 }
 
 base::TimeTicks ImageTransportSurfaceOverlayMacEGL::GetDisplaytime(
-    base::TimeTicks latch_time) {
-  // From the CVDisplayLink params dump:
-  // |next_display_time_| ~= |current_display_time_| + |frame_interval|.
-  // params.display_time ~= params.callback_time + 1.5x |frame_interval|.
-
-  // From the experiment, frames committed before (|current_display_time_| - 1.5
-  // ms) will be displayed at the next display time. 1.5 ms is roughly the safe
-  // zone for the latch deadline. The result is inconsistent in the experiment
-  // if commit is too close to the display_time.
-  constexpr base::TimeDelta kLatchBufferTime = base::Microseconds(1500);
-  auto latch_deadline_for_next_display =
-      current_display_time_ - kLatchBufferTime;
-  if (latch_time < latch_deadline_for_next_display) {
-    return next_display_time_;
+    base::TimeTicks latch_time) const {
+  if (!display_link_mac_) {
+    return latch_time;
   }
-
-  // We just missed the |current_display_time|, the display will be at the next
-  // one after |next_display_time_|.
-  if (!frame_interval_.is_zero() && next_display_time_ != base::TimeTicks()) {
-    base::TimeTicks present_time =
-        latch_time.SnappedToNextTick(next_display_time_ - kLatchBufferTime,
-                                     frame_interval_) +
-        kLatchBufferTime + frame_interval_;
-    return present_time;
-  }
-
-  // When there is no display_time info, just use the latch_time.
-  // This only happens at the very first frame after the browser starts,
-  return latch_time;
+  return display_link_mac_->ComputeDisplayTime(
+      latch_time, current_display_time_, next_display_time_, frame_interval_);
 }
 
 // The CVDisplayLink callback on the GPU thread.

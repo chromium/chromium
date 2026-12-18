@@ -54,6 +54,14 @@ bool DisplayLinkMac::SupportsCADisplayLinkInGPU() {
   return base::mac::MacOSMajorVersion() >= min_version;
 }
 
+base::TimeTicks DisplayLinkMac::ComputeDisplayTime(
+    base::TimeTicks latch_time,
+    base::TimeTicks current_display_time,
+    base::TimeTicks next_display_time,
+    base::TimeDelta frame_interval) const {
+  return latch_time;
+}
+
 // static
 scoped_refptr<DisplayLinkMac> DisplayLinkMac::GetForDisplay(
     int64_t vsync_display_id) {

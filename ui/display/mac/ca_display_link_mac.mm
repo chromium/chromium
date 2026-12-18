@@ -333,6 +333,37 @@ base::TimeTicks CADisplayLinkMac::GetCurrentTime() const {
   return base::TimeTicks() + base::Seconds(CACurrentMediaTime());
 }
 
+// static
+base::TimeTicks CADisplayLinkMac::ComputeCADisplayTime(
+    base::TimeTicks latch_time,
+    base::TimeTicks next_display_time,
+    base::TimeDelta frame_interval) {
+  // When there is no display time info, fall back to `latch_time`.
+  if (!frame_interval.is_positive() || next_display_time.is_null()) {
+    return latch_time;
+  }
+
+  // From the CADisplayLink params dump:
+  // `params.display_timebase` ~= `params.callback_timebase` + `frame_interval`.
+  // `next_display_time` = `params.display_timebase`.
+  // Experimentally, frames committed within 1.5 ms of `next_display_time` may
+  // miss the latch deadline for that VSync. Snap to the next VSync tick when
+  // the commit finishes past (`next_display_time` - `kLatchBufferTime`).
+  if ((latch_time + kLatchBufferTime) > next_display_time) {
+    return (latch_time + kLatchBufferTime)
+        .SnappedToNextTick(next_display_time, frame_interval);
+  }
+  return next_display_time;
+}
+
+base::TimeTicks CADisplayLinkMac::ComputeDisplayTime(
+    base::TimeTicks latch_time,
+    base::TimeTicks current_display_time,
+    base::TimeTicks next_display_time,
+    base::TimeDelta frame_interval) const {
+  return ComputeCADisplayTime(latch_time, next_display_time, frame_interval);
+}
+
 CADisplayLinkMac::CADisplayLinkMac(CGDirectDisplayID display_id)
     : display_id_(display_id), objc_state_(std::make_unique<ObjCState>()) {}
 
