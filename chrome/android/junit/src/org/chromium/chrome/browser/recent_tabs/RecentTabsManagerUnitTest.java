@@ -8,11 +8,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,16 +29,20 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionCallback;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -43,6 +50,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper.FaviconImageCallback;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
@@ -59,6 +67,7 @@ import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +78,6 @@ import java.util.List;
 @DisableFeatures(SigninFeatures.ENABLE_ACCOUNT_PREVIEW_PREFERRED_ACCOUNT)
 public class RecentTabsManagerUnitTest {
     private static final long NATIVE_FAVICON_HELPER = 1L;
-    private static final long NATIVE_FOREIGN_SESSION_HELPER = 1L;
     private static final ForeignSession SESSION_1 =
             new ForeignSession("tag1", "Phone", 1000L, new ArrayList<>(), FormFactor.PHONE);
     private static final ForeignSession SESSION_2 =
@@ -103,12 +111,16 @@ public class RecentTabsManagerUnitTest {
     @Mock private ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
     @Mock private FaviconHelper.Natives mFaviconHelperJniMock;
     @Mock private RecentTabsManager.UpdatedCallback mUpdatedCallback;
+    @Mock private Profile mOtherProfile;
+    @Mock private FaviconImageCallback mFaviconImageCallback;
 
     /** Foreign sessions that the native side currently reports. */
     private final List<ForeignSession> mNativeForeignSessions = new ArrayList<>();
 
+    @Mock
     private JniUniquePtr<ForeignSessionHelper.NativeForeignSessionHelper>
             mNativeForeignSessionHelper;
+
     private Activity mActivity;
     private RecentTabsManager mManager;
 
@@ -117,7 +129,6 @@ public class RecentTabsManagerUnitTest {
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
 
         ForeignSessionHelperJni.setInstanceForTesting(mForeignSessionHelperJniMock);
-        mNativeForeignSessionHelper = JniUniquePtr.createForTesting(NATIVE_FOREIGN_SESSION_HELPER);
         when(mForeignSessionHelperJniMock.init(mProfile)).thenReturn(mNativeForeignSessionHelper);
         doAnswer(
                         invocation -> {
@@ -277,5 +288,62 @@ public class RecentTabsManagerUnitTest {
 
         assertEquals(List.of(SESSION_1), manager.getForeignSessions());
         verify(mUpdatedCallback, never()).onUpdated();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testProfileDestroyedCleansUpAndGuardsPostDestroyCalls() {
+        mNativeForeignSessions.add(SESSION_1);
+        mManager = createManager();
+        mManager.setUpdatedCallback(mUpdatedCallback);
+
+        ArgumentCaptor<ForeignSessionCallback> foreignSessionCallbackCaptor =
+                ArgumentCaptor.forClass(ForeignSessionCallback.class);
+        verify(mForeignSessionHelperJniMock)
+                .setOnForeignSessionCallback(
+                        eq(mNativeForeignSessionHelper), foreignSessionCallbackCaptor.capture());
+        ArgumentCaptor<Callback<List<RecentlyClosedEntry>>> entriesCallbackCaptor =
+                ArgumentCaptor.forClass(Callback.class);
+        verify(mRecentlyClosedEntriesManager)
+                .setEntriesUpdatedCallback(entriesCallbackCaptor.capture());
+
+        // Unrelated profile destruction must not destroy the manager.
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mFaviconHelperJniMock, never()).destroy(anyLong());
+
+        // Matching profile destruction triggers teardown without calling
+        // SessionsInvalidationManager.get(mProfile) (which asserts !shutdownStarted()).
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        ProfileManager.onProfileDestroyed(mProfile);
+
+        verify(mNativeForeignSessionHelper).destroy();
+        verify(mFaviconHelperJniMock).destroy(NATIVE_FAVICON_HELPER);
+        verify(mSigninCoordinator).destroy();
+        verify(mSyncService).removeSyncStateChangedListener(mManager);
+        verify(mSigninManager).removeSignInStateObserver(mManager);
+        verify(mRecentlyClosedEntriesManager).setEntriesUpdatedCallback(null);
+
+        // Second destroy() is an idempotent no-op.
+        mManager.destroy();
+        verify(mFaviconHelperJniMock, times(1)).destroy(NATIVE_FAVICON_HELPER);
+
+        // Post-destroy callbacks and adapter getters do not crash or touch native helpers.
+        mNativeForeignSessions.add(SESSION_2);
+        foreignSessionCallbackCaptor.getValue().onUpdated();
+        entriesCallbackCaptor.getValue().onResult(List.of());
+        mManager.onSignedIn();
+        mManager.getForeignFaviconForUrl(JUnitTestGURLs.URL_1, 16, mFaviconImageCallback);
+        mManager.getLocalFaviconForUrl(JUnitTestGURLs.URL_1, 16, mFaviconImageCallback);
+        assertFalse(mManager.getForeignSessionCollapsed(SESSION_1));
+        assertFalse(mManager.isRecentlyClosedTabsCollapsed());
+        assertFalse(mManager.isPromoCollapsed());
+
+        verify(mUpdatedCallback, never()).onUpdated();
+        verify(mForeignSessionHelperJniMock, times(1)).getForeignSessions(any(), any());
+        verify(mFaviconHelperJniMock, never())
+                .getForeignFaviconImageForURL(
+                        anyLong(), any(), any(), anyInt(), anyBoolean(), any());
+        verify(mFaviconHelperJniMock, never())
+                .getLocalFaviconImageForURL(anyLong(), any(), any(), anyInt(), anyBoolean(), any());
     }
 }

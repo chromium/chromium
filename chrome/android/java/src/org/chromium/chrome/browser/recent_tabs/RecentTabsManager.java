@@ -18,6 +18,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.invalidation.SessionsInvalidationManager;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
@@ -38,6 +39,7 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.url.GURL;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,12 +56,24 @@ public class RecentTabsManager
     }
 
     private final Profile mProfile;
+    private final ProfileManager.Observer mProfileObserver =
+            new ProfileManager.Observer() {
+                @Override
+                public void onProfileAdded(Profile profile) {}
+
+                @Override
+                public void onProfileDestroyed(Profile profile) {
+                    if (profile == mProfile) {
+                        destroy();
+                    }
+                }
+            };
     private final Tab mActiveTab;
     private final Runnable mShowHistoryManager;
     private final SigninPromoCoordinator mSigninPromoCoordinator;
     private FaviconHelper mFaviconHelper;
     private ForeignSessionHelper mForeignSessionHelper;
-    private List<ForeignSession> mForeignSessions;
+    private List<ForeignSession> mForeignSessions = Collections.emptyList();
     private RecentTabsPagePrefs mPrefs;
     private SigninManager mSignInManager;
     private @Nullable UpdatedCallback mUpdatedCallback;
@@ -105,6 +119,7 @@ public class RecentTabsManager
             SnackbarManager snackbarManager,
             Runnable showHistoryManager,
             RecentlyClosedEntriesManager recentlyClosedEntriesManager) {
+        assert !profile.shutdownStarted();
         mProfile = profile;
         mActiveTab = tab;
         mShowHistoryManager = showHistoryManager;
@@ -141,6 +156,7 @@ public class RecentTabsManager
 
         mSyncService.addSyncStateChangedListener(this);
         mSignInManager.addSignInStateObserver(this);
+        ProfileManager.addObserver(mProfileObserver);
         updatePromoState();
 
         SessionsInvalidationManager.get(mProfile).onRecentTabsPageOpened();
@@ -176,7 +192,10 @@ public class RecentTabsManager
      */
     @SuppressWarnings("NullAway")
     public void destroy() {
+        if (mIsDestroyed) return;
         mIsDestroyed = true;
+
+        ProfileManager.removeObserver(mProfileObserver);
 
         recordEntries("Tab", mTabSessionIdsRestored);
         recordEntries("Group", mGroupSessionIdsRestored);
@@ -198,7 +217,9 @@ public class RecentTabsManager
 
         mPrefs = null;
 
-        SessionsInvalidationManager.get(mProfile).onRecentTabsPageClosed();
+        if (!mProfile.shutdownStarted()) {
+            SessionsInvalidationManager.get(mProfile).onRecentTabsPageClosed();
+        }
 
         mRecentlyClosedEntriesManager.setEntriesUpdatedCallback(null);
 
@@ -207,6 +228,7 @@ public class RecentTabsManager
     }
 
     private void updateRecentlyClosedEntries(List<RecentlyClosedEntry> entries) {
+        if (mIsDestroyed) return;
         for (RecentlyClosedEntry entry : entries) {
             if (entry instanceof RecentlyClosedTab closedTab
                     && !mTabSessionIdsRestored.containsKey(closedTab.getSessionId())) {
@@ -226,6 +248,7 @@ public class RecentTabsManager
     }
 
     private void updateForeignSessions() {
+        if (mIsDestroyed) return;
         mForeignSessions = mForeignSessionHelper.getForeignSessions();
         onUpdateDone();
     }
@@ -321,6 +344,7 @@ public class RecentTabsManager
      * @param faviconCallback the callback to be invoked when the favicon is available.
      */
     public void getForeignFaviconForUrl(GURL url, int size, FaviconImageCallback faviconCallback) {
+        if (mIsDestroyed) return;
         mFaviconHelper.getForeignFaviconImageForURL(
                 mProfile, url, size, /* fallbackToHost= */ true, faviconCallback);
     }
@@ -333,6 +357,7 @@ public class RecentTabsManager
      * @param faviconCallback the callback to be invoked when the favicon is available.
      */
     public void getLocalFaviconForUrl(GURL url, int size, FaviconImageCallback faviconCallback) {
+        if (mIsDestroyed) return;
         mFaviconHelper.getLocalFaviconImageForURL(
                 mProfile, url, size, /* fallbackToHost= */ true, faviconCallback);
     }
@@ -362,10 +387,10 @@ public class RecentTabsManager
      * Determine the expanded/collapsed state of a foreign session list.
      *
      * @param session foreign session whose state to obtain.
-     *
      * @return Whether the session is collapsed.
      */
     public boolean getForeignSessionCollapsed(ForeignSession session) {
+        if (mIsDestroyed) return false;
         return mPrefs.getForeignSessionCollapsed(session);
     }
 
@@ -385,6 +410,7 @@ public class RecentTabsManager
      * @return Whether the recently closed tabs list is collapsed.
      */
     public boolean isRecentlyClosedTabsCollapsed() {
+        if (mIsDestroyed) return false;
         return mPrefs.getRecentlyClosedTabsCollapsed();
     }
 
@@ -423,6 +449,7 @@ public class RecentTabsManager
      * @return Whether the promo is collapsed.
      */
     public boolean isPromoCollapsed() {
+        if (mIsDestroyed) return false;
         return mPrefs.getSyncPromoCollapsed();
     }
 
@@ -434,7 +461,9 @@ public class RecentTabsManager
     View getSigninPromoView(ViewGroup parent) {
         if (mSigninPromoView == null) {
             mSigninPromoView = mSigninPromoCoordinator.buildPromoView(parent);
-            mSigninPromoCoordinator.setView(mSigninPromoView);
+            if (!mIsDestroyed) {
+                mSigninPromoCoordinator.setView(mSigninPromoView);
+            }
         }
         return mSigninPromoView;
     }
@@ -469,11 +498,11 @@ public class RecentTabsManager
     }
 
     private void updatePromoState() {
+        if (mIsDestroyed) return;
         final boolean shouldShowPromo = mSigninPromoCoordinator.canShowPromo();
         if (shouldShowPromo == mShouldShowPromo) return;
         mShouldShowPromo = shouldShowPromo;
 
-        if (mIsDestroyed) return;
         onUpdateDone();
     }
 }

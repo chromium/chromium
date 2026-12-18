@@ -5207,6 +5207,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     private void openForeignSessionTab(String sessionTag, int tabId) {
         Profile profile = assertNonNull(getTabModelSelector().getCurrentModel().getProfile());
+        if (profile.shutdownStarted()) return;
         var activityTab = assertNonNull(getActivityTab());
         ForeignSessionHelper helper = new ForeignSessionHelper(profile);
         helper.openForeignSessionTab(

@@ -38,6 +38,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -160,6 +161,32 @@ public class RestoreTabsMediatorUnitTest {
     }
 
     @Test
+    public void testRestoreTabsMediator_destroyRemovesObserverAndClearsDelegate() {
+        ForeignSession session =
+                new ForeignSession(
+                        "tag", "John's iPhone 6", 32L, new ArrayList<>(), FormFactor.PHONE);
+        List<ForeignSession> testSessions = new ArrayList<>();
+        testSessions.add(session);
+
+        mMediator.showHomeScreen(mForeignSessionHelper, testSessions, mDelegate);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        mBottomSheetContent, /* animate= */ true))
+                .thenReturn(ShowContentResult.SHOWN);
+        Assert.assertTrue(mMediator.setVisible(/* isVisible= */ true, mBottomSheetContent));
+
+        ArgumentCaptor<BottomSheetObserver> observerCaptor =
+                ArgumentCaptor.forClass(BottomSheetObserver.class);
+        verify(mBottomSheetController).addObserver(observerCaptor.capture());
+
+        mMediator.destroy();
+
+        verify(mBottomSheetController).removeObserver(observerCaptor.getValue());
+        Assert.assertFalse(mModel.get(VISIBLE));
+        mMediator.dismiss();
+        verify(mDelegate, never()).onDismissed();
+    }
+
+    @Test
     public void testRestoreTabsMediator_isVisible() {
         when(mBottomSheetController.requestShowContentWithResult(mBottomSheetContent, true))
                 .thenReturn(ShowContentResult.SHOWN);
@@ -266,6 +293,43 @@ public class RestoreTabsMediatorUnitTest {
         Assert.assertEquals(false, mModel.get(VISIBLE));
         verify(mDelegate).scrollGTSToRestoredTabs(0);
         RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    public void testRestoreTabsMediator_restoreChosenTabs_destroyOnHideStillScrollsGts() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        RestoreTabsPromoScreenCoordinator.Delegate delegate = mModel.get(HOME_SCREEN_DELEGATE);
+
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "title", 32L, 32L, 0);
+        mModel.get(REVIEW_TABS_MODEL_LIST)
+                .add(
+                        new ListItem(
+                                DetailItemType.TAB,
+                                TabItemProperties.create(/* tab= */ tab, /* isSelected= */ true)));
+
+        List<ForeignSessionTab> tabs = List.of(tab);
+        ForeignSessionWindow window = new ForeignSessionWindow(31L, 1, tabs);
+        ForeignSession session =
+                new ForeignSession(
+                        "tag", "John's iPhone 6", 32L, List.of(window), FormFactor.PHONE);
+        List<ForeignSession> sessions = new ArrayList<>();
+        sessions.add(session);
+
+        mModel.addObserver(
+                (source, key) -> {
+                    if (key == VISIBLE && !mModel.get(VISIBLE)) {
+                        mMediator.destroy();
+                    }
+                });
+        mMediator.showHomeScreen(mForeignSessionHelper, sessions, mDelegate);
+
+        try {
+            delegate.onAllTabsChosen();
+        } finally {
+            RestoreTabsMetricsHelper.setPromoShownCount(0);
+        }
+
+        verify(mDelegate).scrollGTSToRestoredTabs(0);
     }
 
     @Test

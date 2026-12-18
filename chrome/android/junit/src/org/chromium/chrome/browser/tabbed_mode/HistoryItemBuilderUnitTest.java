@@ -5,6 +5,14 @@
 package org.chromium.chrome.browser.tabbed_mode;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.tabbed_mode.AppMenuUnitTestUtils.assertMenuItemsAreEqual;
@@ -14,6 +22,8 @@ import static org.chromium.chrome.browser.tabbed_mode.AppMenuUnitTestUtils.item;
 import android.content.Context;
 import android.view.ContextThemeWrapper;
 
+import org.jni_zero.JniUniquePtr;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,6 +45,8 @@ import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.NativeForeignSessionHelper;
+import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelperJni;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBulkEvent;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntriesManager;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntry;
@@ -57,6 +69,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Unit tests for {@link HistoryItemBuilder}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -71,6 +84,8 @@ public class HistoryItemBuilderUnitTest {
     @Mock private Profile mProfile;
     @Mock private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
     @Mock private ForeignSessionHelper mForeignSessionHelperMock;
+    @Mock private ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
+    @Mock private JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
     @Mock private RoundedIconGenerator mRoundedIconGenerator;
     @Mock private FaviconHelper.DefaultFaviconHelper mDefaultFaviconHelper;
     private FaviconHelper mFaviconHelper;
@@ -101,6 +116,11 @@ public class HistoryItemBuilderUnitTest {
                         mDefaultFaviconHelper);
 
         mHistoryItemBuilder.setForeignSessionHelperForTesting(mForeignSessionHelperMock);
+    }
+
+    @After
+    public void tearDown() {
+        mHistoryItemBuilder.destroy();
     }
 
     @Test
@@ -537,5 +557,31 @@ public class HistoryItemBuilderUnitTest {
         assertEquals(
                 tabs.get(1),
                 tab2Item.model.get(AppMenuRecentEntryItemProperties.FOREIGN_SESSION_TAB));
+    }
+
+    @Test
+    public void testForeignSessionHelper_destroyedAfterSubmenuOpenAndSkippedOnShutdown() {
+        mHistoryItemBuilder.setForeignSessionHelperForTesting(null);
+
+        ForeignSessionHelperJni.setInstanceForTesting(mForeignSessionHelperJniMock);
+        when(mForeignSessionHelperJniMock.init(mProfile)).thenReturn(mNativeForeignSessionHelper);
+
+        Supplier<List<ListItem>> submenuProvider =
+                mHistoryItemBuilder
+                        .buildHistoryParentItem()
+                        .model
+                        .get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER);
+
+        assertNotNull(submenuProvider.get());
+        verify(mForeignSessionHelperJniMock, times(1)).init(mProfile);
+        verify(mForeignSessionHelperJniMock, times(1))
+                .getForeignSessions(eq(mNativeForeignSessionHelper), anyList());
+        verify(mNativeForeignSessionHelper).destroy();
+
+        // Must not construct ForeignSessionHelper once shutdown has started.
+        clearInvocations(mForeignSessionHelperJniMock);
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        assertNotNull(submenuProvider.get());
+        verify(mForeignSessionHelperJniMock, never()).init(any());
     }
 }

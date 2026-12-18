@@ -105,6 +105,7 @@ public class SessionsInvalidationManager
 
         mEnableSessionInvalidationsRunner.setRunnable(
                 () -> {
+                    if (mProfile.shutdownStarted()) return;
                     mIsSessionInvalidationsEnabled = isEnabled;
                     ForeignSessionHelper foreignSessionHelper = new ForeignSessionHelper(mProfile);
                     foreignSessionHelper.setInvalidationsForSessionsEnabled(isEnabled);

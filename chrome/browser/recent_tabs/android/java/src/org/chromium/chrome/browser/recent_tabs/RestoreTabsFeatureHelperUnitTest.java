@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +42,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
@@ -90,9 +92,10 @@ public class RestoreTabsFeatureHelperUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock ForeignSessionHelper.Natives mForeignSessionHelperJniMock;
-    private JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
+    @Mock private JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
     @Mock private RestoreTabsControllerDelegate mDelegate;
     @Mock private Profile mProfile;
+    @Mock private Profile mOtherProfile;
     @Mock private Tracker mMockTracker;
     @Mock private TabCreatorManager mTabCreatorManager;
     @Mock private BottomSheetController mBottomSheetController;
@@ -114,7 +117,6 @@ public class RestoreTabsFeatureHelperUnitTest {
                         eq(RESTORE_TABS_FEATURE), eq(new FeatureProperties(UiFormat.BOTTOM_SHEET))))
                 .thenReturn(true);
         when(mMockTracker.shouldTriggerHelpUi(eq(RESTORE_TABS_FEATURE), any())).thenReturn(true);
-        mNativeForeignSessionHelper = JniUniquePtr.createForTesting(1L);
         when(mForeignSessionHelperJniMock.init(any(Profile.class)))
                 .thenReturn(mNativeForeignSessionHelper);
         when(mForeignSessionHelperJniMock.isTabSyncEnabled(mNativeForeignSessionHelper))
@@ -130,7 +132,6 @@ public class RestoreTabsFeatureHelperUnitTest {
     @After
     public void tearDown() {
         mHelper.destroy();
-        mNativeForeignSessionHelper.destroy();
     }
 
     @Test
@@ -717,6 +718,74 @@ public class RestoreTabsFeatureHelperUnitTest {
                 .shouldTriggerHelpUi(
                         eq(RESTORE_TABS_FEATURE), eq(new FeatureProperties(UiFormat.BOTTOM_SHEET)));
         verify(mDelegate).showPromo(anyList());
+    }
+
+    @Test
+    public void testRestoreTabsFeatureHelper_shutdownStarted_skipsPromo() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.RestoreTabsOnFRE.PromoShowResult2",
+                        RestoreTabsOnFREPromoShowResult.NULL_PROFILE);
+
+        maybeShowPromo();
+
+        verify(mMockTracker, never()).wouldTriggerHelpUi(any(), any());
+        verify(mForeignSessionHelperJniMock, never()).init(any(Profile.class));
+        verify(mDelegate, never()).showPromo(anyList());
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testRestoreTabsFeatureHelper_onProfileDestroyed_tearsDownHelper() {
+        setUpSyncedSession();
+        maybeShowPromo();
+        verify(mForeignSessionHelperJniMock, times(1)).init(mProfile);
+        verify(mDelegate).showPromo(anyList());
+
+        // Destroying an unrelated profile must not tear down `mProfile`'s helper.
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mNativeForeignSessionHelper, never()).destroy();
+
+        // Destroying `mProfile` destroys the active ForeignSessionHelper; subsequent destroy()
+        // is a safe no-op.
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        ProfileManager.onProfileDestroyed(mProfile);
+        verify(mNativeForeignSessionHelper).destroy();
+        verify(mMockTracker, never()).dismissed(any());
+        mHelper.destroy();
+        verify(mNativeForeignSessionHelper, times(1)).destroy();
+    }
+
+    @Test
+    public void testRestoreTabsFeatureHelper_destroyWhilePromoShowing_dismissesTracker() {
+        setUpSyncedSession();
+        maybeShowPromo();
+        verify(mDelegate).showPromo(anyList());
+
+        mHelper.destroy();
+        verify(mMockTracker, times(1)).dismissed(RESTORE_TABS_FEATURE);
+
+        mHelper.destroy();
+        verify(mMockTracker, times(1)).dismissed(RESTORE_TABS_FEATURE);
+    }
+
+    @Test
+    public void testRestoreTabsFeatureHelper_maybeShowPromo_destroysPreviousPromoFirst() {
+        setUpSyncedSession();
+        maybeShowPromo();
+        verify(mForeignSessionHelperJniMock, times(1)).init(mProfile);
+        verify(mDelegate, times(1)).showPromo(anyList());
+
+        when(mMockTracker.wouldTriggerHelpUi(
+                        eq(RESTORE_TABS_FEATURE), eq(new FeatureProperties(UiFormat.BOTTOM_SHEET))))
+                .thenReturn(false);
+        maybeShowPromo();
+
+        verify(mNativeForeignSessionHelper, times(1)).destroy();
+        verify(mMockTracker, times(1)).dismissed(RESTORE_TABS_FEATURE);
+        verify(mForeignSessionHelperJniMock, times(1)).init(mProfile);
+        verify(mDelegate, times(1)).showPromo(anyList());
     }
 
     private static SavedTabGroup createAlreadyOpenGroup(String syncId, String... tabGuids) {

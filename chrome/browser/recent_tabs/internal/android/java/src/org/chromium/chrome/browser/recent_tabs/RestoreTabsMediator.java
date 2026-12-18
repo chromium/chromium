@@ -129,6 +129,11 @@ public class RestoreTabsMediator {
     }
 
     public void destroy() {
+        if (mBottomSheetController != null) {
+            mBottomSheetController.removeObserver(mBottomSheetDismissedObserver);
+        }
+        mDelegate = null;
+        mForeignSessionHelper = null;
         mGroupEntries.clear();
         mModel.set(RestoreTabsProperties.VISIBLE, false);
     }
@@ -554,14 +559,14 @@ public class RestoreTabsMediator {
         }
 
         // Get the tab switcher's current tab list model size.
-        assumeNonNull(mDelegate);
-        int currentGTSTabListModelSize = mDelegate.getGTSTabListModelSize();
+        RestoreTabsControllerDelegate delegate = assumeNonNull(mDelegate);
+        int currentGTSTabListModelSize = delegate.getGTSTabListModelSize();
 
         // TODO(crbug.com/464253696): Consider adding a spinner if restoring the tabs becomes
         // a batched process.
         assert tabs.size() > 0 && mForeignSessionHelper != null;
         ForeignSession selectedDevice = mModel.get(RestoreTabsProperties.SELECTED_DEVICE);
-        TabModel regularTabModel = mDelegate.getRegularTabModel();
+        TabModel regularTabModel = delegate.getRegularTabModel();
         boolean hasStandardRegularTabModel =
                 regularTabModel != null
                         && regularTabModel.getTabModelType() == TabModelType.STANDARD;
@@ -572,7 +577,7 @@ public class RestoreTabsMediator {
                             : null;
             TabGroupSyncService initializedService =
                     service != null && service.isInitialized() ? service : null;
-            TabGroupUiActionHandler actionHandler = mDelegate.getTabGroupUiActionHandler();
+            TabGroupUiActionHandler actionHandler = delegate.getTabGroupUiActionHandler();
             RestoreTabsGroupRestorer restorer =
                     new RestoreTabsGroupRestorer(
                             mForeignSessionHelper,
@@ -599,7 +604,7 @@ public class RestoreTabsMediator {
         mModel.set(RestoreTabsProperties.VISIBLE, false);
 
         // After restoration scroll GTS to the first restored tab in the tab list.
-        mDelegate.scrollGTSToRestoredTabs(currentGTSTabListModelSize);
+        delegate.scrollGTSToRestoredTabs(currentGTSTabListModelSize);
     }
 
     private void recordTabRestorationMetrics(List<ForeignSessionTab> tabs, int eligibleTabCount) {

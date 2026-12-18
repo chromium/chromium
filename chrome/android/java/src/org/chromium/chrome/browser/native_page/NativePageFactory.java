@@ -399,6 +399,7 @@ public class NativePageFactory {
         }
 
         protected NativePage buildRecentTabsPage(Tab tab, String url) {
+            assert !tab.getProfile().shutdownStarted();
             RecentTabsManager recentTabsManager =
                     new RecentTabsManager(
                             tab,

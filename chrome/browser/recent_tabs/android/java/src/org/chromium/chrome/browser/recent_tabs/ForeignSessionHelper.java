@@ -40,7 +40,8 @@ import java.util.List;
 @NullMarked
 public class ForeignSessionHelper {
     @JniType("::ForeignSessionHelper")
-    interface NativeForeignSessionHelper extends JniTypeToken {}
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    public interface NativeForeignSessionHelper extends JniTypeToken {}
 
     private final JniUniquePtr<NativeForeignSessionHelper> mNativeForeignSessionHelper;
 
@@ -195,9 +196,11 @@ public class ForeignSessionHelper {
 
     /**
      * Initialize this class with the given profile.
+     *
      * @param profile Profile that will be used for syncing.
      */
     public ForeignSessionHelper(Profile profile) {
+        assert !profile.shutdownStarted();
         mNativeForeignSessionHelper = ForeignSessionHelperJni.get().init(profile);
     }
 
@@ -404,7 +407,8 @@ public class ForeignSessionHelper {
     }
 
     @NativeMethods
-    interface Natives {
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    public interface Natives {
         JniUniquePtr<NativeForeignSessionHelper> init(@JniType("Profile*") Profile profile);
 
         boolean isTabSyncEnabled(JniPtr<NativeForeignSessionHelper> self);
