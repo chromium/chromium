@@ -51,6 +51,14 @@ mojo.internal.interfaceSupport.Router = class {
     /** @const {!Map<number, !mojo.internal.interfaceSupport.Endpoint>} */
     this.endpoints_ = new Map();
 
+    /**
+     * Tracks closed associated endpoints so in-flight messages for them are
+     * dropped instead of blocking other endpoints on the shared Router.
+     *
+     * @const {!Set<number>}
+     */
+    this.closedAssociatedEndpoints_ = new Set();
+
     /** @private {number} */
     this.nextInterfaceId_ = 1;
 
@@ -109,6 +117,7 @@ mojo.internal.interfaceSupport.Router = class {
     if (interfaceId === 0) {
       this.close();
     } else {
+      this.closedAssociatedEndpoints_.add(interfaceId);
       this.pipeControlHandler_.notifyEndpointClosed(interfaceId);
     }
   }
@@ -174,20 +183,48 @@ mojo.internal.interfaceSupport.Router = class {
     }
 
     this.dispatchInProgress_ = true;
-
-    while (this.messages_.length > 0) {
-      const msg = this.messages_[0];
-      const successfullyDispatched = this.dispatch_(msg);
-      if (successfullyDispatched) {
-        this.messages_.shift();
-      } else {
-        // Dispatch was unsuccessful, stop message dispatch and wait for
-        // another router event before re-attempting dispatch.
-        break;
+    try {
+      while (this.messages_.length > 0) {
+        const msg = this.messages_[0];
+        let successfullyDispatched = false;
+        try {
+          successfullyDispatched = this.dispatch_(msg);
+        } catch (e) {
+          // The message was already handed off to the endpoint before throwing;
+          // mark it dispatched so `finally` shifts it off the queue.
+          successfullyDispatched = true;
+          if (msg.header.interfaceId === 0) {
+            if (this.messages_.length > 1 && this.isReading()) {
+              setTimeout(() => {
+                if (this.isReading()) {
+                  this.dispatchMessages_();
+                }
+              }, 0);
+            }
+            // Primary endpoint exceptions are rethrown synchronously (e.g. for
+            // conformance tests and MojoWatcher error reporting).
+            throw e;
+          }
+          // For an associated endpoint, the primary pipe and sibling endpoints
+          // sharing this Router remain live. Rethrow asynchronously and
+          // continue draining buffered messages for other endpoints.
+          setTimeout(() => {
+            throw e;
+          }, 0);
+        } finally {
+          if (successfullyDispatched) {
+            this.messages_.shift();
+          }
+        }
+        if (!successfullyDispatched) {
+          // Dispatch was unsuccessful, stop message dispatch and wait for
+          // another router event before re-attempting dispatch.
+          break;
+        }
       }
+    } finally {
+      this.dispatchInProgress_ = false;
     }
-
-    this.dispatchInProgress_ = false;
   }
 
   /**
@@ -197,6 +234,18 @@ mojo.internal.interfaceSupport.Router = class {
    * @returns true if the message was successfully dispatched, false otherwise.
    */
   dispatch_(msg) {
+    if (this.closedAssociatedEndpoints_.has(msg.header.interfaceId)) {
+      // A closed associated endpoint can no longer dispatch messages; return
+      // true to consider them "dispatched." Note that we drop messages which
+      // expect a response. This should be ok, because both sides should cancel
+      // any outstanding messages once an endpoint is closed.
+      for (const handle of msg.handles) {
+        // Subtle: close handles for undeliverable messages eagerly.
+        handle.close();
+      }
+      return true;
+    }
+
     const endpoint = this.endpoints_.get(msg.header.interfaceId);
     if (!endpoint) {
       console.error(
@@ -226,8 +275,11 @@ mojo.internal.interfaceSupport.Router = class {
   /** @param {number} id */
   onPeerEndpointClosed_(id) {
     const endpoint = this.endpoints_.get(id);
-    if (endpoint) {
+    if (endpoint && endpoint.isStarted) {
       endpoint.onError();
+      if (id !== 0) {
+        this.closedAssociatedEndpoints_.add(id);
+      }
     }
   }
 };
@@ -1294,7 +1346,15 @@ mojo.internal.interfaceSupport.InterfaceReceiverHelperInternal = class {
    * @private
    */
   handleResponseMessage_(endpoint, header, handler, args) {
-    let result = handler.handler.apply(null, args);
+    let result;
+    try {
+      result = handler.handler.apply(null, args);
+    } catch (e) {
+      if (handler.responseStruct) {
+        this.onError(endpoint);
+      }
+      throw e;
+    }
 
     // If the message expects a response, the handler must return either a
     // well-formed response object, or a Promise that will eventually yield one.

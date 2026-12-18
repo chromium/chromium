@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script type="module">
+import {mojo} from '/gen/mojo/public/js/bindings.js';
+import {SubinterfaceClientCallbackRouter, SubinterfaceRemote, TestMessageTargetCallbackRouter, TestMessageTargetReceiver, TestMessageTargetRemote} from '/gen/content/test/data/lite_js_test.test-mojom.m.js';
+import {Counter, CounterObserverReceiver, CounterRemote} from '/gen/content/test/data/mojo_bindings_web_test.test-mojom.m.js';
+
+// These tests intentionally trigger synchronous exceptions in Mojo message
+// handlers and verify that one-way throws keep the pipe working, two-way throws
+// close the failing endpoint, and exceptions are reported without wedging the
+// Router.
+setup({allow_uncaught_exception: true});
+
+function getCounterRemote() {
+  const {handle0, handle1} = Mojo.createMessagePipe();
+  const remote = new CounterRemote(handle1);
+  Mojo.bindInterface(Counter.$interfaceName, handle0, 'process');
+  return remote;
+}
+
+function captureWindowErrors(t) {
+  const errors = [];
+  const waiters = [];
+  const onError = (e) => {
+    errors.push(e.error);
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      if (errors.length >= waiters[i].count) {
+        waiters[i].resolve();
+        waiters.splice(i, 1);
+      }
+    }
+  };
+  window.addEventListener('error', onError);
+  t.add_cleanup(() => window.removeEventListener('error', onError));
+  return {
+    errors,
+    waitForErrors(count) {
+      if (errors.length >= count) {
+        return Promise.resolve();
+      }
+      return new Promise(resolve => {
+        waiters.push({count, resolve});
+      });
+    },
+  };
+}
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+  const expectedError = new Error('callback router sync throw');
+
+  const router = new TestMessageTargetCallbackRouter();
+  const remote = router.$.bindNewPipeAndPassRemote();
+
+  let disconnected = false;
+  router.onConnectionError.addListener(() => {
+    disconnected = true;
+  });
+  remote.onConnectionError.addListener(() => {
+    disconnected = true;
+  });
+
+  let pokeCalls = 0;
+  router.poke.addListener(() => {
+    pokeCalls++;
+    if (pokeCalls === 1) {
+      throw expectedError;
+    }
+  });
+  router.ping.addListener(() => Promise.resolve());
+
+  remote.poke();
+  remote.poke();
+  await remote.ping();
+  await waitForErrors(1);
+
+  assert_false(disconnected);
+  assert_equals(pokeCalls, 2);
+  assert_array_equals(errors, [expectedError]);
+}, 'CallbackRouter one-way listener synchronous throw does not close or wedge the pipe');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+  const expectedError = new Error('callback router reply sync throw');
+
+  const router = new TestMessageTargetCallbackRouter();
+  const remote = router.$.bindNewPipeAndPassRemote();
+
+  const routerDisconnected =
+      new Promise(r => router.onConnectionError.addListener(r));
+  const remoteDisconnected =
+      new Promise(r => remote.onConnectionError.addListener(r));
+
+  let pingCalls = 0;
+  router.ping.addListener(() => {
+    pingCalls++;
+    throw expectedError;
+  });
+
+  const pingPromise = remote.ping();
+
+  await routerDisconnected;
+  await remoteDisconnected;
+  await promise_rejects_js(t, Error, pingPromise);
+  await waitForErrors(1);
+
+  assert_equals(pingCalls, 1);
+  assert_array_equals(errors, [expectedError]);
+}, 'CallbackRouter two-way listener synchronous throw closes the pipe');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+  const expectedError = new Error('receiver sync throw');
+
+  let pokeCalls = 0;
+  const impl = {
+    poke() {
+      pokeCalls++;
+      if (pokeCalls === 1) {
+        throw expectedError;
+      }
+    },
+    ping() {
+      return Promise.resolve();
+    },
+    repeat() {},
+    echo() {},
+    deconstruct() {},
+    flatten() {},
+    flattenUnions() {},
+    flattenMap() {},
+    requestSubinterface() {},
+    methodWithReservedNameParameter() {},
+    testResult() {},
+  };
+  const receiver = new TestMessageTargetReceiver(impl);
+  const remote = receiver.$.bindNewPipeAndPassRemote();
+
+  let disconnected = false;
+  receiver.onConnectionError.addListener(() => {
+    disconnected = true;
+  });
+  remote.onConnectionError.addListener(() => {
+    disconnected = true;
+  });
+
+  remote.poke();
+  remote.poke();
+  await remote.ping();
+  await waitForErrors(1);
+
+  assert_false(disconnected);
+  assert_equals(pokeCalls, 2);
+  assert_array_equals(errors, [expectedError]);
+}, 'Receiver one-way handler synchronous throw does not close or wedge the pipe');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+  const expectedError = new Error('associated observer sync throw');
+
+  const counter = getCounterRemote();
+  const countsA = [];
+  const countsB = [];
+
+  const receiverA = new CounterObserverReceiver({
+    onCountChanged(count) {
+      countsA.push(count);
+      if (count === 1) {
+        throw expectedError;
+      }
+    },
+    onCloneDisconnected() {},
+  });
+  const receiverB = new CounterObserverReceiver({
+    onCountChanged(count) {
+      countsB.push(count);
+    },
+    onCloneDisconnected() {},
+  });
+
+  let receiverADisconnected = false;
+  receiverA.onConnectionError.addListener(() => {
+    receiverADisconnected = true;
+  });
+
+  counter.addObserver1(receiverA.$.associateAndPassRemote());
+  counter.addObserver2(receiverB.$.associateAndPassRemote(), 1234);
+
+  counter.increment();
+  const {count} = await counter.increment();
+  await waitForErrors(1);
+
+  assert_false(receiverADisconnected);
+  assert_equals(count, 2);
+  assert_array_equals(countsA, [1, 2]);
+  assert_array_equals(countsB, [1, 2]);
+  assert_array_equals(errors, [expectedError]);
+}, 'associated observer one-way synchronous throw does not close or wedge shared Router');
+
+promise_test(async () => {
+  const counter = getCounterRemote();
+  const countsA = [];
+  const countsB = [];
+
+  const receiverA = new CounterObserverReceiver({
+    onCountChanged(count) {
+      countsA.push(count);
+      receiverA.$.close();
+    },
+    onCloneDisconnected() {},
+  });
+
+  counter.addObserver1(receiverA.$.associateAndPassRemote());
+  // Add a second associated observer whose endpoint stays unstarted so
+  // subsequent messages accumulate in Router.messages_.
+  const {receiver: pendingB} = await counter.addNewObserver();
+
+  const p1 = counter.increment();
+  const p2 = counter.increment();
+
+  // Wait until all 5 remaining messages are buffered behind the unstarted
+  // pendingB endpoint: pendingB's two onCountChanged notifications,
+  // receiverA's second onCountChanged notification, and both increment replies.
+  const router = pendingB.handle.router;
+  while (router.messages_.length < 5) {
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  // Starting receiverB should drain all buffered messages and drop receiverA's
+  // queued notification without wedging the Router.
+  const receiverB = new CounterObserverReceiver({
+    onCountChanged(count) {
+      countsB.push(count);
+    },
+    onCloneDisconnected() {},
+  });
+  receiverB.$.bindHandle(pendingB.handle);
+
+  const replies = await Promise.all([p1, p2]);
+  assert_array_equals(replies.map(r => r.count), [1, 2]);
+  assert_array_equals(countsA, [1]);
+  assert_array_equals(countsB, [1, 2]);
+  assert_equals(router.closedAssociatedEndpoints_.size, 1);
+}, 'buffered messages for a closed associated endpoint do not wedge Router');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+  const expectedError = new Error('associated two-way throw');
+
+  const {handle0, handle1} = Mojo.createMessagePipe();
+  const primaryRecvEp = mojo.internal.interfaceSupport.createEndpoint(handle0);
+  const primarySendEp =
+      mojo.internal.interfaceSupport.createEndpoint(handle1, true);
+  const primaryReceiver = new TestMessageTargetCallbackRouter();
+  primaryReceiver.$.bindHandle(primaryRecvEp);
+  const primaryRemote = new TestMessageTargetRemote(primarySendEp);
+
+  const assocRecvEp =
+      new mojo.internal.interfaceSupport.Endpoint(primaryRecvEp.router, 1);
+  const assocSendEp =
+      new mojo.internal.interfaceSupport.Endpoint(primarySendEp.router, 1);
+  const assocReceiver = new TestMessageTargetCallbackRouter();
+  assocReceiver.$.bindHandle(assocRecvEp);
+  const assocRemote = new TestMessageTargetRemote(assocSendEp);
+
+  const assocDisconnected =
+      new Promise(r => assocReceiver.onConnectionError.addListener(r));
+  assocReceiver.ping.addListener(() => {
+    throw expectedError;
+  });
+
+  const subinterfaceRemote = new SubinterfaceRemote();
+  const subinterfaceDisconnected =
+      new Promise(r => subinterfaceRemote.onConnectionError.addListener(r));
+  const subinterfacePending =
+      subinterfaceRemote.$.bindNewPipeAndPassReceiver();
+
+  const clientRouter = new SubinterfaceClientCallbackRouter();
+  const clientDisconnected =
+      new Promise(r => clientRouter.onConnectionError.addListener(r));
+  const clientRemote = clientRouter.$.bindNewPipeAndPassRemote();
+
+  // First two-way message throws and closes assocReceiver; second message
+  // carries two MojoHandles that must be closed when the message is dropped.
+  const pingPromise = assocRemote.ping();
+  assocRemote.requestSubinterface(subinterfacePending, clientRemote);
+
+  await Promise.all([
+    assocDisconnected,
+    promise_rejects_js(t, Error, pingPromise),
+    subinterfaceDisconnected,
+    clientDisconnected,
+    primaryRemote.$.flushForTesting(),
+    waitForErrors(1),
+  ]);
+
+  assert_array_equals(errors, [expectedError]);
+}, 'two-way associated throw closes endpoint and drops attached handles without wedging Router');
+
+promise_test(async () => {
+  const counter = getCounterRemote();
+  const counts = [];
+
+  // Queue addNewObserver(), an increment() notification for it, a peer close
+  // via removeAllObservers(), and a second increment() before binding the
+  // returned receiver. Because PeerAssociatedEndpointClosedEvent is handled
+  // eagerly while the observer is still unstarted, it must not cause the
+  // already-buffered onCountChanged(1) message to be dropped once bound.
+  const pendingPromise = counter.addNewObserver();
+  const p1 = counter.increment();
+  counter.removeAllObservers();
+  const p2 = counter.increment();
+
+  const {receiver: pending} = await pendingPromise;
+  const router = pending.handle.router;
+  // Wait until onCountChanged(1) and both increment() replies are queued,
+  // which guarantees the intervening PeerAssociatedEndpointClosedEvent has
+  // already been processed eagerly.
+  while (router.messages_.length < 3) {
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  const receiver = new CounterObserverReceiver({
+    onCountChanged(count) {
+      counts.push(count);
+    },
+    onCloneDisconnected() {},
+  });
+  receiver.$.bindHandle(pending.handle);
+
+  const replies = await Promise.all([p1, p2]);
+  assert_array_equals(replies.map(r => r.count), [1, 2]);
+  assert_array_equals(counts, [1]);
+}, 'eager peer close before binding an associated receiver still delivers queued messages');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+
+  const router = new TestMessageTargetCallbackRouter();
+  const remote = router.$.bindNewPipeAndPassRemote();
+
+  const routerDisconnected =
+      new Promise(r => router.onConnectionError.addListener(r));
+  const remoteDisconnected =
+      new Promise(r => remote.onConnectionError.addListener(r));
+
+  let pingCalls = 0;
+  router.ping.addListener(() => {
+    pingCalls++;
+    return undefined;
+  });
+
+  const pingPromise1 = remote.ping();
+  const pingPromise2 = remote.ping();
+
+  await Promise.all([
+    routerDisconnected,
+    remoteDisconnected,
+    promise_rejects_js(t, Error, pingPromise1),
+    promise_rejects_js(t, Error, pingPromise2),
+    waitForErrors(1),
+  ]);
+
+  assert_equals(pingCalls, 1);
+  assert_equals(errors.length, 1);
+  assert_equals(
+      errors[0].message,
+      'Message expects a reply but its handler did not provide one.');
+}, 'primary two-way handler returning undefined closes pipe without wedging');
+
+promise_test(async (t) => {
+  const {errors, waitForErrors} = captureWindowErrors(t);
+
+  const {handle0, handle1} = Mojo.createMessagePipe();
+  const primaryRecvEp = mojo.internal.interfaceSupport.createEndpoint(handle0);
+  const primarySendEp =
+      mojo.internal.interfaceSupport.createEndpoint(handle1, true);
+  const primaryReceiver = new TestMessageTargetCallbackRouter();
+  primaryReceiver.$.bindHandle(primaryRecvEp);
+  const primaryRemote = new TestMessageTargetRemote(primarySendEp);
+
+  const assocRecvEp =
+      new mojo.internal.interfaceSupport.Endpoint(primaryRecvEp.router, 1);
+  const assocSendEp =
+      new mojo.internal.interfaceSupport.Endpoint(primarySendEp.router, 1);
+  const assocReceiver = new TestMessageTargetCallbackRouter();
+  assocReceiver.$.bindHandle(assocRecvEp);
+  const assocRemote = new TestMessageTargetRemote(assocSendEp);
+
+  const assocDisconnected =
+      new Promise(r => assocReceiver.onConnectionError.addListener(r));
+  let pingCalls = 0;
+  assocReceiver.ping.addListener(() => {
+    pingCalls++;
+    return undefined;
+  });
+
+  const pingPromise1 = assocRemote.ping();
+  const pingPromise2 = assocRemote.ping();
+
+  await Promise.all([
+    assocDisconnected,
+    promise_rejects_js(t, Error, pingPromise1),
+    promise_rejects_js(t, Error, pingPromise2),
+    primaryRemote.$.flushForTesting(),
+    waitForErrors(1),
+  ]);
+
+  assert_equals(pingCalls, 1);
+  assert_equals(errors.length, 1);
+  assert_equals(
+      errors[0].message,
+      'Message expects a reply but its handler did not provide one.');
+}, 'associated two-way handler returning undefined closes endpoint without wedging Router');
+
+promise_test(async () => {
+  const expectedError = new Error('buffered primary one-way throw');
+
+  const {handle0, handle1} = Mojo.createMessagePipe();
+  const primaryRecvEp = mojo.internal.interfaceSupport.createEndpoint(handle0);
+  const primarySendEp =
+      mojo.internal.interfaceSupport.createEndpoint(handle1, true);
+  const primaryReceiver = new TestMessageTargetCallbackRouter();
+  primaryReceiver.$.bindHandle(primaryRecvEp);
+  const primaryRemote = new TestMessageTargetRemote(primarySendEp);
+
+  // Register an unstarted associated endpoint so subsequent messages buffer in
+  // Router.messages_ after being read out of the pipe.
+  const assocRecvEp =
+      new mojo.internal.interfaceSupport.Endpoint(primaryRecvEp.router, 1);
+  primaryRecvEp.router.addEndpoint(assocRecvEp, 1);
+  const assocSendEp =
+      new mojo.internal.interfaceSupport.Endpoint(primarySendEp.router, 1);
+  const assocRemote = new TestMessageTargetRemote(assocSendEp);
+
+  let assocPokes = 0;
+  primaryReceiver.poke.addListener(() => {
+    throw expectedError;
+  });
+  primaryReceiver.ping.addListener(() => Promise.resolve());
+
+  assocRemote.poke();
+  primaryRemote.poke();
+  const pingPromise = primaryRemote.ping();
+
+  // Wait until all 3 messages (assoc poke, primary throwing poke, primary ping)
+  // have been read from the pipe into Router.messages_.
+  const router = primaryRecvEp.router;
+  while (router.messages_.length < 3) {
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  // Starting assocReceiver drains assoc poke, then primary poke throws
+  // synchronously out of bindHandle(). The already-buffered primary ping must
+  // still be drained via the scheduled follow-up dispatch without needing
+  // another router event.
+  const assocReceiver = new TestMessageTargetCallbackRouter();
+  assocReceiver.poke.addListener(() => {
+    assocPokes++;
+  });
+  let caughtError = null;
+  try {
+    assocReceiver.$.bindHandle(assocRecvEp);
+  } catch (e) {
+    caughtError = e;
+  }
+
+  await pingPromise;
+  assert_equals(caughtError, expectedError);
+  assert_equals(assocPokes, 1);
+}, 'buffered messages behind a primary one-way throw still drain');
+</script>
