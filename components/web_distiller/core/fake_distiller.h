@@ -6,6 +6,7 @@
 #define COMPONENTS_WEB_DISTILLER_CORE_FAKE_DISTILLER_H_
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "components/web_distiller/core/article_entry.h"
 #include "components/web_distiller/core/distiller.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -66,6 +67,8 @@ class FakeDistiller : public Distiller {
   bool destruction_allowed_;
   // Used to notify when distillation is complete.
   base::OnceClosure distillation_initiated_callback_;
+
+  base::WeakPtrFactory<FakeDistiller> weak_ptr_factory_{this};
 };
 
 }  // namespace test

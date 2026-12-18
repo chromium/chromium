@@ -67,7 +67,7 @@ void FakeDistiller::PostDistillerCallback(
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&FakeDistiller::RunDistillerCallbackInternal,
-                     base::Unretained(this), std::move(proto), result));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(proto), result));
 }
 
 void FakeDistiller::RunDistillerCallbackInternal(

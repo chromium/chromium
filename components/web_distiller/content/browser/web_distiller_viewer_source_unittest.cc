@@ -603,4 +603,38 @@ TEST_F(WebDistillerViewerSourceTest, ViewSourceDoesNotStartDistillation) {
   EXPECT_FALSE(frame.HasScriptContaining(viewer::GetErrorPageJs()));
 }
 
+TEST_F(WebDistillerViewerSourceTest,
+       PrefChangesApplyWhileCommittedAndStopAfterNavigation) {
+  const GURL article_url("https://example.com/article");
+  const GURL viewer_url = url_utils::GetDistillerViewUrlFromUrl(
+      kWebDistillerScheme, article_url, "Article");
+
+  auto viewer_sim = content::NavigationSimulator::CreateBrowserInitiated(
+      viewer_url, web_contents());
+  viewer_sim->Start();
+  RecordingLocalFrame viewer_frame;
+  CommitViewerNavigation(viewer_sim.get(), viewer_url, viewer_frame);
+
+  service_->GetDistilledPagePrefs()->SetUserPrefTheme(mojom::Theme::kDark);
+  viewer_frame.Flush();
+  EXPECT_TRUE(viewer_frame.HasScriptContaining(
+      viewer::GetDistilledPageThemeJs(mojom::Theme::kDark)));
+
+  auto other_sim = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/other"), web_contents());
+  other_sim->ReadyToCommit();
+  RecordingLocalFrame other_frame;
+  other_frame.Bind(other_sim->GetFinalRenderFrameHost());
+  other_sim->Commit();
+  DrainPendingTasks();
+
+  service_->GetDistilledPagePrefs()->SetUserPrefTheme(mojom::Theme::kSepia);
+  viewer_frame.Flush();
+  other_frame.Flush();
+  EXPECT_FALSE(viewer_frame.HasScriptContaining(
+      viewer::GetDistilledPageThemeJs(mojom::Theme::kSepia)));
+  EXPECT_FALSE(other_frame.HasScriptContaining(
+      viewer::GetDistilledPageThemeJs(mojom::Theme::kSepia)));
+}
+
 }  // namespace web_distiller

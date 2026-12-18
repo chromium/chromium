@@ -157,6 +157,7 @@ source_set("unit_tests") {
     "distiller_unittest.cc",
     "experiments_unittest.cc",
     "extraction_utils_unittest.cc",
+    "fake_distiller_unittest.cc",
     "page_features_unittest.cc",
     "task_tracker_unittest.cc",
     "url_utils_unittest.cc",

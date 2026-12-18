@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -93,6 +94,9 @@ class WebDistillerViewerSource::RequestViewerHandle
   // Temporary store of pending JavaScript if the page isn't ready to receive
   // data from distillation.
   std::deque<std::string> buffers_;
+
+  base::ScopedObservation<DistilledPagePrefs, DistilledPagePrefs::Observer>
+      distilled_page_prefs_observation_{this};
 };
 
 WebDistillerViewerSource::RequestViewerHandle::RequestViewerHandle(
@@ -108,12 +112,10 @@ WebDistillerViewerSource::RequestViewerHandle::RequestViewerHandle(
       render_frame_host,
       back_forward_cache::DisabledReason(
           back_forward_cache::DisabledReasonId::kDomDistillerViewerSource));
-  distilled_page_prefs_->AddObserver(this);
+  distilled_page_prefs_observation_.Observe(distilled_page_prefs);
 }
 
-WebDistillerViewerSource::RequestViewerHandle::~RequestViewerHandle() {
-  distilled_page_prefs_->RemoveObserver(this);
-}
+WebDistillerViewerSource::RequestViewerHandle::~RequestViewerHandle() = default;
 
 content::RenderFrameHost*
 WebDistillerViewerSource::RequestViewerHandle::GetViewerFrame() const {
