@@ -201,6 +201,11 @@ TEST_F(LocalStorageSqliteTest, OpenInMemory) {
   std::unique_ptr<LocalStorageSqlite> database;
   ASSERT_NO_FATAL_FAILURE(OpenInMemory(&database));
 
+  histograms.ExpectTotalCount(
+      "Sql.Database.Success.OpenInternalTime.LocalStorageEphemeral", 1);
+  histograms.ExpectTotalCount(
+      "Sql.Database.Success.OpenInternalTime.LocalStorage", 0);
+
   // Vacuum histograms are only recorded for on-disk databases.
   histograms.ExpectTotalCount("Storage.LocalStorage.Sqlite.FreelistBytes",
                               /*expected_count=*/0);
@@ -213,6 +218,11 @@ TEST_F(LocalStorageSqliteTest, OpenThenDestroyOnDisk) {
 
   std::unique_ptr<LocalStorageSqlite> database;
   ASSERT_NO_FATAL_FAILURE(OpenOnDisk(&database));
+
+  histograms.ExpectTotalCount(
+      "Sql.Database.Success.OpenInternalTime.LocalStorage", 1);
+  histograms.ExpectTotalCount(
+      "Sql.Database.Success.OpenInternalTime.LocalStorageEphemeral", 0);
 
   // Vacuum histograms are recorded once when an on-disk database is opened.
   histograms.ExpectTotalCount("Storage.LocalStorage.Sqlite.FreelistBytes",

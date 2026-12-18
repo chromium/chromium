@@ -127,12 +127,13 @@ DbStatus LocalStorageSqlite::Open(
   CHECK(!memory_dump_id_);
 
   memory_dump_id_ = memory_dump_id;
+  bool is_on_disk = !database_path.empty();
 
   ASSIGN_OR_RETURN(
       std::tie(database_, meta_table_),
       sqlite::OpenDatabase(
           database_path,
-          database_path.empty() ? kLocalStorageTag : kLocalStorageTagInMemory,
+          is_on_disk ? kLocalStorageTag : kLocalStorageTagInMemory,
           kCurrentSchemaVersion, kCompatibleSchemaVersion,
           base::BindOnce(&CreateSchema), base::BindRepeating(&OnSqlError)));
 
@@ -144,10 +145,9 @@ DbStatus LocalStorageSqlite::Open(
           base::SequencedTaskRunner::GetCurrentDefault(),
           base::trace_event::MemoryDumpProvider::Options());
 
-  if (!database_path.empty()) {
+  if (is_on_disk) {
     RecordOnDiskSqliteVacuumMetrics("LocalStorage", *database_);
   }
-
   return DbStatus::OK();
 }
 

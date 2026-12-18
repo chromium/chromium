@@ -99,15 +99,15 @@ DbStatus SessionStorageSqlite::Open(
   CHECK(!memory_dump_id_);
 
   memory_dump_id_ = memory_dump_id;
+  bool is_on_disk = !database_path.empty();
 
   ASSIGN_OR_RETURN(
       std::tie(database_, meta_table_),
-      sqlite::OpenDatabase(database_path,
-                           database_path.empty() ? kSessionStorageTag
-                                                 : kSessionStorageTagInMemory,
-                           kCurrentSchemaVersion, kCompatibleSchemaVersion,
-                           base::BindOnce(&CreateSchema),
-                           base::BindRepeating(&OnSqlError)));
+      sqlite::OpenDatabase(
+          database_path,
+          is_on_disk ? kSessionStorageTag : kSessionStorageTagInMemory,
+          kCurrentSchemaVersion, kCompatibleSchemaVersion,
+          base::BindOnce(&CreateSchema), base::BindRepeating(&OnSqlError)));
 
   map_entries_table_ = std::make_unique<MapEntriesTable>(*database_);
 
@@ -117,10 +117,9 @@ DbStatus SessionStorageSqlite::Open(
           base::SequencedTaskRunner::GetCurrentDefault(),
           base::trace_event::MemoryDumpProvider::Options());
 
-  if (!database_path.empty()) {
+  if (is_on_disk) {
     RecordOnDiskSqliteVacuumMetrics("SessionStorage", *database_);
   }
-
   return DbStatus::OK();
 }
 
