@@ -76,6 +76,14 @@ void SetError(Error error_code) {
       error_string = l10n_util::GetNSString(
           IDS_MOVE_TAB_NOT_ALLOWED_ERROR_APPLESCRIPT_MAC);
       break;
+    case Error::kDuplicateTabIncompatibleProfile:
+      error_string = l10n_util::GetNSString(
+          IDS_DUPLICATE_TAB_INCOMPATIBLE_PROFILE_ERROR_APPLESCRIPT_MAC);
+      break;
+    case Error::kDuplicateTabNotAllowed:
+      error_string = l10n_util::GetNSString(
+          IDS_DUPLICATE_TAB_NOT_ALLOWED_ERROR_APPLESCRIPT_MAC);
+      break;
   }
 
   NSScriptCommand* current_command = GetCurrentScriptCommand();

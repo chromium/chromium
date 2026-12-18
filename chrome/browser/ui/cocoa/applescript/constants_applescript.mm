@@ -26,4 +26,6 @@ NSString* const kIncognitoWindowMode = @"incognito";
 
 NSString* const kToLocationArgument = @"ToLocation";
 
+NSString* const kWithPropertiesArgument = @"WithProperties";
+
 }  // namespace AppleScript

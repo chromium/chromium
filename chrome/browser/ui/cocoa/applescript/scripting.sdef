@@ -133,16 +133,22 @@
     </command>
 
     <command name="duplicate" code="coreclon" description="Copy object(s) and put the copies at a new location.">
-      <cocoa class="NSCloneCommand"/>
+      <cocoa class="ChromeCloneCommand"/>
       <access-group identifier="*"/>
-      <direct-parameter description="the object(s) to duplicate" type="specifier"/>
+      <direct-parameter description="the object(s) to duplicate">
+        <type type="specifier"/>
+        <type type="specifier" list="yes"/>
+      </direct-parameter>
       <parameter name="to" code="insh" description="The location for the new object(s)." type="location specifier" optional="yes">
         <cocoa key="ToLocation"/>
       </parameter>
-      <parameter name="with properties" code="prdt" description="Properties to be set in the new duplicated object(s)." type="record" optional="yes">
+      <parameter name="with properties" code="prdt" description="Properties to be set in the new duplicated object(s)." type="any" optional="yes">
         <cocoa key="WithProperties"/>
       </parameter>
-      <result description="the duplicated object(s)" type="specifier"/>
+      <result description="the duplicated object(s)">
+        <type type="specifier"/>
+        <type type="specifier" list="yes"/>
+      </result>
     </command>
 
     <command name="exists" code="coredoex" description="Verify if an object exists.">

@@ -42,6 +42,9 @@ inline constexpr FourCharCode kTabClassCode = 'CrTb';
 // Command argument key for `to` insertion locations (`move`, `duplicate`).
 extern NSString* const kToLocationArgument;
 
+// Command argument key for `with properties` records (`duplicate`).
+extern NSString* const kWithPropertiesArgument;
+
 }  // namespace AppleScript
 
 #endif  // CHROME_BROWSER_UI_COCOA_APPLESCRIPT_CONSTANTS_APPLESCRIPT_H_

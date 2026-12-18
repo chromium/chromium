@@ -15224,6 +15224,12 @@ Please help our engineers fix this problem. Tell us what happened right before y
         <message name="IDS_MOVE_TAB_NOT_ALLOWED_ERROR_APPLESCRIPT_MAC" desc="Error message returned to AppleScript when a tab cannot be moved (for example, to or from a non-normal window, or while a tab drag is in progress). Mac-only.">
           Tab cannot be moved.
         </message>
+        <message name="IDS_DUPLICATE_TAB_INCOMPATIBLE_PROFILE_ERROR_APPLESCRIPT_MAC" desc="Error message returned to AppleScript when a script attempts to duplicate a tab into a window with a different profile or normal/incognito mode. Mac-only.">
+          Cannot duplicate a tab between windows with different profiles or modes.
+        </message>
+        <message name="IDS_DUPLICATE_TAB_NOT_ALLOWED_ERROR_APPLESCRIPT_MAC" desc="Error message returned to AppleScript when a tab cannot be duplicated (for example, to or from a non-normal window, or while a tab drag is in progress). Mac-only.">
+          Tab cannot be duplicated.
+        </message>
       </if> <!-- is_macosx -->
 
 

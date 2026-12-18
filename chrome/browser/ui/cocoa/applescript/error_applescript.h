@@ -40,6 +40,12 @@ enum class Error {
   // Error when a tab cannot be moved (e.g. non-normal window or non-editable
   // tab strip).
   kMoveTabNotAllowed,
+  // Error when duplicating a tab across incompatible profiles or
+  // normal/incognito modes.
+  kDuplicateTabIncompatibleProfile,
+  // Error when a tab cannot be duplicated (e.g. non-normal window or
+  // non-editable tab strip).
+  kDuplicateTabNotAllowed,
 };
 
 // This function sets an error message to the currently executing command.

@@ -1,0 +1,403 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#import "chrome/browser/ui/cocoa/applescript/clone_command.h"
+
+#include <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/apple/foundation_util.h"
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/devtools/devtools_window.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service_base.h"
+#include "chrome/browser/sessions/session_service_lookup.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#include "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/tab_command_utils.h"
+#import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+
+// `ChromeCloneCommand` subclasses `NSScriptCommand` directly rather than
+// `NSCloneCommand` because Foundation's `NSCloneCommand` overrides private
+// argument parsing (`+[NSCloneCommand _getArguments:withParameters:]`) to
+// hard-code decoding the direct parameter as a single `typeObjectSpecifier`
+// (`'obj '`) in order to resolve `with properties` (`type="record"`). As a
+// result, any `NSCloneCommand` subclass rejects `typeAEList` direct parameters
+// (such as `duplicate {tab 1, tab 3}` or
+// `set ts to every tab ...; duplicate ts`) with `errAECoercionFail` (-1700)
+// before `-performDefaultImplementation` is ever invoked, even when
+// `scripting.sdef` declares `<type type="specifier" list="yes"/>` and
+// `with properties` is omitted.
+//
+// Subclassing `NSScriptCommand` directly avoids that rejection, at the cost of
+// also requiring `with properties` to be declared `type="any"` in
+// `scripting.sdef`: Foundation's `NSScriptCommand` only special-cases
+// `type="record"` decoding for `NSCloneCommand` and `NSCreateCommand` (as
+// documented in Foundation's `Intrinsics.sdef`), and otherwise throws an
+// unrecognized selector exception in
+// `+[NSDictionary scriptingRecordWithDescriptor:]`. `ChromeCloneCommand`
+// therefore mirrors `NSCloneCommand`'s `-setReceiversSpecifier:` splitting,
+// decodes `with properties` manually against `TabAppleScript`'s class
+// description, and delegates non-tab `duplicate` commands to a stock
+// `NSCloneCommand`.
+
+namespace {
+
+bool CanDuplicateTab(BrowserWindowInterface* browser,
+                     int index,
+                     content::WebContents* web_contents) {
+  return AppleScript::CanMutateNormalBrowser(browser) &&
+         chrome::CanDuplicateTabAt(browser, index) &&
+         !DevToolsWindow::IsDevToolsWindow(web_contents) &&
+         !web_contents->IsPrivileged();
+}
+
+}  // namespace
+
+@implementation ChromeCloneCommand {
+  NSScriptObjectSpecifier* __strong _keySpecifier;
+}
+
+@synthesize keySpecifier = _keySpecifier;
+
+// Mirrors `NSCloneCommand`'s `-setReceiversSpecifier:` by splitting the
+// innermost child specifier into `_keySpecifier` and leaving its container in
+// `super.receiversSpecifier`. This keeps single-specifier evaluation (including
+// ranges, `whose` queries with 0 matches, and invalid tab indices) identical to
+// `ChromeMoveCommand` and lets `ExtractSourceTabs()` share the same logic.
+- (void)setReceiversSpecifier:(NSScriptObjectSpecifier*)receiversRef {
+  if (!receiversRef) {
+    _keySpecifier = nil;
+    [super setReceiversSpecifier:nil];
+    return;
+  }
+
+  // `NSScriptObjectSpecifier` chains are doubly linked: `containerSpecifier`
+  // is a strong (`retain`) pointer upward, while `childSpecifier` is an
+  // unretained (`assign`) back-pointer downward. Setting
+  // `receiversRef.containerSpecifier = nil` does not clear
+  // `container.childSpecifier`, which would leave a dangling pointer if
+  // `receiversRef` is later deallocated before `container`.
+  //
+  // Check `== receiversRef` before clearing `childSpecifier` because a caller
+  // can reuse one container specifier across multiple child specifiers:
+  //
+  //   // `tab1` sets `winSpec.childSpecifier = tab1`.
+  //   tab1 = [[NSIndexSpecifier alloc] initWith... containerSpecifier:winSpec
+  //                                                ... index:0];
+  //   // `tab2` overwrites `winSpec.childSpecifier = tab2`, while
+  //   // `tab1.containerSpecifier` still points to `winSpec`.
+  //   tab2 = [[NSIndexSpecifier alloc] initWith... containerSpecifier:winSpec
+  //                                                ... index:1];
+  //
+  // Passing `tab1` here should split `tab1` off `winSpec` without clobbering
+  // `winSpec.childSpecifier` (which currently points to `tab2`).
+  NSScriptObjectSpecifier* container = receiversRef.containerSpecifier;
+  if (container.childSpecifier == receiversRef) {
+    container.childSpecifier = nil;
+  }
+  receiversRef.containerSpecifier = nil;
+  _keySpecifier = receiversRef;
+  [super setReceiversSpecifier:container];
+}
+
+// Delegates non-tab `duplicate` commands to a stock `NSCloneCommand` because
+// `ChromeCloneCommand` subclasses `NSScriptCommand` directly (see file comment)
+// and cannot simply call `[super performDefaultImplementation]`.
+- (id)forwardToStockCloneCommand {
+  NSMutableDictionary<NSString*, id>* forwarded_args = nil;
+  if (NSDictionary<NSString*, id>* args = self.arguments) {
+    forwarded_args = [args mutableCopy];
+    if (id with_props = forwarded_args[AppleScript::kWithPropertiesArgument]) {
+      // Because `scripting.sdef` declares `with properties` as `type="any"`,
+      // Foundation can decode non-record Apple Event arguments into arbitrary
+      // Cocoa objects (`NSString`, `NSNumber`, `NSScriptObjectSpecifier`, etc.)
+      // or non-record `NSAppleEventDescriptor`s. Stock `NSCloneCommand` expects
+      // an `NSDictionary` (from `type="record"`), so reject non-record values
+      // with `errAECoercionFail` and strip raw record descriptors before
+      // delegating.
+      if (NSAppleEventDescriptor* desc =
+              base::apple::ObjCCast<NSAppleEventDescriptor>(with_props)) {
+        if (desc.descriptorType == typeAERecord ||
+            (desc.descriptorType == typeAEList && desc.numberOfItems == 0)) {
+          [forwarded_args
+              removeObjectForKey:AppleScript::kWithPropertiesArgument];
+        } else {
+          self.scriptErrorNumber = errAECoercionFail;
+          return nil;
+        }
+      } else if (![with_props isKindOfClass:[NSDictionary class]]) {
+        self.scriptErrorNumber = errAECoercionFail;
+        return nil;
+      }
+    }
+  }
+
+  NSCloneCommand* stock_command = [[NSCloneCommand alloc]
+      initWithCommandDescription:self.commandDescription];
+  NSScriptObjectSpecifier* original_container = self.receiversSpecifier;
+  if (_keySpecifier) {
+    _keySpecifier.containerSpecifier = original_container;
+    stock_command.receiversSpecifier = _keySpecifier;
+  } else {
+    stock_command.directParameter = self.directParameter;
+  }
+  if (forwarded_args) {
+    stock_command.arguments = forwarded_args;
+  }
+
+  id result = [stock_command performDefaultImplementation];
+  // Reattaching `_keySpecifier.containerSpecifier = original_container` above
+  // sets `original_container.childSpecifier = _keySpecifier`, and stock
+  // `NSCloneCommand`'s `-setReceiversSpecifier:` detaches `_keySpecifier`
+  // without clearing that unretained back-pointer; clear it here for the same
+  // reason as in `-setReceiversSpecifier:`.
+  if (original_container.childSpecifier == _keySpecifier) {
+    original_container.childSpecifier = nil;
+  }
+  if (stock_command.scriptErrorNumber != NSNoScriptError) {
+    self.scriptErrorNumber = stock_command.scriptErrorNumber;
+    self.scriptErrorString = stock_command.scriptErrorString;
+    self.scriptErrorOffendingObjectDescriptor =
+        stock_command.scriptErrorOffendingObjectDescriptor;
+    self.scriptErrorExpectedTypeDescriptor =
+        stock_command.scriptErrorExpectedTypeDescriptor;
+  }
+  return result;
+}
+
+- (id)performDefaultImplementation {
+  std::optional<AppleScript::ScopedCurrentScriptCommand> current_command;
+  if (!AppleScript::GetCurrentScriptCommand()) {
+    current_command.emplace(self);
+  }
+
+  AppleScript::TabSourceResult source = AppleScript::ExtractSourceTabs(
+      self, _keySpecifier, /*allow_missing_location_for_empty_list=*/true);
+  if (source.kind == AppleScript::TabSourceKind::kNotTab) {
+    return [self forwardToStockCloneCommand];
+  }
+  if (source.kind == AppleScript::TabSourceKind::kError) {
+    return nil;
+  }
+
+  if (self.scriptErrorNumber != NSNoScriptError) {
+    return nil;
+  }
+
+  if (self.arguments[AppleScript::kToLocationArgument] ||
+      self.arguments[AppleScript::kWithPropertiesArgument]) {
+    self.scriptErrorNumber = NSArgumentsWrongScriptError;
+    return nil;
+  }
+
+  // Validate all source tabs before cloning or mutating any tab strip so that
+  // an error on a later tab never leaves the browser partially mutated.
+  std::vector<base::WeakPtr<content::WebContents>> tabs_to_duplicate;
+  tabs_to_duplicate.reserve(source.tabs.count);
+
+  for (TabAppleScript* tab in source.tabs) {
+    content::WebContents* web_contents = tab.webContents;
+    std::optional<AppleScript::TabStripLocation> loc =
+        AppleScript::FindTabStripLocation(web_contents);
+    if (!loc) {
+      AppleScript::SetError(AppleScript::Error::kInvalidTab);
+      return nil;
+    }
+
+    BrowserWindowInterface* source_browser = &loc->browser.get();
+    if (!CanDuplicateTab(source_browser, loc->index, web_contents)) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+
+    // For in-place duplication, each source tab's own tab strip will be
+    // mutated, so reject the command while a drag session is active in its
+    // profile.
+    if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+
+    tabs_to_duplicate.push_back(web_contents->GetWeakPtr());
+  }
+
+  if (tabs_to_duplicate.empty()) {
+    return source.is_multiple ? @[] : nil;
+  }
+
+  // Track the most recently inserted clone of each source tab so repeated
+  // entries (e.g. `{tab 1, tab 1}`) place their copies left-to-right in the
+  // same order as the returned list.
+  std::map<content::WebContents*, base::WeakPtr<content::WebContents>>
+      last_clone_of;
+
+  NSMutableArray<NSScriptObjectSpecifier*>* duplicated_specifiers =
+      [NSMutableArray arrayWithCapacity:tabs_to_duplicate.size()];
+
+  for (const base::WeakPtr<content::WebContents>& source_weak :
+       tabs_to_duplicate) {
+    content::WebContents* source_wc = source_weak.get();
+    std::optional<AppleScript::TabStripLocation> source_loc =
+        AppleScript::FindTabStripLocation(source_wc);
+    if (!source_loc) {
+      continue;
+    }
+
+    BrowserWindowInterface* source_browser = &source_loc->browser.get();
+    if (!CanDuplicateTab(source_browser, source_loc->index, source_wc)) {
+      continue;
+    }
+
+    if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+    base::WeakPtr<BrowserWindowInterface> target_browser_weak =
+        source_browser->GetWeakPtr();
+    WindowAppleScript* target_window =
+        [[WindowAppleScript alloc] initWithBrowser:source_browser];
+
+    const bool source_was_pinned =
+        source_loc->tab_strip->IsTabPinned(source_loc->index);
+    const bool source_was_muted = source_wc->IsAudioMuted();
+
+    // Release `source_loc`'s `raw_ref`s before calling `Clone()`, which
+    // notifies `WebContentsObserver::DidCloneToNewWebContents`.
+    source_loc.reset();
+
+    std::unique_ptr<content::WebContents> cloned_contents = source_wc->Clone();
+    if (!cloned_contents) {
+      continue;
+    }
+
+    // Re-validate `target_browser_weak` after `Clone()`, whose observer
+    // notifications may have closed the target browser or started a drag.
+    if (!AppleScript::CanMutateNormalBrowser(target_browser_weak.get()) ||
+        !TabListInterface::CanEditTabList(*target_browser_weak->GetProfile())) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+
+    const bool should_pin = source_was_pinned;
+    TabStripModel* target_strip = target_browser_weak->GetTabStripModel();
+    const int add_types =
+        should_pin ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
+    base::WeakPtr<content::WebContents> cloned_weak =
+        cloned_contents->GetWeakPtr();
+
+    // Re-locate `source_weak` in case an observer mutated indices during
+    // `Clone()`.
+    std::optional<AppleScript::TabStripLocation> live_source_loc =
+        AppleScript::FindTabStripLocation(source_weak.get());
+    if (!live_source_loc || &live_source_loc->tab_strip.get() != target_strip) {
+      continue;
+    }
+
+    int desired_index = live_source_loc->index + 1;
+    std::optional<tab_groups::TabGroupId> inherited_group =
+        should_pin ? std::nullopt
+                   : live_source_loc->tab_strip->GetTabGroupForTab(
+                         live_source_loc->index);
+    if (auto it = last_clone_of.find(source_weak.get());
+        it != last_clone_of.end()) {
+      std::optional<AppleScript::TabStripLocation> prev_clone_loc =
+          AppleScript::FindTabStripLocation(it->second.get());
+      if (prev_clone_loc && &prev_clone_loc->tab_strip.get() == target_strip &&
+          target_strip->IsTabPinned(prev_clone_loc->index) == should_pin) {
+        desired_index = prev_clone_loc->index + 1;
+      }
+    }
+    live_source_loc.reset();
+
+    AppleScript::TabInsertionPlacement placement =
+        AppleScript::ComputeTabInsertionPlacement(target_strip, desired_index,
+                                                  should_pin);
+    std::optional<tab_groups::TabGroupId> target_group = placement.group;
+    if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
+        target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
+      target_group = inherited_group;
+    }
+
+    target_strip->InsertWebContentsAt(
+        placement.index, std::move(cloned_contents), add_types, target_group);
+    if (source_weak && cloned_weak) {
+      last_clone_of[source_weak.get()] = cloned_weak;
+    }
+
+    // Because duplicated tabs are inserted in the background (preserving the
+    // window's active tab), size and mark the cloned `WebContents` hidden
+    // before triggering `LoadIfNecessary()` so its initial layout uses the
+    // window's real content dimensions.
+    if (cloned_weak && target_browser_weak) {
+      TabStripModel* live_target_strip =
+          target_browser_weak->GetTabStripModel();
+      if (content::WebContents* active_contents =
+              live_target_strip->GetActiveWebContents();
+          active_contents && active_contents != cloned_weak.get()) {
+        const gfx::Size active_size =
+            active_contents->GetContainerBounds().size();
+        if (!active_size.IsEmpty()) {
+          cloned_weak->Resize(gfx::Rect(active_size));
+        }
+        cloned_weak->WasHidden();
+      }
+    }
+
+    if (cloned_weak && target_browser_weak) {
+      if (SessionServiceBase* session_service =
+              GetAppropriateSessionServiceIfExisting(
+                  target_browser_weak.get())) {
+        session_service->TabRestored(cloned_weak.get(), should_pin);
+      }
+    }
+
+    if (cloned_weak && source_was_muted && !cloned_weak->IsAudioMuted()) {
+      SetTabAudioMuted(cloned_weak.get(), true, TabMutedReason::kAppleScript,
+                       std::string());
+    }
+
+    if (cloned_weak) {
+      cloned_weak->GetController().LoadIfNecessary();
+    }
+
+    if (cloned_weak) {
+      TabAppleScript* cloned_tab =
+          [[TabAppleScript alloc] initWithWebContents:cloned_weak.get()];
+      [cloned_tab setContainer:target_window
+                      property:AppleScript::kTabsProperty];
+      if (NSScriptObjectSpecifier* spec = cloned_tab.objectSpecifier) {
+        [duplicated_specifiers addObject:spec];
+      }
+    }
+  }
+
+  if (source.is_multiple) {
+    return duplicated_specifiers;
+  }
+  return duplicated_specifiers.firstObject;
+}
+
+@end
