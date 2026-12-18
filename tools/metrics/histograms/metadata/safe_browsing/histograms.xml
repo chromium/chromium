@@ -3730,12 +3730,16 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="SafeBrowsing.URTAndBackgroundHPRT.Result"
-    enum="URTAndBackgroundHPRTResult" expires_after="2026-02-01">
+    enum="URTAndBackgroundHPRTResult" expires_after="2027-12-18">
   <owner>zackhan@chromium.org</owner>
+  <owner>thefrog@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Tracks the the URL lookup verdicts from URL real-time lookups and the
     background HPRT lookups.
+
+    Warning: this histogram was expired from 2026-02-01 to 2026-12-18; data may
+    be missing.
   </summary>
 </histogram>
 
