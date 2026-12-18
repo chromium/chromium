@@ -769,6 +769,16 @@ bool HostProcess::InitWithCommandLine(const base::CommandLine* cmd_line) {
     }
   }
 
+#if BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD)
+  if (!multi_process_ && report_offline_reason_.empty() &&
+      !base::PathExists(base::FilePath(kHostEnabledPath))) {
+    LOG(ERROR) << "Me2Me host is disabled (" << kHostEnabledPath
+               << " does not exist).";
+    *exit_code_out_ = kInvalidHostConfigurationExitCode;
+    return false;
+  }
+#endif
+
   return true;
 }
 

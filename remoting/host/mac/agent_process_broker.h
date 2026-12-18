@@ -81,9 +81,14 @@ class AgentProcessBroker final : public mojom::AgentProcessBroker {
   // can't launch processes as root or as other users.
   using ProcessUidGetter = base::RepeatingCallback<uid_t(audit_token_t)>;
 
+  // Interface to allow tests to control whether the Me2Me host is enabled
+  // without touching `/Library/PrivilegedHelperTools`.
+  using IsHostEnabledCallback = base::RepeatingCallback<bool()>;
+
   AgentProcessBroker(const mojo::NamedPlatformChannel::ServerName& server_name,
                      Validator validator,
-                     ProcessUidGetter process_uid_getter);
+                     ProcessUidGetter process_uid_getter,
+                     IsHostEnabledCallback is_host_enabled);
 
   void BindChromotingHostServices(
       mojo::PendingReceiver<mojom::ChromotingHostServices> receiver,
@@ -108,6 +113,7 @@ class AgentProcessBroker final : public mojom::AgentProcessBroker {
   std::unique_ptr<ChromotingHostServicesServer>
       chromoting_host_services_server_;
   ProcessUidGetter process_uid_getter_;
+  IsHostEnabledCallback is_host_enabled_;
   base::flat_map<size_t /* reference_id */, AgentProcess> agent_processes_;
   // We use our own reference ID for book keeping. While unlikely, the OS is
   // free to immediately reuse the PID after a process has exited. This might

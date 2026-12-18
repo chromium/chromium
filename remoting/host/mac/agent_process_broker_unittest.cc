@@ -5,6 +5,7 @@
 #include "remoting/host/mac/agent_process_broker.h"
 
 #include <inttypes.h>
+#include <stddef.h>
 #include <sys/types.h>
 
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/process/process.h"
 #include "base/process/process_handle.h"
@@ -33,6 +35,7 @@
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/values.h"
 #include "components/named_mojo_ipc_server/connection_info.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -164,6 +167,16 @@ class AgentProcessBrokerTest : public testing::Test {
   // process have been processed by the agent process.
   void FlushActiveAgentProcess();
 
+  // Polls the process until it exits while pumping the current message loop,
+  // and returns its exit code.
+  int WaitForTestAgentExit(const Process& process);
+
+  bool is_host_enabled() const { return is_host_enabled_; }
+  size_t GetAgentProcessCount() const {
+    return agent_process_broker_->agent_processes_.size();
+  }
+
+  bool is_host_enabled_ = true;
   base::MockCallback<AgentProcessBroker::ProcessUidGetter> process_uid_getter_;
   std::unique_ptr<AgentProcessBroker> agent_process_broker_;
   mojo::NamedPlatformChannel::ServerName chromoting_host_services_server_name_;
@@ -189,7 +202,9 @@ AgentProcessBrokerTest::AgentProcessBrokerTest() {
       server_name_,
       base::BindRepeating(
           [](const named_mojo_ipc_server::ConnectionInfo&) { return true; }),
-      process_uid_getter_.Get()));
+      process_uid_getter_.Get(),
+      base::BindRepeating(&AgentProcessBrokerTest::is_host_enabled,
+                          base::Unretained(this))));
   agent_process_broker_->chromoting_host_services_server_ =
       std::make_unique<ChromotingHostServicesServer>(
           chromoting_host_services_server_name_,
@@ -288,6 +303,25 @@ bool AgentProcessBrokerTest::WaitForTestAgentState(const Process& process,
   quit_loop_on_state.Run();
   run_loop.Run();
   return result;
+}
+
+int AgentProcessBrokerTest::WaitForTestAgentExit(const Process& process) {
+  int exit_code = -1;
+  if (process.process.WaitForExitWithTimeout(base::TimeDelta(), &exit_code)) {
+    return exit_code;
+  }
+  base::RunLoop run_loop;
+  base::RepeatingTimer poll_timer;
+  poll_timer.Start(
+      FROM_HERE, base::Milliseconds(10),
+      base::BindLambdaForTesting([&process, &exit_code, &run_loop]() {
+        if (process.process.WaitForExitWithTimeout(base::TimeDelta(),
+                                                   &exit_code)) {
+          run_loop.Quit();
+        }
+      }));
+  run_loop.Run();
+  return exit_code;
 }
 
 TEST_F(AgentProcessBrokerTest, UserAgentProcessOnly_ResumedImmediately) {
@@ -458,6 +492,72 @@ TEST_F(AgentProcessBrokerTest,
   FlushActiveAgentProcess();
 
   ASSERT_EQ(GetTestAgentState(root_process), kAgentStateResumed);
+}
+
+TEST_F(AgentProcessBrokerTest,
+       HostDisabled_UserAgentProcessTerminatedImmediately) {
+  is_host_enabled_ = false;
+  auto process = LaunchTestAgentProcess(/* is_root= */ false);
+  int exit_code;
+  ASSERT_TRUE(process.process.WaitForExit(&exit_code));
+  ASSERT_EQ(exit_code, kAgentExitCodeTerminatedByBroker);
+  EXPECT_EQ(GetAgentProcessCount(), 0u);
+}
+
+TEST_F(AgentProcessBrokerTest,
+       HostDisabled_RootAgentProcessTerminatedImmediately) {
+  is_host_enabled_ = false;
+  auto process = LaunchTestAgentProcess(/* is_root= */ true);
+  int exit_code;
+  ASSERT_TRUE(process.process.WaitForExit(&exit_code));
+  ASSERT_EQ(exit_code, kAgentExitCodeTerminatedByBroker);
+  EXPECT_EQ(GetAgentProcessCount(), 0u);
+}
+
+TEST_F(AgentProcessBrokerTest,
+       HostReenabled_UserAgentProcessResumedImmediately) {
+  is_host_enabled_ = false;
+  auto rejected_process = LaunchTestAgentProcess(/* is_root= */ false);
+  int exit_code;
+  ASSERT_TRUE(rejected_process.process.WaitForExit(&exit_code));
+  ASSERT_EQ(exit_code, kAgentExitCodeTerminatedByBroker);
+
+  is_host_enabled_ = true;
+  auto allowed_process = LaunchTestAgentProcess(/* is_root= */ false);
+  ASSERT_TRUE(WaitForTestAgentState(allowed_process, kAgentStateResumed));
+}
+
+TEST_F(AgentProcessBrokerTest,
+       HostDisabledWhileActive_NewAgentRejectedWithoutDisturbingActive) {
+  auto active_process = LaunchTestAgentProcess(/* is_root= */ true);
+  ASSERT_TRUE(WaitForTestAgentState(active_process, kAgentStateResumed));
+
+  is_host_enabled_ = false;
+  auto new_process = LaunchTestAgentProcess(/* is_root= */ false);
+  int exit_code;
+  ASSERT_TRUE(new_process.process.WaitForExit(&exit_code));
+  ASSERT_EQ(exit_code, kAgentExitCodeTerminatedByBroker);
+
+  FlushActiveAgentProcess();
+  ASSERT_EQ(GetTestAgentState(active_process), kAgentStateResumed);
+  EXPECT_EQ(GetAgentProcessCount(), 1u);
+}
+
+TEST_F(AgentProcessBrokerTest,
+       HostDisabledWithSuspendedRoot_RootTerminatedWhenUserExits) {
+  auto root_process = LaunchTestAgentProcess(/* is_root= */ true);
+  ASSERT_TRUE(WaitForTestAgentState(root_process, kAgentStateResumed));
+
+  auto user_process = LaunchTestAgentProcess(/* is_root= */ false);
+  ASSERT_TRUE(WaitForTestAgentState(user_process, kAgentStateResumed));
+  ASSERT_TRUE(WaitForTestAgentState(root_process, kAgentStateSuspended));
+
+  is_host_enabled_ = false;
+  ASSERT_TRUE(user_process.process.Terminate(0, true));
+
+  ASSERT_EQ(WaitForTestAgentExit(root_process),
+            kAgentExitCodeTerminatedByBroker);
+  EXPECT_EQ(GetAgentProcessCount(), 0u);
 }
 
 MULTIPROCESS_TEST_MAIN(RemotingTestAgentProcess) {

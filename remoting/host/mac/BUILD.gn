@@ -148,6 +148,7 @@ source_set("agent_process_broker") {
   ]
   deps = [
     ":agent_process_broker_constants",
+    ":constants",
     "//base",
     "//components/named_mojo_ipc_server",
     "//mojo/public/cpp/platform",

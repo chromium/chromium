@@ -31,12 +31,28 @@
 #include "remoting/host/mojom/agent_process_broker.mojom.h"
 #include "remoting/host/mojom/remoting_host.mojom.h"
 
+#if defined(OFFICIAL_BUILD)
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "remoting/host/mac/constants_mac.h"
+#endif
+
 namespace remoting {
 
 namespace {
 
 uid_t GetProcessUid(audit_token_t audit_token) {
   return audit_token_to_ruid(audit_token);
+}
+
+bool IsHostEnabled() {
+#if defined(OFFICIAL_BUILD)
+  return base::PathExists(base::FilePath(kHostEnabledPath));
+#else
+  // Skip the enabled-file check in non-official builds to allow local
+  // development.
+  return true;
+#endif
 }
 
 }  // namespace
@@ -94,12 +110,14 @@ std::string AgentProcessBroker::AgentProcess::GetAgentProcessLogString(
 AgentProcessBroker::AgentProcessBroker()
     : AgentProcessBroker(GetAgentProcessBrokerServerName(),
                          base::BindRepeating(IsTrustedMojoEndpoint),
-                         base::BindRepeating(GetProcessUid)) {}
+                         base::BindRepeating(GetProcessUid),
+                         base::BindRepeating(IsHostEnabled)) {}
 
 AgentProcessBroker::AgentProcessBroker(
     const mojo::NamedPlatformChannel::ServerName& server_name,
     Validator validator,
-    ProcessUidGetter process_uid_getter)
+    ProcessUidGetter process_uid_getter,
+    IsHostEnabledCallback is_host_enabled)
     : server_(named_mojo_ipc_server::EndpointOptions(
                   server_name,
                   kAgentProcessBrokerMessagePipeId),
@@ -108,7 +126,8 @@ AgentProcessBroker::AgentProcessBroker(
                     return is_valid ? interface : nullptr;
                   },
                   this))),
-      process_uid_getter_(std::move(process_uid_getter)) {
+      process_uid_getter_(std::move(process_uid_getter)),
+      is_host_enabled_(std::move(is_host_enabled)) {
   chromoting_host_services_server_ =
       std::make_unique<ChromotingHostServicesServer>(
           base::BindRepeating(&AgentProcessBroker::BindChromotingHostServices,
@@ -133,6 +152,17 @@ void AgentProcessBroker::OnAgentProcessLaunched(
   uid_t uid = process_uid_getter_.Run(connection_info.audit_token);
   mojo::Remote<mojom::AgentProcess> process_remote{
       std::move(pending_agent_process)};
+  if (!is_host_enabled_.Run()) {
+    LOG(WARNING) << "Rejecting agent process (PID: " << connection_info.pid
+                 << ", UID: " << uid << ") because Me2Me host is disabled.";
+    process_remote.ResetWithReason(
+        kTerminateAgentProcessBrokerReason,
+        "Agent process rejected because Me2Me host is disabled.");
+    if (on_agent_process_launched_) {
+      std::move(on_agent_process_launched_).Run();
+    }
+    return;
+  }
   process_remote.set_disconnect_handler(
       base::BindOnce(&AgentProcessBroker::OnAgentProcessDisconnected,
                      base::Unretained(this), next_reference_id_));
@@ -197,6 +227,25 @@ void AgentProcessBroker::OnAgentProcessDisconnected(size_t reference_id) {
 
 void AgentProcessBroker::BrokerAgentProcesses() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (agent_processes_.empty()) {
+    return;
+  }
+  if (!is_host_enabled_.Run()) {
+    // Sharing has been disabled. Terminate and remove any inactive (standby)
+    // agent processes instead of resuming them, while leaving any
+    // already-active process untouched so it can finish shutting down cleanly.
+    std::vector<size_t> inactive_reference_ids;
+    for (auto& [reference_id, process] : agent_processes_) {
+      if (!process.is_active) {
+        process.TerminateProcess();
+        inactive_reference_ids.push_back(reference_id);
+      }
+    }
+    for (size_t reference_id : inactive_reference_ids) {
+      agent_processes_.erase(reference_id);
+    }
+    return;
+  }
   // Goal: There can be up to one root process and one user process running.
   // When both the root process and the user process are running, the root
   // process must be suspended to give way to the user process.
