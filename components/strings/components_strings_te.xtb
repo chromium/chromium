@@ -1815,7 +1815,6 @@
 <translation id="4042611013811262481">రెసిపీ లేదా మీల్ ప్లాన్ ఆధారంగా నాకు గ్రాసరీ లిస్ట్‌ను తయారు చేసి ఇవ్వు</translation>
 <translation id="4045070493270310437">ట్యాబ్‌లను మళ్లీ తెరవండి</translation>
 <translation id="4045226534284799755">మళ్లీ ట్రై చేయడానికి ముందు మీ Microsoft ఖాతాకు సైన్ ఇన్ చేయండి</translation>
-<translation id="4045441967987592849">మళ్లీ తెరవండి</translation>
 <translation id="4047351652147966654">18 x 24 అంగుళాలు</translation>
 <translation id="404831776305217138">ID "<ph name="EXTENSION_ID" />" ఉన్న ఎక్స్‌టెన్షన్ కోసం అప్‌డేట్ URL చెల్లదు, లేదా సపోర్ట్ చేయని స్కీమ్‌ను ఉపయోగిస్తోంది. సపోర్ట్ ఉన్న స్కీమ్‌లు: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> ఇంకా <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">మీరు దానిని Google ప్రోడక్ట్‌లన్నింటిలో ఉపయోగించగలరు</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">వెహికిల్</translation>
 <translation id="6246868321321344665">మీ సంస్థ, వర్క్, వ్యక్తిగత ప్రొఫైళ్లలో పాస్‌వర్డ్‌లు, హిస్టరీ వంటి బ్రౌజింగ్ డేటాను చూడగలదు</translation>
 <translation id="6247135136978128662">డివైజ్ చేరింది</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> ఈ ట్యాబ్‌ను మార్చారు, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">సెర్చ్ సెట్టింగ్‌లు</translation>
 <translation id="6251906504834538140">{0,plural, =1{తరలించకుండా ఫైల్ బ్లాక్ చేయబడింది}other{తరలించకుండా <ph name="FILE_COUNT" /> ఫైల్స్ బ్లాక్ చేయబడ్డాయి}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chromeలో మీరు డౌన్‌లోడ్ చేసిన ఫైల్‌లను మేనేజ్ చేయడానికి Tabను నొక్కి, ఆపై Enterను నొక్కండి</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">ఈ లిస్ట్‌లో చెల్లుబాటు అయ్యే సెర్చ్ ప్రొవైడర్ లేదు.</translation>
 <translation id="6798460514924505775">ఎన్వలప్ చౌ 3</translation>
 <translation id="6799145206637008376">ఈ వర్చువల్ కార్డ్‌కు CVCని పూరించండి</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> ఈ ట్యాబ్‌ను జోడించారు, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">ప్రయాణంలో ఉన్నప్పుడు మీ అన్ని ధర తగ్గింపులను ఎప్పటికప్పుడు తెలుసుకోండి</translation>
 <translation id="6805030849054648206">ఎన్వలప్ B6/C4</translation>
 <translation id="6808579246645021886">షేర్ చేసిన ట్యాబ్‌లు, ఫైల్స్</translation>

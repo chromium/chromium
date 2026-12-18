@@ -1818,7 +1818,6 @@
 <translation id="4042611013811262481">תכין לי רשימת קניות לפי מתכון או תוכנית לארוחה</translation>
 <translation id="4045070493270310437">פתיחה מחדש של כרטיסיות</translation>
 <translation id="4045226534284799755">‏צריך להיכנס לחשבון Microsoft לפני שמנסים שוב</translation>
-<translation id="4045441967987592849">פתיחה מחדש</translation>
 <translation id="4047351652147966654">‏18x24 אינץ'</translation>
 <translation id="404831776305217138">‏כתובת ה-URL לעדכון של התוסף עם המזהה '<ph name="EXTENSION_ID" />' לא תקינה או שיש בה סכימה שלא נתמכת. הסכימות הנתמכות הן: <ph name="HTTP_SCHEME" />,‏ <ph name="HTTPS_SCHEME" /> ו-<ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">‏ניתן יהיה להשתמש בה בכל מוצרי Google</translation>
@@ -3164,7 +3163,6 @@ Del</translation>
 <translation id="6246382863801034910">כלי רכב</translation>
 <translation id="6246868321321344665">נתוני גלישה, כמו סיסמאות והיסטוריה בפרופיל העבודה ובפרופיל האישי, גלויים לארגון שלך</translation>
 <translation id="6247135136978128662">המכשיר מחובר</translation>
-<translation id="6248479108671123143">הכרטיסייה <ph name="TAB_TITLE" /> שונתה על ידי <ph name="MEMBER_FIRST_NAME" /></translation>
 <translation id="6248988683584659830">חיפוש בהגדרות</translation>
 <translation id="6251906504834538140">{0,plural, =1{אין אפשרות להעביר את הקובץ}one{אין אפשרות להעביר <ph name="FILE_COUNT" /> קבצים}two{אין אפשרות להעביר <ph name="FILE_COUNT" /> קבצים}other{אין אפשרות להעביר <ph name="FILE_COUNT" /> קבצים}}</translation>
 <translation id="6252613631861574218">‏<ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, מקישים על Tab ואז על Enter כדי לנהל קבצים שהורדת ב-Chrome</translation>
@@ -3491,7 +3489,6 @@ Del</translation>
 <translation id="6798066466127540426">הרשימה לא מכילה ספק חיפוש חוקי.</translation>
 <translation id="6798460514924505775">‏מעטפה – Chou 3</translation>
 <translation id="6799145206637008376">‏צריך למלא את קוד האימות (CVC) של הכרטיס הווירטואלי הזה</translation>
-<translation id="6800773453940486492">הכרטיסייה <ph name="TAB_TITLE" /> נוספה על ידי <ph name="MEMBER_FIRST_NAME" /></translation>
 <translation id="6801920212017470190">אפשר להתעדכן בכל הירידות במחיר תוך כדי תנועה</translation>
 <translation id="6805030849054648206">‏מעטפה – B6/C4</translation>
 <translation id="6808579246645021886">כרטיסיות וקבצים משותפים</translation>

@@ -1817,7 +1817,6 @@
 <translation id="4042611013811262481">根據食譜或飲食計畫，幫我製作購物清單</translation>
 <translation id="4045070493270310437">重新開啟分頁</translation>
 <translation id="4045226534284799755">請先登入 Microsoft 帳戶，然後再試一次</translation>
-<translation id="4045441967987592849">重新開啟</translation>
 <translation id="4047351652147966654">18 x 24 吋</translation>
 <translation id="404831776305217138">擴充功能 ID「<ph name="EXTENSION_ID" />」的更新網址無效，或採用不支援的網路通訊協定。支援的網路通訊協定為：<ph name="HTTP_SCHEME" />、<ph name="HTTPS_SCHEME" /> 和 <ph name="FILE_SCHEME" />。</translation>
 <translation id="4050392779074832022">你將可在各項 Google 產品中使用這項資訊</translation>
@@ -3159,7 +3158,6 @@
 <translation id="6246382863801034910">車輛</translation>
 <translation id="6246868321321344665">貴機構可查看瀏覽資料，例如工作和個人資料夾中的密碼和歷史記錄</translation>
 <translation id="6247135136978128662">裝置已加入</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />已變更這個分頁：<ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">搜尋設定</translation>
 <translation id="6251906504834538140">{0,plural, =1{禁止移動這個檔案}other{禁止移動這 <ph name="FILE_COUNT" /> 個檔案}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />；按下 Tab 鍵再按下 Enter 鍵即可管理在 Chrome 中下載的檔案</translation>
@@ -3486,7 +3484,6 @@
 <translation id="6798066466127540426">清單未包含有效的搜尋引擎。</translation>
 <translation id="6798460514924505775">信封 Chou 3</translation>
 <translation id="6799145206637008376">請填寫這張虛擬卡片的信用卡驗證碼</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />已新增這個分頁：<ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">隨時掌握降價資訊，優惠不漏接</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">分享的分頁和檔案</translation>

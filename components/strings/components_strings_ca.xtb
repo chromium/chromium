@@ -1819,7 +1819,6 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="4042611013811262481">Crea'm una llista de la compra basada en una recepta o en un pla d'àpats</translation>
 <translation id="4045070493270310437">Torna a obrir les pestanyes</translation>
 <translation id="4045226534284799755">Inicia la sessió al teu compte de Microsoft abans de tornar-ho a provar</translation>
-<translation id="4045441967987592849">Torna a obrir</translation>
 <translation id="4047351652147966654">18 x 24 polzades</translation>
 <translation id="404831776305217138">L'URL d'actualització de l'extensió amb l'identificador "<ph name="EXTENSION_ID" />" no és vàlid o utilitza un esquema no admès. S'admeten els esquemes següents: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> i <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Podràs utilitzar-la en tots els productes de Google</translation>
@@ -3161,7 +3160,6 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="6246382863801034910">Vehicle</translation>
 <translation id="6246868321321344665">La teva organització pot veure les dades de navegació, com ara les contrasenyes i l'historial, tant al perfil de treball com al personal</translation>
 <translation id="6247135136978128662">El dispositiu s'hi ha unit</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> ha canviat aquesta pestanya, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Cerca a la configuració</translation>
 <translation id="6251906504834538140">{0,plural, =1{S'ha bloquejat el fitxer perquè no es pugui moure}other{S'han bloquejat <ph name="FILE_COUNT" /> fitxers perquè no es puguin moure}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />: prem Tab i després Retorn per gestionar els fitxers que has baixat a Chrome</translation>
@@ -3488,7 +3486,6 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="6798066466127540426">La llista no conté cap proveïdor de cerca vàlid.</translation>
 <translation id="6798460514924505775">Sobre Chou 3</translation>
 <translation id="6799145206637008376">Emplena el CVC per a aquesta targeta virtual</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> ha afegit aquesta pestanya, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Estigues al corrent de totes les baixades de preu siguis on siguis</translation>
 <translation id="6805030849054648206">Sobre B6/C4</translation>
 <translation id="6808579246645021886">Pestanyes i fitxers compartits</translation>

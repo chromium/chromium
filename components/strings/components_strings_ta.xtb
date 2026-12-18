@@ -1815,7 +1815,6 @@
 <translation id="4042611013811262481">ரெசிபி அல்லது உணவுத் திட்டத்தின் அடிப்படையில் வாங்க வேண்டிய மளிகைப் பொருட்களின் பட்டியலை உருவாக்கு</translation>
 <translation id="4045070493270310437">பக்கங்களை மீண்டும் திற</translation>
 <translation id="4045226534284799755">மீண்டும் முயலும் முன்பு உங்கள் Microsoft கணக்கில் உள்நுழையவும்</translation>
-<translation id="4045441967987592849">மீண்டும் திற</translation>
 <translation id="4047351652147966654">18 x 24 இன்ச்</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" ஐடியுடன் கூடிய நீட்டிப்பிற்கான புதுப்பிக்கப்பட்ட URL தவறானது அல்லது ஆதரிக்கப்படாத திட்டத்தைப் பயன்படுத்துகிறது. ஆதரிக்கப்படும் திட்டங்கள்: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> மற்றும் <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Google தயாரிப்புகள் முழுவதிலும் நீங்கள் அதைப் பயன்படுத்தலாம்</translation>
@@ -3156,7 +3155,6 @@
 <translation id="6246382863801034910">வாகனம்</translation>
 <translation id="6246868321321344665">உங்களின் பணிக் கணக்குகள் மற்றும் தனிப்பட்ட கணக்குகளில் உள்ள கடவுச்சொற்கள், பதிவு போன்ற உலாவிய தரவை உங்கள் நிறுவனத்தால் பார்க்க முடியும்.</translation>
 <translation id="6247135136978128662">சாதனம் சேர்க்கப்பட்டது</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> இந்தப் பக்கத்தை மாற்றியுள்ளார், <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">தேடல் அமைப்புகள்</translation>
 <translation id="6251906504834538140">{0,plural, =1{ஃபைலை நகர்த்துவது தடுக்கப்பட்டது}other{<ph name="FILE_COUNT" /> ஃபைல்களை நகர்த்துவது தடுக்கப்பட்டது}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chromeமில் நீங்கள் பதிவிறக்கிய ஃபைல்களை நிர்வகிக்க, Tab பட்டனை அழுத்திவிட்டு Enter பட்டனை அழுத்துங்கள்</translation>
@@ -3483,7 +3481,6 @@
 <translation id="6798066466127540426">சரியான தேடல் வழங்குநர் இந்தப் பட்டியலில் இல்லை.</translation>
 <translation id="6798460514924505775">என்வெலப் சூ 3</translation>
 <translation id="6799145206637008376">இந்த விர்ச்சுவல் கார்டுக்கான CVCயை நிரப்பும்</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> இந்தப் பக்கத்தைச் சேர்த்துள்ளார், <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">நீங்கள் எங்கிருந்தாலும் விலைக் குறைப்பு குறித்த அறிவிப்புகளை உடனுக்குடன் தெரிந்துகொள்ளலாம்</translation>
 <translation id="6805030849054648206">என்வெலப் B6/C4</translation>
 <translation id="6808579246645021886">பகிர்ந்த பக்கங்களும் ஃபைல்களும்</translation>

@@ -1817,7 +1817,6 @@
 <translation id="4042611013811262481">Կազմիր ինձ համար մթերքների ցուցակ բաղադրատոմսի կամ սննդակարգի հիման վրա</translation>
 <translation id="4045070493270310437">Նորից բացել ներդիրները</translation>
 <translation id="4045226534284799755">Մուտք գործեք ձեր Microsoft հաշիվ նախքան նորից փորձելը</translation>
-<translation id="4045441967987592849">Նորից բացել</translation>
 <translation id="4047351652147966654">18 x 24 դյույմ</translation>
 <translation id="404831776305217138">«<ph name="EXTENSION_ID" />» ID-ով ընդլայնումների թարմացման URL-ն անվավեր է կամ դրա սխեման չի աջակցվում։ Աջակցվող սխեմաներն են՝ <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> և <ph name="FILE_SCHEME" />։</translation>
 <translation id="4050392779074832022">Դուք կկարողանաք օգտագործել այն Google-ի արտադրանքներում</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">Փոխադրամիջոց</translation>
 <translation id="6246868321321344665">Ձեր կազմակերպությունը կարող է տեսնել այցելությունների պատմությունը, օրինակ՝ գաղտնաբառերն ու գործողությունները ինչպես աշխատանքային, այնպես էլ անձնական պրոֆիլներում</translation>
 <translation id="6247135136978128662">Սարքը միացած է</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />-ն այս ներդիրը փոփոխել է՝ <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Որոնման կարգավորումներ</translation>
 <translation id="6251906504834538140">{0,plural, =1{Ֆայլի տեղափոխումն արգելափակված է}one{<ph name="FILE_COUNT" /> ֆայլի տեղափոխումն արգելափակված է}other{<ph name="FILE_COUNT" /> ֆայլի տեղափոխումն արգելափակված է}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />։ Սեղմեք՝ Tab, ապա սեղմեք Enter՝ Chrome-ում ձեր ներբեռնած ֆայլերը կառավարելու համար</translation>
@@ -3487,7 +3485,6 @@
 <translation id="6798066466127540426">Ցանկում վավեր որոնման համակարգեր չկան։</translation>
 <translation id="6798460514924505775">Envelope Chou 3</translation>
 <translation id="6799145206637008376">Լրացրեք այս վիրտուալ քարտի CVC-ն</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />-ն ավելացրել է այս ներդիրը՝ <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Հետևեք գնիջեցումներին, որտեղ էլ որ լինեք</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">Ընդհանուր ներդիրներ և ֆայլեր</translation>

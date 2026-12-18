@@ -1816,7 +1816,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="4042611013811262481">Resept və ya yemək planı əsasında mənim üçün ərzaq siyahısı yarat</translation>
 <translation id="4045070493270310437">Tabları yenidən açın</translation>
 <translation id="4045226534284799755">Yenidən cəhd etməzdən əvvəl Microsoft hesabına daxil olun</translation>
-<translation id="4045441967987592849">Yenidən açın</translation>
 <translation id="4047351652147966654">18 x 24 düym</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" ID-li artırma üçün güncəllənmə URL-i yanlışdır, yaxud sxemi dəstəklənmir. Dəstəklənən sxemlər: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> və <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Onu Google məhsullarında istifadə edə biləcəksiniz</translation>
@@ -3161,7 +3160,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="6246382863801034910">Nəqliyyat vasitəsi</translation>
 <translation id="6246868321321344665">Təşkilat həm iş, həm də şəxsi profillərdə parollar və tarixçə kimi baxış datasını görə bilər</translation>
 <translation id="6247135136978128662">Cihaz qoşuldu</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> bu tabı dəyişdi, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Axtarış ayarları</translation>
 <translation id="6251906504834538140">{0,plural, =1{Faylın köçürülməsi bloklandı}other{<ph name="FILE_COUNT" /> faylın köçürülməsi bloklandı}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Tab düyməsi, sonra Enter düyməsinə basaraq Chrome'da endirdiyiniz faylları idarə edin</translation>
@@ -3489,7 +3487,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="6798066466127540426">Siyahıda etibarlı axtarış provayderi yoxdur.</translation>
 <translation id="6798460514924505775">Zərf Çou 3</translation>
 <translation id="6799145206637008376">Bu virtual kart üçün CVC daxil edin</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> bu tabı əlavə etdi, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Yolda olarkən bütün qiymət endirimlərindən xəbərdar olun</translation>
 <translation id="6805030849054648206">Zərf B6/C4</translation>
 <translation id="6808579246645021886">Paylaşılan tab və fayllar</translation>

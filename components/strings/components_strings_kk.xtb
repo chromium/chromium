@@ -1818,7 +1818,6 @@
 <translation id="4042611013811262481">Рецептіге немесе жасалған мәзірге сай азық-түлік тізімін жасап бер</translation>
 <translation id="4045070493270310437">Қойындыларды қайта ашу</translation>
 <translation id="4045226534284799755">Әрекетті қайталамас бұрын, Microsoft аккаунтына кіріңіз.</translation>
-<translation id="4045441967987592849">Қайта ашу</translation>
 <translation id="4047351652147966654">18 x 24 дюйм</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" идентификаторы бар кеңейтімге арналған жаңарту URL мекенжайы жарамсыз немесе қолдау көрсетілмейтін схеманы пайдаланады. Қолдау көрсетілетін схемалар: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> және <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Оны Google өнімдерінде пайдалана аласыз.</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">Көлік құралы</translation>
 <translation id="6246868321321344665">Ұйымыңыз жұмыс және жеке профильдердегі құпия сөздер мен тарих сияқты браузерді пайдалану деректерін көре алады.</translation>
 <translation id="6247135136978128662">Құрылғы қосылды</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> осы <ph name="TAB_TITLE" /> қойындысын өзгертті</translation>
 <translation id="6248988683584659830">Іздеу параметрлері</translation>
 <translation id="6251906504834538140">{0,plural, =1{Файлды жылжытуға блок қойылған}other{<ph name="FILE_COUNT" /> файлды жылжытуға блок қойылған}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome браузеріндегі жүктеп алған файлдарыңызды басқару үшін Tab, содан кейін Enter пернесін басыңыз.</translation>
@@ -3487,7 +3485,6 @@
 <translation id="6798066466127540426">Тізімде жарамды іздеу провайдері жоқ.</translation>
 <translation id="6798460514924505775">Chou 3 хатқалтасы</translation>
 <translation id="6799145206637008376">Бұл виртуалдық карта үшін CVC кодын толтырыңыз.</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> осы <ph name="TAB_TITLE" /> қойындысын қосты</translation>
 <translation id="6801920212017470190">Бағаның төмендеуі туралы хабарландыруларды жол-жөнекей алып отырыңыз.</translation>
 <translation id="6805030849054648206">B6/C4 хатқалтасы</translation>
 <translation id="6808579246645021886">Ортақ қойындылар мен файлдар</translation>

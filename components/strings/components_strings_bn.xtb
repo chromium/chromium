@@ -1820,7 +1820,6 @@
 <translation id="4042611013811262481">রেসিপি বা মিল প্ল্যানের ভিত্তিতে আমার জন্য মুদিখানার তালিকা তৈরি করো</translation>
 <translation id="4045070493270310437">ট্যাব আবার খুলুন</translation>
 <translation id="4045226534284799755">আবার চেষ্টা করার আগে নিজের Microsoft অ্যাকাউন্টে সাইন-ইন করুন</translation>
-<translation id="4045441967987592849">আবার খুলুন</translation>
 <translation id="4047351652147966654">১৮ x ২৪ ইঞ্চি</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" আইডি যুক্ত এক্সটেনশনের আপডেট URL ভুল বা এতে ব্যবহারযোগ্য নয় এমন স্কিম ব্যবহার করা হচ্ছে। ব্যবহারযোগ্য স্কিমগুলি হল: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> এবং <ph name="FILE_SCHEME" />।</translation>
 <translation id="4050392779074832022">আপনি এটি সমস্ত Google প্রোডাক্ট জুড়ে ব্যবহার করতে পারবেন</translation>
@@ -3161,7 +3160,6 @@
 <translation id="6246382863801034910">গাড়ি</translation>
 <translation id="6246868321321344665">অফিস ও ব্যক্তিগত প্রোফাইল, দুটিতেই আপনার সংস্থা পাসওয়ার্ড ও ইতিহাসের মতো ব্রাউজ করা ডেটা দেখতে পারবে</translation>
 <translation id="6247135136978128662">ডিভাইস যোগ করা হয়েছে</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />, <ph name="TAB_TITLE" /> এই ট্যাব পরিবর্তন করেছেন</translation>
 <translation id="6248988683584659830">সার্চ সেটিংস</translation>
 <translation id="6251906504834538140">{0,plural, =1{ফাইল সরানো যাবে না}one{<ph name="FILE_COUNT" />টি ফাইল সরানো যাবে না}other{<ph name="FILE_COUNT" />টি ফাইল সরানো যাবে না}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome-এ ডাউনলোড করা ফাইল ম্যানেজ করতে Tab প্রেস করার পর Enter প্রেস করুন</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">তালিকায় কোনও সঠিক সার্চ প্রদানকারী নেই।</translation>
 <translation id="6798460514924505775">এনভেলপ চৌ ৩</translation>
 <translation id="6799145206637008376">এই ভার্চুয়াল কার্ডের জন্য CVC পূরণ করুন</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />, <ph name="TAB_TITLE" /> এই ট্যাব যোগ করেছেন</translation>
 <translation id="6801920212017470190">যেকোনও জায়গা থেকে আপনার সব দাম কমা সম্পর্কিত তথ্য পান</translation>
 <translation id="6805030849054648206">এনভেলপ B6/C4</translation>
 <translation id="6808579246645021886">শেয়ার করা ট্যাব ও ফাইল</translation>

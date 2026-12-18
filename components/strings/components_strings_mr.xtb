@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">माझ्यासाठी पाककृती किंवा आहाराचा प्लॅन यावर आधारित किराणा सामानाची सूची तयार कर</translation>
 <translation id="4045070493270310437">टॅब पुन्हा उघडा</translation>
 <translation id="4045226534284799755">पुन्हा प्रयत्न करण्यापूर्वी तुमच्या Microsoft खात्यामध्ये साइन इन करा</translation>
-<translation id="4045441967987592849">पुन्हा उघडा</translation>
 <translation id="4047351652147966654">18 x 24 in</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" आयडी असलेल्या एक्स्टेंशनसाठी अपडेट URL चुकीची आहे किंवा सपोर्ट नसलेली स्‍कीम वापरत आहे. सपोर्ट असलेल्या स्कीम: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> आणि <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">तुम्हाला तो सर्व Google उत्पादनांवर वापरता येईल</translation>
@@ -3165,7 +3164,6 @@
 <translation id="6246382863801034910">वाहन</translation>
 <translation id="6246868321321344665">तुमची संस्था ही ऑफिस आणि वैयक्तिक प्रोफाइल या दोन्हींमधील पासवर्ड व इतिहास यांसारखा ब्राउझिंग डेटा पाहू शकते</translation>
 <translation id="6247135136978128662">डिव्हाइस सामील झाले आहे</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> यांनी हा टॅब बदलला आहे, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">शोध सेटिंग्ज</translation>
 <translation id="6251906504834538140">{0,plural, =1{फाइल हलवण्यापासून ब्लॉक केली आहे}other{<ph name="FILE_COUNT" /> फाइल हलवण्यापासून ब्लॉक केल्या आहेत}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, तुम्ही Chrome मध्ये डाउनलोड केलेल्या फाइल व्यवस्थापित करण्यासाठी, टॅब प्रेस करून एंटर प्रेस करा</translation>
@@ -3493,7 +3491,6 @@
 <translation id="6798066466127540426">सूचीमध्ये कोणताही वैध शोध पुरवठादार नाही.</translation>
 <translation id="6798460514924505775">एन्व्हलप चोउ ३</translation>
 <translation id="6799145206637008376">या व्हर्च्युअल कार्डसाठी CVC भरा</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> यांनी हा टॅब जोडला आहे, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">फिरतीवर असताना तुमच्याकिमतीतील सर्व घटीबाबत माहिती मिळवत रहा</translation>
 <translation id="6805030849054648206">एन्व्हलप बी६/सी४</translation>
 <translation id="6808579246645021886">शेअर केलेले टॅब आणि फाइल</translation>

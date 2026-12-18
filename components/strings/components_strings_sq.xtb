@@ -1815,7 +1815,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="4042611013811262481">Më bëj një listë ushqimesh bazuar në një recetë ose plan vaktesh</translation>
 <translation id="4045070493270310437">Rihap skedat</translation>
 <translation id="4045226534284799755">Identifikohu në llogarinë tënde të Microsoft para se të provosh përsëri</translation>
-<translation id="4045441967987592849">Rihap</translation>
 <translation id="4047351652147966654">18 x 24 inç</translation>
 <translation id="404831776305217138">URL-ja e përditësimit për shtesën me ID "<ph name="EXTENSION_ID" />" është e pavlefshme ose përdor një skemë që nuk mbështetet. Skemat e mbështetura janë: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> dhe <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Do të mund ta përdorësh atë nëpër produktet e Google</translation>
@@ -3154,7 +3153,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="6246382863801034910">Automjet</translation>
 <translation id="6246868321321344665">Organizata jote mund të shohë të dhënat e shfletimit, si p.sh. fjalëkalimet dhe historikun, në profilin e punës dhe atë personal</translation>
 <translation id="6247135136978128662">Është bashkuar pajisja</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> e ndryshoi këtë skedë, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Cilësimet e kërkimit</translation>
 <translation id="6251906504834538140">{0,plural, =1{Zhvendosja e skedarit është bllokuar}other{Zhvendosja e <ph name="FILE_COUNT" /> skedarëve është bllokuar}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />. Shtyp "Tab" dhe më pas "Enter" për të menaxhuar skedarët që ke shkarkuar në Chrome</translation>
@@ -3480,7 +3478,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="6798066466127540426">Lista nuk përfshin ofrues të vlefshëm kërkimi.</translation>
 <translation id="6798460514924505775">Zarf Chou 3</translation>
 <translation id="6799145206637008376">Plotëso kodin CVC për këtë kartë virtuale</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> e shtoi këtë skedë, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Përditësohu për të gjitha rëniet e çmimeve kur je në lëvizje</translation>
 <translation id="6805030849054648206">Zarf B6/C4</translation>
 <translation id="6808579246645021886">Skedat dhe skedarët e ndarë</translation>

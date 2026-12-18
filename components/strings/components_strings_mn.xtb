@@ -1820,7 +1820,6 @@
 <translation id="4042611013811262481">Жор эсвэл хоолны төлөвлөгөөнд тулгуурлан хүнсний жагсаалт гаргаж өгнө үү</translation>
 <translation id="4045070493270310437">Табуудыг дахин нээх</translation>
 <translation id="4045226534284799755">Дахин оролдохоосоо өмнө Microsoft бүртгэлдээ нэвтэрнэ үү</translation>
-<translation id="4045441967987592849">Дахин нээх</translation>
 <translation id="4047351652147966654">18 x 24 инч</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" ID-тай өргөтгөлийн шинэчлэлтийн URL буруу эсвэл дэмжигдээгүй схем ашиглаж байна. Дэмжигдсэн схемүүд нь: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> болон <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Та үүнийг Google-н бүтээгдэхүүнүүдэд ашиглах боломжтой болно</translation>
@@ -3161,7 +3160,6 @@
 <translation id="6246382863801034910">Тээврийн хэрэгсэл</translation>
 <translation id="6246868321321344665">Танай байгууллага ажлын болон хувийн профайл дахь нууц үг, түүх зэрэг интернэтээр үзсэн өгөгдлийг харах боломжтой</translation>
 <translation id="6247135136978128662">Төхөөрөмж нэгдсэн</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> энэ <ph name="TAB_TITLE" /> табыг өөрчилсөн</translation>
 <translation id="6248988683584659830">Хайлтын тохиргоо</translation>
 <translation id="6251906504834538140">{0,plural, =1{Файлыг зөөхийг блоклосон}other{<ph name="FILE_COUNT" /> файлыг зөөхийг блоклосон}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome-д татсан файлуудаа удирдахын тулд эхлээд Tab, дараа нь Enter дээр дарна уу</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">Жагсаалт ямар ч хүчинтэй хайлтын үйлчилгээ үзүүлэгч агуулаагүй байна.</translation>
 <translation id="6798460514924505775">Чоу дугтуй 3</translation>
 <translation id="6799145206637008376">Энэ виртуал картын карт баталгаажуулалтын кодыг бөглөнө үү</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> энэ <ph name="TAB_TITLE" /> табыг нэмсэн</translation>
 <translation id="6801920212017470190">Явж байх зуураа бүх үнийн бууралтаа хянаарай</translation>
 <translation id="6805030849054648206">Дугтуй B6/C4</translation>
 <translation id="6808579246645021886">Хуваалцсан таб, файл</translation>

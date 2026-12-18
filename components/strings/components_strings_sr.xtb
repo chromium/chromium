@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">Састави ми списак за куповину на основу рецепта или плана оброка</translation>
 <translation id="4045070493270310437">Поново отвори картице</translation>
 <translation id="4045226534284799755">Пријавите се на Microsoft налог пре него што пробате поново</translation>
-<translation id="4045441967987592849">Поново отвори</translation>
 <translation id="4047351652147966654">18×24 in</translation>
 <translation id="404831776305217138">URL ажурирања за додатак са ИД-ом <ph name="EXTENSION_ID" /> је неважећи или користи неподржану шему. Подржане шеме су: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> и <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Моћи ћете да је користите у свим Google производима</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">Возило</translation>
 <translation id="6246868321321344665">Организација може да види податке прегледања, попут лозинки и историје, и на пословном и на личном профилу</translation>
 <translation id="6247135136978128662">Уређај је повезан</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> је променио/ла ову картицу, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Подешавања претраге</translation>
 <translation id="6251906504834538140">{0,plural, =1{Премештање фајла је блокирано}one{Премештање <ph name="FILE_COUNT" /> фајла је блокирано}few{Премештање <ph name="FILE_COUNT" /> фајла је блокирано}other{Премештање <ph name="FILE_COUNT" /> фајлова је блокирано}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, притисните Tab, па Enter да бисте управљали фајловима које сте преузели у Chrome-у</translation>
@@ -3487,7 +3485,6 @@
 <translation id="6798066466127540426">Листа не садржи важећег добављача претраге.</translation>
 <translation id="6798460514924505775">Коверта Chou 3</translation>
 <translation id="6799145206637008376">Унесите CVC за ову виртуелну картицу</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> је додао/ла ову картицу, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Будите у току са свим снижењима у покрету</translation>
 <translation id="6805030849054648206">Коверта B6/C4</translation>
 <translation id="6808579246645021886">Дељене картице и фајлови</translation>

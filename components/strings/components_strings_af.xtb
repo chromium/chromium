@@ -1819,7 +1819,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="4042611013811262481">Maak vir my ’n kruidenierswarelys op grond van ’n resep of maaltydplan</translation>
 <translation id="4045070493270310437">Maak oortjies weer oop</translation>
 <translation id="4045226534284799755">Meld by jou Microsoft-rekening aan voordat jy weer probeer</translation>
-<translation id="4045441967987592849">Heropen</translation>
 <translation id="4047351652147966654">18x24 dm.</translation>
 <translation id="404831776305217138">Opdatering-URL vir uitbreiding met ID “<ph name="EXTENSION_ID" />” is ongeldig of gebruik ’n ongesteunde skema. Gesteunde skemas is: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> en <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Jy sal dit in alle Google-produkte kan gebruik</translation>
@@ -3161,7 +3160,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="6246382863801034910">Voertuig</translation>
 <translation id="6246868321321344665">Jou organisasie kan in sowel werk- as persoonlike profiele blaaierdata sien, soos wagwoorde en geskiedenis</translation>
 <translation id="6247135136978128662">Toestel aangesluit</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> het hierdie oortjie, <ph name="TAB_TITLE" />, verander</translation>
 <translation id="6248988683584659830">Soekinstellings</translation>
 <translation id="6251906504834538140">{0,plural, =1{Lêer kan weens blokkering nie geskuif word nie}other{<ph name="FILE_COUNT" /> lêers kan weens blokkering nie geskuif word nie}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, druk Tab en dan Enter om lêers te bestuur wat jy in Chrome afgelaai het</translation>
@@ -3488,7 +3486,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="6798066466127540426">Die lys bevat geen geldige soekverskaffer nie.</translation>
 <translation id="6798460514924505775">Koevert Chou 3</translation>
 <translation id="6799145206637008376">Vul CVC vir hierdie virtuele kaart in</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> het hierdie oortjie, <ph name="TAB_TITLE" />, bygevoeg</translation>
 <translation id="6801920212017470190">Bly op hoogte van al jou prysdalings terwyl jy aan die beweeg is</translation>
 <translation id="6805030849054648206">Koevert B6/C4</translation>
 <translation id="6808579246645021886">Gedeelde oortjies en lêers</translation>

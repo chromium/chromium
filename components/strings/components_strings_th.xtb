@@ -1818,7 +1818,6 @@
 <translation id="4042611013811262481">สร้างรายการซื้อของโดยอิงตามสูตรอาหารหรือแผนมื้ออาหารให้ฉันหน่อย</translation>
 <translation id="4045070493270310437">เปิดแท็บอีกครั้ง</translation>
 <translation id="4045226534284799755">ลงชื่อเข้าใช้บัญชี Microsoft ก่อนลองอีกครั้ง</translation>
-<translation id="4045441967987592849">เปิดอีกครั้ง</translation>
 <translation id="4047351652147966654">18 x 24 นิ้ว</translation>
 <translation id="404831776305217138">อัปเดต URL สําหรับส่วนขยายที่มีรหัส "<ph name="EXTENSION_ID" />" ไม่ถูกต้องหรือใช้รูปแบบที่ไม่รองรับ รูปแบบที่รองรับ ได้แก่ <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> และ <ph name="FILE_SCHEME" /></translation>
 <translation id="4050392779074832022">คุณจะใช้ที่อยู่นี้ในผลิตภัณฑ์ต่างๆ ของ Google ได้</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">ยานพาหนะ</translation>
 <translation id="6246868321321344665">องค์กรของคุณสามารถดูข้อมูลการท่องเว็บ เช่น รหัสผ่านและประวัติทั้งในโปรไฟล์งานและโปรไฟล์ส่วนตัวได้</translation>
 <translation id="6247135136978128662">อุปกรณ์เข้าร่วมแล้ว</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> เปลี่ยนแท็บนี้แล้ว <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">ค้นหาการตั้งค่า</translation>
 <translation id="6251906504834538140">{0,plural, =1{ไฟล์ถูกบล็อกไม่ให้มีการย้าย}other{ไฟล์ <ph name="FILE_COUNT" /> รายการถูกบล็อกไม่ให้มีการย้าย}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" /> กด Tab ตามด้วย Enter เพื่อจัดการไฟล์ที่คุณดาวน์โหลดใน Chrome</translation>
@@ -3487,7 +3485,6 @@
 <translation id="6798066466127540426">รายการนี้ไม่มีผู้ให้บริการค้นหาที่ถูกต้อง</translation>
 <translation id="6798460514924505775">Envelope Chou 3</translation>
 <translation id="6799145206637008376">กรอก CVC ของบัตรเสมือน (Virtual Card) นี้</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> เพิ่มแท็บนี้แล้ว <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">ติดตามการลดราคาทั้งหมดได้ทุกที่ทุกเวลา</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">แท็บและไฟล์ที่แชร์</translation>

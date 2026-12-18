@@ -1823,7 +1823,6 @@
 <translation id="4042611013811262481">បង្កើតបញ្ជីគ្រឿងទេសសម្រាប់ខ្ញុំដោយផ្អែកលើរូបមន្តធ្វើម្ហូប ឬគម្រោងអាហារ</translation>
 <translation id="4045070493270310437">បើក​ផ្ទាំង​ឡើងវិញ</translation>
 <translation id="4045226534284799755">ចូល​គណនី Microsoft របស់អ្នក មុនពេល​ព្យាយាម​ម្ដងទៀត</translation>
-<translation id="4045441967987592849">បើកឡើងវិញ</translation>
 <translation id="4047351652147966654">18 x 24 in</translation>
 <translation id="404831776305217138">URL កំណែថ្មី​សម្រាប់​កម្មវិធីបន្ថែម​ដែលមានលេខកូដសម្គាល់ "<ph name="EXTENSION_ID" />" មិនត្រឹមត្រូវទេ ឬប្រើ​ទម្រង់ដែល​មិនអាច​ប្រើបាន។ ទម្រង់​ដែលអាចប្រើបានគឺ៖ <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> និង <ph name="FILE_SCHEME" />។</translation>
 <translation id="4050392779074832022">អ្នកនឹង​អាចប្រើវា​នៅលើ​ផលិតផល Google នានាបាន</translation>
@@ -3169,7 +3168,6 @@
 <translation id="6246382863801034910">យានជំនិះ</translation>
 <translation id="6246868321321344665">ស្ថាប័ន​របស់អ្នក​អាច​មើលឃើញ​ទិន្នន័យរុករក ដូចជា​ពាក្យ​សម្ងាត់ និង​ប្រវត្តិ​ទាំង​នៅក្នុង​កម្រង​ព័ត៌មាន​ផ្ទាល់ខ្លួន និង​កម្រងព័ត៌មាន​ការងារ</translation>
 <translation id="6247135136978128662">ឧបករណ៍បានចូលរួម</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> បានប្ដូរ​ផ្ទាំងនេះ, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">ការកំណត់ការស្វែងរក</translation>
 <translation id="6251906504834538140">{0,plural, =1{បានទប់ស្កាត់​មិនឱ្យ​ផ្លាស់ទី​ឯកសារ}other{បានទប់ស្កាត់​មិនឱ្យ​ផ្លាស់ទី​ឯកសារ <ph name="FILE_COUNT" />}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, ចុច "Tab" រួចចុច "Enter" ដើម្បីគ្រប់គ្រង​ឯកសារដែលអ្នក​បានទាញយកនៅ​ក្នុង Chrome</translation>
@@ -3497,7 +3495,6 @@
 <translation id="6798066466127540426">បញ្ជីនេះ​មិនមាន​ក្រុមហ៊ុនផ្ដល់សេវា​ស្វែងរក​ដែលត្រឹមត្រូវទេ។</translation>
 <translation id="6798460514924505775">ស្រោមសំបុត្រ Chou 3</translation>
 <translation id="6799145206637008376">បំពេញ CVC សម្រាប់​កាតនិម្មិតនេះ</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> បានបញ្ចូល​ផ្ទាំងនេះ, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">តាមដាន​ការធ្លាក់ថ្លៃ​ទាំងអស់​របស់អ្នក​ពេលធ្វើដំណើរ</translation>
 <translation id="6805030849054648206">ស្រោមសំបុត្រ B6/C4</translation>
 <translation id="6808579246645021886">ផ្ទាំង និង​ឯកសារ​ដែលបាន​ចែករំលែក</translation>

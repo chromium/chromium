@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">ഏതെങ്കിലും റെസിപ്പിയോ മീൽ പ്ലാനോ നോക്കി എനിക്കായി ഒരു ഗ്രോസറി ലിസ്റ്റ് തയ്യാറാക്കൂ</translation>
 <translation id="4045070493270310437">ടാബുകൾ വീണ്ടും തുറക്കുക</translation>
 <translation id="4045226534284799755">വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് നിങ്ങളുടെ Microsoft അക്കൗണ്ടിലേക്ക് സൈൻ ഇൻ ചെയ്യുക</translation>
-<translation id="4045441967987592849">വീണ്ടും തുറക്കുക</translation>
 <translation id="4047351652147966654">18 x 24 ഇഞ്ച്</translation>
 <translation id="404831776305217138"><ph name="EXTENSION_ID" />എന്ന ഐഡിയുള്ള വിപുലീകരണത്തിന്റെ അപ്‌ഡേറ്റ് URL അസാധുവാണ് അല്ലെങ്കിൽ പിന്തുണയ്‌ക്കാത്ത ഒരു സ്‌കീം ഉപയോഗിക്കുന്നു. പിന്തുണയ്ക്കുന്ന സ്‌കീമുകൾ ഇവയാണ്: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" />, <ph name="FILE_SCHEME" /> എന്നിവ.</translation>
 <translation id="4050392779074832022">നിങ്ങൾക്ക് ഇത് Google ഉൽപ്പന്നങ്ങളിലുടനീളം ഉപയോഗിക്കാൻ കഴിയും</translation>
@@ -3164,7 +3163,6 @@
 <translation id="6246382863801034910">വാഹനം</translation>
 <translation id="6246868321321344665">നിങ്ങളുടെ സ്ഥാപനത്തിന്, പാസ്‌വേഡുകൾ, ഔദ്യോഗികവും വ്യക്തിപരവുമായ പ്രൊഫൈലുകളുടെ ചരിത്രം പോലുള്ള ബ്രൗസിംഗ് ഡാറ്റ കാണാൻ കഴിയും</translation>
 <translation id="6247135136978128662">ഉപകരണം ചേർന്നു</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> ഈ ടാബ് മാറ്റി, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">തിരയൽ സജ്ജീകരണങ്ങള്‍</translation>
 <translation id="6251906504834538140">{0,plural, =1{ഫയൽ നീക്കുന്നതിൽ നിന്ന് ബ്ലോക്ക് ചെയ്‌തു}other{<ph name="FILE_COUNT" /> ഫയലുകൾ നീക്കുന്നതിൽ നിന്ന് ബ്ലോക്ക് ചെയ്‌തു}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, നിങ്ങൾ Chrome-ൽ ഡൗൺലോഡ് ചെയ്തിരിക്കുന്ന ഫയലുകൾ മാനേജ് ചെയ്യാൻ Tab അമർത്തുക, തുടർന്ന് Enter അമർത്തുക</translation>
@@ -3492,7 +3490,6 @@
 <translation id="6798066466127540426">ലിസ്റ്റിൽ സാധുതയുള്ള തിരയൽ സേവനദാതാക്കളൊന്നുമില്ല.</translation>
 <translation id="6798460514924505775">Envelope Chou 3</translation>
 <translation id="6799145206637008376">ഈ വെർച്വൽ കാർഡിനുള്ള CVC പൂരിപ്പിക്കുക</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> ഈ ടാബ് ചേർത്തു, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">എവിടെയായിരുന്നാലും, നിങ്ങളുടെ എല്ലാ ഉൽപ്പന്നങ്ങളുടെയും നിരക്ക് കുറയുന്നത് അറിഞ്ഞുകൊണ്ടിരിക്കുക</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">പങ്കിട്ട ടാബുകളും ഫയലുകളും</translation>

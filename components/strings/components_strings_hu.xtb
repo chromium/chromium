@@ -1816,7 +1816,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="4042611013811262481">Készíts nekem bevásárlólistát egy recept vagy menüterv alapján</translation>
 <translation id="4045070493270310437">Lapok újbóli megnyitása</translation>
 <translation id="4045226534284799755">Az újrapróbálkozás előtt jelentkezzen be Microsoft-fiókjába</translation>
-<translation id="4045441967987592849">Újbóli megnyitás</translation>
 <translation id="4047351652147966654">18 × 24 hüvelyk</translation>
 <translation id="404831776305217138">A(z) „<ph name="EXTENSION_ID" />” azonosítójú bővítmény frissítési URL-je érvénytelen, vagy nem támogatott sémát használ. Támogatott sémák: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> és <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Használhatja majd a Google-termékekben</translation>
@@ -3158,7 +3157,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="6246382863801034910">Jármű</translation>
 <translation id="6246868321321344665">Szervezete láthatja a munka- és a személyes profilok böngészési adatait is (például a jelszavakat és az előzményeket).</translation>
 <translation id="6247135136978128662">Eszköz csatlakoztatva</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> módosította ezt a lapot, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Keresés a beállításokban</translation>
 <translation id="6251906504834538140">{0,plural, =1{A fájl áthelyezése le van tiltva}other{<ph name="FILE_COUNT" /> fájl áthelyezése le van tiltva}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />. Nyomja le a Tab, majd az Enter gombot a Chrome-ban letöltött fájlok kezeléséhez.</translation>
@@ -3485,7 +3483,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="6798066466127540426">A lista nem tartalmaz érvényes keresési szolgáltatót.</translation>
 <translation id="6798460514924505775">Chou 3 boríték</translation>
 <translation id="6799145206637008376">Adjon meg CVC-kódot ehhez a virtuális kártyához</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> hozzáadta ezt a lapot, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Útközben is nyomon követheti az árcsökkenéseket</translation>
 <translation id="6805030849054648206">B6/C4 boríték</translation>
 <translation id="6808579246645021886">Megosztott lapok és fájlok</translation>

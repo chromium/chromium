@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">Φτιάξε μου μια λίστα αγορών για παντοπωλείο με βάση μια συνταγή ή ένα πρόγραμμα γευμάτων</translation>
 <translation id="4045070493270310437">Εκ νέου άνοιγμα καρτελών</translation>
 <translation id="4045226534284799755">Συνδεθείτε στον λογαριασμό σας Microsoft, προτού δοκιμάσετε ξανά</translation>
-<translation id="4045441967987592849">Εκ νέου άνοιγμα</translation>
 <translation id="4047351652147966654">18 x 24 ίντσες</translation>
 <translation id="404831776305217138">Το URL ενημέρωσης για την επέκταση με αναγνωριστικό "<ph name="EXTENSION_ID" />" δεν είναι έγκυρο ή χρησιμοποιεί μη υποστηριζόμενο σχήμα. Τα υποστηριζόμενα σχήματα είναι: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> και <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Θα μπορείτε να τη χρησιμοποιείτε σε όλα τα προϊόντα Google</translation>
@@ -3162,7 +3161,6 @@
 <translation id="6246382863801034910">Όχημα</translation>
 <translation id="6246868321321344665">Ο οργανισμός σας μπορεί να βλέπει δεδομένα περιήγησης, όπως κωδικούς πρόσβασης και ιστορικό, τόσο στα προφίλ εργασίας όσο και στα προσωπικά προφίλ</translation>
 <translation id="6247135136978128662">Η συσκευή συνδέθηκε</translation>
-<translation id="6248479108671123143">Ο χρήστης <ph name="MEMBER_FIRST_NAME" /> άλλαξε αυτή την καρτέλα, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Αναζήτηση ρυθμίσεων</translation>
 <translation id="6251906504834538140">{0,plural, =1{Η μετακίνηση του αρχείου αποκλείστηκε}other{Αποκλείστηκε η μετακίνηση <ph name="FILE_COUNT" /> αρχείων}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, πατήστε το πλήκτρο Tab και έπειτα το πλήκτρο Enter για να διαχειριστείτε αρχεία που έχετε κατεβάσει στο Chrome.</translation>
@@ -3490,7 +3488,6 @@
 <translation id="6798066466127540426">Η λίστα δεν περιέχει κανέναν έγκυρο πάροχο αναζήτησης.</translation>
 <translation id="6798460514924505775">Φάκελος Chou 3</translation>
 <translation id="6799145206637008376">Συμπληρώστε το CVC αυτής της εικονικής κάρτας</translation>
-<translation id="6800773453940486492">Ο χρήστης <ph name="MEMBER_FIRST_NAME" /> πρόσθεσε αυτή την καρτέλα, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Μείνετε ενημερωμένοι για όλες τις πτώσεις τιμών εν κινήσει</translation>
 <translation id="6805030849054648206">Φάκελος B6/C4</translation>
 <translation id="6808579246645021886">Κοινόχρηστες καρτέλες και αρχεία</translation>

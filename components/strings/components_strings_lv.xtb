@@ -1817,7 +1817,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="4042611013811262481">Izveido iepirkumu sarakstu, pamatojoties uz recepti vai ēdienkarti.</translation>
 <translation id="4045070493270310437">Atkārtoti atvērt cilnes</translation>
 <translation id="4045226534284799755">Pirms mēģināt vēlreiz, pierakstieties savā Microsoft kontā</translation>
-<translation id="4045441967987592849">Atkārtoti atvērt</translation>
 <translation id="4047351652147966654">18 x 24 collas</translation>
 <translation id="404831776305217138">Paplašinājuma ar ID “<ph name="EXTENSION_ID" />” atjaunināšanas vietrādis URL nav derīgs vai satur neatbalstītu shēmu. Atbalstītās shēmas ir <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> un <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Jūs varēsiet izmantot šo adresi Google produktos.</translation>
@@ -3159,7 +3158,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="6246382863801034910">Transportlīdzeklis</translation>
 <translation id="6246868321321344665">Jūsu organizācija var skatīt pārlūkošanas datus, piemēram, paroles un vēsturi, gan darba, gan personīgajā profilā.</translation>
 <translation id="6247135136978128662">Ierīce ir pievienota</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> mainīja šo cilni, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Meklēt iestatījumus</translation>
 <translation id="6251906504834538140">{0,plural, =1{Faila pārvietošana ir bloķēta}zero{<ph name="FILE_COUNT" /> failu pārvietošana ir bloķēta}one{<ph name="FILE_COUNT" /> faila pārvietošana ir bloķēta}other{<ph name="FILE_COUNT" /> failu pārvietošana ir bloķēta}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, lai pārvaldītu pārlūkā Chrome lejupielādētos failus, nospiediet tabulēšanas taustiņu un pēc tam — taustiņu Enter</translation>
@@ -3486,7 +3484,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="6798066466127540426">Sarakstā nav nevienas derīgas meklētājprogrammas.</translation>
 <translation id="6798460514924505775">Aploksne Chou 3</translation>
 <translation id="6799145206637008376">Ievadiet šīs virtuālās kartes CVC kodu</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> pievienoja šo cilni, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Sekojiet līdzi cenu samazinājumiem, atrodoties ceļā.</translation>
 <translation id="6805030849054648206">Aploksne B6/C4</translation>
 <translation id="6808579246645021886">Kopīgotās cilnes un faili</translation>

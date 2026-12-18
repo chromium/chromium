@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">मेरे लिए रेसिपी या खाने-पीने के प्लान के आधार पर, किराने के सामान की सूची बनाओ</translation>
 <translation id="4045070493270310437">टैब फिर से खोलें</translation>
 <translation id="4045226534284799755">फिर से कोशिश करने से पहले, अपने Microsoft खाते में साइन इन करें</translation>
-<translation id="4045441967987592849">फिर से खोलें</translation>
 <translation id="4047351652147966654">18 x 24 इंच</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" आईडी वाले एक्सटेंशन के लिए अपडेट यूआरएल अमान्य है या काम न करने वाली स्कीम का इस्तेमाल करता है. काम करने वाली स्कीम, <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" />, और <ph name="FILE_SCHEME" /> हैं.</translation>
 <translation id="4050392779074832022">इसे Google के सभी प्रॉडक्ट पर इस्तेमाल किया जा सकेगा</translation>
@@ -3161,7 +3160,6 @@
 <translation id="6246382863801034910">वाहन की जानकारी</translation>
 <translation id="6246868321321344665">आपका संगठन, वर्क और निजी प्रोफ़ाइल दोनों का ब्राउज़िंग डेटा देख सकता है. जैसे, पासवर्ड और इतिहास</translation>
 <translation id="6247135136978128662">डिवाइस जोड़ा गया</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> ने इस टैब में बदलाव किया है, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">सेटिंग में खोजें</translation>
 <translation id="6251906504834538140">{0,plural, =1{फ़ाइल को एक से दूसरी जगह ले जाने से रोका गया है}one{<ph name="FILE_COUNT" /> फ़ाइल को एक से दूसरी जगह ले जाने से रोका गया है}other{<ph name="FILE_COUNT" /> फ़ाइलों को एक से दूसरी जगह ले जाने से रोका गया है}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, आपने Chrome में जो फ़ाइलें डाउनलोड की हैं उन्हें मैनेज करने के लिए, पहले Tab और फिर Enter दबाएं</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">सूची में, खोज से जुड़ी सेवा देने वाली कोई मान्य कंपनी शामिल नहीं है.</translation>
 <translation id="6798460514924505775">चोउ 3 साइज़ का लिफ़ाफ़ा</translation>
 <translation id="6799145206637008376">इस वर्चुअल कार्ड के लिए सीवीसी भरें</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> ने यह टैब जोड़ा है, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">कीमत में आई गिरावट की सूचनाएं कभी भी, कहीं भी पाएं</translation>
 <translation id="6805030849054648206">B6/C4 साइज़ का लिफ़ाफ़ा</translation>
 <translation id="6808579246645021886">शेयर किए गए टैब और फ़ाइलें</translation>

@@ -1819,7 +1819,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="4042611013811262481">Bir tarife veya yemek planına göre alışveriş listesi hazırla</translation>
 <translation id="4045070493270310437">Sekmeleri yeniden açın</translation>
 <translation id="4045226534284799755">Tekrar denemeden önce Microsoft hesabınızda oturum açın</translation>
-<translation id="4045441967987592849">Yeniden aç</translation>
 <translation id="4047351652147966654">18 x 24 inç</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" kimliğine sahip uzantının güncelleme URL'si geçersiz veya desteklenmeyen bir şema kullanıyor. Desteklenen şemalar şunlardır: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> ve <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Bu adresi Google ürünlerinde kullanabilirsiniz</translation>
@@ -3161,7 +3160,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="6246382863801034910">Araç</translation>
 <translation id="6246868321321344665">Kuruluşunuz hem iş profilindeki hem de kişisel profildeki şifreler ve geçmiş gibi tarama verilerini görebilir</translation>
 <translation id="6247135136978128662">Cihaz katıldı</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> bu sekmeyi değiştirdi, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Ayarlarda arayın</translation>
 <translation id="6251906504834538140">{0,plural, =1{Dosyanın taşınması engellendi}other{<ph name="FILE_COUNT" /> dosyanın taşınması engellendi}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome'da indirdiğiniz dosyaları yönetmek için Sekme'ye, ardından Enter'a basın</translation>
@@ -3488,7 +3486,6 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="6798066466127540426">Listede geçerli bir arama sağlayıcı yok.</translation>
 <translation id="6798460514924505775">Zarf Chou 3</translation>
 <translation id="6799145206637008376">Bu sanal kart için CVC'yi doldurun</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> bu sekmeyi ekledi, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Hareket halindeyken tüm fiyat düşüşlerini takip edin</translation>
 <translation id="6805030849054648206">Zarf B6/C4</translation>
 <translation id="6808579246645021886">Paylaşılan sekmeler ve dosyalar</translation>

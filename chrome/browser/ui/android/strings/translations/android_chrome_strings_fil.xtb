@@ -128,6 +128,7 @@ Para sa higit pang setting na gumagamit ng data para pahusayin ang iyong experie
 <translation id="1437543266176261764">Tumatakbo sa <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Pumili ng device</translation>
 <translation id="1455845192930279203">Gusto mo bang i-download pa rin ang "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) mula sa <ph name="DOWNLOAD_DOMAIN" />?</translation>
+<translation id="1458392174670503936">Gawing para sa iyo ang Chrome at dalhin mo ito</translation>
 <translation id="1460751212339734034">Makatipid ng oras, mag-type ng mas kaunti</translation>
 <translation id="146522654774760805">Mga password at autofill</translation>
 <translation id="1466383950273130737">Piliin ang wika ng Chrome</translation>
@@ -855,6 +856,7 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="4320177379694898372">Walang koneksyon sa internet</translation>
 <translation id="4326079409704643112">Para magamit at ma-save ang data sa Chrome sa iyong Google Account, i-verify na ikaw ito</translation>
 <translation id="4335835283689002019">Naka-off ang Ligtas na Pag-browse</translation>
+<translation id="4340891501470176587">Mag-sign in sa Chrome para makuha ang iyong mga bookmark, password, at higit pa sa lahat ng device mo</translation>
 <translation id="4343250402091037179">Para maghanap sa partikular na site o bahagi ng Chrome, i-type ang shortcut nito sa address bar, kasunod ang iyong gustong keyboard shortcut.</translation>
 <translation id="4349691813584114052">Hindi mabuksan ulit ang mga tab</translation>
 <translation id="4351244548802238354">Isara ang dialog</translation>

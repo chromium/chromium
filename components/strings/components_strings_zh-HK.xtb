@@ -1818,7 +1818,6 @@
 <translation id="4042611013811262481">根據食譜或膳食計劃製作購物清單</translation>
 <translation id="4045070493270310437">重開分頁</translation>
 <translation id="4045226534284799755">請登入 Microsoft 帳戶，然後再試一次</translation>
-<translation id="4045441967987592849">重開</translation>
 <translation id="4047351652147966654">18 x 24 吋</translation>
 <translation id="404831776305217138">ID 為「<ph name="EXTENSION_ID" />」的擴充程式更新網址無效，或已使用不支援的配置。支援的配置如下：<ph name="HTTP_SCHEME" />、<ph name="HTTPS_SCHEME" /> 和 <ph name="FILE_SCHEME" />。</translation>
 <translation id="4050392779074832022">您將可在不同的 Google 產品中使用該地址</translation>
@@ -3160,7 +3159,6 @@
 <translation id="6246382863801034910">車輛</translation>
 <translation id="6246868321321344665">你的機構可以查看瀏覽資料，例如工作和個人設定檔中的密碼及記錄</translation>
 <translation id="6247135136978128662">裝置已加入</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />已變更此分頁：<ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">搜尋設定</translation>
 <translation id="6251906504834538140">{0,plural, =1{禁止移動檔案}other{禁止移動 <ph name="FILE_COUNT" /> 個檔案}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />，㩒一下 Tab 鍵，然後㩒一下 Enter 鍵就可以管理您喺 Chrome 度下載嘅檔案</translation>
@@ -3487,7 +3485,6 @@
 <translation id="6798066466127540426">此清單不含有效的搜尋引擎。</translation>
 <translation id="6798460514924505775">Chou 3 信封</translation>
 <translation id="6799145206637008376">填寫呢張虛擬卡嘅 CVC</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />已加入此分頁：<ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">隨時隨地掌握所有降價消息</translation>
 <translation id="6805030849054648206">B6/C4 信封</translation>
 <translation id="6808579246645021886">已分享的分頁和檔案</translation>

@@ -1817,7 +1817,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="4042611013811262481">Erstelle eine Einkaufsliste anhand eines Rezepts oder Speiseplans</translation>
 <translation id="4045070493270310437">Tabs wieder öffnen</translation>
 <translation id="4045226534284799755">Melde dich in deinem Microsoft-Konto an und versuche es dann noch einmal</translation>
-<translation id="4045441967987592849">Noch einmal öffnen</translation>
 <translation id="4047351652147966654">18 x 24 Zoll</translation>
 <translation id="404831776305217138">Die Update-URL für die Erweiterung mit der ID „<ph name="EXTENSION_ID" />“ ist ungültig oder verwendet ein nicht unterstütztes Schema. Unterstützte Schemas sind <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> und <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Du kannst sie dann in anderen Google-Produkten verwenden</translation>
@@ -3159,7 +3158,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="6246382863801034910">Fahrzeug</translation>
 <translation id="6246868321321344665">Deine Organisation kann Browserdaten wie Passwörter und den Verlauf sowohl in deinem Arbeitsprofil als auch in deinem privaten Profil sehen</translation>
 <translation id="6247135136978128662">Gerät beigetreten</translation>
-<translation id="6248479108671123143">Tab „<ph name="TAB_TITLE" />“ wurde von <ph name="MEMBER_FIRST_NAME" /> geändert</translation>
 <translation id="6248988683584659830">In den Einstellungen suchen</translation>
 <translation id="6251906504834538140">{0,plural, =1{Datei kann nicht verschoben werden}other{<ph name="FILE_COUNT" /> Dateien können nicht verschoben werden}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" /> – drücke die Tabulatortaste und dann die Eingabetaste, um in Chrome heruntergeladene Dateien zu verwalten</translation>
@@ -3486,7 +3484,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="6798066466127540426">Die Liste enthält keinen gültigen Suchanbieter.</translation>
 <translation id="6798460514924505775">Umschlag Chou 3</translation>
 <translation id="6799145206637008376">CVC für diese virtuelle Karte eingeben</translation>
-<translation id="6800773453940486492">Tab „<ph name="TAB_TITLE" />“ wurde von <ph name="MEMBER_FIRST_NAME" /> hinzugefügt</translation>
 <translation id="6801920212017470190">Lass dich unterwegs über alle Preissenkungen informieren</translation>
 <translation id="6805030849054648206">Umschlag B6/C4</translation>
 <translation id="6808579246645021886">Geteilte Tabs und Dateien</translation>

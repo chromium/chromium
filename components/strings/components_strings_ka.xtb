@@ -1820,7 +1820,6 @@
 <translation id="4042611013811262481">შექმენი სასურსათო პროდუქტების სია რეცეპტის ან კვების გეგმის მიხედვით</translation>
 <translation id="4045070493270310437">ჩანართების ხელახლა გახსნა</translation>
 <translation id="4045226534284799755">ხელახლა ცდამდე შედით თქვენს Microsoft ანგარიშში</translation>
-<translation id="4045441967987592849">ხელახლა გახსნა</translation>
 <translation id="4047351652147966654">18 x 24 დუიმი</translation>
 <translation id="404831776305217138">განახლების URL გაფართოებისთვის, რომლის ID არის „<ph name="EXTENSION_ID" />“, არასწორია ან ის იყენებს მხარდაუჭერელ სქემას. მხარდაჭერილი სქემებია <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> და <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">მის გამოყენებას სხვადასხვა Google პროდუქტში შეძლებთ</translation>
@@ -3165,7 +3164,6 @@
 <translation id="6246382863801034910">სატრანსპორტო საშუალება</translation>
 <translation id="6246868321321344665">თქვენი ორგანიზაცია ხედავს დათვალიერების მონაცემებს, მათ შორის, პაროლებსა და ისტორიას როგორც სამსახურის, ისე პირად პროფილში</translation>
 <translation id="6247135136978128662">მოწყობილობა შეერთებულია</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />-მა შეცვალა ეს ჩანართი <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">ძიების პარამეტრები</translation>
 <translation id="6251906504834538140">{0,plural, =1{ფაილის გადაადგილების შესაძლებლობა დაიბლოკა}other{<ph name="FILE_COUNT" /> ფაილის გადაადგილების შესაძლებლობა დაიბლოკა}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Chrome-ის მეშვეობით ჩამოტვირთული ფაილების სამართავად დააჭირეთ კლავიშს Tab, შემდეგ კი Enter-ს</translation>
@@ -3493,7 +3491,6 @@
 <translation id="6798066466127540426">სია არ შეიცავს ძიების სწორ პროვაიდერს.</translation>
 <translation id="6798460514924505775">კონვერტი Chou 3</translation>
 <translation id="6799145206637008376">ამ ვირტუალური ბარათის CVC-ს შევსება</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />-მა დაამატა ეს ჩანართი <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">თვალი ადევნეთ ფასების შემცირებას ნებისმიერი ადგილიდან</translation>
 <translation id="6805030849054648206">კონვერტი B6/C4</translation>
 <translation id="6808579246645021886">გაზიარებული ჩანართები და ფაილები</translation>

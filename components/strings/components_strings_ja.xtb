@@ -1820,7 +1820,6 @@
 <translation id="4042611013811262481">レシピや献立を基に買い物リストを作って</translation>
 <translation id="4045070493270310437">タブを再度開く</translation>
 <translation id="4045226534284799755">Microsoft アカウントにログインしてからもう一度お試しください</translation>
-<translation id="4045441967987592849">再度開く</translation>
 <translation id="4047351652147966654">18x24 インチ</translation>
 <translation id="404831776305217138">ID「<ph name="EXTENSION_ID" />」の拡張機能の更新 URL は無効であるか、サポートされていないスキームが使用されています。サポートされているスキームは <ph name="HTTP_SCHEME" />、<ph name="HTTPS_SCHEME" />、<ph name="FILE_SCHEME" /> です。</translation>
 <translation id="4050392779074832022">Google サービス全体で使用できるようになります</translation>
@@ -3165,7 +3164,6 @@
 <translation id="6246382863801034910">車両情報</translation>
 <translation id="6246868321321344665">仕事用プロファイルと個人用プロファイルの両方の閲覧データ（パスワードや履歴など）が組織によって確認される可能性があります</translation>
 <translation id="6247135136978128662">デバイス参加</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> さんがこのタブ「<ph name="TAB_TITLE" />」を変更しました</translation>
 <translation id="6248988683584659830">設定項目を検索</translation>
 <translation id="6251906504834538140">{0,plural, =1{ファイルの移動がブロックされています}other{<ph name="FILE_COUNT" /> 個のファイルの移動がブロックされています}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" /> です。Tab、Enter キーの順に押すと、Chrome でダウンロードしたファイルを管理します</translation>
@@ -3493,7 +3491,6 @@
 <translation id="6798066466127540426">このリストには有効な検索プロバイダが含まれていません。</translation>
 <translation id="6798460514924505775">長形 3 号封筒</translation>
 <translation id="6799145206637008376">この仮想カードの CVC を入力してください</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> さんがこのタブ「<ph name="TAB_TITLE" />」を追加しました</translation>
 <translation id="6801920212017470190">外出先で値下げ情報をチェックできます</translation>
 <translation id="6805030849054648206">B6/C4 封筒</translation>
 <translation id="6808579246645021886">共有されたタブとファイル</translation>

@@ -1812,7 +1812,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="4042611013811262481">Egin erosketa-zerrenda bat errezeta edo otordu-plan batean oinarrituta</translation>
 <translation id="4045070493270310437">Ireki berriro fitxak</translation>
 <translation id="4045226534284799755">Hasi saioa Microsoft-eko kontuan berriro saiatu baino lehen</translation>
-<translation id="4045441967987592849">Ireki berriro</translation>
 <translation id="4047351652147966654">45,72 × 60,96 cm (18 × 24 in)</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" identifikatzailea daukan eguneratze URLak ez du balio edo onartzen ez den eskema bat darabil. Eskema hauek onartzen dira: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> eta <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Google-ren produktu guztietan erabili ahal izango duzu</translation>
@@ -3153,7 +3152,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="6246382863801034910">Ibilgailua</translation>
 <translation id="6246868321321344665">Zure erakundeak laneko profileko nahiz profil pertsonaleko arakatze-datuak ikus ditzake; adibidez, pasahitzak eta historia</translation>
 <translation id="6247135136978128662">Gailua gehitu da</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> erabiltzaileak fitxa hau aldatu du: <ph name="TAB_TITLE" />.</translation>
 <translation id="6248988683584659830">Bilatu ezarpenetan</translation>
 <translation id="6251906504834538140">{0,plural, =1{Fitxategia ezin da mugitu}other{<ph name="FILE_COUNT" /> fitxategi ezin dira mugitu}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />: sakatu tabuladorea eta, ondoren, sakatu "Sartu" Chrome-ren bidez deskargatu dituzun fitxategiak kudeatzeko</translation>
@@ -3480,7 +3478,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="6798066466127540426">Zerrendan ez dago balio duen bilatzailerik.</translation>
 <translation id="6798460514924505775">Chou gutun-azala 3</translation>
 <translation id="6799145206637008376">Bete txartel birtual honen CVCa</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> erabiltzaileak fitxa hau gehitu du: <ph name="TAB_TITLE" />.</translation>
 <translation id="6801920212017470190">Izan prezio-jaitsiera guztien berri edonoiz eta edonon</translation>
 <translation id="6805030849054648206">B6/C4 gutun-azala</translation>
 <translation id="6808579246645021886">Partekatutako fitxak eta fitxategiak</translation>

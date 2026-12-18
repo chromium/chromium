@@ -1815,7 +1815,6 @@
 <translation id="4042611013811262481">ဟင်းချက်နည်း ဒါမှမဟုတ် စားစရာအစီအစဉ်အတိုင်း ဈေးဝယ်စာရင်း လုပ်ပေးပါ</translation>
 <translation id="4045070493270310437">တဘ်များ ပြန်ဖွင့်ရန်</translation>
 <translation id="4045226534284799755">ထပ်မစမ်းမီ သင့် Microsoft အကောင့်သို့ လက်မှတ်ထိုးဝင်ပါ</translation>
-<translation id="4045441967987592849">ပြန်ဖွင့်ရန်</translation>
 <translation id="4047351652147966654">၁၈ x ၂၄ လက်မ</translation>
 <translation id="404831776305217138">ID “<ph name="EXTENSION_ID" />” ပါသော နောက်ဆက်တွဲအတွက် အပ်ဒိတ် URL သည် မမှန်ပါ (သို့) ပံ့ပိုးမထားသော စနစ်ကို သုံးထားသည်။ ပံ့ပိုးထားသော စနစ်များ- <ph name="HTTP_SCHEME" />၊ <ph name="HTTPS_SCHEME" /> နှင့် <ph name="FILE_SCHEME" />။</translation>
 <translation id="4050392779074832022">၎င်းကို Google ထုတ်ကုန်များတွင် သုံးနိုင်မည်</translation>
@@ -3155,7 +3154,6 @@
 <translation id="6246382863801034910">ယာဉ်</translation>
 <translation id="6246868321321344665">အလုပ်နှင့် ကိုယ်ပိုင်ပရိုဖိုင် နှစ်ခုစလုံးရှိ စကားဝှက်နှင့် မှတ်တမ်းကဲ့သို့သော ဖွင့်ကြည့်ထားသည့်မှတ်တမ်းဒေတာကို သင့်အဖွဲ့အစည်းက မြင်နိုင်ပါသည်</translation>
 <translation id="6247135136978128662">စက်ပစ္စည်းဖြင့် ဝင်ရောက်ထားသည်</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> က ဤတဘ် <ph name="TAB_TITLE" /> ကို ပြောင်းလိုက်သည်</translation>
 <translation id="6248988683584659830">ရှာဖွေမှု ဆက်တင်များ</translation>
 <translation id="6251906504834538140">{0,plural, =1{ဖိုင်ကို ရွှေ့ခွင့် ပိတ်ထားသည်}other{ဖိုင် <ph name="FILE_COUNT" /> ဖိုင်ကို ရွှေ့ခွင့် ပိတ်ထားသည်}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />၊ Chrome တွင် သင် ဒေါင်းလုဒ်လုပ်ခဲ့သည့်ဖိုင်များကို စီမံရန် Enter ခလုတ် နှိပ်ပါ</translation>
@@ -3480,7 +3478,6 @@
 <translation id="6798066466127540426">ဤစာရင်းတွင် မှန်ကန်သောရှာဖွေမှု ပံ့ပိုးပေးသူ မပါဝင်ပါ။</translation>
 <translation id="6798460514924505775">Chou 3 စာအိတ်</translation>
 <translation id="6799145206637008376">ဤပကတိအသွင်ကတ်အတွက် CVC နံပါတ် ဖြည့်ပါ</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> က ဤတဘ် <ph name="TAB_TITLE" /> ကို ထည့်လိုက်သည်</translation>
 <translation id="6801920212017470190">သွားရင်းလာရင်း ဈေးနှုန်းကျဆင်းမှုအားလုံးကို စောင့်ကြည့်နိုင်သည်</translation>
 <translation id="6805030849054648206">B6/C4 စာအိတ်</translation>
 <translation id="6808579246645021886">မျှဝေထားသော တဘ်နှင့် ဖိုင်များ</translation>

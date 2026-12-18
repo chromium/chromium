@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">레시피 또는 식단에 맞춰 식료품 목록을 만들어 줘.</translation>
 <translation id="4045070493270310437">탭 다시 열기</translation>
 <translation id="4045226534284799755">Microsoft 계정에 로그인한 후 다시 시도해 주세요.</translation>
-<translation id="4045441967987592849">다시 열기</translation>
 <translation id="4047351652147966654">18x24인치</translation>
 <translation id="404831776305217138">ID가 "<ph name="EXTENSION_ID" />"인 확장 프로그램의 업데이트 URL이 잘못되었거나 지원되지 않는 스키마를 사용합니다. 지원되는 스키마는 <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" />, <ph name="FILE_SCHEME" />입니다.</translation>
 <translation id="4050392779074832022">Google 제품에서 사용할 수 있습니다.</translation>
@@ -3161,7 +3160,6 @@
 <translation id="6246382863801034910">차량</translation>
 <translation id="6246868321321344665">조직에서 직장 프로필과 개인 프로필 모두의 비밀번호, 방문 기록과 같은 인터넷 사용 기록을 볼 수 있습니다.</translation>
 <translation id="6247135136978128662">기기 가입됨</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> 님이 <ph name="TAB_TITLE" /> 탭을 변경했습니다.</translation>
 <translation id="6248988683584659830">설정 검색</translation>
 <translation id="6251906504834538140">{0,plural, =1{파일 이동 차단됨}other{파일 <ph name="FILE_COUNT" />개의 이동 차단됨}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Tab을 누른 다음 Enter를 눌러 Chrome에서 다운로드한 파일 관리</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">목록에 유효한 검색 공급자가 없습니다.</translation>
 <translation id="6798460514924505775">봉투 Chou 3</translation>
 <translation id="6799145206637008376">이 가상 카드의 CVC 입력</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />님이 <ph name="TAB_TITLE" /> 탭을 추가했습니다.</translation>
 <translation id="6801920212017470190">이동 중에도 모든 가격 인하 소식을 받으세요.</translation>
 <translation id="6805030849054648206">봉투 B6/C4</translation>
 <translation id="6808579246645021886">공유된 탭 및 파일</translation>

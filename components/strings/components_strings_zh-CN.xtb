@@ -1815,7 +1815,6 @@
 <translation id="4042611013811262481">根据食谱或饮食计划，帮我列一份购物清单</translation>
 <translation id="4045070493270310437">重新打开标签页</translation>
 <translation id="4045226534284799755">请登录您的 Microsoft 账号，然后重试</translation>
-<translation id="4045441967987592849">重新打开</translation>
 <translation id="4047351652147966654">18 x 24 英寸</translation>
 <translation id="404831776305217138">ID 为“<ph name="EXTENSION_ID" />”的扩展程序的更新网址无效或使用的架构不受支持。受支持的架构包括：<ph name="HTTP_SCHEME" />、<ph name="HTTPS_SCHEME" /> 和 <ph name="FILE_SCHEME" />。</translation>
 <translation id="4050392779074832022">您将能在各种 Google 产品中使用它</translation>
@@ -3156,7 +3155,6 @@
 <translation id="6246382863801034910">车辆</translation>
 <translation id="6246868321321344665">您的组织可以查看浏览数据，例如工作资料与个人资料中的密码和历史记录</translation>
 <translation id="6247135136978128662">设备已加入</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />更改了此标签页，<ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">搜索设置</translation>
 <translation id="6251906504834538140">{0,plural, =1{此文件已被禁止移动}other{<ph name="FILE_COUNT" /> 个文件已被禁止移动}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />，依次按 Tab 键和 Enter 键即可管理您已在 Chrome 中下载的文件</translation>
@@ -3483,7 +3481,6 @@
 <translation id="6798066466127540426">该列表未包含任何有效的搜索服务提供商。</translation>
 <translation id="6798460514924505775">Chou 3 信封</translation>
 <translation id="6799145206637008376">填写此虚拟卡的银行卡验证码 (CVC)</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />添加了此标签页，<ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">随时随地了解所有降价信息</translation>
 <translation id="6805030849054648206">B6/C4 信封</translation>
 <translation id="6808579246645021886">分享的标签页和文件</translation>

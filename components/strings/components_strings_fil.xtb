@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">I-load ang page sa ibang pagkakataon</translation>
 <translation id="1010225406377140704">Makipag-ugnayan sa sender para humingi ng bagong link</translation>
 <translation id="1011206368273183593">Ihinahanda ang mga file</translation>
+<translation id="1014131330798096362">Mukhang hindi tumutugma ang pattern na ito sa isang valid na domain ng email address. Posibleng hindi makapag-sign in o ma-sign out ang mga user.</translation>
 <translation id="1014509239502131234">Ina-undo ang resulta</translation>
 <translation id="1015730422737071372">Magbigay ng mga karagdagang detalye</translation>
 <translation id="1016671033299705843">Secure na magdagdag ng lisensya sa pagmamaneho</translation>
@@ -1818,7 +1819,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="4042611013811262481">Gawan ako ng listahan ng grocery batay sa isang recipe o meal plan</translation>
 <translation id="4045070493270310437">Buksan ulit ang mga tab</translation>
 <translation id="4045226534284799755">Mag-sign in sa iyong Microsoft account bago subukan ulit</translation>
-<translation id="4045441967987592849">Buksan ulit</translation>
 <translation id="4047351652147966654">18 x 24 in</translation>
 <translation id="404831776305217138">Invalid o gumagamit ng hindi sinusuportahang scheme ang URL ng update para sa extension na may ID na "<ph name="EXTENSION_ID" />." Ang mga sinusuportahang scheme ay: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> at <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Magagamit mo ito sa lahat ng produkto ng Google</translation>
@@ -2198,6 +2198,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Nagpapadala ng data ang isang web page</translation>
 <translation id="4675391562155186035">Passkey • iyong Profile sa Chrome</translation>
 <translation id="467662567472608290">Hindi mapatunayan ng server na ito na ito ay <ph name="DOMAIN" />; naglalaman ng mga error ang certificate ng seguridad nito. Maaaring dulot ito ng maling configuration o isang umaatake na hinahadlangan ang iyong koneksyon.</translation>
 <translation id="4677585247300749148">Gustong tumugon ng <ph name="URL" /> sa mga kaganapan ng pagiging accessible</translation>
@@ -3159,7 +3160,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="6246382863801034910">Sasakyan</translation>
 <translation id="6246868321321344665">Nakikita ng iyong organisasyon ang data mula sa pag-browse, tulad ng mga password at history sa parehong profile sa trabaho at personal na profile</translation>
 <translation id="6247135136978128662">Sumali ang device</translation>
-<translation id="6248479108671123143">Binago ni <ph name="MEMBER_FIRST_NAME" /> ang tab na ito, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Mga setting sa paghahanap</translation>
 <translation id="6251906504834538140">{0,plural, =1{Na-block ang file para hindi mailipat}one{<ph name="FILE_COUNT" /> file ang na-block para hindi mailipat}other{<ph name="FILE_COUNT" /> na file ang na-block para hindi mailipat}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, Pindutin ang Tab at pagkatapos ay ang Enter para pamahalaan ang mga file na na-download mo sa Chrome</translation>
@@ -3486,7 +3486,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="6798066466127540426">Walang valid na provider ng paghahanap ang list.</translation>
 <translation id="6798460514924505775">Envelope Chou 3</translation>
 <translation id="6799145206637008376">Punan ang CVC para sa virtual card na ito</translation>
-<translation id="6800773453940486492">Idinagdag ni <ph name="MEMBER_FIRST_NAME" /> ang tab na ito, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Maging updated sa lahat ng iyong pagbaba ng presyo nang on the go</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">Mga naka-share na tab at file</translation>
@@ -4457,6 +4456,7 @@ Mga karagdagang detalye:
 <translation id="8406071103346257942">ihinto ang paggamit sa iyong lock ng screen para sa paglalagay ng mga password</translation>
 <translation id="8407618705357144341">Pagsali sa Microsoft Entra:</translation>
 <translation id="8409413588194360210">mga tagapangasiwa ng pagbabayad</translation>
+<translation id="8410622133567216434">Ipinapadala sa Google Cloud o mga third party para sa pagsusuri ang content na ipinapadala ng mga page na binibisita mo sa ilang partikular na website, gaya ng mga request sa background, entry sa form, o prompt. Batay sa mga patakaran ng iyong organisasyon, posibleng i-scan ang data para sa sensitibong content o i-store para sa pagsusuri ng isang administrator.</translation>
 <translation id="8410956920192583322">Buwanan o 4 na installment</translation>
 <translation id="8412145213513410671">Mga Pag-crash (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Dapat mong ilagay ang parehong passphrase nang dalawang beses.</translation>

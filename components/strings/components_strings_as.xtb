@@ -1816,7 +1816,6 @@
 <translation id="4042611013811262481">কোনো ৰন্ধনবিধি বা আহাৰৰ পৰিকল্পনাৰ আধাৰত মোৰ বাবে এখন গেলামালৰ সূচী তৈয়াৰ কৰক</translation>
 <translation id="4045070493270310437">টেব পুনৰ খোলক</translation>
 <translation id="4045226534284799755">পুনৰ চেষ্টা কৰাৰ আগতে আপোনাৰ Microsoft একাউণ্টত ছাইন ইন কৰক</translation>
-<translation id="4045441967987592849">পুনৰ খোলক</translation>
 <translation id="4047351652147966654">১৮ x ২৪ ইঞ্চি</translation>
 <translation id="404831776305217138">"<ph name="EXTENSION_ID" />" আইডিযুক্ত এক্সটেনশ্বনৰ আপডে’ট URL মান্য নহয় অথবা সেইটোৱে অসমৰ্থিত স্কীম ব্যৱহাৰ কৰে। সমৰ্থিত স্কীমসমূহ হৈছে: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> আৰু <ph name="FILE_SCHEME" />।</translation>
 <translation id="4050392779074832022">আপুনি Googleৰ আটাইবোৰ প্ৰ'ডাক্টত এইটো ব্যৱহাৰ কৰিব পাৰিব</translation>
@@ -3156,7 +3155,6 @@
 <translation id="6246382863801034910">বাহন</translation>
 <translation id="6246868321321344665">আপোনাৰ প্ৰতিষ্ঠানে কৰ্মস্থান আৰু ব্যক্তিগত প্ৰ’ফাইল উভয়তে পাছৱৰ্ড আৰু ইতিহাসৰ দৰে ব্ৰাউজিং ডেটা চাব পাৰে</translation>
 <translation id="6247135136978128662">ডিভাইচটো যোগদান কৰিছে</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" />এ এই টেবটো সলনি কৰিছে, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">সন্ধান সম্পৰ্কীয় ছেটিংসমূহ</translation>
 <translation id="6251906504834538140">{0,plural, =1{ফাইল স্থানান্তৰ কৰাটো অৱৰোধ কৰা হৈছে}one{<ph name="FILE_COUNT" /> টা ফাইল স্থানান্তৰ কৰাটো অৱৰোধ কৰা হৈছে}other{<ph name="FILE_COUNT" /> টা ফাইল স্থানান্তৰ কৰাটো অৱৰোধ কৰা হৈছে}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, আপুনি Chromeত ডাউনল’ড কৰা ফাইল পৰিচালনা কৰিবলৈ প্ৰথমে টেব আৰু তাৰ পাছত এণ্টাৰ টিপক</translation>
@@ -3483,7 +3481,6 @@
 <translation id="6798066466127540426">সূচীখনত কোনো মান্য সন্ধান প্ৰদানকাৰী নাই।</translation>
 <translation id="6798460514924505775">এনভেল’প শ্বু ৩</translation>
 <translation id="6799145206637008376">এই ভাৰ্চুৱেল কাৰ্ডৰ বাবে CVC পূৰ কৰক</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" />এ এই টেবটো যোগ দিছে, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">অন্য কামৰ মাজতো আপোনাৰ আটাইবোৰ মূল্য হ্ৰাসৰ বিষয়ে অৱগত হৈ থাকক</translation>
 <translation id="6805030849054648206">এনভেল’প B6/C4</translation>
 <translation id="6808579246645021886">শ্বেয়াৰ কৰা টেব আৰু ফাইল</translation>

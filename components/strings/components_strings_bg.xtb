@@ -1819,7 +1819,6 @@
 <translation id="4042611013811262481">Създай ми списък за пазаруване въз основа на рецепта или план за хранене</translation>
 <translation id="4045070493270310437">Повторно отваряне на разделите</translation>
 <translation id="4045226534284799755">Влезте в профила си в Microsoft, преди да опитате отново</translation>
-<translation id="4045441967987592849">Повторно отваряне</translation>
 <translation id="4047351652147966654">18 x 24 инча</translation>
 <translation id="404831776305217138">URL адресът за актуализация на разширението с идентификатор <ph name="EXTENSION_ID" /> е невалиден или използва неподдържана схема. Поддържаните схеми са <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> и <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Ще можете да го използвате в продуктите на Google</translation>
@@ -3161,7 +3160,6 @@
 <translation id="6246382863801034910">Превозно средство</translation>
 <translation id="6246868321321344665">Организацията ви може да вижда данните за сърфирането, като например паролите и историята, както в служебния, така и в личния ви потребителски профил</translation>
 <translation id="6247135136978128662">Устройството е присъединено</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> промени този раздел, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Търсене в „Настройки“</translation>
 <translation id="6251906504834538140">{0,plural, =1{Преместването на файла е блокирано}other{Преместването на <ph name="FILE_COUNT" /> файла е блокирано}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />. Натиснете Tab и след това – Enter, за да управлявате файловете, които сте изтеглили с Chrome</translation>
@@ -3488,7 +3486,6 @@
 <translation id="6798066466127540426">Списъкът не съдържа валидна търсеща машина.</translation>
 <translation id="6798460514924505775">Плик Chou 3</translation>
 <translation id="6799145206637008376">Попълнете кода за проверка за тази виртуална карта</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> добави този раздел, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Следете всички понижения на цените в движение</translation>
 <translation id="6805030849054648206">Плик B6/C4</translation>
 <translation id="6808579246645021886">Споделени раздели и файлове</translation>

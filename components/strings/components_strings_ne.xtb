@@ -1816,7 +1816,6 @@
 <translation id="4042611013811262481">कुनै रेसिपी वा खानाको योजनाका आधारमा मेरा लागि किराना सामग्रीको सूची बनाउनुहोस्</translation>
 <translation id="4045070493270310437">ट्याबहरू फेरि खोल्नुहोस्</translation>
 <translation id="4045226534284799755">फेरि प्रयास गर्नुअघि आफ्नो Microsoft खातामा साइन इन गर्नुहोस्</translation>
-<translation id="4045441967987592849">फेरि खोल्नुहोस्</translation>
 <translation id="4047351652147966654">१८ x २४ इन्च</translation>
 <translation id="404831776305217138">ID "<ph name="EXTENSION_ID" />" भएको एक्स्टेन्सनको अपडेट URL अवैध छ वा 
 वा त्यसमा प्रयोग गर्न नमिल्ने स्किम प्रयोग गरिएको छ। प्रयोग गर्न मिल्ने स्किमहरू: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> र <ph name="FILE_SCHEME" /> हुन्।</translation>
@@ -3159,7 +3158,6 @@
 <translation id="6246382863801034910">सवारी साधन</translation>
 <translation id="6246868321321344665">तपाईंको सङ्गठनले कार्य र व्यक्तिगत दुवै प्रोफाइलहरूमा भएका पासवर्ड र हिस्ट्री जस्ता ब्राउजिङ डेटा हेर्न सक्छ</translation>
 <translation id="6247135136978128662">डिभाइस सामेल गरिएको छ</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> ले यो ट्याब परिवर्तन गर्नुभयो, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">खोज सेटिङहरू</translation>
 <translation id="6251906504834538140">{0,plural, =1{फाइल सार्न रोक लगाइएको छ}other{<ph name="FILE_COUNT" /> वटा फाइल सार्न रोक लगाइएको छ}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, आफूले Chrome मा डाउनलोड गरेका फाइल व्यवस्थापन गर्न Tab थिच्नुहोस् अनि Enter थिच्नुहोस्</translation>
@@ -3486,7 +3484,6 @@
 <translation id="6798066466127540426">यो सूचीमा कुनै पनि वैध खोज प्रदायक समावेश छैन।</translation>
 <translation id="6798460514924505775">Envelope Chou 3</translation>
 <translation id="6799145206637008376">यो भर्चुअल कार्डका हकमा CVC भर्नुहोस्</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> ले यो ट्याब हाल्नुभयो, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">आफूले ट्र्याक गरेका उत्पादनको मूल्य घटेका खण्डमा जुनसुकै बेला जहाँसुकै हुँदा पनि जानकारी प्राप्त गर्नुहोस्</translation>
 <translation id="6805030849054648206">Envelope B6/C4</translation>
 <translation id="6808579246645021886">सेयर गरिएका ट्याब तथा फाइलहरू</translation>

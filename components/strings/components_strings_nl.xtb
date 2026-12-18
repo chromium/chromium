@@ -1813,7 +1813,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="4042611013811262481">Maak een boodschappenlijstje op basis van een recept of maaltijdplan</translation>
 <translation id="4045070493270310437">Tabbladen opnieuw openen</translation>
 <translation id="4045226534284799755">Log in op je Microsoft-account voordat je het opnieuw probeert</translation>
-<translation id="4045441967987592849">Opnieuw openen</translation>
 <translation id="4047351652147966654">18 x 24 inch</translation>
 <translation id="404831776305217138">Update-URL voor extensie met ID <ph name="EXTENSION_ID" /> is ongeldig of gebruikt een niet-ondersteund schema. Ondersteunde schema's zijn: <ph name="HTTP_SCHEME" />, <ph name="HTTPS_SCHEME" /> en <ph name="FILE_SCHEME" />.</translation>
 <translation id="4050392779074832022">Je kunt het gebruiken in meerdere Google-producten</translation>
@@ -3154,7 +3153,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="6246382863801034910">Voertuig</translation>
 <translation id="6246868321321344665">Je organisatie kan browsegegevens zien, zoals wachtwoorden en geschiedenis, in zowel werk- als persoonlijke profielen</translation>
 <translation id="6247135136978128662">Apparaat gekoppeld</translation>
-<translation id="6248479108671123143"><ph name="MEMBER_FIRST_NAME" /> heeft dit tabblad gewijzigd, <ph name="TAB_TITLE" /></translation>
 <translation id="6248988683584659830">Zoek in de instellingen</translation>
 <translation id="6251906504834538140">{0,plural, =1{Bestand kan niet worden verplaatst}other{<ph name="FILE_COUNT" /> bestanden kunnen niet worden verplaatst}}</translation>
 <translation id="6252613631861574218"><ph name="MANAGE_CHROME_DOWNLOADS_FOCUSED_FRIENDLY_MATCH_TEXT" />, druk op Tab en daarna op Enter om bestanden te beheren die je in Chrome hebt gedownload</translation>
@@ -3481,7 +3479,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="6798066466127540426">De lijst bevat geen geldige zoekprovider.</translation>
 <translation id="6798460514924505775">Envelop Chou 3</translation>
 <translation id="6799145206637008376">Vul de CVC van deze virtuele kaart in</translation>
-<translation id="6800773453940486492"><ph name="MEMBER_FIRST_NAME" /> heeft dit tabblad toegevoegd, <ph name="TAB_TITLE" /></translation>
 <translation id="6801920212017470190">Blijf onderweg op de hoogte van al je prijsdalingen</translation>
 <translation id="6805030849054648206">Envelop B6/C4</translation>
 <translation id="6808579246645021886">Gedeelde tabbladen en bestanden</translation>
