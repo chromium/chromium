@@ -31,12 +31,6 @@ struct TabCardData {
   FadeLabelViewData domain_data;
   AlertFooterRowData alert_data;
 
-  // The `CollaborationMessagingRowData` needs the Widget from the
-  // TabHoverCardBubbleView so we make it in that class instead of here.
-  gfx::Image collaboration_avatar;
-  bool show_collaboration_messaging = false;
-  std::u16string collaboration_message;
-
   scoped_refptr<const TabResourceUsage> tab_resource_usage;
   scoped_refptr<ThumbnailImage> thumbnail;
   bool show_discard_status = false;

@@ -16,11 +16,9 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
-#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/tab_types.h"
@@ -40,15 +38,12 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_test_widget.h"
 #include "chrome/test/views/chrome_views_test_base.h"
-#include "components/collaboration/public/messaging/message.h"
-#include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/vector_icons/vector_icons.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/pointer/touch_ui_controller.h"
-#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/gfx/canvas.h"
@@ -69,26 +64,6 @@ using ::testing::NiceMock;
 using views::Widget;
 
 namespace {
-
-using collaboration::messaging::CollaborationEvent;
-using collaboration::messaging::PersistentMessage;
-using collaboration::messaging::PersistentNotificationType;
-
-PersistentMessage CreateMessage(std::string given_name,
-                                CollaborationEvent event) {
-  data_sharing::GroupMember user;
-  user.given_name = given_name;
-
-  collaboration::messaging::MessageAttribution attr;
-  attr.triggering_user = user;
-
-  collaboration::messaging::PersistentMessage message;
-  message.collaboration_event = event;
-  message.attribution = attr;
-  message.type = PersistentNotificationType::CHIP;
-
-  return message;
-}
 
 // Provides a custom toolbar image, so active tabs paint a theme image fill.
 class ToolbarImageThemeProvider : public TestThemeProvider {
@@ -396,27 +371,6 @@ class TabContentsTest : public ChromeViewsTestBase {
   void StopAnimation(Tab* tab) {
     ASSERT_TRUE(tab->alert_indicator_button_->fade_animation_);
     tab->alert_indicator_button_->fade_animation_->Stop();
-  }
-
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-  GetCollaborationData(ui::UnownedUserDataHost& unowned_user_data_host) {
-    tabs::MockTabInterface mock_tab_interface;
-    MockBrowserWindowInterface mock_browser_window_interface;
-
-    EXPECT_CALL(mock_tab_interface, GetUnownedUserDataHost())
-        .Times(1)
-        .WillRepeatedly(testing::ReturnRef(unowned_user_data_host));
-
-    EXPECT_CALL(mock_tab_interface, GetBrowserWindowInterface())
-        .Times(1)
-        .WillRepeatedly(testing::Return(&mock_browser_window_interface));
-
-    EXPECT_CALL(mock_browser_window_interface, GetProfile())
-        .Times(1)
-        .WillRepeatedly(testing::Return(profile()));
-
-    return std::make_unique<tab_groups::CollaborationMessagingTabData>(
-        &mock_tab_interface);
   }
 
   TestingProfile* profile() { return &profile_; }
@@ -1415,58 +1369,6 @@ TEST_F(TabContentsTest, AccessibleNameChanged) {
 
   new_data.title = u"new_title";
   EXPECT_TRUE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
-}
-
-TEST_F(TabContentsTest, AccessibleNameChangesWithCollaborationMessages) {
-  controller_->AddTab(0, TabActive::kInactive, TabPinned::kPinned);
-
-  tabs::TabData old_data = tab_strip_->tab_at(0)->data();
-  tabs::TabData new_data = tab_strip_->tab_at(0)->data();
-  EXPECT_FALSE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
-
-  // Create message for new_data.
-  ui::UnownedUserDataHost unowned_user_data_1;
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging1 = GetCollaborationData(unowned_user_data_1);
-  collaboration_messaging1->set_mocked_avatar_for_testing(gfx::Image());
-  collaboration_messaging1->SetMessage(
-      CreateMessage("Name1", CollaborationEvent::TAB_ADDED));
-  new_data.collaboration_messaging = collaboration_messaging1->GetWeakPtr();
-
-  EXPECT_TRUE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
-
-  // Create message with a different name for old_data.
-  ui::UnownedUserDataHost unowned_user_data_2;
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging2 = GetCollaborationData(unowned_user_data_2);
-  collaboration_messaging2->set_mocked_avatar_for_testing(gfx::Image());
-  collaboration_messaging2->SetMessage(
-      CreateMessage("Name2", CollaborationEvent::TAB_ADDED));
-  old_data.collaboration_messaging = collaboration_messaging2->GetWeakPtr();
-
-  EXPECT_TRUE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
-
-  // Create message with a different event for old_data.
-  ui::UnownedUserDataHost unowned_user_data_3;
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging3 = GetCollaborationData(unowned_user_data_3);
-  collaboration_messaging3->set_mocked_avatar_for_testing(gfx::Image());
-  collaboration_messaging3->SetMessage(
-      CreateMessage("Name1", CollaborationEvent::TAB_UPDATED));
-  old_data.collaboration_messaging = collaboration_messaging3->GetWeakPtr();
-
-  EXPECT_TRUE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
-
-  // Create a duplicate message for old_data.
-  ui::UnownedUserDataHost unowned_user_data_4;
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging4 = GetCollaborationData(unowned_user_data_4);
-  collaboration_messaging4->set_mocked_avatar_for_testing(gfx::Image());
-  collaboration_messaging4->SetMessage(
-      CreateMessage("Name1", CollaborationEvent::TAB_ADDED));
-  old_data.collaboration_messaging = collaboration_messaging4->GetWeakPtr();
-
-  EXPECT_FALSE(tabs::ShouldUpdateAccessibleName(old_data, new_data));
 }
 
 TEST_F(TabTest, HideContentsWhenVeryNarrow) {

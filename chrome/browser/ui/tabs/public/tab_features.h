@@ -320,9 +320,6 @@ namespace payments {
 class WebPaymentsObserver;
 }  // namespace payments
 
-namespace tab_groups {
-class CollaborationMessagingTabData;
-}  // namespace tab_groups
 
 namespace tasks {
 class TaskTabHelper;
@@ -592,9 +589,6 @@ class TabFeatures {
   std::unique_ptr<commerce::DiscountsPageActionViewController>
       commerce_discounts_page_action_view_controller_;
 
-  // Contains the recent collaboration message for a shared tab.
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging_tab_data_;
 
   // Manages the Cookie Controls page action.
   std::unique_ptr<CookieControlsPageActionController>

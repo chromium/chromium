@@ -29,7 +29,6 @@
 #include "chrome/browser/ui/performance_controls/test_support/memory_metrics_refresh_waiter.h"
 #include "chrome/browser/ui/performance_controls/test_support/memory_saver_interactive_test_mixin.h"
 #include "chrome/browser/ui/tabs/features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -51,9 +50,6 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "components/collaboration/public/messaging/message.h"
-#include "components/data_sharing/public/features.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/lookalikes/core/safety_tip_test_utils.h"
 #include "components/performance_manager/public/decorators/process_metrics_decorator.h"
 #include "components/performance_manager/public/performance_manager.h"
@@ -109,25 +105,6 @@ tabs::TabData MakeTabData() {
   return new_tab_data;
 }
 
-collaboration::messaging::PersistentMessage CreateMessage(
-    std::string given_name,
-    std::string avatar_url,
-    collaboration::messaging::CollaborationEvent event) {
-  data_sharing::GroupMember member;
-  member.given_name = given_name;
-  member.avatar_url = GURL(avatar_url);
-
-  collaboration::messaging::MessageAttribution attribution;
-  attribution.triggering_user = member;
-
-  collaboration::messaging::PersistentMessage message;
-  message.type = collaboration::messaging::PersistentNotificationType::CHIP;
-  message.attribution = attribution;
-  message.collaboration_event = event;
-
-  return message;
-}
-
 }  // namespace
 
 class TabHoverCardInteractiveUiTest
@@ -137,9 +114,7 @@ class TabHoverCardInteractiveUiTest
  public:
   TabHoverCardInteractiveUiTest() {
     scoped_feature_list_.InitWithFeatures(
-        {features::kTabHoverCardImages,
-         data_sharing::features::kDataSharingFeature,
-         features::kTabStripDeclutter},
+        {features::kTabHoverCardImages, features::kTabStripDeclutter},
         {tabs::kTabStripUnification});
   }
 
@@ -524,14 +499,6 @@ class TabHoverCardFadeFooterInteractiveUiTest
         ->GetPrimaryViewForTesting();
   }
 
-  FadeCollaborationMessagingFooterRow*
-  GetPrimaryCollaborationMessagingRowFromHoverCard(
-      TabHoverCardBubbleView* bubble) {
-    return bubble->GetFooterViewForTesting()
-        ->GetCollaborationMessagingRowForTesting()
-        ->GetPrimaryViewForTesting();
-  }
-
   auto CheckAlertRowLabel(std::u16string expected_text, bool has_position) {
     return Steps(
         WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
@@ -821,67 +788,6 @@ IN_PROC_BROWSER_TEST_F(TabHoverCardFadeFooterInteractiveUiTest,
                   }
                   return true;
                 }));
-}
-
-// Mocks that a tab has collaboration messaging and verifies that the correct
-// string is displayed on the hover card.
-IN_PROC_BROWSER_TEST_F(TabHoverCardFadeFooterInteractiveUiTest,
-                       HoverCardFooterShowsCollaborationMessaging) {
-  ASSERT_TRUE(
-      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
-  tabs::TabData tab_data = MakeTabData();
-
-  // Clear alert state. Alerts take precedence over all other footers.
-  tab_data.alert_state = {};
-
-  tab_groups::CollaborationMessagingTabData* const data =
-      tab_groups::CollaborationMessagingTabData::From(
-          browser()->GetTabStripModel()->GetTabAtIndex(1));
-
-  tab_data.collaboration_messaging = data->GetWeakPtr();
-
-  // Do not make a network request for the user's avatar.
-  data->set_mocked_avatar_for_testing(gfx::Image());
-
-  // Create a mock PersistentMessage
-  // Show collaboration messaging status with TAB_ADDED event.
-  std::string given_name = "User";
-  std::string avatar_url = "https://google.com/chrome/1";
-  data->SetMessage(
-      CreateMessage(given_name, avatar_url,
-                    collaboration::messaging::CollaborationEvent::TAB_ADDED));
-
-  SetTabData(1, tab_data);
-  FadeCollaborationMessagingFooterRow* const collaboration_messaging_row =
-      GetPrimaryCollaborationMessagingRowFromHoverCard(
-          SimulateHoverTab(browser(), 1));
-  EXPECT_EQ(u"User added this tab",
-            collaboration_messaging_row->footer_label()->GetText());
-  EXPECT_FALSE(collaboration_messaging_row->icon()->GetImageModel().IsEmpty());
-
-  // Hover card footer should update when we hover over another tab that is
-  // not discarded
-  SimulateHoverTab(browser(), 0);
-  EXPECT_TRUE(collaboration_messaging_row->footer_label()->GetText().empty());
-  EXPECT_TRUE(collaboration_messaging_row->icon()->GetImageModel().IsEmpty());
-
-  // Reset tab data by setting intermediate object. Without this, the new
-  // tab_data is ignored because it is the same object.
-  SetTabData(1, MakeTabData());
-
-  // Change username and action to show collaboration messaging with TAB_UPDATED
-  // event.
-  std::string given_name2 = "Another User";
-  std::string avatar_url2 = "https://google.com/chrome/2";
-  data->SetMessage(
-      CreateMessage(given_name2, avatar_url2,
-                    collaboration::messaging::CollaborationEvent::TAB_UPDATED));
-
-  SetTabData(1, tab_data);
-  SimulateHoverTab(browser(), 1);
-  EXPECT_EQ(u"Another User changed this tab",
-            collaboration_messaging_row->footer_label()->GetText());
-  EXPECT_FALSE(collaboration_messaging_row->icon()->GetImageModel().IsEmpty());
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

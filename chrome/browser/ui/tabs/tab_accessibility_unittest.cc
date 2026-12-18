@@ -16,7 +16,6 @@
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -30,8 +29,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/collaboration/public/messaging/message.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/prefs/pref_service.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/strings/grit/components_strings.h"
@@ -50,31 +47,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/text/bytes_formatting.h"
-#include "ui/gfx/image/image.h"
 
 namespace tabs {
 namespace {
 
-using collaboration::messaging::CollaborationEvent;
-using collaboration::messaging::PersistentMessage;
-using collaboration::messaging::PersistentNotificationType;
 using ::testing::NiceMock;
 using ::testing::Return;
-
-PersistentMessage CreateCollaborationMessage(const std::string& given_name,
-                                             CollaborationEvent event) {
-  data_sharing::GroupMember user;
-  user.given_name = given_name;
-
-  collaboration::messaging::MessageAttribution attr;
-  attr.triggering_user = user;
-
-  PersistentMessage message;
-  message.collaboration_event = event;
-  message.attribution = attr;
-  message.type = PersistentNotificationType::CHIP;
-  return message;
-}
 
 class FakePermissionLocationBar : public LocationBar {
  public:
@@ -138,8 +116,6 @@ struct AttachedTabHelpers {
   std::unique_ptr<TabUIHelper> ui_helper;
   std::unique_ptr<TabAlertController> alert_controller;
   std::unique_ptr<TabResourceUsageTabHelper> resource_usage_helper;
-  std::unique_ptr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging;
 };
 
 }  // namespace
@@ -183,10 +159,6 @@ class TabAccessibilityTest : public testing::Test {
     helpers.alert_controller = std::make_unique<TabAlertController>(*tab);
     helpers.resource_usage_helper =
         std::make_unique<TabResourceUsageTabHelper>(*tab);
-    helpers.collaboration_messaging =
-        std::make_unique<tab_groups::CollaborationMessagingTabData>(tab);
-    helpers.collaboration_messaging->set_mocked_avatar_for_testing(
-        gfx::Image());
     tab_helpers_.push_back(std::move(helpers));
     return tab;
   }
@@ -376,11 +348,6 @@ TEST_F(TabAccessibilityTest, Stage7MutualExclusionWithoutBrowserView) {
 
   TabInterface* tab = AppendTabWithTitle(u"Article");
 
-  auto* collab = tab_groups::CollaborationMessagingTabData::From(tab);
-  ASSERT_TRUE(collab);
-  collab->SetMessage(
-      CreateCollaborationMessage("Alice", CollaborationEvent::TAB_ADDED));
-
   auto normal_usage = base::MakeRefCounted<TabResourceUsage>();
   normal_usage->SetMemoryUsage(base::MiB(120));
 
@@ -391,10 +358,8 @@ TEST_F(TabAccessibilityTest, Stage7MutualExclusionWithoutBrowserView) {
   data.should_show_discard_status = true;
   data.discarded_memory_savings = base::MiB(80);
   data.tab_resource_usage = normal_usage;
-  data.collaboration_messaging = collab->GetWeakPtr();
 
-  // 1. Discard status (with memory savings) wins over active memory usage and
-  // collaboration messaging.
+  // 1. Discard status (with memory savings) wins over active memory usage.
   std::u16string expected_discard = l10n_util::GetStringFUTF16(
       IDS_TAB_AX_MEMORY_SAVINGS,
       l10n_util::GetStringFUTF16(IDS_TAB_AX_INACTIVE_TAB, u"Article"),
@@ -402,7 +367,7 @@ TEST_F(TabAccessibilityTest, Stage7MutualExclusionWithoutBrowserView) {
   EXPECT_EQ(expected_discard,
             GetAccessibleTabLabel(tab, /*is_for_tab=*/true, &data));
 
-  // 2. Memory usage wins over collaboration messaging when not discarded.
+  // 2. Active memory usage is used when not discarded.
   data.should_show_discard_status = false;
   EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_TAB_AX_MEMORY_USAGE, u"Article",
                                        ui::FormatBytes(base::MiB(120))),
@@ -431,21 +396,6 @@ TEST_F(TabAccessibilityTest, Stage7MutualExclusionWithoutBrowserView) {
             GetAccessibleTabLabel(tab, /*is_for_tab=*/true, &data));
   EXPECT_EQ(expected_high_mem,
             GetAccessibleTabLabel(tab, /*is_for_tab=*/false, &data));
-
-  // 3. Collaboration messaging is used when neither discard nor positive memory
-  // usage applies.
-  data.tab_resource_usage = nullptr;
-  EXPECT_EQ(l10n_util::GetStringFUTF16(
-                IDS_TAB_AX_DATA_SHARING_RECENT_ACTIVITY_MEMBER_ADDED_THIS_TAB,
-                u"Alice", u"Article"),
-            GetAccessibleTabLabel(tab, /*is_for_tab=*/true, &data));
-
-  collab->SetMessage(
-      CreateCollaborationMessage("Bob", CollaborationEvent::TAB_UPDATED));
-  EXPECT_EQ(l10n_util::GetStringFUTF16(
-                IDS_TAB_AX_DATA_SHARING_RECENT_ACTIVITY_MEMBER_CHANGED_THIS_TAB,
-                u"Bob", u"Article"),
-            GetAccessibleTabLabel(tab, /*is_for_tab=*/true, &data));
 }
 
 }  // namespace tabs

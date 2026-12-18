@@ -166,7 +166,6 @@
 #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/tabs/public/tab_dialog_manager.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
 #include "chrome/browser/ui/tabs/tab_creation_metrics_controller.h"
@@ -669,12 +668,6 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
                   tab, tab_group_sync_service, &tab);
     }
 
-    if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
-      collaboration_messaging_tab_data_ =
-          GetUserDataFactory()
-              .CreateInstance<tab_groups::CollaborationMessagingTabData>(tab,
-                                                                         &tab);
-    }
 
     if (base::FeatureList::IsEnabled(commerce::kInStockNotification) &&
         !profile->IsPrimaryOTRProfileWithRegularParent()) {

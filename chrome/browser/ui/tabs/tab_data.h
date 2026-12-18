@@ -35,10 +35,6 @@ struct TabIndicatorInfo;
 }  // namespace agents
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-namespace tab_groups {
-class CollaborationMessagingTabData;
-}  // namespace tab_groups
-
 namespace tabs {
 class TabInterface;
 
@@ -94,8 +90,6 @@ struct TabData {
 
   scoped_refptr<ThumbnailImage> thumbnail;
   scoped_refptr<const TabResourceUsage> tab_resource_usage;
-  base::WeakPtr<tab_groups::CollaborationMessagingTabData>
-      collaboration_messaging = nullptr;
 };
 
 // Caches various data about a tab and notifies subscribers when any of the

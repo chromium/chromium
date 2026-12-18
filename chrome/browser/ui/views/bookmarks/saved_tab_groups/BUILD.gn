@@ -143,6 +143,7 @@ source_set("browser_tests") {
     "//chrome/test/base:in_process_browser_test",
     "//chrome/test/base:ui_test_utils",
     "//chrome/test/user_education",
+    "//components/collaboration/public:features",
     "//components/commerce/core:shopping_service_test_support",
     "//components/saved_tab_groups/test_support",
     "//components/user_education/views",

@@ -15,7 +15,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
@@ -24,7 +23,6 @@
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
@@ -34,7 +32,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/data_sharing/public/features.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
 #include "components/javascript_dialogs/app_modal_dialog_view.h"
 #include "components/tabs/public/tab_alert.h"
@@ -69,10 +66,7 @@ namespace tabs {
 
 class TabDataObserverBrowserTest : public InProcessBrowserTest {
  public:
-  TabDataObserverBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        data_sharing::features::kDataSharingFeature);
-  }
+  TabDataObserverBrowserTest() = default;
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
@@ -88,9 +82,6 @@ class TabDataObserverBrowserTest : public InProcessBrowserTest {
     ASSERT_NE(nullptr, entry);
     contents->UpdateTitleForEntry(entry, title);
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(TabDataObserverBrowserTest, DefaultTabData) {
@@ -442,56 +433,6 @@ IN_PROC_BROWSER_TEST_F(TabDataObserverBrowserTest, TabLifecycleManagement) {
 }
 
 IN_PROC_BROWSER_TEST_F(TabDataObserverBrowserTest,
-                       CollaborationMessagingTabDataInvalidatedOnTabClosure) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(url::kAboutBlankURL),
-      ui::mojom::WindowOpenDisposition::kCurrentTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  TabStripModel* const tab_strip_model = browser()->tab_strip_model();
-
-  tabs::TabData data1 =
-      tabs::TabData::FromTabInterface(tab_strip_model->GetTabAtIndex(0));
-
-  EXPECT_TRUE(data1.collaboration_messaging);
-
-  {
-    ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        browser(), GURL(url::kAboutBlankURL),
-        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
-    ASSERT_EQ(2, tab_strip_model->count());
-
-    tabs::TabData data2 =
-        tabs::TabData::FromTabInterface(tab_strip_model->GetTabAtIndex(1));
-    EXPECT_TRUE(data2.collaboration_messaging);
-
-    // Before adding the message.
-    EXPECT_FALSE(data2.collaboration_messaging->HasMessage());
-
-    // Creating the message.
-    tab_groups::PersistentMessage message;
-    message.type = collaboration::messaging::PersistentNotificationType::CHIP;
-    message.collaboration_event = tab_groups::CollaborationEvent::TAB_ADDED;
-    message.attribution.triggering_user = data_sharing::GroupMember();
-    message.attribution.triggering_user->given_name = "User";
-
-    // After adding the message.
-    data2.collaboration_messaging->set_mocked_avatar_for_testing(
-        favicon::GetDefaultFavicon());
-    data2.collaboration_messaging->SetMessage(message);
-    EXPECT_TRUE(data2.collaboration_messaging->HasMessage());
-
-    tab_strip_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
-    ASSERT_EQ(1, tab_strip_model->count());
-
-    EXPECT_FALSE(data2.collaboration_messaging);
-  }
-
-  EXPECT_TRUE(data1.collaboration_messaging);
-}
-
-IN_PROC_BROWSER_TEST_F(TabDataObserverBrowserTest,
                        AlertStateUpdatesAfterCancelledBeforeUnload) {
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), embedded_test_server()->GetURL("/title1.html"),
@@ -553,8 +494,7 @@ class TabDataObserverDiscardBrowserTest
       public ::testing::WithParamInterface<bool> {
  public:
   TabDataObserverDiscardBrowserTest() {
-    std::vector<base::test::FeatureRef> enabled_features{
-        data_sharing::features::kDataSharingFeature};
+    std::vector<base::test::FeatureRef> enabled_features;
     std::vector<base::test::FeatureRef> disabled_features;
     if (GetParam()) {
       enabled_features.push_back(features::kWebContentsDiscard);

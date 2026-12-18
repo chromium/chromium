@@ -764,6 +764,7 @@ if (!is_chromeos_device) {
       "//chrome/test/base:ui_test_utils",
       "//chrome/test/interaction",
       "//chrome/test/user_education",
+      "//components/data_sharing/public:features",
       "//components/feature_engagement/public",
       "//components/tab_groups",
       "//components/tabs:public",

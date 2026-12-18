@@ -157,14 +157,8 @@ using FooterRow_PerformanceRowData = FooterRow<PerformanceRowData>;
 BEGIN_TEMPLATE_METADATA(FooterRow_PerformanceRowData, FooterRow)
 END_METADATA
 
-using FooterRow_CollaborationMessagingRowData =
-    FooterRow<CollaborationMessagingRowData>;
-BEGIN_TEMPLATE_METADATA(FooterRow_CollaborationMessagingRowData, FooterRow)
-END_METADATA
-
 template class FooterRow<AlertFooterRowData>;
 template class FooterRow<PerformanceRowData>;
-template class FooterRow<CollaborationMessagingRowData>;
 
 // FadeAlertFooterRow
 // -----------------------------------------------------------------------
@@ -229,32 +223,6 @@ void FadePerformanceFooterRow::SetData(const PerformanceRowData& data) {
 BEGIN_METADATA(FadePerformanceFooterRow)
 END_METADATA
 
-// FadeCollaborationMessagingFooterRow
-// -----------------------------------------------------------------------
-
-void FadeCollaborationMessagingFooterRow::SetData(
-    const CollaborationMessagingRowData& data) {
-  data_ = data;
-
-  if (!data_.should_show_collaboration_messaging) {
-    // Empty section if collaboration messaging should be hidden.
-    SetContent(ui::ImageModel(), std::u16string());
-    return;
-  }
-
-  SetContent(data_.avatar, data_.text);
-}
-
-CollaborationMessagingRowData::CollaborationMessagingRowData() = default;
-CollaborationMessagingRowData::~CollaborationMessagingRowData() = default;
-CollaborationMessagingRowData::CollaborationMessagingRowData(
-    const CollaborationMessagingRowData& other) = default;
-CollaborationMessagingRowData& CollaborationMessagingRowData::operator=(
-    const CollaborationMessagingRowData& other) = default;
-
-BEGIN_METADATA(FadeCollaborationMessagingFooterRow)
-END_METADATA
-
 // FooterView
 // -----------------------------------------------------------------------
 
@@ -277,13 +245,6 @@ FooterView::FooterView() {
       std::make_unique<FadePerformanceFooterRow>(/* is_fade_out_view =*/false),
       std::make_unique<FadePerformanceFooterRow>(/* is_fade_out_view =*/true)));
 
-  collaboration_messaging_row_ =
-      AddChildView(std::make_unique<CollaborationMessagingFadeView>(
-          std::make_unique<FadeCollaborationMessagingFooterRow>(
-              /* is_fade_out_view =*/false),
-          std::make_unique<FadeCollaborationMessagingFooterRow>(
-              /* is_fade_out_view =*/true)));
-
   alert_row_->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::LayoutOrientation::kHorizontal,
@@ -291,12 +252,6 @@ FooterView::FooterView() {
                                views::MaximumFlexSizeRule::kUnbounded, true));
 
   performance_row_->SetProperty(
-      views::kFlexBehaviorKey,
-      views::FlexSpecification(views::LayoutOrientation::kHorizontal,
-                               views::MinimumFlexSizeRule::kScaleToMinimum,
-                               views::MaximumFlexSizeRule::kUnbounded, true));
-
-  collaboration_messaging_row_->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::LayoutOrientation::kHorizontal,
                                views::MinimumFlexSizeRule::kScaleToMinimum,
@@ -315,23 +270,14 @@ void FooterView::SetPerformanceData(const PerformanceRowData& data) {
   UpdateVisibility();
 }
 
-void FooterView::SetCollaborationMessagingData(
-    const CollaborationMessagingRowData& data) {
-  collaboration_messaging_row_->SetData(data);
-  UpdateVisibility();
-}
-
 void FooterView::SetFade(double percent) {
   alert_row_->SetFade(percent);
   performance_row_->SetFade(percent);
-  collaboration_messaging_row_->SetFade(percent);
 }
 
 void FooterView::UpdateVisibility() {
   SetVisible(performance_row_->CalculatePreferredSize({}).height() > 0 ||
-             alert_row_->CalculatePreferredSize({}).height() > 0 ||
-             collaboration_messaging_row_->CalculatePreferredSize({}).height() >
-                 0);
+             alert_row_->CalculatePreferredSize({}).height() > 0);
 }
 
 using FadeWrapper_View_PerformanceRowData =
@@ -344,13 +290,6 @@ using FadeWrapper_View_AlertFooterRowData =
     FadeWrapper<views::View, AlertFooterRowData>;
 
 BEGIN_TEMPLATE_METADATA(FadeWrapper_View_AlertFooterRowData, FadeWrapper)
-END_METADATA
-
-using FadeWrapper_View_CollaborationMessagingRowData =
-    FadeWrapper<views::View, CollaborationMessagingRowData>;
-
-BEGIN_TEMPLATE_METADATA(FadeWrapper_View_CollaborationMessagingRowData,
-                        FadeWrapper)
 END_METADATA
 
 using FadeView_FadeAlertFooterRow_FadeAlertFooterRow_AlertFooterRowData =
@@ -368,16 +307,6 @@ using FadeView_FadePerformanceFooterRow_FadePerformanceFooterRow_PerformanceRowD
 
 BEGIN_TEMPLATE_METADATA(
     FadeView_FadePerformanceFooterRow_FadePerformanceFooterRow_PerformanceRowData,
-    FadeView)
-END_METADATA
-
-using FadeView_FadeCollaborationMessagingFooterRow_FadeCollaborationMessagingFooterRow_CollaborationMessagingRowData =
-    FadeView<FadeCollaborationMessagingFooterRow,
-             FadeCollaborationMessagingFooterRow,
-             CollaborationMessagingRowData>;
-
-BEGIN_TEMPLATE_METADATA(
-    FadeView_FadeCollaborationMessagingFooterRow_FadeCollaborationMessagingFooterRow_CollaborationMessagingRowData,
     FadeView)
 END_METADATA
 

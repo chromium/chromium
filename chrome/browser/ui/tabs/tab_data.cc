@@ -9,18 +9,13 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
-#include "chrome/browser/ui/tabs/public/tab_features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
-#include "components/collaboration/public/messaging/messaging_backend_service.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -234,11 +229,6 @@ TabData TabData::FromTabInterface(tabs::TabInterface* tab_interface) {
     tab_data.tab_resource_usage =
         tab_resource_usage_tab_helper->resource_usage();
   }
-
-  tab_groups::CollaborationMessagingTabData* collaboration_messaging =
-      tab_groups::CollaborationMessagingTabData::From(tab_interface);
-  tab_data.collaboration_messaging =
-      collaboration_messaging ? collaboration_messaging->GetWeakPtr() : nullptr;
 
   return tab_data;
 }
