@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "cc/paint/paint_flags.h"
+#include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -30,7 +31,11 @@
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/paint_vector_icon.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -99,10 +104,7 @@ class MenuScrollButton : public View {
 
  public:
   MenuScrollButton(SubmenuView* host, bool is_up)
-      : host_(host),
-        is_up_(is_up),
-        // Make our height the same as that of other MenuItemViews.
-        pref_height_(host_->GetPreferredItemHeight()) {}
+      : host_(host), is_up_(is_up) {}
   MenuScrollButton(const MenuScrollButton&) = delete;
   MenuScrollButton& operator=(const MenuScrollButton&) = delete;
 
@@ -143,28 +145,18 @@ class MenuScrollButton : public View {
             std::in_place_type<ui::NativeTheme::MenuItemExtraParams>));
 
     // Then the arrow.
-    const int x = width() / 2;
-    const MenuConfig& config = MenuConfig::instance();
-    int y = (height() - config.scroll_arrow_height) / 2;
-    int y_bottom = y + config.scroll_arrow_height;
-    if (!is_up_) {
-      std::swap(y, y_bottom);
-    }
+    const gfx::VectorIcon& icon = is_up_ ? vector_icons::kKeyboardArrowUpIcon
+                                         : vector_icons::kKeyboardArrowDownIcon;
+    const int height_offset = is_up_ ? -icon_offset : icon_offset;
 
-    const SkPath path = SkPath::Polygon(
-        {
-            SkPoint(x, y),
-            SkPoint(x - config.scroll_arrow_height, y_bottom),
-            SkPoint(x + config.scroll_arrow_height, y_bottom),
-            SkPoint(x, y),
-        },
-        /*isClosed=*/false);
-
-    cc::PaintFlags flags;
-    flags.setStyle(cc::PaintFlags::kFill_Style);
-    flags.setAntiAlias(true);
-    flags.setColor(color_provider->GetColor(ui::kColorMenuItemForeground));
-    canvas->DrawPath(path, flags);
+    canvas->Save();
+    canvas->Translate(
+        gfx::Vector2d((width() - scroll_arrow_icon_size) / 2,
+                      (height() - scroll_arrow_icon_size) / 2 + height_offset));
+    gfx::PaintVectorIcon(
+        canvas, icon, scroll_arrow_icon_size,
+        color_provider->GetColor(ui::kColorMenuItemForeground));
+    canvas->Restore();
   }
 
  private:
@@ -181,7 +173,9 @@ class MenuScrollButton : public View {
   const bool is_up_;
 
   // Preferred height.
-  const int pref_height_;
+  const int pref_height_ = 20;
+  const int scroll_arrow_icon_size = 16;
+  const int icon_offset = 3;
 };
 
 BEGIN_METADATA(MenuScrollButton)
