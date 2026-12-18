@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
 
 #include <algorithm>
+#include <array>
 
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -895,26 +896,29 @@ bool HorizontalTabStripRegionViewNew::IsPositionInWindowCaption(
 }
 
 views::View::Views HorizontalTabStripRegionViewNew::GetChildrenInZOrder() {
-  views::View::Views children;
-  if (tab_strip_view()) {
-    children.emplace_back(tab_strip_view());
+  const std::array<views::View*, 6> ordered_views = {
+      tab_strip_view(),
+      GetDragContext(),
+      new_tab_button_.get(),
+      combo_button_.get(),
+      reserved_grab_handle_space_.get(),
+      tab_strip_action_container_.get()};
+
+  // Children not in `ordered_views` paint first. This includes the tab strip
+  // and the drag context while they are being removed, as their members are
+  // cleared before the removal notifications go out.
+  views::View::Views result;
+  for (views::View* child : children()) {
+    if (!std::ranges::contains(ordered_views, child)) {
+      result.push_back(child);
+    }
   }
-  if (GetDragContext()) {
-    children.emplace_back(GetDragContext());
+  for (views::View* view : ordered_views) {
+    if (view && view->parent() == this) {
+      result.push_back(view);
+    }
   }
-  if (new_tab_button_) {
-    children.emplace_back(new_tab_button_.get());
-  }
-  if (combo_button_) {
-    children.emplace_back(combo_button_.get());
-  }
-  if (reserved_grab_handle_space_) {
-    children.emplace_back(reserved_grab_handle_space_.get());
-  }
-  if (tab_strip_action_container_) {
-    children.emplace_back(tab_strip_action_container_.get());
-  }
-  return children;
+  return result;
 }
 
 void HorizontalTabStripRegionViewNew::ChildPreferredSizeChanged(

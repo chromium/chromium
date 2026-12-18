@@ -14,6 +14,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -564,6 +565,48 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewUnifiedTest,
   EXPECT_EQ(0, new_tab_button_origin.y());
   EXPECT_EQ(region_view->height(), ntb->height());
   EXPECT_GT(ntb->GetInsets().top(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewUnifiedTest,
+                       ChildrenInZOrderMatchChildrenDuringReset) {
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const region_view = views::AsViewClass<HorizontalTabStripRegionViewNew>(
+      browser_view->tab_strip_view());
+  ASSERT_NE(region_view, nullptr);
+  ASSERT_NE(region_view->GetTabStripView(), nullptr);
+  ASSERT_NE(region_view->GetDragContext(), nullptr);
+
+  // Removal notifications can query the paint order (e.g. tooltip updates).
+  // It must include every child, even the ones being removed.
+  class ZOrderChecker : public views::ViewObserver {
+   public:
+    explicit ZOrderChecker(views::View* region) : region_(region) {}
+
+    void Observe(views::View* view) { observations_.AddObservation(view); }
+
+    // views::ViewObserver:
+    void OnViewRemovedFromWidget(views::View* observed_view) override {
+      ++removals_;
+      EXPECT_EQ(region_->children().size(),
+                region_->GetChildrenInZOrder().size());
+      observations_.RemoveObservation(observed_view);
+    }
+
+    int removals() const { return removals_; }
+
+   private:
+    raw_ptr<views::View> region_;
+    int removals_ = 0;
+    base::ScopedMultiSourceObservation<views::View, views::ViewObserver>
+        observations_{this};
+  } checker(region_view);
+  checker.Observe(region_view->GetTabStripView());
+  checker.Observe(region_view->GetDragContext());
+
+  region_view->ResetTabStrip();
+  EXPECT_EQ(2, checker.removals());
+
+  region_view->InitializeTabStrip();
 }
 
 IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewUnifiedTest,
