@@ -70,7 +70,6 @@ targets.legacy_compound_suite(
 targets.legacy_compound_suite(
     name = "gpu_fyi_only_mac_release_telemetry_tests",
     basic_suites = [
-        "gpu_webcodecs_metal_passthrough_graphite_telemetry_test",
         "gpu_webrtc_metal_passthrough_graphite_telemetry_test",
 
         # Migrated individual tests below.
@@ -84,6 +83,7 @@ targets.legacy_compound_suite(
         "legacy_pixel_skia_gold_metal_passthrough_graphite_test",
         "legacy_screenshot_sync_metal_passthrough_graphite_tests",
         "legacy_trace_test",
+        "legacy_webcodecs_metal_passthrough_graphite_tests",
         "legacy_webgl_conformance_metal_passthrough_graphite_tests",
         "legacy_webgl_conformance_swangle_passthrough_representative_tests",
         "legacy_webgl2_conformance_metal_passthrough_graphite_tests",

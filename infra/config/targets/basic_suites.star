@@ -1098,6 +1098,15 @@ targets.legacy_basic_suite(
 targets.legacy_basic_suite(
     # TODO(crbug.com/554055689): Remove this thin wrapper and directly use the
     # underlying test once V8 is migrated to use Starlark test specs.
+    name = "legacy_webcodecs_metal_passthrough_graphite_tests",
+    tests = {
+        "webcodecs_metal_passthrough_graphite_tests": targets.legacy_test_config(),
+    },
+)
+
+targets.legacy_basic_suite(
+    # TODO(crbug.com/554055689): Remove this thin wrapper and directly use the
+    # underlying test once V8 is migrated to use Starlark test specs.
     name = "legacy_webcodecs_tests",
     tests = {
         "webcodecs_tests": targets.legacy_test_config(),
@@ -1181,13 +1190,6 @@ targets.legacy_basic_suite(
                 "gpu_integration_test_common_args",
             ],
         ),
-    },
-)
-
-targets.legacy_basic_suite(
-    name = "gpu_webcodecs_metal_passthrough_graphite_telemetry_test",
-    tests = {
-        "webcodecs_metal_passthrough_graphite_tests": targets.legacy_test_config(),
     },
 )
 

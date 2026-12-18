@@ -2012,22 +2012,6 @@
       },
     },
 
-    'gpu_webcodecs_metal_passthrough_graphite_telemetry_test': {
-      'webcodecs_metal_passthrough_graphite_tests': {
-        'test_common': {
-          'mixins': [
-            'has_native_resultdb_integration',
-            'gpu_force_command_decoder_passthrough',
-            'gpu_force_angle_metal',
-            'gpu_force_skia_graphite',
-            'gpu_integration_test_common_args',
-          ],
-          'module_scheme': 'flat',
-        },
-        'telemetry_test_name': 'webcodecs',
-      },
-    },
-
     'gpu_webrtc_metal_passthrough_graphite_telemetry_test': {
       'webrtc_metal_passthrough_graphite_tests': {
         'test_common': {
@@ -2370,6 +2354,22 @@
           'module_scheme': 'flat',
         },
         'telemetry_test_name': 'pixel',
+      },
+    },
+
+    'legacy_webcodecs_metal_passthrough_graphite_tests': {
+      'webcodecs_metal_passthrough_graphite_tests': {
+        'test_common': {
+          'mixins': [
+            'has_native_resultdb_integration',
+            'gpu_force_command_decoder_passthrough',
+            'gpu_force_angle_metal',
+            'gpu_force_skia_graphite',
+            'gpu_integration_test_common_args',
+          ],
+          'module_scheme': 'flat',
+        },
+        'telemetry_test_name': 'webcodecs',
       },
     },
 
@@ -3145,7 +3145,6 @@
     ],
 
     'gpu_fyi_only_mac_release_telemetry_tests': [
-      'gpu_webcodecs_metal_passthrough_graphite_telemetry_test',
       'gpu_webrtc_metal_passthrough_graphite_telemetry_test',
       'legacy_context_lost_metal_passthrough_graphite_tests',
       'legacy_expected_color_pixel_metal_passthrough_graphite_test',
@@ -3155,6 +3154,7 @@
       'legacy_pixel_skia_gold_metal_passthrough_graphite_test',
       'legacy_screenshot_sync_metal_passthrough_graphite_tests',
       'legacy_trace_test',
+      'legacy_webcodecs_metal_passthrough_graphite_tests',
       'legacy_webgl2_conformance_metal_passthrough_graphite_tests',
       'legacy_webgl_conformance_metal_passthrough_graphite_tests',
       'legacy_webgl_conformance_swangle_passthrough_representative_tests',
