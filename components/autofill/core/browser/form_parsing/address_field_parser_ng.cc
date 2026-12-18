@@ -17,8 +17,10 @@
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -218,13 +220,66 @@ bool ArePrerequisitesSatisfied(FieldType field_type,
   NOTREACHED();
 }
 
+std::vector<raw_ref<const FormFieldData>> FilterRelevantFields(
+    base::span<const FormFieldData> fields,
+    bool (*is_relevant)(const FormFieldData&)) {
+  std::vector<raw_ref<const FormFieldData>> relevant_fields;
+  relevant_fields.reserve(fields.size());
+  for (const FormFieldData& field : fields) {
+    if (is_relevant(field)) {
+      relevant_fields.emplace_back(field);
+    }
+  }
+  return relevant_fields;
+}
+
 }  // namespace
 
 AddressFieldParserNG::AddressFieldParserNG(AddressCountryCode client_country)
     : constraints_(AddressHierarchyConstraintsCache::GetInstance().Get(
           std::move(client_country))) {}
 
+AddressFieldParserNG::AddressFieldParserNG(
+    AddressCountryCode client_country,
+    std::vector<raw_ref<const FormFieldData>> relevant_fields)
+    : constraints_(AddressHierarchyConstraintsCache::GetInstance().Get(
+          std::move(client_country))),
+      relevant_fields_(std::move(relevant_fields)),
+      assignable_types_(constraints_->supported_field_types()) {
+  CHECK_EQ(assignable_types_.erase(UNKNOWN_TYPE), 1u);
+}
+
 AddressFieldParserNG::~AddressFieldParserNG() = default;
+
+// static
+void AddressFieldParserNG::ParsePass(ParsingContext& context,
+                                     base::span<const FormFieldData> fields,
+                                     bool (*is_relevant)(const FormFieldData&),
+                                     FieldCandidatesMap& field_candidates) {
+  CHECK(is_relevant);
+  std::vector<raw_ref<const FormFieldData>> relevant_fields =
+      FilterRelevantFields(fields, is_relevant);
+  if (relevant_fields.empty()) {
+    return;
+  }
+
+  AddressFieldParserNG parser(
+      AddressCountryCode(context.client_country.value()),
+      std::move(relevant_fields));
+  size_t start_index = 0;
+  while (start_index < parser.relevant_fields_.size()) {
+    if (const std::optional<ParseFrontier::Result> result =
+            parser.ParseBlockStartingAt(context, start_index)) {
+      DVLOG(1) << "Best classification score=" << ResultToScoreString(*result);
+      AddResultClassifications(*result, field_candidates);
+      // Advance past the last classified field of this block so trailing
+      // unmatched or skipped fields remain eligible for subsequent blocks.
+      start_index = result->last_field_index + 1;
+    } else {
+      ++start_index;
+    }
+  }
+}
 
 // static
 std::unique_ptr<FormFieldParser> AddressFieldParserNG::Parse(
@@ -268,8 +323,15 @@ void AddressFieldParserNG::AddClassifications(
   if (!best_classification_.has_value()) {
     return;
   }
+  AddResultClassifications(*best_classification_, field_candidates);
+}
+
+// static
+void AddressFieldParserNG::AddResultClassifications(
+    const ParseFrontier::Result& result,
+    FieldCandidatesMap& field_candidates) {
   for (const std::pair<FieldType, raw_ptr<const FormFieldData>>& entry :
-       best_classification_->assignments) {
+       result.assignments) {
     CHECK(entry.second);
     // TODO(crbug.com/320965828): Support MatchInfo. The NG parser doesn't track
     // how matches are found. `kHighQualityLabel` is merely a placeholder.
@@ -281,7 +343,60 @@ void AddressFieldParserNG::AddClassifications(
   }
 }
 
+std::optional<ParseFrontier::Result> AddressFieldParserNG::ParseBlockStartingAt(
+    ParsingContext& context,
+    size_t start_index) {
+  DVLOG(1) << "ParsePass starting at " << start_index << " "
+           << relevant_fields_[start_index]->label();
+
+  ParseFrontier frontier;
+  for (size_t i = start_index;
+       i < relevant_fields_.size() && !frontier.empty(); ++i) {
+    if (const std::optional<double> skip_score = FindScoreOfBestMatchingRule(
+            context, relevant_fields_[i].get(), UNKNOWN_TYPE)) {
+      DVLOG(1) << "Cursor " << i << " matched UNKNOWN_TYPE skip ("
+               << *skip_score << ")";
+      frontier.AdvanceWithSkip(*skip_score);
+      continue;
+    }
+
+    ExpandFrontierAtField(context, frontier, i);
+    frontier.FinishStep();
+  }
+  return frontier.BuildBestClassification();
+}
+
+void AddressFieldParserNG::ExpandFrontierAtField(ParsingContext& context,
+                                                 ParseFrontier& frontier,
+                                                 size_t index) {
+  const FormFieldData& field = relevant_fields_[index].get();
+  for (const ParseState& state : frontier.states()) {
+    bool found_extra_assignment = false;
+    for (FieldType field_type : assignable_types_) {
+      if (state.key.contained_types.contains_any(
+              constraints_->incompatible_field_types(field_type)) ||
+          !ArePrerequisitesSatisfied(field_type, state.key.contained_types,
+                                     state.key.prev_was_line2)) {
+        continue;
+      }
+      const std::optional<double> score =
+          FindScoreOfBestMatchingRule(context, field, field_type);
+      if (!score.has_value()) {
+        continue;
+      }
+      found_extra_assignment = true;
+      frontier.AddAssignmentTransition(state, field_type, *score, &field,
+                                       index);
+    }
+    if (!found_extra_assignment) {
+      frontier.MaybeUpdateBest(state);
+    }
+  }
+}
+
 std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
+    ParsingContext& context,
+    const FormFieldData& field,
     FieldType field_type) const {
   // Naming convention: In the following code,
   //   auto r =
@@ -293,7 +408,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
   // name has a misleading value (e.g. in MX the input field for
   // "Municipio/Delegación" is sometimes named "city" even though that should be
   // mapped to a "Ciudad").
-  bool prefer_label = context_->client_country == GeoIpCountryCode("MX");
+  bool prefer_label = context.client_country == GeoIpCountryCode("MX");
 
   auto MatchOnlyLabel = [](const MatchParams& p) {
     return MatchParamsWithoutAttribute(p, MatchAttribute::kName);
@@ -314,7 +429,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
     // preferred attribute match.
     auto MatchAttribute = [&](bool match_label) -> std::optional<double> {
       if (FieldMatchesMatchPatternRef(
-              *context_, scanner_->Cursor(), pattern_name,
+              context, field, pattern_name,
               {match_label ? MatchOnlyLabel : MatchOnlyName,
                match_pattern_projection})) {
         return score + (match_label == prefer_label ? 0.05 : 0.0);
@@ -399,7 +514,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       return Match("COUNTRY_LOCATION", 1.1);
     case ADDRESS_HOME_DEPENDENT_LOCALITY:
       // In India a special regex is used for the locality (dependent locality).
-      if (context_->client_country == GeoIpCountryCode("IN")) {
+      if (context.client_country == GeoIpCountryCode("IN")) {
         return Match("IN_DEPENDENT_LOCALITY", 1.0);
       }
       return Match("ADDRESS_HOME_DEPENDENT_LOCALITY", 1.0);
@@ -414,7 +529,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       return Match("ADDRESS_HOME_HOUSE_NUMBER", 1.1);
     case ADDRESS_HOME_STREET_LOCATION:
       // In India a special regex is used for the street location.
-      if (context_->client_country == GeoIpCountryCode("IN")) {
+      if (context.client_country == GeoIpCountryCode("IN")) {
         return Match("IN_STREET_LOCATION", 1.0);
       }
       // In most countries, street location is a combination of multiple
@@ -455,14 +570,14 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       }
       return std::nullopt;
     case ADDRESS_HOME_STREET_LOCATION_AND_LOCALITY:
-      if (context_->client_country == GeoIpCountryCode("IN") &&
+      if (context.client_country == GeoIpCountryCode("IN") &&
           Match("IN_STREET_LOCATION", 1.0) &&
           Match("IN_DEPENDENT_LOCALITY", 1.0)) {
         return 1.5;
       }
       return std::nullopt;
     case ADDRESS_HOME_STREET_LOCATION_AND_LANDMARK:
-      if (context_->client_country == GeoIpCountryCode("IN") &&
+      if (context.client_country == GeoIpCountryCode("IN") &&
           Match("IN_STREET_LOCATION", 1.0) && Match("LANDMARK", 1.0)) {
         return 1.5;
       }
@@ -470,19 +585,19 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // a 0.8 score to prefer a classification as a STREET_ADDRESS or
       // ADDRESS_LINE_1, but allow a higher score when combined with a
       // landmark.
-      if (context_->client_country == GeoIpCountryCode("IN") &&
+      if (context.client_country == GeoIpCountryCode("IN") &&
           Match("ADDRESS_LINE_1", 1.0)) {
         return 0.8;
       }
       return std::nullopt;
     case ADDRESS_HOME_DEPENDENT_LOCALITY_AND_LANDMARK:
-      if (context_->client_country == GeoIpCountryCode("IN") &&
+      if (context.client_country == GeoIpCountryCode("IN") &&
           Match("IN_DEPENDENT_LOCALITY", 1.0) && Match("LANDMARK", 1.0)) {
         return 1.5;
       }
       return std::nullopt;
     case ADDRESS_HOME_ZIP_AND_CITY:
-      if (context_->client_country == GeoIpCountryCode("FR") &&
+      if (context.client_country == GeoIpCountryCode("FR") &&
           Match("ZIP_CODE", 1.0) && Match("CITY", 1.0)) {
         return 1.5;
       }
@@ -615,9 +730,10 @@ AddressFieldParserNG::FindBestClassification() {
     cursor_scores.clear();
     const size_t field_index = positions.size();
     positions.push_back(scanner_->GetPosition());
+    const FormFieldData& field = scanner_->Cursor();
 
     if (const std::optional<double> skip_score =
-            FindScoreOfBestMatchingRule(UNKNOWN_TYPE)) {
+            FindScoreOfBestMatchingRule(*context_, field, UNKNOWN_TYPE)) {
       DVLOG(1) << "Cursor " << field_index << " matched UNKNOWN_TYPE skip ("
                << *skip_score << ")";
       frontier.AdvanceWithSkip(*skip_score);
@@ -625,7 +741,6 @@ AddressFieldParserNG::FindBestClassification() {
       continue;
     }
 
-    const FormFieldData& field = scanner_->Cursor();
     for (const ParseState& state : frontier.states()) {
       bool found_extra_assignment = false;
       for (FieldType field_type : assignable_types) {
@@ -635,9 +750,9 @@ AddressFieldParserNG::FindBestClassification() {
                                        state.key.prev_was_line2)) {
           continue;
         }
-        const std::optional<double> extra_score =
-            base::GetOrCreate(cursor_scores, field_type, [this, field_type] {
-              return FindScoreOfBestMatchingRule(field_type);
+        const std::optional<double> extra_score = base::GetOrCreate(
+            cursor_scores, field_type, [this, &field, field_type] {
+              return FindScoreOfBestMatchingRule(*context_, field, field_type);
             });
         if (!extra_score.has_value()) {
           continue;

@@ -5,9 +5,12 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_PARSING_ADDRESS_FIELD_PARSER_NG_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_PARSING_ADDRESS_FIELD_PARSER_NG_H_
 
+#include <cstddef>
 #include <memory>
 #include <optional>
+#include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -20,12 +23,22 @@
 namespace autofill {
 
 class AddressHierarchyConstraints;
+class FormFieldData;
 
 // Address field parser that uses forward dynamic programming to find the
 // highest-scoring set of assignments of types to fields while respecting
 // hierarchy and ordering constraints.
 class AddressFieldParserNG : public FormFieldParser {
  public:
+  // Runs a full address parsing pass across `fields` (considering only fields
+  // where `is_relevant` returns true) and adds all classified address blocks to
+  // `field_candidates` without clearing existing entries. `is_relevant` must be
+  // non-null.
+  static void ParsePass(ParsingContext& context,
+                        base::span<const FormFieldData> fields,
+                        bool (*is_relevant)(const FormFieldData&),
+                        FieldCandidatesMap& field_candidates);
+
   // Attempts to parse an address block starting at `scanner`'s current
   // position. Returns `nullptr` (leaving `scanner` unchanged) if no valid
   // classification is found or if the initial field only matches an
@@ -48,16 +61,43 @@ class AddressFieldParserNG : public FormFieldParser {
   friend class AddressFieldParserNGTestApi;
 
   explicit AddressFieldParserNG(AddressCountryCode country_code);
+  // Constructs a pass-scoped parser for `country_code` operating over
+  // `relevant_fields`. The `FormFieldData` objects referenced by
+  // `relevant_fields` are retained and must outlive `this`.
+  AddressFieldParserNG(
+      AddressCountryCode country_code,
+      std::vector<raw_ref<const FormFieldData>> relevant_fields);
+
+  // Emits all classifications from `result` into `field_candidates` without
+  // clearing existing entries.
+  static void AddResultClassifications(const ParseFrontier::Result& result,
+                                       FieldCandidatesMap& field_candidates);
+
+  // Runs forward-DP parsing starting at `start_index` and returns the
+  // highest-scoring valid address block, or `std::nullopt` if no block can
+  // start or be classified at `start_index`.
+  std::optional<ParseFrontier::Result> ParseBlockStartingAt(
+      ParsingContext& context,
+      size_t start_index);
+
+  // Expands all active states in `frontier` across `assignable_types_` for the
+  // field at `index`. States with no valid transition are recorded as terminal
+  // candidates via `ParseFrontier::MaybeUpdateBest()`.
+  void ExpandFrontierAtField(ParsingContext& context,
+                             ParseFrontier& frontier,
+                             size_t index);
 
   // Returns the score of the best matching rule that assigns `field_type` to
-  // the field at the current cursor position, assuming cross-field ordering
-  // prerequisites are satisfied. If no rule matches, std::nullopt is returned.
+  // `field`, assuming cross-field ordering prerequisites are satisfied. If no
+  // rule matches, `std::nullopt` is returned.
   //
   // The scores don't correspond to the scores in `autofill::MatchingPattern`
   // to enable a contextual scoring. E.g. the "ADDRESS_LINE_1" patterns are used
-  // for ADDRESS_HOME_STREET_ADDRESS and ADDRESS_HOME_LINE1 but matches are
+  // for `ADDRESS_HOME_STREET_ADDRESS` and `ADDRESS_HOME_LINE1` but matches are
   // assigned different scores.
-  std::optional<double> FindScoreOfBestMatchingRule(FieldType field_type) const;
+  std::optional<double> FindScoreOfBestMatchingRule(ParsingContext& context,
+                                                    const FormFieldData& field,
+                                                    FieldType field_type) const;
 
   // Advances `scanner_` step-by-step using forward dynamic programming to
   // populate `best_classification_` while collapsing equivalent prefix
@@ -76,6 +116,10 @@ class AddressFieldParserNG : public FormFieldParser {
   // is in progress and must not be accessed afterwards:
   raw_ptr<ParsingContext> context_ = nullptr;
   raw_ptr<AutofillScanner> scanner_ = nullptr;
+
+  // Per-pass state populated only for instances constructed by `ParsePass()`.
+  std::vector<raw_ref<const FormFieldData>> relevant_fields_;
+  FieldTypeSet assignable_types_;
 };
 
 }  // namespace autofill
