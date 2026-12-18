@@ -57,6 +57,7 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/toolbar/coordinator/buttons/toolbar_buttons_mediator.h"
+#import "ios/chrome/browser/toolbar/coordinator/content_background_color_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/coordinator/toolbar_mediator.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
@@ -178,6 +179,11 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   /// Vertical sidebar showing the toolbars' control buttons in the system
   /// vertical bar column (iPhone Duo folded), or nil elsewhere.
   VerticalSidebarViewController* _verticalSidebarViewController;
+  /// Mediator tracking the content's background color so the vertical sidebar
+  /// can adapt its style to the brightness underneath it while active. Created
+  /// only on iPhone Duo when `kDuoVerticalSidebarPageColor` is enabled, and
+  /// `nil` elsewhere.
+  ContentBackgroundColorMediator* _contentBackgroundColorMediator;
   /// Top toolbar mediator.
   ToolbarMediator* _topToolbarMediator;
   /// Top toolbar view controller.
@@ -236,7 +242,15 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   // On iPhone Duo, the vertical sidebar shows the control buttons whenever the
   // device is folded, so it's part of the app for its whole lifetime.
   if (IsDuoVerticalBarSupported()) {
+    // Created with the vertical sidebar when `kDuoVerticalSidebarPageColor` is
+    // enabled, inactive until the sidebar shows. Also created in incognito,
+    // where the clear column reflects the page too.
+    if (IsDuoVerticalSidebarPageColorEnabled()) {
+      _contentBackgroundColorMediator = [[ContentBackgroundColorMediator alloc]
+          initWithWebStateList:browser->GetWebStateList()];
+    }
     _verticalSidebarViewController = [self createVerticalSidebarViewController];
+    _contentBackgroundColorMediator.consumer = _verticalSidebarViewController;
   }
 
   _topLocationBarCoordinator =
@@ -317,6 +331,8 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   [_toolbarButtonsMediator disconnect];
   _toolbarButtonsMediator = nil;
   _toolbarButtonActions = nil;
+  [_contentBackgroundColorMediator disconnect];
+  _contentBackgroundColorMediator = nil;
   _verticalSidebarViewController = nil;
 
   [_topToolbarMediator disconnect];
@@ -382,6 +398,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
     [self setToolbarControlButtonsHiddenForVerticalSidebar:NO];
     [_toolbarButtonsMediator removeConsumer:sidebar];
   }
+  _contentBackgroundColorMediator.active = active;
 }
 
 - (void)setVerticalSidebarOuterEdge:(UIRectEdge)outerEdge {
@@ -921,7 +938,7 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
           initWithButtonFactory:factory
                         actions:_toolbarButtonActions
               layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)];
-  if (incognito) {
+  if (incognito && !IsDuoVerticalSidebarPageColorEnabled()) {
     sidebar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   }
   return sidebar;

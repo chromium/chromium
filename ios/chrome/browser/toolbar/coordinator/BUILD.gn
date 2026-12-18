@@ -4,6 +4,8 @@
 
 source_set("coordinator") {
   sources = [
+    "content_background_color_mediator.h",
+    "content_background_color_mediator.mm",
     "main_toolbar_coordinator.h",
     "main_toolbar_coordinator.mm",
     "main_toolbar_mediator.h",
@@ -72,6 +74,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/toolbar/ui/buttons",
     "//ios/chrome/browser/toolbar/ui/buttons:actions",
     "//ios/chrome/browser/web/model",
+    "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
     "//ios/web/public",
     "//ui/base",
@@ -81,6 +84,7 @@ source_set("coordinator") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "content_background_color_mediator_unittest.mm",
     "main_toolbar_coordinator_unittest.mm",
     "main_toolbar_mediator_unittest.mm",
     "toolbar_mediator_unittest.mm",
@@ -131,7 +135,9 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
@@ -155,6 +161,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/url_loading/model:test_support",
     "//ios/chrome/browser/web/model",
     "//ios/chrome/browser/web/model/web_view_proxy",
+    "//ios/chrome/common/ui/colors",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
     "//ios/web/public",
@@ -163,5 +170,6 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base",
+    "//url",
   ]
 }

@@ -48,7 +48,9 @@
 
 /// Shows the toolbars' back, forward and tab grid buttons in
 /// `verticalSidebarViewController` instead of the toolbars, or in the toolbars
-/// again. The tools menu stays in the toolbars.
+/// again. The tools menu stays in the toolbars. While shown with
+/// `kDuoVerticalSidebarPageColor`, the sidebar's style follows the content's
+/// background color.
 - (void)setVerticalSidebarActive:(BOOL)active;
 
 /// Sets the edge of the screen that `verticalSidebarViewController`'s column

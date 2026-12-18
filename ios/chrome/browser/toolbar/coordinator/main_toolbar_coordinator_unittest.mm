@@ -4,10 +4,13 @@
 
 #import "ios/chrome/browser/toolbar/coordinator/main_toolbar_coordinator.h"
 
+#import <utility>
+
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
 #import "base/test/metrics/user_action_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
@@ -57,6 +60,7 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -73,6 +77,7 @@
 #import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -80,6 +85,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -154,9 +160,12 @@ class MainToolbarCoordinatorTest : public PlatformTest {
         [[LayoutGuideSceneAgent alloc] init];
     [scene_state_ addAgent:layout_guide_scene_agent];
 
-    // Setup all necessary handlers.
-    Browser* browser = scene_state_.browserProviderInterface.currentBrowser;
+    mock_scene_handler_ = SetUpHandlers(browser());
+  }
 
+  // Sets up the command handlers and browser agents that the coordinator needs
+  // for `browser`, and returns its mock `SceneCommands` handler.
+  id SetUpHandlers(Browser* browser) {
     id mock_find_in_page_handler =
         OCMProtocolMock(@protocol(FindInPageCommands));
     [browser->GetCommandDispatcher()
@@ -178,9 +187,9 @@ class MainToolbarCoordinatorTest : public PlatformTest {
         startDispatchingToTarget:mock_lens_handler
                      forProtocol:@protocol(LensCommands)];
 
-    mock_scene_handler_ = OCMProtocolMock(@protocol(SceneCommands));
+    id mock_scene_handler = OCMProtocolMock(@protocol(SceneCommands));
     [browser->GetCommandDispatcher()
-        startDispatchingToTarget:mock_scene_handler_
+        startDispatchingToTarget:mock_scene_handler
                      forProtocol:@protocol(SceneCommands)];
 
     id mock_QR_scanner_handler = OCMProtocolMock(@protocol(QRScannerCommands));
@@ -278,6 +287,7 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     AutocompleteBrowserAgent::CreateForBrowser(browser);
     WebNavigationBrowserAgent::CreateForBrowser(browser);
     FullscreenBrowserAgent::CreateForBrowser(browser);
+    return mock_scene_handler;
   }
 
   ~MainToolbarCoordinatorTest() override {}
@@ -305,10 +315,12 @@ class MainToolbarCoordinatorTest : public PlatformTest {
   }
 
   // Returns a `FakeWebState` with `url` and the tab helpers that the toolbars
-  // need.
-  std::unique_ptr<web::FakeWebState> CreateWebState(const GURL& url) {
+  // need, associated with `profile` (or `profile_` when null).
+  std::unique_ptr<web::FakeWebState> CreateWebState(
+      const GURL& url,
+      ProfileIOS* profile = nullptr) {
     auto web_state = std::make_unique<web::FakeWebState>();
-    web_state->SetBrowserState(profile_.get());
+    web_state->SetBrowserState(profile ? profile : profile_.get());
     web_state->SetNavigationManager(
         std::make_unique<web::FakeNavigationManager>());
     web_state->SetCurrentURL(url);
@@ -341,9 +353,12 @@ class MainToolbarCoordinatorTest : public PlatformTest {
 
   // Expects that the vertical sidebar replaces both toolbars' back, forward and
   // tab grid buttons, owns their named layout guides, leaves the tools menu in
-  // the toolbar, and stays current when the omnibox moves
-  // between the top and bottom toolbars.
-  void ExpectVerticalSidebarFollowsOmniboxMoves() {
+  // the toolbar, stays current when the omnibox moves between the top and
+  // bottom toolbars, and matches `expect_page_color` (clear column, hidden
+  // separator, `kPillsOnly` touches, and `overrideUserInterfaceStyle` following
+  // the page's brightness when true; opaque default bar otherwise). The caller
+  // sets the features up.
+  void ExpectVerticalSidebarFollowsOmniboxMoves(bool expect_page_color) {
     coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
     [coordinator_ start];
     // Only the first web state is activated: on activation changes,
@@ -409,6 +424,32 @@ class MainToolbarCoordinatorTest : public PlatformTest {
                 [layout_guide_center referencedViewUnderName:kToolsMenuGuide]);
     }
 
+    // With `kDuoVerticalSidebarPageColor`, the sidebar is clear, hides its
+    // separator, only takes touches on its pills, and follows the active page's
+    // background color with its style. Otherwise, it keeps its opaque default
+    // bar.
+    web::FakeWebState* active_web_state = static_cast<web::FakeWebState*>(
+        browser()->GetWebStateList()->GetActiveWebState());
+    ASSERT_NE(active_web_state, nullptr);
+    active_web_state->SetUnderPageBackgroundColor(UIColor.blackColor);
+    VerticalSidebarView* sidebar_view = sidebar.view;
+    if (expect_page_color) {
+      EXPECT_NSEQ(UIColor.clearColor, sidebar_view.backgroundColor);
+      EXPECT_TRUE(sidebar_view.separatorHidden);
+      EXPECT_EQ(VerticalSidebarTouchMode::kPillsOnly, sidebar_view.touchMode);
+      EXPECT_EQ(UIUserInterfaceStyleDark, sidebar.overrideUserInterfaceStyle);
+      active_web_state->SetUnderPageBackgroundColor(UIColor.whiteColor);
+      EXPECT_EQ(UIUserInterfaceStyleLight, sidebar.overrideUserInterfaceStyle);
+    } else {
+      EXPECT_NSEQ([UIColor colorNamed:kBackgroundColor],
+                  sidebar_view.backgroundColor);
+      EXPECT_FALSE(sidebar_view.separatorHidden);
+      EXPECT_EQ(VerticalSidebarTouchMode::kAllButOuterEdge,
+                sidebar_view.touchMode);
+      EXPECT_EQ(UIUserInterfaceStyleUnspecified,
+                sidebar.overrideUserInterfaceStyle);
+    }
+
     [coordinator_ setVerticalSidebarActive:NO];
     EXPECT_FALSE(sidebar.active);
     // The sidebar releases its guides when deactivated.
@@ -423,10 +464,36 @@ class MainToolbarCoordinatorTest : public PlatformTest {
     EXPECT_EQ(tab_count, tab_grid_button.tabCount);
   }
 
+  // Starts an incognito `MainToolbarCoordinator` with an active web page whose
+  // initial under-page background is `initial_color`, activates its vertical
+  // sidebar, and returns the sidebar and active `FakeWebState`.
+  std::pair<VerticalSidebarViewController*, web::FakeWebState*>
+  ActivateIncognitoVerticalSidebar(UIColor* initial_color) {
+    Browser* incognito_browser =
+        scene_state_.browserProviderInterface.incognitoBrowser;
+    SetUpHandlers(incognito_browser);
+    coordinator_ =
+        [[MainToolbarCoordinator alloc] initWithBrowser:incognito_browser];
+    [coordinator_ start];
+    auto web_state = CreateWebState(GURL("https://chromium.org"),
+                                    profile_->GetOffTheRecordProfile());
+    web_state->SetUnderPageBackgroundColor(initial_color);
+    web::FakeWebState* active_web_state = web_state.get();
+    incognito_browser->GetWebStateList()->InsertWebState(
+        std::move(web_state),
+        WebStateList::InsertionParams::Automatic().Activate());
+    [coordinator_ setVerticalSidebarActive:YES];
+    VerticalSidebarViewController* sidebar =
+        base::apple::ObjCCastStrict<VerticalSidebarViewController>(
+            coordinator_.verticalSidebarViewController);
+    return {sidebar, active_web_state};
+  }
+
   Browser* browser() {
     return scene_state_.browserProviderInterface.currentBrowser;
   }
 
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
@@ -692,15 +759,77 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarCreatedOnDuo) {
   [coordinator_ setVerticalSidebarActive:NO];
 }
 
-// Tests that the vertical sidebar replaces both toolbars' control buttons,
-// owns their named layout guides, and stays current when the omnibox moves
-// between the top and bottom toolbars.
+// Tests that, on iPhone Duo with `kDuoVerticalSidebarPageColor`, the vertical
+// sidebar replaces both toolbars' control buttons, owns their named layout
+// guides, stays current when the omnibox moves between the top and bottom
+// toolbars, is clear with a hidden separator and `kPillsOnly` touch handling,
+// and adapts `overrideUserInterfaceStyle` to the page's brightness.
 TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
   if (!IsBottomOmniboxAvailable()) {
     return;
   }
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  ExpectVerticalSidebarFollowsOmniboxMoves();
+  feature_list_.InitAndEnableFeature(kDuoVerticalSidebarPageColor);
+  ExpectVerticalSidebarFollowsOmniboxMoves(/*expect_page_color=*/true);
+}
+
+// Tests the same as `VerticalSidebarFollowsOmniboxMoves` without
+// `kDuoVerticalSidebarPageColor`, where the sidebar keeps its opaque default
+// bar.
+TEST_F(MainToolbarCoordinatorTest,
+       VerticalSidebarFollowsOmniboxMovesWithoutPageColor) {
+  if (!IsBottomOmniboxAvailable()) {
+    return;
+  }
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitAndDisableFeature(kDuoVerticalSidebarPageColor);
+  ExpectVerticalSidebarFollowsOmniboxMoves(/*expect_page_color=*/false);
+}
+
+// Tests that in incognito with `kDuoVerticalSidebarPageColor`, the vertical
+// sidebar is clear and follows the page's brightness, falling back to the
+// inherited dark style when the content has no color (e.g. incognito NTP).
+TEST_F(MainToolbarCoordinatorTest,
+       IncognitoVerticalSidebarFollowsContentColor) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitAndEnableFeature(kDuoVerticalSidebarPageColor);
+  auto [sidebar, active_web_state] =
+      ActivateIncognitoVerticalSidebar(UIColor.whiteColor);
+  ASSERT_TRUE(sidebar.active);
+  VerticalSidebarView* sidebar_view = sidebar.view;
+  EXPECT_NSEQ(UIColor.clearColor, sidebar_view.backgroundColor);
+  EXPECT_TRUE(sidebar_view.separatorHidden);
+  EXPECT_EQ(VerticalSidebarTouchMode::kPillsOnly, sidebar_view.touchMode);
+  EXPECT_EQ(UIUserInterfaceStyleLight, sidebar.overrideUserInterfaceStyle);
+
+  active_web_state->SetUnderPageBackgroundColor(UIColor.blackColor);
+  EXPECT_EQ(UIUserInterfaceStyleDark, sidebar.overrideUserInterfaceStyle);
+
+  // Without a page color (e.g. the incognito NTP), the fallback color adapts
+  // to the style, so the sidebar inherits the incognito dark style.
+  active_web_state->SetUnderPageBackgroundColor(nil);
+  EXPECT_EQ(UIUserInterfaceStyleUnspecified,
+            sidebar.overrideUserInterfaceStyle);
+}
+
+// Tests that in incognito without `kDuoVerticalSidebarPageColor`, the vertical
+// sidebar stays opaque with `UIUserInterfaceStyleDark` and ignores page
+// background color changes.
+TEST_F(MainToolbarCoordinatorTest, IncognitoVerticalSidebarWithoutPageColor) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  feature_list_.InitAndDisableFeature(kDuoVerticalSidebarPageColor);
+  auto [sidebar, active_web_state] =
+      ActivateIncognitoVerticalSidebar(UIColor.blackColor);
+  ASSERT_TRUE(sidebar.active);
+  VerticalSidebarView* sidebar_view = sidebar.view;
+  EXPECT_NSEQ([UIColor colorNamed:kBackgroundColor],
+              sidebar_view.backgroundColor);
+  EXPECT_FALSE(sidebar_view.separatorHidden);
+  EXPECT_EQ(VerticalSidebarTouchMode::kAllButOuterEdge, sidebar_view.touchMode);
+  EXPECT_EQ(UIUserInterfaceStyleDark, sidebar.overrideUserInterfaceStyle);
+
+  active_web_state->SetUnderPageBackgroundColor(UIColor.whiteColor);
+  EXPECT_EQ(UIUserInterfaceStyleDark, sidebar.overrideUserInterfaceStyle);
 }
 
 // Tests that when the tab strip is shown, the collapsed primary toolbar uses
