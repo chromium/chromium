@@ -60,6 +60,7 @@
 #include "components/account_id/account_id.h"
 #include "components/account_manager_core/chromeos/account_manager.h"
 #include "components/prefs/pref_service.h"
+#include "components/session_manager/core/session.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
@@ -609,16 +610,19 @@ void ChromeSessionManager::Shutdown() {
 }
 
 void ChromeSessionManager::OnSessionCreated(const AccountId& account_id) {
-  bool is_primary_user_session = user_manager_->GetLoggedInUsers().size() == 1;
-  if (is_primary_user_session) {
-    InitFeaturesSessionType(user_manager_->FindUser(account_id));
+  const auto* primary_session = session_manager_->GetPrimarySession();
+  CHECK(primary_session);
+  // `SessionLengthLimiter` and `SessionStartTimeTracker` track one device-wide
+  // `prefs::kSessionStartTime` from the primary session, so skip secondary
+  // sessions (including ones restored after a crash).
+  if (primary_session->account_id() != account_id) {
+    return;
   }
 
-  // TODO(crbug.com/478739999): Revisit here for the combination of
-  // multi-user sign-in and session length limiting.
-  bool browser_restart = is_primary_user_session &&
-                         base::CommandLine::ForCurrentProcess()->HasSwitch(
-                             ash::switches::kLoginUser);
+  InitFeaturesSessionType(user_manager_->FindUser(account_id));
+
+  bool browser_restart =
+      base::CommandLine::ForCurrentProcess()->HasSwitch(switches::kLoginUser);
 
   // Initialize the session length limiter and start it only if
   // session limit is defined by the policy.

@@ -4,8 +4,10 @@
 
 #include "chrome/browser/ash/login/session/chrome_session_manager.h"
 
+#include <cstdint>
 #include <memory>
 
+#include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "ash/constants/chrome_switches.h"
 #include "ash/session/session_controller_impl.h"
@@ -13,6 +15,7 @@
 #include "base/command_line.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "chrome/browser/ash/login/lock/screen_locker_tester.h"
 #include "chrome/browser/ash/login/login_manager_test.h"
 #include "chrome/browser/ash/login/session/user_session_manager.h"
@@ -23,6 +26,8 @@
 #include "chrome/browser/ash/login/test/oobe_screen_waiter.h"
 #include "chrome/browser/ash/login/test/session_manager_state_waiter.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/browser_process_platform_part_ash.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/ash/login/login_display_host.h"
 #include "chrome/browser/ui/ash/login/user_adding_screen.h"
@@ -33,6 +38,7 @@
 #include "chromeos/ash/components/dbus/userdataauth/userdataauth_client.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "chromeos/ash/components/system/statistics_provider.h"
+#include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/signin/public/base/consent_level.h"
@@ -305,6 +311,36 @@ IN_PROC_BROWSER_TEST_F(ChromeSessionManagerExistingUsersTest,
       ui::Clipboard::GetForCurrentThread(), ui::ClipboardBuffer::kCopyPaste,
       /*data_dst=*/nullptr);
   EXPECT_EQ(clipboard_text, other_session_clipboard_text);
+}
+
+IN_PROC_BROWSER_TEST_F(ChromeSessionManagerExistingUsersTest,
+                       SecondaryUserDoesNotResetSessionLengthLimiter) {
+  const auto& users = login_manager_.users();
+  LoginUser(users[0].account_id);
+
+  ChromeSessionManager* chrome_session_manager =
+      g_browser_process->platform_part()->chrome_session_manager();
+  SessionLengthLimiter* initial_limiter =
+      chrome_session_manager->GetSessionLengthLimiterForTesting();
+  ASSERT_NE(nullptr, initial_limiter);
+
+  PrefService* local_state = g_browser_process->local_state();
+  const int64_t earlier_start_time =
+      local_state->GetInt64(prefs::kSessionStartTime) -
+      base::Hours(1).InMicroseconds();
+  local_state->SetInt64(prefs::kSessionStartTime, earlier_start_time);
+
+  UserAddingScreen::Get()->Start();
+  SessionStateWaiter(session_manager::SessionState::LOGIN_SECONDARY).Wait();
+  UserAddingScreenWaiter waiter;
+  AddUser(users[1].account_id);
+  waiter.Wait();
+  SessionStateWaiter(session_manager::SessionState::ACTIVE).Wait();
+
+  EXPECT_EQ(initial_limiter,
+            chrome_session_manager->GetSessionLengthLimiterForTesting());
+  EXPECT_EQ(earlier_start_time,
+            local_state->GetInt64(prefs::kSessionStartTime));
 }
 
 class ChromeSessionManagerRmaTest : public ChromeSessionManagerTest {
