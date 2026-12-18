@@ -130,7 +130,10 @@ void RecentlyClosedTabsProvider::Start(const AutocompleteInput& input,
 #if BUILDFLAG(IS_ANDROID)
   // This provider exists for every Android omnibox when the feature is
   // enabled, so don't fall through to the desktop placeholder.
-  matches_.clear();
+  // `AutocompleteController` does not run this provider outside the Tab Search
+  // overlay, but stop anyway so that a load still pending from an earlier Tab
+  // Search query can never leave this query unfinished or add matches to it.
+  Stop(AutocompleteStopReason::kClobbered);
 #else
   // TODO(crbug.com/574631471): Remove this placeholder or replace it with real
   // results.
