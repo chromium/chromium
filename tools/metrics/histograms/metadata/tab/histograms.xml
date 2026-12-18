@@ -3102,30 +3102,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Tabs.ScrubbedInInterval.KeyPress" units="tabs"
-    expires_after="2023-05-07">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <summary>
-    This histogram records the number of tabs that are 'scrubbed' by key press
-    during a given interval of time (i.e. ctrl+tab navigation). For this metric,
-    a tab is considered 'scrubbed' if it was active for less than or equal to a
-    given amount of time.
-  </summary>
-</histogram>
-
-<histogram name="Tabs.ScrubbedInInterval.MousePress" units="tabs"
-    expires_after="2023-07-09">
-  <owner>corising@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <summary>
-    This histogram records the number of tabs that are 'scrubbed' by mouse press
-    during a given interval of time. For this metric, a tab is considered
-    'scrubbed' if it was active for less than or equal to a given amount of
-    time.
-  </summary>
-</histogram>
-
 <histogram name="Tabs.ScrubDistance" units="tabs" expires_after="2024-03-20">
   <owner>afakhry@chromium.org</owner>
   <owner>tclaiborne@chromium.org</owner>

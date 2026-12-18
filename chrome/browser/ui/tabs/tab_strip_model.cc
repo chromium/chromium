@@ -493,7 +493,6 @@ TabStripModel::TabStripModel(TabStripModelDelegate* delegate,
   if (group_model_factory) {
     group_model_ = group_model_factory->Create();
   }
-  scrubbing_metrics_.Init();
 }
 
 TabStripModel::~TabStripModel() {
@@ -1289,8 +1288,6 @@ void TabStripModel::ActivateTab(tabs::TabInterface* tab,
       << "Tab does not belong to this TabStripModel.";
 
   TRACE_EVENT0("ui", "TabStripModel::ActivateTab");
-
-  scrubbing_metrics_.IncrementPressCount(user_gesture);
 
   tabs::TabStripModelSelectionState new_model = selection_model_;
   SetSelectedTab(new_model, tab);

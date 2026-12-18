@@ -34,7 +34,6 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_selection_state.h"
-#include "chrome/browser/ui/tabs/tab_strip_scrubbing_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -1632,8 +1631,6 @@ class TabStripModel {
   // TabStripModel is not re-entrancy safe. This member is used to guard public
   // methods that mutate state of `selection_model_` or `contents_data_`.
   bool reentrancy_guard_ = false;
-
-  TabStripScrubbingMetrics scrubbing_metrics_;
 
   // Tracks whether a modal UI is showing.
   bool showing_modal_ui_ = false;

@@ -373,7 +373,6 @@ if (!is_android) {
       "tab_strip_model_delegate.h",
       "tab_strip_model_stats_recorder.h",
       "tab_strip_prefs.h",
-      "tab_strip_scrubbing_metrics.h",
       "tab_strip_user_gesture_details.h",
     ]
 
@@ -397,7 +396,6 @@ if (!is_android) {
       "tab_strip_model_delegate.cc",
       "tab_strip_model_stats_recorder.cc",
       "tab_strip_prefs.cc",
-      "tab_strip_scrubbing_metrics.cc",
     ]
 
     deps = [
