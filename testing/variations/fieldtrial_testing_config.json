@@ -19465,6 +19465,25 @@
             ]
         }
     ],
+    "SettingsIaReorganization": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Direction1",
+                    "params": {
+                        "arm": "direction_1"
+                    },
+                    "enable_features": [
+                        "SettingsIaReorganization"
+                    ]
+                }
+            ]
+        }
+    ],
     "ShaderDiskCacheBackendExperiment": [
         {
             "platforms": [
