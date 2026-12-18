@@ -12,6 +12,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -35,8 +36,11 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
+#include "chrome/browser/ui/views/agents/agent_shared_tabs_controller.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/tabs/public/tab_interface.h"
@@ -388,6 +392,11 @@ class AgentSidePanelView : public views::View {
                                  views::MinimumFlexSizeRule::kScaleToZero,
                                  views::MaximumFlexSizeRule::kUnbounded));
 
+    if (base::FeatureList::IsEnabled(features::kAgentsSharedTabsIndicator)) {
+      shared_tabs_chip_ =
+          header->AddChildView(std::make_unique<AgentSharedTabsChip>());
+    }
+
     open_in_pip_button_ = header->AddChildView(CreateHeaderButton(
         base::BindRepeating(&AgentSidePanelView::HandleOpenInPip,
                             base::Unretained(this)),
@@ -396,7 +405,6 @@ class AgentSidePanelView : public views::View {
     open_in_pip_button_->SetProperty(
         views::kElementIdentifierKey,
         AgentSidePanelCoordinator::kOpenInPipButtonElementId);
-
     open_in_tab_button_ = header->AddChildView(CreateHeaderButton(
         base::BindRepeating(&AgentSidePanelView::HandleOpenInTab,
                             base::Unretained(this)),
@@ -449,6 +457,8 @@ class AgentSidePanelView : public views::View {
                       : title);
   }
 
+  AgentSharedTabsChip* shared_tabs_chip() { return shared_tabs_chip_; }
+
   void ClearCallbacks() {
     on_open_in_pip_.Reset();
     on_open_in_tab_.Reset();
@@ -482,6 +492,7 @@ class AgentSidePanelView : public views::View {
 
   raw_ptr<views::ImageView> icon_view_ = nullptr;
   raw_ptr<views::Label> title_label_ = nullptr;
+  raw_ptr<AgentSharedTabsChip> shared_tabs_chip_ = nullptr;
   raw_ptr<views::ImageButton> open_in_pip_button_ = nullptr;
   raw_ptr<views::ImageButton> open_in_tab_button_ = nullptr;
   raw_ptr<views::ImageButton> close_button_ = nullptr;
@@ -563,6 +574,7 @@ AgentSidePanelCoordinator::~AgentSidePanelCoordinator() {
   pending_user_close_pane_id_.reset();
   displayed_web_contents_ = nullptr;
   displayed_pane_.reset();
+  shared_tabs_controller_.reset();
 
   if (view_) {
     view_->ClearWebContents();
@@ -582,6 +594,16 @@ AgentSidePanelCoordinator::GetDisplayedWebContentsForTesting() const {
   return view_ ? view_->GetWebContents() : nullptr;
 }
 
+AgentSharedTabsChip* AgentSidePanelCoordinator::GetSharedTabsChipForTesting()
+    const {
+  return view_ ? view_->shared_tabs_chip() : nullptr;
+}
+
+AgentSharedTabsController*
+AgentSidePanelCoordinator::GetSharedTabsControllerForTesting() const {
+  return shared_tabs_controller_.get();
+}
+
 void AgentSidePanelCoordinator::TriggerOpenInTabForTesting() {
   OnOpenInTabClicked();
 }
@@ -594,6 +616,9 @@ void AgentSidePanelCoordinator::DetachPaneWebContents(
     content::WebContents* web_contents) {
   if (view_ && view_->GetWebContents() == web_contents) {
     view_->ClearWebContents();
+    if (shared_tabs_controller_) {
+      shared_tabs_controller_->SetPane({}, std::nullopt);
+    }
   }
   if (displayed_web_contents_ == web_contents) {
     if (displayed_pane_.has_value() &&
@@ -658,7 +683,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
     displayed_pane_ = std::move(bound_pane);
     displayed_web_contents_ = desired_wc;
     if (view_) {
-      UpdateHeaderForAgent(displayed_pane_->agent_id);
+      UpdateHeaderForPane(*displayed_pane_);
       view_->SetWebContents(desired_wc, displayed_pane_->agent_id);
     }
     if (!side_panel_ui->IsSidePanelEntryShowing(key) || is_hiding_) {
@@ -688,7 +713,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
 
 void AgentSidePanelCoordinator::OnAgentsChanged() {
   if (displayed_pane_.has_value()) {
-    UpdateHeaderForAgent(displayed_pane_->agent_id);
+    UpdateHeaderForPane(*displayed_pane_);
   }
 }
 
@@ -730,6 +755,9 @@ void AgentSidePanelCoordinator::OnEntryHideCancelled(SidePanelEntry* entry) {
 void AgentSidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry,
                                               SidePanelEntryHideReason reason) {
   is_hiding_ = false;
+  if (shared_tabs_controller_) {
+    shared_tabs_controller_->SetPane({}, std::nullopt);
+  }
   if (view_) {
     view_->ClearWebContents();
   }
@@ -758,9 +786,15 @@ std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
       base::BindOnce(&AgentSidePanelCoordinator::OnViewDestroyed,
                      base::Unretained(this)));
   view_ = panel_view.get();
+  if (AgentSharedTabsChip* chip = view_->shared_tabs_chip()) {
+    shared_tabs_controller_ =
+        std::make_unique<AgentSharedTabsController>(*agent_service_, *chip);
+  } else {
+    shared_tabs_controller_.reset();
+  }
 
   if (displayed_pane_.has_value()) {
-    UpdateHeaderForAgent(displayed_pane_->agent_id);
+    UpdateHeaderForPane(*displayed_pane_);
     if (content::WebContents* wc =
             pane_manager_->GetWebContents(displayed_pane_->pane_id)) {
       displayed_web_contents_ = wc;
@@ -770,16 +804,18 @@ std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
   return panel_view;
 }
 
-void AgentSidePanelCoordinator::UpdateHeaderForAgent(
-    const extensions::ExtensionId& agent_id) {
+void AgentSidePanelCoordinator::UpdateHeaderForPane(const AgentPaneInfo& pane) {
   if (!view_) {
     return;
   }
-  const Agent* agent = agent_service_->GetAgent(agent_id);
+  const Agent* agent = agent_service_->GetAgent(pane.agent_id);
   if (agent) {
     view_->UpdateHeader(agent->icon, agent->title);
   } else {
     view_->UpdateHeader(Agent::GetPlaceholderIcon(), std::u16string());
+  }
+  if (shared_tabs_controller_) {
+    shared_tabs_controller_->SetPane(pane.agent_id, pane.conversation_id);
   }
 }
 
@@ -819,6 +855,7 @@ void AgentSidePanelCoordinator::ClearToolbarActiveAgent() {
 }
 
 void AgentSidePanelCoordinator::OnViewDestroyed() {
+  shared_tabs_controller_.reset();
   view_ = nullptr;
 }
 

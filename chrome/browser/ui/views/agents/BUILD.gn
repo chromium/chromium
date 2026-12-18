@@ -111,6 +111,7 @@ source_set("agents") {
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
     "//chrome/app/theme:theme_resources",
+    "//chrome/app/vector_icons",
     "//chrome/browser/agents:prefs",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/themes",
@@ -135,6 +136,38 @@ source_set("agents") {
   ]
 }
 
+source_set("shared_tabs") {
+  sources = [
+    "agent_shared_tabs_chip.cc",
+    "agent_shared_tabs_chip.h",
+    "agent_shared_tabs_controller.cc",
+    "agent_shared_tabs_controller.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//chrome/browser/agents",
+    "//components/tabs:public",
+    "//extensions/common",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/views",
+  ]
+
+  deps = [
+    "//base:i18n",
+    "//chrome/app:generated_resources",
+    "//chrome/app/vector_icons",
+    "//chrome/browser/ui:tab_ui_helper",
+    "//components/strings:components_strings",
+    "//components/url_formatter",
+    "//content/public/browser",
+    "//ui/color:color_headers",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+}
+
 source_set("side_panel_coordinator") {
   sources = [
     "agent_side_panel_coordinator.cc",
@@ -154,6 +187,7 @@ source_set("side_panel_coordinator") {
 
   deps = [
     ":agents",
+    ":shared_tabs",
     "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser:file_select_helper",
@@ -164,6 +198,7 @@ source_set("side_panel_coordinator") {
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/common:chrome_features",
     "//components/input",
     "//components/tabs:public",
     "//components/vector_icons",
@@ -187,12 +222,14 @@ source_set("unit_tests") {
     "agent_conversation_summary_unittest.cc",
     "agent_install_dialog_unittest.cc",
     "agent_notification_center_button_unittest.cc",
+    "agent_shared_tabs_chip_unittest.cc",
     "agent_task_permission_dialog_unittest.cc",
     "agent_toolbar_buttons_container_unittest.cc",
   ]
   deps = [
     ":actuation_overlay",
     ":agents",
+    ":shared_tabs",
     ":task_permission_dialog",
     "//base/test:test_support",
     "//base/version_info",
@@ -252,6 +289,7 @@ source_set("browser_tests") {
   ]
   deps = [
     ":agents",
+    ":shared_tabs",
     ":side_panel_coordinator",
     ":task_permission_dialog",
     "//base/test:test_support",

@@ -127,6 +127,10 @@ BASE_FEATURE(kAgentsOriginGating, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables the <chrome-agent-permission> custom element for agent extensions.
 BASE_FEATURE(kAgentsPermissionElement, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables the shared tabs indicator chip and bubble in agent side panel
+// headers.
+BASE_FEATURE(kAgentsSharedTabsIndicator, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables stricter cryptography settings for CNSA2 compliance. This is not
 // needed for security, but may be required by some organizations.
 BASE_FEATURE(kCryptographyComplianceCnsa, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1492,8 +1496,8 @@ BASE_FEATURE_PARAM(bool,
 // services (which do not register startup observers or perform proactive
 // background work at profile startup) are instantiated lazily on demand.
 //
-// TODO(crbug.com/527272238): Temporarily disabled due to increased renderer hangs on
-// ChromeOS caused by extension API resource managers
+// TODO(crbug.com/527272238): Temporarily disabled due to increased renderer
+// hangs on ChromeOS caused by extension API resource managers
 BASE_FEATURE_PARAM(bool,
                    kLazyKeyedServiceInstantiationExtensionsChromeOSResources,
                    &kLazyKeyedServiceInstantiation,

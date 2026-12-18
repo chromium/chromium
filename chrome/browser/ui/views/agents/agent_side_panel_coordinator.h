@@ -34,6 +34,8 @@ class View;
 
 namespace agents {
 
+class AgentSharedTabsChip;
+class AgentSharedTabsController;
 class AgentSidePanelView;
 
 // Window-scoped coordinator that owns an `AgentPaneHost` registration and
@@ -81,6 +83,8 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
 
   // Test helpers.
   content::WebContents* GetDisplayedWebContentsForTesting() const;
+  AgentSharedTabsChip* GetSharedTabsChipForTesting() const;
+  AgentSharedTabsController* GetSharedTabsControllerForTesting() const;
   void TriggerOpenInTabForTesting();
   void TriggerCloseForTesting();
 
@@ -106,7 +110,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   void DetachPaneWebContents(content::WebContents* web_contents);
   void SyncSidePanelToActiveTab();
   std::unique_ptr<views::View> CreateSidePanelView(SidePanelEntryScope& scope);
-  void UpdateHeaderForAgent(const extensions::ExtensionId& agent_id);
+  void UpdateHeaderForPane(const AgentPaneInfo& pane);
   void UpdateToolbarActiveAgent(const extensions::ExtensionId& agent_id);
   void ClearToolbarActiveAgent();
   void OnViewDestroyed();
@@ -120,6 +124,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   const raw_ptr<AgentPaneManager> pane_manager_;
 
   raw_ptr<AgentSidePanelView> view_ = nullptr;
+  std::unique_ptr<AgentSharedTabsController> shared_tabs_controller_;
   std::optional<AgentPaneInfo> displayed_pane_;
   raw_ptr<content::WebContents> displayed_web_contents_ = nullptr;
   extensions::ExtensionId highlighted_toolbar_agent_id_;

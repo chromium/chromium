@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -661,6 +662,117 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
     EXPECT_EQ(target_tab->GetContents(), tab_strip->GetActiveWebContents());
     EXPECT_EQ(agent_url, pane_wc->GetLastCommittedURL());
   }
+}
+
+class AgentSidePanelCoordinatorSharedTabsDisabledBrowserTest
+    : public AgentSidePanelCoordinatorBrowserTest {
+ public:
+  AgentSidePanelCoordinatorSharedTabsDisabledBrowserTest() {
+    shared_tabs_feature_list_.InitAndDisableFeature(
+        features::kAgentsSharedTabsIndicator);
+  }
+
+ private:
+  base::test::ScopedFeatureList shared_tabs_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsDisabledBrowserTest,
+                       SharedTabsChipHiddenWhenFeatureDisabled) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab1 = tab_strip->GetActiveTab();
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {tab1->GetHandle()};
+  auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(nullptr, coordinator()->GetSharedTabsChipForTesting());
+  EXPECT_EQ(nullptr, coordinator()->GetSharedTabsControllerForTesting());
+}
+
+class AgentSidePanelCoordinatorSharedTabsBrowserTest
+    : public AgentSidePanelCoordinatorBrowserTest {
+ private:
+  base::test::ScopedFeatureList shared_tabs_feature_list_{
+      features::kAgentsSharedTabsIndicator};
+};
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
+                       SharedTabsChipTracksPaneConversationUpdatesAndSwaps) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab1 = tab_strip->GetActiveTab();
+  tabs::TabInterface* tab2 = AppendBackgroundTab();
+  AppendBackgroundTab();
+
+  Agent::Conversation::Task task1;
+  task1.title = u"Task 1";
+  task1.permissions.allowed_read_tabs.insert(tab1->GetHandle());
+  ASSERT_TRUE(
+      agent_service()->StartTask(kAgentIdA, "conv-1", std::move(task1)));
+
+  Agent::Conversation::Task task2;
+  task2.title = u"Task 2";
+  task2.permissions.allowed_write_tabs.insert(tab1->GetHandle());
+  task2.permissions.allowed_read_tabs.insert(tab2->GetHandle());
+  ASSERT_TRUE(
+      agent_service()->StartTask(kAgentIdA, "conv-2", std::move(task2)));
+
+  CreatePaneOptions opts_a;
+  opts_a.url = GURL("https://agent-a.example/chat");
+  opts_a.mode = AgentPaneMode::kCobrowse;
+  opts_a.target_tabs = {tab1->GetHandle()};
+  opts_a.conversation_id = "conv-1";
+  auto pane_a = pane_manager()->CreatePane(kAgentIdA, std::move(opts_a));
+  ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+
+  AgentSharedTabsChip* chip = coordinator()->GetSharedTabsChipForTesting();
+  ASSERT_NE(nullptr, chip);
+  EXPECT_TRUE(chip->GetVisible());
+  EXPECT_EQ(u"1 tab", chip->GetText());
+
+  // Switching the pane's conversation updates the chip synchronously.
+  auto switched =
+      pane_manager()->SetPaneConversation(kAgentIdA, pane_a->pane_id, "conv-2");
+  ASSERT_TRUE(switched.has_value()) << switched.error();
+  EXPECT_EQ(u"2 tabs", chip->GetText());
+
+  // Dropping conv-2 prunes the pane's conversation back to std::nullopt,
+  // falling back to the union of remaining tasks (conv-1's preserved 1 tab).
+  Agent::Conversation remaining;
+  remaining.id = "conv-1";
+  ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {remaining}));
+  EXPECT_EQ(u"1 tab", chip->GetText());
+
+  // Switching to an unbound tab hides the side panel.
+  tab_strip->ActivateTabAt(2);
+  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(nullptr, coordinator()->GetSharedTabsChipForTesting());
+  EXPECT_EQ(nullptr, coordinator()->GetSharedTabsControllerForTesting());
+
+  // Switching to a tab bound to a different agent updates the chip.
+  CreatePaneOptions opts_b;
+  opts_b.url = GURL("https://agent-b.example/chat");
+  opts_b.mode = AgentPaneMode::kCobrowse;
+  opts_b.target_tabs = {tab2->GetHandle()};
+  auto pane_b = pane_manager()->CreatePane(kAgentIdB, std::move(opts_b));
+  ASSERT_TRUE(pane_b.has_value()) << pane_b.error();
+
+  tab_strip->ActivateTabAt(1);
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  chip = coordinator()->GetSharedTabsChipForTesting();
+  ASSERT_NE(nullptr, chip);
+  EXPECT_EQ(u"0 tabs", chip->GetText());
+
+  // Switching directly between two bound tabs swaps panes in place and updates
+  // the chip back to agent A's shared tab without hiding the side panel.
+  tab_strip->ActivateTabAt(0);
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  chip = coordinator()->GetSharedTabsChipForTesting();
+  ASSERT_NE(nullptr, chip);
+  EXPECT_EQ(u"1 tab", chip->GetText());
 }
 
 }  // namespace

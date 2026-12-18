@@ -9336,6 +9336,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENT_PERMISSION_PROMPT_IDLE" desc="Placeholder status shown when no permissions have been requested." translateable="false">
           No permissions requested
         </message>
+        <message name="IDS_AGENTS_SHARED_TABS_CHIP_LABEL" desc="Placeholder label for the side panel header chip showing how many tabs are shared with an agent. [ICU Syntax]" translateable="false">
+          {COUNT, plural, =1 {1 tab} other {# tabs}}
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_CHIP_TOOLTIP" desc="Placeholder tooltip and accessible name for the side panel header chip indicating how many tabs are shared with an agent. [ICU Syntax]" translateable="false">
+          {COUNT, plural, =1 {1 tab shared with <ph name="AGENT_NAME">{AGENT_NAME}<ex>Example Agent</ex></ph>} other {# tabs shared with <ph name="AGENT_NAME">{AGENT_NAME}<ex>Example Agent</ex></ph>}}
+        </message>
+        <message name="IDS_AGENTS_SHARED_TABS_CHIP_TOOLTIP_DEFAULT_AGENT" desc="Placeholder fallback tooltip and accessible name for the side panel header chip when the agent name is unavailable. [ICU Syntax]" translateable="false">
+          {COUNT, plural, =1 {1 tab shared with this agent} other {# tabs shared with this agent}}
+        </message>
       </if>
 
       <!-- Bookmarks strings -->
