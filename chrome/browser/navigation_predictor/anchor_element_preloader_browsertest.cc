@@ -17,6 +17,7 @@
 #include "base/test/task_environment.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
+#include "chrome/browser/navigation_predictor/navigation_predictor_features.h"
 #include "chrome/browser/predictors/loading_predictor.h"
 #include "chrome/browser/predictors/loading_predictor_factory.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
@@ -34,10 +35,12 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/preloading_test_util.h"
 #include "net/base/features.h"
 #include "net/base/isolation_info.h"
 #include "net/base/network_anonymization_key.h"
+#include "net/base/schemeful_site.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -477,7 +480,21 @@ IN_PROC_BROWSER_TEST_F(AnchorElementSetIsNavigationInDomainBrowserTest,
       /*content::PredictorConfusionMatrix::kFalseNegative*/ 3, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(AnchorElementPreloaderBrowserTest,
+class AnchorElementPreloaderTargetNakDisabledBrowserTest
+    : public AnchorElementPreloaderBrowserTest {
+ public:
+  AnchorElementPreloaderTargetNakDisabledBrowserTest() = default;
+  ~AnchorElementPreloaderTargetNakDisabledBrowserTest() override = default;
+
+  std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
+    std::vector<base::test::FeatureRef> disabled =
+        AnchorElementPreloaderBrowserTest::GetDisabledFeatures();
+    disabled.push_back(features::kAnchorElementPreconnectTargetNak);
+    return disabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(AnchorElementPreloaderTargetNakDisabledBrowserTest,
                        PreconnectNetworkAnonymizationKey) {
   const GURL& url = GetTestURL("/one_anchor.html");
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
@@ -583,6 +600,74 @@ IN_PROC_BROWSER_TEST_F(AnchorElementPreloaderConnectionAllowlistBrowserTest,
   WaitForPreresolveCountForURL(1);
   EXPECT_EQ(1, preresolve_count_);
   EXPECT_EQ(last_preresolve_success_, false);
+}
+
+class AnchorElementPreloaderTargetNakBrowserTest
+    : public AnchorElementPreloaderBrowserTest {
+ public:
+  AnchorElementPreloaderTargetNakBrowserTest() = default;
+  ~AnchorElementPreloaderTargetNakBrowserTest() override = default;
+
+  std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures() override {
+    std::vector<base::test::FeatureRefAndParams> enabled =
+        AnchorElementPreloaderBrowserTest::GetEnabledFeatures();
+    enabled.push_back({features::kAnchorElementPreconnectTargetNak, {}});
+    return enabled;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(AnchorElementPreloaderTargetNakBrowserTest,
+                       PreconnectUsesTargetNakForPrimaryMainFrame) {
+  const GURL& url = GetTestURL("/one_anchor.html");
+  EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  SimulateMouseDownElementWithId("anchor1");
+
+  WaitForPreresolveCountForURL(1);
+  EXPECT_EQ(1, preresolve_count_);
+
+  EXPECT_EQ(last_network_anonymization_key_,
+            net::NetworkAnonymizationKey::CreateSameSite(
+                net::SchemefulSite(GURL(kOrigin1))));
+  EXPECT_NE(last_network_anonymization_key_,
+            GetPrimaryMainFrame()
+                ->GetIsolationInfoForSubresources()
+                .network_anonymization_key());
+}
+
+IN_PROC_BROWSER_TEST_F(AnchorElementPreloaderTargetNakBrowserTest,
+                       PreconnectUsesSubresourceNakForSubframe) {
+  const GURL& url = GetTestURL("/iframe_anchor.html");
+  EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+
+  GURL cross_origin_url = https_server_->GetURL("b.com", "/iframe.html");
+  content::RenderFrameHost* main_frame = GetPrimaryMainFrame();
+  EXPECT_TRUE(content::NavigateIframeToURL(
+      browser()->GetTabStripModel()->GetActiveWebContents(), "iframe1",
+      cross_origin_url));
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(iframe);
+  EXPECT_EQ(iframe->GetLastCommittedURL(), cross_origin_url);
+  content::WaitForHitTestData(iframe);
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  gfx::Point point =
+      gfx::ToFlooredPoint(iframe->GetView()->TransformPointToRootCoordSpaceF(
+          content::GetCenterCoordinatesOfElementWithId(iframe,
+                                                       "iframe_anchor")));
+
+  content::SimulateMouseEvent(web_contents,
+                              blink::WebMouseEvent::Type::kMouseDown,
+                              blink::WebMouseEvent::Button::kLeft, point);
+
+  WaitForPreresolveCountForURL(1);
+  EXPECT_EQ(1, preresolve_count_);
+  EXPECT_EQ(
+      last_network_anonymization_key_,
+      iframe->GetIsolationInfoForSubresources().network_anonymization_key());
+  EXPECT_NE(last_network_anonymization_key_,
+            net::NetworkAnonymizationKey::CreateSameSite(
+                net::SchemefulSite(GURL(kOrigin1))));
 }
 
 }  // namespace
