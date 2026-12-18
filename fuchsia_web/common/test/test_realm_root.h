@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/fuchsia/test_log_listener_safe.h"
 
@@ -46,8 +47,9 @@ class TestRealmRoot {
   void Teardown();
 
   // Registers a component moniker (relative to this realm root, e.g.
-  // "cast_runner") that is expected to terminate abnormally. The test will
-  // fail if the specified component terminates normally or is never observed
+  // "cast_runner") that is expected to terminate abnormally at least once.
+  // Any observed stop for the component is expected to be abnormal, and the
+  // test will fail if the component terminates normally or is never observed
   // to stop.
   void ExpectAbnormalTermination(std::string_view relative_moniker);
 
@@ -78,7 +80,8 @@ class TestRealmRoot {
 
   fuchsia::component::EventStreamPtr event_stream_;
   base::flat_set<std::string> running_components_;
-  base::flat_set<std::string> expected_abnormal_terminations_;
+  // Maps registered component monikers to whether a stop event was observed.
+  base::flat_map<std::string, bool> expected_abnormal_terminations_;
 
   fidl::Client<fuchsia_logger::Log> log_client_;
   base::TestLogListenerSafe log_listener_;

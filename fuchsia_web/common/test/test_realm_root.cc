@@ -32,7 +32,6 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_run_loop_timeout.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace test {
@@ -266,8 +265,8 @@ void TestRealmRoot::ListenNext() {
 
 void TestRealmRoot::ExpectAbnormalTermination(
     std::string_view relative_moniker) {
-  expected_abnormal_terminations_.insert(
-      base::StrCat({realm_prefix_, relative_moniker}));
+  expected_abnormal_terminations_.try_emplace(
+      base::StrCat({realm_prefix_, relative_moniker}), false);
 }
 
 void TestRealmRoot::OnEvents(std::vector<fuchsia::component::Event> events) {
@@ -296,8 +295,12 @@ void TestRealmRoot::OnEvents(std::vector<fuchsia::component::Event> events) {
       }
       CHECK(event.has_payload() && event.payload().is_stopped());
       const auto& stopped = event.payload().stopped();
+      const auto it = expected_abnormal_terminations_.find(moniker);
       const bool expect_normal_termination =
-          expected_abnormal_terminations_.erase(moniker) == 0;
+          it == expected_abnormal_terminations_.end();
+      if (!expect_normal_termination) {
+        it->second = true;
+      }
       const bool terminated_normally = IsNormalTermination(stopped);
       EXPECT_EQ(terminated_normally, expect_normal_termination)
           << "Component '" << moniker
@@ -339,8 +342,11 @@ void TestRealmRoot::Teardown() {
   EXPECT_TRUE(
       base::test::RunUntil([this]() { return running_components_.empty(); }));
 
-  EXPECT_THAT(expected_abnormal_terminations_, ::testing::IsEmpty())
-      << "Abnormal termination expected for non-existent component(s)";
+  for (const auto& [moniker, observed] : expected_abnormal_terminations_) {
+    EXPECT_TRUE(observed)
+        << "Abnormal termination expected for non-existent component '"
+        << moniker << "'";
+  }
 }
 
 void TestRealmRoot::PrintLogMessage(const fuchsia_logger::LogMessage& message) {
