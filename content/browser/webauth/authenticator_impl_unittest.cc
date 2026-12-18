@@ -5007,11 +5007,22 @@ class VirtualAuthenticatorSignalTest : public AuthenticatorImplTest {
     virt_auth_options.protocol = device::ProtocolVersion::kCtap2;
     virt_auth_options.transport = device::FidoTransportProtocol::kInternal;
     virt_auth_options.has_resident_key = true;
+    virt_auth_options.maximum_credential_count_per_rp_and_user = 2;
     authenticator_ =
         virtual_authenticator_manager
             ->AddAuthenticatorAndReturnNonOwningPointer(virt_auth_options);
 
     // Make a credential.
+    credential_id_ = CreateResidentCredential();
+  }
+
+  void TearDown() override {
+    authenticator_ = nullptr;
+    AuthenticatorImplTest::TearDown();
+  }
+
+ protected:
+  std::vector<uint8_t> CreateResidentCredential() {
     PublicKeyCredentialCreationOptionsPtr options =
         GetTestPublicKeyCredentialCreationOptions();
     options->user.id = kUserId;
@@ -5021,16 +5032,10 @@ class VirtualAuthenticatorSignalTest : public AuthenticatorImplTest {
         device::ResidentKeyRequirement::kRequired;
     MakeCredentialResult result =
         AuthenticatorMakeCredential(std::move(options));
-    ASSERT_EQ(result.status, AuthenticatorStatus::SUCCESS);
-    credential_id_ = result.response->info->raw_id;
+    CHECK_EQ(result.status, AuthenticatorStatus::SUCCESS);
+    return result.response->info->raw_id;
   }
 
-  void TearDown() override {
-    authenticator_ = nullptr;
-    AuthenticatorImplTest::TearDown();
-  }
-
- protected:
   // The id of the credential created during test setup.
   std::vector<uint8_t> credential_id_;
 
@@ -5064,6 +5069,37 @@ TEST_F(VirtualAuthenticatorSignalTest, SignalUnknownCredentialId) {
     options->unknown_credential_id = credential_id_;
     AuthenticatorReport(std::move(options));
     EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
+  }
+}
+
+TEST_F(VirtualAuthenticatorSignalTest, SignalUnknownCredentialBackedUp) {
+  // Create a second resident credential for the same (RP ID, user ID) so that
+  // `credential_id_` is backed up and `second_credential_id` is primary.
+  const std::vector<uint8_t> second_credential_id = CreateResidentCredential();
+  ASSERT_NE(credential_id_, second_credential_id);
+  ASSERT_TRUE(authenticator_->FindRegistration(credential_id_));
+  ASSERT_TRUE(authenticator_->FindRegistration(second_credential_id));
+
+  {
+    // Signaling an older backed-up credential as unknown takes no action.
+    PublicKeyCredentialReportOptionsPtr options =
+        GetTestPublicKeyCredentialReportOptions();
+    options->relying_party_id = kTestRelyingPartyId;
+    options->unknown_credential_id = credential_id_;
+    AuthenticatorReport(std::move(options));
+    EXPECT_TRUE(authenticator_->FindRegistration(credential_id_));
+    EXPECT_TRUE(authenticator_->FindRegistration(second_credential_id));
+  }
+  {
+    // Signaling the primary credential as unknown removes both the primary and
+    // backed-up credentials for that (RP ID, user ID).
+    PublicKeyCredentialReportOptionsPtr options =
+        GetTestPublicKeyCredentialReportOptions();
+    options->relying_party_id = kTestRelyingPartyId;
+    options->unknown_credential_id = second_credential_id;
+    AuthenticatorReport(std::move(options));
+    EXPECT_FALSE(authenticator_->FindRegistration(credential_id_));
+    EXPECT_FALSE(authenticator_->FindRegistration(second_credential_id));
   }
 }
 

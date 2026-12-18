@@ -808,7 +808,7 @@ void UpdateVirtualAuthenticatorUserCreds(RenderFrameHost* render_frame_host,
 
 void DeleteVirtualAuthenticatorCreds(
     RenderFrameHost* render_frame_host,
-    const std::vector<uint8_t>& passkey_credential_id,
+    base::span<const uint8_t> passkey_credential_id,
     std::string_view relying_party_id) {
   FrameTreeNode* frame_tree_node =
       static_cast<RenderFrameHostImpl*>(render_frame_host)->frame_tree_node();
@@ -820,13 +820,8 @@ void DeleteVirtualAuthenticatorCreds(
   }
   for (VirtualAuthenticator* authenticator :
        virtual_authenticator_manager->GetAuthenticators()) {
-    if (const device::VirtualFidoDevice::RegistrationData* registration =
-            authenticator->FindRegistration(passkey_credential_id);
-        registration && registration->rp &&
-        registration->rp->id == relying_party_id) {
-      authenticator->RemoveRegistration(passkey_credential_id);
-      return;
-    }
+    authenticator->SignalUnknownCredential(relying_party_id,
+                                           passkey_credential_id);
   }
 }
 

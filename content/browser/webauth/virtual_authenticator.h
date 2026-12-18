@@ -5,9 +5,12 @@
 #ifndef CONTENT_BROWSER_WEBAUTH_VIRTUAL_AUTHENTICATOR_H_
 #define CONTENT_BROWSER_WEBAUTH_VIRTUAL_AUTHENTICATOR_H_
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -75,6 +78,9 @@ class CONTENT_EXPORT VirtualAuthenticator
     bool default_backup_eligibility = false;
     bool default_backup_state = false;
     bool has_cmtg_key = false;
+    // Maximum number of resident credentials stored per (RP ID, user ID) pair.
+    // Must be at least 1.
+    size_t maximum_credential_count_per_rp_and_user = 1;
   };
 
   using GetLargeBlobCallback =
@@ -118,6 +124,12 @@ class CONTENT_EXPORT VirtualAuthenticator
   // Remove a credential identified by |key_handle|. Returns true if the
   // credential was found and removed, false otherwise.
   bool RemoveRegistration(const std::vector<uint8_t>& key_handle);
+
+  // Handles a WebAuthn signalUnknownCredential signal. For resident
+  // credentials, only matches the most recently created credential for an
+  // (RP ID, user ID) pair and removes all credentials stored for that pair.
+  void SignalUnknownCredential(std::string_view relying_party_id,
+                               base::span<const uint8_t> credential_id);
 
   // Updates the name and display name of registrations matching
   // |relying_party_id| and |user_id|.
@@ -234,6 +246,7 @@ class CONTENT_EXPORT VirtualAuthenticator
   const bool has_hmac_secret_;
   const bool has_hmac_secret_mc_;
   const bool has_cmtg_key_;
+  const size_t maximum_credential_count_per_rp_and_user_;
   bool is_user_verified_ = true;
   const std::string unique_id_;
   bool is_user_present_;
