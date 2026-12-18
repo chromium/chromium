@@ -1126,15 +1126,10 @@ void InspectorEmulationAgent::Trace(Visitor* visitor) const {
 protocol::Response InspectorEmulationAgent::setDisabledImageTypes(
     std::unique_ptr<protocol::Array<protocol::Emulation::DisabledImageType>>
         disabled_types) {
-  if (disabled_types->size() > 0 && !enabled_)
-    InnerEnable();
-  disabled_image_types_.Clear();
-  String prefix = "image/";
   namespace DisabledImageTypeEnum = protocol::Emulation::DisabledImageTypeEnum;
-  for (protocol::Emulation::DisabledImageType type : *disabled_types) {
+  for (const auto& type : *disabled_types) {
     if (DisabledImageTypeEnum::Avif == type ||
         DisabledImageTypeEnum::Webp == type) {
-      disabled_image_types_.Set(StrCat({prefix, type}), true);
       continue;
     }
 #if BUILDFLAG(ENABLE_JXL_DECODER)
@@ -1143,12 +1138,18 @@ protocol::Response InspectorEmulationAgent::setDisabledImageTypes(
     // ENABLE_JXL_DECODER.
     if (DisabledImageTypeEnum::Jxl == type &&
         base::FeatureList::IsEnabled(features::kJXLImageFormat)) {
-      disabled_image_types_.Set(StrCat({prefix, type}), true);
       continue;
     }
 #endif
-    disabled_image_types_.Clear();
     return protocol::Response::InvalidParams("Invalid image type");
+  }
+
+  if (!disabled_types->empty()) {
+    InnerEnable();
+  }
+  disabled_image_types_.Clear();
+  for (const auto& type : *disabled_types) {
+    disabled_image_types_.Set(StrCat({"image/", type}), true);
   }
   return protocol::Response::Success();
 }

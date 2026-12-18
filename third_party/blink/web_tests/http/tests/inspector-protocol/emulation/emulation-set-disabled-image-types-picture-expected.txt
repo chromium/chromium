@@ -5,4 +5,8 @@ Image request Accept header: image/jxl,image/avif,image/apng,image/svg+xml,image
 With emulation (avif disabled):
 Expected png image: http://127.0.0.1:8000/inspector-protocol/emulation/resources/test.png
 Image request Accept header: image/jxl,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8
+With emulation (invalid input):
+Error: Invalid image type
+Expected png image: http://127.0.0.1:8000/inspector-protocol/emulation/resources/test.png
+Image request Accept header: image/jxl,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8
 
