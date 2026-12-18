@@ -1,0 +1,15 @@
+upstream {
+  commit: "51dbb36fe1b4037b64bc90a44f60432b7d55fc85"
+  artifacts {
+    git {
+      repository: "https://github.com/google/mediapipe"
+      commit: "51dbb36fe1b4037b64bc90a44f60432b7d55fc85"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

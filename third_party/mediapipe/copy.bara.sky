@@ -1,0 +1,57 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob(
+        ["**"],
+        exclude = [
+            # Directories
+            "**.git/**",
+            "**docs/**",
+            "**ios/**",
+            "**java/**",
+            "**models/**",
+            "**objc/**",
+            "**python/**",
+            "**vision/**",
+            "**web/**",
+
+            # Suffixes
+            "**py",
+
+            # Wildcards
+            "**example**",
+            "**test**",
+        ],
+    ) + glob([
+        # Exceptions to the exclude list. See "Update instructions" in
+        # README.chromium.
+        "**objc/CFHolder.h",
+        "**objc/util.cc",
+        "**objc/util.h",
+        "**web/jspi_check.h",
+    ]),
+    transformations = [
+        patch.apply(patches = [
+            "patches/0001-Fix-sentencepiece-include.patch",
+            "patches/compile-with-clang.patch",
+            "patches/compile-with-gpu-on-windows.patch",
+            "patches/fix-FormatMessage-win-api-usage.patch",
+            "patches/make-matrix-string-functions-conditional.patch",
+            "patches/matrix_undefine_exceptions.patch",
+            "patches/no-consume.patch",
+            "patches/remove-absl-flag-in-inference_calculator_utils.patch",
+            "patches/remove-absl-flag-in-resource_util_default.cc.patch",
+            "patches/remove-mediapipe-op-resolver-default-value.patch",
+            "patches/remove-resource_util_windows.cc-functionality.patch",
+            "patches/remove-unused-absl-check-include.patch",
+            "patches/remove-xnnpack-from-cpu-delegate.patch",
+            "patches/replace-absl-log-usages.patch",
+            "patches/restore-mp-status-macros.patch",
+            "patches/set-executable-bit-for-files-with-shebang.patch",
+            "patches/unnecessary-const.patch",
+            "patches/update-any-usage.patch",
+            "patches/use-chromium-minizip-path.patch",
+            "patches/use-re2-instead-of-std-regex.patch",
+        ]),
+    ],
+)

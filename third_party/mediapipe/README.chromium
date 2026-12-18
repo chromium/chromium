@@ -22,131 +22,118 @@ MediaPipe's WORKSPACE pins com_google_audio_tools, which lives in
 MediaPipe roll does not update it: compare the pin in src/WORKSPACE with
 //third_party/com_google_audio_tools/crowbar.txtpb.
 
-To update this library
-======================
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
+copy.bara.sky imports every upstream file except the paths its exclude list
+matches, for example any path that contains docs/, vision/, models/ or test.
+If the new upstream version adds a file Chromium needs, add it to BUILD.gn. If
+the file is under an excluded path, also add it to the second glob() in
+copy.bara.sky.
+Public trybots do not build MediaPipe's only active C++ user,
+//components/optimization_guide/internal (enable_ml_internal = true). The
+build_with_mediapipe_lib = true code in
+//components/optimization_guide/core/inference is dead
+(https://crbug.com/574168754). Ask the optimization_guide owners to test a
+roll on the Chrome-internal optimization_guide builders.
 
-1) Change the `Version` and `Date` lines above.
-
-2) Run the `update.sh` script in this directory.
-
-3) Fix the build and get everything compiling and `components_unittests`
-  passing with the gn arg `build_with_mediapipe_lib = true`.
-
-
-To make a new patch file
-========================
-
-1) Make changes in //third_party/mediapipe/src/
-
-2) `git commit` those changes.
-
-  Note: This works best when you are only making a single patch in your git
-  branch.
-
-3) Run this command (or one like it):
-
-  ```
+To make a new patch:
+1) Make changes in //third_party/mediapipe/src/ and `git commit` them.
+2) Run this command (or one like it):
   git format-patch --relative=third_party/mediapipe origin/main \
     -o third_party/mediapipe/patches -- third_party/mediapipe/src/
-  ```
+3) Rename the patch file, change the subject line as needed, and add it to
+   patch.apply in copy.bara.sky.
 
-  Note: git format-patch takes arguments in the same style as git diff. See the
-  man page for git-format-patch for help.
-
-4) Rename the added patch file and change the subject line as needed.
-
-
-Patches which can be low-friction upstreamed
-============================================
-* set-executable-bit-for-files-with-shebang.patch - `chmod +x` on all files that
-have a shebang, per Chromium presubmit checks.
-
-* remove-mediapipe-op-resolver-default-value.patch - Removes the
-MediaPipeOpResolver from being always constructed in base_options.h. Chromium
-does not use it anyways, and building all those ops is not necessary.
-
-* use-re2-instead-of-std-regex.patch - Uses RE2 instead of std::regex per
-Chromium binary size requirements.
-
-* unnecessary-const.patch - Removes an unnecessary "const".
-
-* audio_tools_porting_nan.patch
- On Windows, compiler throws "constexpr variable must be initialized by a
- constant expression" in third_party/com_google_audio_tools/audio/dsp/porting.h,
- This fixes the issue by using std::numeric_limits instead of NAN defined in
- <cmath>.
-
-* type-map-fix-unused-variable-warning.patch - Replaces `MapName` in
-mediapipe/framework/type_map.h header to work around "unused variable" compiler
-warning (treated as error) when building.
-
-* compile-with-clang.patch - Fixes compilation errors related to clang,
-including deleting invalid move assignment operators, matching class/struct
-tags, disabling RTTI usage, and fixing implicit integer-to-float conversions.
-
-Patches which need to be upstreamed differently than they are patched
-=====================================================================
-* remove-usage-of-absl-flags.patch - Completely removes any `ABSL_FLAG`
-declaration and replaces it with non-functionality. None of these code paths are
-used by Chromium. In order to upstream this patch, each flag would need to be
-moved to a separate .cc file containing nothing but the flag declaration. Then,
-Chromium could use a good default value given by upstream or write our own logic
-to determine the best flag value.
-
-* remove-xnnpack-from-cpu-delegate.patch - Removes references to XNNPACK from
-the CPU inference delegate. Not sure why this is here, but it is not needed in
-Chromium because we conditionally add the XNNPACK delegate when the platform
-supports it.
-
-* remove-resource_util_windows.cc-functionality.patch - Getting resources as
-runfiles or through command line flags is not needed in Chromium, so it's either
-to simply remove all that code than add bazel's runfiles lib and support the
-ABSL_FLAG.
-
-* compile-with-gpu-on-windows.patch - MediaPipe uses pthreads internally when
-built with GPU support enabled - for Windows build, most of the functionality
-can be replaced by std::threads, with an exception that MediaPipe also relies on
-running a callback on thread destruction. This is not something that is allowed
-in Chromium, so it would potentially need to be a more complex change in
-MediaPipe (i.e. we need a replacement for `EnsureEglThreadRelease()` in
-gl_context_egl.cc).
-
-* no-consume.patch - MediaPipe still uses shared_ptr::unique() but only in code
-that Chrome does not exercise. This needs to actually be fixed properly upstream.
-
-Other patches
-=============
-* update-any-usage.patch - Renames usage of the proto google.protobuf.Any to
-google.protobuf.AnyLite as well as checking in generated source for these
-protos (in shims/protobuf). The checked in source is required as protoc
-special cases google.protobuf.Any, and mediapipe can not use that name as
-protobuf already uses that name and chrome has the full implementation
-checked into the repo. To use the same name would result in ODR violations. The
-souce was generated using normal protoc and the special functions added for Any
-were copied over (specifically variants of PackFrom, UnpackTo and Is).
-Here's the set of functions that were added to the generated file:
-  template <typename T>
-  bool PackFrom(const T& message) {
-    internal::AnyMetadata any_metadata(&type_url_, &value_);
-    return any_metadata.PackFrom(GetArena(), message);
-  }
-  template <typename T>
-  bool UnpackTo(T* message) const {
-    internal::AnyMetadata any_metadata(&(const_cast<AnyLite*>(this)->type_url_),
-                                       &(const_cast<AnyLite*>(this)->value_));
-    return any_metadata.UnpackTo(message);
-  }
-  template<typename T> bool Is() const {
-    internal::AnyMetadata any_metadata(&(const_cast<AnyLite*>(this)->type_url_),
-                                       &(const_cast<AnyLite*>(this)->value_));
-    return any_metadata.Is<T>();
-  }
-
-* restore-mp-status-macros.patch - Restores `MP_RETURN_IF_ERROR` and
-`MP_ASSIGN_OR_RETURN` in `status_macros.h` (and includes it from `ret_check.h`)
-for backwards compatibility with internal consumers that have not yet migrated
-to `ABSL_RETURN_IF_ERROR` / `ABSL_ASSIGN_OR_RETURN`.
-
-* use-chromium-minizip-path.patch - Includes minizip from
-third_party/minizip/src/, where Chromium keeps it, instead of zlib's
-contrib/minizip/.
+Local Modifications:
+The patches are in patches/. copy.bara.sky applies them in this order.
+- 0001-Fix-sentencepiece-include.patch: include sentencepiece_processor.h
+  by the path Chromium's sentencepiece uses.
+- compile-with-clang.patch: fixes compilation errors related to clang,
+  including deleting invalid move assignment operators, matching class/struct
+  tags, disabling RTTI usage, and fixing implicit integer-to-float
+  conversions.
+  Can be upstreamed as is.
+- compile-with-gpu-on-windows.patch: MediaPipe uses pthreads internally when
+  built with GPU support enabled - for Windows build, most of the
+  functionality can be replaced by std::threads, with an exception that
+  MediaPipe also relies on running a callback on thread destruction. This is
+  not something that is allowed in Chromium, so it would potentially need to
+  be a more complex change in MediaPipe (i.e. we need a replacement for
+  `EnsureEglThreadRelease()` in gl_context_egl.cc).
+  Needs a different fix upstream.
+- fix-FormatMessage-win-api-usage.patch: pass the FormatMessage() type that
+  matches the UNICODE build flag.
+- make-matrix-string-functions-conditional.patch: put the Matrix functions
+  that use TextFormat, which is only in protobuf full, behind an ifdef.
+- matrix_undefine_exceptions.patch: Eigen looks for __EXCEPTIONS to determine
+  if exceptions are enabled. On macOS matrix is compiled with -ObjC++, which
+  sets __EXCEPTIONS, causing the build to fail.
+- no-consume.patch: makes Packet::Consume() and the ConsumeOrCopy()
+  overloads in packet.h return an InternalError instead of taking the
+  packet's data.
+  Needs a different fix upstream.
+- remove-absl-flag-in-inference_calculator_utils.patch: ABSL_FLAG is
+  disallowed in Chromium builds. Use the default flag value instead.
+- remove-absl-flag-in-resource_util_default.cc.patch: remove the
+  resource_root_dir ABSL_FLAG and return the path unchanged.
+- remove-mediapipe-op-resolver-default-value.patch: removes the
+  MediaPipeOpResolver from being always constructed in base_options.h.
+  Chromium does not use it anyways, and building all those ops is not
+  necessary.
+  Can be upstreamed as is.
+- remove-resource_util_windows.cc-functionality.patch: getting resources as
+  runfiles or through command line flags is not needed in Chromium, so it's
+  easier to simply remove all that code than add bazel's runfiles lib and
+  support the ABSL_FLAG.
+  Needs a different fix upstream.
+- remove-unused-absl-check-include.patch: remove the absl/log/check.h
+  and absl/log/log.h includes, which Chromium builds disallow and
+  calculator_graph.cc does not use.
+- remove-xnnpack-from-cpu-delegate.patch: removes references to XNNPACK from
+  the CPU inference delegate. It is not needed in Chromium because we
+  conditionally add the XNNPACK delegate when the platform supports it.
+  Needs a different fix upstream.
+- replace-absl-log-usages.patch: LOG() and VLOG() are disallowed because they
+  conflict with the Chromium //base macros, but the aliases ABSL_LOG() and
+  ABSL_VLOG() are allowed. Also remove one unused absl/log/check.h include.
+- restore-mp-status-macros.patch: restores `MP_RETURN_IF_ERROR` and
+  `MP_ASSIGN_OR_RETURN` in `status_macros.h` (and includes it from
+  `ret_check.h`) for backwards compatibility with internal consumers that
+  have not yet migrated to `ABSL_RETURN_IF_ERROR` / `ABSL_ASSIGN_OR_RETURN`.
+- set-executable-bit-for-files-with-shebang.patch: `chmod +x` on all files
+  that have a shebang, per Chromium presubmit checks.
+  Can be upstreamed as is.
+- unnecessary-const.patch: removes an unnecessary "const".
+  Can be upstreamed as is.
+- update-any-usage.patch: renames usage of the proto google.protobuf.Any to
+  google.protobuf.AnyLite as well as checking in generated source for these
+  protos (in shims/protobuf). The checked in source is required as protoc
+  special cases google.protobuf.Any, and mediapipe can not use that name as
+  protobuf already uses that name and chrome has the full implementation
+  checked into the repo. To use the same name would result in ODR violations. The
+  souce was generated using normal protoc and the special functions added for Any
+  were copied over (specifically variants of PackFrom, UnpackTo and Is).
+  Here's the set of functions that were added to the generated file:
+    template <typename T>
+    bool PackFrom(const T& message) {
+      internal::AnyMetadata any_metadata(&type_url_, &value_);
+      return any_metadata.PackFrom(GetArena(), message);
+    }
+    template <typename T>
+    bool UnpackTo(T* message) const {
+      internal::AnyMetadata any_metadata(&(const_cast<AnyLite*>(this)->type_url_),
+                                         &(const_cast<AnyLite*>(this)->value_));
+      return any_metadata.UnpackTo(message);
+    }
+    template<typename T> bool Is() const {
+      internal::AnyMetadata any_metadata(&(const_cast<AnyLite*>(this)->type_url_),
+                                         &(const_cast<AnyLite*>(this)->value_));
+      return any_metadata.Is<T>();
+    }
+- use-chromium-minizip-path.patch: includes minizip from
+  third_party/minizip/src/, where Chromium keeps it, instead of zlib's
+  contrib/minizip/.
+- use-re2-instead-of-std-regex.patch: uses RE2 instead of std::regex per
+  Chromium binary size requirements.
+  Can be upstreamed as is.
