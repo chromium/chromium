@@ -8,6 +8,7 @@
 
 #include <ios>
 #include <memory>
+#include <optional>
 #include <variant>
 
 #include "base/android/android_info.h"
@@ -588,6 +589,16 @@ void MediaCodecVideoDecoder::OnVideoFrameFactoryInitialized(
   // (http://crbug.com/582170).
   if (enable_threaded_texture_mailboxes_) {
     OnSurfaceChosen(nullptr);
+    return;
+  }
+
+  // With SurfaceControl, `surface_chooser_helper_` always selects TextureOwner
+  // (standard or secure ImageReader for L1), so skip requesting OverlayInfo
+  // and choose immediately.
+  if (is_surface_control_enabled_) {
+    if (state_ == State::kInitializing) {
+      surface_chooser_helper_.UpdateChooserState(std::nullopt);
+    }
     return;
   }
 
