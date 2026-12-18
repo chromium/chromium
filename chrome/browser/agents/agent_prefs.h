@@ -5,7 +5,12 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_PREFS_H_
 #define CHROME_BROWSER_AGENTS_AGENT_PREFS_H_
 
+#include <optional>
+#include <string_view>
+#include <vector>
+
 #include "base/time/time.h"
+#include "url/origin.h"
 
 class PrefService;
 
@@ -88,6 +93,20 @@ inline constexpr char kAgentsSidePanelRightAligned[] =
 // Integer preference storing `TabIndicatorStyle`.
 inline constexpr char kAgentsTabIndicatorStyle[] = "agents.tab_indicator_style";
 
+// List preference storing canonical serialized HTTP(S) origins configured by
+// the user in chrome://settings/ai/agents that agents are always allowed to
+// navigate to without prompting.
+inline constexpr char kAgentsAlwaysAllowedOrigins[] =
+    "agents.always_allowed_origins";
+
+// List preference storing canonical serialized HTTP(S) origins configured by
+// the user in chrome://settings/ai/agents that agents are disallowed from
+// navigating to. Takes precedence over `kAgentsAlwaysAllowedOrigins`, though
+// for now it is overridden by auto-approve (YOLO) mode
+// (`kAgentsAutoApprovePermissions`).
+inline constexpr char kAgentsAlwaysDisallowedOrigins[] =
+    "agents.always_disallowed_origins";
+
 inline constexpr EntryPointPosition kDefaultEntryPointPosition =
     EntryPointPosition::kRightOfOmnibox;
 inline constexpr LeftClickAction kDefaultLeftClickAction =
@@ -122,6 +141,50 @@ bool IsSidePanelRightAligned(const PrefService* prefs);
 // Returns the configured hover delay clamped to [0, kMaxHoverDelayMs], or
 // `kDefaultHoverDelayMs` when `prefs` is null.
 base::TimeDelta GetHoverDelay(const PrefService* prefs);
+
+// Parses user-provided origin input (such as "https://example.com",
+// "http://localhost:8080/path", or "example.com") into a canonical HTTP(S)
+// `url::Origin`, intentionally stripping any path, query, or fragment so users
+// can paste full URLs. Rejects non-HTTP(S) schemes, credentials, whitespace,
+// port 0, non-DNS-compliant hostnames (such as wildcards like "*.example.com"),
+// shorthand IPv4 literals (such as bare integers like "12345"), and opaque or
+// malformed origins.
+std::optional<url::Origin> ParseOriginSetting(std::string_view input);
+
+// Returns the deduplicated list of always-allowed HTTP(S) origins from
+// `prefs`, excluding any origin also present in
+// `kAgentsAlwaysDisallowedOrigins` so disallow always wins. Returns empty when
+// `prefs` is null.
+std::vector<url::Origin> GetAlwaysAllowedOrigins(const PrefService* prefs);
+
+// Returns the deduplicated list of always-disallowed HTTP(S) origins from
+// `prefs`. Returns empty when `prefs` is null.
+std::vector<url::Origin> GetAlwaysDisallowedOrigins(const PrefService* prefs);
+
+// Returns whether `origin` is always allowed (and not always disallowed) in
+// `prefs`.
+bool IsOriginAlwaysAllowed(const PrefService* prefs, const url::Origin& origin);
+
+// Returns whether `origin` is always disallowed in `prefs`.
+bool IsOriginAlwaysDisallowed(const PrefService* prefs,
+                              const url::Origin& origin);
+
+// Adds `origin` to `kAgentsAlwaysAllowedOrigins` (removing it from
+// `kAgentsAlwaysDisallowedOrigins` if present). Returns false without modifying
+// prefs if `prefs` is null or `origin` is opaque or not HTTP(S).
+bool AddAlwaysAllowedOrigin(PrefService* prefs, const url::Origin& origin);
+
+// Removes `origin` from `kAgentsAlwaysAllowedOrigins` if present.
+void RemoveAlwaysAllowedOrigin(PrefService* prefs, const url::Origin& origin);
+
+// Adds `origin` to `kAgentsAlwaysDisallowedOrigins` (removing it from
+// `kAgentsAlwaysAllowedOrigins` if present). Returns false without modifying
+// prefs if `prefs` is null or `origin` is opaque or not HTTP(S).
+bool AddAlwaysDisallowedOrigin(PrefService* prefs, const url::Origin& origin);
+
+// Removes `origin` from `kAgentsAlwaysDisallowedOrigins` if present.
+void RemoveAlwaysDisallowedOrigin(PrefService* prefs,
+                                  const url::Origin& origin);
 
 }  // namespace agents::prefs
 

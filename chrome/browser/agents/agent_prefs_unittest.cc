@@ -6,11 +6,18 @@
 
 #include "base/i18n/rtl.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents::prefs {
 namespace {
+
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 
 class AgentPrefsTest : public testing::Test {
  protected:
@@ -29,6 +36,8 @@ TEST_F(AgentPrefsTest, RegistersExpectedDefaults) {
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(&prefs_));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), IsEmpty());
+  EXPECT_THAT(GetAlwaysDisallowedOrigins(&prefs_), IsEmpty());
 }
 
 TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
@@ -40,6 +49,13 @@ TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(nullptr));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(nullptr));
+  EXPECT_THAT(GetAlwaysAllowedOrigins(nullptr), IsEmpty());
+  EXPECT_THAT(GetAlwaysDisallowedOrigins(nullptr), IsEmpty());
+  const url::Origin example = url::Origin::Create(GURL("https://example.com"));
+  EXPECT_FALSE(IsOriginAlwaysAllowed(nullptr, example));
+  EXPECT_FALSE(IsOriginAlwaysDisallowed(nullptr, example));
+  EXPECT_FALSE(AddAlwaysAllowedOrigin(nullptr, example));
+  EXPECT_FALSE(AddAlwaysDisallowedOrigin(nullptr, example));
 }
 
 TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
@@ -128,6 +144,104 @@ TEST_F(AgentPrefsTest, SidePanelRightAlignedHonorsPrefAndClear) {
   EXPECT_FALSE(IsSidePanelRightAligned(&prefs_));
   prefs_.ClearPref(kAgentsSidePanelRightAligned);
   EXPECT_EQ(base::i18n::IsRTL(), IsSidePanelRightAligned(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, ParseOriginSettingNormalizesAndValidates) {
+  EXPECT_EQ(url::Origin::Create(GURL("https://example.com")),
+            ParseOriginSetting("https://example.com"));
+  EXPECT_EQ(url::Origin::Create(GURL("https://example.com")),
+            ParseOriginSetting("  https://example.com:443/path?a=1#frag  "));
+  EXPECT_EQ(url::Origin::Create(GURL("http://localhost:8080")),
+            ParseOriginSetting("http://localhost:8080/dashboard"));
+  EXPECT_EQ(url::Origin::Create(GURL("https://example.com")),
+            ParseOriginSetting("example.com"));
+  EXPECT_EQ(url::Origin::Create(GURL("https://localhost:8080")),
+            ParseOriginSetting("localhost:8080"));
+  EXPECT_EQ(url::Origin::Create(GURL("https://127.0.0.1:3000")),
+            ParseOriginSetting("127.0.0.1:3000"));
+  EXPECT_EQ(url::Origin::Create(GURL("https://[::1]:8080")),
+            ParseOriginSetting("[::1]:8080"));
+
+  EXPECT_EQ(std::nullopt, ParseOriginSetting(""));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("   "));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("not-a-site"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("example.com bad"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("chrome://settings"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("file:///etc/passwd"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("javascript:alert(1)"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("about:blank"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://user:pass@example.com"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("example..com"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("12345"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://12345"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("127.1"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("0x7f000001"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://example.com:0"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("http://example.com:0"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("example.com:0"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("*.example.com"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://*.example.com"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("a.com,b.com"));
+  EXPECT_EQ(std::nullopt, ParseOriginSetting("https://a.com,b.com"));
+}
+
+TEST_F(AgentPrefsTest, OriginListsEnforceMutualExclusionAndDisallowPrecedence) {
+  const url::Origin alpha = url::Origin::Create(GURL("https://alpha.example"));
+  const url::Origin beta = url::Origin::Create(GURL("https://beta.example"));
+  const url::Origin chrome_origin =
+      url::Origin::Create(GURL("chrome://settings"));
+  const url::Origin port_zero_origin =
+      url::Origin::Create(GURL("https://example.com:0"));
+
+  EXPECT_FALSE(AddAlwaysAllowedOrigin(&prefs_, chrome_origin));
+  EXPECT_FALSE(AddAlwaysAllowedOrigin(&prefs_, port_zero_origin));
+  EXPECT_FALSE(AddAlwaysAllowedOrigin(&prefs_, url::Origin()));
+  EXPECT_FALSE(AddAlwaysDisallowedOrigin(&prefs_, chrome_origin));
+  EXPECT_FALSE(AddAlwaysDisallowedOrigin(&prefs_, port_zero_origin));
+  EXPECT_FALSE(AddAlwaysDisallowedOrigin(&prefs_, url::Origin()));
+
+  EXPECT_TRUE(AddAlwaysAllowedOrigin(&prefs_, alpha));
+  EXPECT_TRUE(AddAlwaysAllowedOrigin(&prefs_, alpha));  // Deduplicated.
+  EXPECT_TRUE(AddAlwaysAllowedOrigin(&prefs_, beta));
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), ElementsAre(alpha, beta));
+  EXPECT_TRUE(IsOriginAlwaysAllowed(&prefs_, alpha));
+  EXPECT_FALSE(IsOriginAlwaysDisallowed(&prefs_, alpha));
+
+  // Moving `alpha` to disallowed removes it from allowed.
+  EXPECT_TRUE(AddAlwaysDisallowedOrigin(&prefs_, alpha));
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), ElementsAre(beta));
+  EXPECT_THAT(GetAlwaysDisallowedOrigins(&prefs_), ElementsAre(alpha));
+  EXPECT_FALSE(IsOriginAlwaysAllowed(&prefs_, alpha));
+  EXPECT_TRUE(IsOriginAlwaysDisallowed(&prefs_, alpha));
+
+  // Moving `alpha` back to allowed removes it from disallowed.
+  EXPECT_TRUE(AddAlwaysAllowedOrigin(&prefs_, alpha));
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), ElementsAre(beta, alpha));
+  EXPECT_THAT(GetAlwaysDisallowedOrigins(&prefs_), IsEmpty());
+
+  // Removing entries updates prefs cleanly.
+  RemoveAlwaysAllowedOrigin(&prefs_, alpha);
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), ElementsAre(beta));
+  RemoveAlwaysDisallowedOrigin(&prefs_, beta);  // No-op when absent.
+
+  // If raw prefs ever contain the same origin in both lists, disallow wins.
+  base::ListValue allowed_list;
+  allowed_list.Append("https://alpha.example");
+  allowed_list.Append("not-valid");
+  allowed_list.Append("https://alpha.example");
+  allowed_list.Append("https://beta.example");
+  prefs_.SetList(kAgentsAlwaysAllowedOrigins, std::move(allowed_list));
+
+  base::ListValue disallowed_list;
+  disallowed_list.Append("https://alpha.example");
+  prefs_.SetList(kAgentsAlwaysDisallowedOrigins, std::move(disallowed_list));
+
+  EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), ElementsAre(beta));
+  EXPECT_THAT(GetAlwaysDisallowedOrigins(&prefs_), ElementsAre(alpha));
+  EXPECT_FALSE(IsOriginAlwaysAllowed(&prefs_, alpha));
+  EXPECT_TRUE(IsOriginAlwaysDisallowed(&prefs_, alpha));
+  EXPECT_TRUE(IsOriginAlwaysAllowed(&prefs_, beta));
 }
 
 }  // namespace

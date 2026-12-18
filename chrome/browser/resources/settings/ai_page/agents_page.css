@@ -42,3 +42,30 @@ cr-icon.agent-icon {
 .agent-title {
   word-break: break-word;
 }
+
+.origin-section-header {
+  padding: 12px var(--cr-section-padding) 8px;
+}
+
+.origin-section-header h2 {
+  margin: 0 0 4px;
+}
+
+.origin-input-row {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+  padding: 4px var(--cr-section-padding) 8px;
+}
+
+.origin-input-row cr-input {
+  flex: 1;
+}
+
+.origin-row {
+  justify-content: space-between;
+}
+
+.origin-text {
+  word-break: break-all;
+}

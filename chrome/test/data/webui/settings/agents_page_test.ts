@@ -4,11 +4,11 @@
 
 import 'chrome://settings/lazy_load.js';
 
-import type {AgentInfo, AgentsPageRemote, SettingsAgentsPageElement} from 'chrome://settings/lazy_load.js';
+import type {AgentInfo, AgentsPageRemote, CrButtonElement, CrIconButtonElement, CrInputElement, Origin, SettingsAgentsPageElement} from 'chrome://settings/lazy_load.js';
 import {agentsBrowserProxyFactory} from 'chrome://settings/lazy_load.js';
 import type {CrLinkRowElement} from 'chrome://settings/settings.js';
 import {OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -59,7 +59,10 @@ suite('AgentsPage', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     subpage = document.createElement('settings-agents-page');
     document.body.appendChild(subpage);
-    await agentsBrowserProxy.whenCalled('getAgents');
+    await Promise.all([
+      agentsBrowserProxy.whenCalled('getAgents'),
+      agentsBrowserProxy.whenCalled('getOriginLists'),
+    ]);
     return microtasksFinished();
   }
 
@@ -224,5 +227,121 @@ suite('AgentsPage', function() {
 
     assertTrue(!!subpage.shadowRoot.querySelector('#noAgents'));
     assertFalse(!!subpage.shadowRoot.querySelector('#agentsList'));
+  });
+
+  test('rendersAndUpdatesOriginLists', async () => {
+    await createPage();
+
+    assertTrue(!!subpage.shadowRoot.querySelector('#noAlwaysAllowedOrigins'));
+    assertTrue(
+        !!subpage.shadowRoot.querySelector('#noAlwaysDisallowedOrigins'));
+    assertFalse(
+        !!subpage.shadowRoot.querySelector('#alwaysAllowedOriginsList'));
+    assertFalse(
+        !!subpage.shadowRoot.querySelector('#alwaysDisallowedOriginsList'));
+
+    const allowedOrigin: Origin = {
+      scheme: 'https',
+      host: 'allowed.example',
+      port: 443,
+      nonceIfOpaque: null,
+    };
+    const disallowedOrigin: Origin = {
+      scheme: 'http',
+      host: 'blocked.example',
+      port: 8080,
+      nonceIfOpaque: null,
+    };
+    agentsBrowserProxy.setOriginLists({
+      alwaysAllowed: [allowedOrigin],
+      alwaysDisallowed: [disallowedOrigin],
+    });
+    agentsBrowserProxy.resetResolver('getOriginLists');
+    agentsPageRemote.onOriginListsChanged();
+    await agentsPageRemote.$.flushForTesting();
+    await agentsBrowserProxy.whenCalled('getOriginLists');
+    await microtasksFinished();
+
+    const allowedRows = subpage.shadowRoot.querySelectorAll(
+        '#alwaysAllowedOriginsList .origin-row');
+    assertEquals(1, allowedRows.length);
+    assertEquals(
+        'https://allowed.example',
+        allowedRows[0]!.querySelector('.origin-text')!.textContent.trim());
+
+    const disallowedRows = subpage.shadowRoot.querySelectorAll(
+        '#alwaysDisallowedOriginsList .origin-row');
+    assertEquals(1, disallowedRows.length);
+    assertEquals(
+        'http://blocked.example:8080',
+        disallowedRows[0]!.querySelector('.origin-text')!.textContent.trim());
+
+    // Clicking delete triggers remove calls with the row's Origin.
+    allowedRows[0]!.querySelector<CrIconButtonElement>(
+                       'cr-icon-button')!.click();
+    assertDeepEquals(
+        allowedOrigin,
+        await agentsBrowserProxy.whenCalled('removeAlwaysAllowedOrigin'));
+
+    disallowedRows[0]!.querySelector<CrIconButtonElement>(
+                          'cr-icon-button')!.click();
+    assertDeepEquals(
+        disallowedOrigin,
+        await agentsBrowserProxy.whenCalled('removeAlwaysDisallowedOrigin'));
+  });
+
+  test('addsOriginsAndShowsValidationError', async () => {
+    await createPage();
+
+    const allowedInput = subpage.shadowRoot.querySelector<CrInputElement>(
+        '#alwaysAllowedOriginInput')!;
+    const addAllowedButton = subpage.shadowRoot.querySelector<CrButtonElement>(
+        '#addAlwaysAllowedButton')!;
+    assertTrue(addAllowedButton.disabled);
+
+    // Invalid input keeps text and sets invalid state.
+    agentsBrowserProxy.setAddOriginResult(false);
+    allowedInput.value = 'not-a-site';
+    allowedInput.dispatchEvent(
+        new CustomEvent('value-changed', {detail: {value: 'not-a-site'}}));
+    await microtasksFinished();
+    assertFalse(addAllowedButton.disabled);
+    addAllowedButton.click();
+    assertEquals(
+        'not-a-site',
+        await agentsBrowserProxy.whenCalled('addAlwaysAllowedOrigin'));
+    await microtasksFinished();
+    assertTrue(allowedInput.invalid);
+    assertEquals('not-a-site', allowedInput.value);
+
+    // Editing clears invalid state, and valid add clears input.
+    agentsBrowserProxy.setAddOriginResult(true);
+    agentsBrowserProxy.resetResolver('addAlwaysAllowedOrigin');
+    allowedInput.value = 'https://example.com';
+    allowedInput.dispatchEvent(new CustomEvent(
+        'value-changed', {detail: {value: 'https://example.com'}}));
+    await microtasksFinished();
+    assertFalse(allowedInput.invalid);
+    addAllowedButton.click();
+    assertEquals(
+        'https://example.com',
+        await agentsBrowserProxy.whenCalled('addAlwaysAllowedOrigin'));
+    await microtasksFinished();
+    assertFalse(allowedInput.invalid);
+    assertEquals('', allowedInput.value);
+
+    // Disallowed input supports submitting with Enter.
+    const disallowedInput = subpage.shadowRoot.querySelector<CrInputElement>(
+        '#alwaysDisallowedOriginInput')!;
+    disallowedInput.value = 'https://blocked.example';
+    disallowedInput.dispatchEvent(new CustomEvent(
+        'value-changed', {detail: {value: 'https://blocked.example'}}));
+    await microtasksFinished();
+    disallowedInput.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'}));
+    assertEquals(
+        'https://blocked.example',
+        await agentsBrowserProxy.whenCalled('addAlwaysDisallowedOrigin'));
+    await microtasksFinished();
+    assertEquals('', disallowedInput.value);
   });
 });

@@ -4288,6 +4288,33 @@
   <message name="IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED" translateable="false" desc="Empty state message shown when no agents are installed.">
     No agents installed
   </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_ALLOWED_ORIGINS_HEADER" translateable="false" desc="Header for the list of origins agents are always allowed to navigate to.">
+    Always allowed origins
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_ALLOWED_ORIGINS_SUBLABEL" translateable="false" desc="Description for the list of origins agents are always allowed to navigate to.">
+    Agents can navigate to these origins without asking for permission
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_ALLOWED_ORIGINS_EMPTY" translateable="false" desc="Empty state message when no always-allowed origins are configured for agents.">
+    No always-allowed origins added
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_DISALLOWED_ORIGINS_HEADER" translateable="false" desc="Header for the list of origins agents are never allowed to navigate to.">
+    Always disallowed origins
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_DISALLOWED_ORIGINS_SUBLABEL" translateable="false" desc="Description for the list of origins agents are never allowed to navigate to.">
+    Agents are blocked from navigating to these origins
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ALWAYS_DISALLOWED_ORIGINS_EMPTY" translateable="false" desc="Empty state message when no always-disallowed origins are configured for agents.">
+    No always-disallowed origins added
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ORIGIN_INPUT_PLACEHOLDER" translateable="false" desc="Placeholder text in the origin input field on the Agents settings page.">
+    https://example.com
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_ORIGIN_INVALID_ERROR" translateable="false" desc="Validation error shown when an invalid origin is entered on the Agents settings page.">
+    Enter a valid HTTP or HTTPS origin (for example, https://example.com)
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_REMOVE_ORIGIN_ARIA_LABEL" translateable="false" desc="Accessible label for the button that removes an origin from an Agents origin list.">
+    Remove <ph name="ORIGIN">$1<ex>https://example.com</ex></ph>
+  </message>
 
   <!-- AI Suggestions Settings Page -->
   <if expr="not is_android">

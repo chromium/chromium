@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
@@ -32,11 +33,14 @@
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace settings {
 
 namespace {
 
+using ::testing::AtLeast;
+using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 using ::testing::StartsWith;
 
@@ -52,6 +56,7 @@ class MockAgentsPage : public settings_agents::mojom::AgentsPage {
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
   MOCK_METHOD(void, OnAgentsChanged, (), (override));
+  MOCK_METHOD(void, OnOriginListsChanged, (), (override));
 
  private:
   mojo::Receiver<settings_agents::mojom::AgentsPage> receiver_{this};
@@ -86,6 +91,36 @@ class AgentsHandlerTest : public testing::Test {
         future;
     handler_remote_->GetAgents(future.GetCallback());
     return future.Take();
+  }
+
+  settings_agents::mojom::OriginListsPtr GetOriginLists() {
+    base::test::TestFuture<settings_agents::mojom::OriginListsPtr> future;
+    handler_remote_->GetOriginLists(future.GetCallback());
+    return future.Take();
+  }
+
+  bool AddAlwaysAllowedOrigin(const std::string& origin) {
+    base::test::TestFuture<bool> future;
+    handler_remote_->AddAlwaysAllowedOrigin(origin, future.GetCallback());
+    return future.Take();
+  }
+
+  void RemoveAlwaysAllowedOrigin(const url::Origin& origin) {
+    base::test::TestFuture<void> future;
+    handler_remote_->RemoveAlwaysAllowedOrigin(origin, future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+  }
+
+  bool AddAlwaysDisallowedOrigin(const std::string& origin) {
+    base::test::TestFuture<bool> future;
+    handler_remote_->AddAlwaysDisallowedOrigin(origin, future.GetCallback());
+    return future.Take();
+  }
+
+  void RemoveAlwaysDisallowedOrigin(const url::Origin& origin) {
+    base::test::TestFuture<void> future;
+    handler_remote_->RemoveAlwaysDisallowedOrigin(origin, future.GetCallback());
+    ASSERT_TRUE(future.Wait());
   }
 
   agents::AgentService* GetAgentService() {
@@ -228,6 +263,65 @@ TEST_F(AgentsHandlerTest, DisconnectHandlerRunsWhenRemoteDisconnects) {
   handler_->SetDisconnectHandler(disconnected.GetCallback());
   handler_remote_.reset();
   EXPECT_TRUE(disconnected.Wait());
+}
+
+TEST_F(AgentsHandlerTest, OriginListsAddMoveRemoveAndValidate) {
+  settings_agents::mojom::OriginListsPtr lists = GetOriginLists();
+  EXPECT_THAT(lists->always_allowed, IsEmpty());
+  EXPECT_THAT(lists->always_disallowed, IsEmpty());
+
+  // Invalid inputs are rejected without notifying the page.
+  EXPECT_FALSE(AddAlwaysAllowedOrigin("not-a-site"));
+  EXPECT_FALSE(AddAlwaysAllowedOrigin("chrome://settings"));
+  EXPECT_FALSE(AddAlwaysDisallowedOrigin("javascript:alert(1)"));
+  mock_page().FlushForTesting();
+
+  const url::Origin example_origin =
+      url::Origin::Create(GURL("https://example.com"));
+  const url::Origin localhost_origin =
+      url::Origin::Create(GURL("http://localhost:8080"));
+
+  // Adding a valid origin normalizes it and notifies the page.
+  EXPECT_CALL(mock_page(), OnOriginListsChanged());
+  EXPECT_TRUE(AddAlwaysAllowedOrigin("example.com/some/path"));
+  mock_page().FlushForTesting();
+  lists = GetOriginLists();
+  EXPECT_THAT(lists->always_allowed, ElementsAre(example_origin));
+  EXPECT_THAT(lists->always_disallowed, IsEmpty());
+
+  // Moving an origin to always-disallowed removes it from always-allowed.
+  EXPECT_CALL(mock_page(), OnOriginListsChanged()).Times(AtLeast(1));
+  EXPECT_TRUE(AddAlwaysDisallowedOrigin("https://example.com"));
+  mock_page().FlushForTesting();
+  lists = GetOriginLists();
+  EXPECT_THAT(lists->always_allowed, IsEmpty());
+  EXPECT_THAT(lists->always_disallowed, ElementsAre(example_origin));
+
+  // Adding a second origin to always-allowed and removing from disallowed.
+  EXPECT_CALL(mock_page(), OnOriginListsChanged());
+  EXPECT_TRUE(AddAlwaysAllowedOrigin("http://localhost:8080"));
+  mock_page().FlushForTesting();
+
+  // Opaque / non-HTTP(S) remove requests are ignored without notifying.
+  RemoveAlwaysAllowedOrigin(url::Origin());
+  RemoveAlwaysDisallowedOrigin(url::Origin::Create(GURL("chrome://settings")));
+  mock_page().FlushForTesting();
+
+  EXPECT_CALL(mock_page(), OnOriginListsChanged());
+  RemoveAlwaysDisallowedOrigin(example_origin);
+  mock_page().FlushForTesting();
+
+  lists = GetOriginLists();
+  EXPECT_THAT(lists->always_allowed, ElementsAre(localhost_origin));
+  EXPECT_THAT(lists->always_disallowed, IsEmpty());
+
+  EXPECT_CALL(mock_page(), OnOriginListsChanged());
+  RemoveAlwaysAllowedOrigin(localhost_origin);
+  mock_page().FlushForTesting();
+
+  lists = GetOriginLists();
+  EXPECT_THAT(lists->always_allowed, IsEmpty());
+  EXPECT_THAT(lists->always_disallowed, IsEmpty());
 }
 
 TEST(AgentsHandlerFeatureDisabledTest, ReturnsEmptyWhenServiceUnavailable) {

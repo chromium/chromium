@@ -12,11 +12,15 @@ source_set("prefs") {
     "agent_prefs.h",
   ]
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
   deps = [
     "//base:i18n",
     "//components/pref_registry",
     "//components/prefs",
+    "//net",
   ]
 }
 

@@ -47,6 +47,117 @@ export function getHtml(this: SettingsAgentsPageElement) {
       `}
     ` : ''}
   </div>
+  <div class="agents-section">
+    <div class="origin-section-header">
+      <h2 id="alwaysAllowedOriginsHeader" class="cr-title-text">
+        $i18n{agentsAlwaysAllowedOriginsHeader}
+      </h2>
+      <div class="cr-secondary-text">
+        $i18n{agentsAlwaysAllowedOriginsSublabel}
+      </div>
+    </div>
+    <div class="origin-input-row">
+      <cr-input id="alwaysAllowedOriginInput"
+          aria-labelledby="alwaysAllowedOriginsHeader"
+          placeholder="$i18n{agentsOriginInputPlaceholder}"
+          .value="${this.allowedOriginInput_}"
+          @value-changed="${this.onAllowedOriginValueChanged_}"
+          @keydown="${this.onAllowedOriginKeydown_}"
+          ?invalid="${this.allowedOriginInvalid_}"
+          error-message="$i18n{agentsOriginInvalidError}" spellcheck="false">
+      </cr-input>
+      <cr-button id="addAlwaysAllowedButton"
+          @click="${this.onAddAlwaysAllowedClick_}"
+          ?disabled="${!this.allowedOriginInput_.trim()}">
+        $i18n{add}
+      </cr-button>
+    </div>
+    ${this.alwaysAllowedOrigins_ !== null ? html`
+      ${this.alwaysAllowedOrigins_.length > 0 ? html`
+        <div id="alwaysAllowedOriginsList" class="origin-list" role="list"
+            aria-labelledby="alwaysAllowedOriginsHeader">
+          ${repeat(
+              this.alwaysAllowedOrigins_, item => this.formatOrigin_(item),
+              (item, index) => html`
+            <div
+                class="${index > 0 ? 'cr-row origin-row hr' :
+                                     'cr-row origin-row first'}"
+                role="listitem">
+              <span class="origin-text">${this.formatOrigin_(item)}</span>
+              <cr-icon-button class="icon-delete-gray"
+                  aria-label="${this.i18n(
+                      'agentsRemoveOriginAriaLabel',
+                      this.formatOrigin_(item))}"
+                  data-index="${index}"
+                  @click="${this.onRemoveAlwaysAllowedClick_}"
+                  title="$i18n{delete}">
+              </cr-icon-button>
+            </div>
+          `)}
+        </div>
+      ` : html`
+        <div id="noAlwaysAllowedOrigins" class="cr-row first cr-secondary-text">
+          $i18n{agentsAlwaysAllowedOriginsEmpty}
+        </div>
+      `}
+    ` : ''}
+  </div>
+  <div class="agents-section">
+    <div class="origin-section-header">
+      <h2 id="alwaysDisallowedOriginsHeader" class="cr-title-text">
+        $i18n{agentsAlwaysDisallowedOriginsHeader}
+      </h2>
+      <div class="cr-secondary-text">
+        $i18n{agentsAlwaysDisallowedOriginsSublabel}
+      </div>
+    </div>
+    <div class="origin-input-row">
+      <cr-input id="alwaysDisallowedOriginInput"
+          aria-labelledby="alwaysDisallowedOriginsHeader"
+          placeholder="$i18n{agentsOriginInputPlaceholder}"
+          .value="${this.disallowedOriginInput_}"
+          @value-changed="${this.onDisallowedOriginValueChanged_}"
+          @keydown="${this.onDisallowedOriginKeydown_}"
+          ?invalid="${this.disallowedOriginInvalid_}"
+          error-message="$i18n{agentsOriginInvalidError}" spellcheck="false">
+      </cr-input>
+      <cr-button id="addAlwaysDisallowedButton"
+          @click="${this.onAddAlwaysDisallowedClick_}"
+          ?disabled="${!this.disallowedOriginInput_.trim()}">
+        $i18n{add}
+      </cr-button>
+    </div>
+    ${this.alwaysDisallowedOrigins_ !== null ? html`
+      ${this.alwaysDisallowedOrigins_.length > 0 ? html`
+        <div id="alwaysDisallowedOriginsList" class="origin-list" role="list"
+            aria-labelledby="alwaysDisallowedOriginsHeader">
+          ${repeat(
+              this.alwaysDisallowedOrigins_, item => this.formatOrigin_(item),
+              (item, index) => html`
+            <div
+                class="${index > 0 ? 'cr-row origin-row hr' :
+                                     'cr-row origin-row first'}"
+                role="listitem">
+              <span class="origin-text">${this.formatOrigin_(item)}</span>
+              <cr-icon-button class="icon-delete-gray"
+                  aria-label="${this.i18n(
+                      'agentsRemoveOriginAriaLabel',
+                      this.formatOrigin_(item))}"
+                  data-index="${index}"
+                  @click="${this.onRemoveAlwaysDisallowedClick_}"
+                  title="$i18n{delete}">
+              </cr-icon-button>
+            </div>
+          `)}
+        </div>
+      ` : html`
+        <div id="noAlwaysDisallowedOrigins"
+            class="cr-row first cr-secondary-text">
+          $i18n{agentsAlwaysDisallowedOriginsEmpty}
+        </div>
+      `}
+    ` : ''}
+  </div>
 </settings-subpage>
 <!--_html_template_end_-->`;
 }

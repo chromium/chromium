@@ -149,6 +149,7 @@ export {getToastManager} from 'chrome://resources/cr_elements/cr_toast/cr_toast_
 export {CrTooltipElement} from 'chrome://resources/cr_elements/cr_tooltip/cr_tooltip.js';
 export {browserProxyFactory as batchUploadPromoProxyFactory} from 'chrome://resources/js/batch_upload_promo.mojom-webui.js';
 export type {PageHandlerInterface, PageRemote} from 'chrome://resources/js/batch_upload_promo.mojom-webui.js';
+export type {Origin} from 'chrome://resources/mojo/url/mojom/origin.mojom-webui.js';
 export {AccessibilityBrowserProxyImpl} from './a11y_page/a11y_browser_proxy.js';
 export type {AccessibilityBrowserProxy} from './a11y_page/a11y_browser_proxy.js';
 // <if expr="is_win or is_linux or is_macosx">
@@ -163,7 +164,7 @@ export {PageContentPageElement} from './a11y_page/page_content_page.js';
 // </if>
 
 export {browserProxyFactory as agentsBrowserProxyFactory} from './agents.mojom-webui.js';
-export type {AgentInfo, AgentsHandlerInterface, AgentsPageRemote} from './agents.mojom-webui.js';
+export type {AgentInfo, AgentsHandlerInterface, AgentsPageRemote, OriginLists} from './agents.mojom-webui.js';
 export {SettingsAgentsPageElement} from './ai_page/agents_page.js';
 export {SettingsAiModeSearchPageElement} from './ai_page/ai_mode_search_page.js';
 export {isFeatureDisabledByPolicy, SettingsAiPolicyIndicatorElement} from './ai_page/ai_policy_indicator.js';

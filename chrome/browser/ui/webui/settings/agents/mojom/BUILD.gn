@@ -8,6 +8,9 @@ assert(is_win || is_mac || is_linux || is_chromeos)
 
 mojom("mojom") {
   sources = [ "agents.mojom" ]
-  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+  public_deps = [
+    "//url/mojom:url_mojom_gurl",
+    "//url/mojom:url_mojom_origin",
+  ]
   webui_module_path = "/"
 }
