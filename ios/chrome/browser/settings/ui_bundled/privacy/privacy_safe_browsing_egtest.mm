@@ -187,7 +187,7 @@ void PressInfoButtonForCell(NSString* cellId) {
 // Tests UI and preference value updates between multiple windows.
 - (void)testPrivacySafeBrowsingMultiWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   OpenPrivacySafeBrowsingSettingsInWindowWithNumber(0);

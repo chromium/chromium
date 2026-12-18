@@ -341,7 +341,7 @@ TAG_SMOKE_TEST(HistoryUITestCase, testDisplayHistory);
 // history entry.
 - (void)testContextMenuOpenInNewWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // At the beginning of the test, the Context Menu History Entry Actions metric

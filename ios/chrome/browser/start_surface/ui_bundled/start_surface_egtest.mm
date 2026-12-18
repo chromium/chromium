@@ -178,7 +178,7 @@ TAG_SMOKE_TEST(StartSurfaceTestCase, testColdStartOpenStartSurface);
 // have existing tabs.
 - (void)testOpenNewWindowDoesNotReopenNTP {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Make sure there are no tabs on the current window.

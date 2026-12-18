@@ -381,7 +381,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [self assertOverlayVisible:NO];
 }
 
-// Test that on iPhone, toolbar buttons in the bottom toolbar (which are
+// Tests that on iPhone, toolbar buttons in the bottom toolbar (which are
 // outside the scrimmed content and primary toolbar areas) remain clickable.
 - (void)testOverlayAllowsSecondaryToolbarInteraction {
   if ([ChromeEarlGrey isDuoFoldedLayout]) {
@@ -389,7 +389,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
     EARL_GREY_TEST_SKIPPED(@"No App Bar in the iPhone Duo folded layout.");
   }
   if ([ChromeEarlGrey isIPadIdiom]) {
-    return;
+    EARL_GREY_TEST_SKIPPED(@"Secondary toolbar is only available on iPhone.");
   }
 
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/button.html")];

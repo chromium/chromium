@@ -555,8 +555,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
 // shared tab group active.
 - (void)testForegroundIPH {
   if ([ChromeEarlGrey isIPadIdiom]) {
-    // Not available on iPad.
-    return;
+    EARL_GREY_TEST_SKIPPED(
+        @"Shared tab groups foreground IPH is not supported on iPad.");
   }
 
   AppLaunchConfiguration config = [self appConfigurationForTestCase];
@@ -913,7 +913,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
 // detached.
 - (void)testLastTabMovedOutOfWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
   // Load regular tab 1 on the first window.
   AddSharedGroup(/*owner=*/NO, self.testServer);

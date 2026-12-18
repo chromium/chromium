@@ -2489,7 +2489,7 @@ TAG_SMOKE_TEST(TabGridTestCase, testCloseAll);
 // in another window currently displaying tab grid, the tab is opened.
 - (void)testOpenSearchedTabFromAnotherWindowWhenTabGridIsVisible {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Loads regular tab 1 on the first window.

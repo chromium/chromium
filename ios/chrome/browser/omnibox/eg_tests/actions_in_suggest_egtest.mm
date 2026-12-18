@@ -129,10 +129,10 @@ id<GREYMatcher> highlightedReviewsButtonMatcher() {
   [ChromeEarlGrey waitForWebStateVisibleURL:_reviewsURI];
 }
 
+// Tests that tapping the call action button initiates a call.
 - (void)testTapCallButton {
-  // Skip the test if the dial app is not installed.
   if (![self dialAppInstalled]) {
-    return;
+    EARL_GREY_TEST_SKIPPED(@"Dial app is not installed.");
   }
 
   [ChromeEarlGreyUI focusOmniboxAndReplaceText:@"local restaurant"];
@@ -307,10 +307,11 @@ id<GREYMatcher> highlightedReviewsButtonMatcher() {
   [ChromeEarlGrey waitForWebStateVisibleURL:_reviewsURI];
 }
 
+// Tests that navigating to the call action button and pressing Return
+// initiates a call.
 - (void)testReturnKeyOnCallButton {
-  // Skip the test if the dial app is not installed.
   if (![self dialAppInstalled]) {
-    return;
+    EARL_GREY_TEST_SKIPPED(@"Dial app is not installed.");
   }
 
   [ChromeEarlGreyUI focusOmniboxAndReplaceText:@"local restaurant"];

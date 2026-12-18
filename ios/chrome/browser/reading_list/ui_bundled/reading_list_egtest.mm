@@ -1405,11 +1405,11 @@ TAG_SMOKE_TEST(ReadingListTestCase, testContextMenuDelete);
 // Tests the Open in New Window context menu action for a reading list entry.
 - (void)testContextMenuOpenInNewWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   if (![ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(
+    EARL_GREY_TEST_SKIPPED(
         @"Opening in new window from context menu is only supported on iPad.");
   }
 

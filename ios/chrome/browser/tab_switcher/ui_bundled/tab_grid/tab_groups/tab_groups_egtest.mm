@@ -1636,7 +1636,7 @@ TAG_SMOKE_TEST(TabGroupsTestCase, testCompleteTabGroupCreation);
 // Tests the group creation with a tab from another window using search result.
 - (void)testCreateGroupFromTabInAnotherWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   [ChromeEarlGrey loadURL:GetQueryTitleURL(self.testServer, kTab2Title)];

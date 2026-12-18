@@ -579,7 +579,7 @@ void NoDeleteBrowsingDataDialogHistogram(
 
 - (void)testSelectionUpdateInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Set history pref to false.

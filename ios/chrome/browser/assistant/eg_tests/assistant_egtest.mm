@@ -162,7 +162,7 @@ void OpenAssistantFromOmnibox() {
 // Tests that the Assistant side panel and the app content do not overlap.
 - (void)testSidePanelAndAppContentSideBySide {
   if (![ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(@"Test only supported on iPad.");
+    EARL_GREY_TEST_SKIPPED(@"Assistant side panel is only supported on iPad.");
   }
 
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
@@ -187,7 +187,7 @@ void OpenAssistantFromOmnibox() {
 // shown.
 - (void)testOmniboxVisibleInSidePanel {
   if (![ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(@"Test only supported on iPad.");
+    EARL_GREY_TEST_SKIPPED(@"Assistant side panel is only supported on iPad.");
   }
 
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
@@ -208,10 +208,11 @@ void OpenAssistantFromOmnibox() {
 // resizing transitions on iPad multitasking (windowed mode).
 - (void)testMultitaskingTransitionBetweenSheetAndSidePanel {
   if (![ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(@"Test only supported on iPad.");
+    EARL_GREY_TEST_SKIPPED(@"Assistant side panel is only supported on iPad.");
   }
   if (!@available(iOS 26.0, *)) {
-    EARL_GREY_TEST_DISABLED(@"Test only supported on iOS 26+.");
+    EARL_GREY_TEST_SKIPPED(
+        @"Windowed mode multitasking is only supported on iOS 26+.");
   }
 
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];

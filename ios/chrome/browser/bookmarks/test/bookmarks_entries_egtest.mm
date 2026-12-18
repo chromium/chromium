@@ -1161,7 +1161,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // bookmarks entry.
 - (void)testContextMenuOpenInNewWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   [BookmarkEarlGrey clearBookmarksPositionCache];
@@ -1181,7 +1181,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 
 - (void)testBookmarksSyncInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");

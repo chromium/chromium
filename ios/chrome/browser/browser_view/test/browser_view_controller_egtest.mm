@@ -400,7 +400,7 @@ const char kSecondURLText[] = "You've arrived";
 
 - (void)testMultiWindowURLLoading {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Preps the http server with two URLs serving content.

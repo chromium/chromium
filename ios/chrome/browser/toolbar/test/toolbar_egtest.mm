@@ -48,8 +48,8 @@
 // expected actions.
 - (void)testTabGridButtonLongPress {
   if (![ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_DISABLED(@"This test is only supported on iPad as the tab "
-                            @"grid button is iPad-only.");
+    EARL_GREY_TEST_SKIPPED(@"This test is only supported on iPad as the tab "
+                           @"grid button is iPad-only.");
   }
 
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");

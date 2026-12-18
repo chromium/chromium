@@ -1037,7 +1037,7 @@ TAG_SMOKE_TEST(QuickDeleteTestCase, testBrowsingHistoryForDeletion);
 // when the deletion of tabs is selected.
 - (void)testTabsForDeletionInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Set pref to close tabs.
@@ -1088,7 +1088,7 @@ TAG_SMOKE_TEST(QuickDeleteTestCase, testBrowsingHistoryForDeletion);
 // Quick Delete menus.
 - (void)testTimeRangeSelectionUpdatesInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Set time range pref to the last hour.
@@ -1472,7 +1472,7 @@ TAG_SMOKE_TEST(QuickDeleteTestCase, testBrowsingHistoryForDeletion);
 // across all open Quick Delete menus.
 - (void)testPrefChangeUpdatesInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Set the cache preference to true.

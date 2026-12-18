@@ -107,8 +107,7 @@
 // the search engine setting from there.
 - (void)testTaiyakiSearchEngineChoiceScreenSnackbarOpenSettings {
   if ([ChromeEarlGrey isIPadIdiom]) {
-    // The feature is not available on iPad.
-    return;
+    EARL_GREY_TEST_SKIPPED(@"Choice screen snackbar is not supported on iPad.");
   }
   // Check that the choice screen is shown.
   [SearchEngineChoiceEarlGreyUI verifySearchEngineChoiceScreenIsDisplayed];
@@ -165,8 +164,8 @@
 // screen with the Taiyaki third paragraph instructive text.
 - (void)testTaiyakiLearnMore {
   if ([ChromeEarlGrey isIPadIdiom]) {
-    // The feature is not available on iPad.
-    return;
+    EARL_GREY_TEST_SKIPPED(
+        @"Taiyaki Learn More flow is not supported on iPad.");
   }
   // Check that the choice screen is shown.
   [SearchEngineChoiceEarlGreyUI verifySearchEngineChoiceScreenIsDisplayed];

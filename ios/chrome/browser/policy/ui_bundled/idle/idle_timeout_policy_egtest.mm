@@ -339,7 +339,7 @@ void VerifyNoActionsRan() {
 // when the window presenting the dialog is closed.
 - (void)testIdleTimeoutDialogWithMultiWindows {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Wait and verify that the idle timeout dialog is shown on timeout.

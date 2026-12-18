@@ -73,7 +73,7 @@
 // when the current scene is removed.
 - (void)testOpenSecondWindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
   [SearchEngineChoiceEarlGreyUI verifySearchEngineChoiceScreenIsDisplayed];
   [ChromeEarlGrey openNewWindow];
@@ -155,11 +155,11 @@
 
 // Test that the snippet can be expanded or collapsed.
 - (void)testUserActionWhenExpandingSnippetChevron {
+  if ([ChromeEarlGrey isIPadIdiom]) {
+    EARL_GREY_TEST_SKIPPED(@"Snippet chevron is not expandable on iPad.");
+  }
   // Checks that the choice screen is shown
   [SearchEngineChoiceEarlGreyUI verifySearchEngineChoiceScreenIsDisplayed];
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    return;
-  }
   NSString* googleSearchEngineIdentifier =
       [SearchEngineChoiceEarlGreyUI searchEngineNameWithPrepopulatedEngine:
                                         TemplateURLPrepopulateData::google];
@@ -246,8 +246,8 @@
 // Choice screen in EEA.
 - (void)testSearchEngineChoiceScreenSnackbarNotShown {
   if ([ChromeEarlGrey isIPadIdiom]) {
-    // The feature is not available on iPad.
-    return;
+    EARL_GREY_TEST_SKIPPED(
+        @"Search engine choice snackbar is not supported on iPad.");
   }
   // Check that the choice screen is shown.
   [SearchEngineChoiceEarlGreyUI verifySearchEngineChoiceScreenIsDisplayed];

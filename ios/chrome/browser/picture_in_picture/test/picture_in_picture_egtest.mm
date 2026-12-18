@@ -86,7 +86,8 @@ void EnsurePipControlsAreVisibleForWindow(XCUIElement* pipWindow,
 // started and then dismissed using the close button.
 - (void)testDefaultBrowserStartPipAndDismiss {
 #if TARGET_OS_SIMULATOR
-  EARL_GREY_TEST_DISABLED(@"This test is not supported on simulator.");
+  EARL_GREY_TEST_SKIPPED(@"Picture-in-Picture window interactions are not "
+                         @"supported on simulator.");
 #endif
   OpenDefaultBrowserPictureInPicturePromo();
 
@@ -123,7 +124,8 @@ void EnsurePipControlsAreVisibleForWindow(XCUIElement* pipWindow,
 // started and then used to restore the app and display the video in fullscreen.
 - (void)testDefaultBrowserStartPipAndRestoreFullscreen {
 #if TARGET_OS_SIMULATOR
-  EARL_GREY_TEST_DISABLED(@"This test is not supported on simulator.");
+  EARL_GREY_TEST_SKIPPED(@"Picture-in-Picture window interactions are not "
+                         @"supported on simulator.");
 #endif
   OpenDefaultBrowserPictureInPicturePromo();
 
@@ -157,7 +159,8 @@ void EnsurePipControlsAreVisibleForWindow(XCUIElement* pipWindow,
 // button.
 - (void)testDefaultBrowserStartPipAndRestoreViaReturnToApp {
 #if TARGET_OS_SIMULATOR
-  EARL_GREY_TEST_DISABLED(@"This test is not supported on simulator.");
+  EARL_GREY_TEST_SKIPPED(@"Picture-in-Picture window interactions are not "
+                         @"supported on simulator.");
 #endif
   OpenDefaultBrowserPictureInPicturePromo();
 

@@ -46,7 +46,7 @@
 // completion snackbar in another non-Incognito window on iPad multiwindow.
 - (void)testIncognitoTaskSnackbarNotShownInMultiwindow {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
-    EARL_GREY_TEST_DISABLED(@"Multiple windows can't be opened.");
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
   // Open a second window (window 1) with a regular tab.
