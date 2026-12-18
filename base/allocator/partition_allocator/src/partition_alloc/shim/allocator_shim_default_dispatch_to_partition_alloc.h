@@ -131,9 +131,9 @@ class PartitionAllocFunctionsInternal {
 
   static size_t GetSizeEstimate(void* address, void* context);
 
-#if PA_BUILDFLAG(IS_APPLE)
   static size_t GoodSize(size_t size, void* context);
 
+#if PA_BUILDFLAG(IS_APPLE)
   static bool ClaimedAddress(void* address, void* context);
 #endif  // PA_BUILDFLAG(IS_APPLE)
 
@@ -165,11 +165,10 @@ class PartitionAllocFunctionsInternal {
         &FreeWithAlignment,         // free_with_alignment_function
         &FreeWithSizeAndAlignment,  // free_with_size_and_alignment_function
         &GetSizeEstimate,           // get_size_estimate_function
+        &GoodSize,                  // good_size
 #if PA_BUILDFLAG(IS_APPLE)
-        &GoodSize,        // good_size
         &ClaimedAddress,  // claimed_address
 #else
-        nullptr,  // good_size
         nullptr,  // claimed_address
 #endif
         &BatchMalloc,  // batch_malloc_function
