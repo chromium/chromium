@@ -157,18 +157,10 @@ export class QuickStartScreen extends QuickStartScreenBase {
   }
 
   private getSetupCompleteSubtitle(
-      locale: string, _email: string, _didTransferWiFi: boolean): TrustedHTML {
-    if (this.didTransferWiFi) {
-      return this.i18nAdvancedDynamic(
-          locale, 'quickStartSetupCompleteSubtitleBoth', {
-            substitutions: [this.userEmail],
-          });
-    } else {
-      return this.i18nAdvancedDynamic(
-          locale, 'quickStartSetupCompleteSubtitleSignedIn', {
-            substitutions: [this.userEmail],
-          });
-    }
+      _locale: string, email: string, didTransferWiFi: boolean): string {
+    const key = didTransferWiFi ? 'quickStartSetupCompleteSubtitleBoth' :
+                                  'quickStartSetupCompleteSubtitleSignedIn';
+    return loadTimeData.getStringF(key, email);
   }
 
   private getCanvas(): HTMLCanvasElement {

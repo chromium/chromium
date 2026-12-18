@@ -992,6 +992,9 @@ void GaiaScreenHandler::CompleteAuthentication(
     return;
   }
 
+  const std::string sanitized_email =
+      gaia::SanitizeEmail(signin_artifacts.email);
+
   // In case of QuickStart, notify the controller of a successful attempt.
   const auto* ctx = LoginDisplayHost::default_host()->GetWizardContext();
   if (ctx->quick_start_setup_ongoing &&
@@ -1000,13 +1003,11 @@ void GaiaScreenHandler::CompleteAuthentication(
     LoginDisplayHost::default_host()
         ->GetWizardController()
         ->quick_start_controller()
-        ->OnFallbackUrlFlowSuccess();
+        ->OnFallbackUrlFlowSuccess(sanitized_email);
   }
 
   // ------ Set user's email on the UI
   // ---
-  const std::string sanitized_email =
-      gaia::SanitizeEmail(signin_artifacts.email);
   LoginDisplayHost::default_host()->SetDisplayEmail(sanitized_email);
 
   std::unique_ptr<UserContext> user_context =

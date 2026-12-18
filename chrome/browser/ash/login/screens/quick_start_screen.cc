@@ -144,6 +144,7 @@ void QuickStartScreen::OnUiUpdateRequested(
       view_->SetUserAvatar(controller_->GetUserInfo().avatar_url);
       break;
     case ash::quick_start::QuickStartController::UiState::CREATING_ACCOUNT:
+      view_->SetUserEmail(controller_->GetUserInfo().email);
       view_->ShowCreatingAccountStep();
       break;
     case ash::quick_start::QuickStartController::UiState::FALLBACK_URL_FLOW:
@@ -156,6 +157,7 @@ void QuickStartScreen::OnUiUpdateRequested(
         session_refresher_ = AuthSessionStorage::Get()->KeepAlive(
             context()->extra_factors_token.value());
       }
+      view_->SetUserEmail(controller_->GetUserInfo().email);
       view_->ShowSetupCompleteStep(controller_->did_transfer_wifi());
       break;
     case ash::quick_start::QuickStartController::UiState::CONNECTING_TO_PHONE:

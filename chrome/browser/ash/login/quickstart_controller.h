@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_ASH_LOGIN_QUICKSTART_CONTROLLER_H_
 #define CHROME_BROWSER_ASH_LOGIN_QUICKSTART_CONTROLLER_H_
 
+#include <string>
+
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -142,10 +144,10 @@ class QuickStartController
   // the UI.
   bool WillRequestWiFi();
 
-  // Called by the Gaia screen during the 'CompleteAuthentication' call. This
+  // Called by the Gaia screen during the `CompleteAuthentication()` call. This
   // notifies us that the flow succeeded and we use this signal to show the
-  // 'setup complete' step of QuickStart.
-  void OnFallbackUrlFlowSuccess();
+  // setup complete step of Quick Start with the Gaia-reported `email`.
+  void OnFallbackUrlFlowSuccess(const std::string& email);
 
   // Triggered when the user clicks on 'Turn on Bluetooth'
   void OnBluetoothPermissionGranted();
@@ -263,7 +265,7 @@ class QuickStartController
   // Fallback URL to be used on the Gaia screen when needed.
   std::optional<std::string> fallback_url_;
 
-  // User information that is shown while 'Signing in...'
+  // User information shown while signing in and on the setup complete step.
   UserInfo user_info_;
 
   // Main state that the controller can be in.

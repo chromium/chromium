@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <variant>
 
 #include "ash/constants/ash_features.h"
@@ -801,6 +802,9 @@ void QuickStartController::FinishAccountCreation() {
   CHECK(!gaia_creds_.gaia_id.empty()) << "Missing Gaia ID";
   CHECK(!gaia_creds_.auth_code.empty()) << "Missing Gaia auth code";
 
+  // Display the email reported by Gaia rather than the initial transferred
+  // value.
+  user_info_.email = gaia_creds_.email;
   UpdateUiState(UiState::CREATING_ACCOUNT);
   controller_state_ = ControllerState::SETUP_COMPLETE;
   QuickStartMetrics::RecordGaiaTransferResult(
@@ -885,9 +889,12 @@ bool QuickStartController::WillRequestWiFi() {
   return !IsConnectedToWiFi();
 }
 
-void QuickStartController::OnFallbackUrlFlowSuccess() {
+void QuickStartController::OnFallbackUrlFlowSuccess(const std::string& email) {
   if (controller_state_ == ControllerState::FALLBACK_URL_FLOW_ON_GAIA_SCREEN) {
     SavePhoneInstanceID();
+    // Display the email reported by Gaia rather than the initial transferred
+    // value.
+    user_info_.email = email;
     controller_state_ = ControllerState::SETUP_COMPLETE;
   }
 }

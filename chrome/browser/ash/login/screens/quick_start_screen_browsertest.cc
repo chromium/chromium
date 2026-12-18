@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/login/screens/quick_start_screen.h"
 
 #include <memory>
+#include <string>
 
 #include "ash/login/resources/grit/ash_login_strings.h"
 #include "ash/public/cpp/login_screen_test_api.h"
@@ -1056,6 +1057,49 @@ IN_PROC_BROWSER_TEST_F(QuickStartBrowserTest, FullFlow) {
   // Clicking Next should bring the user to the Consolidated Consent screen.
   WaitAndClickOnPath(kSetupCompleteNextButton);
   test::WaitForConsolidatedConsentScreen();
+}
+
+IN_PROC_BROWSER_TEST_F(QuickStartBrowserTest,
+                       SetupCompleteSubtitleRendersEmailAsText) {
+  SetupFakeGaiaCredentialsResponse();
+
+  SetupAndWaitForGaiaScreen();
+  WaitAndClickOnPath(kQuickStartButtonGaia);
+  OobeScreenWaiter(QuickStartView::kScreenId).Wait();
+  EnsureFlowActive();
+
+  SimulatePhoneConnection();
+  SimulateUserVerification();
+
+  connection_broker()->GetFakeConnection()->SendAccountInfo(
+      "<a href=\"https://example.com\">click</a>");
+
+  OobeScreenWaiter(QuickStartView::kScreenId).Wait();
+  test::OobeJS()
+      .CreateVisibilityWaiter(/*visibility=*/true, kSetupCompleteDialogPath)
+      ->Wait();
+
+  const std::string subtitle_js =
+      test::GetOobeElementPath(kSetupCompleteDialogPath) +
+      ".querySelector('[slot=\"subtitle\"] div')";
+  test::OobeJS().ExpectEQ(subtitle_js + ".childElementCount", 0);
+  const std::string subtitle_text =
+      test::OobeJS().GetString(subtitle_js + ".textContent");
+  EXPECT_NE(subtitle_text.find(FakeGaiaMixin::kFakeUserEmail),
+            std::string::npos);
+  EXPECT_EQ(subtitle_text.find("example.com"), std::string::npos);
+
+  // Even if `setUserEmail()` receives markup directly, the subtitle binds it
+  // as plain text rather than parsing it as HTML.
+  const std::string markup_email =
+      "<a href=\"https://example.com\">link</a><script>1</script>";
+  test::OobeJS().Evaluate(
+      test::GetOobeElementPath({QuickStartView::kScreenId.name}) +
+      ".setUserEmail('" + markup_email + "')");
+  test::OobeJS().ExpectEQ(subtitle_js + ".childElementCount", 0);
+  EXPECT_NE(
+      test::OobeJS().GetString(subtitle_js + ".textContent").find(markup_email),
+      std::string::npos);
 }
 
 class QuickStartLoginScreenTest : public QuickStartBrowserTest {
