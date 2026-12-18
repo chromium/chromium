@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {ComposeResultTextElement} from './result_text.js';
+import type {ComposeResultTextElement} from 'chrome/browser/resources/compose/result_text.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: ComposeResultTextElement) {
   return html`<!--_html_template_start_-->

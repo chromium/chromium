@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/animations/animator.js';
+import 'chrome/browser/resources/compose/animations/animator.js';
 
-import {getTrustedHTML} from '//resources/js/static_types.js';
-import {Animator} from 'chrome-untrusted://compose/animations/animator.js';
-import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {Animator} from 'chrome/browser/resources/compose/animations/animator.js';
+import {assertEquals} from 'chrome/test/data/webui/chai_assert.js';
+import {getTrustedHTML} from 'ui/webui/resources/js/static_types.js';
 
 suite('ComposeAnimator', () => {
   let animator: Animator;

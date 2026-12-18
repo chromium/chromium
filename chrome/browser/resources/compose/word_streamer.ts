@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert} from '//resources/js/assert.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 // Accepts text updates, chunks the text up, and provides the caller with
 // updates to a list of chunks.

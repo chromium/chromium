@@ -2,43 +2,42 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './icons.html.js';
+import 'chrome/browser/resources/compose/icons.html.js';
 import '/strings.m.js';
-import './textarea.js';
-import './result_text.js';
-import '//resources/cr_elements/cr_button/cr_button.js';
-import '//resources/cr_elements/cr_chip/cr_chip.js';
-import '//resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_loading_gradient/cr_loading_gradient.js';
-import '//resources/cr_elements/cr_shared_vars.css.js';
-import '//resources/cr_elements/icons.html.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
+import 'chrome/browser/resources/compose/textarea.js';
+import 'chrome/browser/resources/compose/result_text.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_chip/cr_chip.js';
+import 'ui/webui/resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_loading_gradient/cr_loading_gradient.js';
+import 'ui/webui/resources/cr_elements/cr_shared_vars.css.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
 
-import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
-import {getInstance as getAnnouncerInstance} from '//resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
-import type {CrChipElement} from '//resources/cr_elements/cr_chip/cr_chip.js';
-import type {CrFeedbackButtonsElement} from '//resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
-import {CrFeedbackOption} from '//resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
-import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
-import {assert, assertNotReachedCase} from '//resources/js/assert.js';
-import {EventTracker} from '//resources/js/event_tracker.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import {isMac} from '//resources/js/platform.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {ComposeAppAnimator} from './animations/app_animator.js';
-import {getCss} from './app.css.js';
-import {getHtml} from './app.html.js';
-import type {ComposeResponse, ComposeState, ComposeUntrustedDialogCallbackRouter, ConfigurableParams, PartialComposeResponse} from './compose.mojom-webui.js';
-import {CloseReason, InputMode, StyleModifier, UserFeedback} from './compose.mojom-webui.js';
-import type {ComposeApiProxy} from './compose_api_proxy.js';
-import {ComposeApiProxyImpl} from './compose_api_proxy.js';
-import {ComposeStatus} from './compose_enums.mojom-webui.js';
-import type {ComposeResultTextElement, TextInput} from './result_text.js';
-import type {ComposeTextareaElement} from './textarea.js';
+import {ComposeAppAnimator} from 'chrome/browser/resources/compose/animations/app_animator.js';
+import {getCss} from 'chrome/browser/resources/compose/app.css.js';
+import {getHtml} from 'chrome/browser/resources/compose/app.html.js';
+import type {ComposeApiProxy} from 'chrome/browser/resources/compose/compose_api_proxy.js';
+import {ComposeApiProxyImpl} from 'chrome/browser/resources/compose/compose_api_proxy.js';
+import type {ComposeResultTextElement, TextInput} from 'chrome/browser/resources/compose/result_text.js';
+import type {ComposeTextareaElement} from 'chrome/browser/resources/compose/textarea.js';
+import type {ComposeResponse, ComposeState, ComposeUntrustedDialogCallbackRouter, ConfigurableParams, PartialComposeResponse} from 'chrome/common/compose/compose.mojom-webui.js';
+import {CloseReason, InputMode, StyleModifier, UserFeedback} from 'chrome/common/compose/compose.mojom-webui.js';
+import {ComposeStatus} from 'components/compose/core/browser/compose_enums.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {ColorChangeUpdater} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
+import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrButtonElement} from 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import type {CrChipElement} from 'ui/webui/resources/cr_elements/cr_chip/cr_chip.js';
+import type {CrFeedbackButtonsElement} from 'ui/webui/resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
+import {CrFeedbackOption} from 'ui/webui/resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
+import {assert, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
 
 // Struct with ComposeAppElement's properties that need to be saved to return
 // the element to a specific state.

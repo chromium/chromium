@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {isMac} from '//resources/js/platform.js';
-
-import {Animator, EMPHASIZED_DECELERATE, STANDARD_EASING} from './animator.js';
+import {Animator, EMPHASIZED_DECELERATE, STANDARD_EASING} from 'chrome/browser/resources/compose/animations/animator.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
 
 export class ComposeAppAnimator extends Animator {
   transitionOutSubmitFooter(bodyHeight: number, footerHeight: number):

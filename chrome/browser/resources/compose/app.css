@@ -4,10 +4,9 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
- * #import=//resources/cr_elements/md_select_lit.css.js
- * #import=//resources/cr_elements/cr_scrollable_lit.css.js
+ * #import=ui/webui/resources/cr_elements/md_select_lit.css.js
+ * #import=ui/webui/resources/cr_elements/cr_scrollable_lit.css.js
  * #include=md-select-lit cr-scrollable-lit
- * #scheme=relative
  * #css_wrapper_metadata_end */
 
 :host {

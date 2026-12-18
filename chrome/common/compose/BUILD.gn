@@ -4,6 +4,7 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//third_party/protobuf/proto_library.gni")
+import("//ui/webui/resources/tools/webui_mojo_library.gni")
 
 source_set("compose") {
   sources = [
@@ -29,11 +30,18 @@ source_set("unit_tests") {
   ]
 }
 
+mojo_deps = [
+  "//components/compose/core/browser:mojo_bindings",
+  "//mojo/public/mojom/base",
+]
+
 mojom("mojo_bindings") {
   sources = [ "compose.mojom" ]
-  public_deps = [
-    "//components/compose/core/browser:mojo_bindings",
-    "//mojo/public/mojom/base",
-  ]
-  webui_module_path = "/"
+  public_deps = mojo_deps
+  webui_module_path = "REPO_PATHS"
+}
+
+webui_mojo_library("mojo_bindings_webui") {
+  mojo_target_name = "mojo_bindings"
+  mojo_target_deps = mojo_deps
 }

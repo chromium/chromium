@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './icons.html.js';
+import 'chrome/browser/resources/compose/icons.html.js';
 import '/strings.m.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './result_text.css.js';
-import {getHtml} from './result_text.html.js';
-import {WordStreamer} from './word_streamer.js';
+import {getCss} from 'chrome/browser/resources/compose/result_text.css.js';
+import {getHtml} from 'chrome/browser/resources/compose/result_text.html.js';
+import {WordStreamer} from 'chrome/browser/resources/compose/word_streamer.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export interface ComposeResultTextElement {
   $: {

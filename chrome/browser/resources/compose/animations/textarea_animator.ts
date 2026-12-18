@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {Animator, STANDARD_EASING} from './animator.js';
+import {Animator, STANDARD_EASING} from 'chrome/browser/resources/compose/animations/animator.js';
 
 export class ComposeTextareaAnimator extends Animator {
   transitionToEditable(): Animation[] {

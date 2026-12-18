@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/textarea.js';
+import 'chrome/browser/resources/compose/textarea.js';
 
-import type {ComposeTextareaElement} from 'chrome-untrusted://compose/textarea.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {eventToPromise, isVisible, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
+import type {ComposeTextareaElement} from 'chrome/browser/resources/compose/textarea.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('ComposeTextarea', () => {
   let textarea: ComposeTextareaElement;

@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/word_streamer.js';
+import 'chrome/browser/resources/compose/word_streamer.js';
 
-import {WordStreamer} from 'chrome-untrusted://compose/word_streamer.js';
-import {assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
+import {WordStreamer} from 'chrome/browser/resources/compose/word_streamer.js';
+import {assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {MockTimer} from 'chrome/test/data/webui/mock_timer.js';
 
 interface Update {
   words: string[];

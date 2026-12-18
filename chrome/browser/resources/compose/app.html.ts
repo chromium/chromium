@@ -2,10 +2,9 @@
  * Use of this source code is governed by a BSD-style license that can be
  * found in the LICENSE file. */
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {ComposeAppElement} from './app.js';
-import {InputMode} from './compose.mojom-webui.js';
+import type {ComposeAppElement} from 'chrome/browser/resources/compose/app.js';
+import {InputMode} from 'chrome/common/compose/compose.mojom-webui.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: ComposeAppElement) {
   return html`

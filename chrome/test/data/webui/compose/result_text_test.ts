@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/result_text.js';
+import 'chrome/browser/resources/compose/result_text.js';
 
-import type {ComposeResultTextElement} from 'chrome-untrusted://compose/result_text.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
+import type {ComposeResultTextElement} from 'chrome/browser/resources/compose/result_text.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('ResultText', () => {
   let resultText: ComposeResultTextElement;

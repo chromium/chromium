@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/app.js';
+import 'chrome/browser/resources/compose/app.js';
 
-import type {ComposeAppElement} from 'chrome-untrusted://compose/app.js';
-import {StyleModifier} from 'chrome-untrusted://compose/compose.mojom-webui.js';
-import {ComposeApiProxyImpl} from 'chrome-untrusted://compose/compose_api_proxy.js';
-import {ComposeStatus} from 'chrome-untrusted://compose/compose_enums.mojom-webui.js';
-import {assertEquals} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
-
-import {TestComposeApiProxy} from './test_compose_api_proxy.js';
+import type {ComposeAppElement} from 'chrome/browser/resources/compose/app.js';
+import {ComposeApiProxyImpl} from 'chrome/browser/resources/compose/compose_api_proxy.js';
+import {StyleModifier} from 'chrome/common/compose/compose.mojom-webui.js';
+import {assertEquals} from 'chrome/test/data/webui/chai_assert.js';
+import {TestComposeApiProxy} from 'chrome/test/data/webui/compose/test_compose_api_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {ComposeStatus} from 'components/compose/core/browser/compose_enums.mojom-webui.js';
 
 suite('ComposeApp', function() {
   let testProxy: TestComposeApiProxy;

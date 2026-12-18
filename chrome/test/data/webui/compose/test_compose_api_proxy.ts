@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CloseReason, ComposeState, InputMode, OpenMetadata} from 'chrome-untrusted://compose/compose.mojom-webui.js';
-import {ComposeUntrustedDialogCallbackRouter, StyleModifier, UserFeedback} from 'chrome-untrusted://compose/compose.mojom-webui.js';
-import type {ComposeApiProxy} from 'chrome-untrusted://compose/compose_api_proxy.js';
-import {ComposeStatus} from 'chrome-untrusted://compose/compose_enums.mojom-webui.js';
-import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy.js';
+import type {ComposeApiProxy} from 'chrome/browser/resources/compose/compose_api_proxy.js';
+import type {CloseReason, ComposeState, InputMode, OpenMetadata} from 'chrome/common/compose/compose.mojom-webui.js';
+import {ComposeUntrustedDialogCallbackRouter, StyleModifier, UserFeedback} from 'chrome/common/compose/compose.mojom-webui.js';
+import {TestBrowserProxy} from 'chrome/test/data/webui/test_browser_proxy.js';
+import {ComposeStatus} from 'components/compose/core/browser/compose_enums.mojom-webui.js';
 
 function getDefaultComposeState(): ComposeState {
   return {

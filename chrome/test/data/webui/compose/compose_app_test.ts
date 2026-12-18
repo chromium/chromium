@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome-untrusted://compose/app.js';
+import 'chrome/browser/resources/compose/app.js';
 
-import {CrFeedbackOption} from '//resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import type {ComposeAppElement, ComposeAppState} from 'chrome-untrusted://compose/app.js';
-import type {ComposeState} from 'chrome-untrusted://compose/compose.mojom-webui.js';
-import {CloseReason, InputMode, StyleModifier, UserFeedback} from 'chrome-untrusted://compose/compose.mojom-webui.js';
-import {ComposeApiProxyImpl} from 'chrome-untrusted://compose/compose_api_proxy.js';
-import {ComposeStatus} from 'chrome-untrusted://compose/compose_enums.mojom-webui.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
-import {isVisible, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
-
-import {TestComposeApiProxy} from './test_compose_api_proxy.js';
+import type {ComposeAppElement, ComposeAppState} from 'chrome/browser/resources/compose/app.js';
+import {ComposeApiProxyImpl} from 'chrome/browser/resources/compose/compose_api_proxy.js';
+import type {ComposeState} from 'chrome/common/compose/compose.mojom-webui.js';
+import {CloseReason, InputMode, StyleModifier, UserFeedback} from 'chrome/common/compose/compose.mojom-webui.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertStringContains, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestComposeApiProxy} from 'chrome/test/data/webui/compose/test_compose_api_proxy.js';
+import {isVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {ComposeStatus} from 'components/compose/core/browser/compose_enums.mojom-webui.js';
+import {CrFeedbackOption} from 'ui/webui/resources/cr_elements/cr_feedback_buttons/cr_feedback_buttons.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('ComposeApp', () => {
   let app: ComposeAppElement;
