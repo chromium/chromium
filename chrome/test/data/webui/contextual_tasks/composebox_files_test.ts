@@ -1581,6 +1581,34 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertEquals(ContextUploadStatus.kUploadSuccessful, file.status);
           assertTrue(innerComposebox.fileUploadsComplete);
         });
+
+    test(
+        'clearInputsForNewThread resets restored tabs and keeps auto tab',
+        async () => {
+          await mountApp();
+          const {innerComposebox} = parts;
+          await addManualTab(
+              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(AUTO_TOKEN, () => {
+            return pushAutoTab(
+                createTabInfo(1, 'Auto tab', 'https://a.example.com'));
+          });
+          await settle();
+
+          innerComposebox.contextManagementInComposeboxEnabled = true;
+          innerComposebox.aimThreadRestoredTabs = [createTabInfo(
+              3, 'Restored Tab', 'https://restored.example.com')];
+          innerComposebox.hasCachedSubmittedTabsThisTurn = true;
+
+          innerComposebox.clearInputsForNewThread();
+          await settle();
+
+          assertEquals(0, innerComposebox.aimThreadRestoredTabs.length);
+          assertFalse(innerComposebox.hasCachedSubmittedTabsThisTurn);
+          assertEquals(1, innerComposebox.attachedContext.size);
+          assertTrue(innerComposebox.attachedContext.has(AUTO_TOKEN));
+          assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
+        });
   });
 
   // The searchbox Smart Tab Sharing surface is gated out of the
@@ -1665,6 +1693,33 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertEquals(0, innerComposebox.attachedContext.size);
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
     });
+
+    test(
+        'smart tab sharing deactivation preserves auto tab in addedTabsIds',
+        async () => {
+          mockSearchboxPageHandler.setResultFor(
+              'getSmartTabSharingActive', Promise.resolve({active: false}));
+          loadTimeData.overrideValues({composeboxSmartTabSharingVisible: true});
+          await mountApp();
+          const {innerComposebox} = parts;
+          await addManualTab(
+              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(AUTO_TOKEN, () => {
+            return pushAutoTab(
+                createTabInfo(1, 'Auto tab', 'https://a.example.com'));
+          });
+          await settle();
+          assertEquals(2, innerComposebox.addedTabsIds.size);
+
+          searchboxCallbackRouterRemote.updateSmartTabSharingActive(false);
+          await searchboxCallbackRouterRemote.$.flushForTesting();
+          await settle();
+
+          assertFalse(innerComposebox.smartTabSharingActive);
+          assertEquals(1, innerComposebox.addedTabsIds.size);
+          assertTrue(innerComposebox.addedTabsIds.has(1));
+          assertEquals(AUTO_TOKEN, innerComposebox.addedTabsIds.get(1));
+        });
   });
   // </if>
 });
