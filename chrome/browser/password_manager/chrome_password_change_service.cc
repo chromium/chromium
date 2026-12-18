@@ -5,8 +5,10 @@
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -50,24 +52,6 @@ namespace {
 
 #if !BUILDFLAG(IS_ANDROID)
 inline constexpr base::TimeDelta kThrottleDuration = base::Days(14);
-
-// Returns the target change-password URL to use for `details`, preferring
-// `override_url`, then the fetched change-password URL, and falling back to
-// `details.credentials.url` only when `kPasswordChangeWithGlic` is enabled.
-GURL ResolveChangePasswordUrl(
-    GURL override_url,
-    const password_manager::LeakedPasswordDetails& details) {
-  if (override_url.is_valid()) {
-    return override_url;
-  }
-  if (details.change_password_url_match &&
-      details.change_password_url_match->has_change_password_url()) {
-    return details.change_password_url_match->change_password_url;
-  }
-  CHECK(base::FeatureList::IsEnabled(
-      password_change::features::kPasswordChangeWithGlic));
-  return details.credentials.url;
-}
 #endif
 
 // Shorten the name to spare line breaks. The code provides enough context
@@ -243,18 +227,47 @@ GURL ChromePasswordChangeService::GetChangePasswordURLOverride(
   return GURL();
 }
 
+std::optional<GURL> ChromePasswordChangeService::ResolveChangePasswordUrl(
+    const password_manager::LeakedPasswordDetails& details) const {
+  if (GURL override_url = GetChangePasswordURLOverride(details.credentials.url);
+      override_url.is_valid()) {
+    return override_url;
+  }
+  // Without a successful affiliation fetch there are no affiliations and no
+  // ePSL to restrict the flow to the site, so password change isn't offered.
+  if (!details.change_password_url_match.has_value()) {
+    return std::nullopt;
+  }
+  if (details.change_password_url_match->has_change_password_url()) {
+    return details.change_password_url_match->change_password_url;
+  }
+  // Glic can find the change password form on its own, starting from the page
+  // where the credential was used.
+  if (base::FeatureList::IsEnabled(
+          password_change::features::kPasswordChangeWithGlic)) {
+    return details.credentials.url;
+  }
+  return std::nullopt;
+}
+
 void ChromePasswordChangeService::PopulateChangePasswordUrl(
     password_manager::LeakedPasswordDetails& details) const {
-  GURL change_pwd_url = ResolveChangePasswordUrl(
-      GetChangePasswordURLOverride(details.credentials.url), details);
+  std::optional<GURL> target_url = ResolveChangePasswordUrl(details);
+  // Only reached once password change is offered, so a URL to start
+  // navigation must exist.
+  CHECK(target_url.has_value());
   if (details.change_password_url_match) {
+    // Keeps the fetched affiliations and ePSL and only replaces the URL, with
+    // a URL override or (for Glic) `details.credentials.url`. A flow with a
+    // URL override therefore usually still has affiliations and the ePSL.
     details.change_password_url_match->change_password_url =
-        std::move(change_pwd_url);
+        std::move(*target_url);
   } else {
-    // TODO(crbug.com/592152421): Reached when the affiliation fetch was
-    // skipped, failed, or canceled, with `kPasswordChangeWithGlic` enabled or
-    // a URL override set. This leaves affiliations and the ePSL empty.
-    details.change_password_url_match.emplace(std::move(change_pwd_url));
+    // Only reachable with a URL override, which is accepted even when the
+    // affiliation fetch was skipped, failed, or canceled. The affiliations and
+    // the ePSL stay empty, which is acceptable because URL overrides are a
+    // debugging and testing feature.
+    details.change_password_url_match.emplace(std::move(*target_url));
   }
 }
 #endif
@@ -471,6 +484,8 @@ PasswordChangeAvailability ChromePasswordChangeService::GetPerSiteAvailability(
     return PasswordChangeAvailability::kAvailable;
   }
 
+  // Records whether AffiliationService provided a change password URL (even
+  // for Glic).
   const bool has_change_url =
       details.change_password_url_match.has_value() &&
       details.change_password_url_match->has_change_password_url();
@@ -480,9 +495,11 @@ PasswordChangeAvailability ChromePasswordChangeService::GetPerSiteAvailability(
                        has_change_url);
   }
 
-  if (!has_change_url &&
-      !base::FeatureList::IsEnabled(
-          password_change::features::kPasswordChangeWithGlic)) {
+  if (!ResolveChangePasswordUrl(details).has_value()) {
+    if (logger && !details.change_password_url_match.has_value()) {
+      logger->LogMessage(
+          Logger::STRING_PASSWORD_CHANGE_AFFILIATION_DATA_UNAVAILABLE);
+    }
     return PasswordChangeAvailability::kNotSupportedSite;
   }
 

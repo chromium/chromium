@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_CHROME_PASSWORD_CHANGE_SERVICE_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_CHROME_PASSWORD_CHANGE_SERVICE_H_
 
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -153,9 +154,17 @@ class ChromePasswordChangeService
 
   bool HasChangePasswordUrlOverride() const;
   GURL GetChangePasswordURLOverride(const GURL& url) const;
-  // Resolves the target change-password URL and writes it into
-  // `details.change_password_url_match`, preserving any fetched affiliations
-  // and ePSL.
+  // Returns the URL at which password change for `details` starts: a matching
+  // URL override, else the fetched change password URL, else
+  // `details.credentials.url` if `kPasswordChangeWithGlic` is enabled (but
+  // Glic also requires affiliations data to have been fetched). Else
+  // `std::nullopt`, i.e. password change isn't supported.
+  std::optional<GURL> ResolveChangePasswordUrl(
+      const password_manager::LeakedPasswordDetails& details) const;
+  // Writes the URL from `ResolveChangePasswordUrl()` into
+  // `details.change_password_url_match`, keeping any fetched affiliations and
+  // ePSL. `details` must have been accepted by `IsPasswordChangeSupported()`,
+  // so that a URL exists.
   void PopulateChangePasswordUrl(
       password_manager::LeakedPasswordDetails& details) const;
   PasswordChangeAvailability GetPerSiteAvailability(

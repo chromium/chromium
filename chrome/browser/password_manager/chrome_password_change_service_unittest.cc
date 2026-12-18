@@ -757,7 +757,7 @@ TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
 }
 
 TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
-       PasswordChangeSupportedWhenAffiliationFetchFailed) {
+       PasswordChangeNotSupportedWhenAffiliationFetchFailed) {
   base::HistogramTester histogram_tester;
   EXPECT_CALL(settings_service(), IsSettingEnabled)
       .WillOnce(testing::Return(true));
@@ -771,11 +771,11 @@ TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
       CreateTestForm(GURL("https://test.com/"), /*is_signup_form=*/false),
       /*in_account_store=*/false, /*change_password_url_match=*/std::nullopt);
 
-  EXPECT_TRUE(change_service()->IsPasswordChangeSupported(
+  EXPECT_FALSE(change_service()->IsPasswordChangeSupported(
       details, /*is_non_password_login_detected=*/false));
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.PasswordChangeAvailability",
-      PasswordChangeAvailability::kAvailable, 1);
+      PasswordChangeAvailability::kNotSupportedSite, 1);
   histogram_tester.ExpectUniqueSample(
       ChromePasswordChangeService::kHasPasswordChangeUrlHistogram, false, 1);
 }
