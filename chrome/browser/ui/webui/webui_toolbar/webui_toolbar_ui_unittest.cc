@@ -128,6 +128,7 @@ class WebUIToolbarUIUnboundTest : public ChromeRenderViewHostTestHarness {
   WebUIToolbarUIUnboundTest() {
     feature_list_.InitWithFeatures(
         {features::kInitialWebUI, features::kWebUIReloadButton,
+         features::kWebUIInProcessResourceLoadingV2,
          features::kTopChromeWebUISharedRenderer, features::kGlic,
          features::kGlicHorizontalTabToolbarButton},
         {features::kGlicCountryFiltering, features::kGlicLocaleFiltering});
