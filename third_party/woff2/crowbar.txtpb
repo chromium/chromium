@@ -8,6 +8,16 @@ upstream {
     }
   }
 }
+upstream {
+  commit: "116d85cea28f27754acda0d0469ff8c0cc92e593"
+  not_valid_until: "2027-01-01T00:48:15Z"
+  artifacts {
+    git {
+      repository: "https://github.com/google/woff2"
+      commit: "116d85cea28f27754acda0d0469ff8c0cc92e593"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }

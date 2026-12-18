@@ -7,6 +7,16 @@ upstream {
     }
   }
 }
+upstream {
+  commit: "378208ebc46feee452369329e2c06599f1d27ac8"
+  not_valid_until: "2027-01-01T00:48:15Z"
+  artifacts {
+    git {
+      repository: "https://github.com/web-platform-tests/wpt"
+      commit: "378208ebc46feee452369329e2c06599f1d27ac8"
+    }
+  }
+}
 stages {
   input {
     patch { copybara {} }
