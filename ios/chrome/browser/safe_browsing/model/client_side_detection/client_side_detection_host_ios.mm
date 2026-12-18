@@ -237,8 +237,12 @@ void ClientSideDetectionHostIOS::GetInnerText(HostInnerTextCallback callback,
       },
       inner_text_weak_factory_.GetWeakPtr(), should_capture_screenshot,
       start_time);
+  // Disable `block_unsafe_pages` so Safe Browsing still extracts inner text
+  // (and multimodal screenshots) on pages with bypassed SSL or Safe Browsing
+  // warnings, matching Desktop and Android.
   page_context_wrapper_ = page_context_wrapper_factory_->Create(
-      web_state_, PageContextWrapperConfigBuilder().Build(),
+      web_state_,
+      PageContextWrapperConfigBuilder().SetBlockUnsafePages(false).Build(),
       std::move(completion_callback));
   [page_context_wrapper_ setShouldGetInnerText:YES];
   if (should_capture_screenshot) {

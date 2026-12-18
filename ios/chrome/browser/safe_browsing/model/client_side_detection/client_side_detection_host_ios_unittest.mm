@@ -36,10 +36,13 @@
 #import "components/safe_browsing/core/common/visual_utils.h"
 #import "components/safe_browsing/ios/browser/client_side_detection/client_side_detection_feature_cache.h"
 #import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
+#import "components/security_state/core/security_state.h"
+#import "components/security_state/ios/security_state_utils.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/fake_page_context_wrapper_factory.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
 #import "ios/chrome/browser/safe_browsing/model/client_side_detection/client_side_detection_service.h"
 #import "ios/chrome/browser/safe_browsing/model/client_side_detection/client_side_detection_service_factory.h"
@@ -58,15 +61,24 @@
 #import "ios/components/security_interstitials/safe_browsing/safe_browsing_query_manager.h"
 #import "ios/components/security_interstitials/safe_browsing/safe_browsing_tab_helper.h"
 #import "ios/components/security_interstitials/safe_browsing/safe_browsing_unsafe_resource_container.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/security/security_style.h"
+#import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/apple/url_conversions.h"
+#import "net/cert/cert_status_flags.h"
+#import "net/cert/x509_certificate.h"
+#import "net/cert/x509_util.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+#import "url/origin.h"
 
 namespace safe_browsing {
 namespace {
@@ -295,6 +307,63 @@ class ClientSideDetectionHostIOSTest : public PlatformTest {
         IdentityManagerFactory::GetForProfile(profile_.get()),
         ios::HistoryServiceFactory::GetForProfile(profile_.get()),
         &fake_page_context_wrapper_factory_);
+  }
+
+  // Creates a host using the production `DefaultPageContextWrapperFactory` so
+  // tests can exercise the real `PageContextWrapper` (including its unsafe-page
+  // gating logic).
+  std::unique_ptr<ClientSideDetectionHostIOS>
+  CreateHostWithDefaultPageContextWrapper(
+      safe_browsing::IntelligentScanDelegate* intelligent_scan_delegate =
+          nullptr) {
+    return std::make_unique<ClientSideDetectionHostIOS>(
+        &web_state_, &mock_service_,
+        VerdictCacheManagerFactory::GetForProfile(profile_.get()),
+        intelligent_scan_delegate, profile_->GetPrefs(),
+        IdentityManagerFactory::GetForProfile(profile_.get()),
+        ios::HistoryServiceFactory::GetForProfile(profile_.get()));
+  }
+
+  // Configures `web_state_` with a committed HTML navigation item and a main
+  // `FakeWebFrame` returning `inner_text` from `pageContextExtractor`, so the
+  // real `PageContextWrapper` can run without spinning up a `WKWebView`.
+  web::NavigationItem* SetUpWebStateForRealPageContextExtraction(
+      const GURL& url,
+      const std::string& inner_text) {
+    web::test::OverrideJavaScriptFeatures(
+        profile_.get(), {PageContextExtractorJavaScriptFeature::GetInstance()});
+
+    web_state_.SetCurrentURL(url);
+    web_state_.SetContentsMimeType("text/html");
+
+    auto* navigation_manager = static_cast<web::FakeNavigationManager*>(
+        web_state_.GetNavigationManager());
+    navigation_manager->AddItem(url, ui::PAGE_TRANSITION_TYPED);
+    web::NavigationItem* item = navigation_manager->GetItemAtIndex(
+        navigation_manager->GetItemCount() - 1);
+    // `FakeNavigationManager::AddItem` does not set `visible_item_` or
+    // `last_committed_item_`; `security_state` inspects `GetVisibleItem()`
+    // while `PageContextWrapper` latches `GetLastCommittedItem()`'s unique ID.
+    navigation_manager->SetVisibleItem(item);
+    navigation_manager->SetLastCommittedItem(item);
+
+    base::DictValue extraction_result;
+    extraction_result.Set("currentNodeInnerText", inner_text);
+    page_context_js_result_ = base::Value(std::move(extraction_result));
+
+    auto main_frame =
+        web::FakeWebFrame::CreateMainWebFrame(url::Origin::Create(url));
+    main_frame->set_browser_state(profile_.get());
+    main_frame->set_url(url);
+    main_frame->AddJsResultForFunctionCall(
+        &page_context_js_result_, "pageContextExtractor.extractPageContext");
+
+    auto* frames_manager =
+        static_cast<web::FakeWebFramesManager*>(web_state_.GetWebFramesManager(
+            PageContextExtractorJavaScriptFeature::GetInstance()
+                ->GetSupportedContentWorld()));
+    frames_manager->AddWebFrame(std::move(main_frame));
+    return item;
   }
 
   void set_last_request_type(ClientSideDetectionHostIOS* host,
@@ -631,6 +700,9 @@ class ClientSideDetectionHostIOSTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   scoped_refptr<FakeSafeBrowsingDatabaseManager> database_manager_;
+  // Declared before `web_state_` so it outlives any `FakeWebFrame` holding a
+  // pointer to it via `AddJsResultForFunctionCall`.
+  base::Value page_context_js_result_;
   web::FakeWebState web_state_;
   FakeOptimizationGuideModelProvider test_opt_guide_;
   MockClientSideDetectionService mock_service_;
@@ -3912,6 +3984,8 @@ TEST_F(ClientSideDetectionHostIOSTest, GetInnerTextSuccess) {
       fake_page_context_wrapper_factory_.last_wrapper().shouldGetFullPagePDF);
   EXPECT_FALSE(fake_page_context_wrapper_factory_.last_wrapper()
                    .shouldGetAnnotatedPageContent);
+  EXPECT_FALSE(fake_page_context_wrapper_factory_.last_wrapper()
+                   .config.block_unsafe_pages());
   EXPECT_EQ(page_context_wrapper(host.get()),
             fake_page_context_wrapper_factory_.last_wrapper());
 
@@ -3919,6 +3993,63 @@ TEST_F(ClientSideDetectionHostIOSTest, GetInnerTextSuccess) {
                         kTestInnerText);
   EXPECT_EQ(future.Get(), kTestInnerText);
   EXPECT_EQ(page_context_wrapper(host.get()), nil);
+}
+
+// Tests that `GetInnerText` extracts inner text via the real
+// `PageContextWrapper` (instead of failing with `kPageUnsafeError`) when the
+// page has `SecurityLevel::DANGEROUS` due to a bypassed Safe Browsing warning.
+TEST_F(ClientSideDetectionHostIOSTest,
+       GetInnerTextExtractsTextOnBypassedSafeBrowsingPage) {
+  const GURL url(kExampleUrl);
+  SetUpWebStateForRealPageContextExtraction(url, kTestInnerText);
+
+  // Mark the page as allowlisted after a Safe Browsing bypass so
+  // `IsWebStateSecurityLevelDangerous()` returns true.
+  SafeBrowsingUrlAllowList::FromWebState(&web_state_)
+      ->AllowUnsafeNavigations(
+          url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
+  ASSERT_EQ(security_state::GetSecurityLevelForWebState(&web_state_),
+            security_state::SecurityLevel::DANGEROUS);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host =
+      CreateHostWithDefaultPageContextWrapper();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+
+  EXPECT_EQ(future.Get(), kTestInnerText);
+  histogram_tester_.ExpectTotalCount(
+      "IOS.PageContext.Overall.PageUnsafe.Latency", 0);
+}
+
+// Tests that `GetInnerText` extracts inner text via the real
+// `PageContextWrapper` (instead of failing with `kPageUnsafeError`) when the
+// page has `SecurityLevel::DANGEROUS` due to a bypassed SSL certificate error.
+TEST_F(ClientSideDetectionHostIOSTest,
+       GetInnerTextExtractsTextOnBypassedSslErrorPage) {
+  const GURL url(kExampleUrl);
+  web::NavigationItem* item =
+      SetUpWebStateForRealPageContextExtraction(url, kTestInnerText);
+
+  // Simulate a bypassed major certificate error on the HTTPS navigation item
+  // so `IsWebStateSecurityLevelDangerous()` returns true.
+  item->GetSSL().security_style = web::SECURITY_STYLE_AUTHENTICATION_BROKEN;
+  item->GetSSL().cert_status = net::CERT_STATUS_AUTHORITY_INVALID;
+  item->GetSSL().certificate = net::X509Certificate::CreateFromBytes(
+      net::x509_util::CreateUnusableCert("CN=Test"));
+  ASSERT_TRUE(item->GetSSL().certificate);
+  ASSERT_EQ(security_state::GetSecurityLevelForWebState(&web_state_),
+            security_state::SecurityLevel::DANGEROUS);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host =
+      CreateHostWithDefaultPageContextWrapper();
+
+  base::test::TestFuture<std::string> future;
+  host->GetInnerText(future.GetCallback(), InnerTextPurpose::kIntelligentScan);
+
+  EXPECT_EQ(future.Get(), kTestInnerText);
+  histogram_tester_.ExpectTotalCount(
+      "IOS.PageContext.Overall.PageUnsafe.Latency", 0);
 }
 
 // Tests that `GetInnerText` returns an empty string when `PageContextWrapper`
