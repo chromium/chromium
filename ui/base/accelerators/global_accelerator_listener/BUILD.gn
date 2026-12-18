@@ -60,10 +60,7 @@ component("global_accelerator_listener") {
       "global_accelerator_listener_ozone.cc",
       "global_accelerator_listener_ozone.h",
     ]
-    deps += [
-      "//build:branding_buildflags",
-      "//build/config/linux/dbus:buildflags",
-    ]
+    deps += [ "//build/config/linux/dbus:buildflags" ]
   }
 
   if (is_linux) {
