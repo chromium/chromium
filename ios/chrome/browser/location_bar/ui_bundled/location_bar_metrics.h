@@ -25,9 +25,6 @@ enum class IOSLocationBarLeadingIconType {
 
 // Add enum here
 
-/// Records lens overlay entrypoint available.
-void RecordLensEntrypointAvailable();
-
 /// Records lens overlay entrypoint hidden due to `visible_icon`.
 void RecordLensEntrypointHidden(IOSLocationBarLeadingIconType visible_icon);
 

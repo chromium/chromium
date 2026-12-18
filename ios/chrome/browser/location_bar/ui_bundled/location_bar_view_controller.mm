@@ -29,7 +29,6 @@
 #import "ios/chrome/browser/location_bar/ui_bundled/highlight_utils.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_content_size_delegate.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_metrics.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_mutator.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_placeholder_type.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_steady_view.h"
@@ -574,13 +573,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
       !self.locationBarSteadyView.badgesContainerView.placeholderView.hidden) {
     [self.helpCommandsHandler
         presentInProductHelpWithType:InProductHelpType::kLensOverlayEntrypoint];
-  }
-}
-
-- (void)recordLensOverlayAvailability {
-  // Record lens overlay placeholder available.
-  if (_placeholderType == LocationBarPlaceholderType::kLensOverlay) {
-    RecordLensEntrypointAvailable();
   }
 }
 
@@ -1163,10 +1155,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
       break;
     case LocationBarPlaceholderType::kPlusButton:
       [self.locationBarSteadyView setPlaceholderView:_plusButton];
-      break;
-    case LocationBarPlaceholderType::kLensOverlay:
-      [self.locationBarSteadyView
-          setPlaceholderView:_lensOverlayPlaceholderView];
       break;
     case LocationBarPlaceholderType::kDefaultSearchEngineIcon:
       [self.locationBarSteadyView

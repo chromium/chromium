@@ -9,11 +9,6 @@
 #import "base/metrics/histogram_functions.h"
 #import "ios/chrome/browser/location_bar/badge/model/badge_type.h"
 
-void RecordLensEntrypointAvailable() {
-  base::UmaHistogramBoolean("IOS.LocationBar.LensOverlayEntrypointAvailable",
-                            true);
-}
-
 void RecordLensEntrypointHidden(IOSLocationBarLeadingIconType visible_icon) {
   base::UmaHistogramEnumeration("IOS.LocationBar.LensOverlayEntrypointHidden",
                                 visible_icon);

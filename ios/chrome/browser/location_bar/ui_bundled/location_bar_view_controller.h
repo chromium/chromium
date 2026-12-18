@@ -219,9 +219,6 @@ enum class CustomLeadingViewType;
 // Attempts to show the lens overlay IPH.
 - (void)attemptShowingLensOverlayIPH;
 
-// Records the lens overlay entrypoint availability in the location bar.
-- (void)recordLensOverlayAvailability;
-
 // Moves the focus of VoiceOver to the steady view.
 - (void)focusSteadyViewForVoiceOver;
 

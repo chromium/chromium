@@ -5187,16 +5187,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="IOS.LocationBar.LensOverlayEntrypointAvailable" enum="Boolean"
-    expires_after="2027-06-13">
-  <owner>christianxu@chromium.org</owner>
-  <owner>stkhapugin@chromium.org</owner>
-  <summary>
-    Records that the lens entrypoint is available after a page has finished
-    loading.
-  </summary>
-</histogram>
-
 <histogram name="IOS.LocationBar.LensOverlayEntrypointHidden"
     enum="IOSLocationBarLeadingIconType" expires_after="2027-04-11">
   <owner>christianxu@chromium.org</owner>

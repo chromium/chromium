@@ -23,7 +23,6 @@ source_set("ui_bundled") {
     ":constants",
     ":content_size_delegate",
     ":location_bar_model_delegate",
-    ":metrics",
     ":utils",
     "//base",
     "//components/feature_engagement/public",
