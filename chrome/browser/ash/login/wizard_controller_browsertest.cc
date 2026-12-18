@@ -550,8 +550,8 @@ class WizardControllerFlowTest : public WizardControllerTest {
             g_browser_process->local_state(),
             g_browser_process->GetFeatures()->application_locale_storage(),
             GetOobeUI()->GetView<WelcomeScreenHandler>()->AsWeakPtr(),
-            base::BindRepeating(&WizardController::OnWelcomeScreenExit,
-                                base::Unretained(wizard_controller))));
+            wizard_controller->GetScreen<WelcomeScreen>()
+                ->exit_callback_for_testing()));
 
     mock_demo_preferences_screen_view_ =
         std::make_unique<MockDemoPreferencesScreenView>();
@@ -582,8 +582,8 @@ class WizardControllerFlowTest : public WizardControllerTest {
         MockScreenExpectLifecycle(std::make_unique<MockUpdateScreen>(
             g_browser_process->local_state(),
             mock_update_view_.get()->AsWeakPtr(), GetErrorScreen(),
-            base::BindRepeating(&WizardController::OnUpdateScreenExit,
-                                base::Unretained(wizard_controller))));
+            wizard_controller->GetScreen<UpdateScreen>()
+                ->exit_callback_for_testing()));
 
     mock_enrollment_screen_view_ = std::make_unique<MockEnrollmentScreenView>();
     mock_enrollment_screen_ =

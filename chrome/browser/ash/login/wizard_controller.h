@@ -23,45 +23,29 @@
 #include "chrome/browser/ash/login/quickstart_controller.h"
 #include "chrome/browser/ash/login/screen_manager.h"
 #include "chrome/browser/ash/login/screens/ai_intro_screen.h"
-#include "chrome/browser/ash/login/screens/categories_selection_screen.h"
-#include "chrome/browser/ash/login/screens/choobe_screen.h"
 #include "chrome/browser/ash/login/screens/demo_preferences_screen.h"
 #include "chrome/browser/ash/login/screens/demo_setup_screen.h"
-#include "chrome/browser/ash/login/screens/display_size_screen.h"
 #include "chrome/browser/ash/login/screens/family_link_notice_screen.h"
 #include "chrome/browser/ash/login/screens/fjord_image_selection_screen.h"
 #include "chrome/browser/ash/login/screens/gemini_intro_screen.h"
 #include "chrome/browser/ash/login/screens/gesture_navigation_screen.h"
-#include "chrome/browser/ash/login/screens/guest_tos_screen.h"
-#include "chrome/browser/ash/login/screens/hardware_data_collection_screen.h"
-#include "chrome/browser/ash/login/screens/hid_detection_screen.h"
 #include "chrome/browser/ash/login/screens/locale_switch_screen.h"
 #include "chrome/browser/ash/login/screens/marketing_opt_in_screen.h"
 #include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/apply_online_password_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_setup_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/enter_old_password_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/factor_setup_success_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/local_data_loss_warning_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/local_password_setup_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/osauth_error_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/password_selection_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/recovery_eligibility_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/remove_local_auth_factors_screen.h"
 #include "chrome/browser/ash/login/screens/packaged_license_screen.h"
-#include "chrome/browser/ash/login/screens/perks_discovery_screen.h"
-#include "chrome/browser/ash/login/screens/personalized_recommend_apps_screen.h"
 #include "chrome/browser/ash/login/screens/pin_setup_screen.h"
 #include "chrome/browser/ash/login/screens/quick_start_screen.h"
 #include "chrome/browser/ash/login/screens/recommend_apps_screen.h"
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
-#include "chrome/browser/ash/login/screens/smart_privacy_protection_screen.h"
-#include "chrome/browser/ash/login/screens/split_modifier_keyboard_info_screen.h"
 #include "chrome/browser/ash/login/screens/terms_of_service_screen.h"
-#include "chrome/browser/ash/login/screens/theme_selection_screen.h"
-#include "chrome/browser/ash/login/screens/touchpad_scroll_screen.h"
-#include "chrome/browser/ash/login/screens/update_screen.h"
-#include "chrome/browser/ash/login/screens/welcome_screen.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_config.h"
 #include "chrome/browser/ui/webui/ash/login/oobe_ui.h"
 
@@ -434,11 +418,8 @@ class WizardController : public OobeUI::Observer {
 
   // Exit handlers:
   void OnWrongHWIDScreenExit();
-  void OnHidDetectionScreenExit(HIDDetectionScreen::Result result);
-  void OnWelcomeScreenExit(WelcomeScreen::Result result);
   void OnQuickStartScreenExit(QuickStartScreen::Result result);
   void OnNetworkScreenExit(NetworkScreenResult result);
-  void OnUpdateScreenExit(UpdateScreen::Result result);
   void OnUpdateCompleted();
   void OnAutoEnrollmentCheckScreenExit(
       AutoEnrollmentCheckScreen::Result result);
@@ -455,9 +436,6 @@ class WizardController : public OobeUI::Observer {
   // Start of Local authentication setup sub-group
   // Authentication part
   void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreenResult result);
-  void OnEnterOldPasswordScreenExit(EnterOldPasswordScreen::Result result);
-  void OnLocalDataLossWarningScreenExit(
-      LocalDataLossWarningScreen::Result result);
   // Factor setup part
   void StartAuthFactorsSetup();
   void OnCryptohomeRecoverySetupScreenExit(
@@ -493,24 +471,11 @@ class WizardController : public OobeUI::Observer {
   void OnSignInFatalErrorScreenExit();
   void OnEduCoexistenceLoginScreenExit(EduCoexistenceLoginScreenResult result);
   void OnOsInstallScreenExit();
-  void OnGuestTosScreenExit(GuestTosScreen::Result result);
-  void OnHWDataCollectionScreenExit(HWDataCollectionScreen::Result result);
-  void OnSmartPrivacyProtectionScreenExit(
-      SmartPrivacyProtectionScreen::Result result);
-  void OnThemeSelectionScreenExit(ThemeSelectionScreen::Result result);
-  void OnChoobeScreenExit(ChoobeScreen::Result result);
-  void OnTouchpadScreenExit(TouchpadScrollScreen::Result result);
-  void OnDisplaySizeScreenExit(DisplaySizeScreen::Result result);
   void OnLocalPasswordSetupScreenExit(LocalPasswordSetupScreen::Result result);
   void OnApplyOnlinePasswordScreenExit(
       ApplyOnlinePasswordScreen::Result result);
   void OnOSAuthErrorScreenExit(OSAuthErrorScreen::Result result);
   void OnFactorSetupSuccessScreenExit(FactorSetupSuccessScreen::Result result);
-  void OnCategoriesSelectionScreenExit(
-      CategoriesSelectionScreen::Result result);
-  void OnPersonalizedRecomendAppsScreenExit(
-      PersonalizedRecommendAppsScreen::Result result);
-  void OnPerksDiscoveryScreenExit(PerksDiscoveryScreen::Result result);
   void OnAppLaunchSplashScreenExit();
   void OnFjordImageSelectionScreenExit(
       FjordImageSelectionScreen::Result result);
@@ -526,8 +491,6 @@ class WizardController : public OobeUI::Observer {
   // Callback invoked once it has been determined whether the device is disabled
   // or not.
   void OnDeviceDisabledChecked(bool device_disabled);
-  void OnSplitModifierKeyboardInfoScreenExit(
-      SplitModifierKeyboardInfoScreen::Result result);
 
   // Shows update screen and starts update process.
   void InitiateOOBEUpdate();

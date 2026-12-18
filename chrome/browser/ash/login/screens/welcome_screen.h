@@ -119,6 +119,10 @@ class WelcomeScreen : public BaseScreen,
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
+  const ScreenExitCallback& exit_callback_for_testing() const {
+    return exit_callback_;
+  }
+
   const base::DictValue& GetConfigurationForTesting() const {
     return context()->configuration;
   }

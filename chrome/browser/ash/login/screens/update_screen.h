@@ -104,6 +104,10 @@ class UpdateScreen : public BaseScreen,
   // PowerManagerClient::Observer:
   void PowerChanged(const power_manager::PowerSupplyProperties& proto) override;
 
+  const ScreenExitCallback& exit_callback_for_testing() const {
+    return exit_callback_;
+  }
+
   void set_exit_callback_for_testing(ScreenExitCallback exit_callback) {
     exit_callback_ = exit_callback;
   }

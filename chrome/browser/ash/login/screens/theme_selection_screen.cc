@@ -12,6 +12,7 @@
 #include "ash/system/scheduled_feature/scheduled_feature.h"
 #include "base/check_deref.h"
 #include "base/metrics/histogram_functions.h"
+#include "chrome/browser/ash/login/choobe_flow_controller.h"
 #include "chrome/browser/ash/login/screens/base_screen.h"
 #include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
