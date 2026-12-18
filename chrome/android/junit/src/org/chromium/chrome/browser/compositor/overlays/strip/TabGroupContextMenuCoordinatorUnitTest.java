@@ -94,6 +94,7 @@ import org.chromium.chrome.browser.tabmodel.TabUngrouper;
 import org.chromium.chrome.browser.tasks.tab_management.TabOverflowMenuCoordinator.OnItemClickedCallback;
 import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupColorPickerContainer;
 import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupColorPickerCoordinator;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 import org.chromium.components.browser_ui.widget.list_view.FakeListViewTouchTracker;
@@ -104,6 +105,7 @@ import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.ui.KeyboardVisibilityDelegate;
@@ -226,6 +228,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     @Mock private MultiInstanceManager mMultiInstanceManager;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
     @Mock private BiConsumer<TabGroupId, Boolean> mReorderFunction;
+    @Mock private TabListDataProvider mDataProvider;
     private Activity mActivity;
     private List<Tab> mTabsInGroup;
     private UserActionTester mUserActionTester;
@@ -265,6 +268,15 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     }
 
     private void initializeCoordinatorForTesting(@TabStripLayoutType int layout) {
+        initializeCoordinatorWithDataProviderForTesting(layout, /* dataProvider= */ null);
+    }
+
+    private void initializeCoordinatorWithDataProviderForTesting(
+            @TabStripLayoutType int layout, @Nullable TabListDataProvider dataProvider) {
+        if (mTabGroupContextMenuCoordinator != null) {
+            mTabGroupContextMenuCoordinator.destroyMenuForTesting();
+            mTabGroupContextMenuCoordinator.destroy();
+        }
         mOnItemClickedCallback =
                 TabGroupContextMenuCoordinator.getMenuItemClickedCallback(
                         mActivity,
@@ -272,7 +284,8 @@ public class TabGroupContextMenuCoordinatorUnitTest {
                         mMultiInstanceManager,
                         mDataSharingTabManager,
                         TabClosingSource.TABLET_TAB_STRIP,
-                        layout);
+                        layout,
+                        dataProvider);
         mTabGroupContextMenuCoordinator =
                 TabGroupContextMenuCoordinator.createContextMenuCoordinator(
                         mTabModel,
@@ -282,7 +295,8 @@ public class TabGroupContextMenuCoordinatorUnitTest {
                         mReorderFunction,
                         TabClosingSource.TABLET_TAB_STRIP,
                         layout,
-                        /* onMenuDismissedCallback= */ null);
+                        /* onMenuDismissedCallback= */ null,
+                        dataProvider);
     }
 
     @Test
@@ -1913,6 +1927,183 @@ public class TabGroupContextMenuCoordinatorUnitTest {
 
         // 2. Verify menu width.
         verifyMenuWidthAndTabGroupColorPicker(contentView);
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    public void testShowMenu_ReadsTitleColorAndIncognitoFromProvider() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardVisibilityDelegate);
+        when(mDataProvider.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Work");
+        when(mDataProvider.isIncognitoBranded()).thenReturn(true);
+        when(mDataProvider.isOffTheRecord()).thenReturn(true);
+        when(mDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(TabGroupColorId.BLUE);
+
+        mTabGroupContextMenuCoordinator.showMenu(new RectProvider(), TAB_GROUP_ID);
+
+        assertEquals(
+                "Work",
+                mTabGroupContextMenuCoordinator
+                        .getGroupTitleEditTextForTesting()
+                        .getText()
+                        .toString());
+        assertEquals(
+                Integer.valueOf(TabGroupColorId.BLUE),
+                mTabGroupContextMenuCoordinator
+                        .getTabGroupColorPickerCoordinatorForTesting()
+                        .getSelectedColorSupplier()
+                        .get());
+        ModelList modelList = mTabGroupContextMenuCoordinator.getModelListForTesting();
+        assertEquals(
+                R.color.divider_color_light,
+                modelList.get(0).model.get(ListSectionDividerProperties.COLOR_ID));
+        verify(mCollaborationService, never()).getServiceStatus();
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    public void testBuildTitleEditor_DefaultTitleFromProviderCountsNonClosingTabs() {
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardVisibilityDelegate);
+        MockTab closingTab = mTabModel.addTab(TAB_ID + 1);
+        closingTab.setClosing(true);
+        when(mDataProvider.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(UNSET_TAB_GROUP_TITLE);
+        when(mDataProvider.getTabsInGroup(TAB_GROUP_ID))
+                .thenReturn(Arrays.asList(mTabsInGroup.get(0), closingTab));
+
+        mTabGroupContextMenuCoordinator.setGroupDataForTesting(TAB_GROUP_ID);
+        mTabGroupContextMenuCoordinator.buildCustomView(mMenuView, /* isIncognito= */ false);
+
+        assertEquals(
+                "1 tab",
+                mTabGroupContextMenuCoordinator
+                        .getGroupTitleEditTextForTesting()
+                        .getText()
+                        .toString());
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    public void testUpdateTabGroupTitle_UsesTabModelWhenProviderDetached() {
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardVisibilityDelegate);
+        when(mDataProvider.getTabGroupTitle(TAB_GROUP_ID))
+                .thenReturn("Work", "Work", UNSET_TAB_GROUP_TITLE);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Work");
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(2);
+
+        mTabGroupContextMenuCoordinator.setGroupDataForTesting(TAB_GROUP_ID);
+        mTabGroupContextMenuCoordinator.buildCustomView(mMenuView, /* isIncognito= */ false);
+
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            mTabGroupContextMenuCoordinator.updateTabGroupTitle();
+            assertTrue(userActionTester.getActions().isEmpty());
+
+            EditText groupTitleEditText =
+                    mTabGroupContextMenuCoordinator.getGroupTitleEditTextForTesting();
+            assertNotNull(groupTitleEditText);
+            groupTitleEditText.setText("2 tabs");
+            mTabGroupContextMenuCoordinator.updateTabGroupTitle();
+            verify(mTabModel).deleteTabGroupTitle(TAB_GROUP_ID);
+        } finally {
+            userActionTester.tearDown();
+        }
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testBuildMenuActionItems_CopyLinksAndIncognitoFromProvider() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        when(mDataProvider.isIncognitoBranded()).thenReturn(true);
+        when(mDataProvider.isOffTheRecord()).thenReturn(true);
+        when(mDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(mTabsInGroup);
+
+        var modelList = new ModelList();
+        mTabGroupContextMenuCoordinator.configureMenuItemsForTesting(modelList, TAB_GROUP_ID);
+
+        assertEquals(
+                R.color.divider_color_light,
+                modelList.get(0).model.get(ListSectionDividerProperties.COLOR_ID));
+        assertEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                modelList.get(1).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+        ListItem copyLinksItem =
+                findItemByTitle(
+                        modelList,
+                        mActivity
+                                .getResources()
+                                .getQuantityString(R.plurals.tab_cxmenu_copy_links, 1));
+        assertNotNull(copyLinksItem);
+        assertTrue(copyLinksItem.model.get(ListMenuItemProperties.ENABLED));
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    public void testBuildMenuActionItems_NonIncognitoOtrFromProvider() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(null);
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        mTabGroupContextMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
+        when(mDataProvider.isIncognitoBranded()).thenReturn(false);
+        when(mDataProvider.isOffTheRecord()).thenReturn(true);
+
+        var modelList = new ModelList();
+        mTabGroupContextMenuCoordinator.configureMenuItemsForTesting(modelList, TAB_GROUP_ID);
+
+        verify(mCollaborationService, never()).getServiceStatus();
+        for (int i = 0; i < modelList.size(); i++) {
+            if (modelList.get(i).model.containsKey(ListMenuItemProperties.MENU_ITEM_ID)) {
+                int menuItemId = modelList.get(i).model.get(ListMenuItemProperties.MENU_ITEM_ID);
+                assertNotEquals(R.id.share_group, menuItemId);
+                assertNotEquals(R.id.delete_tab_group, menuItemId);
+            }
+        }
+        assertNotEquals(
+                R.color.divider_color_light,
+                modelList.get(0).model.get(ListSectionDividerProperties.COLOR_ID));
+        assertNotEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                modelList.get(1).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testGetMenuItemClickedCallback_CopyLinksFromProvider() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        initializeCoordinatorWithDataProviderForTesting(
+                TabStripLayoutType.HORIZONTAL, mDataProvider);
+        when(mDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID)).thenReturn(null);
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id,
+                TAB_GROUP_ID,
+                /* collaborationId= */ null,
+                /* listViewTouchTracker= */ null);
+        Mockito.verifyNoInteractions(mClipboard);
+
+        when(mDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID)).thenReturn(mTabModel);
+        when(mDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(mTabsInGroup);
+        when(mDataProvider.isOffTheRecord()).thenReturn(true);
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id,
+                TAB_GROUP_ID,
+                /* collaborationId= */ null,
+                /* listViewTouchTracker= */ null);
+        verify(mClipboard)
+                .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ true, "Link copied");
     }
 
     private void verifyMenuWidthAndTabGroupColorPicker(View contentView) {

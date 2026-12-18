@@ -957,33 +957,18 @@ public class VerticalTabListCoordinator {
         mRecyclerView.setAdapter(null);
         mModelList.clear();
         mSpineDecoration.destroy();
+        clearTabModelContextMenuCoordinators();
+        if (mCollapseButtonContextMenuCoordinator != null) {
+            mCollapseButtonContextMenuCoordinator.destroy();
+            mCollapseButtonContextMenuCoordinator = null;
+        }
         if (mDataProvider != null) mDataProvider.destroy();
         mTabModelSelector.removeObserver(mTabModelSelectorObserver);
         mTabModelSelector.getCurrentTabModelSupplier().removeObserver(mCurrentTabModelObserver);
         mTabListFaviconProvider.destroy();
 
-        if (mTabStripContextMenuCoordinator != null) {
-            mTabStripContextMenuCoordinator.destroy();
-            mTabStripContextMenuCoordinator = null;
-        }
-
-        if (mCollapseButtonContextMenuCoordinator != null) {
-            mCollapseButtonContextMenuCoordinator.destroy();
-            mCollapseButtonContextMenuCoordinator = null;
-        }
-
         if (mDesktopWindowStateManager != null && mAppHeaderObserver != null) {
             mDesktopWindowStateManager.removeObserver(mAppHeaderObserver);
-        }
-
-        if (mTabContextMenuCoordinator != null) {
-            mTabContextMenuCoordinator.dismiss();
-            mTabContextMenuCoordinator = null;
-        }
-
-        if (mTabGroupContextMenuCoordinator != null) {
-            mTabGroupContextMenuCoordinator.destroy();
-            mTabGroupContextMenuCoordinator = null;
         }
 
         mTabModelSelectorTabModelObserver.destroy();
@@ -1196,6 +1181,7 @@ public class VerticalTabListCoordinator {
     }
 
     private void onCurrentTabModelChanged(TabModel tabModel) {
+        clearTabModelContextMenuCoordinators();
         if (mTabModelSelector.isTabStateInitialized()) {
             resetWithListOfTabs(tabModel);
         }
@@ -1214,7 +1200,10 @@ public class VerticalTabListCoordinator {
                 /* quickMode */ false);
         mPinnedTabsMediator.updateTabModel(tabModel);
         boolean isIncognito =
-                !IncognitoUtils.shouldOpenIncognitoAsWindow() && tabModel.isIncognitoBranded();
+                !IncognitoUtils.shouldOpenIncognitoAsWindow()
+                        && (mDataProvider != null
+                                ? mDataProvider.isIncognitoBranded()
+                                : tabModel.isIncognitoBranded());
         mContainerModel.set(VerticalTabListProperties.IS_INCOGNITO, isIncognito);
         updateIncognitoButtonVisibility();
         updatePinnedTabsSeparatorVisibility();
@@ -2172,7 +2161,8 @@ public class VerticalTabListCoordinator {
                                             getTabModelForTabGroupId(groupId), groupId, toPrevious),
                             TabClosingSource.VERTICAL_TAB_STRIP,
                             TabStripLayoutType.VERTICAL,
-                            this::onContextMenuDismissed);
+                            this::onContextMenuDismissed,
+                            mDataProvider);
         }
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
@@ -2232,7 +2222,8 @@ public class VerticalTabListCoordinator {
                             mCanActivateTabLayoutToggleMenuSupplier,
                             TabStripLayoutType.VERTICAL,
                             mDataSharingTabManager.getTabGroupUiActionHandler(),
-                            this::onContextMenuDismissed);
+                            this::onContextMenuDismissed,
+                            mDataProvider);
         }
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
@@ -2483,6 +2474,23 @@ public class VerticalTabListCoordinator {
             }
             return false;
         };
+    }
+
+    private void clearTabModelContextMenuCoordinators() {
+        if (mTabStripContextMenuCoordinator != null) {
+            mTabStripContextMenuCoordinator.dismiss();
+            mTabStripContextMenuCoordinator.destroy();
+            mTabStripContextMenuCoordinator = null;
+        }
+        if (mTabContextMenuCoordinator != null) {
+            mTabContextMenuCoordinator.dismiss();
+            mTabContextMenuCoordinator = null;
+        }
+        if (mTabGroupContextMenuCoordinator != null) {
+            mTabGroupContextMenuCoordinator.dismiss();
+            mTabGroupContextMenuCoordinator.destroy();
+            mTabGroupContextMenuCoordinator = null;
+        }
     }
 
     private void dismissActiveContextMenus() {

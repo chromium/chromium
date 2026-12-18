@@ -1373,7 +1373,8 @@ public class VerticalTabListRenderTest {
                                         () -> canToggleLayout,
                                         TabContextMenuCoordinator.TabStripLayoutType.VERTICAL,
                                         /* tabGroupUiActionHandler= */ null,
-                                        /* onMenuDismissedCallback= */ null);
+                                        /* onMenuDismissedCallback= */ null,
+                                        /* dataProvider= */ null);
 
                         View menuContentView =
                                 coordinatorHolder[0].buildMenuView(anchorInfo, mIsIncognito);

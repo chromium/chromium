@@ -74,6 +74,7 @@ import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupCol
 import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupColorPickerCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupColorPickerCoordinator.TabGroupColorPickerLayoutType;
 import org.chromium.chrome.browser.tasks.tab_management.color_picker.TabGroupColorPickerType;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.chrome.tab_ui.R;
@@ -131,6 +132,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
     private final @TabStripLayoutType int mTabStripLayout;
     private @Nullable Runnable mOnMenuDismissedCallback;
     private final KeyboardVisibilityListener mKeyboardVisibilityListener;
+    private final @Nullable TabListDataProvider mDataProvider;
 
     @SuppressWarnings("HidingField")
     protected CollaborationService mCollaborationService;
@@ -179,7 +181,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             BiConsumer<TabGroupId, Boolean> reorderFunction,
             @TabClosingSource int tabClosingSource,
             @TabStripLayoutType int tabStripLayout,
-            @Nullable Runnable onMenuDismissedCallback) {
+            @Nullable Runnable onMenuDismissedCallback,
+            @Nullable TabListDataProvider dataProvider) {
         super(
                 R.layout.tab_strip_group_menu_layout,
                 R.layout.tab_switcher_action_menu_layout,
@@ -189,7 +192,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                         multiInstanceManager,
                         dataSharingTabManager,
                         tabClosingSource,
-                        tabStripLayout),
+                        tabStripLayout,
+                        dataProvider),
                 tabModelSupplier,
                 multiInstanceManager,
                 tabGroupSyncService,
@@ -200,6 +204,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
         mContext = windowAndroid.getActivity().get();
         mTabStripLayout = tabStripLayout;
         mOnMenuDismissedCallback = onMenuDismissedCallback;
+        mDataProvider = dataProvider;
         mKeyboardVisibilityListener =
                 new KeyboardVisibilityListener() {
                     @Override
@@ -245,6 +250,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
      * @param tabClosingSource The {@link TabClosingSource} indicating where the tab is closed from.
      * @param tabStripLayout The active {@link TabStripLayoutType}.
      * @param onMenuDismissedCallback Callback invoked when the context menu is dismissed.
+     * @param dataProvider The {@link TabListDataProvider} for the list, or {@code null} without
+     *     one.
      */
     public static TabGroupContextMenuCoordinator createContextMenuCoordinator(
             TabModel tabModel,
@@ -254,7 +261,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             BiConsumer<TabGroupId, Boolean> reorderFunction,
             @TabClosingSource int tabClosingSource,
             @TabStripLayoutType int tabStripLayout,
-            @Nullable Runnable onMenuDismissedCallback) {
+            @Nullable Runnable onMenuDismissedCallback,
+            @Nullable TabListDataProvider dataProvider) {
         Profile profile = assumeNonNull(tabModel.getProfile());
 
         @Nullable TabGroupSyncService tabGroupSyncService =
@@ -273,7 +281,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 reorderFunction,
                 tabClosingSource,
                 tabStripLayout,
-                onMenuDismissedCallback);
+                onMenuDismissedCallback,
+                dataProvider);
     }
 
     @VisibleForTesting
@@ -283,10 +292,15 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             MultiInstanceManager multiInstanceManager,
             DataSharingTabManager dataSharingTabManager,
             @TabClosingSource int tabClosingSource,
-            @TabStripLayoutType int tabStripLayout) {
+            @TabStripLayoutType int tabStripLayout,
+            @Nullable TabListDataProvider dataProvider) {
         return (menuId, tabGroupId, collaborationId, listViewTouchTracker) -> {
             TabModel tabModel = tabModelSupplier.get();
-            if (!tabModel.containsTabGroup(tabGroupId)) return;
+            if (dataProvider != null
+                    ? dataProvider.getTabModelForTabGroupId(tabGroupId) == null
+                    : !tabModel.containsTabGroup(tabGroupId)) {
+                return;
+            }
 
             EitherGroupId eitherId = EitherGroupId.createLocalId(new LocalTabGroupId(tabGroupId));
 
@@ -295,8 +309,15 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.UNGROUP, tabStripLayout);
             } else if (menuId == R.id.copy_links_menu_id) {
-                TabCopyLinksUtils.copyLinks(
-                        activity, tabModel.getTabsInGroup(tabGroupId), tabModel.isOffTheRecord());
+                List<Tab> tabs =
+                        dataProvider != null
+                                ? dataProvider.getTabsInGroup(tabGroupId)
+                                : tabModel.getTabsInGroup(tabGroupId);
+                boolean isOffTheRecord =
+                        dataProvider != null
+                                ? dataProvider.isOffTheRecord()
+                                : tabModel.isOffTheRecord();
+                TabCopyLinksUtils.copyLinks(activity, tabs, isOffTheRecord);
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.COPY_LINKS, tabStripLayout);
             } else if (menuId == R.id.close_tab_group) {
@@ -332,7 +353,10 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.NEW_TAB_IN_GROUP, tabStripLayout);
             } else if (menuId == R.id.move_to_other_window_menu_id) {
-                boolean isOffTheRecord = tabModel.isOffTheRecord();
+                boolean isOffTheRecord =
+                        dataProvider != null
+                                ? dataProvider.isOffTheRecord()
+                                : tabModel.isOffTheRecord();
                 if (MultiWindowUtils.getInstanceCount(
                                 getActiveInstanceTypeForProfileType(isOffTheRecord))
                         == 1) {
@@ -410,7 +434,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
         mTabGroupId = tabGroupId;
         mHandler.removeCallbacks(mDebouncedLiveUpdateRunnable);
         mCurrentModifiedTitle = null;
-        mInitialTitle = getTabModel().getTabGroupTitle(tabGroupId);
+        mInitialTitle = getTabGroupTitle(tabGroupId);
         createAndShowMenu(
                 anchorViewRectProvider,
                 tabGroupId,
@@ -418,7 +442,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 /* verticalOverlapAnchor= */ false,
                 /* animStyle= */ Resources.ID_NULL,
                 HorizontalOrientation.LAYOUT_DIRECTION,
-                assumeNonNull(mWindowAndroid.getActivity().get()));
+                assumeNonNull(mWindowAndroid.getActivity().get()),
+                isIncognitoBranded());
         TabStripMenuMetricsUtils.recordGroupMenuUserAction(GroupMenuAction.SHOWN, mTabStripLayout);
     }
 
@@ -433,8 +458,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     @Override
     protected void buildMenuActionItems(ModelList itemList, TabGroupId id) {
-        boolean isIncognito = getTabModel().isIncognitoBranded();
-        boolean isOffTheRecord = getTabModel().isOffTheRecord();
+        boolean isIncognito = isIncognitoBranded();
+        boolean isOffTheRecord = isOffTheRecord();
         @Nullable String collaborationId = getCollaborationIdOrNull(id);
         boolean hasCollaborationData =
                 TabShareUtils.isCollaborationIdValid(collaborationId)
@@ -449,7 +474,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                         .build());
 
         if (ChromeFeatureList.sTabCopyLinks.isEnabled()) {
-            List<Tab> tabs = getTabModel().getTabsInGroup(id);
+            List<Tab> tabs = getTabsInGroup(id);
             itemList.add(TabCopyLinksUtils.createCopyLinksItem(mContext, tabs, isIncognito));
         }
 
@@ -908,8 +933,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                     return false;
                 });
 
-        setExistingOrDefaultTitle(
-                TabGroupTitleUtils.getDisplayableTitle(context, getTabModel(), mTabGroupId));
+        setExistingOrDefaultTitle(getDisplayableTitle(context, mTabGroupId));
 
         final EditText titleEditText = mGroupTitleEditText;
 
@@ -970,9 +994,50 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 .setPadding(horizontalPadding, 0, horizontalPadding, 0);
 
         // The color picker should select the current color of the tab group when it is displayed.
-        @TabGroupColorId
-        int curGroupColor = getTabModel().getTabGroupColorWithFallback(mTabGroupId);
+        @TabGroupColorId int curGroupColor = getTabGroupColor(mTabGroupId);
         mTabGroupColorPickerCoordinator.setSelectedColorItem(curGroupColor);
+    }
+
+    private boolean isIncognitoBranded() {
+        if (mDataProvider == null) return getTabModel().isIncognitoBranded();
+        return mDataProvider.isIncognitoBranded();
+    }
+
+    private boolean isOffTheRecord() {
+        if (mDataProvider == null) return getTabModel().isOffTheRecord();
+        return mDataProvider.isOffTheRecord();
+    }
+
+    private List<Tab> getTabsInGroup(TabGroupId tabGroupId) {
+        if (mDataProvider == null) return getTabModel().getTabsInGroup(tabGroupId);
+        return mDataProvider.getTabsInGroup(tabGroupId);
+    }
+
+    private String getTabGroupTitle(TabGroupId tabGroupId) {
+        if (mDataProvider == null) return getTabModel().getTabGroupTitle(tabGroupId);
+        return mDataProvider.getTabGroupTitle(tabGroupId);
+    }
+
+    private @TabGroupColorId int getTabGroupColor(TabGroupId tabGroupId) {
+        if (mDataProvider == null) return getTabModel().getTabGroupColorWithFallback(tabGroupId);
+        return mDataProvider.getTabGroupColor(tabGroupId);
+    }
+
+    private String getDisplayableTitle(Context context, TabGroupId tabGroupId) {
+        if (mDataProvider == null) {
+            return TabGroupTitleUtils.getDisplayableTitle(context, getTabModel(), tabGroupId);
+        }
+        String explicitTitle = mDataProvider.getTabGroupTitle(tabGroupId);
+        if (!isTitleUnset(explicitTitle)) {
+            return explicitTitle;
+        }
+        int tabCount = 0;
+        for (Tab tab : mDataProvider.getTabsInGroup(tabGroupId)) {
+            if (!tab.isClosing()) {
+                tabCount++;
+            }
+        }
+        return TabGroupTitleUtils.getDefaultTitle(context, tabCount);
     }
 
     public void destroy() {
@@ -999,7 +1064,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     void setGroupDataForTesting(TabGroupId tabGroupId) {
         mTabGroupId = tabGroupId;
-        mInitialTitle = getTabModel().getTabGroupTitle(tabGroupId);
+        mInitialTitle = getTabGroupTitle(tabGroupId);
     }
 
     void setTabGroupSyncServiceForTesting(TabGroupSyncService tabGroupSyncService) {

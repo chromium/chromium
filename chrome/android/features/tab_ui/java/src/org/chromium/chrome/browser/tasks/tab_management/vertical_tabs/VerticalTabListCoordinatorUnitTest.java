@@ -549,9 +549,7 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testDestroy() {
         doNothing().when(mTabModelSelector).addObserver(mSelectorObserverCaptor.capture());
         createCoordinator();
-        mCoordinator.setTabStripContextMenuCoordinatorForTesting(mTabStripContextMenuCoordinator);
-        mCoordinator.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
-        mCoordinator.setTabGroupContextMenuCoordinatorForTesting(mTabGroupContextMenuCoordinator);
+        injectCachedMenuCoordinators();
 
         TabModelSelectorObserver observer = mSelectorObserverCaptor.getValue();
         assertNotNull(observer);
@@ -572,21 +570,7 @@ public class VerticalTabListCoordinatorUnitTest {
         verify(mBackPressManager, never())
                 .removeHandler(BackPressHandler.Type.CANCEL_TAB_SWITCHER_DRAG);
         verify(mTabModelSelector).removeObserver(observer);
-        verify(mTabStripContextMenuCoordinator).destroy();
-        assertNull(
-                "The tab strip context menu reference must be nullified upon destruction.",
-                mCoordinator.getTabStripContextMenuCoordinatorForTesting());
-
-        verify(mTabContextMenuCoordinator).dismiss();
-        assertNull(
-                "The tab context menu reference must be nullified upon destruction.",
-                mCoordinator.getTabContextMenuCoordinatorForTesting());
-
-        verify(mTabGroupContextMenuCoordinator).destroy();
-        assertNull(
-                "The tab group context menu coordinator reference must be nullified on lifecycle"
-                        + " teardown.",
-                mCoordinator.getTabGroupContextMenuCoordinatorForTesting());
+        verifyCachedMenuCoordinatorsCleared();
         verify(mTabSwitcherDragHandler, times(1)).destroy();
         assertTrue(
                 "The drag surfaces must be cleared on destruction.",
@@ -630,6 +614,20 @@ public class VerticalTabListCoordinatorUnitTest {
         mCoordinator.destroy();
 
         assertFalse(mCurrentTabModelSupplier.hasObservers());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testDestroy_WithDataProvider_DismissesMenusBeforeProvider() {
+        createCoordinator();
+        injectCachedMenuCoordinators();
+
+        mCoordinator.destroy();
+
+        InOrder teardownOrder = inOrder(mTabGroupContextMenuCoordinator, mTabModel);
+        teardownOrder.verify(mTabGroupContextMenuCoordinator).dismiss();
+        teardownOrder.verify(mTabGroupContextMenuCoordinator).destroy();
+        teardownOrder.verify(mTabModel).removeTabGroupObserver(any());
     }
 
     @Test
@@ -1596,6 +1594,55 @@ public class VerticalTabListCoordinatorUnitTest {
 
         assertEquals(1, adapter.getModelList().size());
         assertEquals(TAB_ID_1, adapter.getModelList().get(0).model.get(TabProperties.TAB_ID));
+    }
+
+    @Test
+    public void testTabModelSwap_ClearsCachedMenuCoordinators() {
+        createCoordinator();
+        injectCachedMenuCoordinators();
+
+        when(mNewTabModel.getProfile()).thenReturn(mProfile);
+        when(mNewTabModel.isTabStateInitialized()).thenReturn(true);
+        when(mNewTabModel.iterator()).thenReturn(Collections.emptyIterator());
+
+        mCurrentTabModelSupplier.set(mNewTabModel);
+
+        verifyCachedMenuCoordinatorsCleared();
+    }
+
+    @Test
+    public void testTabModelSwap_BeforeTabStateInitialized_ClearsCachedMenuCoordinators() {
+        createCoordinator();
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(false);
+        injectCachedMenuCoordinators();
+
+        mCurrentTabModelSupplier.set(mNewTabModel);
+
+        verifyCachedMenuCoordinatorsCleared();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testResetWithListOfTabs_ContainerIncognito_IgnoresCurrentModel() {
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
+        doNothing().when(mTabModelSelector).addObserver(mSelectorObserverCaptor.capture());
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(false);
+        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        createCoordinator();
+
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        when(mEmptyTabModel.getProfile()).thenReturn(mProfile);
+        when(mEmptyTabModel.isTabStateInitialized()).thenReturn(true);
+        when(mEmptyTabModel.getRepresentativeTabList()).thenReturn(Collections.emptyList());
+        when(mEmptyTabModel.iterator()).thenReturn(Collections.emptyIterator());
+
+        mSelectorObserverCaptor.getValue().onTabStateInitialized();
+
+        assertTrue(
+                mCoordinator
+                        .getContainerModelForTesting()
+                        .get(VerticalTabListProperties.IS_INCOGNITO));
+        verify(mEmptyTabModel, never()).isIncognitoBranded();
     }
 
     // =============================================================================================
@@ -4804,6 +4851,33 @@ public class VerticalTabListCoordinatorUnitTest {
         LinearLayoutManager spyLayoutManager = spy(layoutManager);
         recyclerView.setLayoutManager(spyLayoutManager);
         return spyLayoutManager;
+    }
+
+    private void injectCachedMenuCoordinators() {
+        mCoordinator.setTabStripContextMenuCoordinatorForTesting(mTabStripContextMenuCoordinator);
+        mCoordinator.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+        mCoordinator.setTabGroupContextMenuCoordinatorForTesting(mTabGroupContextMenuCoordinator);
+    }
+
+    private void verifyCachedMenuCoordinatorsCleared() {
+        InOrder stripMenuOrder = inOrder(mTabStripContextMenuCoordinator);
+        stripMenuOrder.verify(mTabStripContextMenuCoordinator).dismiss();
+        stripMenuOrder.verify(mTabStripContextMenuCoordinator).destroy();
+        assertNull(
+                "The tab strip context menu reference must be nullified.",
+                mCoordinator.getTabStripContextMenuCoordinatorForTesting());
+
+        verify(mTabContextMenuCoordinator).dismiss();
+        assertNull(
+                "The tab context menu reference must be nullified.",
+                mCoordinator.getTabContextMenuCoordinatorForTesting());
+
+        InOrder groupMenuOrder = inOrder(mTabGroupContextMenuCoordinator);
+        groupMenuOrder.verify(mTabGroupContextMenuCoordinator).dismiss();
+        groupMenuOrder.verify(mTabGroupContextMenuCoordinator).destroy();
+        assertNull(
+                "The tab group context menu coordinator reference must be nullified.",
+                mCoordinator.getTabGroupContextMenuCoordinatorForTesting());
     }
 
     /** Helper method to instantiate {@link VerticalTabListCoordinator} for testing. */

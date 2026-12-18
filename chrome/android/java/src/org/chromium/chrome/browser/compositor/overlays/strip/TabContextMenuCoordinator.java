@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfCoordinat
 import org.chromium.chrome.browser.share.send_tab_to_self.ShareEntryPoint;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
@@ -68,6 +69,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabGroupListBottomSheetC
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupUiUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabShareUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabStripReorderingHelper;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
@@ -181,6 +183,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private final @Nullable TabGroupUiActionHandler mTabGroupUiActionHandler;
     private final @Nullable BooleanSupplier mCanActivateTabLayoutToggleMenuSupplier;
     private final @Nullable Runnable mOnMenuDismissedCallback;
+    private final @Nullable TabListDataProvider mDataProvider;
     private @Nullable ExtensionTabContextMenuBridge mExtensionTabContextMenuBridge;
 
     private TabContextMenuCoordinator(
@@ -202,7 +205,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             @Nullable BooleanSupplier canActivateTabLayoutToggleMenuSupplier,
             @TabStripLayoutType int tabStripLayout,
             @Nullable TabGroupUiActionHandler tabGroupUiActionHandler,
-            @Nullable Runnable onMenuDismissedCallback) {
+            @Nullable Runnable onMenuDismissedCallback,
+            @Nullable TabListDataProvider dataProvider) {
         super(
                 R.layout.tab_switcher_action_menu_layout,
                 R.layout.tab_switcher_action_menu_layout,
@@ -219,7 +223,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                         activityResultTracker,
                         modalDialogManager,
                         tabClosingSource,
-                        tabStripLayout),
+                        tabStripLayout,
+                        dataProvider),
                 tabModelSupplier,
                 multiInstanceManager,
                 tabGroupSyncService,
@@ -233,6 +238,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         mTabStripLayout = tabStripLayout;
         mTabGroupUiActionHandler = tabGroupUiActionHandler;
         mOnMenuDismissedCallback = onMenuDismissedCallback;
+        mDataProvider = dataProvider;
 
         mCircleSize = getDimensionPixelSize(R.dimen.tab_group_nested_menu_color_icon_size);
     }
@@ -262,6 +268,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
      * @param tabStripLayout The active {@link TabStripLayoutType}.
      * @param tabGroupUiActionHandler Used to open hidden tab groups.
      * @param onMenuDismissedCallback Callback invoked when the context menu is dismissed.
+     * @param dataProvider The {@link TabListDataProvider} for reading cross-model tab metadata, or
+     *     null to read from the current {@link TabModel}.
      */
     public static TabContextMenuCoordinator createContextMenuCoordinator(
             Supplier<TabModel> tabModelSupplier,
@@ -280,7 +288,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             @Nullable BooleanSupplier canActivateTabLayoutToggleMenuSupplier,
             @TabStripLayoutType int tabStripLayout,
             @Nullable TabGroupUiActionHandler tabGroupUiActionHandler,
-            @Nullable Runnable onMenuDismissedCallback) {
+            @Nullable Runnable onMenuDismissedCallback,
+            @Nullable TabListDataProvider dataProvider) {
         Profile profile = assumeNonNull(tabModelSupplier.get().getProfile());
 
         @Nullable TabGroupSyncService tabGroupSyncService =
@@ -308,7 +317,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                 canActivateTabLayoutToggleMenuSupplier,
                 tabStripLayout,
                 tabGroupUiActionHandler,
-                onMenuDismissedCallback);
+                onMenuDismissedCallback,
+                dataProvider);
     }
 
     @VisibleForTesting
@@ -325,16 +335,21 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             @Nullable ActivityResultTracker activityResultTracker,
             @Nullable ModalDialogManager modalDialogManager,
             @TabClosingSource int tabClosingSource,
-            @TabStripLayoutType int tabStripLayout) {
+            @TabStripLayoutType int tabStripLayout,
+            @Nullable TabListDataProvider dataProvider) {
         return (menuId, anchorInfo, collaborationId, listViewTouchTracker) -> {
             List<Integer> tabIds = anchorInfo.getAllTabIds();
             assert !tabIds.isEmpty() : "Empty tab id list provided";
             TabModel tabModel = tabModelSupplier.get();
-            List<Tab> tabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+            List<Tab> tabs = getLiveTabsById(tabIds, tabModel, dataProvider);
             // Anchored tab(s) may have been moved to another window or closed between menu open
             // and item click. Drop the action if any tabs are no longer in this TabModel.
             if (tabs.size() < tabIds.size()) return;
-            recordMenuAction(menuId, tabs.size() > 1, tabModel.isOffTheRecord(), tabStripLayout);
+            boolean isOffTheRecord =
+                    dataProvider != null
+                            ? dataProvider.isOffTheRecord()
+                            : tabModel.isOffTheRecord();
+            recordMenuAction(menuId, tabs.size() > 1, isOffTheRecord, tabStripLayout);
 
             if (menuId == R.id.add_to_tab_group) {
                 if (tabGroupListBottomSheetCoordinator != null) {
@@ -351,7 +366,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             } else if (menuId == R.id.duplicate_tab_menu_id) {
                 duplicateTabItemCallback(tabModel, tabs);
             } else if (menuId == R.id.copy_links_menu_id) {
-                copyLinksItemCallback(activity, tabModel, tabs);
+                copyLinksItemCallback(activity, tabModel, tabs, isOffTheRecord);
             } else if (menuId == R.id.pin_tab_menu_id) {
                 pinTabItemCallback(tabModel, tabs);
             } else if (menuId == R.id.unpin_tab_menu_id) {
@@ -379,7 +394,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             } else if (menuId == R.id.send_to_your_device_menu_id) {
                 sendTabToYourDeviceItemCallback(
                         tabModel,
-                        anchorInfo,
+                        tabs,
                         windowAndroid,
                         activity,
                         snackbarManager,
@@ -446,10 +461,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     }
 
     private static void copyLinksItemCallback(
-            Activity activity, TabModel tabModel, List<Tab> tabs) {
+            Activity activity, TabModel tabModel, List<Tab> tabs, boolean isOffTheRecord) {
         List<Tab> orderedTabs = new ArrayList<>(tabs);
         orderedTabs.sort(Comparator.comparingInt(tabModel::indexOf));
-        TabCopyLinksUtils.copyLinks(activity, orderedTabs, tabModel.isOffTheRecord());
+        TabCopyLinksUtils.copyLinks(activity, orderedTabs, isOffTheRecord);
     }
 
     private static void pinTabItemCallback(TabModel tabModel, List<Tab> tabs) {
@@ -574,14 +589,15 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
 
     private static void sendTabToYourDeviceItemCallback(
             TabModel tabModel,
-            AnchorInfo anchorInfo,
+            List<Tab> tabs,
             WindowAndroid windowAndroid,
             Activity activity,
             SnackbarManager snackbarManager,
             @Nullable ActivityResultTracker activityResultTracker,
             @Nullable ModalDialogManager modalDialogManager) {
-        Tab tab = tabModel.getTabById(anchorInfo.getAnchorTabId());
-        if (tab == null) return;
+        assert tabs.size() == 1
+                : "Send tab to your device is only available for single tab selection.";
+        Tab tab = tabs.get(0);
 
         GURL url = tab.getUrl();
         if (url == null || url.isEmpty()) return;
@@ -654,7 +670,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                 /* verticalOverlapAnchor= */ false,
                 /* animStyle= */ Resources.ID_NULL,
                 HorizontalOrientation.LAYOUT_DIRECTION,
-                assumeNonNull(mWindowAndroid.getActivity().get()));
+                assumeNonNull(mWindowAndroid.getActivity().get()),
+                isIncognitoBranded());
         if (shouldHighlightShowTabsVertically) {
             highlightMenuItem(R.id.toggle_tab_layout_menu_id);
         }
@@ -666,11 +683,10 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     protected void buildMenuActionItems(ModelList itemList, AnchorInfo anchorInfo) {
         List<Integer> ids = anchorInfo.getAllTabIds();
         assert !ids.isEmpty() : "Empty tab id list provided";
-        TabModel tabModel = getTabModel();
-        List<Tab> tabs = TabModelUtils.getTabsById(ids, tabModel, /* allowClosing= */ false);
+        List<Tab> tabs = getTabsById(ids);
         assert !tabs.isEmpty() : "Empty tab list provided";
-        boolean isIncognito = tabModel.isIncognitoBranded();
-        boolean isOffTheRecord = tabModel.isOffTheRecord();
+        boolean isIncognito = isIncognitoBranded();
+        boolean isOffTheRecord = isOffTheRecord();
         if (tabs.size() == 1) {
             buildMenuActionItemsForSingleTab(
                     itemList, anchorInfo, tabs, isIncognito, isOffTheRecord);
@@ -978,8 +994,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private List<ListItem> buildMoveToTabGroupSubmenu(AnchorInfo anchorInfo, boolean isIncognito) {
         List<ListItem> submenuItems = new ArrayList<>();
         List<Integer> tabIds = anchorInfo.getAllTabIds();
-        TabModel tabModel = getTabModel();
-        List<Tab> liveTabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+        List<Tab> liveTabs = getTabsById(tabIds);
         @Nullable TabGroupId groupToNotBeIncluded =
                 TabGroupUtils.findSingleTabGroupIfPresent(liveTabs);
 
@@ -1359,8 +1374,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     }
 
     private @Nullable List<Tab> getLiveTabsIfAllOpen(List<Integer> tabIds) {
-        TabModel tabModel = getTabModel();
-        List<Tab> liveTabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+        List<Tab> liveTabs = getTabsById(tabIds);
         boolean areAllTabsOpen = liveTabs.size() == tabIds.size();
         return areAllTabsOpen ? liveTabs : null;
     }
@@ -1375,7 +1389,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         recordMenuAction(
                 R.id.add_to_new_group_sub_menu_id,
                 isMultipleTabs,
-                tabModel.isOffTheRecord(),
+                isOffTheRecord(),
                 mTabStripLayout);
         createNewGroupForTabs(
                 liveTabs, tabModel, /* tabMovedCallback= */ null, mTabGroupCreationCallback);
@@ -1407,7 +1421,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         }
         assumeNonNull(mMultiInstanceManager);
         boolean isMultipleTabs = tabIds.size() > 1;
-        recordMenuAction(menuId, isMultipleTabs, tabModel.isOffTheRecord(), mTabStripLayout);
+        recordMenuAction(menuId, isMultipleTabs, isOffTheRecord(), mTabStripLayout);
         Runnable moveAction =
                 () ->
                         TabGroupUiUtils.addTabsToGroup(
@@ -1430,7 +1444,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     protected @Nullable String getCollaborationIdOrNull(AnchorInfo anchorInfo) {
         List<Integer> tabIds = anchorInfo.getAllTabIds();
         if (tabIds.size() != 1) return null;
-        var tab = getTabModel().getTabById(tabIds.get(0));
+        var tab = getTabById(tabIds.get(0));
         if (tab == null) return null;
         return TabShareUtils.getCollaborationIdOrNull(tab.getTabGroupId(), mTabGroupSyncService);
     }
@@ -1440,14 +1454,13 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     protected void moveToNewWindow(AnchorInfo anchorInfo) {
         List<Integer> tabIds = anchorInfo.getAllTabIds();
         if (tabIds.isEmpty()) return;
-        TabModel tabModel = getTabModel();
-        List<Tab> tabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+        List<Tab> tabs = getTabsById(tabIds);
         if (tabs.isEmpty()) return;
         ungroupTabs(tabs);
         recordMenuAction(
                 R.id.move_to_new_window_sub_menu_id,
                 tabs.size() > 1,
-                tabModel.isOffTheRecord(),
+                isOffTheRecord(),
                 mTabStripLayout);
         moveAndCleanupSource(
                 mMultiInstanceManager,
@@ -1464,14 +1477,13 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     protected void moveToWindow(InstanceInfo instanceInfo, AnchorInfo anchorInfo) {
         List<Integer> tabIds = anchorInfo.getAllTabIds();
         if (tabIds.isEmpty()) return;
-        TabModel tabModel = getTabModel();
-        List<Tab> tabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+        List<Tab> tabs = getTabsById(tabIds);
         if (tabs.isEmpty()) return;
         ungroupTabs(tabs);
         recordMenuAction(
                 R.id.move_to_other_window_sub_menu_id,
                 tabs.size() > 1,
-                tabModel.isOffTheRecord(),
+                isOffTheRecord(),
                 mTabStripLayout);
         moveAndCleanupSource(
                 mMultiInstanceManager,
@@ -1532,7 +1544,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             mExtensionTabContextMenuBridge.destroy();
             mExtensionTabContextMenuBridge = null;
         }
-        Tab tab = getTabModel().getTabById(anchorInfo.getAnchorTabId());
+        Tab tab = getTabById(anchorInfo.getAnchorTabId());
         if (tab == null) {
             return;
         }
@@ -1587,5 +1599,39 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         if (mOnMenuDismissedCallback != null) {
             mOnMenuDismissedCallback.run();
         }
+    }
+
+    private boolean isIncognitoBranded() {
+        if (mDataProvider != null) return mDataProvider.isIncognitoBranded();
+        return getTabModel().isIncognitoBranded();
+    }
+
+    private boolean isOffTheRecord() {
+        if (mDataProvider != null) return mDataProvider.isOffTheRecord();
+        return getTabModel().isOffTheRecord();
+    }
+
+    private @Nullable Tab getTabById(@TabId int tabId) {
+        if (mDataProvider != null) return mDataProvider.getTabById(tabId);
+        return getTabModel().getTabById(tabId);
+    }
+
+    private List<Tab> getTabsById(List<Integer> tabIds) {
+        return getLiveTabsById(tabIds, getTabModel(), mDataProvider);
+    }
+
+    private static List<Tab> getLiveTabsById(
+            List<Integer> tabIds, TabModel tabModel, @Nullable TabListDataProvider dataProvider) {
+        if (dataProvider == null) {
+            return TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
+        }
+        List<Tab> tabs = new ArrayList<>();
+        for (int tabId : tabIds) {
+            Tab tab = dataProvider.getTabById(tabId);
+            if (tab != null && !tab.isClosing()) {
+                tabs.add(tab);
+            }
+        }
+        return tabs;
     }
 }

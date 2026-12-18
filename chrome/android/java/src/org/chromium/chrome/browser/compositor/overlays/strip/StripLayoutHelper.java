@@ -2846,7 +2846,8 @@ public class StripLayoutHelper
                             },
                             TabClosingSource.TABLET_TAB_STRIP,
                             TabStripLayoutType.HORIZONTAL,
-                            /* onMenuDismissedCallback= */ null);
+                            /* onMenuDismissedCallback= */ null,
+                            /* dataProvider= */ null);
         }
         StripLayoutUtils.performHapticFeedback(mControlContainer);
 
@@ -2937,7 +2938,8 @@ public class StripLayoutHelper
                             mCanActivateTabLayoutToggleMenuSupplier,
                             TabStripLayoutType.HORIZONTAL,
                             mDataSharingTabManager.getTabGroupUiActionHandler(),
-                            /* onMenuDismissedCallback= */ null);
+                            /* onMenuDismissedCallback= */ null,
+                            /* dataProvider= */ null);
         }
         RectProvider anchorRectProvider = new RectProvider();
         anchorTab.getAnchorRect(anchorRectProvider.getRect());
