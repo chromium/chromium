@@ -9261,6 +9261,10 @@ const FeatureEntry kFeatureEntries[] = {
     {"xslt", flag_descriptions::kXSLTName, flag_descriptions::kXSLTDescription,
      kOsAll, FEATURE_VALUE_TYPE(blink::features::kXSLT)},
 
+    {"ogg-video", flag_descriptions::kOggVideoName,
+     flag_descriptions::kOggVideoDescription, kOsAll,
+     FEATURE_VALUE_TYPE(media::kOggVideo)},
+
 #if BUILDFLAG(ENABLE_SYMPHONIA_DEMUXER)
     {"symphonia-demuxing", flag_descriptions::kSymphoniaDemuxingName,
      flag_descriptions::kSymphoniaDemuxingDescription, kOsAll,

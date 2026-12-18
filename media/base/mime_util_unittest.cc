@@ -184,6 +184,31 @@ TEST(MimeUtilTest, CommonMediaMimeType) {
   EXPECT_FALSE(IsSupportedMediaMimeType("unknown/unknown"));
 }
 
+TEST(MimeUtilTest, OggVideoDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kOggVideo);
+
+  MimeUtil mime_util;
+  EXPECT_FALSE(mime_util.IsSupportedMediaMimeType("video/ogg"));
+  EXPECT_TRUE(mime_util.IsSupportedMediaMimeType("audio/ogg"));
+  EXPECT_TRUE(mime_util.IsSupportedMediaMimeType("application/ogg"));
+
+  EXPECT_EQ(SupportsType::kNotSupported,
+            mime_util.IsSupportedMediaFormat("video/ogg", {}, false));
+  EXPECT_EQ(SupportsType::kNotSupported,
+            mime_util.IsSupportedMediaFormat("video/ogg", {"vp8"}, false));
+  EXPECT_EQ(
+      SupportsType::kNotSupported,
+      mime_util.IsSupportedMediaFormat("application/ogg", {"vp8"}, false));
+  EXPECT_EQ(SupportsType::kSupported, mime_util.IsSupportedMediaFormat(
+                                          "application/ogg", {"opus"}, false));
+  EXPECT_EQ(
+      SupportsType::kSupported,
+      mime_util.IsSupportedMediaFormat("application/ogg", {"vorbis"}, false));
+  EXPECT_EQ(SupportsType::kSupported,
+            mime_util.IsSupportedMediaFormat("audio/ogg", {"opus"}, false));
+}
+
 // Note: codecs should only be a list of 2 or fewer; hence the restriction of
 // results' length to 2.
 TEST(MimeUtilTest, SplitAndStripCodecs) {

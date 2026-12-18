@@ -294,7 +294,10 @@ void MimeUtil::AddSupportedMediaFormats() {
   const CodecSet wav_codecs{PCM};
   const CodecSet ogg_audio_codecs{FLAC, OPUS, VORBIS};
 
-  CodecSet ogg_video_codecs{VP8};
+  CodecSet ogg_video_codecs;
+  if (base::FeatureList::IsEnabled(kOggVideo)) {
+    ogg_video_codecs.emplace(VP8);
+  }
   CodecSet ogg_codecs(ogg_audio_codecs);
   ogg_codecs.insert(ogg_video_codecs.begin(), ogg_video_codecs.end());
 

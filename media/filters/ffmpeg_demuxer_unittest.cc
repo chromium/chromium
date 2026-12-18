@@ -441,6 +441,24 @@ TEST_F(FFmpegDemuxerTest, RecordsOggVideoCodec) {
   histogram_tester.ExpectTotalCount("Media.SRC.VideoCodec.WebM", 0);
 }
 
+TEST_F(FFmpegDemuxerTest, OggVideoDisabledSkipsVideoStream) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kOggVideo);
+
+  base::HistogramTester histogram_tester;
+  CreateDemuxer("bear_audio_longer_than_video_vp8.ogv");
+  InitializeDemuxer();
+
+  EXPECT_EQ(nullptr, GetStream(DemuxerStream::VIDEO));
+  ASSERT_NE(nullptr, GetStream(DemuxerStream::AUDIO));
+  EXPECT_EQ(AudioCodec::kVorbis,
+            GetStream(DemuxerStream::AUDIO)->audio_decoder_config().codec());
+  histogram_tester.ExpectTotalCount("Media.DetectedVideoCodecHash", 1);
+  histogram_tester.ExpectTotalCount("Media.SRC.VideoCodec.Ogg", 0);
+  histogram_tester.ExpectUniqueSample("Media.SRC.AudioCodec.Ogg",
+                                      AudioCodec::kVorbis, 1);
+}
+
 TEST_F(FFmpegDemuxerTest, RecordsWebMVideoCodec) {
   base::HistogramTester histogram_tester;
   CreateDemuxer("bear-320x240.webm");

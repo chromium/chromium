@@ -891,6 +891,9 @@ BASE_FEATURE(kMediaSourceSeiRecoveryPointKeyframe,
 BASE_FEATURE(kMediaTrasncriptsFlagInPageMetadata,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Allows video playback in Ogg containers (.ogv).
+BASE_FEATURE(kOggVideo, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables the On-Device Web Speech feature on supported devices.
 BASE_FEATURE(kOnDeviceWebSpeech,
 #if BUILDFLAG(IS_CHROMEOS)

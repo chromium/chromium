@@ -2694,6 +2694,10 @@ inline constexpr char kXSLTName[] = "XSLT";
 inline constexpr char kXSLTDescription[] =
     "Toggles whether or not XSLT is supported by the browser.";
 
+inline constexpr char kOggVideoName[] = "Ogg Video";
+inline constexpr char kOggVideoDescription[] =
+    "Enables video playback in Ogg containers (.ogv).";
+
 inline constexpr char kSymphoniaDemuxingName[] = "Symphonia Demuxing";
 inline constexpr char kSymphoniaDemuxingDescription[] =
     "Enables using the experimental Symphonia container demuxer instead of "

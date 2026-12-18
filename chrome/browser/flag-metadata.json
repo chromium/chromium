@@ -7324,6 +7324,11 @@
     "expiry_milestone": 135
   },
   {
+    "name": "ogg-video",
+    "owners": [ "jophba@google.com", "media-dev@chromium.org" ],
+    "expiry_milestone": 168
+  },
+  {
     "name": "omaha-min-sdk-version-android",
     "owners": [
       "nyquist@chromium.org",

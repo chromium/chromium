@@ -1494,6 +1494,16 @@ void FFmpegDemuxer::OnFindStreamInfoDone(int result) {
                                  codec_hash);
       }
 
+      if (glue_->container() ==
+              container_names::MediaContainerName::kContainerOgg &&
+          !base::FeatureList::IsEnabled(kOggVideo)) {
+        MEDIA_LOG(INFO, media_log_)
+            << GetDisplayName()
+            << ": skipping unsupported video track in Ogg container";
+        stream->discard = AVDISCARD_ALL;
+        continue;
+      }
+
 #if BUILDFLAG(ENABLE_PLATFORM_HEVC)
       if (codec_id == AV_CODEC_ID_HEVC) {
         // If ffmpeg is built without HEVC parser/decoder support, it will be
