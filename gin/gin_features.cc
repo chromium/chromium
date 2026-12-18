@@ -85,11 +85,6 @@ BASE_FEATURE(kV8HighEndAndroid, kFeatureDefaultStateControlledByV8);
 const base::FeatureParam<int> kV8HighEndAndroidMemoryThreshold{
     &kV8HighEndAndroid, "V8HighEndAndroidMemoryThreshold", 8};
 
-BASE_FEATURE(kV8MemoryReducer, base::FEATURE_DISABLED_BY_DEFAULT);
-
-const base::FeatureParam<int> kV8MemoryReducerGCCount{
-    &kV8MemoryReducer, "V8MemoryReducerGCCount", 3};
-
 BASE_FEATURE(kV8MemoryPoolReleaseOnMallocFailures,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
