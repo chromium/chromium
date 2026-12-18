@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/self_keep_alive.h"
 #include "third_party/blink/renderer/platform/loader/fetch/bytes_consumer.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
 
 namespace blink {
 
@@ -180,6 +181,7 @@ class CORE_EXPORT BodyStreamBuffer final
   // as service workers, can call TakeCachedMetadata() prior to consumption.
   scoped_refptr<BlobDataHandle> cached_metadata_;
   WebScopedVirtualTimePauser virtual_time_pauser_;
+  TaskHandle deferred_state_change_task_;
   bool stream_needs_more_ = false;
   bool made_from_readable_stream_;
   bool in_process_data_ = false;
