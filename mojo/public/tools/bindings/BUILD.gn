@@ -281,6 +281,7 @@ group("tests") {
     "//third_party/markupsafe/",
   ]
   data += mojom_generator_sources
+  data += _ts_template_sources
   data += jinja2_sources
   if (current_toolchain == host_toolchain) {
     # `buildtools` names the Linux directory `linux64`, not `$host_os`.

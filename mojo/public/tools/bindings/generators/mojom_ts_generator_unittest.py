@@ -2,10 +2,14 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import tempfile
 import unittest
 
 from generators import mojom_ts_generator
 from mojom.generate import module as mojom
+from mojom.generate import template_expander
+from mojom.generate import translate
+from mojom.parse import parser
 
 
 class _MockModule:
@@ -235,6 +239,69 @@ class MojomTsGeneratorTest(unittest.TestCase):
         'mojo/public/mojom/base/time.mojom-webui.js': [time_kind],
         'chrome/browser/foo/bar.mojom-webui.js': [bar_kind],
       },
+    )
+
+  def _run_bindings_and_proxy_imports_test(
+    self, webui_module_path, expected_bindings, expected_proxy
+  ):
+    mojom_source = """
+      module test_ns;
+      interface Page {};
+      interface PageHandler {};
+      interface PageHandlerFactory {
+        CreatePageHandler(pending_remote<Page> page,
+                          pending_receiver<PageHandler> handler);
+      };
+    """
+    with tempfile.TemporaryDirectory() as bytecode_dir:
+      template_expander.PrecompileTemplates(
+        {'ts': mojom_ts_generator}, bytecode_dir
+      )
+      tree = parser.Parse(mojom_source, 'test_ns.mojom')
+      module = translate.OrderedModule(tree, 'test_ns.mojom', {})
+      module.metadata['webui_module_path'] = webui_module_path
+      module.Stylize(mojom_ts_generator.TypeScriptStylizer())
+      generator = mojom_ts_generator.Generator(
+        module, bytecode_path=bytecode_dir
+      )
+      module_output = generator._GenerateWebUiModule()
+      converters_output = generator._GenerateConverterInterfaces()
+
+      self.assertIn(
+        f"import {{mojo}} from '{expected_bindings}';", module_output
+      )
+      self.assertIn(
+        f"import {{MojoBrowserProxyFactory}} from '{expected_proxy}';",
+        module_output,
+      )
+      self.assertIn(
+        f"import {{mojo}} from '{expected_bindings}';", converters_output
+      )
+      return module_output, converters_output
+
+  def test_bindings_and_proxy_imports_repo_paths(self):
+    module_output, converters_output = (
+      self._run_bindings_and_proxy_imports_test(
+        'REPO_PATHS',
+        'mojo/public/js/bindings.js',
+        'ui/webui/resources/mojo/mojo_browser_proxy.js',
+      )
+    )
+    self.assertNotIn('//resources/mojo/', module_output)
+    self.assertNotIn('//resources/mojo/', converters_output)
+
+  def test_bindings_and_proxy_imports_root_path(self):
+    self._run_bindings_and_proxy_imports_test(
+      '/',
+      '//resources/mojo/mojo/public/js/bindings.js',
+      '//resources/mojo/mojo_browser_proxy.js',
+    )
+
+  def test_bindings_and_proxy_imports_shared_mojo_path(self):
+    self._run_bindings_and_proxy_imports_test(
+      'chrome://resources/mojo/url/mojom',
+      '//resources/mojo/mojo/public/js/bindings.js',
+      '../../mojo_browser_proxy.js',
     )
 
   def test_non_repo_paths_module_importing_repo_paths_dependency_fails(self):

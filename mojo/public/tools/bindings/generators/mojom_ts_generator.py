@@ -319,6 +319,8 @@ class Generator(generator.Generator):
     )
 
   def _GetBindingsLibraryPath(self):
+    if _GetWebUiModulePath(self.module) == 'REPO_PATHS':
+      return "mojo/public/js/bindings.js"
     return "//resources/mojo/mojo/public/js/bindings.js"
 
   def _SetUniqueNameForImports(self):
@@ -776,6 +778,8 @@ class Generator(generator.Generator):
     return imports
 
   def _GetMojoBrowserProxyImportPath(self):
+    if _GetWebUiModulePath(self.module) == 'REPO_PATHS':
+      return 'ui/webui/resources/mojo/mojo_browser_proxy.js'
     return self._ResolveImportPath('//resources/mojo/mojo_browser_proxy.js')
 
   def _FindWebUiFactory(self):

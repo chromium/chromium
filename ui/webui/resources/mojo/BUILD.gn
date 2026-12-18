@@ -148,6 +148,24 @@ ts_library("build_ts") {
                                 target_gen_dir) ]
 }
 
+generate_mojo_manifest("bindings_manifest") {
+  visibility = [ ":mojo_manifest" ]
+  out_manifest = "$target_gen_dir/bindings_manifest.json"
+  base_dir = root_gen_dir
+  dts_dir = tsc_folder
+  serve_path_prefix = "//resources/mojo"
+  in_files = [ "mojo/public/js/bindings.js" ]
+}
+
+generate_mojo_manifest("mojo_browser_proxy_manifest") {
+  visibility = [ ":mojo_manifest" ]
+  out_manifest = "$target_gen_dir/mojo_browser_proxy_manifest.json"
+  base_dir = tsc_folder
+  import_path_prefix = "ui/webui/resources/mojo"
+  serve_path_prefix = "//resources/mojo"
+  in_files = [ "mojo_browser_proxy.js" ]
+}
+
 generate_mojo_manifest("mojo_manifest") {
   out_manifest = "$target_gen_dir/mojo_manifest.json"
   base_dir = tsc_folder
@@ -159,6 +177,14 @@ generate_mojo_manifest("mojo_manifest") {
   foreach(_file, mojo_ts_files) {
     in_files += [ string_replace(_file, ".ts", ".js") ]
   }
+  deps = [
+    ":bindings_manifest",
+    ":mojo_browser_proxy_manifest",
+  ]
+  dep_manifests = [
+    "$target_gen_dir/bindings_manifest.json",
+    "$target_gen_dir/mojo_browser_proxy_manifest.json",
+  ]
 }
 
 if (optimize_webui) {

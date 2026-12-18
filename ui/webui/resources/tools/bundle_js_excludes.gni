@@ -18,7 +18,14 @@ if (is_chromeos) {
   ]
 }
 
-BUNDLE_JS_EXCLUDES = []
+BUNDLE_JS_EXCLUDES = [
+  # Repo-relative specifier for `mojo/public/js/bindings.js` (emitted when
+  # `webui_module_path = "REPO_PATHS"`). Listed explicitly because
+  # `bindings_manifest` resolves its JS under `$root_gen_dir` whereas the
+  # `//resources/mojo/` exclude below resolves under
+  # `$root_gen_dir/ui/webui/resources/tsc/`.
+  "mojo/public/js/bindings.js",
+]
 foreach(excluded_file, _excluded_files) {
   # Exclude both the chrome://resources form and the scheme-relative form.
   BUNDLE_JS_EXCLUDES += [
