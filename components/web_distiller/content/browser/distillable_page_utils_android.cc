@@ -4,21 +4,19 @@
 
 #include "components/web_distiller/content/browser/distillable_page_utils.h"
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/web_distiller/content/browser/android/jni_headers/DistillablePageUtils_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace web_distiller::android {
 
@@ -35,13 +33,13 @@ class JniDistillabilityObserverWrapper
   JniDistillabilityObserverWrapper& operator=(
       const JniDistillabilityObserverWrapper&) = delete;
 
-  void SetDelegate(JNIEnv* env, const JavaRef<jobject>& delegate) {
-    delegate_ = delegate ? JavaObjectWeakGlobalRef(env, delegate)
-                         : JavaObjectWeakGlobalRef();
+  void SetDelegate(JNIEnv* env, JavaRef<jobject> delegate) {
+    delegate_ = delegate ? jni_zero::ScopedJavaGlobalWeakRef(env, delegate)
+                         : jni_zero::ScopedJavaGlobalWeakRef();
   }
 
   void OnResult(const DistillabilityResult& result) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     ScopedJavaLocalRef<jobject> delegate = delegate_.get(env);
     if (!delegate) {
       return;
@@ -57,7 +55,7 @@ class JniDistillabilityObserverWrapper
             *contents) {}
   friend class content::WebContentsUserData<JniDistillabilityObserverWrapper>;
 
-  JavaObjectWeakGlobalRef delegate_;
+  jni_zero::ScopedJavaGlobalWeakRef delegate_;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 
@@ -66,7 +64,7 @@ class JniDistillabilityObserverWrapper
 static void JNI_DistillablePageUtils_SetDelegate(
     JNIEnv* env,
     content::WebContents* web_contents,
-    const JavaRef<jobject>& callback) {
+    JavaRef<jobject> callback) {
   if (!web_contents) {
     return;
   }

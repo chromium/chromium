@@ -10,7 +10,6 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "components/spellcheck/common/spellcheck_decoration.h"
@@ -25,7 +24,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/spellcheck/browser/android/jni_headers/SpellCheckerSessionBridge_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 SpellCheckerSessionBridge::SpellCheckerSessionBridge()
     : java_object_initialization_failed_(false) {}
@@ -66,7 +65,7 @@ void SpellCheckerSessionBridge::RequestTextCheck(
   // input methods have enough information to render an alternative menu.
   if (java_object_.is_null()) {
     java_object_.Reset(Java_SpellCheckerSessionBridge_create(
-        base::android::AttachCurrentThread(), jni_zero::MakeRaw(this),
+        jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
         base::FeatureList::IsEnabled(spellcheck::kAndroidGrammarCheck),
         /* allowHideSuggestionMenuAttribute= */
         base::FeatureList::IsEnabled(
@@ -87,7 +86,7 @@ void SpellCheckerSessionBridge::RequestTextCheck(
 
   active_request_ = std::move(incoming_request);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SpellCheckerSessionBridge_requestTextCheck(
       env, java_object_, base::android::ConvertUTF16ToJavaString(env, text),
       spelling_markers);
@@ -95,11 +94,11 @@ void SpellCheckerSessionBridge::RequestTextCheck(
 
 void SpellCheckerSessionBridge::ProcessSpellCheckResults(
     JNIEnv* env,
-    const JavaRef<jintArray>& offset_array,
-    const JavaRef<jintArray>& length_array,
-    const JavaRef<jobjectArray>& suggestions_array,
-    const JavaRef<jintArray>& spellcheck_result_decorations_array,
-    const JavaRef<jbooleanArray>& hide_suggestion_menu_booleans_array) {
+    JavaRef<jintArray> offset_array,
+    JavaRef<jintArray> length_array,
+    JavaRef<jobjectArray> suggestions_array,
+    JavaRef<jintArray> spellcheck_result_decorations_array,
+    JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   std::vector<int> offsets;
   std::vector<int> lengths;
@@ -148,8 +147,8 @@ void SpellCheckerSessionBridge::DisconnectSession() {
   pending_request_.reset();
 
   if (!java_object_.is_null()) {
-    Java_SpellCheckerSessionBridge_disconnect(
-        base::android::AttachCurrentThread(), java_object_);
+    Java_SpellCheckerSessionBridge_disconnect(jni_zero::AttachCurrentThread(),
+                                              java_object_);
     java_object_.Reset();
   }
 }

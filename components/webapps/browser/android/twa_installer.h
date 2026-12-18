@@ -5,9 +5,10 @@
 #ifndef COMPONENTS_WEBAPPS_BROWSER_ANDROID_TWA_INSTALLER_H_
 #define COMPONENTS_WEBAPPS_BROWSER_ANDROID_TWA_INSTALLER_H_
 
+#include <jni.h>
+
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"

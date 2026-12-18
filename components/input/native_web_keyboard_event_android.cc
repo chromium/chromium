@@ -4,8 +4,8 @@
 
 #include "components/input/native_web_keyboard_event.h"
 
-#include "base/android/jni_android.h"
 #include "components/input/web_input_event_builders_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -27,7 +27,7 @@ NativeWebKeyboardEvent::NativeWebKeyboardEvent(
 
 NativeWebKeyboardEvent::NativeWebKeyboardEvent(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& android_key_event,
+    jni_zero::JavaRef<jobject> android_key_event,
     blink::WebInputEvent::Type type,
     int modifiers,
     base::TimeTicks timestamp,

@@ -15,8 +15,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/web_distiller/core/android/jni_headers/WebDistillerUrlUtils_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace web_distiller {
 
@@ -25,11 +25,10 @@ namespace url_utils {
 namespace android {
 
 static ScopedJavaLocalRef<jstring>
-JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_scheme,
-    const JavaRef<jstring>& j_url,
-    const JavaRef<jstring>& j_title) {
+JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(JNIEnv* env,
+                                                    JavaRef<jstring> j_scheme,
+                                                    JavaRef<jstring> j_url,
+                                                    JavaRef<jstring> j_title) {
   GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
   if (!url.is_valid()) {
     return ScopedJavaLocalRef<jstring>();
@@ -47,7 +46,7 @@ JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(
 static ScopedJavaLocalRef<jobject>
 JNI_WebDistillerUrlUtils_GetOriginalUrlFromDistillerUrl(
     JNIEnv* env,
-    const JavaRef<jstring>& j_url) {
+    JavaRef<jstring> j_url) {
   GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
   if (!url.is_valid()) {
     return url::GURLAndroid::EmptyGURL(env);
@@ -62,17 +61,16 @@ JNI_WebDistillerUrlUtils_GetOriginalUrlFromDistillerUrl(
   return url::GURLAndroid::FromNativeGURL(env, original_url);
 }
 
-static bool JNI_WebDistillerUrlUtils_IsDistilledPage(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_url) {
+static bool JNI_WebDistillerUrlUtils_IsDistilledPage(JNIEnv* env,
+                                                     JavaRef<jstring> j_url) {
   GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
   return web_distiller::url_utils::IsDistilledPage(url);
 }
 
 static ScopedJavaLocalRef<jstring> JNI_WebDistillerUrlUtils_GetValueForKeyInUrl(
     JNIEnv* env,
-    const JavaRef<jstring>& j_url,
-    const JavaRef<jstring>& j_key) {
+    JavaRef<jstring> j_url,
+    JavaRef<jstring> j_key) {
   GURL url(base::android::ConvertJavaStringToUTF8(env, j_url));
   std::string key = base::android::ConvertJavaStringToUTF8(env, j_key);
   return base::android::ConvertUTF8ToJavaString(

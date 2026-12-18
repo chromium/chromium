@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/i18n/language_tag.h"
@@ -35,6 +34,7 @@
 #include "components/translate/core/common/translate_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace translate {
@@ -70,20 +70,20 @@ class TestBridge : public TranslateMessage::Bridge {
   MOCK_METHOD(void,
               ShowMessage,
               (JNIEnv*,
-               base::android::ScopedJavaLocalRef<jstring>,
-               base::android::ScopedJavaLocalRef<jstring>,
-               base::android::ScopedJavaLocalRef<jstring>,
+               jni_zero::ScopedJavaLocalRef<jstring>,
+               jni_zero::ScopedJavaLocalRef<jstring>,
+               jni_zero::ScopedJavaLocalRef<jstring>,
                bool),
               (override));
 
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobjectArray>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobjectArray>,
               ConstructMenuItemArray,
               (JNIEnv*,
-               base::android::ScopedJavaLocalRef<jobjectArray>,
-               base::android::ScopedJavaLocalRef<jobjectArray>,
-               base::android::ScopedJavaLocalRef<jbooleanArray>,
-               base::android::ScopedJavaLocalRef<jintArray>,
-               base::android::ScopedJavaLocalRef<jobjectArray>),
+               jni_zero::ScopedJavaLocalRef<jobjectArray>,
+               jni_zero::ScopedJavaLocalRef<jobjectArray>,
+               jni_zero::ScopedJavaLocalRef<jbooleanArray>,
+               jni_zero::ScopedJavaLocalRef<jintArray>,
+               jni_zero::ScopedJavaLocalRef<jobjectArray>),
               (override));
 
   MOCK_METHOD(void, ClearNativePointer, (JNIEnv*), (override));
@@ -123,8 +123,7 @@ class JavaStringMatcher {
   JavaStringMatcher(JNIEnv* env, std::u16string expected)
       : env_(env), expected_(std::move(expected)) {}
 
-  bool operator()(
-      const base::android::ScopedJavaLocalRef<jstring>& actual) const {
+  bool operator()(jni_zero::JavaRef<jstring> actual) const {
     return base::android::ConvertJavaStringToUTF16(env_, actual) == expected_;
   }
 
@@ -133,17 +132,14 @@ class JavaStringMatcher {
   std::u16string expected_;
 };
 
-bool IsJavaStringNonNull(
-    const base::android::ScopedJavaLocalRef<jstring>& java_string) {
+bool IsJavaStringNonNull(jni_zero::JavaRef<jstring> java_string) {
   return static_cast<bool>(java_string);
 }
-bool IsJavaStringNull(
-    const base::android::ScopedJavaLocalRef<jstring>& java_string) {
+bool IsJavaStringNull(jni_zero::JavaRef<jstring> java_string) {
   return !java_string;
 }
 
-base::android::ScopedJavaLocalRef<jobjectArray> CreateTestJobjectArray(
-    JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<jobjectArray> CreateTestJobjectArray(JNIEnv* env) {
   std::string test_strings[] = {"test", "opaque", "jobjectArray"};
   return base::android::ToJavaArrayOfStrings(env, test_strings);
 }
@@ -274,7 +270,7 @@ class TranslateMessageTest : public ::testing::Test {
   void ExpectConstructMenuItemArray(
       JNIEnv* env,
       std::vector<SecondaryMenuItem> expected_items,
-      base::android::ScopedJavaLocalRef<jobjectArray> return_value = nullptr) {
+      jni_zero::ScopedJavaLocalRef<jobjectArray> return_value = nullptr) {
     EXPECT_CALL(
         *bridge_,
         ConstructMenuItemArray(
@@ -282,9 +278,8 @@ class TranslateMessageTest : public ::testing::Test {
             /*titles=*/_,
             /*subtitles=*/_,
             /*has_checkmarks=*/
-            Truly([env, expected_items](
-                      const base::android::ScopedJavaLocalRef<jbooleanArray>&
-                          actual) {
+            Truly([env,
+                   expected_items](jni_zero::JavaRef<jbooleanArray> actual) {
               jni_zero::JArrayViewCritical<bool> actual_view =
                   actual.CreateViewCritical(env);
               return std::ranges::equal(expected_items, actual_view,
@@ -292,9 +287,7 @@ class TranslateMessageTest : public ::testing::Test {
                                         &SecondaryMenuItem::has_checkmark);
             }),
             /*overflow_menu_item_ids=*/
-            Truly([env, expected_items](
-                      const base::android::ScopedJavaLocalRef<jintArray>&
-                          actual) {
+            Truly([env, expected_items](jni_zero::JavaRef<jintArray> actual) {
               std::vector<int> actual_vector;
               base::android::JavaIntArrayToIntVector(env, actual,
                                                      &actual_vector);
@@ -305,9 +298,8 @@ class TranslateMessageTest : public ::testing::Test {
                                         });
             }),
             /*language_codes=*/
-            Truly([env, expected_items](
-                      const base::android::ScopedJavaLocalRef<jobjectArray>&
-                          actual) {
+            Truly([env,
+                   expected_items](jni_zero::JavaRef<jobjectArray> actual) {
               std::vector<std::string> actual_vector;
               base::android::AppendJavaStringArrayToStringVector(
                   env, actual, &actual_vector);
@@ -366,7 +358,7 @@ class TranslateMessageTest : public ::testing::Test {
 };
 
 TEST_F(TranslateMessageTest, TranslateAndRevert) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
@@ -409,7 +401,7 @@ TEST_F(TranslateMessageTest, TranslateAndRevert) {
 }
 
 TEST_F(TranslateMessageTest, TranslateAndRevertMultipleTimes) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
@@ -423,7 +415,7 @@ TEST_F(TranslateMessageTest, TranslateAndRevertMultipleTimes) {
 }
 
 TEST_F(TranslateMessageTest, ShowErrorBeforeTranslation) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ON_CALL(*client_, ShowTranslateUI(_, _, _, _, _)).WillByDefault(Return(true));
   manager_->GetLanguageState()->SetSourceLanguage("fr");
@@ -445,7 +437,7 @@ TEST_F(TranslateMessageTest, ShowErrorBeforeTranslation) {
 }
 
 TEST_F(TranslateMessageTest, ShowErrorAfterTranslation) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ON_CALL(*client_, ShowTranslateUI(_, _, _, _, _)).WillByDefault(Return(true));
   manager_->GetLanguageState()->SetSourceLanguage("fr");
@@ -467,7 +459,7 @@ TEST_F(TranslateMessageTest, ShowErrorAfterTranslation) {
 }
 
 TEST_F(TranslateMessageTest, DismissMessageOnDestruction) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
@@ -491,7 +483,7 @@ TEST_F(TranslateMessageTest, DismissMessageOnDestruction) {
 }
 
 TEST_F(TranslateMessageTest, ShowOverflowMenu) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
@@ -522,7 +514,7 @@ TEST_F(TranslateMessageTest, ShowOverflowMenu) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
       .WillOnce(Return(true));
@@ -607,7 +599,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleAlwaysTranslateLanguage) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Begin from a translated page.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -691,7 +683,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateLanguage) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Begin from a translated page.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -779,7 +771,7 @@ TEST_F(TranslateMessageTest, OverflowMenuToggleNeverTranslateSite) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   translate_prefs_->AddToLanguageList(base::i18n::GetKnownLanguageTag("en"),
                                       true);
@@ -859,7 +851,7 @@ TEST_F(TranslateMessageTest, OverflowMenuChangeSourceLanguage) {
 
 TEST_F(TranslateMessageTest,
        OverflowMenuChangeTargetLanguageWithContentLanguages) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   translate_prefs_->AddToLanguageList(base::i18n::GetKnownLanguageTag("en"),
                                       true);
@@ -942,7 +934,7 @@ TEST_F(TranslateMessageTest,
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuIncognito) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ON_CALL(driver_, IsIncognito()).WillByDefault(Return(true));
 
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -969,7 +961,7 @@ TEST_F(TranslateMessageTest, OverflowMenuIncognito) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuEmptyUrl) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   driver_.SetLastCommittedURL(GURL());
 
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -997,7 +989,7 @@ TEST_F(TranslateMessageTest, OverflowMenuEmptyUrl) {
 }
 
 TEST_F(TranslateMessageTest, OverflowMenuUnknownSourceLanguage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
@@ -1023,7 +1015,7 @@ TEST_F(TranslateMessageTest, OverflowMenuUnknownSourceLanguage) {
 }
 
 TEST_F(TranslateMessageTest, CreateTranslateMessageFails) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
                             env, _, _, kDefaultDismissalDurationSeconds))
@@ -1037,7 +1029,7 @@ TEST_F(TranslateMessageTest, CreateTranslateMessageFails) {
 }
 
 TEST_F(TranslateMessageTest, CreateTranslateMessageFailsThenSucceeds) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // The first call to CreateTranslateMessage will fail.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -1061,7 +1053,7 @@ TEST_F(TranslateMessageTest, CreateTranslateMessageFailsThenSucceeds) {
 }
 
 TEST_F(TranslateMessageTest, CreateTranslateMessageSucceedsThenFails) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // The first call to CreateTranslateMessage will succeed.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -1082,7 +1074,7 @@ TEST_F(TranslateMessageTest, CreateTranslateMessageSucceedsThenFails) {
 }
 
 TEST_F(TranslateMessageTest, TranslationDismissedInProgressByTimer) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateDeniedCount)
@@ -1116,7 +1108,7 @@ TEST_F(TranslateMessageTest, TranslationDismissedInProgressByTimer) {
 }
 
 TEST_F(TranslateMessageTest, TranslationDismissedInProgressByGesture) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateDeniedCount)
@@ -1150,7 +1142,7 @@ TEST_F(TranslateMessageTest, TranslationDismissedInProgressByGesture) {
 }
 
 TEST_F(TranslateMessageTest, TranslationIgnored) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1182,7 +1174,7 @@ TEST_F(TranslateMessageTest, TranslationIgnored) {
 }
 
 TEST_F(TranslateMessageTest, TranslationNotIgnoredBecauseOverflowMenuOpened) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Show the translate message and simulate the overflow menu being opened.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -1222,7 +1214,7 @@ TEST_F(TranslateMessageTest, TranslationNotIgnoredBecauseOverflowMenuOpened) {
 }
 
 TEST_F(TranslateMessageTest, TranslationNotIgnoredBecauseErrorOccurred) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ON_CALL(*client_, ShowTranslateUI(_, _, _, _, _)).WillByDefault(Return(true));
   manager_->GetLanguageState()->SetSourceLanguage("fr");
@@ -1252,7 +1244,7 @@ TEST_F(TranslateMessageTest, TranslationNotIgnoredBecauseErrorOccurred) {
 }
 
 TEST_F(TranslateMessageTest, TranslationDenied) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1282,7 +1274,7 @@ TEST_F(TranslateMessageTest, TranslationDenied) {
 }
 
 TEST_F(TranslateMessageTest, TranslationNotDeniedBecauseOverflowMenuOpened) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Show the translate message and simulate the overflow menu being opened.
   EXPECT_CALL(*bridge_, CreateTranslateMessage(
@@ -1322,7 +1314,7 @@ TEST_F(TranslateMessageTest, TranslationNotDeniedBecauseOverflowMenuOpened) {
 }
 
 TEST_F(TranslateMessageTest, TranslationNotDeniedBecauseErrorOccurred) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ON_CALL(*client_, ShowTranslateUI(_, _, _, _, _)).WillByDefault(Return(true));
   manager_->GetLanguageState()->SetSourceLanguage("fr");
@@ -1352,7 +1344,7 @@ TEST_F(TranslateMessageTest, TranslationNotDeniedBecauseErrorOccurred) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslate) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1406,7 +1398,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslate) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslatePastAcceptedThreshold) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Once the translation happens, this count will be 1 larger than the
   // threshold. This test is to make sure that the comparison is
@@ -1438,7 +1430,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslatePastAcceptedThreshold) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslateDismissedInProgress) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1488,7 +1480,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslateDismissedInProgress) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslateThresholdNotReached) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1521,7 +1513,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslateThresholdNotReached) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslatePastMaximumTimes) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1555,7 +1547,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslatePastMaximumTimes) {
 }
 
 TEST_F(TranslateMessageTest, AutoAlwaysTranslateInterruptedByOverflowMenu) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateAcceptedCount)
@@ -1595,7 +1587,7 @@ TEST_F(TranslateMessageTest, AutoAlwaysTranslateInterruptedByOverflowMenu) {
 }
 
 TEST_F(TranslateMessageTest, AutoNeverTranslate) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateDeniedCount)
@@ -1658,7 +1650,7 @@ TEST_F(TranslateMessageTest, AutoNeverTranslate) {
 }
 
 TEST_F(TranslateMessageTest, AutoNeverTranslatePastMaximumTimes) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedDictPrefUpdate(pref_service_.get(),
                        TranslatePrefs::kPrefTranslateDeniedCount)

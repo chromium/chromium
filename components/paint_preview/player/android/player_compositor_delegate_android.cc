@@ -31,9 +31,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/paint_preview/player/android/jni_headers/PlayerCompositorDelegateImpl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace paint_preview {
 
@@ -48,13 +48,13 @@ constexpr size_t kMaxParallelBitmapRequestsLowMemory = 2;
 static jni_zero::JniUniquePtr<PlayerCompositorDelegateAndroid>
 JNI_PlayerCompositorDelegateImpl_Initialize(
     JNIEnv* env,
-    const JavaRef<jobject>& j_object,
+    JavaRef<jobject> j_object,
     int64_t paint_preview_service,
     int64_t j_capture_result_ptr,
-    const JavaRef<jstring>& j_url_spec,
-    const JavaRef<jstring>& j_directory_key,
+    JavaRef<jstring> j_url_spec,
+    JavaRef<jstring> j_directory_key,
     bool j_main_frame_mode,
-    const JavaRef<jobject>& j_compositor_error_callback,
+    JavaRef<jobject> j_compositor_error_callback,
     bool j_is_low_mem) {
   TRACE_EVENT0("paint_preview", "JNI_PlayerCompositorDelegateImpl_Initialize");
   return jni_zero::MakeUnique<PlayerCompositorDelegateAndroid>(
@@ -66,13 +66,13 @@ JNI_PlayerCompositorDelegateImpl_Initialize(
 
 PlayerCompositorDelegateAndroid::PlayerCompositorDelegateAndroid(
     JNIEnv* env,
-    const JavaRef<jobject>& j_object,
+    JavaRef<jobject> j_object,
     PaintPreviewBaseService* paint_preview_service,
     int64_t j_capture_result_ptr,
-    const JavaRef<jstring>& j_url_spec,
-    const JavaRef<jstring>& j_directory_key,
+    JavaRef<jstring> j_url_spec,
+    JavaRef<jstring> j_directory_key,
     bool j_main_frame_mode,
-    const JavaRef<jobject>& j_compositor_error_callback,
+    JavaRef<jobject> j_compositor_error_callback,
     bool j_is_low_mem)
     : PlayerCompositorDelegate(),
       request_id_(0),
@@ -128,7 +128,7 @@ void PlayerCompositorDelegateAndroid::OnCompositorReady(
     base::UmaHistogramTimes(
         "Browser.PaintPreview.Player.CompositorProcessStartupTime", delta);
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::vector<base::UnguessableToken> all_guids;
   std::vector<int32_t> scroll_extents;
@@ -203,7 +203,7 @@ void PlayerCompositorDelegateAndroid::CompositeResponseFramesToVectors(
 int32_t PlayerCompositorDelegateAndroid::RequestBitmap(
     JNIEnv* env,
     const std::optional<base::UnguessableToken>& frame_guid,
-    const JavaRef<jobject>& j_bitmap_callback,
+    JavaRef<jobject> j_bitmap_callback,
     base::OnceClosure&& error_callback,
     float j_scale_factor,
     int32_t j_clip_x,

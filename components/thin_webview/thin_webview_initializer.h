@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_THIN_WEBVIEW_THIN_WEBVIEW_INITIALIZER_H_
 #define COMPONENTS_THIN_WEBVIEW_THIN_WEBVIEW_INITIALIZER_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -49,7 +49,7 @@ class ThinWebViewInitializer {
   // the ThinWebView to show a context menu on long press.
   virtual void SetContextMenuPopulatorFactory(
       content::WebContents* web_contents,
-      const base::android::JavaRef<jobject>& jpopulator_factory) = 0;
+      jni_zero::JavaRef<jobject> jpopulator_factory) = 0;
 };
 
 }  // namespace thin_webview::android

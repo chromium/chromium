@@ -7,7 +7,7 @@
 namespace webxr {
 
 VrCompositorDelegateProvider::VrCompositorDelegateProvider(
-    base::android::JavaRef<jobject> j_compositor_delegate_provider)
+    jni_zero::JavaRef<jobject> j_compositor_delegate_provider)
     : j_compositor_delegate_provider_(j_compositor_delegate_provider) {}
 
 VrCompositorDelegateProvider::~VrCompositorDelegateProvider() = default;
@@ -17,10 +17,9 @@ VrCompositorDelegateProvider::VrCompositorDelegateProvider(
 VrCompositorDelegateProvider& VrCompositorDelegateProvider::operator=(
     const VrCompositorDelegateProvider& other) = default;
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 VrCompositorDelegateProvider::GetJavaObject() const {
-  return base::android::ScopedJavaLocalRef<jobject>(
-      j_compositor_delegate_provider_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_compositor_delegate_provider_);
 }
 
 }  // namespace webxr

@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -32,8 +31,8 @@
 
 using base::ASCIIToUTF16;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webapps {
 
@@ -49,7 +48,7 @@ bool CanShowBottomSheet(content::WebContents* web_contents,
     return false;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PwaBottomSheetControllerProvider_canShowPwaBottomSheetInstaller(
       env, web_contents->GetJavaWebContents());
 }
@@ -66,7 +65,7 @@ PwaBottomSheetController::~PwaBottomSheetController() {
 // static
 static bool JNI_PwaBottomSheetController_RequestOrExpandBottomSheetInstaller(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
+    JavaRef<jobject> jweb_contents,
     int install_trigger) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -96,7 +95,7 @@ bool PwaBottomSheetController::MaybeShow(
     return false;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_PwaBottomSheetControllerProvider_doesBottomSheetExist(
           env, web_contents->GetJavaWebContents())) {
     Java_PwaBottomSheetControllerProvider_updateState(
@@ -140,7 +139,7 @@ void PwaBottomSheetController::OnSheetExpanded(JNIEnv* env) {
 
 void PwaBottomSheetController::OnAddToHomescreen(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents)
@@ -158,7 +157,7 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
     std::unique_ptr<PwaBottomSheetController> controller,
     content::WebContents* web_contents,
     bool expand_sheet) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_user_title = ConvertUTF16ToJavaString(
       env, controller->web_app_banner_data_.GetAppName());
   // Trim down the app URL to the origin. Elide cryptographic schemes so HTTP
@@ -203,7 +202,7 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
 void PwaBottomSheetController::UpdateScreenshot(
     const SkBitmap& screenshot,
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> java_screenshot =
       gfx::ConvertToJavaBitmap(screenshot);
   // TODO(crbug.com/40870351): support passing label to use as

@@ -22,7 +22,6 @@
 #include "base/android/apk_info.h"
 #include "base/android/device_info.h"
 #include "base/android/java_exception_reporter.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/compiler_specific.h"
@@ -63,6 +62,7 @@
 #include "third_party/crashpad/crashpad/util/linux/scoped_pr_set_dumpable.h"
 #include "third_party/crashpad/crashpad/util/misc/from_pointer_cast.h"
 #include "third_party/crashpad/crashpad/util/posix/signals.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/android/package_paths_jni/PackagePaths_jni.h"
@@ -363,12 +363,12 @@ void MakePackagePaths(bool use_64_bit,
                       bool is_same_bitness,
                       std::string* classpath,
                       std::string* libpath) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  base::android::ScopedJavaLocalRef<jstring> arch =
+  jni_zero::ScopedJavaLocalRef<jstring> arch =
       base::android::ConvertUTF8ToJavaString(
           env, std::string_view(GetTargetAbi(use_64_bit)));
-  base::android::ScopedJavaLocalRef<jobjectArray> paths =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> paths =
       Java_PackagePaths_makePackagePaths(env, arch, is_same_bitness);
 
   base::android::ConvertJavaStringToUTF8(

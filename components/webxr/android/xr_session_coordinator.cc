@@ -29,8 +29,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webxr/android/xr_jni_headers/XrSessionCoordinator_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webxr {
 
@@ -139,8 +139,8 @@ void XrSessionCoordinator::EndSession(
 
 void XrSessionCoordinator::OnDrawingSurfaceReady(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& surface,
-    const base::android::JavaRef<jobject>& java_root_window,
+    jni_zero::JavaRef<jobject> surface,
+    jni_zero::JavaRef<jobject> java_root_window,
     int rotation,
     int width,
     int height) {
@@ -187,7 +187,7 @@ void XrSessionCoordinator::OnXrSessionButtonTouched(JNIEnv* env) {
 
 void XrSessionCoordinator::OnXrHostActivityReady(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& activity) {
+    jni_zero::JavaRef<jobject> activity) {
   DVLOG(1) << __func__;
   if (activity_ready_callback_) {
     std::move(activity_ready_callback_).Run(activity);

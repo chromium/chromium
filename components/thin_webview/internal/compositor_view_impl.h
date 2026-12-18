@@ -7,11 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "components/thin_webview/compositor_view.h"
 #include "content/public/browser/android/compositor_client.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::slim {
 class Layer;
@@ -34,7 +33,7 @@ class CompositorViewImpl : public CompositorView,
                            public content::CompositorClient {
  public:
   CompositorViewImpl(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& obj,
+                     jni_zero::JavaRef<jobject> obj,
                      ui::WindowAndroid* window_android,
                      int64_t java_background_color);
 
@@ -52,7 +51,7 @@ class CompositorViewImpl : public CompositorView,
                       int32_t width,
                       int32_t height,
                       bool can_be_used_with_surface_control,
-                      const base::android::JavaRef<jobject>& surface);
+                      jni_zero::JavaRef<jobject> surface);
 
   // CompositorView implementation.
   void SetRootLayer(scoped_refptr<cc::slim::Layer> layer) override;
@@ -62,7 +61,7 @@ class CompositorViewImpl : public CompositorView,
   void UpdateLayerTreeHost() override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
   std::unique_ptr<content::Compositor> compositor_;
   scoped_refptr<cc::slim::SolidColorLayer> root_layer_;
 

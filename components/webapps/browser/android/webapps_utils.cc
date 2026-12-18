@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -17,6 +16,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -59,10 +59,10 @@ bool IsUrlInScope(const GURL& url,
 
 // static
 bool WebappsUtils::IsWebApkInstalled(const GURL& url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jstring> java_url =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jstring> java_url =
       base::android::ConvertUTF8ToJavaString(env, url.spec());
-  base::android::ScopedJavaLocalRef<jstring> java_webapk_package_name =
+  jni_zero::ScopedJavaLocalRef<jstring> java_webapk_package_name =
       Java_WebappsUtils_queryFirstWebApkPackage(env, java_url);
 
   std::string webapk_package_name;
@@ -91,7 +91,7 @@ bool WebappsUtils::AreWebManifestUrlsWebApkCompatible(
 void WebappsUtils::ShowWebApkInstallResultToast(
     webapps::WebApkInstallResult result) {
   Java_WebappsUtils_showWebApkInstallResultToast(
-      base::android::AttachCurrentThread(), (int)result);
+      jni_zero::AttachCurrentThread(), (int)result);
 }
 
 // static
@@ -100,7 +100,7 @@ bool WebappsUtils::IsAutoMintedTwaEnabled() {
     return false;
   }
   return Java_WebappsUtils_isWebAppServiceEnabled(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 // static

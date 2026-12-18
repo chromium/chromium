@@ -31,17 +31,18 @@
 #include "components/safe_browsing/core/common/safebrowsing_switches.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/safe_browsing/android/jni_headers/SafeBrowsingApiBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaIntArrayToIntVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaIntArray;
 using content::BrowserThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace safe_browsing {
 
@@ -571,7 +572,7 @@ static void JNI_SafeBrowsingApiBridge_OnUrlCheckDoneBySafeBrowsingApi(
     int64_t callback_id,
     int32_t j_lookup_result,
     int32_t j_threat_type,
-    const JavaRef<jintArray>& j_threat_attributes,
+    JavaRef<jintArray> j_threat_attributes,
     int32_t j_response_status,
     int64_t check_delta_microseconds) {
   SafeBrowsingApiLookupResult lookup_result =
@@ -654,7 +655,7 @@ void OnGetSafetyNetIdDone(const std::string& result) {
 
 static void JNI_SafeBrowsingApiBridge_OnGetSafetyNetIdDone(
     JNIEnv* env,
-    const jni_zero::JavaRef<jstring>& result) {
+    JavaRef<jstring> result) {
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce(&OnGetSafetyNetIdDone,
                                 base::android::ConvertJavaStringToUTF8(

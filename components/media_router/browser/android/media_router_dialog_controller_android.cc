@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -30,16 +29,16 @@
 #include "components/media_router/browser/android/jni_headers/BrowserMediaRouterDialogController_jni.h"
 
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::WebContents;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media_router {
 
 void MediaRouterDialogControllerAndroid::OnSinkSelected(
     JNIEnv* env,
-    const JavaRef<jstring>& jsource_id,
-    const JavaRef<jstring>& jsink_id) {
+    JavaRef<jstring> jsource_id,
+    JavaRef<jstring> jsink_id) {
   auto start_presentation_context = std::move(start_presentation_context_);
   if (!start_presentation_context) {
     return;
@@ -82,7 +81,7 @@ void MediaRouterDialogControllerAndroid::OnSinkSelected(
 
 void MediaRouterDialogControllerAndroid::OnRouteClosed(
     JNIEnv* env,
-    const JavaRef<jstring>& jmedia_route_id) {
+    JavaRef<jstring> jmedia_route_id) {
   std::string media_route_id = ConvertJavaStringToUTF8(env, jmedia_route_id);
 
   MediaRouter* router = MediaRouterFactory::GetApiForBrowserContext(
@@ -127,14 +126,14 @@ MediaRouterDialogControllerAndroid::MediaRouterDialogControllerAndroid(
     : content::WebContentsUserData<MediaRouterDialogControllerAndroid>(
           *web_contents),
       MediaRouterDialogController(web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_dialog_controller_.Reset(Java_BrowserMediaRouterDialogController_create(
       env, jni_zero::MakeRaw(this), web_contents->GetJavaWebContents()));
 }
 
 MediaRouterDialogControllerAndroid::~MediaRouterDialogControllerAndroid() {
   if (java_dialog_controller_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_BrowserMediaRouterDialogController_onNativeDestroyed(
         env, java_dialog_controller_);
   }
@@ -142,7 +141,7 @@ MediaRouterDialogControllerAndroid::~MediaRouterDialogControllerAndroid() {
 
 void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
     MediaRouterDialogActivationLocation activation_location) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::vector<MediaSource> sources;
   for (const auto& url :
@@ -193,14 +192,14 @@ void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
 }
 
 void MediaRouterDialogControllerAndroid::CloseMediaRouterDialog() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_BrowserMediaRouterDialogController_closeDialog(env,
                                                       java_dialog_controller_);
 }
 
 bool MediaRouterDialogControllerAndroid::IsShowingMediaRouterDialog() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_BrowserMediaRouterDialogController_isShowingDialog(
       env, java_dialog_controller_);
 }

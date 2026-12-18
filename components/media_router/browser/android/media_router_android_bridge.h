@@ -8,12 +8,12 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/media_router/common/media_route.h"
 #include "components/media_router/common/media_sink.h"
 #include "components/media_router/common/media_source.h"
 #include "media/base/flinging_controller.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace content {
@@ -85,7 +85,7 @@ class MediaRouterAndroidBridge {
 
  private:
   raw_ptr<MediaRouterAndroid> native_media_router_;
-  base::android::ScopedJavaGlobalRef<jobject> java_media_router_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_media_router_;
 };
 
 }  // namespace media_router

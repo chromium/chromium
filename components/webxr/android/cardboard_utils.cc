@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "components/webxr/android/cardboard_device_provider.h"
 #include "device/vr/android/cardboard/cardboard_device_params.h"
 #include "device/vr/android/cardboard/mock_cardboard_sdk.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webxr/android/xr_jni_headers/CardboardUtils_jni.h"

@@ -79,12 +79,11 @@ int WebInputEventToAndroidModifier(int web_modifier) {
   return android_modifier;
 }
 
-ui::DomKey GetDomKeyFromEvent(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& android_key_event,
-    int keycode,
-    int modifiers,
-    int unicode_character) {
+ui::DomKey GetDomKeyFromEvent(JNIEnv* env,
+                              jni_zero::JavaRef<jobject> android_key_event,
+                              int keycode,
+                              int modifiers,
+                              int unicode_character) {
   // Synthetic key event, not enough information to get DomKey.
   if (android_key_event.is_null() && !unicode_character)
     return ui::DomKey::UNIDENTIFIED;
@@ -112,7 +111,7 @@ ui::DomKey GetDomKeyFromEvent(
 
 bool IsConfirmedPhysicalKeyboardEvent(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& android_key_event) {
+    jni_zero::JavaRef<jobject> android_key_event) {
   if (android_key_event.is_null()) {
     // Synthetic key event, not enough information to detect source.
     return false;
@@ -124,7 +123,7 @@ bool IsConfirmedPhysicalKeyboardEvent(
 
 WebKeyboardEvent WebKeyboardEventBuilder::Build(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& android_key_event,
+    jni_zero::JavaRef<jobject> android_key_event,
     WebInputEvent::Type type,
     int modifiers,
     base::TimeTicks time,

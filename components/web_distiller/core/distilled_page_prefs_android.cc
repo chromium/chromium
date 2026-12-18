@@ -11,7 +11,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/web_distiller/core/android/jni_headers/DistilledPagePrefs_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace web_distiller {
 
@@ -19,7 +19,7 @@ namespace android {
 
 DistilledPagePrefsAndroid::DistilledPagePrefsAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     DistilledPagePrefs* distilled_page_prefs_ptr)
     : distilled_page_prefs_(distilled_page_prefs_ptr) {}
 
@@ -74,7 +74,7 @@ bool DistilledPagePrefsAndroid::GetLinksEnabled(JNIEnv* env) {
 }
 
 static int64_t JNI_DistilledPagePrefs_Init(JNIEnv* env,
-                                           const JavaRef<jobject>& obj,
+                                           JavaRef<jobject> obj,
                                            int64_t distilled_page_prefs_ptr) {
   DistilledPagePrefs* distilled_page_prefs =
       reinterpret_cast<DistilledPagePrefs*>(distilled_page_prefs_ptr);
@@ -97,7 +97,7 @@ void DistilledPagePrefsAndroid::RemoveObserver(
 
 DistilledPagePrefsObserverAndroid::DistilledPagePrefsObserverAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    JavaRef<jobject> obj) {
   java_ref_.Reset(env, obj);
 }
 
@@ -132,8 +132,7 @@ void DistilledPagePrefsObserverAndroid::OnChangeLinksEnabled(bool enabled) {
 }
 
 static jni_zero::JniUniquePtr<DistilledPagePrefsObserverAndroid>
-JNI_DistilledPagePrefs_InitObserverAndroid(JNIEnv* env,
-                                           const JavaRef<jobject>& obj) {
+JNI_DistilledPagePrefs_InitObserverAndroid(JNIEnv* env, JavaRef<jobject> obj) {
   return jni_zero::MakeUnique<DistilledPagePrefsObserverAndroid>(env, obj);
 }
 

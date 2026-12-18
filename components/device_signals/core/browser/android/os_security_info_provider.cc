@@ -4,8 +4,8 @@
 
 #include "components/device_signals/core/browser/android/os_security_info_provider.h"
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/device_signals/core/browser/android/jni_headers/DeviceSignalsUtils_jni.h"
@@ -17,12 +17,12 @@ OsSecurityInfoProvider::OsSecurityInfoProvider() = default;
 OsSecurityInfoProvider::~OsSecurityInfoProvider() = default;
 
 bool OsSecurityInfoProvider::IsDeviceSecure() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_DeviceSignalsUtils_isDeviceSecure(env);
 }
 
 SettingValue OsSecurityInfoProvider::GetDiskEncryption() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const int value = Java_DeviceSignalsUtils_getDiskEncryption(env);
   // The Java side only returns values of the generated SettingValue enum.
   CHECK(value >= static_cast<int>(SettingValue::UNKNOWN) &&

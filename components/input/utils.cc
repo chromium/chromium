@@ -13,11 +13,13 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
-#include "components/input/android/jni_headers/InputUtils_jni.h"
 #include "components/input/features.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ui_base_features.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "components/input/android/jni_headers/InputUtils_jni.h"
 #endif
 
 namespace input {
@@ -70,7 +72,7 @@ bool InputUtils::ShouldUseMobileFlingCurve() {
 }
 
 void InputUtils::RunGarbageCollection() {
-  Java_InputUtils_runGarbageCollection(base::android::AttachCurrentThread());
+  Java_InputUtils_runGarbageCollection(jni_zero::AttachCurrentThread());
 }
 
 #endif

@@ -10,11 +10,11 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/service/viz_service_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace viz {
 
@@ -173,7 +173,7 @@ class VIZ_SERVICE_EXPORT ExternalBeginFrameSourceAndroid
                    int vsync_subsampling_factor = 1);
 
   std::unique_ptr<AChoreographerImpl> achoreographer_;
-  base::android::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
   BeginFrameArgsGenerator begin_frame_args_generator_;
 };
 

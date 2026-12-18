@@ -12,7 +12,7 @@
 #include "ui/gfx/native_ui_types.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace ui {
@@ -37,16 +37,15 @@ struct COMPONENT_EXPORT(INPUT) NativeWebKeyboardEvent :
   explicit NativeWebKeyboardEvent(gfx::NativeEvent native_event);
 #if BUILDFLAG(IS_ANDROID)
   // Holds a global ref to android_key_event (allowed to be null).
-  NativeWebKeyboardEvent(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& android_key_event,
-      blink::WebInputEvent::Type type,
-      int modifiers,
-      base::TimeTicks timestamp,
-      int keycode,
-      int scancode,
-      int unicode_character,
-      bool is_system_key);
+  NativeWebKeyboardEvent(JNIEnv* env,
+                         jni_zero::JavaRef<jobject> android_key_event,
+                         blink::WebInputEvent::Type type,
+                         int modifiers,
+                         base::TimeTicks timestamp,
+                         int keycode,
+                         int scancode,
+                         int unicode_character,
+                         bool is_system_key);
 #else
   explicit NativeWebKeyboardEvent(const ui::KeyEvent& key_event);
 #if defined(USE_AURA)

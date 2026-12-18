@@ -4,13 +4,13 @@
 
 #include "components/safe_browsing/android/safe_browsing_api_handler_test_util.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/heap_array.h"
 #include "base/run_loop.h"
 #include "components/safe_browsing/android/safe_browsing_api_handler_bridge.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -19,7 +19,7 @@
 namespace safe_browsing::test {
 
 void WithMockSafeBrowsingApiHandler::SetUp() {
-  env_ = base::android::AttachCurrentThread();
+  env_ = jni_zero::AttachCurrentThread();
   ASSERT_TRUE(env_);
   Java_SafeBrowsingApiHandlerBridgeNativeUnitTestHelper_setUp(env_);
 }
@@ -60,7 +60,7 @@ void WithMockSafeBrowsingApiHandler::AddLocalAllowlistEntry(
     const GURL& url,
     bool is_download_allowlist,
     bool is_match) {
-  base::android::ScopedJavaLocalRef<jstring> j_url =
+  jni_zero::ScopedJavaLocalRef<jstring> j_url =
       base::android::ConvertUTF8ToJavaString(env_, url.spec());
 
   if (is_download_allowlist) {
@@ -81,7 +81,7 @@ void WithMockSafeBrowsingApiHandler::AddSafeBrowsingResponse(
     const SafeBrowsingJavaResponseStatus& returned_response_status,
     const std::vector<SafeBrowsingJavaThreatType>& expected_threat_types,
     const SafeBrowsingJavaProtocol& expected_protocol) {
-  base::android::ScopedJavaLocalRef<jstring> j_url =
+  jni_zero::ScopedJavaLocalRef<jstring> j_url =
       base::android::ConvertUTF8ToJavaString(env_, url.spec());
   auto int_threat_types =
       base::HeapArray<int>::WithSize(expected_threat_types.size());

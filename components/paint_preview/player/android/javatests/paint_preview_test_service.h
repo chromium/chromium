@@ -26,18 +26,18 @@ class PaintPreviewTestService : public PaintPreviewBaseService {
 
   int64_t GetBaseService(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jintArray> CreateSingleSkp(
+  jni_zero::ScopedJavaLocalRef<jintArray> CreateSingleSkp(
       JNIEnv* env,
       int32_t j_id,
       int32_t j_width,
       int32_t j_height,
-      const base::android::JavaRef<jintArray>& j_link_rects,
-      const base::android::JavaRef<jobjectArray>& j_link_urls,
-      const base::android::JavaRef<jintArray>& j_child_rects);
+      jni_zero::JavaRef<jintArray> j_link_rects,
+      jni_zero::JavaRef<jobjectArray> j_link_urls,
+      jni_zero::JavaRef<jintArray> j_child_rects);
 
   bool SerializeFrames(JNIEnv* env,
-                       const base::android::JavaRef<jstring>& j_key,
-                       const base::android::JavaRef<jstring>& j_url);
+                       jni_zero::JavaRef<jstring> j_key,
+                       jni_zero::JavaRef<jstring> j_url);
 
  private:
   struct Frame {

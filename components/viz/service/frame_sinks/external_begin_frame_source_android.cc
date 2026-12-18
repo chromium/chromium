@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/containers/flat_map.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -25,6 +24,7 @@
 #include "base/tracing/protos/chrome_track_event.pbzero.h"
 #include "components/viz/common/features.h"
 #include "components/viz/service/display/frame_deadline_decider.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 #include "ui/gfx/android/achoreographer_compat.h"
 #include "ui/gl/gl_features.h"
@@ -784,7 +784,7 @@ ExternalBeginFrameSourceAndroid::ExternalBeginFrameSourceAndroid(
   }
   if (!achoreographer_) {
     j_object_ = Java_ExternalBeginFrameSourceAndroid_Constructor(
-        base::android::AttachCurrentThread(), reinterpret_cast<int64_t>(this),
+        jni_zero::AttachCurrentThread(), reinterpret_cast<int64_t>(this),
         refresh_rate);
   }
 }
@@ -831,7 +831,7 @@ void ExternalBeginFrameSourceAndroid::UpdateRefreshRate(float refresh_rate) {
   }
   if (j_object_) {
     Java_ExternalBeginFrameSourceAndroid_updateRefreshRate(
-        base::android::AttachCurrentThread(), j_object_, refresh_rate);
+        jni_zero::AttachCurrentThread(), j_object_, refresh_rate);
   }
 }
 
@@ -860,7 +860,7 @@ void ExternalBeginFrameSourceAndroid::SetEnabled(bool enabled) {
   } else {
     DCHECK(j_object_);
     Java_ExternalBeginFrameSourceAndroid_setEnabled(
-        base::android::AttachCurrentThread(), j_object_, enabled);
+        jni_zero::AttachCurrentThread(), j_object_, enabled);
   }
 }
 

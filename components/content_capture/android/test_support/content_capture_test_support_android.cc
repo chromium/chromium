@@ -42,8 +42,8 @@ static void JNI_ContentCaptureTestSupport_DisableGetFaviconFromWebContents(
 
 static void JNI_ContentCaptureTestSupport_SimulateDidUpdateFaviconURL(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jwebContents,
-    const base::android::JavaRef<jstring>& jfaviconJson) {
+    jni_zero::JavaRef<jobject> jwebContents,
+    jni_zero::JavaRef<jstring> jfaviconJson) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jwebContents);
   CHECK(web_contents);

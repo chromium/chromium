@@ -5,14 +5,15 @@
 #include "components/input/android/scoped_input_transfer_token.h"
 
 #include "base/android/android_input_receiver_compat.h"
-#include "base/android/jni_android.h"
+#include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace input {
 
 ScopedInputTransferToken::ScopedInputTransferToken(
     const jobject& input_transfer_token) {
   CHECK(base::AndroidInputReceiverCompat::IsSupportAvailable());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   a_input_transfer_token_ =
       base::AndroidInputReceiverCompat::GetInstance()
           .AInputTransferToken_fromJavaFn(env, input_transfer_token);

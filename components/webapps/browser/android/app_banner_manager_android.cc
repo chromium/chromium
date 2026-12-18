@@ -10,9 +10,7 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -55,8 +53,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webapps/browser/android/webapps_jni_headers/AppBannerManager_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace webapps {
 
@@ -119,7 +117,7 @@ AppBannerManagerAndroid::AppBannerManagerAndroid(
 
 AppBannerManagerAndroid::~AppBannerManagerAndroid() {
   if (java_object_id_ != 0) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = AttachCurrentThread();
     Java_AppBannerManager_destroy(env, java_object_id_);
   }
   java_object_id_ = kDestroyedJavaObjectId;
@@ -164,13 +162,12 @@ int AppBannerManagerAndroid::GetBadgeStatusForTesting(JNIEnv* env) {
   return (int)ambient_badge_manager_->state();
 }
 
-void AppBannerManagerAndroid::OnAppDetailsRetrieved(
-    JNIEnv* env,
-    int request_id,
-    const JavaRef<jobject>& japp_data,
-    std::u16string&& app_title,
-    std::string&& app_package,
-    std::string&& icon_url) {
+void AppBannerManagerAndroid::OnAppDetailsRetrieved(JNIEnv* env,
+                                                    int request_id,
+                                                    JavaRef<jobject> japp_data,
+                                                    std::u16string&& app_title,
+                                                    std::string&& app_package,
+                                                    std::string&& icon_url) {
   // If the state isn't fetching native data, that means the page must have
   // navigated or reset in some way.
   if (!app_banner_manager_->IsFetchingNativeData()) {
@@ -199,7 +196,7 @@ void AppBannerManagerAndroid::OnAppDetailsRetrieved(
       /* maximum_icon_size_in_px= */ std::numeric_limits<int>::max(),
       base::BindOnce(
           &AppBannerManagerAndroid::OnNativeAppIconFetched, GetAndroidWeakPtr(),
-          base::android::ScopedJavaGlobalRef<jobject>(japp_data),
+          jni_zero::ScopedJavaGlobalRef<jobject>(japp_data),
           std::move(app_package), std::move(app_title), primary_icon_url));
   if (!icon_download_initiated) {
     std::move(native_check_callback_storage_)
@@ -225,7 +222,7 @@ void AppBannerManagerAndroid::ShowBannerFromBadge(
 std::unique_ptr<AddToHomescreenParams>
 AppBannerManagerAndroid::CreateAddToHomescreenParams(
     const InstallBannerConfig& config,
-    const base::android::ScopedJavaGlobalRef<jobject>& native_java_app_data,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& native_java_app_data,
     WebappInstallSource install_source) {
   if (native_java_app_data.is_null()) {
     CHECK(config.mode == AppBannerMode::kWebApp);
@@ -250,7 +247,7 @@ AppBannerManagerAndroid::CreateAddToHomescreenParams(
 }
 
 bool AppBannerManagerAndroid::CanRequestAppBanner() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   // Note: This check is actually for "A2HS" aka add shortcuts. It doesn't
   // really belongs here.
   if (!Java_AppBannerManager_isSupported(env) ||
@@ -447,7 +444,7 @@ void AppBannerManagerAndroid::ResetCurrentPipelineData() {
 }
 
 void AppBannerManagerAndroid::InstallableWebAppStatusUpdate() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_AppBannerManager_onInstallabilityUpdated(env,
                                                 GetOrCreateJavaObjectId(env));
 }
@@ -641,7 +638,7 @@ AppBannerManagerAndroid::GetNativeAppFetchRequestConfig(
 }
 
 void AppBannerManagerAndroid::OnNativeAppIconFetched(
-    base::android::ScopedJavaGlobalRef<jobject> japp_data,
+    jni_zero::ScopedJavaGlobalRef<jobject> japp_data,
     std::string app_package,
     std::u16string app_title,
     GURL primary_icon_url,

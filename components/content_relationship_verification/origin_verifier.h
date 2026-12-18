@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -23,10 +22,9 @@ class DigitalAssetLinksHandler;
 // JNI bridge for OriginVerifier.java
 class OriginVerifier {
  public:
-  OriginVerifier(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
-      const base::android::JavaRef<jobject>& jbrowser_context_handle);
+  OriginVerifier(JNIEnv* env,
+                 jni_zero::JavaRef<jobject> obj,
+                 jni_zero::JavaRef<jobject> jbrowser_context_handle);
 
   OriginVerifier(const OriginVerifier&) = delete;
   OriginVerifier& operator=(const OriginVerifier&) = delete;
@@ -36,16 +34,16 @@ class OriginVerifier {
   // Verify origin with the given parameters. No network requests can be made
   // if the params are null.
   bool VerifyOrigin(JNIEnv* env,
-                    const base::android::JavaRef<jstring>& j_package_name,
-                    const base::android::JavaRef<jobjectArray>& j_fingerprints,
-                    const base::android::JavaRef<jstring>& j_origin,
-                    const base::android::JavaRef<jstring>& j_relationship,
-                    const base::android::JavaRef<jobject>& jweb_contents);
+                    jni_zero::JavaRef<jstring> j_package_name,
+                    jni_zero::JavaRef<jobjectArray> j_fingerprints,
+                    jni_zero::JavaRef<jstring> j_origin,
+                    jni_zero::JavaRef<jstring> j_relationship,
+                    jni_zero::JavaRef<jobject> jweb_contents);
 
   static jni_zero::JniUniquePtr<OriginVerifier> Init(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& obj,
-      const base::android::JavaRef<jobject>& jbrowser_context_handle);
+      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<jobject> jbrowser_context_handle);
 
   static void ClearBrowsingData();
 
@@ -58,7 +56,7 @@ class OriginVerifier {
 
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
 
-  base::android::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
 
   base::WeakPtrFactory<OriginVerifier> weak_ptr_factory_{this};
 };

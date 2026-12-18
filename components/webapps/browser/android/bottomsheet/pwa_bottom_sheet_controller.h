@@ -9,12 +9,12 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
 #include "components/webapps/browser/banners/web_app_banner_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace content {
@@ -61,8 +61,7 @@ class PwaBottomSheetController {
   void OnSheetExpanded(JNIEnv* env);
 
   // Called from the Java side when the user opts to install.
-  void OnAddToHomescreen(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& jweb_contents);
+  void OnAddToHomescreen(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
 
  private:
   // Shows the Bottom Sheet installer UI for a given |web_contents|.

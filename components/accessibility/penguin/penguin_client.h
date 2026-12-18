@@ -13,7 +13,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace content {
@@ -81,29 +81,27 @@ class PenguinClient {
   // Android equivalent methods that are called through JNI (cannot be
   // overloaded).
   void PerformAPICall_var1(JNIEnv* env,
-                           const base::android::JavaRef<jstring>& j_image_data,
-                           const base::android::JavaRef<jstring>& j_text_input,
-                           const base::android::JavaRef<jobject>& j_callback,
+                           jni_zero::JavaRef<jstring> j_image_data,
+                           jni_zero::JavaRef<jstring> j_text_input,
+                           jni_zero::JavaRef<jobject> j_callback,
                            bool j_include_full_response);
 
-  void PerformAPICall_var2(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_web_contents,
-      const base::android::JavaRef<jstring>& j_text_input,
-      const base::android::JavaRef<jobject>& j_callback,
-      bool j_include_full_response);
+  void PerformAPICall_var2(JNIEnv* env,
+                           jni_zero::JavaRef<jobject> j_web_contents,
+                           jni_zero::JavaRef<jstring> j_text_input,
+                           jni_zero::JavaRef<jobject> j_callback,
+                           bool j_include_full_response);
 
-  void PerformAPICall_var3(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_web_contents,
-      const base::android::JavaRef<jstring>& j_text_input,
-      const base::android::JavaRef<jobject>& j_callback,
-      const base::android::JavaRef<jobject>& j_source_rect,
-      bool j_include_full_response);
+  void PerformAPICall_var3(JNIEnv* env,
+                           jni_zero::JavaRef<jobject> j_web_contents,
+                           jni_zero::JavaRef<jstring> j_text_input,
+                           jni_zero::JavaRef<jobject> j_callback,
+                           jni_zero::JavaRef<jobject> j_source_rect,
+                           bool j_include_full_response);
 
   void PerformAPICall_var4(JNIEnv* env,
-                           const base::android::JavaRef<jstring>& j_text_input,
-                           const base::android::JavaRef<jobject>& j_callback,
+                           jni_zero::JavaRef<jstring> j_text_input,
+                           jni_zero::JavaRef<jobject> j_callback,
                            bool j_include_full_response);
 #endif
 };

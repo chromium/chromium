@@ -6,11 +6,12 @@
 #define COMPONENTS_WEBXR_ANDROID_XR_ACTIVITY_LISTENER_H_
 
 #include <jni.h>
+
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "device/vr/android/xr_activity_state_handler.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 struct GlobalRenderFrameHostId;
@@ -36,7 +37,7 @@ class XrActivityListener : public device::XrActivityStateHandler {
   void OnActivityResumed(JNIEnv* env);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_xr_activity_listener_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_xr_activity_listener_;
 
   base::RepeatingClosure on_activity_resumed_handler_;
 };

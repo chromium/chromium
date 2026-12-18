@@ -7,9 +7,8 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -95,12 +94,12 @@ class AdsBlockedDialog : public AdsBlockedDialogBase {
   void OnDismissed(JNIEnv* env);
 
  private:
-  AdsBlockedDialog(base::android::ScopedJavaLocalRef<jobject> jwindow_android,
+  AdsBlockedDialog(jni_zero::ScopedJavaLocalRef<jobject> jwindow_android,
                    base::OnceClosure allow_ads_clicked_callback,
                    base::OnceClosure learn_more_clicked_callback,
                    base::OnceClosure dialog_dismissed_callback);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ads_blocked_dialog_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ads_blocked_dialog_;
   base::OnceClosure allow_ads_clicked_callback_;
   base::OnceClosure learn_more_clicked_callback_;
   base::OnceClosure dialog_dismissed_callback_;

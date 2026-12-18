@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/web_distiller/core/web_distiller_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace web_distiller::android {
 
@@ -24,11 +24,11 @@ class WebDistillerServiceAndroid {
   // WebDistillerService.
   int64_t GetDistilledPagePrefsPtr(JNIEnv* env);
   // Returns a local reference to the Java WebDistillerService.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
 
  private:
   // Points to a Java instance of WebDistillerService.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   raw_ptr<WebDistillerService> service_;
 };
 

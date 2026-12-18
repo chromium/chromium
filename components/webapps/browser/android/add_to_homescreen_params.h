@@ -8,9 +8,9 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace webapps {
@@ -43,7 +43,7 @@ struct AddToHomescreenParams {
                         const WebappInstallSource source);
   AddToHomescreenParams(
       const std::string& package_name,
-      const base::android::ScopedJavaGlobalRef<jobject> native_java_app_data,
+      const jni_zero::ScopedJavaGlobalRef<jobject> native_java_app_data,
       const SkBitmap& primary_icon,
       const WebappInstallSource source);
   ~AddToHomescreenParams();
@@ -69,7 +69,7 @@ struct AddToHomescreenParams {
   // the Webapp.AddToHomeScreen UKM ShortcutReason on the SHORTCUT install path.
   InstallableStatusCode installable_status;
   std::string native_app_package_name;
-  base::android::ScopedJavaGlobalRef<jobject> native_app_data;
+  jni_zero::ScopedJavaGlobalRef<jobject> native_app_data;
 };
 
 }  // namespace webapps

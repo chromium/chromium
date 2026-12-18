@@ -5,8 +5,8 @@
 #ifndef COMPONENTS_WEBXR_ANDROID_AR_COMPOSITOR_DELEGATE_PROVIDER_H_
 #define COMPONENTS_WEBXR_ANDROID_AR_COMPOSITOR_DELEGATE_PROVIDER_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "device/vr/android/compositor_delegate_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace webxr {
 
@@ -15,17 +15,17 @@ namespace webxr {
 class ArCompositorDelegateProvider : public device::CompositorDelegateProvider {
  public:
   explicit ArCompositorDelegateProvider(
-      base::android::JavaRef<jobject> j_compositor_delegate_provider);
+      jni_zero::JavaRef<jobject> j_compositor_delegate_provider);
   ~ArCompositorDelegateProvider() override;
 
   ArCompositorDelegateProvider(const ArCompositorDelegateProvider& other);
   ArCompositorDelegateProvider& operator=(
       const ArCompositorDelegateProvider& other);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_compositor_delegate_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_compositor_delegate_provider_;
 };
 
 }  // namespace webxr

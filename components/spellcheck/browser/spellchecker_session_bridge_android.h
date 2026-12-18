@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/spellcheck/browser/android/jni_headers/SpellCheckerSessionBridge_shared_jni.h"
 #include "components/spellcheck/common/spellcheck.mojom.h"
 #include "components/spellcheck/common/spelling_marker.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // A class used to interface between the Java class of the same name and the
 // android SpellCheckHost.  This class receives text to be spellchecked, sends
@@ -44,12 +44,11 @@ class SpellCheckerSessionBridge {
   // of text, processes these and sends them to the renderer.
   void ProcessSpellCheckResults(
       JNIEnv* env,
-      const base::android::JavaRef<jintArray>& offset_array,
-      const base::android::JavaRef<jintArray>& length_array,
-      const base::android::JavaRef<jobjectArray>& suggestions_array,
-      const base::android::JavaRef<jintArray>& spellcheck_result_decorations,
-      const base::android::JavaRef<jbooleanArray>&
-          hide_suggestion_menu_booleans_array);
+      jni_zero::JavaRef<jintArray> offset_array,
+      jni_zero::JavaRef<jintArray> length_array,
+      jni_zero::JavaRef<jobjectArray> suggestions_array,
+      jni_zero::JavaRef<jintArray> spellcheck_result_decorations,
+      jni_zero::JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array);
 
   // Sets the handle to the Java SpellCheckerSessionBridge object to null,
   // marking the Java object for garbage collection.
@@ -76,7 +75,7 @@ class SpellCheckerSessionBridge {
   std::unique_ptr<SpellingRequest> active_request_;
   std::unique_ptr<SpellingRequest> pending_request_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   bool java_object_initialization_failed_;
 };
 

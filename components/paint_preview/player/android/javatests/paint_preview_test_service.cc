@@ -8,10 +8,8 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -24,6 +22,7 @@
 #include "components/paint_preview/common/file_utils.h"
 #include "components/paint_preview/common/proto/paint_preview.pb.h"
 #include "components/paint_preview/common/version.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkMatrix.h"
@@ -35,7 +34,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/paint_preview/player/android/javatests_jni_headers/PaintPreviewTestService_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace paint_preview {
 
@@ -107,7 +106,7 @@ bool WriteSkp(sk_sp<SkPicture> skp,
 
 static int64_t JNI_PaintPreviewTestService_GetInstance(
     JNIEnv* env,
-    const JavaRef<jstring>& j_path) {
+    JavaRef<jstring> j_path) {
   base::FilePath file_path(base::android::ConvertJavaStringToUTF8(env, j_path));
   PaintPreviewTestService* service = new PaintPreviewTestService(file_path);
   return reinterpret_cast<intptr_t>(service);
@@ -128,15 +127,14 @@ int64_t PaintPreviewTestService::GetBaseService(JNIEnv* env) {
       static_cast<PaintPreviewBaseService*>(this));
 }
 
-base::android::ScopedJavaLocalRef<jintArray>
-PaintPreviewTestService::CreateSingleSkp(
-    JNIEnv* env,
-    int32_t j_id,
-    int32_t j_width,
-    int32_t j_height,
-    const JavaRef<jintArray>& j_link_rects,
-    const JavaRef<jobjectArray>& j_link_urls,
-    const JavaRef<jintArray>& j_child_rects) {
+jni_zero::ScopedJavaLocalRef<jintArray>
+PaintPreviewTestService::CreateSingleSkp(JNIEnv* env,
+                                         int32_t j_id,
+                                         int32_t j_width,
+                                         int32_t j_height,
+                                         JavaRef<jintArray> j_link_rects,
+                                         JavaRef<jobjectArray> j_link_urls,
+                                         JavaRef<jintArray> j_child_rects) {
   const int id = static_cast<int>(j_id);
   uint32_t width = static_cast<uint32_t>(j_width);
   uint32_t height = static_cast<uint32_t>(j_height);
@@ -229,10 +227,9 @@ PaintPreviewTestService::CreateSingleSkp(
   return base::android::ToJavaIntArray(env, out);
 }
 
-bool PaintPreviewTestService::SerializeFrames(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& j_key,
-    const base::android::JavaRef<jstring>& j_url) {
+bool PaintPreviewTestService::SerializeFrames(JNIEnv* env,
+                                              JavaRef<jstring> j_key,
+                                              JavaRef<jstring> j_url) {
   base::ScopedAllowBlockingForTesting allow_blocking;
   if (!base::PathExists(test_data_dir_)) {
     base::File::Error error;

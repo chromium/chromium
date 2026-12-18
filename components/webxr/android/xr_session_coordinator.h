@@ -7,24 +7,24 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "device/vr/android/xr_java_coordinator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace webxr {
 
 using ActivityReadyCallback =
-    base::OnceCallback<void(const base::android::JavaRef<jobject>& activity)>;
+    base::OnceCallback<void(jni_zero::JavaRef<jobject> activity)>;
 
 class XrSessionCoordinator : public device::XrJavaCoordinator {
  public:
   // Used to return the ContextUtils.applicationContext, which may not be the
   // activity.
-  static base::android::ScopedJavaLocalRef<jobject> GetApplicationContext();
+  static jni_zero::ScopedJavaLocalRef<jobject> GetApplicationContext();
 
   // Used to query the current Activity from the specified WebContents.
-  static base::android::ScopedJavaLocalRef<jobject> GetActivity(
-      base::android::ScopedJavaLocalRef<jobject> web_contents);
+  static jni_zero::ScopedJavaLocalRef<jobject> GetActivity(
+      jni_zero::ScopedJavaLocalRef<jobject> web_contents);
 
   explicit XrSessionCoordinator();
   ~XrSessionCoordinator() override;
@@ -50,9 +50,8 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
   void EndSession() override;
   void EndSession(device::JavaShutdownCallback destroyed_callback) override;
   bool EnsureARCoreLoaded() override;
-  base::android::ScopedJavaLocalRef<jobject> GetCurrentActivityContext()
-      override;
-  base::android::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  jni_zero::ScopedJavaLocalRef<jobject> GetCurrentActivityContext() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) override;
 
@@ -64,8 +63,8 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
 
   // Methods called from the Java side.
   void OnDrawingSurfaceReady(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& surface,
-                             const base::android::JavaRef<jobject>& root_window,
+                             jni_zero::JavaRef<jobject> surface,
+                             jni_zero::JavaRef<jobject> root_window,
                              int rotation,
                              int width,
                              int height);
@@ -77,11 +76,10 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
                              float y);
   void OnJavaShutdown(JNIEnv* env);
   void OnXrSessionButtonTouched(JNIEnv* env);
-  void OnXrHostActivityReady(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& activity);
+  void OnXrHostActivityReady(JNIEnv* env, jni_zero::JavaRef<jobject> activity);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_xr_session_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_xr_session_coordinator_;
 
   device::SurfaceReadyCallback surface_ready_callback_;
   device::SurfaceTouchCallback surface_touch_callback_;

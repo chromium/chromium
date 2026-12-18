@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
@@ -18,6 +17,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -71,7 +71,7 @@ class MockMediaRouterAndroidBridge : public MediaRouterAndroidBridge {
 class MediaRouterAndroidTest : public testing::Test {
  public:
   void SetUp() override {
-    Java_TestMediaRouterClient_initialize(base::android::AttachCurrentThread());
+    Java_TestMediaRouterClient_initialize(jni_zero::AttachCurrentThread());
     mock_bridge_ = new MockMediaRouterAndroidBridge();
     router_ = base::WrapUnique(new MediaRouterAndroid());
     router_->SetMediaRouterBridgeForTest(mock_bridge_);

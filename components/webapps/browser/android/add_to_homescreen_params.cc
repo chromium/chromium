@@ -25,7 +25,7 @@ AddToHomescreenParams::AddToHomescreenParams(
 
 AddToHomescreenParams::AddToHomescreenParams(
     const std::string& package_name,
-    const base::android::ScopedJavaGlobalRef<jobject> native_java_app_data,
+    const jni_zero::ScopedJavaGlobalRef<jobject> native_java_app_data,
     const SkBitmap& primary_icon,
     const WebappInstallSource source)
     : app_type(AppType::NATIVE),

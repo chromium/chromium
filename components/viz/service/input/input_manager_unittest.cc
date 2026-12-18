@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/scoped_input_event.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -43,6 +42,7 @@
 #include "third_party/blink/public/mojom/input/input_handler.mojom.h"
 #include "third_party/blink/public/mojom/widget/platform_widget.mojom-test-utils.h"
 #include "third_party/blink/public/mojom/widget/platform_widget.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rrect_f.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/latency/latency_info.h"
@@ -90,8 +90,8 @@ base::android::ScopedInputEvent CreateAndroidInputEvent(int64_t down_time_ms,
                                                         int action,
                                                         float x,
                                                         float y) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_motion_event =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
                                                action, x, y,
                                                /*metaState=*/0);

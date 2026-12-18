@@ -10,11 +10,11 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "components/viz/common/input/viz_touch_state.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -35,8 +35,8 @@ base::android::ScopedInputEvent GetInputEvent(int64_t down_time_ms,
                                               float y) {
   // Java_MotionEvent_obtain expects timestamps(down time, event time) obtained
   // from |SystemClock#uptimeMillis()|.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_motion_event =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
                                                action, x, y,
                                                /*metaState=*/0);

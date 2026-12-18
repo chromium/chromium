@@ -7,10 +7,10 @@
 #include <array>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/crash/core/common/crash_key.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/android/jni_headers/CrashKeys_jni.h"
@@ -37,23 +37,23 @@ JavaCrashKey& GetCrashKey(int32_t index) {
 }  // namespace
 
 void SetAndroidCrashKey(CrashKeyIndex index, const std::string& value) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jinstance =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
       Java_CrashKeys_getInstance(env);
   Java_CrashKeys_set(env, jinstance, static_cast<int32_t>(index),
                      base::android::ConvertUTF8ToJavaString(env, value));
 }
 
 void ClearAndroidCrashKey(CrashKeyIndex index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jinstance =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
       Java_CrashKeys_getInstance(env);
   Java_CrashKeys_set(env, jinstance, static_cast<int32_t>(index), nullptr);
 }
 
 void FlushAndroidCrashKeys() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jinstance =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> jinstance =
       Java_CrashKeys_getInstance(env);
   Java_CrashKeys_flushToNative(env, jinstance);
 }

@@ -18,8 +18,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webapps/browser/android/webapps_jni_headers/TwaInstaller_jni.h"
 
-using base::android::JavaRef;
-
 namespace webapps {
 
 // static
@@ -29,7 +27,7 @@ bool TwaInstaller::Install(std::unique_ptr<AddToHomescreenParams> params,
   std::string manifest_url = params->shortcut_info->manifest_url.spec();
   auto installer =
       base::WrapUnique(new TwaInstaller(std::move(params), event_callback));
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_TwaInstaller_start(
       env, jni_zero::MakeUnique(std::move(installer)), title, manifest_url);
 }

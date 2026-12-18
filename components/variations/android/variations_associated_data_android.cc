@@ -16,8 +16,8 @@
 
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace variations {
 namespace android {
@@ -25,8 +25,8 @@ namespace android {
 static ScopedJavaLocalRef<jstring>
 JNI_VariationsAssociatedData_GetVariationParamValue(
     JNIEnv* env,
-    const JavaRef<jstring>& jtrial_name,
-    const JavaRef<jstring>& jparam_name) {
+    JavaRef<jstring> jtrial_name,
+    JavaRef<jstring> jparam_name) {
   std::string trial_name(ConvertJavaStringToUTF8(env, jtrial_name));
   std::string param_name(ConvertJavaStringToUTF8(env, jparam_name));
   std::string param_value =

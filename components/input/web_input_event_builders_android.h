@@ -7,13 +7,13 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
-#include "base/time/time.h"
 #include "base/component_export.h"
+#include "base/time/time.h"
 #include "third_party/blink/public/common/input/web_gesture_event.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android.h"
 
 namespace input {
@@ -36,7 +36,7 @@ class COMPONENT_EXPORT(INPUT) WebKeyboardEventBuilder {
  public:
   static blink::WebKeyboardEvent Build(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& android_key_event,
+      jni_zero::JavaRef<jobject> android_key_event,
       blink::WebInputEvent::Type type,
       int modifiers,
       base::TimeTicks time,

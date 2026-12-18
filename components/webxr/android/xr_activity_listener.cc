@@ -17,8 +17,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webxr/android/xr_jni_headers/XrActivityListener_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webxr {
 

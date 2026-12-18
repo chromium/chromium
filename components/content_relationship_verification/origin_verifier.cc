@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -26,13 +25,12 @@
 
 using base::android::AppendJavaStringArrayToStringVector;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
 using content_relationship_verification::RelationshipCheckResult;
+using jni_zero::JavaRef;
 
-OriginVerifier::OriginVerifier(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& jbrowser_context_handle) {
+OriginVerifier::OriginVerifier(JNIEnv* env,
+                               JavaRef<jobject> obj,
+                               JavaRef<jobject> jbrowser_context_handle) {
   jobject_.Reset(obj);
   content::BrowserContext* context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);
@@ -43,13 +41,12 @@ OriginVerifier::OriginVerifier(
 
 OriginVerifier::~OriginVerifier() = default;
 
-bool OriginVerifier::VerifyOrigin(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_package_name,
-    const JavaRef<jobjectArray>& j_fingerprints,
-    const JavaRef<jstring>& j_origin,
-    const JavaRef<jstring>& j_relationship,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+bool OriginVerifier::VerifyOrigin(JNIEnv* env,
+                                  JavaRef<jstring> j_package_name,
+                                  JavaRef<jobjectArray> j_fingerprints,
+                                  JavaRef<jstring> j_origin,
+                                  JavaRef<jstring> j_relationship,
+                                  JavaRef<jobject> jweb_contents) {
   if (!j_package_name || !j_fingerprints || !j_origin || !j_relationship) {
     return false;
   }
@@ -82,7 +79,7 @@ void OriginVerifier::OnRelationshipCheckComplete(
         handler,
     const std::string& origin,
     RelationshipCheckResult result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   auto j_origin = base::android::ConvertUTF8ToJavaString(env, origin);
 
@@ -93,16 +90,16 @@ void OriginVerifier::OnRelationshipCheckComplete(
 // static
 jni_zero::JniUniquePtr<OriginVerifier> OriginVerifier::Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const base::android::JavaRef<jobject>& jbrowser_context_handle) {
+    JavaRef<jobject> obj,
+    JavaRef<jobject> jbrowser_context_handle) {
   return jni_zero::MakeUnique<OriginVerifier>(env, obj,
                                               jbrowser_context_handle);
 }
 
 static jni_zero::JniUniquePtr<OriginVerifier> JNI_OriginVerifier_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const base::android::JavaRef<jobject>& jbrowser_context_handle) {
+    JavaRef<jobject> obj,
+    JavaRef<jobject> jbrowser_context_handle) {
   return OriginVerifier::Init(env, obj, jbrowser_context_handle);
 }
 

@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/web_distiller/core/distilled_page_prefs.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace web_distiller {
 namespace android {
@@ -19,7 +19,7 @@ class DistilledPagePrefsObserverAndroid;
 class DistilledPagePrefsAndroid {
  public:
   DistilledPagePrefsAndroid(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& obj,
+                            jni_zero::JavaRef<jobject> obj,
                             DistilledPagePrefs* distilled_page_prefs_ptr);
 
   DistilledPagePrefsAndroid(const DistilledPagePrefsAndroid&) = delete;
@@ -49,7 +49,7 @@ class DistilledPagePrefsAndroid {
 class DistilledPagePrefsObserverAndroid : public DistilledPagePrefs::Observer {
  public:
   DistilledPagePrefsObserverAndroid(JNIEnv* env,
-                                    const base::android::JavaRef<jobject>& obj);
+                                    jni_zero::JavaRef<jobject> obj);
   ~DistilledPagePrefsObserverAndroid() override;
 
   // DistilledPagePrefs::Observer implementation.
@@ -60,7 +60,7 @@ class DistilledPagePrefsObserverAndroid : public DistilledPagePrefs::Observer {
   void OnChangeLinksEnabled(bool enabled) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace android

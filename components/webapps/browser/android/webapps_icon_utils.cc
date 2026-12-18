@@ -4,10 +4,10 @@
 
 #include "components/webapps/browser/android/webapps_icon_utils.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/threading/thread_restrictions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/color_analysis.h"
@@ -17,8 +17,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webapps/browser/android/webapps_jni_headers/WebappsIconUtils_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webapps {
 
@@ -35,7 +34,7 @@ int g_ideal_shortcut_icon_size = -1;
 // Retrieves and caches the ideal and minimum sizes of the Home screen icon,
 // the splash screen image, and the shortcut icons.
 void GetIconSizes() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jintArray> java_size_array =
       Java_WebappsIconUtils_getIconSizes(env);
   std::vector<int> sizes;
@@ -122,7 +121,7 @@ void WebappsIconUtils::FinalizeLauncherIconInBackground(
     base::OnceCallback<void(const SkBitmap&, bool)> callback) {
   base::AssertLongCPUWorkAllowed();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (!bitmap.isNull() && Java_WebappsIconUtils_isIconLargeEnoughForLauncher(
                               env, bitmap.width(), bitmap.height())) {
@@ -158,7 +157,7 @@ void WebappsIconUtils::FinalizeLauncherIconInBackground(
 
 SkBitmap WebappsIconUtils::GenerateHomeScreenIconInBackground(
     const GURL& page_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> java_url =
       url::GURLAndroid::FromNativeGURL(env, page_url);
   ScopedJavaLocalRef<jobject> result =
@@ -172,7 +171,7 @@ SkBitmap WebappsIconUtils::GenerateHomeScreenIconInBackground(
 }
 
 SkBitmap WebappsIconUtils::GenerateAdaptiveIconBitmap(const SkBitmap& bitmap) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> result;
 
   if (!bitmap.isNull()) {
@@ -187,7 +186,7 @@ SkBitmap WebappsIconUtils::GenerateAdaptiveIconBitmap(const SkBitmap& bitmap) {
 
 int WebappsIconUtils::GetIdealIconCornerRadiusPxForPromptUI() {
   return Java_WebappsIconUtils_getIdealIconCornerRadiusPxForPromptUi(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void WebappsIconUtils::SetIdealShortcutSizeForTesting(int size) {

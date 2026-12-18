@@ -5,7 +5,6 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "components/webxr/android/webxr_utils.h"
@@ -15,6 +14,7 @@
 #include "device/vr/openxr/openxr_platform.h"
 #include "device/vr/public/cpp/features.h"
 #include "device/vr/public/mojom/isolated_xr_service.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace webxr {
 
@@ -83,11 +83,11 @@ void OpenXrPlatformHelperAndroid::PrepareForSessionShutdown(
 
 void OpenXrPlatformHelperAndroid::OnXrActivityReady(
     PlatformCreateInfoReadyCallback callback,
-    const base::android::JavaRef<jobject>& activity) {
+    jni_zero::JavaRef<jobject> activity) {
   activity_ = activity;
 
   create_info_.next = nullptr;
-  create_info_.applicationVM = base::android::GetVM();
+  create_info_.applicationVM = jni_zero::GetVM();
   create_info_.applicationActivity = activity_.obj();
 
   std::move(callback).Run(&create_info_);
@@ -109,7 +109,7 @@ bool OpenXrPlatformHelperAndroid::Initialize() {
   XrLoaderInitInfoAndroidKHR loader_init_info;
   loader_init_info.type = XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR;
   loader_init_info.next = nullptr;
-  loader_init_info.applicationVM = base::android::GetVM();
+  loader_init_info.applicationVM = jni_zero::GetVM();
   loader_init_info.applicationContext = app_context_.obj();
   result = g_initialize_loader_fn_(
       (const XrLoaderInitInfoBaseHeaderKHR*)&loader_init_info);
@@ -153,7 +153,7 @@ XrResult OpenXrPlatformHelperAndroid::CreateTemporaryInstance(
   XrInstanceCreateInfoAndroidKHR create_info{
       XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
   create_info.next = nullptr;
-  create_info.applicationVM = base::android::GetVM();
+  create_info.applicationVM = jni_zero::GetVM();
   create_info.applicationActivity = activity_.obj();
 
   return CreateInstance(instance, &create_info);

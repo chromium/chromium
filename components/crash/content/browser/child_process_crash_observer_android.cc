@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/task/task_traits.h"
@@ -17,6 +16,7 @@
 #include "content/public/browser/gpu_data_manager.h"
 #include "content/public/common/process_type.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/content/browser/jni_headers/ChildProcessCrashObserver_jni.h"
@@ -58,7 +58,7 @@ void ChildProcessCrashObserver::OnChildExitImpl(
   // Hop over to Java to attempt to attach the logcat to the crash. This may
   // fail, which is ok -- if it does, the crash will still be uploaded on the
   // next browser start.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ChildProcessCrashObserverJni::childCrashed(env, info.pid, extra_logs);
 }
 

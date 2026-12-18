@@ -4,21 +4,20 @@
 
 #include "components/media_router/browser/android/media_router_android_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/media_router/browser/android/flinging_controller_bridge.h"
 #include "components/media_router/browser/android/media_router_android.h"
 #include "content/public/browser/web_contents.h"
 #include "media/base/media_controller.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/media_router/browser/android/jni_headers/BrowserMediaRouter_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media_router {
 
@@ -45,7 +44,7 @@ void MediaRouterAndroidBridge::CreateRoute(const MediaSource::Id& source_id,
                                            content::WebContents* web_contents,
                                            int route_request_id) {
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_web_contents;
+  ScopedJavaLocalRef<jobject> java_web_contents;
   if (web_contents) {
     java_web_contents = web_contents->GetJavaWebContents();
   }
@@ -61,7 +60,7 @@ void MediaRouterAndroidBridge::JoinRoute(const MediaSource::Id& source_id,
                                          content::WebContents* web_contents,
                                          int route_request_id) {
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_web_contents;
+  ScopedJavaLocalRef<jobject> java_web_contents;
   if (web_contents) {
     java_web_contents = web_contents->GetJavaWebContents();
   }

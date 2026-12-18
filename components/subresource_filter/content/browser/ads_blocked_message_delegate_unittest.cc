@@ -120,20 +120,20 @@ void AdsBlockedMessageDelegateTest::EnqueueMessage() {
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageOkClicked() {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   // Simulate call from Java to dismiss message on primary button click.
   GetDelegate()->DismissMessage(messages::DismissReason::PRIMARY_ACTION);
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageManageClicked() {
   GetMessageWrapper()->HandleSecondaryActionClick(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageDismissed(
     messages::DismissReason dismiss_reason) {
-  GetMessageWrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(), static_cast<int>(dismiss_reason));
+  GetMessageWrapper()->HandleDismissCallback(jni_zero::AttachCurrentThread(),
+                                             static_cast<int>(dismiss_reason));
   EXPECT_EQ(nullptr, GetMessageWrapper());
 }
 
@@ -141,7 +141,7 @@ void AdsBlockedMessageDelegateTest::ExpectDismissMessageCall() {
   EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
 }

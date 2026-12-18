@@ -7,9 +7,9 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/content_capture/browser/content_capture_consumer.h"
 #include "components/content_capture/browser/onscreen_content_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content_capture {
 
@@ -18,7 +18,7 @@ namespace content_capture {
 class OnscreenContentProviderAndroid : public ContentCaptureConsumer {
  public:
   OnscreenContentProviderAndroid(JNIEnv* env,
-                                 const base::android::JavaRef<jobject>& jobject,
+                                 jni_zero::JavaRef<jobject> jobject,
                                  content::WebContents* web_contents);
   ~OnscreenContentProviderAndroid() override;
 
@@ -42,11 +42,10 @@ class OnscreenContentProviderAndroid : public ContentCaptureConsumer {
   void ClearContentCaptureMetadata() override;
   bool ShouldCapture(const GURL& url) override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
-  void OnWebContentsChanged(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents);
+  void OnWebContentsChanged(JNIEnv* env,
+                            jni_zero::JavaRef<jobject> jweb_contents);
 
  private:
   void AttachToWebContents(content::WebContents* web_contennts);
@@ -55,7 +54,7 @@ class OnscreenContentProviderAndroid : public ContentCaptureConsumer {
 
   base::WeakPtr<OnscreenContentProvider> onscreen_content_provider_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace content_capture

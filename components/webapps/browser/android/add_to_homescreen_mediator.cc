@@ -22,24 +22,23 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webapps/browser/android/webapps_jni_headers/AddToHomescreenMediator_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webapps {
 
 // static
 static jni_zero::JniUniquePtr<AddToHomescreenMediator>
-JNI_AddToHomescreenMediator_Initialize(
-    JNIEnv* env,
-    const JavaRef<jobject>& java_ref,
-    const JavaRef<jobject>& java_web_contents) {
+JNI_AddToHomescreenMediator_Initialize(JNIEnv* env,
+                                       JavaRef<jobject> java_ref,
+                                       JavaRef<jobject> java_web_contents) {
   return jni_zero::MakeUnique<AddToHomescreenMediator>(java_ref,
                                                        java_web_contents);
 }
 
 AddToHomescreenMediator::AddToHomescreenMediator(
-    const JavaRef<jobject>& java_ref,
-    const JavaRef<jobject>& java_web_contents) {
+    JavaRef<jobject> java_ref,
+    JavaRef<jobject> java_web_contents) {
   java_ref_.Reset(java_ref);
 
   web_contents_ = content::WebContents::FromJavaWebContents(java_web_contents)
@@ -56,7 +55,7 @@ void AddToHomescreenMediator::StartForAppBanner(
   event_callback_.Run(AddToHomescreenEvent::UI_SHOWN, *params_);
 
   if (params_->app_type == AppType::NATIVE) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AddToHomescreenMediator_setNativeAppInfo(env, java_ref_,
                                                   params_->native_app_data);
   } else {
@@ -90,9 +89,8 @@ void AddToHomescreenMediator::OnFullAppDataAvailable(
   }
 }
 
-void AddToHomescreenMediator::AddToHomescreen(
-    JNIEnv* env,
-    const JavaRef<jstring>& j_user_title) {
+void AddToHomescreenMediator::AddToHomescreen(JNIEnv* env,
+                                              JavaRef<jstring> j_user_title) {
   if (!params_ || !web_contents_) {
     return;
   }
@@ -131,9 +129,9 @@ void AddToHomescreenMediator::OnNativeDetailsShown(JNIEnv* env) {
 AddToHomescreenMediator::~AddToHomescreenMediator() = default;
 
 void AddToHomescreenMediator::SetIcon(const SkBitmap& display_icon) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(!display_icon.drawsNothing());
-  base::android::ScopedJavaLocalRef<jobject> java_bitmap =
+  ScopedJavaLocalRef<jobject> java_bitmap =
       gfx::ConvertToJavaBitmap(display_icon);
   Java_AddToHomescreenMediator_setIcon(env, java_ref_, java_bitmap,
                                        params_->HasMaskablePrimaryIcon());
@@ -142,7 +140,7 @@ void AddToHomescreenMediator::SetIcon(const SkBitmap& display_icon) {
 void AddToHomescreenMediator::SetWebAppInfo(const std::u16string& user_title,
                                             const GURL& url,
                                             AppType app_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_user_title =
       base::android::ConvertUTF16ToJavaString(env, user_title);
   // Trim down the app URL to the origin. Elide cryptographic schemes so HTTP

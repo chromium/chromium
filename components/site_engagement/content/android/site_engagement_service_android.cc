@@ -4,11 +4,11 @@
 
 #include "components/site_engagement/content/android/site_engagement_service_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/site_engagement/content/site_engagement_score.h"
 #include "components/site_engagement/content/site_engagement_service.h"
 #include "content/public/browser/android/browser_context_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -16,10 +16,10 @@
 
 namespace site_engagement {
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 // static
-const base::android::ScopedJavaGlobalRef<jobject>&
+const jni_zero::ScopedJavaGlobalRef<jobject>&
 SiteEngagementServiceAndroid::GetOrCreate(JNIEnv* env,
                                           SiteEngagementService* service) {
   SiteEngagementServiceAndroid* android_service = service->GetAndroidService();
@@ -41,8 +41,8 @@ SiteEngagementServiceAndroid::SiteEngagementServiceAndroid(
 }
 
 SiteEngagementServiceAndroid::~SiteEngagementServiceAndroid() {
-  Java_SiteEngagementService_onNativeDestroyed(
-      base::android::AttachCurrentThread(), java_service_);
+  Java_SiteEngagementService_onNativeDestroyed(jni_zero::AttachCurrentThread(),
+                                               java_service_);
   java_service_.Reset();
 }
 
@@ -59,15 +59,15 @@ static void JNI_SiteEngagementService_SetParamValuesForTesting(JNIEnv* env) {
   SiteEngagementScore::SetParamValuesForTesting();
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_SiteEngagementService_SiteEngagementServiceForBrowserContext(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jhandle) {
+    JavaRef<jobject> jhandle) {
   SiteEngagementService* service = SiteEngagementService::Get(
       content::BrowserContextFromJavaHandle(jhandle));
   DCHECK(service);
 
-  return base::android::ScopedJavaLocalRef<jobject>(
+  return jni_zero::ScopedJavaLocalRef<jobject>(
       SiteEngagementServiceAndroid::GetOrCreate(env, service));
 }
 

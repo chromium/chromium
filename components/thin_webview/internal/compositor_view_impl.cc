@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "cc/slim/layer.h"
 #include "cc/slim/solid_color_layer.h"
 #include "content/public/browser/android/compositor.h"
@@ -19,7 +18,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/thin_webview/internal/jni_headers/CompositorViewImpl_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace thin_webview {
 namespace android {
@@ -29,8 +28,8 @@ const int kPixelFormatUnknown = 0;
 
 static jni_zero::JniUniquePtr<CompositorViewImpl> JNI_CompositorViewImpl_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
-    const JavaRef<jobject>& jwindow_android,
+    JavaRef<jobject> obj,
+    JavaRef<jobject> jwindow_android,
     int32_t java_background_color) {
   ui::WindowAndroid* window_android =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
@@ -40,20 +39,19 @@ static jni_zero::JniUniquePtr<CompositorViewImpl> JNI_CompositorViewImpl_Init(
 
 // static
 CompositorView* CompositorView::FromJavaObject(
-    const base::android::JavaRef<jobject>& jcompositor_view) {
+    JavaRef<jobject> jcompositor_view) {
   if (jcompositor_view.is_null()) {
     return nullptr;
   }
 
-  return Java_CompositorViewImpl_getNativePtr(
-      base::android::AttachCurrentThread(), jcompositor_view);
+  return Java_CompositorViewImpl_getNativePtr(jni_zero::AttachCurrentThread(),
+                                              jcompositor_view);
 }
 
-CompositorViewImpl::CompositorViewImpl(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    ui::WindowAndroid* window_android,
-    int64_t java_background_color)
+CompositorViewImpl::CompositorViewImpl(JNIEnv* env,
+                                       JavaRef<jobject> obj,
+                                       ui::WindowAndroid* window_android,
+                                       int64_t java_background_color)
     : obj_(env, obj),
       root_layer_(cc::slim::SolidColorLayer::Create()),
       current_surface_format_(kPixelFormatUnknown) {
@@ -95,7 +93,7 @@ void CompositorViewImpl::SurfaceChanged(JNIEnv* env,
                                         int32_t width,
                                         int32_t height,
                                         bool can_be_used_with_surface_control,
-                                        const JavaRef<jobject>& surface) {
+                                        JavaRef<jobject> surface) {
   DCHECK(surface);
   if (current_surface_format_ != format) {
     current_surface_format_ = format;
@@ -131,13 +129,13 @@ void CompositorViewImpl::SetRootLayer(scoped_refptr<cc::slim::Layer> layer) {
 }
 
 void CompositorViewImpl::RecreateSurface() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   compositor_->SetSurface(nullptr, false, nullptr);
   Java_CompositorViewImpl_recreateSurface(env, obj_);
 }
 
 void CompositorViewImpl::UpdateLayerTreeHost() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CompositorViewImpl_onCompositorLayout(env, obj_);
 }
 

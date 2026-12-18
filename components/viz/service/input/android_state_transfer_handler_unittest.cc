@@ -10,10 +10,10 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "components/viz/service/input/viz_touch_state_handler.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/point_f.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -62,8 +62,8 @@ base::android::ScopedInputEvent GetInputEvent(int64_t down_time_ms,
                                               float y) {
   // Java_MotionEvent_obtain expects timestamps(down time, event time) obtained
   // from |SystemClock#uptimeMillis()|.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_motion_event =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
                                                action, x, y,
                                                /*metaState=*/0);
@@ -503,8 +503,8 @@ TEST_F(AndroidStateTransferHandlerTest,
   const int raw_y = 109;
   const int meta_state = 0;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_motion_event =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, 0, 0, kAndroidActionDown,
                                                raw_x, raw_y, meta_state);
   JNI_MotionEvent::Java_MotionEvent_offsetLocation(
@@ -535,10 +535,9 @@ TEST_F(AndroidStateTransferHandlerTest,
   // `web_contents_x_offset` and `web_contents_y_offset`.
   sys_ui_x_offset -= 10;
   sys_ui_y_offset -= 10;
-  base::android::ScopedJavaLocalRef<jobject>
-      motion_event_with_diff_sys_ui_offset =
-          JNI_MotionEvent::Java_MotionEvent_obtain(
-              env, 0, 0, kAndroidActionMove, raw_x, raw_y, meta_state);
+  jni_zero::ScopedJavaLocalRef<jobject> motion_event_with_diff_sys_ui_offset =
+      JNI_MotionEvent::Java_MotionEvent_obtain(env, 0, 0, kAndroidActionMove,
+                                               raw_x, raw_y, meta_state);
   JNI_MotionEvent::Java_MotionEvent_offsetLocation(
       env, motion_event_with_diff_sys_ui_offset, sys_ui_x_offset,
       sys_ui_y_offset);

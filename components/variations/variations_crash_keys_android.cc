@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -16,6 +15,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/crash/android/anr_build_id_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/android/anr_collector_jni_headers/AnrCollector_jni.h"
@@ -31,7 +31,7 @@ void SaveVariations(variations::ExperimentListInfo info) {
       {base::NumberToString(info.num_experiments), "\n", info.experiment_list});
   std::string elf_build_id = crash_reporter::GetElfBuildId();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   anr_collector::Java_AnrCollector_saveVariations(
       env, combined_variations_string, elf_build_id);
 }

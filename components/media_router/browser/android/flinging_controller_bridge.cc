@@ -24,7 +24,7 @@ const int PLAYER_STATE_BUFFERING = 4;
 const int IDLE_REASON_FINISHED = 1;
 
 FlingingControllerBridge::FlingingControllerBridge(
-    base::android::ScopedJavaGlobalRef<jobject> controller)
+    jni_zero::ScopedJavaGlobalRef<jobject> controller)
     : j_flinging_controller_bridge_(controller) {}
 
 FlingingControllerBridge::~FlingingControllerBridge() {
@@ -89,7 +89,7 @@ void FlingingControllerBridge::RemoveMediaStatusObserver(
 
 void FlingingControllerBridge::OnMediaStatusUpdated(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_status) {
+    jni_zero::JavaRef<jobject> j_status) {
   if (!observer_) {
     return;
   }

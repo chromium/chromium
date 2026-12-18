@@ -55,8 +55,8 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "components/security_interstitials/content/captive_portal_helper_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 BASE_FEATURE(kMITMSoftwareInterstitial, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -539,7 +539,7 @@ void SSLErrorHandlerDelegateImpl::ReportNetworkConnectivity(
     base::OnceClosure callback) {
 #if BUILDFLAG(IS_ANDROID)
   security_interstitials::ReportNetworkConnectivity(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 #else
 // Nothing to do on other platforms.
 #endif

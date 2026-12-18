@@ -7,13 +7,12 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "components/messages/android/message_enums.h"
 #include "components/messages/android/message_wrapper.h"
 #include "content/public/browser/xr_install_helper.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace webxr {
 
@@ -59,7 +58,7 @@ class ArCoreInstallHelper : public content::XrInstallHelper {
   void RunInstallFinishedCallback(content::XrInstallResult result);
 
   base::OnceCallback<void(content::XrInstallResult)> install_finished_callback_;
-  base::android::ScopedJavaGlobalRef<jobject> java_install_utils_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_install_utils_;
   std::unique_ptr<messages::MessageWrapper> message_;
 
   // Must be last.

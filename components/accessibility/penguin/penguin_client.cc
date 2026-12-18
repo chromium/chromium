@@ -11,7 +11,9 @@
 #include "content/public/browser/web_contents.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/accessibility/penguin_jni_headers/PenguinClient_jni.h"
 #endif
 
@@ -60,33 +62,31 @@ void PenguinClient::PerformAPICall(const std::string& text_input,
 
 #if BUILDFLAG(IS_ANDROID)
 
-void PenguinClient::PerformAPICall_var1(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& j_image_data,
-    const base::android::JavaRef<jstring>& j_text_input,
-    const base::android::JavaRef<jobject>& j_callback,
-    bool j_include_full_response) {}
+void PenguinClient::PerformAPICall_var1(JNIEnv* env,
+                                        jni_zero::JavaRef<jstring> j_image_data,
+                                        jni_zero::JavaRef<jstring> j_text_input,
+                                        jni_zero::JavaRef<jobject> j_callback,
+                                        bool j_include_full_response) {}
 
 void PenguinClient::PerformAPICall_var2(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents,
-    const base::android::JavaRef<jstring>& j_text_input,
-    const base::android::JavaRef<jobject>& j_callback,
+    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<jstring> j_text_input,
+    jni_zero::JavaRef<jobject> j_callback,
     bool j_include_full_response) {}
 
 void PenguinClient::PerformAPICall_var3(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents,
-    const base::android::JavaRef<jstring>& j_text_input,
-    const base::android::JavaRef<jobject>& j_callback,
-    const base::android::JavaRef<jobject>& j_source_rect,
+    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<jstring> j_text_input,
+    jni_zero::JavaRef<jobject> j_callback,
+    jni_zero::JavaRef<jobject> j_source_rect,
     bool j_include_full_response) {}
 
-void PenguinClient::PerformAPICall_var4(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& j_text_input,
-    const base::android::JavaRef<jobject>& j_callback,
-    bool j_include_full_response) {}
+void PenguinClient::PerformAPICall_var4(JNIEnv* env,
+                                        jni_zero::JavaRef<jstring> j_text_input,
+                                        jni_zero::JavaRef<jobject> j_callback,
+                                        bool j_include_full_response) {}
 
 #endif
 

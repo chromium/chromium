@@ -5,8 +5,8 @@
 #ifndef COMPONENTS_SITE_ENGAGEMENT_CONTENT_ANDROID_SITE_ENGAGEMENT_SERVICE_ANDROID_H_
 #define COMPONENTS_SITE_ENGAGEMENT_CONTENT_ANDROID_SITE_ENGAGEMENT_SERVICE_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace site_engagement {
 
@@ -23,7 +23,7 @@ class SiteEngagementServiceAndroid {
  public:
   // Returns the Java-side SiteEngagementService object corresponding to
   // |service|.
-  static const base::android::ScopedJavaGlobalRef<jobject>& GetOrCreate(
+  static const jni_zero::ScopedJavaGlobalRef<jobject>& GetOrCreate(
       JNIEnv* env,
       SiteEngagementService* service);
 
@@ -39,7 +39,7 @@ class SiteEngagementServiceAndroid {
   void ResetBaseScoreForURL(const std::string& url, double score);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_service_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_service_;
   raw_ptr<SiteEngagementService> service_;
 };
 

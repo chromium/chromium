@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_WEBAPPS_BROWSER_ANDROID_WEBAPPS_ICON_UTILS_H_
 #define COMPONENTS_WEBAPPS_BROWSER_ANDROID_WEBAPPS_ICON_UTILS_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/webapk/webapk.pb.h"
 

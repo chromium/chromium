@@ -4,7 +4,6 @@
 
 #include "components/webapps/browser/android/installable/installable_ambient_badge_message_controller.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
@@ -14,6 +13,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "url/gurl.h"
 
@@ -120,7 +120,7 @@ void InstallableAmbientBadgeMessageControllerTest::DismissMessage(
     EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
         .WillOnce([](messages::MessageWrapper* message,
                      messages::DismissReason dismiss_reason) {
-          message->HandleDismissCallback(base::android::AttachCurrentThread(),
+          message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                          static_cast<int>(dismiss_reason));
         });
   }
@@ -128,24 +128,24 @@ void InstallableAmbientBadgeMessageControllerTest::DismissMessage(
 }
 
 void InstallableAmbientBadgeMessageControllerTest::TriggerActionClick() {
-  message_wrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  message_wrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   // Simulate call from Java to dismiss message on primary button click.
   message_wrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::PRIMARY_ACTION));
 }
 
 void InstallableAmbientBadgeMessageControllerTest::
     TriggerMessageDismissedWithGesture() {
   message_wrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::GESTURE));
 }
 
 void InstallableAmbientBadgeMessageControllerTest::
     TriggerMessageDismissedWithTimer() {
   message_wrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::TIMER));
 }
 

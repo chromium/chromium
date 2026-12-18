@@ -7,12 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/thin_webview/internal/compositor_view_impl.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace web_contents_delegate_android {
@@ -32,17 +31,16 @@ class ThinWebView : public content::WebContentsObserver {
 
   ~ThinWebView() override;
 
-  void SetWebContents(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jweb_contents,
-      const base::android::JavaRef<jobject>& jweb_contents_delegate,
-      bool enable_permission_requests,
-      bool support_theming,
-      bool enable_browser_autofill);
+  void SetWebContents(JNIEnv* env,
+                      jni_zero::JavaRef<jobject> jweb_contents,
+                      jni_zero::JavaRef<jobject> jweb_contents_delegate,
+                      bool enable_permission_requests,
+                      bool support_theming,
+                      bool enable_browser_autofill);
 
   void SetContextMenuPopulatorFactory(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jpopulator_factory);
+      jni_zero::JavaRef<jobject> jpopulator_factory);
 
   void SizeChanged(JNIEnv* env, int32_t width, int32_t height);
 

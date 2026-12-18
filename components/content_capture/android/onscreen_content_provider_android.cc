@@ -18,12 +18,12 @@
 #include "components/content_capture/android/jni_headers/ContentCaptureFrame_jni.h"
 #include "components/content_capture/android/jni_headers/OnscreenContentProvider_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaLongArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace content_capture {
 
@@ -32,7 +32,7 @@ namespace {
 ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureData(
     JNIEnv* env,
     const ContentCaptureData& data,
-    const JavaRef<jobject>& parent,
+    JavaRef<jobject> parent,
     int content_offset_top) {
   ScopedJavaLocalRef<jstring> jvalue =
       ConvertUTF16ToJavaString(env, data.value);
@@ -94,10 +94,9 @@ ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfContentCaptureFrame(
 }  // namespace
 
 static jni_zero::JniUniquePtr<OnscreenContentProviderAndroid>
-JNI_OnscreenContentProvider_Init(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+JNI_OnscreenContentProvider_Init(JNIEnv* env,
+                                 JavaRef<jobject> obj,
+                                 JavaRef<jobject> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
   return jni_zero::MakeUnique<content_capture::OnscreenContentProviderAndroid>(
@@ -106,7 +105,7 @@ JNI_OnscreenContentProvider_Init(
 
 OnscreenContentProviderAndroid::OnscreenContentProviderAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& jobject,
+    JavaRef<jobject> jobject,
     content::WebContents* web_contents)
     : java_ref_(jobject) {
   AttachToWebContents(web_contents);
@@ -293,7 +292,7 @@ ScopedJavaLocalRef<jobject> OnscreenContentProviderAndroid::GetJavaObject() {
 
 void OnscreenContentProviderAndroid::OnWebContentsChanged(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   AttachToWebContents(web_contents);

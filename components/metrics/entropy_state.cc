@@ -16,7 +16,9 @@
 #include "components/prefs/pref_service.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/metrics/jni_headers/LowEntropySource_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -33,7 +35,7 @@ int GenerateLowEntropySource() {
 #if BUILDFLAG(IS_ANDROID)
   // Note: As in the non-Android case below, the Java implementation also uses
   // a static cache, so subsequent invocations will return the same value.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_LowEntropySource_generateLowEntropySource(env);
 #else
   static const int low_entropy_source =
@@ -50,7 +52,7 @@ int GeneratePseudoLowEntropySource() {
 #if BUILDFLAG(IS_ANDROID)
   // Note: As in the non-Android case below, the Java implementation also uses
   // a static cache, so subsequent invocations will return the same value.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_LowEntropySource_generatePseudoLowEntropySource(env);
 #else
   static const int pseudo_low_entropy_source =

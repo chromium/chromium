@@ -7,12 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "content/public/browser/web_contents.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_entry_builder.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/ukm/android/jni_headers/UkmRecorder_jni.h"
@@ -34,10 +33,9 @@ MetricFromJava ConvertJavaMetric(
   return metric;
 }
 
-void ConvertJavaMetricsArrayToVector(
-    JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& array,
-    std::vector<MetricFromJava>* out) {
+void ConvertJavaMetricsArrayToVector(JNIEnv* env,
+                                     jni_zero::JavaRef<jobjectArray> array,
+                                     std::vector<MetricFromJava>* out) {
   if (!array) {
     return;
   }
@@ -56,9 +54,9 @@ void ConvertJavaMetricsArrayToVector(
 // Called by Java org.chromium.chrome.browser.metrics.UkmRecorder.
 static void JNI_UkmRecorder_RecordEventWithMultipleMetrics(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents,
-    const base::android::JavaRef<jstring>& j_event_name,
-    const base::android::JavaRef<jobjectArray>& j_metrics) {
+    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<jstring> j_event_name,
+    jni_zero::JavaRef<jobjectArray> j_metrics) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   const std::string event_name(

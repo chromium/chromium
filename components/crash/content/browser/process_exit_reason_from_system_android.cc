@@ -4,8 +4,8 @@
 
 #include "components/crash/content/browser/process_exit_reason_from_system_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/crash/content/browser/jni_headers/ProcessExitReasonFromSystem_jni.h"
@@ -16,7 +16,7 @@ namespace crash_reporter {
 void ProcessExitReasonFromSystem::RecordExitReasonToUma(
     base::ProcessId pid,
     const std::string& uma_name) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ProcessExitReasonFromSystem_recordExitReasonToUma(
       env, pid, base::android::ConvertUTF8ToJavaString(env, uma_name));
 }

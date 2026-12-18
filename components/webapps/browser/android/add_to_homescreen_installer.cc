@@ -51,7 +51,7 @@ void AddToHomescreenInstaller::InstallOrOpenNativeApp(
     content::WebContents* web_contents,
     const AddToHomescreenParams& params,
     const AddToHomescreenEventCallback& event_callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   bool was_successful = Java_AddToHomescreenInstaller_installOrOpenNativeApp(
       env, web_contents->GetJavaWebContents(), params.native_app_data);

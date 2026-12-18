@@ -4,9 +4,9 @@
 
 #include "components/sensitive_content/android/android_sensitive_content_client.h"
 
-#include "base/android/jni_android.h"
 #include "base/notreached.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -14,7 +14,7 @@
 
 namespace sensitive_content {
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 AndroidSensitiveContentClient::AndroidSensitiveContentClient(
     content::WebContents* web_contents,
@@ -23,7 +23,7 @@ AndroidSensitiveContentClient::AndroidSensitiveContentClient(
           *web_contents),
       manager_(web_contents, this),
       histogram_prefix_(std::move(histogram_prefix)) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_sensitive_content_client_ = Java_SensitiveContentClient_Constructor(
       env, web_contents->GetJavaWebContents());
   if (web_contents->GetNativeView()) {
@@ -32,18 +32,18 @@ AndroidSensitiveContentClient::AndroidSensitiveContentClient(
 }
 
 AndroidSensitiveContentClient::~AndroidSensitiveContentClient() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SensitiveContentClient_destroy(env, java_sensitive_content_client_);
 }
 
-const base::android::JavaRef<jobject>&
+const jni_zero::JavaRef<jobject>&
 AndroidSensitiveContentClient::GetJavaObject() {
   return java_sensitive_content_client_;
 }
 
 void AndroidSensitiveContentClient::SetContentSensitivity(
     bool content_is_sensitive) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SensitiveContentClient_setContentSensitivity(
       env, java_sensitive_content_client_, content_is_sensitive);
 }
@@ -53,7 +53,7 @@ std::string_view AndroidSensitiveContentClient::GetHistogramPrefix() {
 }
 
 void AndroidSensitiveContentClient::OnDelegateSet() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SensitiveContentClient_onViewAndroidDelegateSet(
       env, java_sensitive_content_client_);
 }
@@ -61,7 +61,7 @@ void AndroidSensitiveContentClient::OnDelegateSet() {
 static ScopedJavaLocalRef<jobject>
 JNI_SensitiveContentClient_GetJavaSensitiveContentClientFromWebContents(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
   AndroidSensitiveContentClient* android_sensitive_content_client =
       AndroidSensitiveContentClient::FromWebContents(
           content::WebContents::FromJavaWebContents(java_web_contents));
