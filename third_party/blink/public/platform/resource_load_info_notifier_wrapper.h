@@ -53,7 +53,8 @@ class BLINK_PLATFORM_EXPORT ResourceLoadInfoNotifierWrapper {
       const GURL& referrer,
       network::mojom::RequestDestination request_destination,
       net::RequestPriority request_priority,
-      bool is_ad_resource);
+      bool is_ad_resource,
+      network::mojom::CredentialsMode credentials_mode);
   void NotifyResourceRedirectReceived(
       const net::RedirectInfo& redirect_info,
       network::mojom::URLResponseHeadPtr redirect_response);

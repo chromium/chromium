@@ -44,6 +44,9 @@ struct OriginRequestSummary {
   url::Origin origin;
   bool always_access_network = false;
   bool accessed_network = false;
+  bool accessed_with_credentials = false;
+  bool accessed_without_credentials = false;
+  bool has_unknown_credentials_mode = false;
   int first_occurrence = 0;
 };
 
@@ -118,7 +121,8 @@ struct PageRequestSummary {
   void UpdateOrAddToOrigins(
       const url::Origin& origin,
       const blink::mojom::CommonNetworkInfoPtr& network_info,
-      bool is_low_priority);
+      bool is_low_priority,
+      std::optional<bool> allow_credentials);
 };
 
 // Records navigation events as reported by various observers to the database

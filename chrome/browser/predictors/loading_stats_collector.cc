@@ -8,6 +8,7 @@
 #include <set>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "chrome/browser/predictors/loading_data_collector.h"
 #include "chrome/browser/predictors/resource_prefetch_predictor.h"
 #include "content/public/browser/preconnect_request.h"
@@ -16,31 +17,6 @@
 #include "services/metrics/public/cpp/ukm_source.h"
 
 namespace predictors {
-
-namespace {
-
-using RedirectStatus = ResourcePrefetchPredictor::RedirectStatus;
-
-// Returns the number of origins that were correctly predicted.
-size_t CountCorrectlyPredictiedOrigins(const PreconnectPrediction& prediction,
-                                       const PageRequestSummary& summary,
-                                       HintOrigin hint_origin) {
-  if (prediction.requests.empty() || summary.origins.empty()) {
-    return 0;
-  }
-
-  const auto& actual_origins = summary.origins;
-
-  size_t correctly_predicted_count = std::ranges::count_if(
-      prediction.requests,
-      [&actual_origins](const content::PreconnectRequest& request) {
-        return actual_origins.find(request.origin) != actual_origins.end();
-      });
-
-  return correctly_predicted_count;
-}
-
-}  // namespace
 
 LoadingStatsCollector::LoadingStatsCollector(
     ResourcePrefetchPredictor* predictor)
@@ -65,11 +41,16 @@ void LoadingStatsCollector::RecordPageRequestSummary(
   PreconnectPrediction preconnect_prediction;
   if (predictor_->PredictPreconnectOrigins(initial_url,
                                            &preconnect_prediction)) {
-    size_t correctly_predicted_origins = CountCorrectlyPredictiedOrigins(
-        preconnect_prediction, summary, HintOrigin::NAVIGATION);
-    if (!preconnect_prediction.requests.empty()) {
+    const auto predicted_origins =
+        base::MakeFlatSet<url::Origin>(preconnect_prediction.requests, {},
+                                       &content::PreconnectRequest::origin);
+    size_t correctly_predicted_origins = std::ranges::count_if(
+        predicted_origins, [&summary](const url::Origin& origin) {
+          return summary.origins.contains(origin);
+        });
+    if (!predicted_origins.empty()) {
       builder.SetLocalPredictionOrigins(
-          std::min(ukm_cap, preconnect_prediction.requests.size()));
+          std::min(ukm_cap, predicted_origins.size()));
       builder.SetLocalPredictionCorrectlyPredictedOrigins(
           std::min(ukm_cap, correctly_predicted_origins));
       recorded_ukm = true;

@@ -114,12 +114,35 @@ void PageRequestSummary::UpdateOrAddResource(
     case ShouldRecordResourceLoadResult::kYes:
       const bool is_low_priority = should_record_resource_load ==
                                    ShouldRecordResourceLoadResult::kLowPriority;
+      const url::Origin main_frame_origin = url::Origin::Create(main_frame_url);
+      bool tainted = !resource_load_info.redirect_info_chain.empty() &&
+                     !main_frame_origin.IsSameOriginWith(
+                         url::Origin::Create(resource_load_info.original_url));
+      auto allow_creds = [&](const url::Origin& origin) -> std::optional<bool> {
+        if (!resource_load_info.credentials_mode) {
+          return std::nullopt;
+        }
+        switch (*resource_load_info.credentials_mode) {
+          case network::mojom::CredentialsMode::kInclude:
+            return true;
+          case network::mojom::CredentialsMode::kOmit:
+          case network::mojom::CredentialsMode::kOmitBug_775438_Workaround:
+            return false;
+          case network::mojom::CredentialsMode::kSameOrigin:
+            tainted |= !main_frame_origin.IsSameOriginWith(origin);
+            return !tainted;
+        }
+        return std::nullopt;
+      };
       for (const auto& redirect_info : resource_load_info.redirect_info_chain) {
         UpdateOrAddToOrigins(redirect_info->origin_of_new_url,
-                             redirect_info->network_info, is_low_priority);
+                             redirect_info->network_info, is_low_priority,
+                             allow_creds(redirect_info->origin_of_new_url));
       }
-      UpdateOrAddToOrigins(url::Origin::Create(resource_load_info.final_url),
-                           resource_load_info.network_info, is_low_priority);
+      const url::Origin final_origin =
+          url::Origin::Create(resource_load_info.final_url);
+      UpdateOrAddToOrigins(final_origin, resource_load_info.network_info,
+                           is_low_priority, allow_creds(final_origin));
       const GURL final_url =
           net::SimplifyUrlForRequest(resource_load_info.final_url);
       if (is_low_priority) {
@@ -211,7 +234,8 @@ bool PageRequestSummary::IsHandledResourceType(
 void PageRequestSummary::UpdateOrAddToOrigins(
     const url::Origin& origin,
     const blink::mojom::CommonNetworkInfoPtr& network_info,
-    bool is_low_priority) {
+    bool is_low_priority,
+    std::optional<bool> allow_credentials) {
   if (origin.opaque())
     return;
 
@@ -232,6 +256,12 @@ void PageRequestSummary::UpdateOrAddToOrigins(
 
   it->second.always_access_network |= network_info->always_access_network;
   it->second.accessed_network |= network_info->network_accessed;
+  if (allow_credentials) {
+    (*allow_credentials ? it->second.accessed_with_credentials
+                        : it->second.accessed_without_credentials) = true;
+  } else {
+    it->second.has_unknown_credentials_mode = true;
+  }
 }
 
 PageRequestSummary::~PageRequestSummary() = default;

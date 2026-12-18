@@ -34,6 +34,15 @@ BASE_FEATURE(kLoadingOnlyLearnHighPriorityResources,
 BASE_FEATURE(kLoadingPredictorUseOptimizationGuide,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables applying learned per-origin credentials modes to preconnect
+// requests to avoid PrivacyMode connection splits.
+BASE_FEATURE(kLoadingPredictorPreconnectCredentialsMode,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+const base::FeatureParam<bool> kLoadingPredictorPreconnectBothCredentialModes{
+    &kLoadingPredictorPreconnectCredentialsMode,
+    "preconnect_both_credential_modes", true};
+
 constexpr base::FeatureState kLoadingPredictorPrefetchDefaultFeatureState =
     kFeatureEnabledOnlyOnAndroid;
 

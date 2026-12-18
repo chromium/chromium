@@ -46,6 +46,21 @@ float ComputeRedirectConfidence(const predictors::RedirectStat& redirect) {
          (redirect.number_of_hits() + redirect.number_of_misses());
 }
 
+void UpdateOriginCredentialsMode(OriginStat* origin,
+                                 const OriginRequestSummary& summary) {
+  if (!summary.accessed_with_credentials &&
+      !summary.accessed_without_credentials) {
+    return;
+  }
+  origin->set_accessed_with_credentials(summary.accessed_with_credentials ||
+                                        (summary.has_unknown_credentials_mode &&
+                                         origin->accessed_with_credentials()));
+  origin->set_accessed_without_credentials(
+      summary.accessed_without_credentials ||
+      (summary.has_unknown_credentials_mode &&
+       origin->accessed_without_credentials()));
+}
+
 void InitializeOriginStatFromOriginRequestSummary(
     OriginStat* origin,
     const OriginRequestSummary& summary) {
@@ -54,6 +69,7 @@ void InitializeOriginStatFromOriginRequestSummary(
   origin->set_average_position(summary.first_occurrence + 1);
   origin->set_always_access_network(summary.always_access_network);
   origin->set_accessed_network(summary.accessed_network);
+  UpdateOriginCredentialsMode(origin, summary);
 }
 
 void InitializeOnDBSequence(
@@ -315,14 +331,25 @@ bool ResourcePrefetchPredictor::PredictPreconnectOrigins(
 
     has_any_prediction = true;
     if (prediction) {
-      if (confidence > kMinOriginConfidenceToTriggerPreconnect) {
-        prediction->requests.emplace_back(
-            url::Origin::Create(GURL(origin.origin())), 1,
-            network_anonymization_key);
-      } else {
-        prediction->requests.emplace_back(
-            url::Origin::Create(GURL(origin.origin())), 0,
-            network_anonymization_key);
+      const url::Origin preconnect_origin =
+          url::Origin::Create(GURL(origin.origin()));
+      const bool preconnect =
+          confidence > kMinOriginConfidenceToTriggerPreconnect;
+      const bool use_creds =
+          preconnect &&
+          base::FeatureList::IsEnabled(
+              features::kLoadingPredictorPreconnectCredentialsMode);
+      auto& request = prediction->requests.emplace_back(
+          preconnect_origin, preconnect ? 1 : 0, network_anonymization_key);
+      if (use_creds && origin.accessed_without_credentials()) {
+        if (!origin.accessed_with_credentials()) {
+          request.allow_credentials = false;
+        } else if (features::kLoadingPredictorPreconnectBothCredentialModes
+                       .Get()) {
+          prediction->requests
+              .emplace_back(preconnect_origin, 1, network_anonymization_key)
+              .allow_credentials = false;
+        }
       }
     }
   }
@@ -522,6 +549,7 @@ void ResourcePrefetchPredictor::LearnOrigins(
         const auto& new_origin = it->second;
         old_origin->set_always_access_network(new_origin.always_access_network);
         old_origin->set_accessed_network(new_origin.accessed_network);
+        UpdateOriginCredentialsMode(old_origin, new_origin);
 
         int position = new_origin.first_occurrence + 1;
         int total =

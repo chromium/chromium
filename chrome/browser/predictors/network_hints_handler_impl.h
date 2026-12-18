@@ -18,6 +18,8 @@ class RenderFrameHost;
 
 namespace predictors {
 
+class LoadingPredictor;
+
 class NetworkHintsHandlerImpl
     : public network_hints::mojom::NetworkHintsHandler {
  public:
@@ -41,6 +43,7 @@ class NetworkHintsHandlerImpl
 
   const content::GlobalRenderFrameHostId render_frame_host_id_;
   base::WeakPtr<content::PreconnectManager> preconnect_manager_;
+  base::WeakPtr<LoadingPredictor> loading_predictor_;
 };
 
 }  // namespace predictors

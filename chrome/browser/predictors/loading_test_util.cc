@@ -54,7 +54,9 @@ void InitializeOriginStat(OriginStat* origin_stat,
                           int consecutive_misses,
                           double average_position,
                           bool always_access_network,
-                          bool accessed_network) {
+                          bool accessed_network,
+                          bool accessed_with_credentials,
+                          bool accessed_without_credentials) {
   origin_stat->set_origin(origin);
   origin_stat->set_number_of_hits(number_of_hits);
   origin_stat->set_number_of_misses(number_of_misses);
@@ -62,6 +64,8 @@ void InitializeOriginStat(OriginStat* origin_stat,
   origin_stat->set_average_position(average_position);
   origin_stat->set_always_access_network(always_access_network);
   origin_stat->set_accessed_network(accessed_network);
+  origin_stat->set_accessed_with_credentials(accessed_with_credentials);
+  origin_stat->set_accessed_without_credentials(accessed_without_credentials);
 }
 
 RedirectData CreateRedirectData(const std::string& primary_key,
@@ -100,7 +104,8 @@ PageRequestSummary CreatePageRequestSummary(
 blink::mojom::ResourceLoadInfoPtr CreateResourceLoadInfo(
     const std::string& url,
     network::mojom::RequestDestination request_destination,
-    bool always_access_network) {
+    bool always_access_network,
+    std::optional<network::mojom::CredentialsMode> credentials_mode) {
   auto resource_load_info = blink::mojom::ResourceLoadInfo::New();
   resource_load_info->final_url = GURL(url);
   resource_load_info->original_url = GURL(url);
@@ -109,6 +114,7 @@ blink::mojom::ResourceLoadInfoPtr CreateResourceLoadInfo(
   resource_load_info->network_info = blink::mojom::CommonNetworkInfo::New(
       true, always_access_network, std::nullopt);
   resource_load_info->request_priority = net::HIGHEST;
+  resource_load_info->credentials_mode = credentials_mode;
   return resource_load_info;
 }
 
@@ -123,13 +129,15 @@ blink::mojom::ResourceLoadInfoPtr CreateLowPriorityResourceLoadInfo(
 
 blink::mojom::ResourceLoadInfoPtr CreateResourceLoadInfoWithRedirects(
     const std::vector<std::string>& redirect_chain,
-    network::mojom::RequestDestination request_destination) {
+    network::mojom::RequestDestination request_destination,
+    std::optional<network::mojom::CredentialsMode> credentials_mode) {
   auto resource_load_info = blink::mojom::ResourceLoadInfo::New();
   resource_load_info->final_url = GURL(redirect_chain.back());
   resource_load_info->original_url = GURL(redirect_chain.front());
   resource_load_info->method = "GET";
   resource_load_info->request_destination = request_destination;
   resource_load_info->request_priority = net::HIGHEST;
+  resource_load_info->credentials_mode = credentials_mode;
   auto common_network_info =
       blink::mojom::CommonNetworkInfo::New(true, false, std::nullopt);
   resource_load_info->network_info = common_network_info.Clone();
@@ -191,13 +199,17 @@ std::ostream& operator<<(std::ostream& os, const OriginStat& origin) {
             << origin.number_of_misses() << "," << origin.consecutive_misses()
             << "," << origin.average_position() << ","
             << origin.always_access_network() << ","
-            << origin.accessed_network() << "]";
+            << origin.accessed_network() << ","
+            << origin.accessed_with_credentials() << ","
+            << origin.accessed_without_credentials() << "]";
 }
 
 std::ostream& operator<<(std::ostream& os,
                          const OriginRequestSummary& summary) {
   return os << "[" << summary.origin << "," << summary.always_access_network
             << "," << summary.accessed_network << ","
+            << summary.accessed_with_credentials << ","
+            << summary.accessed_without_credentials << ","
             << summary.first_occurrence << "]";
 }
 
@@ -263,6 +275,8 @@ bool operator==(const OriginRequestSummary& lhs,
   return lhs.origin == rhs.origin &&
          lhs.always_access_network == rhs.always_access_network &&
          lhs.accessed_network == rhs.accessed_network &&
+         lhs.accessed_with_credentials == rhs.accessed_with_credentials &&
+         lhs.accessed_without_credentials == rhs.accessed_without_credentials &&
          lhs.first_occurrence == rhs.first_occurrence;
 }
 
@@ -285,7 +299,10 @@ bool operator==(const OriginStat& lhs, const OriginStat& rhs) {
          lhs.consecutive_misses() == rhs.consecutive_misses() &&
          AlmostEqual(lhs.average_position(), rhs.average_position()) &&
          lhs.always_access_network() == rhs.always_access_network() &&
-         lhs.accessed_network() == rhs.accessed_network();
+         lhs.accessed_network() == rhs.accessed_network() &&
+         lhs.accessed_with_credentials() == rhs.accessed_with_credentials() &&
+         lhs.accessed_without_credentials() ==
+             rhs.accessed_without_credentials();
 }
 
 bool operator==(const PreconnectPrediction& lhs,

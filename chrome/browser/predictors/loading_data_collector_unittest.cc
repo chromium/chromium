@@ -582,4 +582,54 @@ TEST_F(LoadingDataCollectorTest, LowPriorityResourcesAreBounded) {
       summary.low_priority_origins.contains(url::Origin::Create(late_url)));
 }
 
+TEST_F(LoadingDataCollectorTest, TracksOriginCredentialsModes) {
+  PageRequestSummary summary(ukm::SourceId(), GURL("https://example.com/"),
+                             base::TimeTicks::Now());
+  using Mode = network::mojom::CredentialsMode;
+  auto add = [&](const std::string& url, std::optional<Mode> mode) {
+    summary.UpdateOrAddResource(*CreateResourceLoadInfo(
+        url, network::mojom::RequestDestination::kScript, false, mode));
+  };
+  add("https://cdn-include.example/a.js", Mode::kInclude);
+  add("https://cdn-omit.example/b.woff2", Mode::kOmit);
+  add("https://example.com/c.css", Mode::kSameOrigin);
+  add("https://cdn-same-origin.example/d.css", Mode::kSameOrigin);
+  add("https://mixed.example/e.js", Mode::kInclude);
+  add("https://mixed.example/f.woff2", Mode::kOmit);
+  add("https://memcache.example/g.png", std::nullopt);
+
+  auto expect = [&](const PageRequestSummary& s, const std::string& origin,
+                    bool with, bool without, bool unknown = false) {
+    auto it = s.origins.find(url::Origin::Create(GURL(origin)));
+    ASSERT_NE(it, s.origins.end());
+    EXPECT_EQ(it->second.accessed_with_credentials, with);
+    EXPECT_EQ(it->second.accessed_without_credentials, without);
+    EXPECT_EQ(it->second.has_unknown_credentials_mode, unknown);
+  };
+  expect(summary, "https://cdn-include.example/", true, false);
+  expect(summary, "https://cdn-omit.example/", false, true);
+  expect(summary, "https://example.com/", true, false);
+  expect(summary, "https://cdn-same-origin.example/", false, true);
+  expect(summary, "https://mixed.example/", true, true);
+  expect(summary, "https://memcache.example/", false, false, true);
+
+  // Cross-origin redirect taints kSameOrigin even if redirected back.
+  PageRequestSummary tainted_summary(ukm::SourceId(),
+                                     GURL("https://tainted.example/"),
+                                     base::TimeTicks::Now());
+  auto tainted_info = CreateResourceLoadInfo(
+      "https://tainted.example/b", network::mojom::RequestDestination::kStyle,
+      false, Mode::kSameOrigin);
+  tainted_info->original_url = GURL("https://tainted.example/a");
+  tainted_info->redirect_info_chain.push_back(blink::mojom::RedirectInfo::New(
+      url::Origin::Create(GURL("https://hop.example/")),
+      tainted_info->network_info.Clone()));
+  tainted_info->redirect_info_chain.push_back(blink::mojom::RedirectInfo::New(
+      url::Origin::Create(GURL("https://tainted.example/")),
+      tainted_info->network_info.Clone()));
+  tainted_summary.UpdateOrAddResource(*tainted_info);
+  expect(tainted_summary, "https://hop.example/", false, true);
+  expect(tainted_summary, "https://tainted.example/", false, true);
+}
+
 }  // namespace predictors

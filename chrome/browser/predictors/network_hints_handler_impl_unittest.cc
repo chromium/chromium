@@ -11,8 +11,11 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/predictors/loading_predictor.h"
 #include "chrome/browser/predictors/loading_predictor_factory.h"
+#include "chrome/browser/predictors/loading_test_util.h"
+#include "chrome/browser/predictors/predictors_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/network_hints/common/network_hints.mojom.h"
 #include "content/public/browser/preconnect_manager.h"
@@ -129,6 +132,13 @@ class NetworkHintsHandlerImplTest : public ChromeRenderViewHostTestHarness {
     return guest_contents;
   }
 
+  void SetMockResourcePrefetchPredictor(
+      LoadingPredictor* loading_predictor,
+      std::unique_ptr<ResourcePrefetchPredictor> predictor) {
+    loading_predictor->set_mock_resource_prefetch_predictor(
+        std::move(predictor));
+  }
+
  protected:
   raw_ptr<StrictMock<MockPreconnectManager>> mock_preconnect_manager_ = nullptr;
 };
@@ -211,6 +221,91 @@ TEST_F(NetworkHintsHandlerImplTest, IgnoresHintsAfterFrameIsDestroyed) {
   handler->PrefetchDNS({kTarget});
   handler->Preconnect(kTarget, /*allow_credentials=*/true);
   handler.FlushForTesting();
+}
+
+TEST_F(NetworkHintsHandlerImplTest, PreconnectAppliesLearnedCredentialsMode) {
+  auto* loading_predictor = LoadingPredictorFactory::GetForProfile(profile());
+  ASSERT_TRUE(loading_predictor);
+  auto mock_predictor =
+      std::make_unique<StrictMock<MockResourcePrefetchPredictor>>(
+          LoadingPredictorConfig(), profile());
+  auto* mock_predictor_ptr = mock_predictor.get();
+  SetMockResourcePrefetchPredictor(loading_predictor,
+                                   std::move(mock_predictor));
+
+  const GURL kMainUrl("https://example.com/");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(kMainUrl);
+  auto handler = CreateHandlerForFrame(web_contents()->GetPrimaryMainFrame());
+  const url::SchemeHostPort kTarget(GURL("https://target.example/"));
+  const url::Origin kTargetOrigin = url::Origin::Create(kTarget.GetURL());
+  const auto nak = net::NetworkAnonymizationKey::CreateSameSite(
+      net::SchemefulSite(kMainUrl));
+  auto make_req = [&](bool creds) {
+    content::PreconnectRequest req(kTargetOrigin, 1, nak);
+    req.allow_credentials = creds;
+    return req;
+  };
+
+  {
+    base::test::ScopedFeatureList off;
+    off.InitAndDisableFeature(
+        features::kLoadingPredictorPreconnectCredentialsMode);
+    EXPECT_CALL(*mock_predictor_ptr, PredictPreconnectOrigins(_, _)).Times(0);
+    EXPECT_CALL(*mock_preconnect_manager_,
+                StartPreconnectUrl(kTarget.GetURL(), true, _, _, _, _, _, _));
+    handler->Preconnect(kTarget, /*allow_credentials=*/true);
+    handler.FlushForTesting();
+  }
+
+  base::test::ScopedFeatureList on(
+      features::kLoadingPredictorPreconnectCredentialsMode);
+
+  // Explicit anonymous link preconnect stays anonymous without querying.
+  EXPECT_CALL(*mock_predictor_ptr, PredictPreconnectOrigins(_, _)).Times(0);
+  EXPECT_CALL(*mock_preconnect_manager_,
+              StartPreconnectUrl(kTarget.GetURL(), false, _, _, _, _, _, _));
+  handler->Preconnect(kTarget, /*allow_credentials=*/false);
+  handler.FlushForTesting();
+
+  // Learned anonymous-only origin flips allow_credentials=true to false.
+  PreconnectPrediction anon_pred =
+      CreatePreconnectPrediction("example.com", false, {make_req(false)});
+  EXPECT_CALL(*mock_predictor_ptr, PredictPreconnectOrigins(kMainUrl, _))
+      .WillOnce(testing::DoAll(testing::SetArgPointee<1>(anon_pred),
+                               testing::Return(true)));
+  EXPECT_CALL(*mock_preconnect_manager_,
+              StartPreconnectUrl(kTarget.GetURL(), false, _, _, _, _, _, _));
+  handler->Preconnect(kTarget, /*allow_credentials=*/true);
+  handler.FlushForTesting();
+
+  // Learned mixed origin preconnects both credentialed and anonymous sockets.
+  PreconnectPrediction mixed_pred = CreatePreconnectPrediction(
+      "example.com", false, {make_req(true), make_req(false)});
+  EXPECT_CALL(*mock_predictor_ptr, PredictPreconnectOrigins(kMainUrl, _))
+      .WillOnce(testing::DoAll(testing::SetArgPointee<1>(mixed_pred),
+                               testing::Return(true)));
+  EXPECT_CALL(*mock_preconnect_manager_,
+              StartPreconnectUrl(kTarget.GetURL(), true, _, _, _, _, _, _));
+  EXPECT_CALL(*mock_preconnect_manager_,
+              StartPreconnectUrl(kTarget.GetURL(), false, _, _, _, _, _, _));
+  handler->Preconnect(kTarget, /*allow_credentials=*/true);
+  handler.FlushForTesting();
+
+  // Non-default StoragePartition frames must not consult default-partition
+  // predictions.
+  const content::StoragePartitionConfig kGuestConfig =
+      content::StoragePartitionConfig::Create(profile(), "test_domain",
+                                              "test_name", /*in_memory=*/true);
+  std::unique_ptr<content::WebContents> guest_contents =
+      CreateGuestWebContents(kGuestConfig);
+  auto guest_handler =
+      CreateHandlerForFrame(guest_contents->GetPrimaryMainFrame());
+  EXPECT_CALL(*mock_predictor_ptr, PredictPreconnectOrigins(_, _)).Times(0);
+  EXPECT_CALL(*mock_preconnect_manager_,
+              StartPreconnectUrl(kTarget.GetURL(), true, _, _,
+                                 Pointee(kGuestConfig), _, _, _));
+  guest_handler->Preconnect(kTarget, /*allow_credentials=*/true);
+  guest_handler.FlushForTesting();
 }
 
 }  // namespace predictors

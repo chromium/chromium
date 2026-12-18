@@ -136,4 +136,9 @@ struct ResourceLoadInfo {
   // be set for proxy auth.
   // This is part of an investigation so will be short lived. crbug.com/40269642
   bool did_use_server_http_auth;
+
+  // The credentials mode used for this request, if known. Null when
+  // synthesized from a source that does not track credentials mode (e.g.,
+  // memory cache notifications).
+  network.mojom.CredentialsMode? credentials_mode;
 };

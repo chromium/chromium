@@ -286,10 +286,10 @@ int ResourceRequestSender::SendAsync(
   // resource_load_info_notifier_wrapper is not set.
   if (request_info_->resource_load_info_notifier_wrapper) {
     request_info_->resource_load_info_notifier_wrapper
-        ->NotifyResourceLoadInitiated(request_id, request->url, request->method,
-                                      request->referrer,
-                                      request_info_->request_destination,
-                                      request->priority, request->is_ad_tagged);
+        ->NotifyResourceLoadInitiated(
+            request_id, request->url, request->method, request->referrer,
+            request_info_->request_destination, request->priority,
+            request->is_ad_tagged, request->credentials_mode);
   }
 
   auto url_loader_client = std::make_unique<MojoURLLoaderClient>(

@@ -69,7 +69,8 @@ void ResourceLoadInfoNotifierWrapper::NotifyResourceLoadInitiated(
     const GURL& referrer,
     network::mojom::RequestDestination request_destination,
     net::RequestPriority request_priority,
-    bool is_ad_resource) {
+    bool is_ad_resource,
+    network::mojom::CredentialsMode credentials_mode) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   DCHECK(!resource_load_info_);
@@ -82,6 +83,7 @@ void ResourceLoadInfoNotifierWrapper::NotifyResourceLoadInitiated(
   resource_load_info_->referrer = referrer;
   resource_load_info_->network_info = mojom::CommonNetworkInfo::New();
   resource_load_info_->request_priority = request_priority;
+  resource_load_info_->credentials_mode = credentials_mode;
   is_ad_resource_ = is_ad_resource;
 }
 

@@ -911,4 +911,105 @@ TEST_F(ResourcePrefetchPredictorTest,
   EXPECT_EQ(expected_prediction_redirected_to, *prediction);
 }
 
+TEST_F(ResourcePrefetchPredictorTest, PreconnectCredentialsModes) {
+  const GURL main_url("https://example.test/");
+  const auto nak = net::NetworkAnonymizationKey::CreateSameSite(
+      net::SchemefulSite(main_url));
+  const auto anon = url::Origin::Create(GURL("https://anon.example.test"));
+  const auto mixed = url::Origin::Create(GURL("https://mixed.example.test"));
+  const auto cred = url::Origin::Create(GURL("https://cred.example.test"));
+  const auto legacy = url::Origin::Create(GURL("https://legacy.example.test"));
+  auto anon_req = [&](const url::Origin& o) {
+    content::PreconnectRequest r(o, 1, nak);
+    r.allow_credentials = false;
+    return r;
+  };
+
+  OriginData data = CreateOriginData("example.test");
+  InitializeOriginStat(data.add_origins(), anon.GetURL().spec(), 10, 0, 0, 1.0,
+                       false, true, false, true);
+  InitializeOriginStat(data.add_origins(), mixed.GetURL().spec(), 10, 0, 0, 2.0,
+                       false, true, true, true);
+  InitializeOriginStat(data.add_origins(), cred.GetURL().spec(), 10, 0, 0, 3.0,
+                       false, true, true, false);
+  // Leave credential flags unset on the legacy entry so proto defaults apply.
+  OriginStat* legacy_stat = data.add_origins();
+  legacy_stat->set_origin(legacy.GetURL().spec());
+  legacy_stat->set_number_of_hits(10);
+  legacy_stat->set_average_position(4.0);
+  legacy_stat->set_accessed_network(true);
+  predictor_->origin_data_->UpdateData(data.host(), data);
+
+  {
+    base::test::ScopedFeatureList off;
+    off.InitAndDisableFeature(
+        features::kLoadingPredictorPreconnectCredentialsMode);
+    PreconnectPrediction pred;
+    EXPECT_TRUE(predictor_->PredictPreconnectOrigins(main_url, &pred));
+    EXPECT_EQ(pred, CreatePreconnectPrediction("example.test", false,
+                                               {{anon, 1, nak},
+                                                {mixed, 1, nak},
+                                                {cred, 1, nak},
+                                                {legacy, 1, nak}}));
+  }
+
+  {
+    base::test::ScopedFeatureList dual;
+    dual.InitAndEnableFeatureWithParameters(
+        features::kLoadingPredictorPreconnectCredentialsMode,
+        {{"preconnect_both_credential_modes", "true"}});
+    PreconnectPrediction pred;
+    EXPECT_TRUE(predictor_->PredictPreconnectOrigins(main_url, &pred));
+    EXPECT_EQ(pred, CreatePreconnectPrediction("example.test", false,
+                                               {anon_req(anon),
+                                                {mixed, 1, nak},
+                                                anon_req(mixed),
+                                                {cred, 1, nak},
+                                                {legacy, 1, nak}}));
+  }
+
+  {
+    base::test::ScopedFeatureList single;
+    single.InitAndEnableFeatureWithParameters(
+        features::kLoadingPredictorPreconnectCredentialsMode,
+        {{"preconnect_both_credential_modes", "false"}});
+    PreconnectPrediction pred;
+    EXPECT_TRUE(predictor_->PredictPreconnectOrigins(main_url, &pred));
+    EXPECT_EQ(pred, CreatePreconnectPrediction("example.test", false,
+                                               {anon_req(anon),
+                                                {mixed, 1, nak},
+                                                {cred, 1, nak},
+                                                {legacy, 1, nak}}));
+  }
+
+  // Memory-cache-only and partial-memory-cache visits must preserve flags.
+  std::vector<blink::mojom::ResourceLoadInfoPtr> visit;
+  visit.push_back(CreateResourceLoadInfo(
+      "https://anon.example.test/font.woff2",
+      network::mojom::RequestDestination::kFont, false, std::nullopt));
+  visit.push_back(CreateResourceLoadInfo(
+      "https://mixed.example.test/app.js",
+      network::mojom::RequestDestination::kScript, false, std::nullopt));
+  visit.push_back(
+      CreateResourceLoadInfo("https://mixed.example.test/font.woff2",
+                             network::mojom::RequestDestination::kFont, false,
+                             network::mojom::CredentialsMode::kOmit));
+  predictor_->RecordPageRequestSummary(CreatePageRequestSummary(
+      "https://example.test/", "https://example.test/", visit));
+  profile_->BlockUntilHistoryProcessesPendingRequests();
+
+  OriginData updated;
+  ASSERT_TRUE(predictor_->origin_data_->TryGetData("example.test", &updated));
+  auto it = std::ranges::find(updated.origins(), anon.GetURL().spec(),
+                              &OriginStat::origin);
+  ASSERT_NE(it, updated.origins().end());
+  EXPECT_FALSE(it->accessed_with_credentials());
+  EXPECT_TRUE(it->accessed_without_credentials());
+  auto mixed_it = std::ranges::find(updated.origins(), mixed.GetURL().spec(),
+                                    &OriginStat::origin);
+  ASSERT_NE(mixed_it, updated.origins().end());
+  EXPECT_TRUE(mixed_it->accessed_with_credentials());
+  EXPECT_TRUE(mixed_it->accessed_without_credentials());
+}
+
 }  // namespace predictors

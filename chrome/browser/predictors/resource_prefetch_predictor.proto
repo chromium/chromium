@@ -54,6 +54,10 @@ message OriginStat {
   optional double average_position = 5;
   optional bool always_access_network = 6;
   optional bool accessed_network = 7;
+  // Credential access modes seen in the last navigation. Intentionally added
+  // without bumping kDatabaseVersion; existing rows rely on the proto defaults.
+  optional bool accessed_with_credentials = 8 [default = true];
+  optional bool accessed_without_credentials = 9 [default = false];
 }
 
 // Collection of origins accessed from a host.

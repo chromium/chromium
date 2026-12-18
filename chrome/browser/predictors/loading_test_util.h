@@ -5,6 +5,7 @@
 #define CHROME_BROWSER_PREDICTORS_LOADING_TEST_UTIL_H_
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/preconnect_request.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/mojom/fetch_api.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 
@@ -53,7 +55,9 @@ void InitializeOriginStat(OriginStat* origin_stat,
                           int consecutive_misses,
                           double average_position,
                           bool always_access_network,
-                          bool accessed_network);
+                          bool accessed_network,
+                          bool accessed_with_credentials = true,
+                          bool accessed_without_credentials = false);
 
 RedirectData CreateRedirectData(const std::string& primary_key,
                                 uint64_t last_visit_time = 0);
@@ -71,7 +75,9 @@ blink::mojom::ResourceLoadInfoPtr CreateResourceLoadInfo(
     const std::string& url,
     network::mojom::RequestDestination request_destination =
         network::mojom::RequestDestination::kDocument,
-    bool always_access_network = false);
+    bool always_access_network = false,
+    std::optional<network::mojom::CredentialsMode> credentials_mode =
+        network::mojom::CredentialsMode::kInclude);
 
 blink::mojom::ResourceLoadInfoPtr CreateLowPriorityResourceLoadInfo(
     const std::string& url,
@@ -81,7 +87,9 @@ blink::mojom::ResourceLoadInfoPtr CreateLowPriorityResourceLoadInfo(
 blink::mojom::ResourceLoadInfoPtr CreateResourceLoadInfoWithRedirects(
     const std::vector<std::string>& redirect_chain,
     network::mojom::RequestDestination request_destination =
-        network::mojom::RequestDestination::kDocument);
+        network::mojom::RequestDestination::kDocument,
+    std::optional<network::mojom::CredentialsMode> credentials_mode =
+        network::mojom::CredentialsMode::kInclude);
 
 PreconnectPrediction CreatePreconnectPrediction(
     std::string host,

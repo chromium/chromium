@@ -106,7 +106,8 @@ bool AddInitialUrlToPreconnectPrediction(const GURL& initial_url,
   static const int kMinSockets = 2;
 
   if (!prediction->requests.empty() &&
-      prediction->requests.front().origin == initial_origin) {
+      prediction->requests.front().origin == initial_origin &&
+      prediction->requests.front().allow_credentials) {
     prediction->requests.front().num_sockets =
         std::max(prediction->requests.front().num_sockets, kMinSockets);
   } else if (!initial_origin.opaque() &&
