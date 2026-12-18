@@ -2048,7 +2048,7 @@ deps = {
       'packages': [
           {
                'package': 'chromium/third_party/android_build_tools/manifest_merger',
-               'version': 'mhbnlUXn5vt6v_J_BGfARExmDif_lPj6BW7-C5rpdXsC',
+               'version': 'mjsbGakGs6yyKHM4GhIwhyf2iTJkeaK6FNN4YqvMwHMC',
           },
       ],
       'condition': 'checkout_android and non_git_source',
