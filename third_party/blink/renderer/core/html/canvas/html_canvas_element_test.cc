@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 using ::blink_testing::ClearRectFlags;
@@ -2053,7 +2054,11 @@ TEST_P(HTMLCanvasElementTest, NormalCanvasDoesNotNotifyOutOfBandFrame) {
 
 // TODO(crbug.com/41449024): enable desynchronized on Mac.
 #if !BUILDFLAG(IS_MAC)
+// The low-latency tests below need an accelerated canvas, so they enable it
+// explicitly rather than rely on the process-wide default, which other tests
+// running in the same process can change (see crbug.com/598114560).
 TEST_P(HTMLCanvasElementTest, LowLatencyCanvasNotifiesOutOfBandFrame) {
+  ScopedAccelerated2dCanvasForTest accelerated_2d_canvas(true);
   scoped_refptr<viz::TestContextProvider> raster_context_provider =
       viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());
@@ -2095,6 +2100,7 @@ TEST_P(HTMLCanvasElementTest, LowLatencyCanvasNotifiesOutOfBandFrame) {
 }
 
 TEST_P(HTMLCanvasElementTest, OpaqueLowLatencyCanvasNotifiesOutOfBandFrame) {
+  ScopedAccelerated2dCanvasForTest accelerated_2d_canvas(true);
   scoped_refptr<viz::TestContextProvider> raster_context_provider =
       viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());
@@ -2137,6 +2143,7 @@ TEST_P(HTMLCanvasElementTest, OpaqueLowLatencyCanvasNotifiesOutOfBandFrame) {
 
 TEST_P(HTMLCanvasElementTest,
        HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame) {
+  ScopedAccelerated2dCanvasForTest accelerated_2d_canvas(true);
   scoped_refptr<viz::TestContextProvider> raster_context_provider =
       viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());
@@ -2200,6 +2207,7 @@ class TestCanvasDrawListener : public GarbageCollected<TestCanvasDrawListener>,
 }  // namespace
 
 TEST_P(HTMLCanvasElementTest, LowLatencyCanvasNotifiesListenersBeforeDispatch) {
+  ScopedAccelerated2dCanvasForTest accelerated_2d_canvas(true);
   scoped_refptr<viz::TestContextProvider> raster_context_provider =
       viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());

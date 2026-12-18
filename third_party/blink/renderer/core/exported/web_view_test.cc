@@ -5864,7 +5864,6 @@ TEST_F(MiddleClickWebViewTest,
 
 #if BUILDFLAG(IS_LINUX)
 TEST_F(MiddleClickWebViewTest, MiddleClickAutoscrollFeatureFlagOnLinux) {
-  RuntimeEnabledFeatures::Backup backup;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kMiddleClickAutoscroll);
 
@@ -5874,7 +5873,6 @@ TEST_F(MiddleClickWebViewTest, MiddleClickAutoscrollFeatureFlagOnLinux) {
   WebView::ApplyWebPreferences(prefs, web_view);
   EXPECT_TRUE(RuntimeEnabledFeatures::MiddleClickAutoscrollEnabled());
   helper.Reset();
-  backup.Restore();
 }
 #endif  // BUILDFLAG(IS_LINUX)
 
