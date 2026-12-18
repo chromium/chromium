@@ -5065,14 +5065,14 @@ TEST_F(StyleResolverTest, FindContainerForElement_LayoutSiblings) {
       StyleResolver::FindContainerForElement(group, scroll_state_selector),
       scroller);
   EXPECT_EQ(StyleResolver::FindContainerForElement(group, anchored_selector),
-            scroller);
+            outer);
   EXPECT_EQ(StyleResolver::FindContainerForElement(button, size_selector),
             outer);
   EXPECT_EQ(
       StyleResolver::FindContainerForElement(button, scroll_state_selector),
       scroller);
   EXPECT_EQ(StyleResolver::FindContainerForElement(button, anchored_selector),
-            scroller);
+            outer);
 }
 
 TEST_F(StyleResolverTest, FindContainerForElement_SkeletonPseudo) {

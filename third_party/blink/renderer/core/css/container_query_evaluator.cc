@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/node-inl.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 
@@ -149,12 +150,39 @@ Element* ContainerQueryEvaluator::DetermineStartingElement(
   }
   // We don't have a similar optimization for any other query types,
   // so we'll generally start at the flat-tree parent.
-  if (pseudo_id != kPseudoIdNone) {
-    // Pseudo-elements start at their originating element, however.
-    // https://drafts.csswg.org/css-conditional-5/#container-queries
-    return &element;
+
+  // The first possible container candidate is typically the flat tree parent,
+  // or for pseudo-elements, the originating element.
+  //
+  // If pseudo_id is not kPseudoIdNone, it means we are querying style for a
+  // pseudo-element which does not have an Element (yet), for which the passed
+  // in element is already the originating element.
+  Element* start_candidate = pseudo_id == kPseudoIdNone
+                                 ? FlatTreeTraversal::ParentElement(element)
+                                 : &element;
+  if (!start_candidate) {
+    return nullptr;
   }
-  return FlatTreeTraversal::ParentElement(element);
+
+  PseudoId target_pseudo_id =
+      pseudo_id == kPseudoIdNone ? element.GetPseudoId() : pseudo_id;
+  if (target_pseudo_id == kPseudoIdNone) {
+    return start_candidate;
+  }
+
+  // start_candidate is now the originating element. If the pseudo-element's box
+  // is a sibling-box of its originating element's box, and the container
+  // needs to be an anchored container, the first candidate is the originating
+  // element's parent to avoid circular layout. See
+  // StyleResolver::FindContainerForElement for spec references.
+  //
+  // nearest_size_container already accounts for this for size containers.
+  if (selector.SelectsAnchoredContainers() &&
+      PseudoElement::IsLayoutSiblingOfOriginatingElement(*start_candidate,
+                                                         target_pseudo_id)) {
+    return FlatTreeTraversal::ParentElement(*start_candidate);
+  }
+  return start_candidate;
 }
 
 bool ContainerQueryEvaluator::EvalAndAdd(

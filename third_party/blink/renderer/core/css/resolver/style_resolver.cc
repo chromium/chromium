@@ -2779,8 +2779,16 @@ Element* StyleResolver::FindContainerForElement(
   CHECK(element);
   Element* start_candidate = FlatTreeTraversal::ParentElement(*element);
   if (PseudoElement* pseudo_element = DynamicTo<PseudoElement>(element)) {
+    // Size and anchored containers can not have child elements generating
+    // sibling boxes querying them as that would create layout cycles.
+    //
+    // See:
+    // https://crbug.com/595873331
+    // https://github.com/w3c/csswg-drafts/issues/11213
+    // https://github.com/w3c/csswg-drafts/issues/14976
     if (pseudo_element->IsLayoutSiblingOfOriginatingElement() &&
         (container_selector.SelectsSizeContainers() ||
+         container_selector.SelectsAnchoredContainers() ||
          pseudo_element->GetPseudoId() == kPseudoIdSkeleton)) {
       start_candidate = FlatTreeTraversal::ParentElement(*start_candidate);
     }

@@ -81,9 +81,16 @@ StyleRecalcContext StyleRecalcContext::FromInclusiveAncestors(
           (style->IsScrollContainer() || element->IsDocumentElement())) {
         result.has_scroller_ancestor_with_scroll_marker_group_property = true;
       }
-      if (!result.has_anchored_container) {
-        result.has_anchored_container =
-            style->IsContainerForAnchoredContainerQueries();
+      // Exclude start_element for pseudo-elements that generate sibling boxes
+      // of their originating element: they cannot query their originating
+      // element as an anchored container (to avoid circular layout
+      // dependencies), while still matching outer anchored container ancestors.
+      if (!result.has_anchored_container &&
+          style->IsContainerForAnchoredContainerQueries() &&
+          (element != start_element ||
+           !PseudoElement::IsLayoutSiblingOfOriginatingElement(start_element,
+                                                               pseudo_id))) {
+        result.has_anchored_container = true;
       }
       if (!result.has_hover_affected_ancestor &&
           (style->AffectedByHover() ||
