@@ -12,9 +12,11 @@
 
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
@@ -83,6 +85,9 @@ class GlicZeroStateSuggestionsManager;
 BASE_DECLARE_FEATURE(kGlicRemoveDaisyChainingWhenFreShowing);
 BASE_DECLARE_FEATURE(kGlicRemoveBlankInstancesOnClose);
 BASE_DECLARE_FEATURE(kGlicPreventHibernationBeforeConversationId);
+BASE_DECLARE_FEATURE(kGlicHibernateEmbedderlessInstances);
+extern const base::FeatureParam<base::TimeDelta>
+    kGlicHibernateEmbedderlessGracePeriod;
 
 struct TabGroupBinding {
   tab_groups::TabGroupId id;
@@ -582,6 +587,8 @@ class GlicInstanceImpl : public GlicInstance,
   void OnActuatingChanged(bool actuating);
   void SetAwaitingResponse(bool awaiting_response);
   void UpdateAwaitingResponseTimeoutTimer();
+  void MaybeScheduleEmbedderlessHibernation();
+  void OnEmbedderlessHibernationGracePeriodExpired();
   void OnExperimentalTriggeringSessionChanged(bool active);
 
   // GlicNativeFreController::Delegate:
@@ -681,6 +688,10 @@ class GlicInstanceImpl : public GlicInstance,
   bool has_input_submitted_in_current_web_client_ = false;
 
   base::OneShotTimer remove_blank_instance_timer_;
+  // Grace period before hibernating an awake instance with no bound UI
+  // embedders, so quickly switching back to a prior conversation avoids a
+  // web-client reload.
+  base::OneShotTimer embedderless_hibernation_grace_timer_;
   base::OneShotTimer maybe_activate_foreground_embedder_timer_;
   ObservableValue<bool> awaiting_response_{false};
 

@@ -209,6 +209,12 @@ class GlicInstanceImplTestBase : public testing::Test {
         feature_list.InitWithFeatures(enabled_features, disabled_features);
       }
     }
+    explicit ScopedFeatureInit(
+        const std::vector<base::test::FeatureRefAndParams>& enabled_features) {
+      if (!enabled_features.empty()) {
+        feature_list.InitWithFeaturesAndParameters(enabled_features, {});
+      }
+    }
 
     base::test::ScopedFeatureList feature_list;
   };
@@ -218,6 +224,22 @@ class GlicInstanceImplTestBase : public testing::Test {
       const std::vector<base::test::FeatureRef>& enabled_features,
       const std::vector<base::test::FeatureRef>& disabled_features)
       : feature_init_(enabled_features, disabled_features) {}
+  explicit GlicInstanceImplTestBase(
+      const std::vector<base::test::FeatureRefAndParams>& enabled_features)
+      : feature_init_(enabled_features) {}
+
+  struct TestTab {
+    TestTab(TestingProfile* profile, content::TestWebContentsFactory* factory)
+        : contents(factory->CreateWebContents(profile)),
+          helper(std::in_place, &tab) {
+      ON_CALL(tab, GetContents()).WillByDefault(testing::Return(contents));
+      ON_CALL(tab, GetProfile()).WillByDefault(testing::Return(profile));
+    }
+
+    tabs::MockTabInterface tab;
+    raw_ptr<content::WebContents> contents = nullptr;
+    std::optional<GlicInstanceHelper> helper;
+  };
 
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
@@ -286,18 +308,6 @@ class GlicInvocationHandleTest : public GlicInstanceImplTestBase {
 
   using ConversationTarget = std::
       variant<DefaultConversation, NewConversation, ConversationId, InstanceId>;
-
-  struct TestTab {
-    TestTab(TestingProfile* profile, content::TestWebContentsFactory* factory)
-        : contents(factory->CreateWebContents(profile)), helper(&tab) {
-      ON_CALL(tab, GetContents()).WillByDefault(testing::Return(contents));
-      ON_CALL(tab, GetProfile()).WillByDefault(testing::Return(profile));
-    }
-
-    tabs::MockTabInterface tab;
-    raw_ptr<content::WebContents> contents = nullptr;
-    GlicInstanceHelper helper;
-  };
 
   void SetUp() override {
     GlicInstanceImplTestBase::SetUp();
@@ -668,6 +678,9 @@ class GlicInstanceHibernationEligibilityTest : public GlicInstanceImplTestBase {
   explicit GlicInstanceHibernationEligibilityTest(
       const std::vector<base::test::FeatureRef>& disabled_features)
       : GlicInstanceImplTestBase(/*enabled_features=*/{}, disabled_features) {}
+  explicit GlicInstanceHibernationEligibilityTest(
+      const std::vector<base::test::FeatureRefAndParams>& enabled_features)
+      : GlicInstanceImplTestBase(enabled_features) {}
 
   std::unique_ptr<GlicInstanceImpl> CreateAwakeHiddenInstance() {
     auto instance = std::make_unique<GlicInstanceImpl>(
@@ -1114,6 +1127,245 @@ TEST_F(GlicInstanceHibernationEligibilityTest,
   histogram_tester.ExpectUniqueSample(
       "Glic.Instance.Hibernation.LockedFullscreen",
       GlicHibernationTaskStatus::kNone, 1);
+}
+
+class GlicInstanceEmbedderlessHibernationTest
+    : public GlicInstanceHibernationEligibilityTest {
+ protected:
+  GlicInstanceEmbedderlessHibernationTest()
+      : GlicInstanceHibernationEligibilityTest(
+            /*enabled_features=*/{
+                {kGlicHibernateEmbedderlessInstances, {}},
+                {kGlicPreventHibernationBeforeConversationId, {}}}) {}
+};
+
+class GlicInstanceEmbedderlessHibernationKillswitchDisabledTest
+    : public GlicInstanceHibernationEligibilityTest {
+ protected:
+  GlicInstanceEmbedderlessHibernationKillswitchDisabledTest()
+      : GlicInstanceHibernationEligibilityTest(
+            /*disabled_features=*/{kGlicHibernateEmbedderlessInstances}) {}
+};
+
+class GlicInstanceEmbedderlessHibernationCustomGracePeriodTest
+    : public GlicInstanceHibernationEligibilityTest {
+ protected:
+  GlicInstanceEmbedderlessHibernationCustomGracePeriodTest()
+      : GlicInstanceHibernationEligibilityTest(
+            /*enabled_features=*/{
+                {kGlicHibernateEmbedderlessInstances,
+                 {{kGlicHibernateEmbedderlessGracePeriod.name, "30s"}}}}) {}
+};
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       UnbindingLastEmbedderHibernatesAfterGraceDelay) {
+  base::HistogramTester histogram_tester;
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+
+  // Bound instances must not hibernate on the embedderless timer.
+  task_environment_.FastForwardBy(base::Minutes(5));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Seconds(119));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(instance->IsHibernated());
+  histogram_tester.ExpectUniqueSample("Glic.Instance.Hibernation.Embedderless",
+                                      GlicHibernationTaskStatus::kNone, 1);
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       UnbindingOneOfTwoEmbeddersDoesNotHibernateUntilLastUnbound) {
+  TestTab first_tab(profile_, web_contents_factory_.get());
+  TestTab second_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&first_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->BindTabWithoutShowing(&second_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&first_tab.tab));
+  ASSERT_TRUE(instance->HasEmbedders());
+
+  task_environment_.FastForwardBy(base::Minutes(5));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&second_tab.tab));
+  ASSERT_FALSE(instance->HasEmbedders());
+
+  task_environment_.FastForwardBy(base::Seconds(119));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       DestroyingLastBoundTabHibernatesAfterGraceDelay) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+
+  // Destroying the tab's helper triggers `OnBoundTabDestroyed()`.
+  test_tab.helper.reset();
+  ASSERT_FALSE(instance->HasEmbedders());
+
+  task_environment_.FastForwardBy(base::Seconds(119));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       RebindingEmbedderPreventsEmbedderlessHibernation) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  task_environment_.FastForwardBy(base::Minutes(5));
+  EXPECT_FALSE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       RebindingAndUnbindingAgainRestartsEmbedderlessGracePeriod) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  task_environment_.FastForwardBy(base::Seconds(50));
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  // Unbinding a second time must grant a full fresh grace period rather than
+  // firing when the original timer would have elapsed.
+  task_environment_.FastForwardBy(base::Seconds(119));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       HibernateStopsEmbedderlessHibernationTimer) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  instance->Hibernate(GlicHibernationReason::kAwakeLimit);
+  ASSERT_TRUE(instance->IsHibernated());
+
+  // Re-awakening without an embedder must not be hibernated by the stale timer
+  // from before `Hibernate()`.
+  instance->host().Awaken();
+  ASSERT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Minutes(5));
+  EXPECT_FALSE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       EmbedderlessHibernationSkipsIneligibleInstanceAtGracePeriodExpiry) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                 mojom::PromptType::kUnspecified);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+  ASSERT_FALSE(instance->IsEligibleForHibernation());
+
+  // Grace period expires while ineligible; instance stays awake and does not
+  // schedule a retry.
+  task_environment_.FastForwardBy(base::Minutes(2));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  RegisterConversation(*instance, "conv-1");
+  ASSERT_TRUE(instance->IsEligibleForHibernation());
+
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_FALSE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationTest,
+       EmbedderlessHibernationSucceedsIfBlockerClearsBeforeGracePeriodExpires) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+  ASSERT_FALSE(instance->IsEligibleForHibernation());
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponseReady(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  ASSERT_TRUE(instance->IsEligibleForHibernation());
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  EXPECT_TRUE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationKillswitchDisabledTest,
+       DoesNotHibernateWhenKillswitchDisabled) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Minutes(10));
+  EXPECT_FALSE(instance->IsHibernated());
+}
+
+TEST_F(GlicInstanceEmbedderlessHibernationCustomGracePeriodTest,
+       RespectsGracePeriodFeatureParam) {
+  TestTab test_tab(profile_, web_contents_factory_.get());
+
+  auto instance = CreateAwakeHiddenInstance();
+  instance->BindTabWithoutShowing(&test_tab.tab, GlicPinTrigger::kContextMenu,
+                                  /*pin_on_bind=*/false);
+  instance->UnbindEmbedder(SidePanelEmbedderKey(&test_tab.tab));
+
+  task_environment_.FastForwardBy(base::Seconds(29));
+  EXPECT_FALSE(instance->IsHibernated());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(instance->IsHibernated());
 }
 }  // namespace
 }  // namespace glic

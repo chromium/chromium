@@ -146,6 +146,13 @@ BASE_FEATURE(kGlicRemoveDaisyChainingWhenFreShowing,
 BASE_FEATURE(kGlicPreventHibernationBeforeConversationId,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Default-enabled platforms: all (killswitch for hibernating awake instances
+// that have no bound UI embedders after a grace period).
+BASE_FEATURE(kGlicHibernateEmbedderlessInstances,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+const base::FeatureParam<base::TimeDelta> kGlicHibernateEmbedderlessGracePeriod{
+    &kGlicHibernateEmbedderlessInstances, "grace_period", base::Minutes(2)};
+
 namespace {
 
 // Safety cap on how long a hidden guest WebContents is held awake while
@@ -1085,7 +1092,7 @@ void GlicInstanceImpl::UnbindEmbedder(EmbedderKey key,
   }
 
   MaybeDeactivateEmbedder(key);
-  embedders_.erase(key);
+  const bool removed_embedder = embedders_.erase(key) > 0;
 
   if (tab_group_binding_ && GetEmbedderBoundTabs().empty()) {
     UnbindTabGroup();
@@ -1094,6 +1101,10 @@ void GlicInstanceImpl::UnbindEmbedder(EmbedderKey key,
   NotifyVisibilityChange();
 
   UpdateFloatingPanelCanAttach();
+
+  if (removed_embedder) {
+    MaybeScheduleEmbedderlessHibernation();
+  }
 
   MaybeRemoveInstance(removal_reason);
 
@@ -1806,11 +1817,14 @@ void GlicInstanceImpl::OnBoundTabDestroyed(tabs::TabInterface* tab) {
     host_.SetDelegate(&empty_embedder_delegate_);
     ClearActiveEmbedderAndNotifyVisibilityChange();
   }
-  embedders_.erase(key);
+  const bool removed_embedder = embedders_.erase(key) > 0;
 
   NotifyVisibilityChange();
   UpdateFloatingPanelCanAttach();
   MaybeActivateForegroundEmbedder();
+  if (removed_embedder) {
+    MaybeScheduleEmbedderlessHibernation();
+  }
   MaybeRemoveInstance(InstanceRemovalReason::kUnbound);
 }
 
@@ -2462,6 +2476,7 @@ void GlicInstanceImpl::Hibernate(GlicHibernationReason reason) {
   }
   SetAwaitingResponse(false);
   has_input_submitted_in_current_web_client_ = false;
+  embedderless_hibernation_grace_timer_.Stop();
   const bool was_awake = host_.IsAwake();
   if (was_awake) {
     instance_metrics_.OnHibernated(reason);
@@ -2471,6 +2486,25 @@ void GlicInstanceImpl::Hibernate(GlicHibernationReason reason) {
     instance_metrics_.OnWebClientCleared();
     observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
   }
+}
+
+void GlicInstanceImpl::MaybeScheduleEmbedderlessHibernation() {
+  if (!base::FeatureList::IsEnabled(kGlicHibernateEmbedderlessInstances) ||
+      HasEmbedders() || IsHibernated()) {
+    return;
+  }
+  const base::TimeDelta grace_period =
+      std::max(kGlicHibernateEmbedderlessGracePeriod.Get(), base::TimeDelta());
+  embedderless_hibernation_grace_timer_.Start(
+      FROM_HERE, grace_period, this,
+      &GlicInstanceImpl::OnEmbedderlessHibernationGracePeriodExpired);
+}
+
+void GlicInstanceImpl::OnEmbedderlessHibernationGracePeriodExpired() {
+  if (HasEmbedders()) {
+    return;
+  }
+  HibernateIfEligible(GlicHibernationReason::kEmbedderless);
 }
 
 void GlicInstanceImpl::Shutdown() {

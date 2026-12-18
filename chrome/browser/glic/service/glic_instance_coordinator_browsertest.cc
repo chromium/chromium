@@ -2778,6 +2778,70 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(coordinator().GetInstances().size(), 1u);
 }
 
+class GlicInstanceCoordinatorEmbedderlessHibernationTest
+    : public GlicInstanceCoordinatorBrowserTest {
+ public:
+  GlicInstanceCoordinatorEmbedderlessHibernationTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        kGlicHibernateEmbedderlessInstances,
+        {{kGlicHibernateEmbedderlessGracePeriod.name, "100ms"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorEmbedderlessHibernationTest,
+    SwitchConversationHibernatesDetachedUsedInstanceAndPreservesResume) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * first_instance,
+                       OpenGlicForActiveTab());
+  base::WeakPtr<GlicInstanceImpl> weak_first = first_instance->GetWeakPtr();
+
+  // Simulate a committed conversation turn so `UnbindEmbedder()` keeps the tab
+  // pinned and `CanBeRemoved()` stays false after switching conversations.
+  auto conv_info = mojom::ConversationInfo::New();
+  conv_info->conversation_id = "conv-1";
+  conv_info->conversation_title = "First chat";
+  first_instance->RegisterConversation(std::move(conv_info), base::DoNothing());
+  first_instance->GetSharingManagerInternal().OnConversationTurnSubmitted();
+
+  // Clicking "Start new chat" switches to a new instance and unbinds `tab` from
+  // `first_instance`.
+  base::test::TestFuture<std::optional<mojom::SwitchConversationErrorReason>>
+      new_chat_future;
+  coordinator().SwitchConversation(
+      *first_instance, ShowOptions::ForSidePanel(*tab),
+      mojom::ConversationInfo::New(), new_chat_future.GetCallback());
+  ASSERT_FALSE(new_chat_future.Get().has_value());
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * second_instance,
+                       WaitForGlicOpen(tab));
+  EXPECT_NE(second_instance, first_instance);
+
+  // `first_instance` stays alive (pinned tab + recent-conversation metadata),
+  // but hibernates its `WebContents` after the grace delay.
+  ASSERT_TRUE(weak_first);
+  ASSERT_OK(WaitForGlicHibernated(first_instance));
+  EXPECT_FALSE(first_instance->HasEmbedders());
+  EXPECT_EQ(first_instance->GetSharingManagerInternal().GetNumPinnedTabs(), 1);
+  EXPECT_FALSE(second_instance->IsHibernated());
+
+  // Switching back to the prior conversation re-awakens and re-binds it.
+  auto resume_info = mojom::ConversationInfo::New();
+  resume_info->conversation_id = "conv-1";
+  resume_info->conversation_title = "First chat";
+  base::test::TestFuture<std::optional<mojom::SwitchConversationErrorReason>>
+      resume_future;
+  coordinator().SwitchConversation(
+      *second_instance, ShowOptions::ForSidePanel(*tab), std::move(resume_info),
+      resume_future.GetCallback());
+  ASSERT_FALSE(resume_future.Get().has_value());
+  ASSERT_OK(WaitForGlicOpen(first_instance));
+  EXPECT_FALSE(first_instance->IsHibernated());
+  EXPECT_EQ(GetInstanceForTab(tab), first_instance);
+}
+
 IN_PROC_BROWSER_TEST_F(
     GlicInstanceCoordinatorBrowserTest,
     ClosingLastTabDestroysActiveExperimentalTriggeringInstanceWithTabClosedReason) {

@@ -1635,6 +1635,8 @@ void GlicInstanceMetrics::OnHibernated(GlicHibernationReason reason) {
         return "DisconnectedClient";
       case GlicHibernationReason::kLockedFullscreen:
         return "LockedFullscreen";
+      case GlicHibernationReason::kEmbedderless:
+        return "Embedderless";
     }
     NOTREACHED();
   };

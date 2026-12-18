@@ -442,6 +442,9 @@ enum class GlicHibernationReason {
   kDisconnectedClient,
   // Entered locked fullscreen mode.
   kLockedFullscreen,
+  // The instance had no bound UI embedders until the embedderless hibernation
+  // grace period expired.
+  kEmbedderless,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/histograms.xml:GlicHibernationReason)
 

@@ -2670,6 +2670,10 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     <variant name="DisconnectedClient"
         summary="the hidden web client staying disconnected (e.g. error,
                  crash, or load failure) until the hibernation timer expired"/>
+    <variant name="Embedderless"
+        summary="the instance having no bound UI embedders (e.g. after
+                 switching conversations or closing bound tabs) until the
+                 grace period (default 2 minutes) expired"/>
     <variant name="Inactivity" summary="the 23-hour inactivity timeout"/>
     <variant name="LockedFullscreen" summary="entering locked fullscreen mode"/>
     <variant name="ModeratePressure"

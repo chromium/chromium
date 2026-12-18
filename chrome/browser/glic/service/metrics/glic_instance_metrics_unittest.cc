@@ -6448,6 +6448,7 @@ TEST_F(GlicInstanceMetricsTest, OnHibernated_RecordsAllReasons) {
       {GlicHibernationReason::kInactivity, "Inactivity"},
       {GlicHibernationReason::kDisconnectedClient, "DisconnectedClient"},
       {GlicHibernationReason::kLockedFullscreen, "LockedFullscreen"},
+      {GlicHibernationReason::kEmbedderless, "Embedderless"},
   };
 
   for (const auto& [reason, suffix] : kReasonSuffixes) {
