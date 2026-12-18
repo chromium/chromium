@@ -27,12 +27,18 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/compositor/layer.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "ui/display/test/test_screen.h"
+#endif
 
 namespace {
 
@@ -84,6 +90,14 @@ class DrivePickerHostViewTest : public ChromeViewsTestBase {
   }
 
  private:
+#if BUILDFLAG(IS_MAC)
+  // `ChromeViewsTestBase` uses the host's real display on macOS instead of an
+  // 800x600 test screen; register a deterministic 800x600 `TestScreen` before
+  // `ChromeViewsTestBase::SetUp()` so work-area clamping tests do not depend on
+  // the bot's display resolution.
+  display::test::TestScreen test_screen_{/*create_display=*/true,
+                                         /*register_screen=*/true};
+#endif
   std::unique_ptr<TestingProfile> profile_;
   MockBrowserWindowInterface mock_browser_window_interface_;
 
@@ -278,25 +292,17 @@ TEST_F(DrivePickerHostViewTest, OnTransitionToConsentRestoresConsentSize) {
   EXPECT_EQ(picker_widget_size, widget->GetClientAreaBoundsInScreen().size());
 }
 
-// TODO(crbug.com/598241215): Fails on Mac, where unit_tests use the real
-// display instead of an 800x600 test screen, so the height is never clamped.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent \
-  DISABLED_ConsentDialogClampsHeightToWorkAreaAndParent
-#else
-#define MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent \
-  ConsentDialogClampsHeightToWorkAreaAndParent
-#endif
-TEST_F(DrivePickerHostViewTest,
-       MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent) {
+TEST_F(DrivePickerHostViewTest, ConsentDialogClampsHeightToWorkAreaAndParent) {
   auto view = std::make_unique<DrivePickerHostView>(
       profile(), browser_window_interface(),
       drive_picker_host::DrivePickerHostRequest::RequestType::kConsentDialog);
 
-  // Default ChromeViewsTestBase screen is 800x600, shorter than
-  // `kConsentDialogSize.height()` (780), so preferred height is clamped below
-  // the work area height while width stays at `kConsentDialogSize.width()`.
+  // Test screen is 800x600, shorter than `kConsentDialogSize.height()` (780),
+  // so preferred height is clamped below the work area height while width stays
+  // at `kConsentDialogSize.width()`.
   const gfx::Size unclamped = DrivePickerHostView::kConsentDialogSize;
+  ASSERT_LT(display::Screen::Get()->GetPrimaryDisplay().work_area().height(),
+            unclamped.height());
   const gfx::Size work_area_clamped = view->GetPreferredSize();
   EXPECT_EQ(work_area_clamped.width(), unclamped.width());
   EXPECT_LT(work_area_clamped.height(), unclamped.height());
