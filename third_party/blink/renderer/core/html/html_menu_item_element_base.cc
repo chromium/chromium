@@ -617,18 +617,6 @@ void HTMLMenuItemElementBase::RemovedFrom(ContainerNode& insertion_point) {
   ResetAncestorElementCache();
 }
 
-bool HTMLMenuItemElementBase::IsVisibleInViewport() {
-  if (!owning_menu_element_) {
-    return false;
-  }
-  PhysicalRect owner_rect = owning_menu_element_->BoundingBox();
-  PhysicalRect menuitem_rect = BoundingBox();
-  LayoutUnit owner_top = owner_rect.Y();
-  LayoutUnit menuitem_top = menuitem_rect.Y();
-  return menuitem_top >= owner_top && menuitem_top + menuitem_rect.Height() <=
-                                          owner_top + owner_rect.Height();
-}
-
 // ----------------------------------------------------------------------------
 // HTMLMenuItemCheckableElementBase
 // ----------------------------------------------------------------------------

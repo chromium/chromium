@@ -46,10 +46,6 @@ class CORE_EXPORT HTMLMenuItemElementBase : public HTMLElement {
   void ParseAttribute(const AttributeModificationParams&) override;
   bool ShouldHaveFocusAppearance() const override;
 
-  // Returns true if this menuitem is scrolled into view within its ancestor
-  // menu owner element.
-  bool IsVisibleInViewport();
-
  protected:
   FocusableState SupportsFocus(UpdateBehavior update_behavior) const override;
 

@@ -11,8 +11,47 @@
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_menu_item_element_base.h"
 #include "third_party/blink/renderer/core/html/html_menu_owner_element.h"
+#include "third_party/blink/renderer/core/layout/layout_box.h"
+#include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 
 namespace blink {
+
+namespace {
+
+const Element* GetViewportContainer(const HTMLSelectElement& owner) {
+  return owner.UsesMenuList()
+             ? static_cast<const Element*>(owner.PopoverPickerElement())
+             : &owner;
+}
+
+const Element* GetViewportContainer(const HTMLMenuOwnerElement& owner) {
+  return &owner;
+}
+
+bool IsVisibleInViewport(const Element& item, const Element* container) {
+  if (!container || !item.GetLayoutObject()) {
+    return false;
+  }
+  const LayoutBox* container_box = container->GetLayoutBox();
+  if (!container_box) {
+    return false;
+  }
+  PhysicalRect local_rect =
+      container_box->AbsoluteToLocalRect(item.BoundingBoxForScrollIntoView());
+  PhysicalRect visible_rect;
+  if (const PaintLayerScrollableArea* scrollable_area =
+          container_box->GetScrollableArea()) {
+    local_rect.Move(scrollable_area->LocalToScrollOriginOffset());
+    visible_rect =
+        scrollable_area->VisibleScrollSnapportRect(kExcludeScrollbars);
+  } else {
+    visible_rect = container_box->PhysicalPaddingBoxRect();
+  }
+  return local_rect.Y() >= visible_rect.Y() &&
+         local_rect.Bottom() <= visible_rect.Bottom();
+}
+
+}  // namespace
 
 // This function returns any T descendant of owner_.
 template <typename OwnerType, typename ItemType>
@@ -183,7 +222,8 @@ template <typename OwnerType, typename T>
 void ElementList<OwnerType, T>::HandlePageUpDown(T& element,
                                                  PageKey page_key,
                                                  FocusParams& focus_params) {
-  if (!element.IsVisibleInViewport()) {
+  const Element* container = GetViewportContainer(owner_);
+  if (!IsVisibleInViewport(element, container)) {
     // If the element isn't visible at all right now, just scroll it into view
     // instead of moving focus to another element.
     element.scrollIntoViewIfNeeded(/*center_if_needed=*/false);
@@ -193,7 +233,7 @@ void ElementList<OwnerType, T>::HandlePageUpDown(T& element,
   switch (page_key) {
     case PageKey::kDown: {
       T* next_item = NextFocusableElement(element);
-      if (next_item && !next_item->IsVisibleInViewport()) {
+      if (next_item && !IsVisibleInViewport(*next_item, container)) {
         // The next item isn't visible, which means we were at the very bottom.
         // Scroll the current item to the top, and then focus the bottom one.
         ScrollIntoViewOptions* scroll_into_view_options =
@@ -206,7 +246,8 @@ void ElementList<OwnerType, T>::HandlePageUpDown(T& element,
       }
       // Then find the last item that is still in the view.
       T* next_focus = &element;
-      for (auto* current = &element; current && current->IsVisibleInViewport();
+      for (auto* current = &element;
+           current && IsVisibleInViewport(*current, container);
            current = NextFocusableElement(*current)) {
         next_focus = current;
       }
@@ -215,7 +256,7 @@ void ElementList<OwnerType, T>::HandlePageUpDown(T& element,
     }
     case PageKey::kUp: {
       T* previous_item = PreviousFocusableElement(element);
-      if (previous_item && !previous_item->IsVisibleInViewport()) {
+      if (previous_item && !IsVisibleInViewport(*previous_item, container)) {
         // The previous item isn't visible, which means we were at the very top.
         // Scroll the current item to the bottom, and then focus the top one.
         ScrollIntoViewOptions* scroll_into_view_options =
@@ -227,7 +268,8 @@ void ElementList<OwnerType, T>::HandlePageUpDown(T& element,
       }
       // Then find the first item that is in the view.
       T* next_focus = &element;
-      for (auto* current = &element; current && current->IsVisibleInViewport();
+      for (auto* current = &element;
+           current && IsVisibleInViewport(*current, container);
            current = PreviousFocusableElement(*current)) {
         next_focus = current;
       }

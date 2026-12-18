@@ -736,22 +736,6 @@ void HTMLOptionElement::DefaultEventHandler(Event& event) {
   }
 }
 
-bool HTMLOptionElement::IsVisibleInViewport() {
-  HTMLSelectElement* select = OwnerSelectElement();
-  if (!select) {
-    return false;
-  }
-
-  PhysicalRect listbox_rect =
-      select->UsesMenuList() ? select->PopoverPickerElement()->BoundingBox()
-                             : select->BoundingBox();
-  PhysicalRect option_rect = BoundingBox();
-  LayoutUnit listbox_top = listbox_rect.Y();
-  LayoutUnit option_top = option_rect.Y();
-  return option_top >= listbox_top && option_top + option_rect.Height() <=
-                                          listbox_top + listbox_rect.Height();
-}
-
 void HTMLOptionElement::DefaultEventHandlerInternal(Event& event) {
   if (nearest_ancestor_datalist_ && event.type() == event_type_names::kClick &&
       RuntimeEnabledFeatures::CustomizableComboboxEnabled()) {
