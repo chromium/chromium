@@ -243,6 +243,9 @@ bool OpenForeignSessionTab(BrowserWindowInterface* browser,
       SessionRestore::RestoreForeignSessionTab(
           browser->GetTabStripModel()->GetActiveWebContents(), *session_tab,
           disposition);
+  if (!web_contents) {
+    return false;
+  }
   PickUpCujController::NotifyRevisit(
       PickUpCujController::EntryPoint::kRecentTabs, web_contents);
   return true;

@@ -999,7 +999,11 @@ SessionsRestoreFunction::RestoreForeignSession(
 
 void SessionsRestoreFunction::OnRestoreForeignSessionWindows(
     std::vector<BrowserWindowInterface*> browsers) {
-  // Will always create one browser because we only restore one window per call.
+  if (browsers.empty()) {
+    Respond(Error(kRestoreSessionError));
+    return;
+  }
+  // Only restore one window per call.
   CHECK_EQ(1u, browsers.size(), base::NotFatalUntil::M161);
   Respond(GetRestoredWindowResult(ExtensionTabUtil::GetWindowId(browsers[0])));
 }

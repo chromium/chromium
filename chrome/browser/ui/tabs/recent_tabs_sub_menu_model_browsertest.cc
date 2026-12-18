@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/metrics/user_metrics_action.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -36,10 +37,12 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
+#include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_icon_controller.h"
@@ -53,6 +56,8 @@
 #include "chrome/test/base/menu_model_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/history/core/common/pref_names.h"
+#include "components/policy/core/common/policy_pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/sessions/content/content_test_helper.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "components/sessions/core/session_types.h"
@@ -69,6 +74,7 @@
 #include "components/sync/service/data_type_controller.h"
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
+#include "components/sync_sessions/fake_open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_service_impl.h"
 #include "components/sync_sessions/synced_session.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -973,6 +979,34 @@ IN_PROC_BROWSER_TEST_F(
   };
 
   VerifyModel(model, kData);
+}
+
+IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
+                       ForeignTabReportsRejectedWindowCreation) {
+  constexpr char kSessionTag[] = "other-device";
+  sync_sessions::FakeOpenTabsUIDelegate open_tabs;
+  const SessionID tab_id =
+      open_tabs.AddTabToForeignSession(kSessionTag, GURL("about:blank"))
+          ->tab_id;
+  auto open_in_new_window = [&] {
+    return remote_tabs_menu_util::OpenForeignSessionTab(
+        browser(), &open_tabs, kSessionTag, tab_id,
+        ui::mojom::WindowOpenDisposition::kNewWindow,
+        base::UserMetricsAction("RecentTabs"));
+  };
+  const size_t window_count = GlobalBrowserCollection::GetInstance()->GetSize();
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      static_cast<int>(policy::IncognitoModeAvailability::kForced));
+
+  EXPECT_FALSE(open_in_new_window());
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  prefs->SetInteger(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      static_cast<int>(policy::IncognitoModeAvailability::kEnabled));
+  EXPECT_TRUE(open_in_new_window());
 }
 
 IN_PROC_BROWSER_TEST_F(

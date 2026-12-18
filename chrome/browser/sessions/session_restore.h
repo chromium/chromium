@@ -12,6 +12,7 @@
 
 #include "base/callback_list.h"
 #include "base/gtest_prod_util.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
 #include "build/build_config.h"
@@ -87,14 +88,30 @@ class SessionRestore {
   SessionRestore(const SessionRestore&) = delete;
   SessionRestore& operator=(const SessionRestore&) = delete;
 
-  // Restores the last session. |behavior| is a bitmask of Behaviors, see it
-  // for details. If |browser| is non-null the tabs for the first window are
-  // added to it. Returns the last active browser.
+  // Restores the last session. `behavior` is a bitmask of Behaviors. If window
+  // creation is disallowed for the profile, no restore starts, even if a
+  // `browser` was supplied. Otherwise the first window may reuse `browser`.
+  // For synchronous restores, returns the last active browser,
+  // or nullptr if no browser was restored or restoration was canceled. For
+  // asynchronous restores, returns `browser` if restoration starts, otherwise
+  // nullptr; completion is reported separately.
   //
-  // If |startup_tabs| is non-empty, a tab is added for each of the URLs.
+  // If `startup_tabs` is non-empty, a tab is added for each of the URLs.
   static BrowserWindowInterface* RestoreSession(
       Profile* profile,
       BrowserWindowInterface* browser,
+      BehaviorBitmask behavior,
+      const StartupTabs& startup_tabs);
+
+  struct RestoreResult {
+    base::WeakPtr<BrowserWindowInterface> browser;
+    bool canceled = false;
+  };
+
+  // Restores synchronously. A canceled restore may still have a surviving
+  // window. Startup may use it, but must not fall back to creating another.
+  static RestoreResult RestoreSessionForStartup(
+      Profile* profile,
       BehaviorBitmask behavior,
       const StartupTabs& startup_tabs);
 
@@ -107,7 +124,8 @@ class SessionRestore {
 
   // Specifically used in the restoration of a foreign session.  This function
   // restores the given session windows to multiple browsers. Takes a callback
-  // that receives the created BrowserWindowInterfaces.
+  // that receives only the windows that were created. Rejected or canceled
+  // restores can produce an empty or partial result.
   static void RestoreForeignSessionWindows(
       Profile* profile,
       std::vector<const sessions::SessionWindow*>::const_iterator begin,
@@ -115,11 +133,12 @@ class SessionRestore {
       base::OnceCallback<void(std::vector<BrowserWindowInterface*>)> callback);
 
   // Specifically used in the restoration of a foreign session.  This method
-  // restores the given session tab to the browser of |source_web_contents| if
+  // restores the given session tab to the browser of `source_web_contents` if
   // the disposition is not NEW_WINDOW. Returns the WebContents corresponding
-  // to the restored tab. If |disposition| is CURRENT_TAB, |source_web_contents|
-  // may be destroyed. If |skip_renderer_creation| is true, depending on if
-  // |disposition| is BACKGROUND_TAB, lazily initialize tabs without a renderer.
+  // to the restored tab, or nullptr if restoration is rejected or a required
+  // window cannot be created. If `disposition` is CURRENT_TAB,
+  // `source_web_contents` may be destroyed. If `skip_renderer_creation` is
+  // true and `disposition` is BACKGROUND_TAB, initialize the tab lazily.
   static content::WebContents* RestoreForeignSessionTab(
       content::WebContents* source_web_contents,
       const sessions::SessionTab& tab,
@@ -186,6 +205,11 @@ class SessionRestore {
       base::ObserverList<SessionRestoreObserver>::Unchecked;
 
   SessionRestore();
+
+  static RestoreResult StartRestore(Profile* profile,
+                                    BrowserWindowInterface* browser,
+                                    BehaviorBitmask behavior,
+                                    const StartupTabs& startup_tabs);
 
   // Accessor for |*on_session_restored_callbacks_|. Creates a new object the
   // first time so that it always returns a valid object.

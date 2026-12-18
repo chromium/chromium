@@ -71,8 +71,10 @@ void AddRemoteTabFavicon(Profile* profile,
                          const GURL& url);
 
 // Opens the tab identified by `session_tag` and `tab_id` from another device
-// in `browser`. Records `user_action` immediately before restoring the tab.
-// Returns false if the tab is no longer known to `open_tabs`.
+// in `browser`. Records `user_action` for an attempted restore, even if a
+// required window cannot be created.
+// Returns false if the tab is no longer known to `open_tabs`, has no
+// navigations, or cannot be restored.
 bool OpenForeignSessionTab(BrowserWindowInterface* browser,
                            sync_sessions::OpenTabsUIDelegate* open_tabs,
                            const std::string& session_tag,

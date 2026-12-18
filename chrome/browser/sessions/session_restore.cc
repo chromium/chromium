@@ -374,7 +374,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
 
   bool synchronous() const { return synchronous_; }
 
-  BrowserWindowInterface* Restore() {
+  SessionRestore::RestoreResult Restore() {
     CHECK(!is_foreign_session_restore_, base::NotFatalUntil::M163);
     if (restore_browser_) {
       SessionServiceBase* service =
@@ -412,10 +412,10 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         loop.Run();
         quit_closure_for_sync_restore_ = base::OnceClosure();
       }
-      BrowserWindowInterface* browser =
+      auto result =
           ProcessSessionWindowsAndNotify(&windows_, active_window_id_);
       delete this;
-      return browser;
+      return result;
     }
 
     if (browser_) {
@@ -423,7 +423,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           ProfileBrowserCollection::GetForProfile(profile_));
     }
 
-    return browser_;
+    return {.browser = browser_ ? browser_->GetWeakPtr() : nullptr};
   }
 
   // Restore window(s) from a foreign session. Returns newly created
@@ -440,6 +440,9 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           BrowserTypeForWindowType((*i)->type), (*i)->bounds, (*i)->workspace,
           (*i)->visible_on_all_workspaces, (*i)->show_state, (*i)->app_name,
           (*i)->user_title, (*i)->extra_data, (*i)->window_id.id());
+      if (!window) {
+        break;
+      }
       windows.push_back(window);
 
       // A foreign session window will not contain tab groups, however an
@@ -457,10 +460,12 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     }
 
     // Always create in a new window.
-    FinishedTabCreation(true, true, restored_tabs);
+    FinishedTabCreation(/*created_tabbed_browser=*/true, restored_tabs);
 
-    SessionRestore::on_session_restored_callbacks()->Notify(
-        profile_, static_cast<int>(restored_tabs.size()));
+    if (!restore_canceled_) {
+      SessionRestore::on_session_restored_callbacks()->Notify(
+          profile_, static_cast<int>(restored_tabs.size()));
+    }
 
     return windows;
   }
@@ -488,7 +493,9 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
                                             /* from_user_gesture = */ true),
                   waap::NewWindowCreationSource::kSessionRestore)
             : browser_.get();
-    CHECK(browser);
+    if (!browser) {
+      return nullptr;
+    }
     RecordAppLaunchForTab(browser, tab, selected_index);
 
     WebContents* web_contents;
@@ -573,24 +580,36 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
   Profile* profile() { return profile_; }
 
  private:
+  BrowserWindowInterface* CreateWindowForRestore(
+      BrowserWindowCreateParams params,
+      waap::NewWindowCreationSource source) {
+    auto* browser = waap::CreateBrowserWindowAndRecordCreationSource(
+        std::move(params), source);
+    if (!browser) {
+      restore_canceled_ = true;
+    }
+    return browser;
+  }
+
   // Invoked when done with creating all the tabs/browsers.
   //
   // |created_tabbed_browser| indicates whether a tabbed browser was created,
   // or we used an existing tabbed browser.
   //
-  // If successful, this begins loading tabs and deletes itself when all tabs
-  // have been loaded.
+  // Starts loading surviving tabs even if a later window was rejected.
   //
   // Returns the BrowserWindowInterface that was created, if any.
   BrowserWindowInterface* FinishedTabCreation(
-      bool succeeded,
       bool created_tabbed_browser,
       std::vector<RestoredTab>& restored_tabs) {
     BrowserWindowInterface* browser = nullptr;
-    if (!created_tabbed_browser && always_create_tabbed_browser_) {
-      browser = waap::CreateBrowserWindowAndRecordCreationSource(
+    if (!restore_canceled_ && !created_tabbed_browser &&
+        always_create_tabbed_browser_) {
+      browser = CreateWindowForRestore(
           BrowserWindowCreateParams(profile_, false),
           waap::NewWindowCreationSource::kSessionRestoreFallback);
+    }
+    if (browser) {
       if (startup_tabs_.empty() ||
           (startup_tabs_.size() == 1 && whats_new::IsEnabled() &&
            startup_tabs_[0].url == whats_new::GetWebUIStartupURL())) {
@@ -607,12 +626,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     std::erase_if(restored_tabs,
                   [](RestoredTab& tab) { return tab.contents() == nullptr; });
 
-    if (succeeded) {
-      // Sort the tabs in the order they should be restored, and start loading
-      // them.
-      std::stable_sort(restored_tabs.begin(), restored_tabs.end());
-      SessionRestoreDelegate::RestoreTabs(restored_tabs, restore_started_);
-    }
+    std::stable_sort(restored_tabs.begin(), restored_tabs.end());
+    SessionRestoreDelegate::RestoreTabs(restored_tabs, restore_started_);
 
     if (!synchronous_) {
       // If we're not synchronous we need to delete ourself.
@@ -752,7 +767,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
             web_app_registry_ready_);
   }
 
-  BrowserWindowInterface* ProcessSessionWindowsAndNotify(
+  SessionRestore::RestoreResult ProcessSessionWindowsAndNotify(
       std::vector<std::unique_ptr<sessions::SessionWindow>>* windows,
       SessionID active_window_id) {
     int window_count = 0;
@@ -762,6 +777,16 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     BrowserWindowInterface* result =
         ProcessSessionWindows(windows, active_window_id, restored_tabs,
                               &window_count, &tab_count, &counts);
+    auto browser = result ? result->GetWeakPtr() : nullptr;
+    if (restore_canceled_) {
+      if (log_event_) {
+        LogSessionServiceRestoreCanceledEvent(profile_);
+      }
+      return {.browser = browser, .canceled = true};
+    }
+    // No remaining windows need the saved session data, even if the session
+    // was empty and there was no browser to return.
+    profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
     counts_.normal_windows += counts.normal_windows;
     counts_.app_windows += counts.app_windows;
     if (log_event_) {
@@ -771,7 +796,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     RecordTabWindowDiff(profile_, counts);
     SessionRestore::on_session_restored_callbacks()->Notify(
         profile_, static_cast<int>(restored_tabs.size()));
-    return result;
+    return {.browser = browser};
   }
 
   void PruneWindows(
@@ -812,13 +837,18 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       SessionRestore::StateCounts* counts) {
     DVLOG(1) << "ProcessSessionWindows " << windows->size();
 
+    if (GetBrowserWindowCreationStatusForProfile(*profile_) !=
+        BrowserWindowInterface::CreationStatus::kOk) {
+      restore_canceled_ = true;
+      return FinishedTabCreation(/*created_tabbed_browser=*/false,
+                                 restored_tabs);
+    }
+
     PruneWindows(windows);
 
     if (windows->empty()) {
-      // Restore was unsuccessful. The cookie/storage systems can also delete
-      // their data, since no session restore will happen at a later point.
-      profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
-      return FinishedTabCreation(false, false, restored_tabs);
+      return FinishedTabCreation(/*created_tabbed_browser=*/false,
+                                 restored_tabs);
     }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -834,6 +864,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     // After the for loop this contains the last TYPE_APP browser, or nullptr
     // if no TYPE_APP browser exists.
     BrowserWindowInterface* last_app_browser = nullptr;
+    base::WeakPtr<BrowserWindowInterface> last_restored_browser;
 
     // After the for loop, this contains the browser to activate, if one of the
     // windows has the same id as specified in active_window_id.
@@ -905,6 +936,13 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
             window->workspace, window->visible_on_all_workspaces, show_state,
             window->app_name, window->user_title, window->extra_data,
             window->window_id.id());
+#if BUILDFLAG(IS_CHROMEOS)
+        ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
+            "SessionRestore-CreateRestoredBrowser-End", false);
+#endif
+        if (!browser) {
+          break;
+        }
 
 #if BUILDFLAG(IS_CHROMEOS)
         aura::Window* browser_window = browser->GetWindow()->GetNativeWindow();
@@ -916,11 +954,10 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           occlusion_helper->DisableWindowAnimation(browser_window);
         }
 
-        ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-            "SessionRestore-CreateRestoredBrowser-End", false);
         ReportRestoredWindowCreated(browser_window);
 #endif
       }
+      last_restored_browser = browser->GetWeakPtr();
 
       // 2. Track TYPE_NORMAL browsers.
       if (is_normal_window) {
@@ -1014,7 +1051,11 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       last_normal_browser = browser_to_activate;
     }
 
-    if (last_normal_browser && !startup_tabs_.empty()) {
+    if (GetBrowserWindowCreationStatusForProfile(*profile_) ==
+        BrowserWindowInterface::CreationStatus::kErrorShuttingDown) {
+      restore_canceled_ = true;
+      browser_to_activate = nullptr;
+    } else if (last_normal_browser && !startup_tabs_.empty()) {
       browser_to_activate = OpenStartupUrls(last_normal_browser, startup_tabs_);
     }
 
@@ -1030,16 +1071,16 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     // FinishedTabCreation will create a new TabbedBrowser and add the urls to
     // it.
     BrowserWindowInterface* const finished_browser =
-        FinishedTabCreation(true, has_normal_browser, restored_tabs);
+        FinishedTabCreation(has_normal_browser, restored_tabs);
     if (finished_browser) {
       last_normal_browser = finished_browser;
     }
 
-    // Session cookies/storage needed for the session restore have now been
-    // recreated by RestoreTab so it's safe to start deleting leftover data.
-    profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
-
-    return last_normal_browser ? last_normal_browser : last_app_browser;
+    if (last_normal_browser || last_app_browser) {
+      return last_normal_browser ? last_normal_browser : last_app_browser;
+    }
+    // A canceled fallback can leave only a restored popup.
+    return restore_canceled_ ? last_restored_browser.get() : nullptr;
   }
 
   // Record an app launch event (if appropriate) for a tab which is about to
@@ -1430,10 +1471,11 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       }
     }
 
-    BrowserWindowInterface* browser_window =
-        waap::CreateBrowserWindowAndRecordCreationSource(
-            std::move(params), waap::NewWindowCreationSource::kSessionRestore);
-    g_is_any_session_restored = true;
+    BrowserWindowInterface* browser_window = CreateWindowForRestore(
+        std::move(params), waap::NewWindowCreationSource::kSessionRestore);
+    if (browser_window) {
+      g_is_any_session_restored = true;
+    }
     return browser_window;
   }
 
@@ -1497,17 +1539,17 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     if (last_normal_browser && !normal_startup_tabs.empty()) {
       AppendURLsToBrowser(last_normal_browser, normal_startup_tabs);
     }
-    if (!startup_tabs_from_last_and_urls_pref.empty()) {
+    if (!restore_canceled_ && !startup_tabs_from_last_and_urls_pref.empty()) {
       BrowserWindowCreateParams params(profile_, /*from_user_gesture=*/false);
       params.creation_source =
           BrowserWindowCreateParams::CreationSource::kLastAndUrlsStartupPref;
-      BrowserWindowInterface* new_browser =
-          waap::CreateBrowserWindowAndRecordCreationSource(
+      if (auto* new_browser = CreateWindowForRestore(
               std::move(params),
-              waap::NewWindowCreationSource::kSessionRestore);
-      AppendURLsToBrowser(new_browser, startup_tabs_from_last_and_urls_pref);
-      new_browser->GetWindow()->Show();
-      browser_to_activate = new_browser;
+              waap::NewWindowCreationSource::kSessionRestore)) {
+        AppendURLsToBrowser(new_browser, startup_tabs_from_last_and_urls_pref);
+        new_browser->GetWindow()->Show();
+        browser_to_activate = new_browser;
+      }
     }
     return browser_to_activate;
   }
@@ -1625,6 +1667,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
   // Set to true if reading the last commands encountered an error.
   bool read_error_ = false;
 
+  bool restore_canceled_ = false;
+
   base::WeakPtrFactory<SessionRestoreImpl> weak_factory_{this};
 };
 
@@ -1636,6 +1680,29 @@ BrowserWindowInterface* SessionRestore::RestoreSession(
     BrowserWindowInterface* browser,
     SessionRestore::BehaviorBitmask behavior,
     const StartupTabs& startup_tabs) {
+  auto result = StartRestore(profile, browser, behavior, startup_tabs);
+  return result.canceled ? nullptr : result.browser.get();
+}
+
+// static
+SessionRestore::RestoreResult SessionRestore::RestoreSessionForStartup(
+    Profile* profile,
+    BehaviorBitmask behavior,
+    const StartupTabs& startup_tabs) {
+  return StartRestore(profile, nullptr, behavior | SYNCHRONOUS, startup_tabs);
+}
+
+// static
+SessionRestore::RestoreResult SessionRestore::StartRestore(
+    Profile* profile,
+    BrowserWindowInterface* browser,
+    BehaviorBitmask behavior,
+    const StartupTabs& startup_tabs) {
+  CHECK(profile, base::NotFatalUntil::M163);
+  if (GetBrowserWindowCreationStatusForProfile(*profile) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    return {.browser = nullptr, .canceled = true};
+  }
 #if DCHECK_IS_ON()
   // Profiles that are locked because they require signin should not be
   // restored.
@@ -1651,7 +1718,6 @@ BrowserWindowInterface* SessionRestore::RestoreSession(
   ash::BootTimesRecorder::Get()->AddLoginTimeMarker("SessionRestore-Start",
                                                     false);
 #endif
-  CHECK(profile, base::NotFatalUntil::M163);
   // TODO(crbug.com/590156006): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(SessionServiceFactory::GetForProfile(profile));
@@ -1722,6 +1788,11 @@ void SessionRestore::RestoreForeignSessionWindows(
     std::vector<const sessions::SessionWindow*>::const_iterator begin,
     std::vector<const sessions::SessionWindow*>::const_iterator end,
     base::OnceCallback<void(std::vector<BrowserWindowInterface*>)> callback) {
+  if (GetBrowserWindowCreationStatusForProfile(*profile) !=
+      BrowserWindowInterface::CreationStatus::kOk) {
+    std::move(callback).Run({});
+    return;
+  }
   StartupTabs startup_tabs;
   SessionRestoreImpl restorer(profile, nullptr, true, false, true,
                               /* restore_apps */ false,
@@ -1744,6 +1815,12 @@ WebContents* SessionRestore::RestoreForeignSessionTab(
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           source_web_contents);
   Profile* profile = browser->GetProfile();
+  const auto status = GetBrowserWindowCreationStatusForProfile(*profile);
+  if (status == BrowserWindowInterface::CreationStatus::kErrorShuttingDown ||
+      (disposition == ui::mojom::WindowOpenDisposition::kNewWindow &&
+       status != BrowserWindowInterface::CreationStatus::kOk)) {
+    return nullptr;
+  }
   StartupTabs startup_tabs;
   SessionRestoreImpl restorer(profile, browser, true, false, false,
                               /* restore_apps */ false,

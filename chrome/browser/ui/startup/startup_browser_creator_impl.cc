@@ -779,9 +779,9 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::RestoreOrCreateBrowser(
       restore_options |= SessionRestore::RESTORE_APPS;
     }
 
-    BrowserWindowInterface* browser_window = SessionRestore::RestoreSession(
-        profile_, nullptr, restore_options, tabs);
-    if (browser_window) {
+    auto result = SessionRestore::RestoreSessionForStartup(
+        profile_, restore_options, tabs);
+    if (result.browser) {
 #if BUILDFLAG(IS_LINUX)
       if (process_startup == chrome::startup::IsProcessStartup::kYes) {
         // Session-restored windows leave the launch token for any new window
@@ -796,7 +796,10 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::RestoreOrCreateBrowser(
         }
       }
 #endif
-      return browser_window;
+      return result.browser.get();
+    }
+    if (result.canceled) {
+      return nullptr;
     }
   } else if (behavior == BrowserOpenBehavior::USE_EXISTING ||
              behavior ==

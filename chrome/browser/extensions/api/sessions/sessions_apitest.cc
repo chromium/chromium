@@ -606,6 +606,25 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionWindow) {
   EXPECT_EQ(restored_id, api_test_utils::GetInteger(window, "id"));
 }
 
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionTab) {
+  CreateSessionModels();
+  auto* tab_list = GetTabListInterface();
+  const int tab_count = tab_list->GetTabCount();
+  const size_t window_count = GlobalBrowserCollection::GetInstance()->GetSize();
+
+  const base::DictValue restored_session =
+      utils::ToDict(utils::RunFunctionAndReturnSingleResult(
+          CreateFunction<SessionsRestoreFunction>(true).get(), "[\"tag3.5\"]",
+          GetProfile()));
+
+  EXPECT_EQ(tab_count + 1, tab_list->GetTabCount());
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+  const base::DictValue restored_tab =
+      api_test_utils::GetDict(restored_session, "tab");
+  EXPECT_EQ("http://foo/1", api_test_utils::GetString(restored_tab, "url"));
+  EXPECT_TRUE(api_test_utils::GetBoolean(restored_tab, "active"));
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest,
                        RestoreLocalSessionWhenWindowCreationDisallowed) {
@@ -643,6 +662,29 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest,
   }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest,
+                       RestoreForeignSessionWhenWindowCreationDisallowed) {
+  CreateSessionModels();
+  auto* tab_list = GetTabListInterface();
+  const int tab_count = tab_list->GetTabCount();
+  const size_t window_count = GlobalBrowserCollection::GetInstance()->GetSize();
+  IncognitoModePrefs::SetAvailability(
+      GetProfile()->GetPrefs(), policy::IncognitoModeAvailability::kForced);
+
+  EXPECT_EQ("Failed to restore session.",
+            utils::RunFunctionAndReturnError(
+                CreateFunction<SessionsRestoreFunction>(true).get(),
+                "[\"tag3.3\"]", GetProfile()));
+  EXPECT_EQ(tab_count, tab_list->GetTabCount());
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+
+  EXPECT_TRUE(utils::RunFunctionAndReturnSingleResult(
+      CreateFunction<SessionsRestoreFunction>(true).get(), "[\"tag3.5\"]",
+      GetProfile()));
+  EXPECT_EQ(tab_count + 1, tab_list->GetTabCount());
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+}
 
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionInvalidId) {
   CreateSessionModels();

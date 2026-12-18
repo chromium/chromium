@@ -10,6 +10,7 @@
 
 #include "base/barrier_callback.h"
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -162,9 +163,11 @@ void SessionRestore::RestoreForeignSessionWindows(
   size_t window_count = std::distance(begin, end);
   // Wait for `window_count` callbacks.
   auto barrier_callback = base::BarrierCallback<BrowserWindowInterface*>(
-      window_count, std::move(callback));
-  std::vector<BrowserWindowInterface*> windows;
-  windows.reserve(window_count);
+      window_count,
+      base::BindOnce([](std::vector<BrowserWindowInterface*> windows) {
+        std::erase(windows, nullptr);
+        return windows;
+      }).Then(std::move(callback)));
   for (auto it = begin; it != end; ++it) {
     BrowserWindowCreateParams params(*profile,
                                      /*from_user_gesture=*/false);

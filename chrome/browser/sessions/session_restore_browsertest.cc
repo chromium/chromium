@@ -13,6 +13,7 @@
 #include <ranges>
 #include <set>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -86,6 +87,7 @@
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_types.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -117,6 +119,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
+#include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -126,6 +129,7 @@
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_content_annotations/core/page_content_annotations_switches.h"
 #include "components/page_content_annotations/core/page_content_extraction_types.h"
+#include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/saved_tab_groups/internal/saved_tab_group_model.h"
@@ -1374,6 +1378,53 @@ class SessionRestoreCompleteCounter : public SessionRestoreObserver {
   bool was_restoring_in_callback_ = true;
 };
 
+class WindowCreationDisallowedOnSessionReadObserver
+    : public SessionRestoreObserver {
+ public:
+  explicit WindowCreationDisallowedOnSessionReadObserver(bool expect_windows)
+      : expect_windows_(expect_windows) {
+    SessionRestore::AddObserver(this);
+  }
+  ~WindowCreationDisallowedOnSessionReadObserver() {
+    SessionRestore::RemoveObserver(this);
+  }
+
+  void OnGotSession(
+      Profile* profile,
+      bool for_app,
+      const std::vector<const sessions::SessionWindow*>& windows) override {
+    EXPECT_EQ(expect_windows_, !windows.empty());
+    profile->GetPrefs()->SetInteger(
+        policy::policy_prefs::kIncognitoModeAvailability,
+        static_cast<int>(policy::IncognitoModeAvailability::kForced));
+  }
+
+ private:
+  const bool expect_windows_;
+};
+
+class WindowCreationDisallowedOnBrowserCreatedObserver
+    : public BrowserCollectionObserver {
+ public:
+  WindowCreationDisallowedOnBrowserCreatedObserver() {
+    observation_.Observe(GlobalBrowserCollection::GetInstance());
+  }
+
+  void OnBrowserCreated(BrowserWindowInterface* browser) override {
+    browsers_.push_back(browser);
+    browser->GetProfile()->GetPrefs()->SetInteger(
+        policy::policy_prefs::kIncognitoModeAvailability,
+        static_cast<int>(policy::IncognitoModeAvailability::kForced));
+  }
+
+  const auto& browsers() const { return browsers_; }
+
+ private:
+  std::vector<raw_ptr<BrowserWindowInterface>> browsers_;
+  base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
+      observation_{this};
+};
+
 // Observes tab strip additions to sample IsAnySessionCurrentlyRestoring() while
 // a foreign tab restore is taking place.
 class ForeignTabRestoreObserver : public TabStripModelObserver {
@@ -1405,6 +1456,189 @@ class ForeignTabRestoreObserver : public TabStripModelObserver {
 };
 
 }  // namespace
+
+IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
+                       RejectsRestoreWhenWindowCreationDisallowed) {
+  Profile* profile = browser()->GetProfile();
+  profile->GetPrefs()->SetInteger(
+      policy::policy_prefs::kIncognitoModeAvailability,
+      static_cast<int>(policy::IncognitoModeAvailability::kForced));
+
+  const auto events_before = GetSessionServiceEvents(profile);
+  SessionRestoreCompleteCounter counter;
+  EXPECT_EQ(nullptr,
+            SessionRestore::RestoreSession(
+                profile, browser(), SessionRestore::RESTORE_BROWSER, {}));
+  EXPECT_FALSE(SessionRestore::IsRestoring(profile));
+  EXPECT_FALSE(KeepAliveRegistry::GetInstance()->IsOriginRegistered(
+      KeepAliveOrigin::SESSION_RESTORE));
+  EXPECT_EQ(0, counter.count());
+  EXPECT_EQ(events_before.size(), GetSessionServiceEvents(profile).size());
+}
+
+class SessionRestoreWindowCreationDisallowedTest
+    : public SessionRestoreTest,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {};
+
+IN_PROC_BROWSER_TEST_P(SessionRestoreWindowCreationDisallowedTest,
+                       CancelsDuringSessionRead) {
+  Profile* profile = browser()->GetProfile();
+  const auto [synchronous, has_saved_session] = GetParam();
+  const size_t browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  if (has_saved_session) {
+    SessionServiceFactory::ShutdownForProfile(profile);
+    SessionServiceFactory::GetForProfileForSessionRestore(profile);
+  }
+  SessionRestoreCompleteCounter counter;
+  WindowCreationDisallowedOnSessionReadObserver creation_observer(
+      has_saved_session);
+  SessionRestore::BehaviorBitmask behavior =
+      SessionRestore::RESTORE_BROWSER |
+      SessionRestore::ALWAYS_CREATE_TABBED_BROWSER;
+  if (synchronous) {
+    behavior |= SessionRestore::SYNCHRONOUS;
+  }
+
+  EXPECT_EQ(nullptr,
+            SessionRestore::RestoreSession(profile, nullptr, behavior, {}));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !SessionRestore::IsRestoring(profile); }));
+
+  EXPECT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
+            GetBrowserWindowCreationStatusForProfile(*profile));
+  EXPECT_EQ(browser_count, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(counter.count(), 1);
+  EXPECT_EQ(counter.last_normal_windows(), 0);
+  EXPECT_EQ(counter.last_app_windows(), 0);
+  EXPECT_FALSE(counter.was_restoring_in_callback());
+  EXPECT_FALSE(KeepAliveRegistry::GetInstance()->IsOriginRegistered(
+      KeepAliveOrigin::SESSION_RESTORE));
+  const auto events = GetSessionServiceEvents(profile);
+  ASSERT_FALSE(events.empty());
+  EXPECT_EQ(SessionServiceEventLogType::kRestoreCanceled, events.back().type);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SessionRestoreWindowCreationDisallowedTest,
+                         testing::Combine(testing::Bool(), testing::Bool()));
+
+IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
+                       StartupDoesNotRetryCanceledSessionRestore) {
+  // Make a fallback window possible again just before startup regains control.
+  class AllowWindowCreationOnCompletion : public SessionRestoreCompleteCounter {
+    void OnProfileSessionRestored(Profile* profile,
+                                  int normal_windows,
+                                  int app_windows) override {
+      SessionRestoreCompleteCounter::OnProfileSessionRestored(
+          profile, normal_windows, app_windows);
+      profile->GetPrefs()->ClearPref(
+          policy::policy_prefs::kIncognitoModeAvailability);
+    }
+  } completion_observer;
+  WindowCreationDisallowedOnSessionReadObserver disallow(
+      /*expect_windows=*/false);
+  Profile* profile = browser()->GetProfile();
+  const size_t window_count = GlobalBrowserCollection::GetInstance()->GetSize();
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  StartupBrowserCreatorImpl startup(base::FilePath(), command_line,
+                                    chrome::startup::IsFirstRun::kNo);
+  startup.Launch(profile, chrome::startup::IsProcessStartup::kYes,
+                 /*restore_tabbed_browser=*/true);
+
+  EXPECT_EQ(1, completion_observer.count());
+  EXPECT_EQ(BrowserWindowInterface::CreationStatus::kOk,
+            GetBrowserWindowCreationStatusForProfile(*profile));
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+}
+
+enum class PartialRestoreCase { kLocal, kForeign, kLocalWithStartupTab };
+
+class SessionRestorePartialCreationFailureTest
+    : public SessionRestoreTest,
+      public testing::WithParamInterface<PartialRestoreCase> {};
+
+IN_PROC_BROWSER_TEST_P(SessionRestorePartialCreationFailureTest,
+                       FinishesCreatedTabsWithoutReportingSuccess) {
+  Profile* profile = browser()->GetProfile();
+  ScopedKeepAlive keep_alive(KeepAliveOrigin::SESSION_RESTORE,
+                             KeepAliveRestartOption::DISABLED);
+  ScopedProfileKeepAlive profile_keep_alive(
+      profile, ProfileKeepAliveOrigin::kBrowserWindow);
+  if (GetParam() != PartialRestoreCase::kForeign) {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
+    ASSERT_TRUE(AddTabAtIndexToBrowser(browser(), 1, GetUrl2(),
+                                       ui::PAGE_TRANSITION_TYPED));
+    browser()->GetTabStripModel()->ActivateTabAt(0);
+    BrowserWindowInterface* second_browser = CreateBrowser(profile);
+    SessionServiceFactory::ShutdownForProfile(profile);
+    CloseBrowserSynchronously(second_browser);
+    CloseBrowserSynchronously(browser());
+    SessionServiceFactory::GetForProfileForSessionRestore(profile);
+  }
+  WindowCreationDisallowedOnBrowserCreatedObserver creation_observer;
+  base::MockRepeatingCallback<void(Profile*, int)> callback;
+  EXPECT_CALL(callback, Run).Times(0);
+  auto subscription =
+      SessionRestore::RegisterOnSessionRestoredCallback(callback.Get());
+
+  if (GetParam() == PartialRestoreCase::kForeign) {
+    sessions::SessionWindow first;
+    sessions::SessionWindow second;
+    for (auto* window : {&first, &second}) {
+      for (const GURL& url : {GetUrl1(), GetUrl2()}) {
+        auto tab = std::make_unique<sessions::SessionTab>();
+        tab->tab_visual_index = window->tabs.size();
+        tab->current_navigation_index = 0;
+        tab->navigations.push_back(
+            ContentTestHelper::CreateNavigation(url.spec(), "restored"));
+        window->tabs.push_back(std::move(tab));
+      }
+      window->selected_tab_index = 0;
+    }
+    std::vector<const sessions::SessionWindow*> session = {&first, &second};
+    base::test::TestFuture<std::vector<BrowserWindowInterface*>> future;
+    SessionRestore::RestoreForeignSessionWindows(
+        profile, session.begin(), session.end(), future.GetCallback());
+    EXPECT_EQ(1u, future.Get().size());
+  } else {
+    StartupTabs startup_tabs;
+    if (GetParam() == PartialRestoreCase::kLocalWithStartupTab) {
+      startup_tabs.emplace_back(GetUrl3());
+    }
+    EXPECT_EQ(nullptr, SessionRestore::RestoreSession(
+                           profile, nullptr,
+                           SessionRestore::SYNCHRONOUS |
+                               SessionRestore::RESTORE_BROWSER |
+                               SessionRestore::ALWAYS_CREATE_TABBED_BROWSER,
+                           startup_tabs));
+  }
+
+  ASSERT_EQ(1u, creation_observer.browsers().size());
+  auto* restored = creation_observer.browsers()[0].get();
+  if (GetParam() == PartialRestoreCase::kLocalWithStartupTab) {
+    ASSERT_EQ(3, restored->GetTabStripModel()->count());
+    auto* active = restored->GetTabStripModel()->GetActiveWebContents();
+    EXPECT_TRUE(base::test::RunUntil([&] {
+      return active->GetPrimaryMainFrame()->GetLastCommittedURL() == GetUrl3();
+    }));
+    return;
+  }
+  ASSERT_EQ(2, restored->GetTabStripModel()->count());
+  ASSERT_EQ(0, restored->GetTabStripModel()->active_index());
+  auto* background_tab = restored->GetTabStripModel()->GetWebContentsAt(1);
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return background_tab->GetPrimaryMainFrame()->GetLastCommittedURL() ==
+           GetUrl2();
+  }));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SessionRestorePartialCreationFailureTest,
+    testing::Values(PartialRestoreCase::kLocal,
+                    PartialRestoreCase::kForeign,
+                    PartialRestoreCase::kLocalWithStartupTab));
 
 // Restoring a session from another device is not a restore of this profile's
 // own session, so observers must not be told one completed, and
@@ -6114,6 +6348,67 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreStaleSessionCookieDeletionTest,
   EXPECT_TRUE(HasCookie(new_browser, "other_page_session_cookie"));
   EXPECT_FALSE(HasCookie(new_browser, "other_page_session_stale_cookie"));
 }
+
+class SessionRestoreLateCreationFailureTest
+    : public SessionRestoreStaleSessionCookieDeletionTest,
+      public testing::WithParamInterface<bool> {};
+
+IN_PROC_BROWSER_TEST_P(SessionRestoreLateCreationFailureTest,
+                       CancelsWithoutDeletingStaleSessionData) {
+  Profile* profile = browser()->GetProfile();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetUrl1()));
+  const GURL cookie_url = https_server()->GetURL("b.test", "/empty.html");
+  ASSERT_TRUE(SetCookie("unrestored_session", cookie_url, base::Time(),
+                        base::Time::Now() - base::Days(8)));
+  profile->GetDefaultStoragePartition()
+      ->OverrideDeleteStaleSessionCleanupDelayForTesting(base::TimeDelta());
+
+  StartupTabs startup_tabs;
+  if (GetParam()) {
+    startup_tabs.emplace_back(GetUrl2(),
+                              StartupTab::Type::kFromLastAndUrlsStartupPref);
+  } else {
+    // A popup-only session needs a new tabbed browser after restoring its tabs.
+    SessionServiceFactory::GetForProfile(profile)->SetWindowType(
+        browser()->GetSessionID(), BrowserWindowInterface::TYPE_POPUP);
+  }
+  ScopedKeepAlive keep_alive(KeepAliveOrigin::SESSION_RESTORE,
+                             KeepAliveRestartOption::DISABLED);
+  ScopedProfileKeepAlive profile_keep_alive(
+      profile, ProfileKeepAliveOrigin::kBrowserWindow);
+  SessionServiceFactory::ShutdownForProfile(profile);
+  CloseBrowserSynchronously(browser());
+  SessionServiceFactory::GetForProfileForSessionRestore(profile);
+
+  WindowCreationDisallowedOnBrowserCreatedObserver creation_observer;
+  base::MockRepeatingCallback<void(Profile*, int)> callback;
+  EXPECT_CALL(callback, Run).Times(0);
+  auto subscription =
+      SessionRestore::RegisterOnSessionRestoredCallback(callback.Get());
+
+  auto result = SessionRestore::RestoreSessionForStartup(
+      profile,
+      SessionRestore::RESTORE_BROWSER |
+          SessionRestore::ALWAYS_CREATE_TABBED_BROWSER,
+      startup_tabs);
+  EXPECT_TRUE(result.canceled);
+  ASSERT_EQ(1u, creation_observer.browsers().size());
+  auto* restored = creation_observer.browsers()[0].get();
+  EXPECT_EQ(restored, result.browser.get());
+  EXPECT_EQ(GetParam() ? BrowserWindowInterface::TYPE_NORMAL
+                       : BrowserWindowInterface::TYPE_POPUP,
+            restored->GetType());
+  const auto events = GetSessionServiceEvents(profile);
+  ASSERT_FALSE(events.empty());
+  EXPECT_EQ(SessionServiceEventLogType::kRestoreCanceled, events.back().type);
+
+  content::RunAllTasksUntilIdle();
+  EXPECT_TRUE(HasCookie(restored, "unrestored_session"));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SessionRestoreLateCreationFailureTest,
+                         testing::Bool());
 
 class SavedTabGroupSessionRestoreTest : public SessionRestoreTest {
  public:
