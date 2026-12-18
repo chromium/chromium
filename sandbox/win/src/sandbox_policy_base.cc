@@ -660,6 +660,11 @@ ResultCode PolicyBase::InitProcess(HANDLE process_handle,
     }
   }
 
+  ResultCode ret = target->VerifySentinels();
+  if (ret != SBOX_ALL_OK) {
+    return ret;
+  }
+
   if (config()->zero_appshim()) {
     if (!ApplyZeroAppShimToSuspendedProcess(target->Process())) {
       return SBOX_ERROR_DISABLING_APPHELP;
@@ -672,7 +677,7 @@ ResultCode PolicyBase::InitProcess(HANDLE process_handle,
   }
 
   dispatcher_ = std::make_unique<TopLevelDispatcher>(this);
-  ResultCode ret = SetupAllInterceptions(*target);
+  ret = SetupAllInterceptions(*target);
 
   if (ret != SBOX_ALL_OK)
     return ret;

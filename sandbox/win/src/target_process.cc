@@ -106,7 +106,7 @@ TargetProcess::~TargetProcess() {
 ResultCode TargetProcess::TransferVariable(const void* local_address,
                                            void* target_address,
                                            size_t size) {
-  if (!process_handle_.is_valid()) {
+  if (!sentinels_verified_ || !process_handle_.is_valid()) {
     return SBOX_ERROR_UNEXPECTED_CALL;
   }
   SIZE_T written;
@@ -130,9 +130,9 @@ ResultCode TargetProcess::Init(
     uint32_t shared_IPC_size,
     ThreadPool* thread_pool,
     DWORD* win_error) {
-  ResultCode ret = VerifySentinels();
-  if (ret != SBOX_ALL_OK)
-    return ret;
+  if (!sentinels_verified_) {
+    return SBOX_ERROR_UNEXPECTED_CALL;
+  }
   // We need to map the shared memory on the target. This is necessary for
   // any IPC that needs to take place, even if the target has not yet hit
   // the main( ) function or even has initialized the CRT. So here we set
@@ -189,8 +189,8 @@ ResultCode TargetProcess::Init(
   // Set the global variables in the target. These are not used on the broker.
   size_t transfer_shared_IPC_size = shared_IPC_size;
   static_assert(sizeof(g_shared_IPC_size) == sizeof(transfer_shared_IPC_size));
-  ret = TransferVariable(&transfer_shared_IPC_size, &g_shared_IPC_size,
-                         sizeof(g_shared_IPC_size));
+  ResultCode ret = TransferVariable(
+      &transfer_shared_IPC_size, &g_shared_IPC_size, sizeof(g_shared_IPC_size));
   if (SBOX_ALL_OK != ret) {
     *win_error = ::GetLastError();
     return ret;
@@ -251,7 +251,7 @@ void TargetProcess::Terminate() {
 }
 
 ResultCode TargetProcess::VerifySentinels() {
-  if (!process_handle_.is_valid()) {
+  if (sentinels_verified_ || !process_handle_.is_valid()) {
     return SBOX_ERROR_UNEXPECTED_CALL;
   }
   DWORD value = 0;
@@ -274,6 +274,7 @@ ResultCode TargetProcess::VerifySentinels() {
   if (value != g_sentinel_value_end)
     return SBOX_ERROR_MISMATCH_SENTINEL_VALUE;
 
+  sentinels_verified_ = true;
   return SBOX_ALL_OK;
 }
 

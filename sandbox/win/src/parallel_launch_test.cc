@@ -37,6 +37,9 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/win/scoped_process_information.h"
 #include "sandbox/win/src/broker_services.h"
+#include "sandbox/win/src/interceptors.h"
+#include "sandbox/win/src/sandbox_types.h"
+#include "sandbox/win/src/target_process.h"
 #include "sandbox/win/tests/common/controller.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
@@ -94,6 +97,83 @@ class ParallelLaunchTest : public testing::Test {
  private:
   std::unique_ptr<base::test::TaskEnvironment> task_environment_;
 };
+
+SANDBOX_INTERCEPT DWORD g_sentinel_value_start;
+SANDBOX_INTERCEPT OriginalFunctions g_originals;
+
+namespace {
+
+// Written into a suspended child by TargetProcessTest.
+DWORD g_transfer_destination = 0;
+
+class MutatingTarget_TestBrokerServicesDelegate
+    : public TestBrokerServicesDelegateBase {
+ public:
+  explicit MutatingTarget_TestBrokerServicesDelegate(
+      base::OnceCallback<void(HANDLE)> mutate_target)
+      : mutate_target_(std::move(mutate_target)) {}
+
+  base::win::ScopedProcessInformation TakeObservedTarget() {
+    return std::move(observed_target_);
+  }
+
+ protected:
+  base::OnceCallback<CreateTargetResult()> WrapCreationTask(
+      base::OnceCallback<CreateTargetResult()> task) override {
+    // Each delegate mutates a single launch.
+    CHECK(mutate_target_);
+    // The test keeps this delegate alive until the reply runs.
+    return base::BindOnce(
+        [](MutatingTarget_TestBrokerServicesDelegate* self,
+           base::OnceCallback<void(HANDLE)> mutate_target,
+           base::OnceCallback<CreateTargetResult()> task) {
+          CreateTargetResult result = std::move(task).Run();
+          CHECK_EQ(SBOX_ALL_OK, result.result_code);
+          CHECK(result.process_info.IsValid());
+          CHECK(self->observed_target_.DuplicateFrom(result.process_info));
+          std::move(mutate_target).Run(result.process_info.process_handle());
+          return result;
+        },
+        base::Unretained(this), std::move(mutate_target_), std::move(task));
+  }
+
+ private:
+  base::OnceCallback<void(HANDLE)> mutate_target_;
+  base::win::ScopedProcessInformation observed_target_;
+};
+
+// Launches a target, runs `mutate_target` on it before the broker initializes
+// it, and expects the launch to fail with `expected_result` and the target to
+// be terminated.
+void ExpectMutatedLaunchFails(base::OnceCallback<void(HANDLE)> mutate_target,
+                              ResultCode expected_result) {
+  BrokerServicesBase broker;
+  auto delegate = std::make_unique<MutatingTarget_TestBrokerServicesDelegate>(
+      std::move(mutate_target));
+  auto* delegate_ptr = delegate.get();
+  ASSERT_EQ(SBOX_ALL_OK, broker.Init(std::move(delegate)));
+
+  auto policy = broker.CreatePolicy();
+  EXPECT_EQ(SBOX_ALL_OK, policy->GetConfig()->SetTokenLevel(USER_INTERACTIVE,
+                                                            USER_LOCKDOWN));
+
+  base::test::TestFuture<base::win::ScopedProcessInformation, DWORD, ResultCode>
+      result;
+  broker.SpawnTargetAsync(WaitCommandTestRunner::CreateCommandLineForTesting(),
+                          std::move(policy), result.GetCallback());
+  auto [process_info, last_error, result_code] = result.Take();
+  EXPECT_EQ(expected_result, result_code);
+  EXPECT_FALSE(process_info.IsValid());
+
+  base::Process target(delegate_ptr->TakeObservedTarget().TakeProcessHandle());
+  ASSERT_TRUE(target.IsValid());
+  if (!target.WaitForExitWithTimeout(TestTimeouts::action_timeout(), nullptr)) {
+    EXPECT_TRUE(target.Terminate(1, /*wait=*/true));
+    FAIL() << "Failed launch did not terminate target process";
+  }
+}
+
+}  // namespace
 
 class SingleLaunch_TestBrokerServicesDelegate
     : public TestBrokerServicesDelegateBase {
@@ -254,6 +334,62 @@ TEST_F(ParallelLaunchTest, ParallelLaunch) {
       ::TerminateProcess(second_spawn_result.process_info.process_handle(), 0));
 
   ::WaitForMultipleObjects(2, handles, /*bWaitAll=*/TRUE, INFINITE);
+}
+
+TEST_F(ParallelLaunchTest, SentinelUnreadableFailsBeforeInterceptions) {
+  // Also protecting `g_originals` makes interception setup fail with a write
+  // error if it runs before sentinel verification.
+  ExpectMutatedLaunchFails(
+      base::BindOnce([](HANDLE child) {
+        DWORD old_protect = 0;
+        CHECK(::VirtualProtectEx(child, &g_sentinel_value_start,
+                                 sizeof(g_sentinel_value_start), PAGE_NOACCESS,
+                                 &old_protect));
+        CHECK(::VirtualProtectEx(child, &g_originals, sizeof(g_originals),
+                                 PAGE_NOACCESS, &old_protect));
+      }),
+      SBOX_ERROR_CANNOT_READ_SENTINEL_VALUE);
+}
+
+TEST_F(ParallelLaunchTest, SentinelMismatchFailsAndTerminatesChild) {
+  ExpectMutatedLaunchFails(
+      base::BindOnce([](HANDLE child) {
+        DWORD mismatched = ~g_sentinel_value_start;
+        SIZE_T written = 0;
+        CHECK(::WriteProcessMemory(child, &g_sentinel_value_start, &mismatched,
+                                   sizeof(mismatched), &written));
+        CHECK_EQ(sizeof(mismatched), written);
+      }),
+      SBOX_ERROR_MISMATCH_SENTINEL_VALUE);
+}
+
+TEST(TargetProcessTest, WritesRequireVerifiedSentinels) {
+  // A suspended copy of this binary has matching sentinels.
+  std::wstring command_line =
+      WaitCommandTestRunner::CreateCommandLineForTesting()
+          .GetCommandLineString();
+  STARTUPINFOW startup_info = {sizeof(startup_info)};
+  PROCESS_INFORMATION temp_process_info = {};
+  ASSERT_TRUE(::CreateProcessW(nullptr, command_line.data(), nullptr, nullptr,
+                               FALSE, CREATE_SUSPENDED, nullptr, nullptr,
+                               &startup_info, &temp_process_info));
+  base::win::ScopedProcessInformation process_info(temp_process_info);
+  // Terminates the child when destroyed.
+  TargetProcess target(process_info.process_handle());
+  DWORD source = 1;
+  DWORD win_error = 0;
+
+  EXPECT_EQ(SBOX_ERROR_UNEXPECTED_CALL,
+            target.TransferVariable(&source, &g_transfer_destination,
+                                    sizeof(source)));
+  EXPECT_EQ(
+      SBOX_ERROR_UNEXPECTED_CALL,
+      target.Init(nullptr, std::nullopt, std::nullopt, 0, nullptr, &win_error));
+
+  EXPECT_EQ(SBOX_ALL_OK, target.VerifySentinels());
+  EXPECT_EQ(SBOX_ALL_OK, target.TransferVariable(
+                             &source, &g_transfer_destination, sizeof(source)));
+  EXPECT_EQ(SBOX_ERROR_UNEXPECTED_CALL, target.VerifySentinels());
 }
 
 namespace {
