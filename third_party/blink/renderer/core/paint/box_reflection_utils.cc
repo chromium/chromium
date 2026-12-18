@@ -16,7 +16,8 @@
 namespace blink {
 
 BoxReflection BoxReflectionForPaintLayer(const PaintLayer& layer,
-                                         const ComputedStyle& style) {
+                                         const ComputedStyle& style,
+                                         bool include_mask) {
   const StyleReflection* reflect_style = style.BoxReflect();
 
   const LayoutBox* layout_box = layer.GetLayoutBox();
@@ -53,9 +54,8 @@ BoxReflection BoxReflectionForPaintLayer(const PaintLayer& layer,
   }
 
   const NinePieceImage& mask_nine_piece = reflect_style->Mask();
-  if (!mask_nine_piece.HasImage()) {
-    return BoxReflection(direction, offset, PaintRecord(), gfx::RectF(),
-                         /*origin_tainted=*/false);
+  if (!include_mask || !mask_nine_piece.HasImage()) {
+    return BoxReflection(direction, offset);
   }
 
   PhysicalRect mask_rect(PhysicalOffset(), stitched_size);
