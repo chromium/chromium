@@ -6,8 +6,11 @@
 import json
 import logging
 import os
+import select
+import socket
 import subprocess
 import tempfile
+import time
 from typing import List, Optional, Sequence
 
 import provision_starview
@@ -29,6 +32,8 @@ def resolve_devices(
         if len(parts) >= 2 and parts[1] == 'device':
             resolved.append(parts[0])
     if not resolved:
+        if os.environ.get('FUCHSIA_FASTBOOT_SERNUM'):
+            return [os.environ['FUCHSIA_FASTBOOT_SERNUM']]
         raise RuntimeError('No connected ADB devices found.')
     return resolved
 
@@ -87,12 +92,16 @@ def flash_device_if_needed(adb_path: str, serial: str) -> None:
         target_bid = json.load(f)['bid']
     assert target_bid, f'Empty bid in {build_info_path}'
 
-    current_bid = provision_starview.run_shell(
-        adb_path,
-        serial,
-        ['getprop', 'ro.build.version.incremental'],
-        timeout=30,
-    ).strip()
+    try:
+        current_bid = provision_starview.run_shell(
+            adb_path,
+            serial,
+            ['getprop', 'ro.build.version.incremental'],
+            timeout=30,
+        ).strip()
+    except (subprocess.SubprocessError, OSError) as e:
+        logging.warning('Failed to read build ID on %s: %s', serial, e)
+        current_bid = None
     if current_bid == target_bid:
         logging.info(
             'Device %s already on build %s; skipping flash', serial, target_bid
@@ -102,9 +111,45 @@ def flash_device_if_needed(adb_path: str, serial: str) -> None:
     logging.info(
         'Flashing %s from build %s to %s', serial, current_bid, target_bid
     )
-    provision_starview.run_adb(
-        adb_path, ['reboot', 'bootloader'], serial=serial, timeout=30
-    )
+    try:
+        provision_starview.run_adb(
+            adb_path, ['reboot', 'bootloader'], serial=serial, timeout=30
+        )
+    except (subprocess.SubprocessError, OSError) as e:
+        dmc_path = os.environ.get('DMC_PATH')
+        nodename = os.environ.get('FUCHSIA_NODENAME')
+        serial_socket = os.environ.get('FUCHSIA_SERIAL_SOCKET')
+        if not (dmc_path and nodename and serial_socket):
+            raise
+        logging.warning(
+            'ADB reboot bootloader failed on %s (%s); power-cycling %s and'
+            ' entering fastboot via serial socket.',
+            serial,
+            e,
+            nodename,
+        )
+        subprocess.run(
+            [
+                dmc_path,
+                'set-power-state',
+                '-nodename',
+                nodename,
+                '-state',
+                'cycle',
+            ],
+            check=True,
+            timeout=120,
+        )
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1.0)
+            sock.connect(serial_socket)
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                while select.select([sock], [], [], 0)[0]:
+                    if not sock.recv(65536):
+                        break
+                sock.sendall(b'\r\nf\r\n')
+                time.sleep(0.1)
 
     with tempfile.TemporaryDirectory() as isolate_dir:
         ffx_base = [

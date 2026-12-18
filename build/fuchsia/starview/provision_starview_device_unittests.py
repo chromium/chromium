@@ -6,8 +6,10 @@
 
 import json
 import os
+import socket
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -60,6 +62,28 @@ class ProvisionStarviewDeviceTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(RuntimeError):
                 provision_starview_device.resolve_devices('/usr/bin/adb')
+
+    @mock.patch('provision_starview.run_adb')
+    def test_resolve_devices_fastboot_sernum_fallback_and_precedence(
+        self, mock_adb: mock.MagicMock
+    ) -> None:
+        for out, env, want in (
+            ('u\toffline\n', {'FUCHSIA_FASTBOOT_SERNUM': 'fb'}, ['fb']),
+            (
+                'u\toffline\n',
+                {'ANDROID_SERIAL': 'a', 'FUCHSIA_FASTBOOT_SERNUM': 'fb'},
+                ['a'],
+            ),
+            ('u\tdevice\n', {'FUCHSIA_FASTBOOT_SERNUM': 'fb'}, ['u']),
+        ):
+            mock_adb.return_value = subprocess.CompletedProcess([], 0, out, '')
+            with mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(
+                    provision_starview_device.resolve_devices('adb'), want
+                )
+        self.assertEqual(
+            provision_starview_device.resolve_devices('adb', ('arg',)), ['arg']
+        )
 
     @mock.patch('provision_starview.run_shell')
     def test_force_stop_packages(self, mock_shell: mock.MagicMock) -> None:
@@ -309,6 +333,121 @@ class ProvisionStarviewDeviceTest(unittest.TestCase):
                         '/usr/bin/adb', 'usb-123'
                     )
             self.assertEqual(mock_run.call_args.args[0][0], ffx_path)
+
+    @mock.patch('time.monotonic', side_effect=[0.0, 0.0, 0.1, 10.0])
+    @mock.patch('subprocess.run')
+    @mock.patch(
+        'provision_starview.run_adb',
+        side_effect=subprocess.CalledProcessError(1, 'adb'),
+    )
+    @mock.patch(
+        'provision_starview.run_shell',
+        side_effect=subprocess.CalledProcessError(1, 'adb'),
+    )
+    def test_flash_device_serial_socket_fallback_on_adb_failure(
+        self, _shell, _adb, mock_run, _monotonic
+    ) -> None:
+        with tempfile.TemporaryDirectory() as src_root:
+            self._setup_bundle(src_root, bid='2')
+            self._setup_ffx(src_root)
+            sock_path = os.path.join(src_root, 'serial.sock')
+            ready, received = threading.Event(), bytearray()
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(sock_path)
+            server.listen(1)
+
+            def serve() -> None:
+                with server.accept()[0] as conn:
+                    conn.sendall(b'boot\r\n')
+                    ready.set()
+                    while chunk := conn.recv(4096):
+                        received.extend(chunk)
+
+            thread = threading.Thread(target=serve, daemon=True)
+            thread.start()
+            try:
+                with mock.patch(
+                    'provision_starview.DIR_SRC_ROOT', src_root
+                ), mock.patch.dict(
+                    os.environ,
+                    {
+                        'DMC_PATH': 'dmc',
+                        'FUCHSIA_NODENAME': 'n1',
+                        'FUCHSIA_SERIAL_SOCKET': sock_path,
+                    },
+                    clear=True,
+                ), mock.patch(
+                    'time.sleep', side_effect=lambda _: ready.wait(5)
+                ):
+                    provision_starview_device.flash_device_if_needed('adb', 'u')
+            finally:
+                server.close()
+                thread.join(timeout=5)
+            cmds = [c.args[0] for c in mock_run.call_args_list]
+            self.assertIn(b'\r\nf\r\n', bytes(received))
+            self.assertEqual(
+                cmds[0],
+                'dmc set-power-state -nodename n1 -state cycle'.split(),
+            )
+            self.assertEqual(
+                cmds[1][-4:], ['target', 'wait', '--state', 'fastboot']
+            )
+            self.assertEqual(cmds[2][-5:-3], ['target', 'flash'])
+
+    @mock.patch('subprocess.run')
+    @mock.patch('socket.socket')
+    @mock.patch(
+        'provision_starview.run_adb',
+        side_effect=subprocess.CalledProcessError(1, 'adb'),
+    )
+    @mock.patch('provision_starview.run_shell', return_value='1')
+    def test_flash_device_adb_reboot_failure_requires_all_fallback_env(
+        self, _shell, _adb, mock_sock, mock_run
+    ) -> None:
+        env = {
+            'DMC_PATH': 'dmc',
+            'FUCHSIA_NODENAME': 'n1',
+            'FUCHSIA_SERIAL_SOCKET': '/tmp/s.sock',
+        }
+        with tempfile.TemporaryDirectory() as src_root:
+            self._setup_bundle(src_root, bid='2')
+            self._setup_ffx(src_root)
+            with mock.patch('provision_starview.DIR_SRC_ROOT', src_root):
+                for missing in env:
+                    with self.subTest(missing=missing), mock.patch.dict(
+                        os.environ,
+                        {k: v for k, v in env.items() if k != missing},
+                        clear=True,
+                    ):
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            provision_starview_device.flash_device_if_needed(
+                                'adb', 'u'
+                            )
+            mock_run.assert_not_called()
+            mock_sock.assert_not_called()
+
+    @mock.patch('subprocess.run')
+    @mock.patch('socket.socket')
+    @mock.patch('provision_starview.run_adb')
+    @mock.patch(
+        'provision_starview.run_shell',
+        side_effect=subprocess.TimeoutExpired('adb', 30),
+    )
+    def test_flash_device_getprop_failure_adb_reboot_succeeds(
+        self, _mock_shell, mock_adb, mock_socket, mock_run
+    ) -> None:
+        with tempfile.TemporaryDirectory() as src_root:
+            self._setup_bundle(src_root, bid='2')
+            self._setup_ffx(src_root)
+            with mock.patch('provision_starview.DIR_SRC_ROOT', src_root):
+                provision_starview_device.flash_device_if_needed('adb', 'u')
+            cmds = [c.args[0] for c in mock_run.call_args_list]
+            mock_adb.assert_called_once()
+            mock_socket.assert_not_called()
+            self.assertEqual(
+                cmds[0][-4:], ['target', 'wait', '--state', 'fastboot']
+            )
+            self.assertEqual(cmds[1][-5:-3], ['target', 'flash'])
 
     @mock.patch('provision_starview_device.force_stop_packages')
     @mock.patch('provision_starview.run_shell')
