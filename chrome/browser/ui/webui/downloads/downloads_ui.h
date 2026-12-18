@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "build/build_config.h"
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "chrome/browser/ui/webui/webui_load_timer.h"
 #include "content/public/browser/webui_config.h"
@@ -22,6 +23,11 @@ class DownloadsUIConfig : public content::DefaultWebUIConfig<DownloadsUI> {
  public:
   DownloadsUIConfig();
   ~DownloadsUIConfig() override;
+
+#if BUILDFLAG(IS_ANDROID)
+  // content::WebUIConfig:
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
+#endif  // BUILDFLAG(IS_ANDROID)
 };
 
 class DownloadsUI : public ui::MojoWebUIController,

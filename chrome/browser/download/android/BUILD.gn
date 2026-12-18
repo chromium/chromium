@@ -117,6 +117,7 @@ android_library("java") {
   ]
 
   deps = [
+    ":features_java",
     ":file_provider_java",
     ":java_resources",
     ":toolbar_button_state_java",
@@ -219,6 +220,7 @@ robolectric_library("junit_tests") {
     "java/src/org/chromium/chrome/browser/download/DownloadIconUtilsTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadIntentUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadManagerBridgeTest.java",
+    "java/src/org/chromium/chrome/browser/download/DownloadMetricsUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadOpenRequestTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadStateModelTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadToolbarButtonControllerTest.java",
@@ -257,6 +259,7 @@ robolectric_library("junit_tests") {
     "//components/download/public/common:public_java",
     "//components/embedder_support/android:util_java",
     "//components/offline_items_collection/core:core_java",
+    "//components/profile_metrics:browser_profile_type_enum_java",
     "//net/android:net_java",
     "//third_party/androidx:androidx_activity_activity_java",
     "//third_party/androidx:androidx_core_core_java",

@@ -11,6 +11,7 @@ import androidx.annotation.IntDef;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.download.DownloadFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.settings.SettingsInTab;
@@ -337,6 +338,9 @@ public interface NativePage {
             // LINT.ThenChange(//chrome/browser/android/ntp/new_tab_page_url_handler.cc:UseWebUiBookmarksAndroid, //chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate_android.cc:UseWebUiBookmarksAndroid)
             return NativePageType.BOOKMARKS;
         } else if (UrlConstants.DOWNLOADS_HOST.equals(host)) {
+            if (DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled()) {
+                return NativePageType.NONE;
+            }
             return NativePageType.DOWNLOADS;
         } else if (UrlConstants.HISTORY_HOST.equals(host)) {
             if (HistoryFeatures.isAndroidDesktopWebUiHistoryEnabled()) {

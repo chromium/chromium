@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/singleton.h"
 #include "base/metrics/histogram_functions.h"
@@ -55,6 +56,11 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/device_info.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 using content::BrowserContext;
 using content::DownloadManager;
@@ -263,6 +269,19 @@ DownloadsUIConfig::DownloadsUIConfig()
                          chrome::kChromeUIDownloadsHost) {}
 
 DownloadsUIConfig::~DownloadsUIConfig() = default;
+
+#if BUILDFLAG(IS_ANDROID)
+bool DownloadsUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  // Off-the-record profiles are allowed, matching desktop behavior.
+  // LINT.IfChange(AndroidDesktopWebUiDownloads)
+  return base::android::device_info::is_desktop() &&
+         base::FeatureList::IsEnabled(
+             chrome::android::kAndroidDesktopWebUiDownloads);
+  // LINT.ThenChange(//chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadFeatures.java:AndroidDesktopWebUiDownloads,
+  // //chrome/browser/android/ntp/new_tab_page_url_handler.cc:AndroidDesktopWebUiDownloads)
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 ///////////////////////////////////////////////////////////////////////////////
 //

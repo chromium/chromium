@@ -102,6 +102,10 @@ public class DownloadMetrics {
         // Below there are metrics per profile type, so there should be a tab to get profile.
         if (tab == null) return;
 
+        // DownloadsUI records Download.OpenDownloads.PerProfileType itself when serving the WebUI
+        // page.
+        if (DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled()) return;
+
         Profile profile = tab.getProfile();
         @BrowserProfileType int type = Profile.getBrowserProfileTypeFromProfile(profile);
         RecordHistogram.recordEnumeratedHistogram(

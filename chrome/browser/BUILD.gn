@@ -535,8 +535,6 @@ if (!is_android) {
       "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",
       "//chrome/browser/ui/webui/data_sharing",
       "//chrome/browser/ui/webui/data_sharing:mojo_bindings",
-      "//chrome/browser/ui/webui/downloads",
-      "//chrome/browser/ui/webui/downloads:mojo_bindings",
       "//chrome/browser/ui/webui/drive_picker_host",
       "//chrome/browser/ui/webui/drive_picker_host:mojo_bindings",
       "//chrome/browser/ui/webui/drive_picker_host/untrusted",
@@ -1464,6 +1462,13 @@ source_set("core") {
     "//ui/webui/resources/cr_components/color_change_listener:mojom",
     "//ui/webui/tracked_element",
   ]
+
+  if (enable_webui_downloads) {
+    deps += [
+      "//chrome/browser/ui/webui/downloads",
+      "//chrome/browser/ui/webui/downloads:mojo_bindings",
+    ]
+  }
 
   if (enable_webui_ntp) {
     deps += [

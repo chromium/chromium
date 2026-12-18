@@ -20,6 +20,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.download.DownloadFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.ui.native_page.NativePage.NativePageType;
@@ -283,6 +284,62 @@ public class NativePageTest {
         Assert.assertFalse(
                 "isNativePageUrl should be false on desktop",
                 NativePage.isNativePageUrl(url, false, false));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testNativePageType_Downloads_DesktopWebUiEnabled() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        Assert.assertTrue(DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled());
+        for (String spec : new String[] {"chrome://downloads/", "chrome-native://downloads/"}) {
+            GURL url = new GURL(spec);
+            for (boolean isIncognito : new boolean[] {false, true}) {
+                Assert.assertEquals(
+                        "Downloads page should be WebUI on desktop when feature is enabled: "
+                                + spec,
+                        NativePageType.NONE,
+                        NativePage.nativePageType(
+                                url,
+                                /* candidatePage= */ null,
+                                isIncognito,
+                                /* preferReuse= */ false,
+                                /* hasPdfDownload= */ false));
+            }
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testNativePageType_Downloads_DesktopWebUiDisabled_NonDesktop() {
+        DeviceInfo.setIsDesktopForTesting(false);
+        Assert.assertFalse(DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled());
+        GURL url = new GURL("chrome://downloads/");
+        Assert.assertEquals(
+                "Downloads page should be native on non-desktop even when feature is enabled",
+                NativePageType.DOWNLOADS,
+                NativePage.nativePageType(
+                        url,
+                        /* candidatePage= */ null,
+                        /* isIncognito= */ false,
+                        /* preferReuse= */ false,
+                        /* hasPdfDownload= */ false));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testNativePageType_Downloads_DesktopWebUiDisabled_FeatureDisabled() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        Assert.assertFalse(DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled());
+        GURL url = new GURL("chrome://downloads/");
+        Assert.assertEquals(
+                "Downloads page should be native when feature is disabled",
+                NativePageType.DOWNLOADS,
+                NativePage.nativePageType(
+                        url,
+                        /* candidatePage= */ null,
+                        /* isIncognito= */ false,
+                        /* preferReuse= */ false,
+                        /* hasPdfDownload= */ false));
     }
 
     @Test

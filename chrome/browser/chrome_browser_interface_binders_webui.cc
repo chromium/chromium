@@ -80,6 +80,11 @@
 #endif
 #endif
 
+#if BUILDFLAG(ENABLE_WEBUI_DOWNLOADS)
+#include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
+#include "chrome/browser/ui/webui/downloads/downloads_ui.h"
+#endif  // BUILDFLAG(ENABLE_WEBUI_DOWNLOADS)
+
 #if BUILDFLAG(ENABLE_WEBUI_HISTORY)
 #include "chrome/browser/ui/webui/history/history_ui.h"
 #endif
@@ -311,6 +316,11 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
   RegisterWebUIControllerInterfaceBinder<
       content_settings_internals::mojom::PageHandlerFactory,
       content_settings_internals::ContentSettingsUI>(map);
+
+#if BUILDFLAG(ENABLE_WEBUI_DOWNLOADS)
+  RegisterWebUIControllerInterfaceBinder<downloads::mojom::PageHandlerFactory,
+                                         DownloadsUI>(map);
+#endif  // BUILDFLAG(ENABLE_WEBUI_DOWNLOADS)
 
 #if BUILDFLAG(ENABLE_WEBUI_NTP)
   content::RegisterWebUIControllerInterfaceBinder<

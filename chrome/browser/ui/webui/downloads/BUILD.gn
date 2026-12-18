@@ -87,6 +87,7 @@ source_set("downloads") {
 
   if (is_android) {
     sources += [ "downloads_ui_platform_handlers_android.cc" ]
+    deps += [ "//chrome/browser/flags:flags_android" ]
   } else {
     sources += [ "downloads_ui_platform_handlers_desktop.cc" ]
     deps += [
@@ -116,6 +117,7 @@ source_set("unit_tests") {
   sources = [
     "downloads_dom_handler_unittest.cc",
     "downloads_list_tracker_unittest.cc",
+    "downloads_ui_unittest.cc",
     "mock_downloads_page.cc",
     "mock_downloads_page.h",
   ]
@@ -142,7 +144,9 @@ source_set("unit_tests") {
     "//testing/gtest",
   ]
 
-  if (!is_android) {
+  if (is_android) {
+    deps += [ "//chrome/browser/flags:flags_android" ]
+  } else {
     deps += [
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/hats:test_support",

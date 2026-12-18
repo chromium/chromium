@@ -26,7 +26,9 @@ public final class DownloadFeatures {
 
     /** Returns whether the WebUI downloads surface is enabled on Android Desktop. */
     public static boolean isAndroidDesktopWebUiDownloadsEnabled() {
+        // LINT.IfChange(AndroidDesktopWebUiDownloads)
         return DeviceInfo.isDesktop()
                 && ChromeFeatureList.sAndroidDesktopWebUiDownloads.isEnabled();
+        // LINT.ThenChange(//chrome/browser/ui/webui/downloads/downloads_ui.cc:AndroidDesktopWebUiDownloads, //chrome/browser/android/ntp/new_tab_page_url_handler.cc:AndroidDesktopWebUiDownloads)
     }
 }

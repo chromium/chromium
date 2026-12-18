@@ -3,6 +3,7 @@ include_rules = [
   "+base/android",
   "+base/test/android",
   "+build/android",
+  "+chrome/browser/download/android/java",
   "+chrome/browser/flags/android/java",
   "+chrome/browser/history/java",
   "+chrome/browser/settings/android",

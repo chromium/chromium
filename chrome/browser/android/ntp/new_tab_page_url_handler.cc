@@ -11,6 +11,7 @@
 
 #include "base/android/device_info.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -178,6 +179,28 @@ bool HandleBookmarksURL(GURL* url, content::BrowserContext* browser_context) {
   return true;
 }
 
+bool HandleDownloadsURL(GURL* url) {
+  if (!url->SchemeIs(chrome::kChromeNativeScheme) ||
+      url->host() != chrome::kChromeUIDownloadsHost) {
+    return false;
+  }
+
+  // Off-the-record profiles are allowed, matching desktop behavior.
+  // LINT.IfChange(AndroidDesktopWebUiDownloads)
+  if (base::android::device_info::is_desktop() &&
+      base::FeatureList::IsEnabled(
+          chrome::android::kAndroidDesktopWebUiDownloads)) {
+    GURL::Replacements replacements;
+    replacements.SetSchemeStr(content::kChromeUIScheme);
+    *url = url->ReplaceComponents(replacements);
+    return true;
+  }
+  // LINT.ThenChange(//chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/DownloadFeatures.java:AndroidDesktopWebUiDownloads,
+  // //chrome/browser/ui/webui/downloads/downloads_ui.cc:AndroidDesktopWebUiDownloads)
+
+  return false;
+}
+
 bool HandleHistoryURL(GURL* url, content::BrowserContext* browser_context) {
   if (!url->SchemeIs(chrome::kChromeNativeScheme) ||
       url->host() != chrome::kChromeUIHistoryHost) {
@@ -248,6 +271,10 @@ bool HandleAndroidNativePageURL(GURL* url,
     return true;
   }
 
+  if (HandleDownloadsURL(url)) {
+    return true;
+  }
+
   return HandleBookmarksURL(url, browser_context);
 }
 
@@ -257,9 +284,11 @@ bool HandleAndroidNativePageURLReverse(
   // No need to modify `url`, but return true so
   // `NavigationControllerImpl::UpdateVirtualURLToURL()` updates the displayed
   // virtual URL when rewriting between `chrome-native://` and `chrome://` for
-  // Bookmarks or History (whereas `chrome://newtab` keeps its virtual URL).
+  // Bookmarks, Downloads, or History (whereas `chrome://newtab` keeps its
+  // virtual URL).
   return IsChromeOrNativeScheme(*url) &&
          (url->host() == kChromeUIBookmarksHost ||
+          url->host() == kChromeUIDownloadsHost ||
           url->host() == kChromeUIHistoryHost);
 }
 

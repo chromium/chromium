@@ -346,6 +346,61 @@ TEST_F(NewTabPageUrlHandlerTest,
   EXPECT_EQ("chrome-native://history/", non_primary_otr_url.spec());
 }
 
+class NewTabPageUrlHandlerDownloadsEnabledTest
+    : public NewTabPageUrlHandlerTest {
+ protected:
+  NewTabPageUrlHandlerDownloadsEnabledTest()
+      : NewTabPageUrlHandlerTest(
+            {chrome::android::kAndroidDesktopWebUiDownloads},
+            {}) {}
+};
+
+class NewTabPageUrlHandlerDownloadsDisabledTest
+    : public NewTabPageUrlHandlerTest {
+ protected:
+  NewTabPageUrlHandlerDownloadsDisabledTest()
+      : NewTabPageUrlHandlerTest(
+            {},
+            {chrome::android::kAndroidDesktopWebUiDownloads}) {}
+};
+
+TEST_F(NewTabPageUrlHandlerDownloadsEnabledTest,
+       DownloadsURLRedirection_FeatureEnabled_Desktop) {
+  base::android::device_info::set_is_desktop_for_testing(true);
+
+  GURL url("chrome-native://downloads");
+  EXPECT_TRUE(HandleAndroidNativePageURL(&url, profile()));
+  EXPECT_EQ("chrome://downloads/", url.spec());
+
+  GURL filter_url("chrome-native://downloads/filter/1");
+  EXPECT_TRUE(HandleAndroidNativePageURL(&filter_url, profile()));
+  EXPECT_EQ("chrome://downloads/filter/1", filter_url.spec());
+
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  GURL otr_url("chrome-native://downloads");
+  EXPECT_TRUE(HandleAndroidNativePageURL(&otr_url, otr_profile));
+  EXPECT_EQ("chrome://downloads/", otr_url.spec());
+}
+
+TEST_F(NewTabPageUrlHandlerDownloadsEnabledTest,
+       DownloadsURLRedirection_FeatureEnabled_NonDesktop) {
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  GURL url("chrome-native://downloads");
+  EXPECT_FALSE(HandleAndroidNativePageURL(&url, profile()));
+  EXPECT_EQ("chrome-native://downloads/", url.spec());
+}
+
+TEST_F(NewTabPageUrlHandlerDownloadsDisabledTest,
+       DownloadsURLRedirection_FeatureDisabled_Desktop) {
+  base::android::device_info::set_is_desktop_for_testing(true);
+
+  GURL url("chrome-native://downloads");
+  EXPECT_FALSE(HandleAndroidNativePageURL(&url, profile()));
+  EXPECT_EQ("chrome-native://downloads/", url.spec());
+}
+
 #if BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
 class NewTabPageUrlHandlerBookmarksEnabledTest
     : public NewTabPageUrlHandlerTest {
@@ -633,6 +688,7 @@ TEST_F(NewTabPageUrlHandlerTest, HandleAndroidNativePageURLReverse) {
   constexpr std::string_view kMatchingUrls[] = {
       "chrome://bookmarks/",        "chrome://bookmarks/?id=123",
       "chrome-native://bookmarks/", "chrome-native://bookmarks/folder/123",
+      "chrome://downloads/",        "chrome-native://downloads/",
       "chrome://history/",          "chrome-native://history/",
   };
   for (std::string_view url_spec : kMatchingUrls) {
@@ -642,9 +698,11 @@ TEST_F(NewTabPageUrlHandlerTest, HandleAndroidNativePageURLReverse) {
   }
 
   constexpr std::string_view kNonMatchingUrls[] = {
-      "chrome://newtab/",           "chrome-native://newtab/",
-      "chrome://new-tab-page/",     "https://example.com/",
-      "chrome-native://downloads/",
+      "chrome://newtab/",
+      "chrome-native://newtab/",
+      "chrome://new-tab-page/",
+      "https://example.com/",
+      "chrome-native://recent-tabs/",
   };
   for (std::string_view url_spec : kNonMatchingUrls) {
     GURL url(url_spec);
