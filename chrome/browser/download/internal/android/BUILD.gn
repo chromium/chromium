@@ -321,6 +321,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/download/home/filter/SearchOfflineItemFilterTest.java",
     "java/src/org/chromium/chrome/browser/download/home/filter/TypeOfflineItemFilterTest.java",
     "java/src/org/chromium/chrome/browser/download/home/glue/ThumbnailRequestGlueTest.java",
+    "java/src/org/chromium/chrome/browser/download/home/list/DateOrderedListMediatorTest.java",
     "java/src/org/chromium/chrome/browser/download/home/list/DateOrderedListMutatorTest.java",
     "java/src/org/chromium/chrome/browser/download/home/list/ItemUtilsTest.java",
     "java/src/org/chromium/chrome/browser/download/home/list/ListUtilsTest.java",
