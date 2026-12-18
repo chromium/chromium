@@ -30,6 +30,7 @@
 #include "base/power_monitor/power_observer.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "media/base/audio_decoder.h"
@@ -184,14 +185,17 @@ class MEDIA_EXPORT AudioRendererImpl
   // Handles buffers that come out of decoder (MSE: after passing through
   // |buffer_converter_|).
   // Returns true if more buffers are needed.
-  bool HandleDecodedBuffer_Locked(scoped_refptr<AudioBuffer> buffer);
+  bool HandleDecodedBuffer_Locked(scoped_refptr<AudioBuffer> buffer)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Helper functions for DecodeStatus values passed to
   // DecodedAudioReady().
-  void HandleAbortedReadOrDecodeError(PipelineStatus status);
+  void HandleAbortedReadOrDecodeError(PipelineStatus status)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  void StartRendering_Locked();
-  void StopRendering_Locked(AudioRendererSink::PauseReason pause_reason);
+  void StartRendering_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void StopRendering_Locked(AudioRendererSink::PauseReason pause_reason)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // AudioRendererSink::RenderCallback implementation.
   //
@@ -222,14 +226,15 @@ class MEDIA_EXPORT AudioRendererImpl
   // as there isn't a pending read.
   //
   // Must be called on |task_runner_|.
-  void AttemptRead();
-  void AttemptRead_Locked();
-  bool CanRead_Locked();
-  void ChangeState_Locked(State new_state);
+  void AttemptRead() LOCKS_EXCLUDED(lock_);
+  void AttemptRead_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  bool CanRead_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void ChangeState_Locked(State new_state) EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Returns true if the data in the buffer is all before |start_timestamp_|.
   // This can only return true while in the kPlaying state.
-  bool IsBeforeStartTime(const AudioBuffer& buffer);
+  bool IsBeforeStartTime(const AudioBuffer& buffer)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Called upon AudioDecoderStream initialization, or failure thereof
   // (indicated by the value of |success|).
@@ -252,17 +257,18 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Used to initiate the flush operation once all pending reads have
   // completed.
-  void DoFlush_Locked();
+  void DoFlush_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Called when the |decoder_|.Reset() has completed.
   void ResetDecoderDone();
 
   // Updates |buffering_state_| and fires |buffering_state_cb_|.
-  void SetBufferingState_Locked(BufferingState buffering_state);
+  void SetBufferingState_Locked(BufferingState buffering_state)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   // Configure's the channel mask for `algorithm_`. Must be called if the layout
   // changes. Expect the layout in `last_decoded_channel_layout_config_`.
-  void ConfigureChannelMask();
+  void ConfigureChannelMask() EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   void EnableSpeechRecognition();
   void TranscribeAudio(scoped_refptr<media::AudioBuffer> buffer);
@@ -272,7 +278,8 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Returns the delta between AudioClock::back_timestamp() and
   // AudioRendererAlgorithm::FrontTimestamp().
-  base::TimeDelta CalculateClockAndAlgorithmDrift() const;
+  base::TimeDelta CalculateClockAndAlgorithmDrift() const
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
@@ -354,12 +361,12 @@ class MEDIA_EXPORT AudioRendererImpl
   base::Lock lock_;
 
   // Algorithm for scaling audio.
-  double playback_rate_ = 0.0;
-  std::unique_ptr<AudioRendererAlgorithm> algorithm_;
+  double playback_rate_ GUARDED_BY(lock_) = 0.0;
+  std::unique_ptr<AudioRendererAlgorithm> algorithm_ GUARDED_BY(lock_);
 
   // Stored value from last call to SetLatencyHint(). Passed to |algorithm_|
   // during Initialize().
-  std::optional<base::TimeDelta> latency_hint_;
+  std::optional<base::TimeDelta> latency_hint_ GUARDED_BY(lock_);
 
   // Passed to |algorithm_|. Indicates whether |algorithm_| should or should not
   // make pitch adjustments at playbacks other than 1.0.
@@ -374,7 +381,7 @@ class MEDIA_EXPORT AudioRendererImpl
   // CreateAudioDecodersCB.
   CreateAudioDecodersCB create_audio_decoders_cb_;
 
-  BufferingState buffering_state_ = BUFFERING_HAVE_NOTHING;
+  BufferingState buffering_state_ GUARDED_BY(lock_) = BUFFERING_HAVE_NOTHING;
 
   // Keep track of whether or not the sink is playing and whether we should be
   // rendering.
@@ -382,13 +389,13 @@ class MEDIA_EXPORT AudioRendererImpl
   bool sink_playing_ = false;
 
   // Keep track of our outstanding read to |decoder_|.
-  bool pending_read_ = false;
+  bool pending_read_ GUARDED_BY(lock_) = false;
 
   // Keeps track of whether we received and rendered the end of stream buffer.
-  bool received_end_of_stream_ = false;
-  bool rendered_end_of_stream_ = false;
+  bool received_end_of_stream_ GUARDED_BY(lock_) = false;
+  bool rendered_end_of_stream_ GUARDED_BY(lock_) = false;
 
-  std::unique_ptr<AudioClock> audio_clock_;
+  std::unique_ptr<AudioClock> audio_clock_ GUARDED_BY(lock_);
 
   // The media timestamp to begin playback at after seeking. Set via
   // SetMediaTime().
@@ -396,24 +403,24 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // The media timestamp to signal end of audio playback. Determined during
   // Render() when writing the final frames of decoded audio data.
-  base::TimeDelta ended_timestamp_;
+  base::TimeDelta ended_timestamp_ GUARDED_BY(lock_);
 
   // Set every Render() and used to provide an interpolated time value to
   // CurrentMediaTimeForSyncingVideo().
-  base::TimeTicks last_render_time_;
+  base::TimeTicks last_render_time_ GUARDED_BY(lock_);
 
   // Set to the value of |last_render_time_| when StopRendering_Locked() is
   // called for any reason.  Cleared by the next successful Render() call after
   // being used to adjust for lost time between the last call.
-  base::TimeTicks stop_rendering_time_;
+  base::TimeTicks stop_rendering_time_ GUARDED_BY(lock_);
 
   // Set upon receipt of the first decoded buffer after a StartPlayingFrom().
   // Used to determine how long to delay playback.
-  base::TimeDelta first_packet_timestamp_;
+  base::TimeDelta first_packet_timestamp_ GUARDED_BY(lock_);
 
   // Set by OnSuspend() and OnResume() to indicate when the system is about to
   // suspend/is suspended and when it resumes.
-  bool is_suspending_ = false;
+  bool is_suspending_ GUARDED_BY(lock_) = false;
 
   // Whether to pass compressed audio bitstream to audio sink directly.
   bool is_passthrough_ = false;
