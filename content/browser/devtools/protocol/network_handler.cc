@@ -92,6 +92,7 @@
 #include "content/public/common/content_features.h"
 #include "ipc/constants.mojom.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
@@ -106,6 +107,7 @@
 #include "net/device_bound_sessions/session.h"
 #include "net/device_bound_sessions/session_error.h"
 #include "net/filter/source_stream_type.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
@@ -4031,6 +4033,26 @@ NetworkHandler::CreateRequestFromResourceRequest(
         request_bodies) {
   std::unique_ptr<base::DictValue> headers_dict =
       BuildRequestHeaders(request.headers, request.referrer);
+  // With AllowUserAgentHeaderFromScript, the network service sends
+  // `content_user_agent` as the User-Agent unless the request has a User-Agent
+  // header or a CORS-exempt User-Agent header, so DevTools reports it as the
+  // effective User-Agent. Without the feature, the network service does not
+  // accept `content_user_agent`.
+  if (base::FeatureList::IsEnabled(
+          net::features::kAllowUserAgentHeaderFromScript) &&
+      request.content_user_agent &&
+      !request.headers.HasHeader(net::HttpRequestHeaders::kUserAgent) &&
+      !request.cors_exempt_headers.HasHeader(
+          net::HttpRequestHeaders::kUserAgent)) {
+    std::string user_agent = *request.content_user_agent;
+    // Any valid header value can come from the renderer, but base::Value
+    // requires UTF-8.
+    if (!base::IsStringUTF8AllowingNoncharacters(user_agent)) {
+      user_agent = base::UTF16ToUTF8(base::UTF8ToUTF16(user_agent));
+    }
+    headers_dict->Set(net::HttpRequestHeaders::kUserAgent,
+                      std::move(user_agent));
+  }
   if (!cookie_line.empty()) {
     headers_dict->Set(net::HttpRequestHeaders::kCookie, cookie_line);
   }

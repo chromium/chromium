@@ -1,0 +1,22 @@
+Tests the User-Agent of requests paused by Fetch across a redirect
+Not changed:
+  Paused User-Agent: ContextAgent/1.0
+  Paused User-Agent: ContextAgent/1.0
+  Sent HTTP_USER_AGENT: ContextAgent/1.0
+Set before the redirect:
+  Paused User-Agent: ContextAgent/1.0
+  Paused User-Agent: ContextAgent/1.0
+  Sent HTTP_USER_AGENT: ContextAgent/1.0
+Set after the redirect:
+  Paused User-Agent: ContextAgent/1.0
+  Paused User-Agent: ContextAgent/1.0
+  Sent HTTP_USER_AGENT: DevToolsAgent/1.0
+Headers without a User-Agent after the redirect:
+  Paused User-Agent: ContextAgent/1.0
+  Paused User-Agent: ContextAgent/1.0
+  Sent HTTP_USER_AGENT: <default>
+Headers without a User-Agent before the redirect:
+  Paused User-Agent: ContextAgent/1.0
+  Paused User-Agent: ContextAgent/1.0
+  Sent HTTP_USER_AGENT: ContextAgent/1.0
+
