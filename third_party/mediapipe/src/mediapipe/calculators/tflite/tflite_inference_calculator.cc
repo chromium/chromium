@@ -90,7 +90,7 @@ constexpr char kTensorsGpuTag[] = "TENSORS_GPU";
 }  // namespace
 
 #if defined(MEDIAPIPE_EDGE_TPU)
-#include "tensorflow/lite/public/edgetpu.h"
+#include "tflite/public/edgetpu.h"
 
 // Checkes whether model contains Edge TPU custom op or not.
 bool ContainsEdgeTpuCustomOp(const tflite::FlatBufferModel& model) {
