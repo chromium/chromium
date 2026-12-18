@@ -95,6 +95,9 @@ source_set("browser_tests") {
       "glic_actor_metrics_functional_browsertest.cc",
       "glic_actor_navigation_tool_browsertest.cc",
       "glic_actor_script_tool_browsertest.cc",
+      "glic_actor_scroll_to_tool_browsertest.cc",
+      "glic_actor_scroll_tool_browsertest.cc",
+      "glic_actor_select_tool_browsertest.cc",
       "glic_actor_tab_functional_browsertest.cc",
     ]
     deps += [
@@ -103,6 +106,7 @@ source_set("browser_tests") {
       "//chrome/browser/actor/ui",
       "//chrome/browser/history",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/zoom",
       "//chrome/test/base:ui_test_utils",
       "//components/actor/core",
       "//components/autofill/core/browser/actor:test_support",
@@ -114,6 +118,7 @@ source_set("browser_tests") {
       "//components/prefs",
       "//services/service_manager/public/cpp",
       "//third_party/blink/public/common:headers",
+      "//ui/gfx/geometry",
     ]
     data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
   }
@@ -177,9 +182,6 @@ if (!is_android) {
       "glic_actor_general_interactive_uitest.cc",
       "glic_actor_mouse_move_tool_interactive_uitest.cc",
       "glic_actor_popup_interactive_uitest.cc",
-      "glic_actor_scroll_to_tool_interactive_uitest.cc",
-      "glic_actor_scroll_tool_interactive_uitest.cc",
-      "glic_actor_select_tool_interactive_uitest.cc",
       "glic_actor_task_management_interactive_uitest.cc",
       "glic_actor_toctou_interactive_uitest.cc",
       "glic_actor_type_tool_interactive_uitest.cc",
@@ -204,7 +206,6 @@ if (!is_android) {
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_strip",
-      "//chrome/browser/ui/zoom",
       "//chrome/common",
       "//chrome/common:constants",
       "//chrome/test/base:ui_test_utils",
