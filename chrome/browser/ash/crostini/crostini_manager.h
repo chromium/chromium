@@ -5,7 +5,9 @@
 #ifndef CHROME_BROWSER_ASH_CROSTINI_CROSTINI_MANAGER_H_
 #define CHROME_BROWSER_ASH_CROSTINI_CROSTINI_MANAGER_H_
 
+#include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -14,6 +16,8 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/files/scoped_file.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -22,8 +26,6 @@
 #include "base/scoped_observation_traits.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
-#include "chrome/browser/ash/crostini/baguette_installer.h"
-#include "chrome/browser/ash/crostini/crostini_low_disk_notification.h"
 #include "chrome/browser/ash/crostini/crostini_simple_types.h"
 #include "chrome/browser/ash/crostini/crostini_types.mojom-forward.h"
 #include "chrome/browser/ash/crostini/crostini_util.h"
@@ -61,10 +63,16 @@ namespace guest_os {
 class GuestOsStabilityMonitor;
 }  // namespace guest_os
 
+namespace network {
+class SharedURLLoaderFactory;
+}  // namespace network
+
 namespace crostini {
 
 extern const char kCrostiniStabilityHistogram[];
 
+class BaguetteInstaller;
+class CrostiniLowDiskNotification;
 class CrostiniSshfs;
 
 class ExportContainerProgressObserver {
@@ -841,7 +849,7 @@ class CrostiniManager : public KeyedService,
   std::unique_ptr<CrostiniLowDiskNotification> low_disk_notifier_;
 
   TerminaInstaller termina_installer_;
-  BaguetteInstaller baguette_installer_;
+  std::unique_ptr<BaguetteInstaller> baguette_installer_;
 
   bool install_termina_never_completes_for_testing_ = false;
   bool install_baguette_never_completes_for_testing_ = false;

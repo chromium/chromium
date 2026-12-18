@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -45,6 +47,7 @@
 #include "chrome/browser/ash/bruschetta/bruschetta_util.h"
 #include "chrome/browser/ash/crostini/baguette_installer.h"
 #include "chrome/browser/ash/crostini/crostini_features.h"
+#include "chrome/browser/ash/crostini/crostini_low_disk_notification.h"
 #include "chrome/browser/ash/crostini/crostini_manager_factory.h"
 #include "chrome/browser/ash/crostini/crostini_metrics_service.h"
 #include "chrome/browser/ash/crostini/crostini_port_forwarder.h"
@@ -1313,7 +1316,9 @@ CrostiniManager::CrostiniManager(
       profile_(profile),
       owner_id_(CryptohomeIdForProfile(profile)),
       termina_installer_(std::move(component_manager_ash)),
-      baguette_installer_(profile_, std::move(shared_url_loader_factory)) {
+      baguette_installer_(std::make_unique<BaguetteInstaller>(
+          profile_,
+          std::move(shared_url_loader_factory))) {
   if (!component_update_service_) {
     CHECK_IS_TEST();
   }
@@ -1475,7 +1480,7 @@ void CrostiniManager::InstallBaguette(BaguetteImageCallback callback) {
         << "Dropping InstallBaguette request. This is only used in tests.";
     return;
   }
-  baguette_installer_.Install(base::BindOnce(
+  baguette_installer_->Install(base::BindOnce(
       [](BaguetteImageCallback callback,
          BaguetteInstaller::InstallResult result,
          std::optional<base::ScopedFD> fd) {
@@ -1549,7 +1554,7 @@ void CrostiniManager::CancelInstallTermina() {
 
 void CrostiniManager::UninstallTermina(BoolCallback callback) {
   if (GetTerminaFlavor(profile_) == TerminaFlavor::BAGUETTE) {
-    baguette_installer_.Uninstall(std::move(callback));
+    baguette_installer_->Uninstall(std::move(callback));
   } else {
     termina_installer_.Uninstall(std::move(callback));
   }
