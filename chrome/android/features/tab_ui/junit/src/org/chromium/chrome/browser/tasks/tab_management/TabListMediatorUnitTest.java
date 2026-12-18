@@ -144,6 +144,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.UnifiedConsentServiceBridge;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -165,6 +166,7 @@ import org.chromium.chrome.browser.tab_ui.ThumbnailFetcher;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider.MultiThumbnailMetadata;
 import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.UndoBarExplicitTrigger;
+import org.chromium.chrome.browser.tabmodel.SplitTabData;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
@@ -228,6 +230,9 @@ import org.chromium.components.optimization_guide.proto.HintsProto;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
@@ -242,6 +247,7 @@ import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.ui.modelutil.ListObservable;
 import org.chromium.ui.modelutil.ListObservable.ListObserver;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -314,6 +320,10 @@ public class TabListMediatorUnitTest {
     private static final String COLLABORATION_ID1 = "A";
     private static final String GROUP_TITLE = "My Group";
     private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final SplitTabId SPLIT_TAB_ID = SplitTabId.generateNew();
+    private static final SplitTabVisualData SPLIT_VISUAL_DATA =
+            new SplitTabVisualData(
+                    SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
     private static final String SYNC_GROUP_ID1 = "sync_group_id1";
     private static final String SYNC_GROUP_ID2 = "sync_group_id2";
     private static final @TabGroupColorId int SYNC_GROUP_COLOR1 = TabGroupColorId.BLUE;
@@ -461,6 +471,8 @@ public class TabListMediatorUnitTest {
 
     private final SettableNullableObservableSupplier<TabModel> mCurrentTabModelSupplier =
             ObservableSuppliers.createNullable();
+    private final SettableNonNullObservableSupplier<List<Tab>> mForegroundTabsSupplier =
+            ObservableSuppliers.createNonNull(List.of());
 
     private TabListDataObserver mDataObserver;
     private Tab mTab1;
@@ -619,6 +631,8 @@ public class TabListMediatorUnitTest {
         when(mIncognitoTabModel.getTabUngrouper()).thenReturn(mIncognitoTabUngrouper);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mIncognitoTabModel.getTabRemover()).thenReturn(mIncognitoTabRemover);
+        when(mTabModel.getForegroundTabsSupplier()).thenReturn(mForegroundTabsSupplier);
+        when(mIncognitoTabModel.getForegroundTabsSupplier()).thenReturn(mForegroundTabsSupplier);
         mCurrentTabModelSupplier.set(mTabModel);
         doNothing().when(mTabModel).addObserver(mTabModelObserverCaptor.capture());
         when(mTabModel.getTabAt(POSITION1)).thenReturn(mTab1);
@@ -10481,6 +10495,234 @@ public class TabListMediatorUnitTest {
         provider.destroy();
     }
 
+    @Test
+    public void testNestedSplitView_InitialResetPopulatesBeforeInsertAndLinksPartner() {
+        setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
+        mMediator.resetWithListOfTabs(
+                /* tabs= */ null, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        stubSplitTabs(mTabModel, SPLIT_TAB_ID, mTab1, mTab2);
+        mForegroundTabsSupplier.set(List.of(mTab1, mTab2));
+
+        List<Integer> observedPositions = new ArrayList<>();
+        List<SplitTabId> observedSplitIds = new ArrayList<>();
+        List<Boolean> observedForeground = new ArrayList<>();
+        mModelList.addObserver(
+                new ListObserver<>() {
+                    @Override
+                    public void onItemRangeInserted(ListObservable source, int index, int count) {
+                        PropertyModel model = mModelList.get(index).model;
+                        observedPositions.add(model.get(TabProperties.SPLIT_POSITION));
+                        observedSplitIds.add(model.get(TabProperties.SPLIT_TAB_ID));
+                        observedForeground.add(model.get(TabProperties.IS_IN_FOREGROUND));
+                    }
+                });
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        assertEquals(List.of(SplitViewPosition.START, SplitViewPosition.END), observedPositions);
+        assertEquals(List.of(SPLIT_TAB_ID, SPLIT_TAB_ID), observedSplitIds);
+        assertEquals(List.of(true, true), observedForeground);
+        assertSame(
+                mModelList.get(1).model,
+                mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertNull(mModelList.get(1).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+    }
+
+    @Test
+    public void testNestedSplitView_AddedAndRemoved_UsesUpdateAndClearsPartner() {
+        setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
+        mModelList.addObserver(mListObserver);
+
+        stubSplitTabs(mTabModel, SPLIT_TAB_ID, mTab1, mTab2);
+        mTabModelObserverCaptor
+                .getValue()
+                .onSplitTabAdded(SPLIT_TAB_ID, List.of(mTab1, mTab2), SPLIT_VISUAL_DATA);
+
+        assertEquals(
+                SplitViewPosition.START, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertEquals(
+                SplitViewPosition.END, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        assertSame(
+                mModelList.get(1).model,
+                mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 0, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 1, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver, never()).onItemRangeRemoved(any(), anyInt(), anyInt());
+        verify(mListObserver, never()).onItemRangeInserted(any(), anyInt(), anyInt());
+        Mockito.clearInvocations((Object) mListObserver);
+
+        // Reversing panes updates positions and swaps SPLIT_PARTNER_MODEL onto the new START tab.
+        stubSplitTabs(mTabModel, SPLIT_TAB_ID, mTab2, mTab1);
+        mTabModelObserverCaptor
+                .getValue()
+                .onSplitTabContentsChanged(
+                        SPLIT_TAB_ID, List.of(mTab1, mTab2), List.of(mTab2, mTab1));
+
+        assertEquals(
+                SplitViewPosition.END, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertEquals(
+                SplitViewPosition.START, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        assertNull(mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertSame(
+                mModelList.get(0).model,
+                mModelList.get(1).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 0, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 1, /* count= */ 1, /* payload= */ null);
+        Mockito.clearInvocations((Object) mListObserver);
+
+        when(mTab1.getSplitTabId()).thenReturn(null);
+        when(mTab2.getSplitTabId()).thenReturn(null);
+        mTabModelObserverCaptor.getValue().onSplitTabRemoved(SPLIT_TAB_ID, List.of(mTab2, mTab1));
+
+        assertEquals(
+                SplitViewPosition.NONE, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertEquals(
+                SplitViewPosition.NONE, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        assertNull(mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 0, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 1, /* count= */ 1, /* payload= */ null);
+    }
+
+    @Test
+    public void testNestedSplitView_InPlaceResetWhileHidden_NotifiesPositionChange() {
+        setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
+        mMediator.prepareHiding();
+        mModelList.addObserver(mListObserver);
+
+        stubSplitTabs(mTabModel, SPLIT_TAB_ID, mTab1, mTab2);
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        assertEquals(
+                SplitViewPosition.START, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertEquals(
+                SplitViewPosition.END, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        assertSame(
+                mModelList.get(1).model,
+                mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 0, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 1, /* count= */ 1, /* payload= */ null);
+    }
+
+    @Test
+    public void testNestedSplitView_LegacyForegroundObserver() {
+        setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
+
+        mForegroundTabsSupplier.set(List.of(mTab1, mTab2));
+        assertTrue(mModelList.get(0).model.get(TabProperties.IS_IN_FOREGROUND));
+        assertTrue(mModelList.get(1).model.get(TabProperties.IS_IN_FOREGROUND));
+
+        mForegroundTabsSupplier.set(List.of(mTab1));
+        assertTrue(mModelList.get(0).model.get(TabProperties.IS_IN_FOREGROUND));
+        assertFalse(mModelList.get(1).model.get(TabProperties.IS_IN_FOREGROUND));
+
+        mMediator.prepareHiding();
+        assertFalse(mForegroundTabsSupplier.hasObservers());
+    }
+
+    @Test
+    public void testNestedSplitView_DataProvider_ForegroundSecondaryModelAndDetachedClear() {
+        setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
+        TabModel secondaryModel = Mockito.mock(TabModel.class);
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
+        when(mTabListDataProvider.getTabById(TAB3_ID)).thenReturn(tab3);
+        when(mTabListDataProvider.getTabById(TAB4_ID)).thenReturn(tab4);
+        when(mTabListDataProvider.getTabModelForTabId(TAB3_ID)).thenReturn(secondaryModel);
+        when(mTabListDataProvider.getTabModelForTabId(TAB4_ID)).thenReturn(secondaryModel);
+
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+        TabItem item3 = createTabItem(TAB3_ID);
+        TabItem item4 = createTabItem(TAB4_ID);
+        mDataObserver.onDataReset(List.of(item3, item4));
+
+        stubSplitTabs(secondaryModel, SPLIT_TAB_ID, tab3, tab4);
+        mDataObserver.onItemUpdated(item3, PayloadType.SPLIT_STATE);
+        mDataObserver.onItemUpdated(item4, PayloadType.SPLIT_STATE);
+        mDataObserver.onItemUpdated(
+                item3.withInForeground(/* isInForeground= */ true), PayloadType.FOREGROUND);
+
+        assertEquals(SPLIT_TAB_ID, mModelList.get(0).model.get(TabProperties.SPLIT_TAB_ID));
+        assertEquals(
+                SplitViewPosition.START, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertEquals(
+                SplitViewPosition.END, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        assertSame(
+                mModelList.get(1).model,
+                mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertTrue(mModelList.get(0).model.get(TabProperties.IS_IN_FOREGROUND));
+        assertFalse(mModelList.get(1).model.get(TabProperties.IS_IN_FOREGROUND));
+
+        // Detached tabs (already absent from TabModel when onSplitTabRemoved fires) still clear.
+        mModelList.addObserver(mListObserver);
+        when(mTabListDataProvider.getTabById(TAB3_ID)).thenReturn(null);
+        when(tab4.getSplitTabId()).thenReturn(null);
+        mDataObserver.onItemUpdated(item3, PayloadType.SPLIT_STATE);
+        mDataObserver.onItemUpdated(item4, PayloadType.SPLIT_STATE);
+
+        assertNull(mModelList.get(0).model.get(TabProperties.SPLIT_TAB_ID));
+        assertEquals(
+                SplitViewPosition.NONE, mModelList.get(0).model.get(TabProperties.SPLIT_POSITION));
+        assertNull(mModelList.get(0).model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertEquals(
+                SplitViewPosition.NONE, mModelList.get(1).model.get(TabProperties.SPLIT_POSITION));
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 0, /* count= */ 1, /* payload= */ null);
+        verify(mListObserver)
+                .onItemRangeChanged(
+                        mModelList, /* index= */ 1, /* count= */ 1, /* payload= */ null);
+    }
+
+    @Test
+    public void testSplitView_TabGroupHeaderCard_IgnoresForegroundSplitAndPartner() {
+        createTabGroup(List.of(mTab2), TAB_GROUP_ID);
+        stubSplitTabs(mTabModel, SPLIT_TAB_ID, mTab1, mTab2);
+        mForegroundTabsSupplier.set(List.of(mTab1, mTab2));
+
+        mMediator.resetWithListOfTabs(
+                List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        PropertyModel tab1Model = mModelList.get(0).model;
+        PropertyModel groupHeaderModel = mModelList.get(1).model;
+        assertTrue(TabProperties.isTabGroupHeader(groupHeaderModel));
+        assertTrue(tab1Model.get(TabProperties.IS_IN_FOREGROUND));
+        assertEquals(SplitViewPosition.START, tab1Model.get(TabProperties.SPLIT_POSITION));
+        assertNull(tab1Model.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertFalse(groupHeaderModel.get(TabProperties.IS_IN_FOREGROUND));
+        assertNull(groupHeaderModel.get(TabProperties.SPLIT_TAB_ID));
+        assertEquals(SplitViewPosition.NONE, groupHeaderModel.get(TabProperties.SPLIT_POSITION));
+        assertNull(groupHeaderModel.get(TabProperties.SPLIT_PARTNER_MODEL));
+
+        // Subsequent foreground and split updates still leave the group header card untouched.
+        mForegroundTabsSupplier.set(List.of(mTab2));
+        mTabModelObserverCaptor
+                .getValue()
+                .onSplitTabAdded(SPLIT_TAB_ID, List.of(mTab1, mTab2), SPLIT_VISUAL_DATA);
+        assertFalse(groupHeaderModel.get(TabProperties.IS_IN_FOREGROUND));
+        assertNull(groupHeaderModel.get(TabProperties.SPLIT_TAB_ID));
+        assertEquals(SplitViewPosition.NONE, groupHeaderModel.get(TabProperties.SPLIT_POSITION));
+        assertNull(groupHeaderModel.get(TabProperties.SPLIT_PARTNER_MODEL));
+        assertNull(tab1Model.get(TabProperties.SPLIT_PARTNER_MODEL));
+    }
+
     /**
      * Replaces {@link #mMediator} with one backed by {@link #mTabListDataProvider} and an empty
      * model list, so tests can drive the captured {@link TabListDataObserver} directly.
@@ -10505,6 +10747,8 @@ public class TabListMediatorUnitTest {
                                         : null);
         when(mTabListDataProvider.getSelectedTab())
                 .thenAnswer(invocation -> TabModelUtils.getCurrentTab(mTabModel));
+        when(mTabListDataProvider.getForegroundTabs())
+                .thenAnswer(invocation -> mForegroundTabsSupplier.get());
         when(mTabListDataProvider.getTabsInGroup(any()))
                 .thenAnswer(invocation -> mTabModel.getTabsInGroup(invocation.getArgument(0)));
         when(mTabListDataProvider.getTabCountForGroup(any()))
@@ -10645,6 +10889,14 @@ public class TabListMediatorUnitTest {
                 .get(TabProperties.TAB_ACTION_BUTTON_DATA)
                 .tabActionListener
                 .run(itemView, tabId, /* triggeringMotion= */ null);
+    }
+
+    private static void stubSplitTabs(TabModel model, SplitTabId splitId, Tab first, Tab second) {
+        SplitTabData splitData =
+                new SplitTabData(splitId, List.of(first, second), SPLIT_VISUAL_DATA);
+        when(first.getSplitTabId()).thenReturn(splitId);
+        when(second.getSplitTabId()).thenReturn(splitId);
+        when(model.getSplitTabData(splitId)).thenReturn(splitData);
     }
 
     private static TabItem createTabItem(int tabId) {

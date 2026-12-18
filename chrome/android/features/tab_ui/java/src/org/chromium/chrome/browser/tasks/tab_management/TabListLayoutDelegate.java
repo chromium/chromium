@@ -73,6 +73,14 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     }
 
     /**
+     * Whether a row in {@link #mModelList} must be refreshed via {@link TabListModel#update} when
+     * its {@link TabProperties#SPLIT_POSITION} changes (e.g. to switch view types in nested lists).
+     */
+    boolean shouldRefreshRowOnSplitPositionChange() {
+        return false;
+    }
+
+    /**
      * Resolves the visual alert state indicator (e.g. playing audio) for a tab card or group
      * header.
      *

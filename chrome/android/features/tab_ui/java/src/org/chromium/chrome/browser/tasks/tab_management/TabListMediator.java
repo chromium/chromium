@@ -67,6 +67,7 @@ import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.quick_delete.QuickDeleteAnimationGradientDrawable;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabId;
@@ -81,6 +82,7 @@ import org.chromium.chrome.browser.tab_ui.ThumbnailFetcher;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider;
 import org.chromium.chrome.browser.tab_ui.ThumbnailProvider.MultiThumbnailMetadata;
 import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.UndoBarExplicitTrigger;
+import org.chromium.chrome.browser.tabmodel.SplitTabData;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabClosureParamsUtils;
@@ -126,6 +128,8 @@ import org.chromium.components.collaboration.CollaborationServiceLeaveOrDeleteEn
 import org.chromium.components.collaboration.CollaborationServiceShareOrManageEntryPoint;
 import org.chromium.components.data_sharing.DataSharingService;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.EitherId.EitherGroupId;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
@@ -368,6 +372,8 @@ public class TabListMediator implements TabListNotificationHandler {
             new ValueChangedCallback<>(this::onTabModelChanged);
     private final TabOverflowMenuCoordinator.OnItemClickedCallback<TabGroupId>
             mOnTabGroupMenuItemClickedCallback = this::onTabGroupMenuItemClicked;
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    private final Callback<List<Tab>> mForegroundTabsObserver = this::onLegacyForegroundTabsChanged;
     private final Activity mActivity;
     private final TabListModel mModelList;
     private final @Nullable ModalDialogManager mModalDialogManager;
@@ -746,6 +752,34 @@ public class TabListMediator implements TabListNotificationHandler {
                             mModelList.moveItem(index, targetIndex);
                         }
                     }
+
+                    @Override
+                    public void onSplitTabAdded(
+                            SplitTabId splitId, List<Tab> tabs, SplitTabVisualData visualData) {
+                        assert mTrackingTabs;
+                        onLegacySplitTabUpdated(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {
+                        assert mTrackingTabs;
+                        onLegacySplitTabUpdated(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabContentsChanged(
+                            SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+                        assert mTrackingTabs;
+                        onLegacySplitTabUpdated(newTabs);
+                        for (Tab tab : prevTabs) {
+                            if (!containsTabId(newTabs, tab.getId())) {
+                                PropertyModel model = getModelFromTabId(tab.getId());
+                                if (model != null && !TabProperties.isTabGroupHeader(model)) {
+                                    updateSplitPropertiesForTab(tab, model);
+                                }
+                            }
+                        }
+                    }
                 };
 
         mTabListDataObserver =
@@ -1035,6 +1069,24 @@ public class TabListMediator implements TabListNotificationHandler {
         TabListDataProvider dataProvider = mTabListConfig.dataProvider;
         if (dataProvider != null) return dataProvider.getSelectedTab();
         return TabModelUtils.getCurrentTab(getCurrentTabModelChecked());
+    }
+
+    private boolean isTabInForeground(Tab tab, PropertyModel model) {
+        // Group header cards receive a member tab's ID in TAB_ID.
+        if (TabProperties.isTabGroupHeader(model)) return false;
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        List<Tab> foregroundTabs =
+                dataProvider != null
+                        ? dataProvider.getForegroundTabs()
+                        : getCurrentTabModelChecked().getForegroundTabsSupplier().get();
+        return containsTabId(foregroundTabs, tab.getId());
+    }
+
+    private static boolean containsTabId(List<Tab> tabs, @TabId int tabId) {
+        for (int i = 0; i < tabs.size(); i++) {
+            if (tabs.get(i).getId() == tabId) return true;
+        }
+        return false;
     }
 
     /**
@@ -1554,6 +1606,8 @@ public class TabListMediator implements TabListNotificationHandler {
         updateFaviconForTab(model, tab, null, null);
 
         updateActorUiState(model, tab);
+        model.set(TabProperties.IS_IN_FOREGROUND, isTabInForeground(tab, model));
+        updateSplitPropertiesForTab(tab, model);
 
         boolean forceUpdate = model.get(TabProperties.IS_SELECTED) && !quickMode;
         boolean forceUpdateLastSelected =
@@ -1946,6 +2000,93 @@ public class TabListMediator implements TabListNotificationHandler {
         updateActionButtonDescriptionString(tab, model);
     }
 
+    private void updateSplitPropertiesForTab(@Nullable Tab tab, PropertyModel model) {
+        // Clear split keys for group headers, non-split tabs, or tabs removed from a split
+        // (including closing tabs already detached from their TabModel, where tab is null).
+        SplitTabData splitData = getSplitTabData(tab, model);
+        int indexInSplit = tab != null && splitData != null ? splitData.tabs.indexOf(tab) : -1;
+        if (splitData == null || splitData.tabs.size() != 2 || indexInSplit == -1) {
+            applySplitProperties(
+                    model, /* splitId= */ null, SplitViewPosition.NONE, /* partnerModel= */ null);
+            return;
+        }
+
+        // Resolve this pane's position and look up its partner card if already in mModelList.
+        // In GROUPED layout, getModelFromTabId() can transiently return a group card while a
+        // split is mid-merge or mid-ungroup, so treat group headers as no partner.
+        @SplitViewPosition
+        int position = indexInSplit == 0 ? SplitViewPosition.START : SplitViewPosition.END;
+        PropertyModel partnerModel =
+                getModelFromTabId(splitData.tabs.get(1 - indexInSplit).getId());
+        if (partnerModel != null && TabProperties.isTabGroupHeader(partnerModel)) {
+            partnerModel = null;
+        }
+
+        // Only the START card holds SPLIT_PARTNER_MODEL (used by the unified split card binder).
+        applySplitProperties(
+                model,
+                splitData.splitId,
+                position,
+                position == SplitViewPosition.START ? partnerModel : null);
+
+        // During initial list population, START is inserted before END exists in mModelList; once
+        // END arrives, back-fill START's SPLIT_PARTNER_MODEL so the pair is linked.
+        if (position == SplitViewPosition.END && partnerModel != null) {
+            partnerModel.set(TabProperties.SPLIT_PARTNER_MODEL, model);
+        }
+    }
+
+    private @Nullable SplitTabData getSplitTabData(@Nullable Tab tab, PropertyModel model) {
+        if (tab == null || TabProperties.isTabGroupHeader(model)) return null;
+        SplitTabId splitId = tab.getSplitTabId();
+        if (splitId == null) return null;
+        TabModel tabModel = getTabModelForTabId(tab.getId());
+        return tabModel != null ? tabModel.getSplitTabData(splitId) : null;
+    }
+
+    private void applySplitProperties(
+            PropertyModel model,
+            @Nullable SplitTabId splitId,
+            @SplitViewPosition int position,
+            @Nullable PropertyModel partnerModel) {
+        @SplitViewPosition int oldPosition = model.get(TabProperties.SPLIT_POSITION);
+        model.set(TabProperties.SPLIT_TAB_ID, splitId);
+        model.set(TabProperties.SPLIT_POSITION, position);
+        model.set(TabProperties.SPLIT_PARTNER_MODEL, partnerModel);
+
+        if (mTabListLayoutDelegate.shouldRefreshRowOnSplitPositionChange()
+                && oldPosition != position) {
+            int index = mModelList.indexFromModel(model);
+            if (index != TabModel.INVALID_TAB_INDEX) {
+                mModelList.update(index, mModelList.get(index));
+            }
+        }
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    private void onLegacySplitTabUpdated(List<Tab> tabs) {
+        for (Tab tab : tabs) {
+            PropertyModel model = getModelFromTabId(tab.getId());
+            if (model != null && !TabProperties.isTabGroupHeader(model)) {
+                updateSplitPropertiesForTab(tab, model);
+            }
+        }
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    private void onLegacyForegroundTabsChanged(List<Tab> foregroundTabs) {
+        if (!mTrackingTabs) return;
+        for (int i = 0; i < mModelList.size(); i++) {
+            PropertyModel model = mModelList.get(i).model;
+            if (!model.containsKey(TabProperties.IS_IN_FOREGROUND)
+                    || TabProperties.isTabGroupHeader(model)) {
+                continue;
+            }
+            boolean isInForeground = containsTabId(foregroundTabs, model.get(TabProperties.TAB_ID));
+            model.set(TabProperties.IS_IN_FOREGROUND, isInForeground);
+        }
+    }
+
     private void bindTabGroupActionStateProperties(
             SavedTabGroup savedTabGroup, PropertyModel model) {
         boolean isSelectableState = mTabActionState == TabActionState.SELECTABLE;
@@ -2066,6 +2207,8 @@ public class TabListMediator implements TabListNotificationHandler {
                         .build();
 
         updateActorUiState(tabInfo, tab);
+        tabInfo.set(TabProperties.IS_IN_FOREGROUND, isTabInForeground(tab, tabInfo));
+        updateSplitPropertiesForTab(tab, tabInfo);
 
         if (mRailCollapseStateSupplier != null) {
             tabInfo.set(TabProperties.RAIL_COLLAPSE_STATE, mRailCollapseStateSupplier.get());
@@ -2889,6 +3032,7 @@ public class TabListMediator implements TabListNotificationHandler {
 
         tabModel.addObserver(mTabModelObserver);
         mObserverManager.addTabGroupObserver(tabModel);
+        tabModel.getForegroundTabsSupplier().addSyncObserver(mForegroundTabsObserver);
     }
 
     /**
@@ -2909,6 +3053,7 @@ public class TabListMediator implements TabListNotificationHandler {
         if (tabModel == null) return;
         tabModel.removeObserver(mTabModelObserver);
         mObserverManager.removeTabGroupObserver(tabModel);
+        tabModel.getForegroundTabsSupplier().removeObserver(mForegroundTabsObserver);
     }
 
     // TabListDataProvider consumer methods.
@@ -3091,6 +3236,8 @@ public class TabListMediator implements TabListNotificationHandler {
                 case PayloadType.SELECTION -> updateSelection(tabItem);
                 case PayloadType.PIN_STATE -> updatePinState(tabItem);
                 case PayloadType.MULTI_SELECTION -> updateMultiSelection(tabItem);
+                case PayloadType.FOREGROUND -> updateForeground(tabItem);
+                case PayloadType.SPLIT_STATE -> updateSplitState(tabItem);
                 default -> {}
             }
         } else {
@@ -3865,6 +4012,18 @@ public class TabListMediator implements TabListNotificationHandler {
         int index = mModelList.indexFromItem(tabItem);
         if (index == TabModel.INVALID_TAB_INDEX) return;
         mModelList.get(index).model.set(TabProperties.IS_MULTI_SELECTED, tabItem.isMultiSelected());
+    }
+
+    private void updateForeground(TabItem tabItem) {
+        int index = mModelList.indexFromItem(tabItem);
+        if (index == TabModel.INVALID_TAB_INDEX) return;
+        mModelList.get(index).model.set(TabProperties.IS_IN_FOREGROUND, tabItem.isInForeground());
+    }
+
+    private void updateSplitState(TabItem tabItem) {
+        int index = mModelList.indexFromItem(tabItem);
+        if (index == TabModel.INVALID_TAB_INDEX) return;
+        updateSplitPropertiesForTab(getTabById(tabItem.getTabId()), mModelList.get(index).model);
     }
 
     /**

@@ -49,6 +49,11 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         return true;
     }
 
+    @Override
+    boolean shouldRefreshRowOnSplitPositionChange() {
+        return true;
+    }
+
     /**
      * Spatial indexing helper for nested layouts. Maps a backend Tab's absolute index to its
      * corresponding UI list position.

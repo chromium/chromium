@@ -19,6 +19,7 @@ import androidx.annotation.IntDef;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.actor.ui.ActorUiTabController.UiTabState;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabListFaviconProvider;
 import org.chromium.chrome.browser.tab_ui.ThumbnailFetcher;
@@ -28,6 +29,7 @@ import org.chromium.chrome.browser.tasks.tab_management.labels.TabCardLabelData;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabItemHoverController.TabHoverListener;
 import org.chromium.components.browser_ui.util.TextResolver;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
+import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
@@ -254,6 +256,30 @@ public class TabProperties {
     public static final WritableObjectPropertyKey<TabHoverListener> TAB_HOVER_LISTENER =
             new WritableObjectPropertyKey<>();
 
+    /**
+     * Whether this tab is currently visible in the foreground (including both panes of an active
+     * Split View).
+     */
+    public static final WritableBooleanPropertyKey IS_IN_FOREGROUND =
+            new WritableBooleanPropertyKey();
+
+    /** Position of this tab within a Split View bonded card pair. */
+    public static final WritableIntDefPropertyKey<SplitViewPosition> SPLIT_POSITION =
+            new WritableIntDefPropertyKey<>(SplitViewPosition.NONE);
+
+    /**
+     * The {@link SplitTabId} identifying the Split View this tab belongs to, or null if not split.
+     */
+    public static final WritableObjectPropertyKey<SplitTabId> SPLIT_TAB_ID =
+            new WritableObjectPropertyKey<>();
+
+    /**
+     * For the first tab in a Split View, holds the {@link PropertyModel} of its partner (second)
+     * tab so a single Split View card can bind both tabs.
+     */
+    public static final WritableObjectPropertyKey<PropertyModel> SPLIT_PARTNER_MODEL =
+            new WritableObjectPropertyKey<>();
+
     private static final PropertyKey[] COMMON_KEYS_TAB_AND_GROUP_GRID =
             new PropertyKey[] {
                 ALERT_STATE,
@@ -306,7 +332,11 @@ public class TabProperties {
                         TAB_GROUP_ID,
                         TAB_GROUP_HEADER_ID,
                         IS_LOADING,
-                        TAB_HOVER_LISTENER
+                        TAB_HOVER_LISTENER,
+                        IS_IN_FOREGROUND,
+                        SPLIT_PARTNER_MODEL,
+                        SPLIT_POSITION,
+                        SPLIT_TAB_ID
                     },
                     COMMON_KEYS_TAB_AND_GROUP_GRID);
 
@@ -354,11 +384,15 @@ public class TabProperties {
                 IS_COLLAPSED,
                 IS_GLIC_ACTIVE,
                 IS_INCOGNITO,
+                IS_IN_FOREGROUND,
                 IS_LOADING,
                 IS_MULTI_SELECTED,
                 IS_PINNED,
                 IS_SELECTED,
                 RAIL_COLLAPSE_STATE,
+                SPLIT_PARTNER_MODEL,
+                SPLIT_POSITION,
+                SPLIT_TAB_ID,
                 TAB_ACTION_BUTTON_DATA,
                 TAB_ACTION_STATE,
                 TAB_CLICK_LISTENER,

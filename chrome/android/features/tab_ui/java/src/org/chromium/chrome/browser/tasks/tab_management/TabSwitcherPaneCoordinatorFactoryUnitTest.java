@@ -194,6 +194,8 @@ public class TabSwitcherPaneCoordinatorFactoryUnitTest {
         when(mTabModel.getTabAtChecked(0)).thenReturn(tab);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(tab);
         when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mTabModel.getForegroundTabsSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(List.of()));
 
         mActivityScenarioRule.getScenario().onActivity(this::onActivityReady);
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
