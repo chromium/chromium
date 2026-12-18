@@ -164,7 +164,7 @@ const CGFloat kButtonSpacing = 8;
 - (void)updateViewsForContentSizeCategory:
     (UIContentSizeCategory)contentSizeCategory {
   BOOL sizeCategoryIsLarge =
-      contentSizeCategory >= UIContentSizeCategoryAccessibilityMedium;
+      UIContentSizeCategoryIsAccessibilityCategory(contentSizeCategory);
 
   self.textStackView.axis = (sizeCategoryIsLarge)
                                 ? UILayoutConstraintAxisVertical

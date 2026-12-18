@@ -186,6 +186,7 @@ source_set("unit_tests") {
     "multi_profile_passkey_creation_view_controller_unittest.mm",
     "new_password_coordinator_unittest.mm",
     "new_password_mediator_unittest.mm",
+    "new_password_table_cell_unittest.mm",
     "passkey_error_alert_view_controller_unittest.mm",
     "password_note_cell_unittest.mm",
   ]
