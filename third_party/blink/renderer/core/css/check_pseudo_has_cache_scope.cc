@@ -120,6 +120,7 @@ void CheckPseudoHasCacheScope::Context::SetChecked(Element* element) {
 CheckPseudoHasResult CheckPseudoHasCacheScope::Context::SetResultAndGetOld(
     Element* element,
     CheckPseudoHasResult result) {
+  CHECK(element);
   DCHECK(cache_allowed_);
   DCHECK(result_map_);
   CheckPseudoHasResult old_result = kCheckPseudoHasResultNotCached;
@@ -148,13 +149,16 @@ void CheckPseudoHasCacheScope::Context::SetTraversedElementAsChecked(
     Element* traversed_element,
     Element* parent) {
   DCHECK(traversed_element);
-  DCHECK(parent);
   DCHECK_EQ(traversed_element->parentElement(), parent);
   SetResultAndGetOld(
       traversed_element,
       kCheckPseudoHasResultChecked |
           kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked);
-  SetResultAndGetOld(parent, kCheckPseudoHasResultSomeChildrenChecked);
+  // Direct children of non-Element containers (e.g. ShadowRoot) have no
+  // parent Element, so skip setting SomeChildrenChecked when parent is null.
+  if (parent) {
+    SetResultAndGetOld(parent, kCheckPseudoHasResultSomeChildrenChecked);
+  }
 }
 
 void CheckPseudoHasCacheScope::Context::SetAllTraversedElementsAsChecked(

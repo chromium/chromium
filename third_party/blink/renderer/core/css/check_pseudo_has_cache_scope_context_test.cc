@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "testing/gtest/include/gtest/gtest.h"
@@ -12,6 +13,7 @@
 #include "third_party/blink/renderer/core/css/css_selector_list.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
+#include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/html/html_document.h"
@@ -165,16 +167,18 @@ class CheckPseudoHasCacheScopeContextTest : public PageTestBase {
   }
 
   template <size_t cache_size>
-  void TestMatches(Document* document,
-                   const char* query_scope_element_id,
-                   const char* selector_text,
-                   bool expected_match_result,
-                   unsigned expected_result_cache_count,
-                   const std::array<ExpectedResultCacheEntry, cache_size>&
-                       expected_result_cache_entries,
-                   unsigned expected_fast_reject_filter_cache_count,
-                   unsigned expected_bloom_filter_allocation_count,
-                   const char* shadow_host_id = nullptr) const {
+  void TestMatches(
+      Document* document,
+      const char* query_scope_element_id,
+      const char* selector_text,
+      bool expected_match_result,
+      unsigned expected_result_cache_count,
+      const std::array<ExpectedResultCacheEntry, cache_size>&
+          expected_result_cache_entries,
+      unsigned expected_fast_reject_filter_cache_count,
+      unsigned expected_bloom_filter_allocation_count,
+      const char* shadow_host_id = nullptr,
+      std::optional<bool> match_in_shadow_tree = std::nullopt) const {
     Element* query_scope_element =
         GetQueryRoot(document, shadow_host_id)
             ->getElementById(AtomicString(query_scope_element_id));
@@ -193,7 +197,8 @@ class CheckPseudoHasCacheScopeContextTest : public PageTestBase {
     CheckCacheResults(
         document, query_name, selector_text, expected_result_cache_count,
         expected_result_cache_entries, expected_fast_reject_filter_cache_count,
-        expected_bloom_filter_allocation_count, !!shadow_host_id);
+        expected_bloom_filter_allocation_count,
+        match_in_shadow_tree.value_or(!!shadow_host_id));
   }
 
   template <size_t query_result_size, size_t cache_size>
@@ -207,7 +212,8 @@ class CheckPseudoHasCacheScopeContextTest : public PageTestBase {
           expected_result_cache_entries,
       unsigned expected_fast_reject_filter_cache_count,
       unsigned expected_bloom_filter_allocation_count,
-      const char* shadow_host_id = nullptr) const {
+      const char* shadow_host_id = nullptr,
+      std::optional<bool> match_in_shadow_tree = std::nullopt) const {
     ContainerNode* query_scope_node = GetQueryRoot(document, shadow_host_id);
     if (query_scope_element_id) {
       query_scope_node = query_scope_node->getElementById(
@@ -237,7 +243,8 @@ class CheckPseudoHasCacheScopeContextTest : public PageTestBase {
     CheckCacheResults(
         document, query_name, selector_text, expected_result_cache_count,
         expected_result_cache_entries, expected_fast_reject_filter_cache_count,
-        expected_bloom_filter_allocation_count, !!shadow_host_id);
+        expected_bloom_filter_allocation_count,
+        match_in_shadow_tree.value_or(!!shadow_host_id));
   }
 };
 
@@ -3290,6 +3297,193 @@ TEST_F(CheckPseudoHasCacheScopeContextTest, QuerySelectorAllCase10) {
       /* expected_fast_reject_filter_cache_count */ 0,
       /* expected_bloom_filter_allocation_count */ 0,
       /* shadow_host_id */ "host");
+}
+
+TEST_F(CheckPseudoHasCacheScopeContextTest,
+       ShadowRootDirectChildrenAllNextSiblingsAndSubtrees) {
+  Document* document = &GetDocument();
+  document->body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <!DOCTYPE html>
+    <div id="host">
+      <template shadowrootmode="open">
+        <div id="div1"></div>
+        <div id="div2" class="a">
+          <div id="div21"></div>
+          <div id="div22" class="d">
+            <div id="div221" class="b"></div>
+          </div>
+        </div>
+        <div id="div3">
+          <div id="div31"></div>
+        </div>
+        <div id="div4">
+          <div id="div41"></div>
+        </div>
+      </template>
+    </div>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  // kAllNextSiblings on direct children of a ShadowRoot (parentElement() is
+  // nullptr).
+  TestMatches(
+      document, "div3", ":has(~ .c)", /* expected_match_result */ false,
+      /* expected_result_cache_count */ 2,
+      std::to_array<ExpectedResultCacheEntry>(
+          {{"#div1", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div2", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div3", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div4",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"}}),
+      /* expected_fast_reject_filter_cache_count */ 1,
+      /* expected_bloom_filter_allocation_count */ 0,
+      /* shadow_host_id */ "host", /* match_in_shadow_tree */ false);
+
+  TestQuerySelectorAll(
+      document, nullptr, ":has(~ .c)", std::array<String, 0>{},
+      /* expected_result_cache_count */ 9,
+      std::to_array<ExpectedResultCacheEntry>(
+          {{"#div1", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div2",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked |
+                kCheckPseudoHasResultSomeChildrenChecked,
+            kSameAsCached, "host"},
+           {"#div21", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div22",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div221", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div3", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div31", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div4",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div41", kCheckPseudoHasResultChecked, kSameAsCached, "host"}}),
+      /* expected_fast_reject_filter_cache_count */ 6,
+      /* expected_bloom_filter_allocation_count */ 0,
+      /* shadow_host_id */ "host", /* match_in_shadow_tree */ false);
+
+  // kAllNextSiblingSubtrees fast path (last_traversed_depth == 1 with no
+  // previous sibling) on direct children of a ShadowRoot.
+  TestMatches(
+      document, "div2", ":has(~ .c .d)", /* expected_match_result */ false,
+      /* expected_result_cache_count */ 2,
+      std::to_array<ExpectedResultCacheEntry>(
+          {{"#div1", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div2", kCheckPseudoHasResultChecked, kSameAsCached, "host"},
+           {"#div3",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div31", kCheckPseudoHasResultNotCached, kAlreadyNotMatched,
+            "host"},
+           {"#div4", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div41", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"}}),
+      /* expected_fast_reject_filter_cache_count */ 1,
+      /* expected_bloom_filter_allocation_count */ 0,
+      /* shadow_host_id */ "host", /* match_in_shadow_tree */ false);
+
+  // kAllNextSiblingSubtrees post-loop path (last_traversed_depth == 1 with a
+  // previous sibling) on direct children of a ShadowRoot.
+  TestMatches(
+      document, "div1", ":has(~ .a .d)", /* expected_match_result */ true,
+      /* expected_result_cache_count */ 4,
+      std::to_array<ExpectedResultCacheEntry>(
+          {{"#div1",
+            kCheckPseudoHasResultChecked | kCheckPseudoHasResultMatched,
+            kSameAsCached, "host"},
+           {"#div2", kCheckPseudoHasResultSomeChildrenChecked, kNotYetChecked,
+            "host"},
+           {"#div21", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div22",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div221", kCheckPseudoHasResultNotCached, kAlreadyNotMatched,
+            "host"},
+           {"#div3",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div31", kCheckPseudoHasResultNotCached, kAlreadyNotMatched,
+            "host"},
+           {"#div4", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div41", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"}}),
+      /* expected_fast_reject_filter_cache_count */ 1,
+      /* expected_bloom_filter_allocation_count */ 0,
+      /* shadow_host_id */ "host", /* match_in_shadow_tree */ false);
+
+  // kAllNextSiblingSubtrees post-loop path (last_traversed_depth == 2) on
+  // direct children of a ShadowRoot.
+  TestMatches(
+      document, "div1", ":has(~ .a .b)", /* expected_match_result */ true,
+      /* expected_result_cache_count */ 4,
+      std::to_array<ExpectedResultCacheEntry>(
+          {{"#div1",
+            kCheckPseudoHasResultChecked | kCheckPseudoHasResultMatched,
+            kSameAsCached, "host"},
+           {"#div2", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div21", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div22", kCheckPseudoHasResultSomeChildrenChecked, kNotYetChecked,
+            "host"},
+           {"#div221",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div3",
+            kCheckPseudoHasResultChecked |
+                kCheckPseudoHasResultAllDescendantsOrNextSiblingsChecked,
+            kSameAsCached, "host"},
+           {"#div31", kCheckPseudoHasResultNotCached, kAlreadyNotMatched,
+            "host"},
+           {"#div4", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"},
+           {"#div41", kCheckPseudoHasResultNotCached, kNotYetChecked, "host"}}),
+      /* expected_fast_reject_filter_cache_count */ 1,
+      /* expected_bloom_filter_allocation_count */ 0,
+      /* shadow_host_id */ "host", /* match_in_shadow_tree */ false);
+}
+
+TEST_F(CheckPseudoHasCacheScopeContextTest,
+       ShadowRootDirectChildrenFastRejectSetAllElementsAsChecked) {
+  Document* document = &GetDocument();
+  document->body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <!DOCTYPE html>
+    <div id="host">
+      <template shadowrootmode="open">
+        <style>
+          .a:has(~ .missing1) { color: rgb(255, 0, 0); }
+          .a:has(~ .missing2) { color: rgb(0, 0, 255); }
+          .a:has(~ .missing3 div) { color: rgb(0, 128, 0); }
+          .b:has(~ .present) { color: rgb(0, 255, 0); }
+        </style>
+        <div id="a1" class="a"></div>
+        <div id="a2" class="a b"><span></span></div>
+        <div id="p" class="present"><span></span></div>
+      </template>
+    </div>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  ShadowRoot* shadow_root =
+      document->getElementById(AtomicString("host"))->GetShadowRoot();
+  ASSERT_TRUE(shadow_root);
+
+  Element* a1 = shadow_root->getElementById(AtomicString("a1"));
+  Element* a2 = shadow_root->getElementById(AtomicString("a2"));
+  ASSERT_TRUE(a1);
+  ASSERT_TRUE(a2);
+
+  EXPECT_EQ(Color::kBlack, a1->GetComputedStyle()->VisitedDependentColor(
+                               GetCSSPropertyColor()));
+  EXPECT_EQ(Color(0, 255, 0), a2->GetComputedStyle()->VisitedDependentColor(
+                                  GetCSSPropertyColor()));
 }
 
 }  // namespace blink
