@@ -327,6 +327,41 @@ Additional guidelines:
   instead of always using an arrow function wrapper, when it makes the code less
   verbose without compromising type safety (for example in TypeScript files).
 
+* Use curly braces for arrow functions whose body spans multiple lines (enforced
+  at presubmit time by ESLint). Using a block body makes multi-line callbacks
+  easier to scan and avoids ambiguity around implicit return values and
+  parenthesized expressions. Single-line concise bodies and tagged template
+  literals (such as Lit `html` templates) do not require braces:
+
+```ts
+// Don't do this.
+const items = values.map(v => ({
+  id: v.id,
+  name: v.name,
+}));
+const active = values.filter(
+    v => v.enabled &&
+        v.count > 0);
+
+// Do this instead.
+const items = values.map(v => {
+  return {
+    id: v.id,
+    name: v.name,
+  };
+});
+const active = values.filter(v => {
+  return v.enabled &&
+      v.count > 0;
+});
+
+// Single-line bodies and tagged template literals do not require braces.
+const ids = values.map(v => v.id);
+const templates = values.map(v => html`
+  <div>${v.name}</div>
+`);
+```
+
 * When using `?.` be aware that information about the original location of the
   null/undefined value can be lost. You should avoid cases like this and instead
   prefer explicit error checking:

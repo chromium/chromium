@@ -6,6 +6,7 @@ import eslintPluginLit from '../../third_party/node/node_modules/eslint-plugin-l
 import stylistic from '../../third_party/node/node_modules/@stylistic/eslint-plugin/dist/index.js';
 import typescriptEslint from '../../third_party/node/node_modules/@typescript-eslint/eslint-plugin/dist/index.js';
 import tsParser from '../../third_party/node/node_modules/@typescript-eslint/parser/dist/index.js';
+import multilineArrowBodyBracesRule from './multiline_arrow_body_braces.mjs';
 
 const noRestrictedSyntaxCases = [
   {
@@ -171,9 +172,15 @@ export default [
     },
     plugins: {
       '@stylistic': stylistic,
+      local: {
+        rules: {
+          'multiline-arrow-body-braces': multilineArrowBodyBracesRule,
+        },
+      },
     },
     rules: {
       // Enabled checks.
+      'local/multiline-arrow-body-braces': 'error',
       'brace-style': ['error', '1tbs'],
 
       // https://google.github.io/styleguide/jsguide.html#features-arrays-trailing-comma
@@ -649,6 +656,19 @@ export default [
           allowTemplateLiterals: 'always',
         },
       ],
+    },
+  },
+  {
+    // TODO(crbug.com/595052633): Clean up multiline concise arrow bodies in
+    // `ios/`, `components/headless/`, and `chrome/test/data/extensions/` and
+    // remove this exception.
+    files: [
+      'chrome/test/data/extensions/**/*.[jt]s',
+      'components/headless/**/*.[jt]s',
+      'ios/**/*.[jt]s',
+    ],
+    rules: {
+      'local/multiline-arrow-body-braces': 'off',
     },
   },
 ];
