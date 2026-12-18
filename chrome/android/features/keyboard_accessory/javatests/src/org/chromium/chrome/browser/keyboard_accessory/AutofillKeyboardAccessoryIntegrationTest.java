@@ -99,7 +99,7 @@ public class AutofillKeyboardAccessoryIntegrationTest {
         WebPageStation page =
                 mHelper.startAtTestPage(
                         TEST_PAGE, /* isRtl= */ false, /* waitForNode= */ false, keyboardDelegate);
-        ManualFillingTestHelper.createAutofillTestProfiles();
+        mHelper.createAutofillTestProfiles();
         DOMUtils.waitForNonZeroNodeBounds(mHelper.getWebContents(), "NAME_FIRST");
         return page;
     }

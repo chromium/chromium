@@ -80,7 +80,7 @@ public class AddressAccessoryIntegrationTest {
                         /* isRtl= */ false,
                         /* waitForNode= */ false,
                         keyboardDelegate);
-        new AutofillTestHelper()
+        new AutofillTestHelper(mActivityTestRule.getProfile(/* incognito= */ false))
                 .setProfile(
                         AutofillProfile.builder()
                                 .setFullName("Marcus McSpartangregor")

@@ -115,7 +115,8 @@ public class TouchToFillCreditCardTest {
                         embeddedTestServerRule.getServer().getURL(FORM_URL),
                         WebPageStation.newBuilder().withState(mCardFormPage));
         PasswordManagerTestUtilsBridge.disableServerPredictions();
-        new AutofillTestHelper().setCreditCard(VISA);
+        new AutofillTestHelper(mActivityTestRule.getProfile(/* incognito= */ false))
+                .setCreditCard(VISA);
 
         mWebContents = mActivityTestRule.getWebContents();
 

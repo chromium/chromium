@@ -63,7 +63,7 @@ public class ManualFillingUiCaptureTest {
     public void testCaptureKeyboardAccessoryWithPasswords()
             throws InterruptedException, TimeoutException {
         mHelper.startAtTestPage(/* isRtl= */ false);
-        ManualFillingTestHelper.createAutofillTestProfiles();
+        mHelper.createAutofillTestProfiles();
         mHelper.cacheTestCredentials();
         mHelper.focusPasswordField();
         mHelper.waitForKeyboardAccessoryToBeShown();
@@ -90,7 +90,7 @@ public class ManualFillingUiCaptureTest {
     public void testCaptureKeyboardAccessoryWithPasswordsRTL()
             throws InterruptedException, TimeoutException {
         mHelper.startAtTestPage(/* isRtl= */ true);
-        ManualFillingTestHelper.createAutofillTestProfiles();
+        mHelper.createAutofillTestProfiles();
         mHelper.cacheTestCredentials();
         mHelper.focusPasswordField();
         mHelper.waitForKeyboardAccessoryToBeShown();

@@ -224,7 +224,7 @@ public class AutofillProfilesFragmentTest {
         mProfile =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> mSettingsTestRule.getFragment().getProfile());
-        mHelper = new AutofillTestHelper();
+        mHelper = new AutofillTestHelper(mProfile);
         mHelper.setProfile(sLocalOrSyncProfile);
         mHelper.setProfile(
                 AutofillProfile.builder()

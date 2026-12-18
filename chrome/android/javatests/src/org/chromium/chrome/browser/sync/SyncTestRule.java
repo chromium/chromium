@@ -35,8 +35,6 @@ import org.chromium.base.Promise;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.autofill.AutofillTestHelper;
-import org.chromium.chrome.browser.autofill.PersonalDataManager.CreditCard;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
@@ -399,22 +397,6 @@ public class SyncTestRule extends ExternalResource {
                         .build();
         getFakeServerHelper().setWalletData(entity);
         SyncTestUtil.triggerSyncAndWaitForCompletion();
-    }
-
-    /*
-     * Checks if server has any credit card information to autofill.
-     */
-    public boolean hasServerAutofillCreditCards() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    List<CreditCard> cards =
-                            AutofillTestHelper.getPersonalDataManagerForLastUsedProfile()
-                                    .getCreditCardsForSettings();
-                    for (int i = 0; i < cards.size(); i++) {
-                        if (!cards.get(i).getIsLocal()) return true;
-                    }
-                    return false;
-                });
     }
 
     // UI interaction convenience methods.

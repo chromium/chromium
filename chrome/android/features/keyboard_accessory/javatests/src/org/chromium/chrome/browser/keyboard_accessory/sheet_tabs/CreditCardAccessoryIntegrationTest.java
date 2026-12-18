@@ -72,7 +72,8 @@ public class CreditCardAccessoryIntegrationTest {
         card.setMonth("03");
         card.setYear("2034");
 
-        new AutofillTestHelper().setCreditCard(card);
+        new AutofillTestHelper(mActivityTestRule.getProfile(/* incognito= */ false))
+                .setCreditCard(card);
         DOMUtils.waitForNonZeroNodeBounds(mHelper.getWebContents(), "CREDIT_CARD_NAME_FULL");
         return page;
     }

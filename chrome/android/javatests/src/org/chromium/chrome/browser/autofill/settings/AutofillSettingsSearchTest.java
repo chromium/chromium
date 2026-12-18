@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivityTestRule;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -132,7 +133,7 @@ public class AutofillSettingsSearchTest {
 
         mSettingsActivityTestRule.startSettingsActivity();
 
-        AutofillTestHelper autofillTestHelper = new AutofillTestHelper();
+        AutofillTestHelper autofillTestHelper = new AutofillTestHelper(getProfile());
         try {
             CreditCard card =
                     AutofillTestHelper.createLocalCreditCard(
@@ -170,7 +171,7 @@ public class AutofillSettingsSearchTest {
                 AutofillTestHelper.createLocalCreditCard(
                         "John Doe", "1234567890123456", "12", "2025");
         card.setCvc("123");
-        new AutofillTestHelper().addServerCreditCard(card);
+        new AutofillTestHelper(getProfile()).addServerCreditCard(card);
 
         typeSearchQuery("delete saved security codes");
 
@@ -347,6 +348,16 @@ public class AutofillSettingsSearchTest {
                 .check(matches(isDisplayed()));
         assertHighlighted(R.string.settings_autofill_ai_page_title_v2);
         histogramWatcher.assertExpected();
+    }
+
+    private Profile getProfile() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mSettingsActivityTestRule
+                                .getActivity()
+                                .getMultiColumnSettings()
+                                .getMainSettings()
+                                .getProfile());
     }
 
     private void searchSettings(String query) {

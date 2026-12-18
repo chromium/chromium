@@ -42,7 +42,7 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.browser.autofill.AutofillTestHelper;
+import org.chromium.chrome.browser.autofill.AutofillImageFetcherFactory;
 import org.chromium.chrome.browser.autofill.AutofillUiUtils;
 import org.chromium.chrome.browser.autofill.PersonalDataManager;
 import org.chromium.chrome.browser.autofill.PersonalDataManager.CreditCard;
@@ -484,7 +484,8 @@ public class TouchToFillPaymentMethodRenderTest {
                             new TouchToFillPaymentMethodCoordinator(
                                     mActivityTestRule.getActivity(),
                                     mActivityTestRule.getProfile(/* incognito= */ false),
-                                    AutofillTestHelper.getAutofillImageFetcherForLastUsedProfile(),
+                                    AutofillImageFetcherFactory.getForProfile(
+                                            mActivityTestRule.getProfile(/* incognito= */ false)),
                                     mBottomSheetController,
                                     mDelegateMock,
                                     mBottomSheetFocusHelper);

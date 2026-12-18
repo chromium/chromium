@@ -23,8 +23,10 @@ import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.autofill.PersonalDataManager.CreditCard;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.autofill.AddressNormalizer;
 import org.chromium.components.autofill.AutofillProfile;
@@ -42,14 +44,25 @@ import org.chromium.url.GURL;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 
 /** Helper class for testing AutofillProfiles. */
 @JNINamespace("autofill")
 public class AutofillTestHelper {
     private final CallbackHelper mOnPersonalDataChangedHelper = new CallbackHelper();
+    private final Profile mProfile;
 
+    /**
+     * @deprecated Use {@link #AutofillTestHelper(Profile)} instead.
+     */
+    @Deprecated
     public AutofillTestHelper() {
+        this(runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile));
+    }
+
+    public AutofillTestHelper(Profile profile) {
+        mProfile = Objects.requireNonNull(profile);
         registerDataObserver();
         setRequestTimeoutForTesting();
         setSyncServiceForTesting();
@@ -66,7 +79,11 @@ public class AutofillTestHelper {
     /**
      * Return the {@link PersonalDataManager} associated with {@link
      * ProfileManager#getLastUsedRegularProfile()}.
+     *
+     * @deprecated Use {@link PersonalDataManagerFactory#getForProfile(Profile)} instead.
      */
+    // TODO(crbug.com/592158878): Remove once remaining callers migrate to passing Profile.
+    @Deprecated
     public static PersonalDataManager getPersonalDataManagerForLastUsedProfile() {
         return runOnUiThreadBlocking(
                 () ->
@@ -77,7 +94,11 @@ public class AutofillTestHelper {
     /**
      * Return the {@link AutofillImageFetcher} associated with {@link
      * ProfileManager#getLastUsedRegularProfile()}.
+     *
+     * @deprecated Use {@link AutofillImageFetcherFactory#getForProfile(Profile)} instead.
      */
+    // TODO(crbug.com/592158878): Remove once remaining callers migrate to passing Profile.
+    @Deprecated
     public static AutofillImageFetcher getAutofillImageFetcherForLastUsedProfile() {
         return runOnUiThreadBlocking(
                 () ->
@@ -85,34 +106,35 @@ public class AutofillTestHelper {
                                 ProfileManager.getLastUsedRegularProfile()));
     }
 
+    private PersonalDataManager getPersonalDataManager() {
+        ThreadUtils.assertOnUiThread();
+        return PersonalDataManagerFactory.getForProfile(mProfile);
+    }
+
+    private AutofillImageFetcher getAutofillImageFetcher() {
+        ThreadUtils.assertOnUiThread();
+        return AutofillImageFetcherFactory.getForProfile(mProfile);
+    }
+
     void setSyncServiceForTesting() {
-        runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().setSyncService());
+        runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().setSyncService(mProfile));
     }
 
     AutofillProfile getProfile(final String guid) {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getProfile(guid));
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getProfile(guid));
     }
 
     List<AutofillProfile> getProfilesToSuggest() {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getProfilesToSuggest());
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getProfilesToSuggest());
     }
 
     List<AutofillProfile> getProfilesForSettings() {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getProfilesForSettings());
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getProfilesForSettings());
     }
 
     String getProfileDescriptionForEditor(String guid) {
         return runOnUiThreadBlocking(
-                () ->
-                        getPersonalDataManagerForLastUsedProfile()
-                                .getProfileDescriptionForEditor(guid));
-    }
-
-    int getNumberOfProfilesToSuggest() {
-        return getProfilesToSuggest().size();
+                () -> getPersonalDataManager().getProfileDescriptionForEditor(guid));
     }
 
     int getNumberOfProfilesForSettings() {
@@ -121,32 +143,27 @@ public class AutofillTestHelper {
 
     public String setProfile(final AutofillProfile profile) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        String guid =
-                runOnUiThreadBlocking(
-                        () -> getPersonalDataManagerForLastUsedProfile().setProfile(profile));
+        String guid = runOnUiThreadBlocking(() -> getPersonalDataManager().setProfile(profile));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
         return guid;
     }
 
     public void deleteProfile(final String guid) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(() -> getPersonalDataManagerForLastUsedProfile().deleteProfile(guid));
+        runOnUiThreadBlocking(() -> getPersonalDataManager().deleteProfile(guid));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
     public CreditCard getCreditCard(final String guid) {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getCreditCard(guid));
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getCreditCard(guid));
     }
 
     List<CreditCard> getCreditCardsToSuggest() {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getCreditCardsToSuggest());
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getCreditCardsToSuggest());
     }
 
     List<CreditCard> getCreditCardsForSettings() {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getCreditCardsForSettings());
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getCreditCardsForSettings());
     }
 
     int getNumberOfCreditCardsToSuggest() {
@@ -159,16 +176,15 @@ public class AutofillTestHelper {
 
     public String setCreditCard(final CreditCard card) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        String guid =
-                runOnUiThreadBlocking(
-                        () -> getPersonalDataManagerForLastUsedProfile().setCreditCard(card));
+        String guid = runOnUiThreadBlocking(() -> getPersonalDataManager().setCreditCard(card));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
         return guid;
     }
 
     public void addServerCreditCard(final CreditCard card) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().addServerCreditCard(card));
+        runOnUiThreadBlocking(
+                () -> AutofillTestHelperJni.get().addServerCreditCard(mProfile, card));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
@@ -179,14 +195,13 @@ public class AutofillTestHelper {
                 () ->
                         AutofillTestHelperJni.get()
                                 .addServerCreditCardWithAdditionalFields(
-                                        card, nickname, cardIssuer));
+                                        mProfile, card, nickname, cardIssuer));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
     void deleteCreditCard(final String guid) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().deleteCreditCard(guid));
+        runOnUiThreadBlocking(() -> getPersonalDataManager().deleteCreditCard(guid));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
@@ -199,8 +214,7 @@ public class AutofillTestHelper {
      */
     void recordAndLogProfileUse(final String guid) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().recordAndLogProfileUse(guid));
+        runOnUiThreadBlocking(() -> getPersonalDataManager().recordAndLogProfileUse(guid));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
@@ -219,7 +233,7 @@ public class AutofillTestHelper {
         runOnUiThreadBlocking(
                 () ->
                         AutofillTestHelperJni.get()
-                                .setProfileUseStats(guid, count, daysSinceLastUsed));
+                                .setProfileUseStats(mProfile, guid, count, daysSinceLastUsed));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
@@ -230,7 +244,8 @@ public class AutofillTestHelper {
      * @return The non-negative use count of the profile.
      */
     public int getProfileUseCountForTesting(final String guid) {
-        return runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().getProfileUseCount(guid));
+        return runOnUiThreadBlocking(
+                () -> AutofillTestHelperJni.get().getProfileUseCount(mProfile, guid));
     }
 
     /**
@@ -242,7 +257,8 @@ public class AutofillTestHelper {
      *     Windows epoch. For more details see the comment header in time.h.
      */
     public long getProfileUseDateForTesting(final String guid) {
-        return runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().getProfileUseDate(guid));
+        return runOnUiThreadBlocking(
+                () -> AutofillTestHelperJni.get().getProfileUseDate(mProfile, guid));
     }
 
     /**
@@ -254,8 +270,7 @@ public class AutofillTestHelper {
      */
     public void recordAndLogCreditCardUse(final String guid) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().recordAndLogCreditCardUse(guid));
+        runOnUiThreadBlocking(() -> getPersonalDataManager().recordAndLogCreditCardUse(guid));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
@@ -274,7 +289,8 @@ public class AutofillTestHelper {
                 runOnUiThreadBlocking(
                         () ->
                                 AutofillTestHelperJni.get()
-                                        .addCreditCardWithUseStats(card, count, daysSinceLastUsed));
+                                        .addCreditCardWithUseStats(
+                                                mProfile, card, count, daysSinceLastUsed));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
         return guid;
     }
@@ -286,7 +302,8 @@ public class AutofillTestHelper {
      * @return The non-negative use count of the credit card.
      */
     public int getCreditCardUseCountForTesting(final String guid) {
-        return runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().getCreditCardUseCount(guid));
+        return runOnUiThreadBlocking(
+                () -> AutofillTestHelperJni.get().getCreditCardUseCount(mProfile, guid));
     }
 
     /**
@@ -298,7 +315,8 @@ public class AutofillTestHelper {
      *     the Windows epoch. For more details see the comment header in time.h.
      */
     public long getCreditCardUseDateForTesting(final String guid) {
-        return runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().getCreditCardUseDate(guid));
+        return runOnUiThreadBlocking(
+                () -> AutofillTestHelperJni.get().getCreditCardUseDate(mProfile, guid));
     }
 
     /**
@@ -326,28 +344,22 @@ public class AutofillTestHelper {
 
     public void addServerIban(final Iban iban) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
-        runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().addServerIbanForTest(iban));
+        runOnUiThreadBlocking(() -> getPersonalDataManager().addServerIbanForTest(iban));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
     }
 
     public Iban getIban(final String guid) {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getIban(guid));
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getIban(guid));
     }
 
     Iban[] getIbansForSettings() throws TimeoutException {
-        return runOnUiThreadBlocking(
-                () -> getPersonalDataManagerForLastUsedProfile().getIbansForSettings());
+        return runOnUiThreadBlocking(() -> getPersonalDataManager().getIbansForSettings());
     }
 
     public String addOrUpdateLocalIban(final Iban iban) throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
         String guid =
-                runOnUiThreadBlocking(
-                        () ->
-                                getPersonalDataManagerForLastUsedProfile()
-                                        .addOrUpdateLocalIban(iban));
+                runOnUiThreadBlocking(() -> getPersonalDataManager().addOrUpdateLocalIban(iban));
         mOnPersonalDataChangedHelper.waitForCallback(callCount);
         return guid;
     }
@@ -358,30 +370,21 @@ public class AutofillTestHelper {
      */
     public void clearAllDataForTesting() throws TimeoutException {
         waitForPendingQueries();
-        runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().clearServerData());
-        runOnUiThreadBlocking(
-                () -> getAutofillImageFetcherForLastUsedProfile().clearCachedImagesForTesting());
+        runOnUiThreadBlocking(() -> AutofillTestHelperJni.get().clearServerData(mProfile));
+        runOnUiThreadBlocking(() -> getAutofillImageFetcher().clearCachedImagesForTesting());
         // Clear remaining local profiles and cards.
         for (AutofillProfile profile : getProfilesForSettings()) {
-            runOnUiThreadBlocking(
-                    () ->
-                            getPersonalDataManagerForLastUsedProfile()
-                                    .deleteProfile(profile.getGUID()));
+            runOnUiThreadBlocking(() -> getPersonalDataManager().deleteProfile(profile.getGUID()));
         }
         for (CreditCard card : getCreditCardsForSettings()) {
             if (card.getIsLocal()) {
                 runOnUiThreadBlocking(
-                        () ->
-                                getPersonalDataManagerForLastUsedProfile()
-                                        .deleteCreditCard(card.getGUID()));
+                        () -> getPersonalDataManager().deleteCreditCard(card.getGUID()));
             }
         }
         for (Iban iban : getIbansForSettings()) {
             if (iban.getRecordType() != IbanRecordType.SERVER_IBAN) {
-                runOnUiThreadBlocking(
-                        () ->
-                                getPersonalDataManagerForLastUsedProfile()
-                                        .deleteIban(iban.getGuid()));
+                runOnUiThreadBlocking(() -> getPersonalDataManager().deleteIban(iban.getGuid()));
             }
         }
         waitForPendingQueries();
@@ -535,7 +538,7 @@ public class AutofillTestHelper {
         try {
             runOnUiThreadBlocking(
                     () ->
-                            getPersonalDataManagerForLastUsedProfile()
+                            getPersonalDataManager()
                                     .registerDataObserver(
                                             mOnPersonalDataChangedHelper::notifyCalled));
             waitForPendingQueries();
@@ -547,7 +550,7 @@ public class AutofillTestHelper {
     private void waitForPendingQueries() throws TimeoutException {
         int callCount = mOnPersonalDataChangedHelper.getCallCount();
         while (runOnUiThreadBlocking(
-                () -> AutofillTestHelperJni.get().hasPendingPersonalDataManagerQueries())) {
+                () -> AutofillTestHelperJni.get().hasPendingPersonalDataManagerQueries(mProfile))) {
             mOnPersonalDataChangedHelper.waitForCallback(callCount);
             callCount = mOnPersonalDataChangedHelper.getCallCount();
         }
@@ -673,32 +676,46 @@ public class AutofillTestHelper {
     interface Natives {
         long getDateNDaysAgo(int days);
 
-        void addServerCreditCard(CreditCard card);
+        void addServerCreditCard(@JniType("Profile*") Profile profile, CreditCard card);
 
         void addServerCreditCardWithAdditionalFields(
-                CreditCard card, @JniType("std::u16string") String nickname, int cardIssuer);
+                @JniType("Profile*") Profile profile,
+                CreditCard card,
+                @JniType("std::u16string") String nickname,
+                int cardIssuer);
 
         void setProfileUseStats(
-                @JniType("std::string") String guid, int count, int daysSinceLastUsed);
+                @JniType("Profile*") Profile profile,
+                @JniType("std::string") String guid,
+                int count,
+                int daysSinceLastUsed);
 
-        int getProfileUseCount(@JniType("std::string") String guid);
+        int getProfileUseCount(
+                @JniType("Profile*") Profile profile, @JniType("std::string") String guid);
 
-        long getProfileUseDate(@JniType("std::string") String guid);
+        long getProfileUseDate(
+                @JniType("Profile*") Profile profile, @JniType("std::string") String guid);
 
         @JniType("std::string")
-        String addCreditCardWithUseStats(CreditCard card, int count, int daysSinceLastUsed);
+        String addCreditCardWithUseStats(
+                @JniType("Profile*") Profile profile,
+                CreditCard card,
+                int count,
+                int daysSinceLastUsed);
 
-        int getCreditCardUseCount(@JniType("std::string") String guid);
+        int getCreditCardUseCount(
+                @JniType("Profile*") Profile profile, @JniType("std::string") String guid);
 
-        long getCreditCardUseDate(@JniType("std::string") String guid);
+        long getCreditCardUseDate(
+                @JniType("Profile*") Profile profile, @JniType("std::string") String guid);
 
         long getCurrentDate();
 
-        void clearServerData();
+        void clearServerData(@JniType("Profile*") Profile profile);
 
-        boolean hasPendingPersonalDataManagerQueries();
+        boolean hasPendingPersonalDataManagerQueries(@JniType("Profile*") Profile profile);
 
-        void setSyncService();
+        void setSyncService(@JniType("Profile*") Profile profile);
 
         void addMaskedBankAccount(BankAccount bankAccount);
 

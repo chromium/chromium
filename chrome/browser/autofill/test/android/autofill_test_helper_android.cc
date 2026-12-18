@@ -7,8 +7,10 @@
 #include <memory>
 
 #include "base/android/scoped_java_ref.h"
+#include "base/check.h"
 #include "chrome/browser/autofill/android/personal_data_manager_android.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/bank_account.h"
@@ -24,9 +26,13 @@ namespace {
 
 using ::jni_zero::JavaRef;
 
+PersonalDataManager* GetPersonalDataManager(Profile* profile) {
+  CHECK(profile);
+  return PersonalDataManagerFactory::GetForBrowserContext(profile);
+}
+
 PersonalDataManager* GetPersonalDataManagerForLastUsedProfile() {
-  return PersonalDataManagerFactory::GetForBrowserContext(
-      ProfileManager::GetLastUsedProfile());
+  return GetPersonalDataManager(ProfileManager::GetLastUsedProfile());
 }
 
 }  // anonymous namespace
@@ -39,13 +45,13 @@ static int64_t JNI_AutofillTestHelper_GetDateNDaysAgo(int32_t days) {
 // static
 static void JNI_AutofillTestHelper_AddServerCreditCard(
     JNIEnv* env,
+    Profile* profile,
     const base::android::JavaRef<jobject>& jcard) {
   std::unique_ptr<CreditCard> card = std::make_unique<CreditCard>();
   PersonalDataManagerAndroid::PopulateNativeCreditCardFromJava(jcard, env,
                                                                card.get());
   card->set_record_type(CreditCard::RecordType::kMaskedServerCard);
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   personal_data_manager->payments_data_manager().AddServerCreditCardForTest(
       std::move(card));
   personal_data_manager->NotifyPersonalDataObserver();
@@ -54,6 +60,7 @@ static void JNI_AutofillTestHelper_AddServerCreditCard(
 // static
 static void JNI_AutofillTestHelper_AddServerCreditCardWithAdditionalFields(
     JNIEnv* env,
+    Profile* profile,
     const base::android::JavaRef<jobject>& jcard,
     const std::u16string& nickname,
     int32_t jcard_issuer) {
@@ -63,8 +70,7 @@ static void JNI_AutofillTestHelper_AddServerCreditCardWithAdditionalFields(
   card->set_record_type(CreditCard::RecordType::kMaskedServerCard);
   card->SetNickname(nickname);
   card->set_card_issuer(static_cast<CreditCard::Issuer>(jcard_issuer));
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   personal_data_manager->payments_data_manager().AddServerCreditCardForTest(
       std::move(card));
   personal_data_manager->NotifyPersonalDataObserver();
@@ -72,44 +78,45 @@ static void JNI_AutofillTestHelper_AddServerCreditCardWithAdditionalFields(
 
 // static
 static void JNI_AutofillTestHelper_SetProfileUseStats(
+    Profile* profile,
     const std::string& guid,
     int32_t count,
     int32_t days_since_last_used) {
   DCHECK(count >= 0 && days_since_last_used >= 0);
 
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
-  AutofillProfile profile =
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
+  AutofillProfile autofill_profile =
       *personal_data_manager->address_data_manager().GetProfileByGUID(guid);
-  profile.usage_history().set_use_count(static_cast<size_t>(count));
-  profile.usage_history().set_use_date(AutofillClock::Now() -
-                                       base::Days(days_since_last_used));
-  personal_data_manager->address_data_manager().UpdateProfile(profile);
+  autofill_profile.usage_history().set_use_count(static_cast<size_t>(count));
+  autofill_profile.usage_history().set_use_date(
+      AutofillClock::Now() - base::Days(days_since_last_used));
+  personal_data_manager->address_data_manager().UpdateProfile(autofill_profile);
 }
 
 // static
 static int32_t JNI_AutofillTestHelper_GetProfileUseCount(
+    Profile* profile,
     const std::string& guid) {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
-  const AutofillProfile* profile =
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
+  const AutofillProfile* autofill_profile =
       personal_data_manager->address_data_manager().GetProfileByGUID(guid);
-  return profile->usage_history().use_count();
+  return autofill_profile->usage_history().use_count();
 }
 
 // static
 static int64_t JNI_AutofillTestHelper_GetProfileUseDate(
+    Profile* profile,
     const std::string& guid) {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
-  const AutofillProfile* profile =
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
+  const AutofillProfile* autofill_profile =
       personal_data_manager->address_data_manager().GetProfileByGUID(guid);
-  return profile->usage_history().use_date().ToTimeT();
+  return autofill_profile->usage_history().use_date().ToTimeT();
 }
 
 // static
 static std::string JNI_AutofillTestHelper_AddCreditCardWithUseStats(
     JNIEnv* env,
+    Profile* profile,
     const JavaRef<jobject>& jcard,
     int32_t count,
     int32_t days_since_last_used) {
@@ -122,8 +129,7 @@ static std::string JNI_AutofillTestHelper_AddCreditCardWithUseStats(
   card.usage_history().set_use_date(AutofillClock::Now() -
                                     base::Days(days_since_last_used));
 
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   personal_data_manager->payments_data_manager().AddCreditCard(card);
   personal_data_manager->NotifyPersonalDataObserver();
 
@@ -132,9 +138,9 @@ static std::string JNI_AutofillTestHelper_AddCreditCardWithUseStats(
 
 // static
 static int32_t JNI_AutofillTestHelper_GetCreditCardUseCount(
+    Profile* profile,
     const std::string& guid) {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   const CreditCard* card =
       personal_data_manager->payments_data_manager().GetCreditCardByGUID(guid);
   return card->usage_history().use_count();
@@ -142,9 +148,9 @@ static int32_t JNI_AutofillTestHelper_GetCreditCardUseCount(
 
 // static
 static int64_t JNI_AutofillTestHelper_GetCreditCardUseDate(
+    Profile* profile,
     const std::string& guid) {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   const CreditCard* card =
       personal_data_manager->payments_data_manager().GetCreditCardByGUID(guid);
   return card->usage_history().use_date().ToTimeT();
@@ -156,17 +162,16 @@ static int64_t JNI_AutofillTestHelper_GetCurrentDate() {
 }
 
 // static
-static void JNI_AutofillTestHelper_ClearServerData() {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+static void JNI_AutofillTestHelper_ClearServerData(Profile* profile) {
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   personal_data_manager->payments_data_manager().ClearAllServerDataForTesting();
   personal_data_manager->NotifyPersonalDataObserver();
 }
 
 // static
-static bool JNI_AutofillTestHelper_HasPendingPersonalDataManagerQueries() {
-  PersonalDataManager* personal_data_manager =
-      GetPersonalDataManagerForLastUsedProfile();
+static bool JNI_AutofillTestHelper_HasPendingPersonalDataManagerQueries(
+    Profile* profile) {
+  PersonalDataManager* personal_data_manager = GetPersonalDataManager(profile);
   return !personal_data_manager->IsDataLoaded() ||
          personal_data_manager->address_data_manager()
              .IsAwaitingPendingAddressChanges() ||
@@ -175,10 +180,9 @@ static bool JNI_AutofillTestHelper_HasPendingPersonalDataManagerQueries() {
 }
 
 // static
-static void JNI_AutofillTestHelper_SetSyncService() {
-  GetPersonalDataManagerForLastUsedProfile()
-      ->payments_data_manager()
-      .SetSyncingForTest(true);
+static void JNI_AutofillTestHelper_SetSyncService(Profile* profile) {
+  GetPersonalDataManager(profile)->payments_data_manager().SetSyncingForTest(
+      true);
 }
 
 // static

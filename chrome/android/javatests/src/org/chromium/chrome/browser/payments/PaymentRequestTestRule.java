@@ -1372,7 +1372,8 @@ import java.util.concurrent.atomic.AtomicReference;
     protected void after() {
         if (mWebContentsRef.get() != null) {
             try {
-                new AutofillTestHelper().clearAllDataForTesting();
+                new AutofillTestHelper(mCtaTestRule.getProfile(/* incognito= */ false))
+                        .clearAllDataForTesting();
             } catch (TimeoutException e) {
                 throw new RuntimeException(e);
             }
