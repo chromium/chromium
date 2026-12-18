@@ -51,6 +51,8 @@
 #include "third_party/skia/include/gpu/ganesh/GrTypes.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/angle_implementation.h"
+#include "ui/gl/gl_implementation.h"
 #endif
 
 namespace viz {
@@ -384,6 +386,10 @@ TEST_F(GpuServicePrewarmTest, SkipsNonGLWithoutSkipDisabledGLContext) {
 // are initialized asynchronously on CompositorGpuThread during
 // InitializeWithHost and torn down cleanly in CleanUp().
 TEST_F(GpuServicePrewarmTest, PrewarmsGLSharedContext) {
+  if (gl::GetANGLEImplementation() == gl::ANGLEImplementation::kVulkan) {
+    // GL Skia backend cannot be paired with ANGLE/Vulkan.
+    GTEST_SKIP();
+  }
   PrewarmSnapshot snapshot =
       RunPrewarmCase(/*enable_prewarm=*/true, /*skip_disabled_gl=*/true,
                      gpu::GrContextType::kGL);

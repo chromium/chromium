@@ -1199,6 +1199,9 @@ public final class ProductionSupportedFlagList {
                 "If enabled, puts data: URL subframes in a separate SiteInstance in the same"
                         + " SiteInstanceGroup and process as its initiator"),
         Flag.baseFeature(
+                VizFeatures.SKIP_DISABLED_GL_CONTEXT_FOR_ANGLE_VULKAN,
+                "Skip unused GL context on render thread when ANGLE uses Vulkan."),
+        Flag.baseFeature(
                 VizFeatures.SKIP_DISABLED_GL_CONTEXT_ON_DR_DC,
                 "Skip GL context on render thread when using vulkan"),
         Flag.baseFeature(

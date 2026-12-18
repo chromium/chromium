@@ -15,6 +15,8 @@
 #include "android_webview/common/aw_features.h"
 #include "android_webview/common/crash_reporter/crash_keys.h"
 #include "android_webview/common/gfx/aw_gr_context_options_provider.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -31,9 +33,11 @@
 #include "gpu/config/gpu_switches.h"
 #include "ui/base/ui_base_switches.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/angle_implementation.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_context.h"
 #include "ui/gl/gl_display.h"
+#include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_share_group.h"
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_surface_egl.h"
@@ -56,7 +60,28 @@ const AwGrContextOptionsProvider* GetGrContextOptionsProvider() {
   return provider.get();
 }
 
+bool ShouldCreateUnusedGLContextForVulkan() {
+  if (base::FeatureList::IsEnabled(::features::kSkipDisabledGLContextOnDrDC)) {
+    return false;
+  }
+  // ANGLE's Vulkan backend is not thread-safe without share group locks when
+  // WebView creates a second GL context. https://crbug.com/577276072
+  if (gl::GetANGLEImplementation() == gl::ANGLEImplementation::kVulkan &&
+      base::FeatureList::IsEnabled(
+          ::features::kSkipDisabledGLContextForANGLEVulkan)) {
+    return false;
+  }
+  return true;
+}
+
 GLSurfaceContextPair GetRealContextForVulkan() {
+  // ANGLE's Vulkan backend is not thread-safe without share group locks when
+  // WebView creates a second GL context. https://crbug.com/577276072
+  if (gl::GetANGLEImplementation() == gl::ANGLEImplementation::kVulkan) {
+    CHECK(!base::FeatureList::IsEnabled(
+        ::features::kSkipDisabledGLContextForANGLEVulkan));
+  }
+
   static base::NoDestructor<base::WeakPtr<gl::GLSurface>> cached_surface;
   static base::NoDestructor<base::WeakPtr<gl::GLContext>> cached_context;
 
@@ -108,8 +133,16 @@ scoped_refptr<gpu::SharedContextState> CreateSharedContextStateHelper(
           .enabled_gpu_driver_bug_workarounds);
 
   bool context_made_current = true;
-  if (!enable_vulkan ||
-      !base::FeatureList::IsEnabled(::features::kSkipDisabledGLContextOnDrDC)) {
+  if (!enable_vulkan || ShouldCreateUnusedGLContextForVulkan()) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks when
+    // WebView creates a second GL context. https://crbug.com/577276072
+    if (!enable_vulkan) {
+      CHECK_NE(gl::GetANGLEImplementation(), gl::ANGLEImplementation::kVulkan);
+    } else if (gl::GetANGLEImplementation() ==
+               gl::ANGLEImplementation::kVulkan) {
+      CHECK(!base::FeatureList::IsEnabled(
+          ::features::kSkipDisabledGLContextForANGLEVulkan));
+    }
     // If failed to create real context for vulkan, just fallback to using
     // GLNonOwnedContext instead of crashing.
     if (enable_vulkan && real_context.second) {
@@ -369,8 +402,7 @@ void OutputSurfaceProviderWebView::InitializeContext() {
   GLSurfaceContextPair real_context;
   if (enable_vulkan_) {
     DCHECK(!is_angle);
-    if (!base::FeatureList::IsEnabled(
-            ::features::kSkipDisabledGLContextOnDrDC)) {
+    if (ShouldCreateUnusedGLContextForVulkan()) {
       real_context = GetRealContextForVulkan();
       gl_surface_ =
           base::MakeRefCounted<AwGLSurface>(display, real_context.first);

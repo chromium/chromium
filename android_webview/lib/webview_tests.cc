@@ -14,6 +14,7 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_paths.h"
 #include "ui/gl/gl_surface.h"
+#include "ui/gl/gl_utils.h"
 #include "ui/gl/test/gl_surface_test_support.h"
 
 namespace {
@@ -47,6 +48,7 @@ int main(int argc, char** argv) {
   command_line->AppendSwitchASCII(switches::kEnableFeatures,
                                   ",WebViewNewInvalidateHeuristic");
 
+  gl::DisableANGLEVulkan();
   gl::GLSurfaceTestSupport::InitializeNoExtensionsOneOff();
   base::test::AllowCheckIsTestForTesting();
   AndroidWebViewTestSuite test_suite(argc, argv);

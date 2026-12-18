@@ -631,6 +631,7 @@ viz_source_set("unit_tests") {
     "display/test_resource_factory.cc",
     "display/test_resource_factory.h",
     "display_embedder/buffer_queue_unittest.cc",
+    "display_embedder/compositor_gpu_thread_unittest.cc",
     "display_embedder/skia_output_device_buffer_queue_unittest.cc",
     "display_embedder/skia_output_surface_impl_unittest.cc",
     "display_embedder/software_output_surface_unittest.cc",

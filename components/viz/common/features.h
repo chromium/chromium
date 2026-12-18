@@ -184,6 +184,7 @@ VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kCrosContentAdjustedRefreshRate);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSkipDisabledGLContextOnDrDC);
+VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSkipDisabledGLContextForANGLEVulkan);
 
 VIZ_COMMON_EXPORT extern const char kDraw1Point12Ms[];
 VIZ_COMMON_EXPORT extern const char kDraw2Points6Ms[];

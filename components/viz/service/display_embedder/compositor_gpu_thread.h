@@ -13,6 +13,7 @@
 #include "components/viz/service/viz_service_export.h"
 #include "gpu/command_buffer/service/memory_tracking.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
+#include "gpu/config/gpu_preferences.h"
 #include "gpu/ipc/common/memory_stats.h"
 #include "gpu/ipc/service/gpu_watchdog_thread.h"
 
@@ -50,6 +51,10 @@ class VIZ_SERVICE_EXPORT CompositorGpuThread : public base::Thread {
 
   static std::unique_ptr<CompositorGpuThread> Create(
       const CreateParams& params);
+
+  // Returns whether GetSharedContextState() should create a GLContext for
+  // `gr_context_type`.
+  static bool ShouldInitializeGL(gpu::GrContextType gr_context_type);
 
   // Disallow copy and assign.
   CompositorGpuThread(const CompositorGpuThread&) = delete;

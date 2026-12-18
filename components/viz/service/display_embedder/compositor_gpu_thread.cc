@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/allocator/partition_alloc_support.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -24,9 +25,11 @@
 #include "gpu/ipc/common/gpu_client_ids.h"
 #include "gpu/ipc/service/gpu_channel_manager.h"
 #include "gpu/vulkan/buildflags.h"
+#include "ui/gl/angle_implementation.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_context.h"
 #include "ui/gl/gl_features.h"
+#include "ui/gl/gl_implementation.h"
 #include "ui/gl/gl_surface_egl.h"
 #include "ui/gl/init/gl_factory.h"
 
@@ -55,9 +58,10 @@ void MaybePrewarmSharedContextState(CompositorGpuThread* compositor_gpu_thread,
     // crashes CleanUp() in MakeCurrent(nullptr).
     return;
   }
-  // On non-GL backends, GetSharedContextState() creates an unused DrDC
-  // GLContext unless kSkipDisabledGLContextOnDrDC is enabled, which contends
-  // with early startup CPU.
+  // On non-GL backends without ANGLE/Vulkan, GetSharedContextState()
+  // creates an unused DrDC GLContext unless kSkipDisabledGLContextOnDrDC
+  // is enabled, which contends with early startup CPU. Keep prewarm gated
+  // on kSkipDisabledGLContextOnDrDC for consistent trial eligibility.
   if (gr_context_type != gpu::GrContextType::kGL &&
       !base::FeatureList::IsEnabled(features::kSkipDisabledGLContextOnDrDC)) {
     return;
@@ -166,6 +170,27 @@ CompositorGpuThread::~CompositorGpuThread() {
   base::Thread::Stop();
 }
 
+// static
+bool CompositorGpuThread::ShouldInitializeGL(
+    gpu::GrContextType gr_context_type) {
+  const bool needs_gl = gr_context_type == gpu::GrContextType::kGL;
+  const bool skip_for_angle_vulkan =
+      gl::GetANGLEImplementation() == gl::ANGLEImplementation::kVulkan &&
+      base::FeatureList::IsEnabled(
+          features::kSkipDisabledGLContextForANGLEVulkan);
+  const bool init_gl =
+      needs_gl ||
+      (!base::FeatureList::IsEnabled(features::kSkipDisabledGLContextOnDrDC) &&
+       !skip_for_angle_vulkan);
+
+  if (init_gl && (needs_gl || skip_for_angle_vulkan)) {
+    // ANGLE's Vulkan backend is not thread-safe without share group locks
+    // when DrDC creates a second GL context. https://crbug.com/577276072
+    CHECK_NE(gl::GetANGLEImplementation(), gl::ANGLEImplementation::kVulkan);
+  }
+  return init_gl;
+}
+
 scoped_refptr<gpu::SharedContextState>
 CompositorGpuThread::GetSharedContextState() {
   DCHECK(task_runner()->BelongsToCurrentThread());
@@ -178,9 +203,7 @@ CompositorGpuThread::GetSharedContextState() {
   shared_context_state_.reset();
 
   const auto& gpu_preferences = gpu_channel_manager_->gpu_preferences();
-  const bool init_gl =
-      gpu_preferences.gr_context_type == gpu::GrContextType::kGL ||
-      !base::FeatureList::IsEnabled(features::kSkipDisabledGLContextOnDrDC);
+  const bool init_gl = ShouldInitializeGL(gpu_preferences.gr_context_type);
 
   scoped_refptr<gl::GLContext> context;
   if (init_gl) {

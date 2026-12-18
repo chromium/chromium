@@ -476,6 +476,14 @@ BASE_FEATURE(kCrosContentAdjustedRefreshRate,
 // GL is not used by viz (eg when vulkan is used).
 BASE_FEATURE(kSkipDisabledGLContextOnDrDC, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch. Do not create an unused GLContext on DrDC thread (and Android
+// WebView render thread) when ANGLE uses Vulkan, even if
+// kSkipDisabledGLContextOnDrDC is disabled. Remove once
+// kSkipDisabledGLContextOnDrDC has shipped to stable.
+// https://crbug.com/577276072
+BASE_FEATURE(kSkipDisabledGLContextForANGLEVulkan,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kNoUndrawnFrameThrottleWhileEmbedderWaits,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
