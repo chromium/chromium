@@ -518,7 +518,7 @@ INSTANTIATE_TEST_SUITE_P(
         std::make_tuple(32000, 96000, kRMSMaxError, -64.92, kHighFreqMaxError),
         std::make_tuple(44100, 96000, kRMSMaxError, -64.04, kHighFreqMaxError),
         std::make_tuple(48000, 96000, kRMSMaxError, -84.82, kHighFreqMaxError),
-        std::make_tuple(96000, 96000, kRMSMaxError, -85.24, kHighFreqMaxError),
+        std::make_tuple(96000, 96000, kRMSMaxError, -85.23, kHighFreqMaxError),
         std::make_tuple(192000, 96000, -19.01, -75.30, -8.71),
 
         // To 192kHz
@@ -529,7 +529,7 @@ INSTANTIATE_TEST_SUITE_P(
         std::make_tuple(32000, 192000, kRMSMaxError, -64.74, kHighFreqMaxError),
         std::make_tuple(44100, 192000, kRMSMaxError, -63.85, kHighFreqMaxError),
         std::make_tuple(48000, 192000, kRMSMaxError, -84.82, kHighFreqMaxError),
-        std::make_tuple(96000, 192000, kRMSMaxError, -85.24, kHighFreqMaxError),
+        std::make_tuple(96000, 192000, kRMSMaxError, -85.23, kHighFreqMaxError),
         std::make_tuple(192000,
                         192000,
                         kRMSMaxError,

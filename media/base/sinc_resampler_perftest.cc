@@ -2,13 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "media/base/sinc_resampler.h"
 
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "base/containers/span.h"
 #include "base/cpu.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "media/base/sinc_resampler.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/perf/perf_result_reporter.h"
@@ -110,6 +115,46 @@ TEST(SincResamplerPerfTest, SetRatio_same_kernel) {
 // The ratios straddle 1, so the kernel changes on every call.
 TEST(SincResamplerPerfTest, SetRatio_kernel_changes) {
   RunSetRatioBenchmark(0.99, 1.01, "kernel_changes");
+}
+
+namespace {
+
+// Resamples 60 s of 48 kHz audio to 44.1 kHz through Resample(), the path
+// every sample-rate conversion takes. `request_frames` selects the kernel:
+// kDefaultRequestSize uses the 64-tap kernel, small requests the 32-tap one.
+void RunResampleBenchmark(int request_frames, const std::string& trace_name) {
+  constexpr double kRatio = 48000.0 / 44100.0;
+  constexpr int kOutputFrames = 441;  // 10 ms at 44.1 kHz.
+  constexpr int kIterations = 6000;   // 60 s of output.
+  SincResampler resampler(
+      kRatio, request_frames,
+      base::BindRepeating([](base::span<float> destination) {
+        float phase = 0;
+        for (float& sample : destination) {
+          sample = std::sin(phase);
+          phase += 0.0627f;
+        }
+      }));
+  std::vector<float> output(kOutputFrames);
+  base::TimeTicks start = base::TimeTicks::Now();
+  for (int i = 0; i < kIterations; ++i) {
+    resampler.Resample(output);
+  }
+  double total_time_ms = (base::TimeTicks::Now() - start).InMillisecondsF();
+
+  perf_test::PerfResultReporter reporter("sinc_resampler_resample", trace_name);
+  reporter.RegisterImportantMetric("_per_minute_mono", "ms");
+  reporter.AddResult("_per_minute_mono", total_time_ms);
+}
+
+}  // namespace
+
+TEST(SincResamplerPerfTest, Resample_48k_to_44k_kernel64) {
+  RunResampleBenchmark(SincResampler::kDefaultRequestSize, "kernel64");
+}
+
+TEST(SincResamplerPerfTest, Resample_48k_to_44k_kernel32) {
+  RunResampleBenchmark(64, "kernel32");
 }
 
 } // namespace media

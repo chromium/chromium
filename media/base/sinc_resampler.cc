@@ -481,25 +481,37 @@ __attribute__((target("avx2,fma"))) float SincResampler::Convolve_AVX2(
     double kernel_interpolation_factor) {
   CHECK_EQ(k1.size(), input_span.size());
   CHECK_EQ(k2.size(), input_span.size());
-  __m256 m_input;
-  __m256 m_sums1 = _mm256_setzero_ps();
-  __m256 m_sums2 = _mm256_setzero_ps();
+  // Kernel sizes are multiples of 16 (kMinKernelSize=32, kMaxKernelSize=64).
+  CHECK_EQ(input_span.size() % 16, 0u);
 
-  // Based on |input_span| alignment, we need to use loadu or load.  Unrolling
-  // these loops has not been tested or benchmarked.
-  if (base::IsAligned(input_span.data(), 32)) {
-    for (size_t i = 0; i < input_span.size(); i += 8) {
-      m_input = _mm256_load_ps(&input_span[i]);
-      m_sums1 = _mm256_fmadd_ps(m_input, _mm256_load_ps(&k1[i]), m_sums1);
-      m_sums2 = _mm256_fmadd_ps(m_input, _mm256_load_ps(&k2[i]), m_sums2);
-    }
-  } else {
-    for (size_t i = 0; i < input_span.size(); i += 8) {
-      m_input = _mm256_loadu_ps(&input_span[i]);
-      m_sums1 = _mm256_fmadd_ps(m_input, _mm256_load_ps(&k1[i]), m_sums1);
-      m_sums2 = _mm256_fmadd_ps(m_input, _mm256_load_ps(&k2[i]), m_sums2);
-    }
+  // Use two independent accumulators per sum so consecutive FMAs do not wait
+  // on each other while staying within Windows x64's volatile XMM budget and
+  // 32-bit x86's 8 YMM registers. Unaligned loads cost the same as aligned
+  // ones on AVX2 hardware when the data is aligned, so there is no separate
+  // aligned path.
+  __m256 m_sums1_a = _mm256_setzero_ps();
+  __m256 m_sums1_b = _mm256_setzero_ps();
+  __m256 m_sums2_a = _mm256_setzero_ps();
+  __m256 m_sums2_b = _mm256_setzero_ps();
+  // On Windows, disable Clang's automatic loop unrolling so Win64 keeps the
+  // same single callee-saved XMM spill as baseline (instead of spilling 3 XMM
+  // registers per sample). Guarded to Clang on Windows since
+  // base/compiler_specific.h has no loop-unroll macro.
+#if BUILDFLAG(IS_WIN) && defined(__clang__)
+#pragma clang loop unroll(disable)
+#endif
+  for (size_t i = 0; i < input_span.size(); i += 16) {
+    const __m256 m_input_a = _mm256_loadu_ps(&input_span[i]);
+    m_sums1_a = _mm256_fmadd_ps(m_input_a, _mm256_load_ps(&k1[i]), m_sums1_a);
+    m_sums2_a = _mm256_fmadd_ps(m_input_a, _mm256_load_ps(&k2[i]), m_sums2_a);
+    const __m256 m_input_b = _mm256_loadu_ps(&input_span[i + 8]);
+    m_sums1_b =
+        _mm256_fmadd_ps(m_input_b, _mm256_load_ps(&k1[i + 8]), m_sums1_b);
+    m_sums2_b =
+        _mm256_fmadd_ps(m_input_b, _mm256_load_ps(&k2[i + 8]), m_sums2_b);
   }
+  const __m256 m_sums1 = _mm256_add_ps(m_sums1_a, m_sums1_b);
+  const __m256 m_sums2 = _mm256_add_ps(m_sums2_a, m_sums2_b);
 
   // Linearly interpolate the two "convolutions".
   __m128 m128_sums1 = _mm_add_ps(_mm256_extractf128_ps(m_sums1, 0),
