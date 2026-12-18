@@ -366,6 +366,9 @@ TEST_F(AIManagerTest, CanCreate) {
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(AIManagerTest, CanCreateMeteredNetwork) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   using blink::mojom::ModelAvailabilityCheckResult;
 
   auto check_can_create = [](auto fn) {
