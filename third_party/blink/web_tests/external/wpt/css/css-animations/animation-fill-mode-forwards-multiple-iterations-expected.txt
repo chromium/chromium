@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] A finished 'fade-in 200ms 6 forwards' animation applies its end value
+  assert_equals: expected "1" but got "3.88983e-16"
+[FAIL] A finished 'fade-in 0.8s 6 forwards' animation applies its end value
+  assert_equals: expected "1" but got "3.88983e-16"
+Harness: the test ran to completion.
+

@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] A finished animation with 6 iterations of 100ms is at the end of its last iteration
+  assert_equals: The current iteration is the last one expected 5 but got 6
+[FAIL] An animation with 6 iterations of 100ms seeked past its end is at the end of its last iteration
+  assert_equals: The current iteration is the last one expected 5 but got 6
+[FAIL] A finished animation with 7 iterations of 300ms is at the end of its last iteration
+  assert_equals: The current iteration is the last one expected 6 but got 7
+[FAIL] An animation with 7 iterations of 300ms seeked past its end is at the end of its last iteration
+  assert_equals: The current iteration is the last one expected 6 but got 7
+[FAIL] A finished animation with 7 iterations of 1300ms is at the end of its last iteration
+  assert_equals: The effect is at the end of its last iteration expected 1 but got 0.9999999999999991
+[FAIL] An animation with 7 iterations of 1300ms seeked past its end is at the end of its last iteration
+  assert_equals: The effect is at the end of its last iteration expected 1 but got 0.9999999999999991
+Harness: the test ran to completion.
+

@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Setting animation-trigger to none plays an animation awaiting its trigger
+  assert_equals: animation runs once it is no longer a triggered animation expected "running" but got "paused"
+Harness: the test ran to completion.
+
