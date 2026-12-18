@@ -4,6 +4,7 @@
 
 #include "remoting/protocol/ice_config_fetcher_corp.h"
 
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -19,6 +20,7 @@
 #include "remoting/base/buildflags.h"
 #include "remoting/base/http_status.h"
 #include "remoting/base/internal_headers.h"
+#include "remoting/base/oauth_token_info.h"
 #include "remoting/base/passthrough_oauth_token_getter.h"
 #include "remoting/base/protobuf_http_test_responder.h"
 #include "remoting/base/service_urls.h"
@@ -49,13 +51,14 @@ constexpr base::TimeDelta kLifetimeDuration = base::Hours(12);
 class IceConfigFetcherCorpTest : public testing::Test {
  protected:
   std::unique_ptr<MockOnResultCallback> SendRequest(
-      base::RunLoop* run_loop_to_quit,
+      base::RunLoop& run_loop_to_quit,
       std::optional<IceConfig>& out_config) {
     auto mock_on_result = std::make_unique<MockOnResultCallback>();
     EXPECT_CALL(*mock_on_result, Run(_))
-        .WillOnce([=, &out_config](std::optional<IceConfig> ice_config) {
+        .WillOnce([&run_loop_to_quit,
+                   &out_config](std::optional<IceConfig> ice_config) {
           out_config = std::move(ice_config);
-          run_loop_to_quit->Quit();
+          run_loop_to_quit.Quit();
         });
 
     fetcher_->GetIceConfig(mock_on_result->Get());
@@ -75,7 +78,7 @@ class IceConfigFetcherCorpTest : public testing::Test {
 TEST_F(IceConfigFetcherCorpTest, VerifyGetRequestProperties) {
   base::RunLoop run_loop;
   std::optional<IceConfig> received_config;
-  auto mock_on_result = SendRequest(&run_loop, received_config);
+  auto mock_on_result = SendRequest(run_loop, received_config);
 
   ASSERT_EQ(test_responder_.GetNumPending(), 1);
   const auto& pending_request = test_responder_.GetMostRecentPendingRequest();
@@ -91,8 +94,9 @@ TEST_F(IceConfigFetcherCorpTest, VerifyGetRequestProperties) {
       "alt", "proto");
   EXPECT_EQ(pending_request.request.url, expected_url);
 
-  auto response = internal::GetGenerateIceConfigResponseForTesting(
-      internal::GenerateIceConfigResponseStruct{});
+  std::unique_ptr<internal::GenerateIceConfigResponse> response =
+      internal::GetGenerateIceConfigResponseForTesting(
+          internal::GenerateIceConfigResponseStruct{});
   test_responder_.AddResponseToMostRecentRequestUrl(*response);
   run_loop.Run();
 
@@ -123,8 +127,9 @@ TEST_F(IceConfigFetcherCorpTest, RetryOnTransientError) {
   task_environment_.FastForwardBy(base::Milliseconds(100));
   EXPECT_FALSE(callback_invoked);
 
-  auto response = internal::GetGenerateIceConfigResponseForTesting(
-      internal::GenerateIceConfigResponseStruct{});
+  std::unique_ptr<internal::GenerateIceConfigResponse> response =
+      internal::GetGenerateIceConfigResponseForTesting(
+          internal::GenerateIceConfigResponseStruct{});
   test_responder_.AddResponse(url, *response);
   task_environment_.FastForwardBy(base::Seconds(10));
   run_loop.Run();
@@ -136,7 +141,7 @@ TEST_F(IceConfigFetcherCorpTest, RetryOnTransientError) {
 TEST_F(IceConfigFetcherCorpTest, FailedRequest) {
   base::RunLoop run_loop;
   std::optional<IceConfig> received_config;
-  auto mock_on_result = SendRequest(&run_loop, received_config);
+  auto mock_on_result = SendRequest(run_loop, received_config);
 
   ASSERT_GT(test_responder_.GetNumPending(), 0);
   test_responder_.AddErrorToMostRecentRequestUrl(
@@ -156,8 +161,9 @@ TEST_F(IceConfigFetcherCorpTest, DestroyedDuringPendingRequest) {
   // Destroying the fetcher tears down `service_client_` and cancels the
   // pending request without invoking the callback.
   fetcher_.reset();
-  auto response = internal::GetGenerateIceConfigResponseForTesting(
-      internal::GenerateIceConfigResponseStruct{});
+  std::unique_ptr<internal::GenerateIceConfigResponse> response =
+      internal::GetGenerateIceConfigResponseForTesting(
+          internal::GenerateIceConfigResponseStruct{});
   test_responder_.AddResponseToMostRecentRequestUrl(*response);
   task_environment_.FastForwardUntilNoTasksRemain();
 }
@@ -377,7 +383,7 @@ TEST_F(IceConfigFetcherCorpTest, ParseLifetimeDurationClamped) {
 TEST_F(IceConfigFetcherCorpTest, EndToEndDirectProtoResponse) {
   base::RunLoop run_loop;
   std::optional<IceConfig> received_config;
-  auto mock_on_result = SendRequest(&run_loop, received_config);
+  auto mock_on_result = SendRequest(run_loop, received_config);
 
   ASSERT_EQ(test_responder_.GetNumPending(), 1);
   EXPECT_EQ(test_responder_.GetMostRecentPendingRequest().request.url.path(),
@@ -420,7 +426,7 @@ TEST_F(IceConfigFetcherCorpTest, EndToEndDirectProtoResponse) {
 TEST_F(IceConfigFetcherCorpTest, EndToEndHelperRoundTrip) {
   base::RunLoop run_loop;
   std::optional<IceConfig> received_config;
-  auto mock_on_result = SendRequest(&run_loop, received_config);
+  auto mock_on_result = SendRequest(run_loop, received_config);
 
   auto now = base::Time::Now();
   internal::GenerateIceConfigResponseStruct response_struct;
@@ -436,7 +442,7 @@ TEST_F(IceConfigFetcherCorpTest, EndToEndHelperRoundTrip) {
   turn_server.max_rate_kbps = 100;
   response_struct.turn_servers.push_back(std::move(turn_server));
 
-  auto response =
+  std::unique_ptr<internal::GenerateIceConfigResponse> response =
       internal::GetGenerateIceConfigResponseForTesting(response_struct);
   test_responder_.AddResponseToMostRecentRequestUrl(*response);
   run_loop.Run();
@@ -456,7 +462,7 @@ TEST_F(IceConfigFetcherCorpTest, EndToEndHelperRoundTrip) {
   // Verify helper handles infinite TimeDelta without crashing.
   internal::GenerateIceConfigResponseStruct max_duration_struct;
   max_duration_struct.lifetime_duration = base::TimeDelta::Max();
-  auto max_proto =
+  std::unique_ptr<internal::GenerateIceConfigResponse> max_proto =
       internal::GetGenerateIceConfigResponseForTesting(max_duration_struct);
   ASSERT_TRUE(max_proto->has_lifetime_duration());
   EXPECT_GT(max_proto->lifetime_duration().seconds(), 0);

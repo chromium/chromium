@@ -6,7 +6,6 @@
 #define REMOTING_PROTOCOL_ICE_CONFIG_FETCHER_CORP_H_
 
 #include <memory>
-#include <string>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -35,10 +34,6 @@ struct IceConfig;
 // IceConfigFetcher that fetches IceConfig from the Corp NetworkTraversal API.
 class IceConfigFetcherCorp final : public protocol::IceConfigFetcher {
  public:
-  IceConfigFetcherCorp(
-      const std::string& refresh_token,
-      const std::string& service_account_email,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
   IceConfigFetcherCorp(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       std::unique_ptr<OAuthTokenGetter> oauth_token_getter);
