@@ -36,9 +36,8 @@
   --brandmark-wordmark-expand-delay: 40ms;
   --brandmark-super-g-url: url(
       chrome://resources/cr_components/searchbox/icons/google_g_gradient.svg);
-  /* NTP: zero inline-size keeps the wordmark from widening <cr-left-hand-side>'s
-   * initial fit-content width while #container paints above #folded and
-   * #expanded. */
+  /* NTP: zero inline-size keeps the wordmark from widening <cr-left-hand-side>
+   * while #container paints above #folded and #expanded. */
   align-self: start;
   display: block;
   inline-size: 0;

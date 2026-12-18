@@ -175,7 +175,6 @@ export class LeftHandSideElement extends CrLitElement {
   static override get properties() {
     return {
       doodle: {type: Object},
-      expandedLhsUrl_: {type: String},
       expandedWidth_: {type: Number},
       isDark: {
         type: Boolean,
@@ -192,7 +191,6 @@ export class LeftHandSideElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
-      threadsRailPreloadDebounceMs_: {type: Number},
       view_: {
         type: String,
         reflect: true,
@@ -202,8 +200,6 @@ export class LeftHandSideElement extends CrLitElement {
 
   accessor doodle: Doodle|null = null;
   accessor isDark: boolean|undefined = undefined;
-  protected accessor expandedLhsUrl_: string =
-      loadTimeData.getString('expandedLhsUrl');
   protected accessor expandedWidth_: number = DEFAULT_EXPANDED_LHS_WIDTH_PX;
   protected accessor isExpanded_: boolean = false;
   protected accessor isExpandedReady_: boolean = false;
@@ -216,10 +212,6 @@ export class LeftHandSideElement extends CrLitElement {
   // once ensureLazyLoaded() resolves on hover, focus, or expand.
   protected accessor preloadStartTime_: number|null = null;
   protected accessor suppressFoldedPointerHover_: boolean = false;
-  private accessor threadsRailPreloadDebounceMs_: number =
-      loadTimeData.valueExists('threadsRailPreloadDebounceMs') ?
-      loadTimeData.getInteger('threadsRailPreloadDebounceMs') :
-      100;
   // The primary view, reflected as the `view_` attribute so that
   // left_hand_side.css can style each view. Derived in willUpdate().
   protected accessor view_: LhsView = LhsView.FOLDED;
@@ -227,6 +219,8 @@ export class LeftHandSideElement extends CrLitElement {
       loadTimeData.valueExists('enableThreadsRailBrandmarkOverlay') ?
       loadTimeData.getBoolean('enableThreadsRailBrandmarkOverlay') :
       false;
+  protected readonly expandedLhsUrl_: string =
+      loadTimeData.getString('expandedLhsUrl');
   // Accessible name shared by the ghost loader region and the expanded LHS
   // iframe.
   protected readonly lhsLabel_: string =
@@ -238,6 +232,10 @@ export class LeftHandSideElement extends CrLitElement {
       loadTimeData.valueExists('threadsRailLoadTimeoutMs') ?
       loadTimeData.getInteger('threadsRailLoadTimeoutMs') :
       0;
+  private readonly threadsRailPreloadDebounceMs_: number =
+      loadTimeData.valueExists('threadsRailPreloadDebounceMs') ?
+      loadTimeData.getInteger('threadsRailPreloadDebounceMs') :
+      100;
   private eventTracker_: EventTracker = new EventTracker();
   private preloadTimerId_: number|null = null;
   // Times out the ghost loader after threadsRailLoadTimeoutMs_ when > 0.

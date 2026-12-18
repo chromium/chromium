@@ -12,8 +12,8 @@ import {getHtml} from './lhs_ghost_loader.html.js';
 
 /**
  * @fileoverview Skeleton of the expanded LHS that <cr-left-hand-side> shows
- * in hybrid mode while the expanded LHS iframe loads. The markup, styles and
- * thread line timings are copied from Search. Keep in sync. Mapping doc:
+ * while the expanded LHS iframe loads. The markup, styles and thread line
+ * timings are copied from Search. Keep in sync. Mapping doc:
  * go/ntp-lhs-ghost-loader.
  */
 

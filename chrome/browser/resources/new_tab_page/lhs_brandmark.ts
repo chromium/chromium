@@ -91,7 +91,6 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
       doodleSuperGUrl_: {type: String},
       doodleWordmark_: {type: Object},
       expanded: {type: Boolean},
-      googleBaseUrl_: {type: String},
       hasHoverToggle_: {
         type: Boolean,
         reflect: true,
@@ -119,7 +118,7 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
   // AimLhs__enable_lhs_collapsed_super_g_hover).
   protected accessor hasHoverToggle_: boolean = this.hoverItem_ !== undefined;
   protected accessor view_: BrandmarkView = BrandmarkView.SUPER_G;
-  private accessor googleBaseUrl_: string =
+  private readonly googleBaseUrl_: string =
       loadTimeData.valueExists('googleBaseUrl') ?
       loadTimeData.getString('googleBaseUrl') :
       '';
