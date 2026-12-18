@@ -34,8 +34,11 @@
 #include "third_party/webrtc/api/media_stream_interface.h"
 #include "third_party/webrtc/api/metronome/metronome.h"
 #include "third_party/webrtc/api/peer_connection_interface.h"
+#include "third_party/webrtc/api/rtc_error.h"
 #include "third_party/webrtc/api/rtp_parameters.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
+#include "third_party/webrtc/api/sframe/sframe_encryptor_interface.h"
+#include "third_party/webrtc/api/sframe/sframe_types.h"
 #include "third_party/webrtc/p2p/base/port_allocator.h"
 
 namespace base {
@@ -161,6 +164,11 @@ class MODULES_EXPORT PeerConnectionDependencyFactory
       const String& kind);
   virtual std::unique_ptr<webrtc::RtpCapabilities> GetReceiverCapabilities(
       const String& kind);
+
+  // Creates a sender-independent WebRTC Sframe encryptor for `cipher_suite`.
+  virtual webrtc::RTCErrorOr<
+      webrtc::scoped_refptr<webrtc::SframeEncryptorInterface>>
+  CreateSframeEncryptor(webrtc::SframeCipherSuite cipher_suite);
 
   blink::WebRtcAudioDeviceImpl* GetWebRtcAudioDevice();
 

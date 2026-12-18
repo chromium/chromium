@@ -6,6 +6,7 @@
 
 [Exposed=Window, RuntimeEnabled=RTCRtpSFrameTransform]
 interface RTCRtpSFrameEncryptor {
+    [CallWith=ExecutionContext, RaisesException]
     constructor(RTCRtpSFrameEncryptorOptions options);
 };
 

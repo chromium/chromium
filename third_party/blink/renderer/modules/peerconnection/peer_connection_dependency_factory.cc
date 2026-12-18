@@ -117,6 +117,8 @@
 #include "third_party/webrtc/api/rtc_event_log/rtc_event_log_factory.h"
 #include "third_party/webrtc/api/rtp_parameters.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
+#include "third_party/webrtc/api/sframe/sframe_encryptor_interface.h"
+#include "third_party/webrtc/api/sframe/sframe_types.h"
 #include "third_party/webrtc/api/video_codecs/sdp_video_format.h"
 #include "third_party/webrtc/api/video_codecs/video_decoder_factory.h"
 #include "third_party/webrtc/api/video_codecs/video_encoder_factory.h"
@@ -1281,6 +1283,13 @@ PeerConnectionDependencyFactory::GetReceiverCapabilities(const String& kind) {
         GetPcFactory()->GetRtpReceiverCapabilities(webrtc::MediaType::VIDEO));
   }
   return nullptr;
+}
+
+webrtc::RTCErrorOr<webrtc::scoped_refptr<webrtc::SframeEncryptorInterface>>
+PeerConnectionDependencyFactory::CreateSframeEncryptor(
+    webrtc::SframeCipherSuite cipher_suite) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return GetPcFactory()->CreateSframeEncryptorOrError(cipher_suite);
 }
 
 media::GpuVideoAcceleratorFactories*

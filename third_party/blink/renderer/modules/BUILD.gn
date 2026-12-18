@@ -636,6 +636,7 @@ source_set("unit_tests") {
     "peerconnection/rtc_transport/rtc_transport_test.cc",
     "peerconnection/rtc_transport/rtc_transport_test_helpers.cc",
     "peerconnection/rtc_transport/rtc_transport_test_helpers.h",
+    "peerconnection/sframe_conversions_test.cc",
     "peerconnection/thermal_resource_test.cc",
     "peerconnection/transceiver_state_surfacer_test.cc",
     "peerconnection/webrtc_audio_renderer_test.cc",

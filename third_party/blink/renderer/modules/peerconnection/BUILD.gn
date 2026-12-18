@@ -163,6 +163,8 @@ blink_modules_sources("peerconnection") {
     "rtc_void_request_promise_impl.h",
     "rtp_contributing_source_cache.cc",
     "rtp_contributing_source_cache.h",
+    "sframe_conversions.cc",
+    "sframe_conversions.h",
     "thermal_resource.cc",
     "thermal_resource.h",
     "transceiver_state_surfacer.cc",
