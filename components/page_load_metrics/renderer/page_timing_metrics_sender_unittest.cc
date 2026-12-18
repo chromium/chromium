@@ -4,15 +4,22 @@
 
 #include "components/page_load_metrics/renderer/page_timing_metrics_sender.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/time/time.h"
 #include "base/timer/mock_timer.h"
-#include "components/page_load_metrics/common/page_load_timing.h"
+#include "base/unguessable_token.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
+#include "components/page_load_metrics/common/page_load_timing.h"
 #include "components/page_load_metrics/renderer/fake_page_timing_sender.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/subresource_load_metrics.h"
 #include "third_party/blink/public/common/use_counter/use_counter_feature.h"
+#include "third_party/blink/public/mojom/navigation/navigation_type_for_navigation_api.mojom-shared.h"
 #include "third_party/blink/public/mojom/use_counter/use_counter_feature.mojom-shared.h"
+#include "third_party/blink/public/web/web_performance_metrics_for_reporting.h"
 
 using CSSSampleId = blink::mojom::CSSSampleId;
 
@@ -42,12 +49,12 @@ class PageTimingMetricsSenderTest : public testing::Test {
  public:
   PageTimingMetricsSenderTest()
       : metrics_sender_(new TestPageTimingMetricsSender(
-            std::make_unique<FakePageTimingSender>(&validator_),
+            std::make_unique<FakePageTimingSender>(&recorder_),
             CreatePageLoadTiming(),
             PageTimingMetadataRecorder::MonotonicTiming())) {}
 
  protected:
-  FakePageTimingSender::PageTimingValidator validator_;
+  FakePageTimingSender::PageTimingRecorder recorder_;
   std::unique_ptr<TestPageTimingMetricsSender> metrics_sender_;
 };
 
@@ -61,14 +68,12 @@ TEST_F(PageTimingMetricsSenderTest, Basic) {
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
 
-  // Firing the timer should trigger sending of an SendTiming call.
-  validator_.ExpectPageLoadTiming(timing);
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
   metrics_sender_->mock_timer()->Fire();
   EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
 
-  // At this point, we should have triggered the send of the SendTiming call.
-  validator_.VerifyExpectedTimings();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
   // Attempt to send the same timing instance again. The send should be
   // suppressed, since the timing instance hasn't changed since the last send.
@@ -97,9 +102,10 @@ TEST_F(PageTimingMetricsSenderTest, CoalesceMultipleTimings) {
 
   // Firing the timer should trigger sending of the SendTiming call with
   // the most recently provided PageLoadTiming instance.
-  validator_.ExpectPageLoadTiming(timing);
   metrics_sender_->mock_timer()->Fire();
   EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
 
 TEST_F(PageTimingMetricsSenderTest, MultipleTimings) {
@@ -113,10 +119,10 @@ TEST_F(PageTimingMetricsSenderTest, MultipleTimings) {
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
-  validator_.ExpectPageLoadTiming(timing);
   metrics_sender_->mock_timer()->Fire();
   EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
-  validator_.VerifyExpectedTimings();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
   // Send an updated PageLoadTiming after the timer for the first send request
   // has fired, and verify that a second timing is sent.
@@ -124,9 +130,10 @@ TEST_F(PageTimingMetricsSenderTest, MultipleTimings) {
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
-  validator_.ExpectPageLoadTiming(timing);
   metrics_sender_->mock_timer()->Fire();
   EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendTimingOnSendLatest) {
@@ -134,24 +141,16 @@ TEST_F(PageTimingMetricsSenderTest, SendTimingOnSendLatest) {
   InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(10);
 
-  // This test wants to verify behavior in the PageTimingMetricsSender
-  // destructor. The EXPECT_CALL will be satisfied when the |metrics_sender_|
-  // is destroyed below.
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
 
   metrics_sender_->SendLatest();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendSubresourceLoadMetrics) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   blink::SubresourceLoadMetrics metrics{
       .number_of_subresources_loaded = 5,
       .number_of_subresource_loads_handled_by_service_worker = 2,
@@ -162,32 +161,26 @@ TEST_F(PageTimingMetricsSenderTest, SendSubresourceLoadMetrics) {
           },
   };
   metrics_sender_->DidObserveSubresourceLoad(metrics);
-  validator_.UpdateExpectedSubresourceLoadMetrics(metrics);
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedSubresourceLoadMetrics();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  ASSERT_TRUE(recorder_.updates().back().subresource_load_metrics.has_value());
+  EXPECT_EQ(*recorder_.updates().back().subresource_load_metrics, metrics);
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendSingleFeature) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
   blink::UseCounterFeature feature = {
       blink::mojom::UseCounterFeatureType::kWebFeature, 0};
 
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
-  // Observe a single feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature);
-  validator_.UpdateExpectPageLoadFeatures(feature);
-  // Fire the timer to trigger sending of features via an SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedFeatures();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_THAT(recorder_.updates().back().new_features,
+              ::testing::ElementsAre(feature));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMultipleFeatures) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
   blink::UseCounterFeature feature_0 = {
       blink::mojom::UseCounterFeatureType::kWebFeature, 0};
   blink::UseCounterFeature feature_1 = {
@@ -197,50 +190,32 @@ TEST_F(PageTimingMetricsSenderTest, SendMultipleFeatures) {
   blink::UseCounterFeature feature_3 = {
       blink::mojom::UseCounterFeatureType::kWebDXFeature, 3};
 
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
-  // Observe the first feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_0);
-  validator_.UpdateExpectPageLoadFeatures(feature_0);
-  // Observe the second feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_1);
-  validator_.UpdateExpectPageLoadFeatures(feature_1);
-  // Observe the third feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_2);
-  validator_.UpdateExpectPageLoadFeatures(feature_2);
-  // Observe the fourth feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_3);
-  validator_.UpdateExpectPageLoadFeatures(feature_3);
-  // Fire the timer to trigger sending of features via an SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedFeatures();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_THAT(recorder_.updates().back().new_features,
+              ::testing::UnorderedElementsAre(feature_0, feature_1, feature_2,
+                                              feature_3));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendDuplicatedFeatures) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
   blink::UseCounterFeature feature = {
       blink::mojom::UseCounterFeatureType::kWebFeature, 0};
 
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   metrics_sender_->DidObserveNewFeatureUsage(feature);
-  validator_.UpdateExpectPageLoadFeatures(feature);
-  // Observe a duplicated feature usage, without updating expected features sent
-  // across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature);
-  // Fire the timer to trigger sending of features via an SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedFeatures();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_THAT(recorder_.updates().back().new_features,
+              ::testing::ElementsAre(feature));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMultipleFeaturesTwice) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
   blink::UseCounterFeature feature_0 = {
       blink::mojom::UseCounterFeatureType::kWebFeature, 0};
   blink::UseCounterFeature feature_1 = {
@@ -250,58 +225,28 @@ TEST_F(PageTimingMetricsSenderTest, SendMultipleFeaturesTwice) {
   blink::UseCounterFeature feature_3 = {
       blink::mojom::UseCounterFeatureType::kWebDXFeature, 3};
 
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
-  // Observe the first feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_0);
-  validator_.UpdateExpectPageLoadFeatures(feature_0);
-  // Observe the second feature, update expected features sent across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_1);
-  validator_.UpdateExpectPageLoadFeatures(feature_1);
-  // Observe a duplicated feature usage, without updating expected features sent
-  // across IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_0);
-  // Fire the timer to trigger sending of features via an SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedFeatures();
 
-  base::TimeDelta load_event = base::Milliseconds(4);
-  // Send an updated PageLoadTiming after the timer for the first send request
-  // has fired, and verify that a second list of features is sent.
-  timing.document_timing->load_event_start = load_event;
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-  // Observe duplicated feature usage, without updating expected features sent
-  // across IPC.
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_THAT(recorder_.updates()[0].new_features,
+              ::testing::UnorderedElementsAre(feature_0, feature_1));
+
+  // Previously observed features should not be re-sent in a subsequent batch.
   metrics_sender_->DidObserveNewFeatureUsage(feature_0);
   metrics_sender_->DidObserveNewFeatureUsage(feature_1);
-  // Observe an additional feature usage, update expected features sent across
-  // IPC.
   metrics_sender_->DidObserveNewFeatureUsage(feature_2);
-  validator_.UpdateExpectPageLoadFeatures(feature_2);
   metrics_sender_->DidObserveNewFeatureUsage(feature_3);
-  validator_.UpdateExpectPageLoadFeatures(feature_3);
-  // Fire the timer to trigger another sending of features via the second
-  // SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedFeatures();
+
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  EXPECT_THAT(recorder_.updates()[1].new_features,
+              ::testing::UnorderedElementsAre(feature_2, feature_3));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendPageRenderData) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
-
-  // We need to send the PageLoadTiming here even though it is not really
-  // related to the PageRenderData.  This is because metrics_sender_ sends
-  // its last_timing_ when the mock timer fires, causing the validator to
-  // look for a matching expectation.
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   metrics_sender_->DidObserveLayoutShift(
       0.5, false, /*performance_timeline_navigation_id=*/1);
   metrics_sender_->DidObserveLayoutShift(
@@ -309,52 +254,41 @@ TEST_F(PageTimingMetricsSenderTest, SendPageRenderData) {
   metrics_sender_->DidObserveLayoutShift(
       0.5, true, /*performance_timeline_navigation_id=*/1);
 
-  mojom::FrameRenderDataUpdate render_data;
-  render_data.new_layout_shifts.emplace_back(
-      mojom::LayoutShift::New(base::TimeTicks::Now(), 0.5, false, 1u));
-  render_data.new_layout_shifts.emplace_back(
-      mojom::LayoutShift::New(base::TimeTicks::Now(), 0.5, false, 1u));
-  render_data.new_layout_shifts.emplace_back(
-      mojom::LayoutShift::New(base::TimeTicks::Now(), 0.5, true, 1u));
-  validator_.UpdateExpectFrameRenderDataUpdate(render_data);
-
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedRenderData();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  ASSERT_TRUE(recorder_.updates().back().render_data);
+  const auto& shifts =
+      recorder_.updates().back().render_data->new_layout_shifts;
+  ASSERT_EQ(shifts.size(), 3u);
+  EXPECT_FLOAT_EQ(shifts[0]->layout_shift_score, 0.5);
+  EXPECT_FALSE(shifts[0]->after_input_or_scroll);
+  EXPECT_FLOAT_EQ(shifts[1]->layout_shift_score, 0.5);
+  EXPECT_FALSE(shifts[1]->after_input_or_scroll);
+  EXPECT_FLOAT_EQ(shifts[2]->layout_shift_score, 0.5);
+  EXPECT_TRUE(shifts[2]->after_input_or_scroll);
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMainFrameRect) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   metrics_sender_->OnMainFrameRectangleChanged(gfx::Rect(0, 0, 1, 1));
-  validator_.UpdateExpectedMainFrameRect(gfx::Rect(0, 0, 1, 1));
-
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedMainFrameRect();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_EQ(recorder_.updates().back().metadata->main_frame_rect,
+            gfx::Rect(0, 0, 1, 1));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMainFrameViewportRect) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   metrics_sender_->OnMainFrameViewportRectangleChanged(gfx::Rect(2, 2, 1, 1));
-  validator_.UpdateExpectedMainFrameViewportRect(gfx::Rect(2, 2, 1, 1));
-
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedMainFrameViewportRect();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_EQ(recorder_.updates().back().metadata->main_frame_viewport_rect,
+            gfx::Rect(2, 2, 1, 1));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendInteractions) {
-  mojom::PageLoadTiming timing;
-  InitPageLoadTimingForTest(&timing);
   base::TimeDelta interaction_duration_1 = base::Milliseconds(90);
-
   base::TimeTicks interaction_start_1 = base::TimeTicks::Now();
   base::TimeTicks interaction_end_1 =
       interaction_start_1 + interaction_duration_1;
@@ -364,38 +298,31 @@ TEST_F(PageTimingMetricsSenderTest, SendInteractions) {
   base::TimeTicks interaction_end_2 =
       interaction_start_2 + interaction_duration_2;
 
-  metrics_sender_->Update(timing.Clone(),
-                          PageTimingMetadataRecorder::MonotonicTiming());
-  validator_.ExpectPageLoadTiming(timing);
-
   // max_event_queued and max_event_commit_finish is irrelevant to this test.
   metrics_sender_->DidObserveUserInteraction(
       interaction_start_1, base::TimeTicks(), base::TimeTicks(),
       base::TimeTicks(), interaction_end_1, /*interaction_offset=*/0,
       /*performance_timeline_navigation_id=*/1);
-  validator_.UpdateExpectedInteractionTiming(
-      interaction_duration_1, /*interaction_offset=*/0, interaction_start_1,
-      base::TimeTicks(), /*performance_timeline_navigation_id=*/1);
-
-  // max_event_queued and max_event_commit_finish is irrelevant to this test.
   metrics_sender_->DidObserveUserInteraction(
       interaction_start_2, base::TimeTicks(), base::TimeTicks(),
       base::TimeTicks(), interaction_end_2, /*interaction_offset=*/1,
       /*performance_timeline_navigation_id=*/1);
-  validator_.UpdateExpectedInteractionTiming(
-      interaction_duration_2, /*interaction_offset=*/1, interaction_start_2,
-      base::TimeTicks(), /*performance_timeline_navigation_id=*/1);
 
-  // Fire the timer to trigger sending of features via an SendTiming call.
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedInteractionTiming();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  const auto& timings = recorder_.updates().back().event_timings;
+  ASSERT_EQ(timings.size(), 2u);
+  EXPECT_EQ(timings[0]->duration, interaction_duration_1);
+  EXPECT_EQ(timings[0]->interaction_id, 0u);
+  EXPECT_EQ(timings[1]->duration, interaction_duration_2);
+  EXPECT_EQ(timings[1]->interaction_id, 1u);
 }
 
 TEST_F(PageTimingMetricsSenderTest, FirstContentfulPaintForcesSend) {
   mojom::PageLoadTiming timing;
   InitPageLoadTimingForTest(&timing);
   timing.paint_timing->first_contentful_paint = base::Seconds(1);
-  validator_.ExpectPageLoadTiming(timing);
 
   // Updating when |timing| has FCP will cause the metrics to be sent urgently.
   metrics_sender_->Update(timing.Clone(),
@@ -403,6 +330,9 @@ TEST_F(PageTimingMetricsSenderTest, FirstContentfulPaintForcesSend) {
   EXPECT_EQ(metrics_sender_->mock_timer()->GetCurrentDelay(),
             base::Milliseconds(0));
   metrics_sender_->mock_timer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
 
 TEST_F(PageTimingMetricsSenderTest, LocalFontCacheSubresourceForcesUrgentSend) {
@@ -410,40 +340,112 @@ TEST_F(PageTimingMetricsSenderTest, LocalFontCacheSubresourceForcesUrgentSend) {
   mojom::PageLoadTiming timing;
   InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(10);
-  validator_.ExpectPageLoadTiming(timing);
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
   metrics_sender_->mock_timer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
 
   // Normal subresource load uses standard buffering delay (> 0ms).
   blink::SubresourceLoadMetrics subresource_metrics;
   subresource_metrics.number_of_subresources_loaded = 1;
-  validator_.UpdateExpectedSubresourceLoadMetrics(subresource_metrics);
   metrics_sender_->DidObserveSubresourceLoad(subresource_metrics);
   EXPECT_GT(metrics_sender_->mock_timer()->GetCurrentDelay(),
             base::Milliseconds(0));
 
   // Local font cache load forces urgent send (0ms delay).
   subresource_metrics.number_of_subresource_loads_from_local_font_cache = 1;
-  validator_.ExpectPageLoadTiming(timing);
-  validator_.UpdateExpectedSubresourceLoadMetrics(subresource_metrics);
   metrics_sender_->DidObserveSubresourceLoad(subresource_metrics);
   EXPECT_EQ(metrics_sender_->mock_timer()->GetCurrentDelay(),
             base::Milliseconds(0));
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedSubresourceLoadMetrics();
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  ASSERT_TRUE(recorder_.updates().back().subresource_load_metrics.has_value());
+  EXPECT_EQ(*recorder_.updates().back().subresource_load_metrics,
+            subresource_metrics);
 
   // Subsequent normal subresource load returns to standard buffering delay
   // (> 0ms) because number_of_subresource_loads_from_local_font_cache did not
   // increase.
   subresource_metrics.number_of_subresources_loaded = 2;
-  validator_.ExpectPageLoadTiming(timing);
-  validator_.UpdateExpectedSubresourceLoadMetrics(subresource_metrics);
   metrics_sender_->DidObserveSubresourceLoad(subresource_metrics);
   EXPECT_GT(metrics_sender_->mock_timer()->GetCurrentDelay(),
             base::Milliseconds(0));
   metrics_sender_->mock_timer()->Fire();
-  validator_.VerifyExpectedSubresourceLoadMetrics();
+  ASSERT_EQ(recorder_.updates().size(), 3u);
+  ASSERT_TRUE(recorder_.updates().back().subresource_load_metrics.has_value());
+  EXPECT_EQ(*recorder_.updates().back().subresource_load_metrics,
+            subresource_metrics);
+}
+
+TEST_F(PageTimingMetricsSenderTest,
+       CoalesceSoftNavigationCommitAndFirstContentfulPaint) {
+  base::UnguessableToken token2 = base::UnguessableToken::Create();
+  base::TimeTicks slicing_time2 = base::TimeTicks() + base::Milliseconds(1000);
+  metrics_sender_->DidObserveSoftNavigation(
+      blink::SoftNavigationMetricsForReporting{
+          .performance_timeline_navigation_id = 2,
+          .start_time = base::Milliseconds(100),
+          .soft_navigation_slicing_time = slicing_time2,
+          .navigation_type =
+              blink::mojom::NavigationTypeForNavigationApi::kPush,
+          .same_document_metrics_token = token2,
+      });
+
+  // Buffer a second soft navigation before FCP for the first arrives, ensuring
+  // in-place coalescing matches by navigation ID rather than only the last
+  // entry.
+  base::UnguessableToken token3 = base::UnguessableToken::Create();
+  metrics_sender_->DidObserveSoftNavigation(
+      blink::SoftNavigationMetricsForReporting{
+          .performance_timeline_navigation_id = 3,
+          .start_time = base::Milliseconds(200),
+          .navigation_type =
+              blink::mojom::NavigationTypeForNavigationApi::kTraverse,
+          .same_document_metrics_token = token3,
+      });
+
+  // FCP for soft navigation 2 arrives while its commit is still buffered.
+  metrics_sender_->DidObserveSoftNavigationFirstContentfulPaint(
+      2, base::Milliseconds(150));
+
+  ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
+  metrics_sender_->mock_timer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  const auto& first_batch = recorder_.updates()[0].soft_navigation_metrics;
+  ASSERT_EQ(first_batch.size(), 2u);
+
+  EXPECT_EQ(first_batch[0]->performance_timeline_navigation_id, 2u);
+  ASSERT_TRUE(first_batch[0]->commit);
+  EXPECT_EQ(first_batch[0]->commit->start_time, base::Milliseconds(100));
+  EXPECT_EQ(first_batch[0]->commit->soft_navigation_slicing_time,
+            slicing_time2);
+  EXPECT_EQ(first_batch[0]->commit->navigation_type,
+            blink::mojom::NavigationTypeForNavigationApi::kPush);
+  EXPECT_EQ(first_batch[0]->commit->same_document_metrics_token, token2);
+  EXPECT_EQ(first_batch[0]->first_contentful_paint, base::Milliseconds(150));
+
+  EXPECT_EQ(first_batch[1]->performance_timeline_navigation_id, 3u);
+  ASSERT_TRUE(first_batch[1]->commit);
+  EXPECT_EQ(first_batch[1]->commit->start_time, base::Milliseconds(200));
+  EXPECT_EQ(first_batch[1]->commit->navigation_type,
+            blink::mojom::NavigationTypeForNavigationApi::kTraverse);
+  EXPECT_EQ(first_batch[1]->commit->same_document_metrics_token, token3);
+  EXPECT_FALSE(first_batch[1]->first_contentful_paint.has_value());
+
+  // FCP for soft navigation 3 arrives after its commit was already sent, so it
+  // is dispatched as a standalone entry in a new batch.
+  metrics_sender_->DidObserveSoftNavigationFirstContentfulPaint(
+      3, base::Milliseconds(250));
+  ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
+  metrics_sender_->mock_timer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  const auto& second_batch = recorder_.updates()[1].soft_navigation_metrics;
+  ASSERT_EQ(second_batch.size(), 1u);
+  EXPECT_EQ(second_batch[0]->performance_timeline_navigation_id, 3u);
+  EXPECT_FALSE(second_batch[0]->commit);
+  EXPECT_EQ(second_batch[0]->first_contentful_paint, base::Milliseconds(250));
 }
 
 }  // namespace page_load_metrics

@@ -26,8 +26,8 @@ class TestMetricsRenderFrameObserver : public MetricsRenderFrameObserver,
                                        public test::WeakMockTimerProvider {
  public:
   explicit TestMetricsRenderFrameObserver(
-      FakePageTimingSender::PageTimingValidator* validator)
-      : MetricsRenderFrameObserver(nullptr), validator_(validator) {}
+      FakePageTimingSender::PageTimingRecorder* recorder)
+      : MetricsRenderFrameObserver(nullptr), recorder_(recorder) {}
 
   std::unique_ptr<base::OneShotTimer> CreateTimer() override {
     auto timer = std::make_unique<test::WeakMockTimer>();
@@ -38,7 +38,7 @@ class TestMetricsRenderFrameObserver : public MetricsRenderFrameObserver,
   std::unique_ptr<PageTimingSender> CreatePageTimingSender(
       bool limited_sending_mode) override {
     return base::WrapUnique<PageTimingSender>(
-        new FakePageTimingSender(validator_));
+        new FakePageTimingSender(recorder_));
   }
 
   double GetNavigationStart() const override {
@@ -71,21 +71,22 @@ class TestMetricsRenderFrameObserver : public MetricsRenderFrameObserver,
 
  private:
   mojom::PageLoadTimingPtr fake_timing_;
-  raw_ptr<FakePageTimingSender::PageTimingValidator> validator_;
+  raw_ptr<FakePageTimingSender::PageTimingRecorder> recorder_;
 };
 
 class MetricsRenderFrameObserverTest : public testing::Test {
  public:
-  MetricsRenderFrameObserverTest() : observer_(&validator_) {}
+  MetricsRenderFrameObserverTest() : observer_(&recorder_) {}
 
  protected:
+  FakePageTimingSender::PageTimingRecorder recorder_;
   TestMetricsRenderFrameObserver observer_;
-  FakePageTimingSender::PageTimingValidator validator_;
 };
 
 TEST_F(MetricsRenderFrameObserverTest, NoMetrics) {
   observer_.DidChangePerformanceTiming();
   ASSERT_EQ(nullptr, observer_.GetMockTimer());
+  EXPECT_TRUE(recorder_.updates().empty());
 }
 
 TEST_F(MetricsRenderFrameObserverTest, SingleMetric) {
@@ -95,19 +96,22 @@ TEST_F(MetricsRenderFrameObserverTest, SingleMetric) {
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = nav_start;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
 
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
   observer_.GetMockTimer()->Fire();
 
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
+
   timing.parse_timing->parse_start = base::Milliseconds(10);
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
-
   observer_.DidChangePerformanceTiming();
   observer_.GetMockTimer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
 
 TEST_F(MetricsRenderFrameObserverTest,
@@ -120,13 +124,14 @@ TEST_F(MetricsRenderFrameObserverTest,
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = nav_start;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
-  validator_.UpdateExpectedMainFrameRect(gfx::Rect(1, 2, 3, 4));
 
   observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_EQ(recorder_.updates().back().metadata->main_frame_rect,
+            gfx::Rect(1, 2, 3, 4));
 }
 
 // Verify that when two CpuTimings come in, they're grouped into a single
@@ -135,11 +140,9 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetric) {
   base::Time nav_start = base::Time::FromSecondsSinceUnixEpoch(10);
   mojom::PageLoadTiming timing;
 
-  // Initialize the page and add the initial timing info to the expected.
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = nav_start;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
@@ -147,8 +150,13 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetric) {
   // Send cpu timing updates and verify the expected result.
   observer_.DidChangeCpuTiming(base::Milliseconds(110), base::TimeDelta());
   observer_.DidChangeCpuTiming(base::Milliseconds(50), base::TimeDelta());
-  validator_.ExpectCpuTiming(base::Milliseconds(160));
   observer_.GetMockTimer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  const auto& cpu_timing = recorder_.updates().back().cpu_timing;
+  ASSERT_TRUE(cpu_timing);
+  EXPECT_EQ(cpu_timing->task_time, base::Milliseconds(160));
+  EXPECT_EQ(cpu_timing->ad_task_time, base::TimeDelta());
 }
 
 TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetricWithAdTime) {
@@ -158,7 +166,6 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetricWithAdTime) {
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = nav_start;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
@@ -166,153 +173,211 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetricWithAdTime) {
   // Send cpu timing updates with ad time and verify the expected result.
   observer_.DidChangeCpuTiming(base::Milliseconds(110), base::Milliseconds(40));
   observer_.DidChangeCpuTiming(base::Milliseconds(50), base::Milliseconds(20));
-  validator_.ExpectCpuTiming(base::Milliseconds(160), base::Milliseconds(60));
   observer_.GetMockTimer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  const auto& first_cpu_timing = recorder_.updates().back().cpu_timing;
+  ASSERT_TRUE(first_cpu_timing);
+  EXPECT_EQ(first_cpu_timing->task_time, base::Milliseconds(160));
+  EXPECT_EQ(first_cpu_timing->ad_task_time, base::Milliseconds(60));
 
   // Verify that ad_task_time and task_time are properly reset after sending,
   // and subsequent timing updates are not accumulated on top of the previous
   // batch.
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidChangeCpuTiming(base::Milliseconds(70), base::Milliseconds(30));
-  validator_.ExpectCpuTiming(base::Milliseconds(70), base::Milliseconds(30));
   observer_.GetMockTimer()->Fire();
+
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  const auto& second_cpu_timing = recorder_.updates().back().cpu_timing;
+  ASSERT_TRUE(second_cpu_timing);
+  EXPECT_EQ(second_cpu_timing->task_time, base::Milliseconds(70));
+  EXPECT_EQ(second_cpu_timing->ad_task_time, base::Milliseconds(30));
 }
 
 TEST_F(MetricsRenderFrameObserverTest, MultipleMetricsAndSoftNavigations) {
-  //
   // Navigation start: 42 seconds after the Unix epoch.
-  //
   mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(42);
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
 
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
   observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
-  //
   // DOM content loaded: 100 milliseconds after navigation start.
-  //
   timing.document_timing->dom_content_loaded_event_start =
       base::Milliseconds(100);
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
-
   observer_.DidChangePerformanceTiming();
   observer_.GetMockTimer()->Fire();
-  validator_.VerifyExpectedTimings();
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
-  //
   // LOAD: 200 milliseconds after navigation start.
   // First soft navigation: 221.1 milliseconds after navigation start.
-  //
   timing.document_timing->load_event_start = base::Milliseconds(200);
   observer_.SetFakePageLoadTiming(timing);
   observer_.DidChangePerformanceTiming();
-  validator_.ExpectPageLoadTiming(timing);
 
-  auto soft_navigation_metrics = mojom::SoftNavigationMetrics::New();
-  soft_navigation_metrics->performance_timeline_navigation_id = 2;
-  soft_navigation_metrics->commit = mojom::SoftNavigationCommit::New();
-  soft_navigation_metrics->commit->start_time = base::Milliseconds(221.1);
-  soft_navigation_metrics->commit->same_document_metrics_token =
-      base::UnguessableToken::Create();
-  validator_.ExpectSoftNavigationMetrics(*soft_navigation_metrics);
-
+  base::UnguessableToken token1 = base::UnguessableToken::Create();
   observer_.DidObserveSoftNavigation(blink::SoftNavigationMetricsForReporting{
-      .performance_timeline_navigation_id =
-          soft_navigation_metrics->performance_timeline_navigation_id,
+      .performance_timeline_navigation_id = 2,
       .start_time = timing.navigation_start - base::Time::UnixEpoch() +
-                    soft_navigation_metrics->commit->start_time,
-      .same_document_metrics_token =
-          soft_navigation_metrics->commit->same_document_metrics_token,
+                    base::Milliseconds(221.1),
+      .same_document_metrics_token = token1,
   });
 
   observer_.GetMockTimer()->Fire();
-  validator_.VerifyExpectedTimings();
-  validator_.VerifyExpectedSoftNavigationMetrics();
+  ASSERT_EQ(recorder_.updates().size(), 3u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
+  ASSERT_EQ(recorder_.updates().back().soft_navigation_metrics.size(), 1u);
+  const auto& soft_nav1 = recorder_.updates().back().soft_navigation_metrics[0];
+  EXPECT_EQ(soft_nav1->performance_timeline_navigation_id, 2u);
+  ASSERT_TRUE(soft_nav1->commit);
+  EXPECT_EQ(soft_nav1->commit->start_time, base::Milliseconds(221.1));
+  EXPECT_EQ(soft_nav1->commit->same_document_metrics_token, token1);
+  EXPECT_FALSE(soft_nav1->first_contentful_paint.has_value());
   ASSERT_FALSE(observer_.GetMockTimer()->IsRunning());
 
-  //
   // Soft FCP: 250 milliseconds after navigation start.
-  //
-  auto expected_soft_fcp_metrics = mojom::SoftNavigationMetrics::New();
-  expected_soft_fcp_metrics->performance_timeline_navigation_id = 2;
-  expected_soft_fcp_metrics->first_contentful_paint = base::Milliseconds(250.0);
-  validator_.ExpectSoftNavigationMetrics(*expected_soft_fcp_metrics);
   observer_.DidObserveSoftNavigationFirstContentfulPaint(
       2, timing.navigation_start - base::Time::UnixEpoch() +
              base::Milliseconds(250.0));
-  validator_.ExpectPageLoadTiming(timing);
   observer_.GetMockTimer()->Fire();
-  validator_.VerifyExpectedTimings();
-  validator_.VerifyExpectedSoftNavigationMetrics();
+  ASSERT_EQ(recorder_.updates().size(), 4u);
+  ASSERT_EQ(recorder_.updates().back().soft_navigation_metrics.size(), 1u);
+  const auto& soft_fcp = recorder_.updates().back().soft_navigation_metrics[0];
+  EXPECT_EQ(soft_fcp->performance_timeline_navigation_id, 2u);
+  EXPECT_FALSE(soft_fcp->commit);
+  EXPECT_EQ(soft_fcp->first_contentful_paint, base::Milliseconds(250.0));
   ASSERT_FALSE(observer_.GetMockTimer()->IsRunning());
 
-  //
   // Soft LCP: 120 milliseconds after soft navigation start.
-  //
-  auto soft_largest_contentful_paint = CreateLargestContentfulPaintTiming();
-  base::TimeDelta soft_lcp = base::Milliseconds(120);
-  soft_largest_contentful_paint->largest_image_paint =
-      soft_lcp + soft_navigation_metrics->commit->start_time;
-  soft_largest_contentful_paint->largest_image_paint_size = 2500;
-
-  soft_largest_contentful_paint->performance_timeline_navigation_id =
-      soft_navigation_metrics->performance_timeline_navigation_id;
-  validator_.ExpectSoftLargestContentfulPaint(*soft_largest_contentful_paint);
   observer_.DidObserveSoftLargestContentfulPaint(
       blink::LargestContentfulPaintDetailsForReporting{
           .image_paint_time =
               (timing.navigation_start - base::Time::UnixEpoch() +
-               soft_largest_contentful_paint->largest_image_paint.value())
+               base::Milliseconds(120) + base::Milliseconds(221.1))
                   .InSecondsF(),
-          .image_paint_size =
-              soft_largest_contentful_paint->largest_image_paint_size,
-          .performance_timeline_navigation_id =
-              soft_largest_contentful_paint
-                  ->performance_timeline_navigation_id});
-  validator_.ExpectPageLoadTiming(timing);
+          .image_paint_size = 2500,
+          .performance_timeline_navigation_id = 2});
   observer_.GetMockTimer()->Fire();
-  validator_.VerifyExpectedTimings();
-  validator_.VerifyExpectedSoftNavigationMetrics();
+  ASSERT_EQ(recorder_.updates().size(), 5u);
+  ASSERT_EQ(recorder_.updates().back().soft_largest_contentful_paint.size(),
+            1u);
+  const auto& soft_lcp =
+      recorder_.updates().back().soft_largest_contentful_paint[0];
+  EXPECT_EQ(soft_lcp->performance_timeline_navigation_id, 2u);
+  EXPECT_EQ(soft_lcp->largest_image_paint,
+            base::Milliseconds(120) + base::Milliseconds(221.1));
+  EXPECT_EQ(soft_lcp->largest_image_paint_size, 2500u);
   ASSERT_FALSE(observer_.GetMockTimer()->IsRunning());
-  //
-  // Second soft navigation: 4020.71 milliseconds after navigation start
-  //
-  // This page load timing is the same as the previous one, but as the soft
-  // navigation metric is being sent, this timing is also sent along with the
-  // soft navigation metric. Therefore we should expect 1 more page load timing.
-  observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
 
-  soft_navigation_metrics = mojom::SoftNavigationMetrics::New();
-  soft_navigation_metrics->performance_timeline_navigation_id = 3;
-  soft_navigation_metrics->commit = mojom::SoftNavigationCommit::New();
-  soft_navigation_metrics->commit->start_time = base::Milliseconds(4020.71);
-  soft_navigation_metrics->commit->same_document_metrics_token =
-      base::UnguessableToken::Create();
-
+  // Second soft navigation: 4020.71 milliseconds after navigation start.
+  base::UnguessableToken token2 = base::UnguessableToken::Create();
   observer_.DidObserveSoftNavigation(blink::SoftNavigationMetricsForReporting{
-      .performance_timeline_navigation_id =
-          soft_navigation_metrics->performance_timeline_navigation_id,
+      .performance_timeline_navigation_id = 3,
       .start_time = timing.navigation_start - base::Time::UnixEpoch() +
-                    soft_navigation_metrics->commit->start_time,
-      .same_document_metrics_token =
-          soft_navigation_metrics->commit->same_document_metrics_token,
+                    base::Milliseconds(4020.71),
+      .same_document_metrics_token = token2,
   });
 
-  validator_.ExpectSoftNavigationMetrics(*soft_navigation_metrics);
-
   observer_.GetMockTimer()->Fire();
-
-  validator_.VerifyExpectedSoftNavigationMetrics();
-  validator_.VerifyExpectedSoftLargestContentfulPaint();
-
+  ASSERT_EQ(recorder_.updates().size(), 6u);
+  ASSERT_EQ(recorder_.updates().back().soft_navigation_metrics.size(), 1u);
+  const auto& soft_nav2 = recorder_.updates().back().soft_navigation_metrics[0];
+  EXPECT_EQ(soft_nav2->performance_timeline_navigation_id, 3u);
+  ASSERT_TRUE(soft_nav2->commit);
+  EXPECT_EQ(soft_nav2->commit->start_time, base::Milliseconds(4020.71));
+  EXPECT_EQ(soft_nav2->commit->same_document_metrics_token, token2);
+  EXPECT_FALSE(soft_nav2->first_contentful_paint.has_value());
   ASSERT_FALSE(observer_.GetMockTimer()->IsRunning());
+}
+
+TEST_F(MetricsRenderFrameObserverTest, SoftNavigationsWithInterleavedFCP) {
+  base::Time nav_start = base::Time::FromSecondsSinceUnixEpoch(42);
+  mojom::PageLoadTiming timing;
+  page_load_metrics::InitPageLoadTimingForTest(&timing);
+  timing.navigation_start = nav_start;
+  observer_.SetFakePageLoadTiming(timing);
+
+  observer_.DidStartNavigation(GURL(), std::nullopt);
+  observer_.ReadyToCommitNavigation(nullptr);
+  observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
+  observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+
+  // 1. Soft navigation 2 commits.
+  base::UnguessableToken token2 = base::UnguessableToken::Create();
+  observer_.DidObserveSoftNavigation(blink::SoftNavigationMetricsForReporting{
+      .performance_timeline_navigation_id = 2,
+      .start_time = timing.navigation_start - base::Time::UnixEpoch() +
+                    base::Milliseconds(100),
+      .same_document_metrics_token = token2,
+  });
+  // Flush IPC for navigation 2 commit.
+  observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  ASSERT_EQ(recorder_.updates().back().soft_navigation_metrics.size(), 1u);
+  EXPECT_EQ(recorder_.updates()
+                .back()
+                .soft_navigation_metrics[0]
+                ->performance_timeline_navigation_id,
+            2u);
+
+  // 2. Soft navigation 3 commits. Not sent yet.
+  base::UnguessableToken token3 = base::UnguessableToken::Create();
+  observer_.DidObserveSoftNavigation(blink::SoftNavigationMetricsForReporting{
+      .performance_timeline_navigation_id = 3,
+      .start_time = timing.navigation_start - base::Time::UnixEpoch() +
+                    base::Milliseconds(200),
+      .same_document_metrics_token = token3,
+  });
+
+  // 3. FCP for navigation 2 arrives asynchronously while navigation 3 is still
+  // buffered. This appends a standalone FCP update for ID 2 to the queue.
+  observer_.DidObserveSoftNavigationFirstContentfulPaint(
+      2, timing.navigation_start - base::Time::UnixEpoch() +
+             base::Milliseconds(150));
+
+  // 4. Soft navigation 4 commits while navigation 2's standalone FCP is at
+  // the back of the queue. This must not crash.
+  base::UnguessableToken token4 = base::UnguessableToken::Create();
+  observer_.DidObserveSoftNavigation(blink::SoftNavigationMetricsForReporting{
+      .performance_timeline_navigation_id = 4,
+      .start_time = timing.navigation_start - base::Time::UnixEpoch() +
+                    base::Milliseconds(300),
+      .same_document_metrics_token = token4,
+  });
+
+  // Fire the timer to flush the batch.
+  observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 3u);
+
+  // Verify that all three metrics were dispatched together in this single batch
+  // in order: Nav 3 commit, Nav 2 FCP update, Nav 4 commit.
+  const auto& batch = recorder_.updates().back().soft_navigation_metrics;
+  ASSERT_EQ(batch.size(), 3u);
+
+  EXPECT_EQ(batch[0]->performance_timeline_navigation_id, 3u);
+  ASSERT_TRUE(batch[0]->commit);
+  EXPECT_EQ(batch[0]->commit->start_time, base::Milliseconds(200));
+  EXPECT_EQ(batch[0]->commit->same_document_metrics_token, token3);
+  EXPECT_FALSE(batch[0]->first_contentful_paint.has_value());
+
+  EXPECT_EQ(batch[1]->performance_timeline_navigation_id, 2u);
+  EXPECT_FALSE(batch[1]->commit);
+  EXPECT_EQ(batch[1]->first_contentful_paint, base::Milliseconds(150));
+
+  EXPECT_EQ(batch[2]->performance_timeline_navigation_id, 4u);
+  ASSERT_TRUE(batch[2]->commit);
+  EXPECT_EQ(batch[2]->commit->start_time, base::Milliseconds(300));
+  EXPECT_EQ(batch[2]->commit->same_document_metrics_token, token4);
+  EXPECT_FALSE(batch[2]->first_contentful_paint.has_value());
 }
 
 TEST_F(MetricsRenderFrameObserverTest, MultipleNavigations) {
@@ -324,23 +389,20 @@ TEST_F(MetricsRenderFrameObserverTest, MultipleNavigations) {
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = nav_start;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
   observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 1u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
   timing.document_timing->dom_content_loaded_event_start = dom_event;
   timing.document_timing->load_event_start = load_event;
   observer_.SetFakePageLoadTiming(timing);
-  validator_.ExpectPageLoadTiming(timing);
   observer_.DidChangePerformanceTiming();
   observer_.GetMockTimer()->Fire();
-
-  // At this point, we should have triggered the generation of two metrics.
-  // Verify and reset the observer's expectations before moving on to the next
-  // part of the test.
-  validator_.VerifyExpectedTimings();
+  ASSERT_EQ(recorder_.updates().size(), 2u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 
   base::Time nav_start_2 = base::Time::FromSecondsSinceUnixEpoch(100);
   base::TimeDelta dom_event_2 = base::Milliseconds(20);
@@ -352,19 +414,20 @@ TEST_F(MetricsRenderFrameObserverTest, MultipleNavigations) {
   observer_.SetMockTimer(nullptr);
 
   observer_.SetFakePageLoadTiming(timing_2);
-  validator_.ExpectPageLoadTiming(timing_2);
   observer_.DidStartNavigation(GURL(), std::nullopt);
   observer_.ReadyToCommitNavigation(nullptr);
   observer_.DidCommitProvisionalLoad(ui::PAGE_TRANSITION_LINK);
   observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 3u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing_2));
 
   timing_2.document_timing->dom_content_loaded_event_start = dom_event_2;
   timing_2.document_timing->load_event_start = load_event_2;
   observer_.SetFakePageLoadTiming(timing_2);
-  validator_.ExpectPageLoadTiming(timing_2);
-
   observer_.DidChangePerformanceTiming();
   observer_.GetMockTimer()->Fire();
+  ASSERT_EQ(recorder_.updates().size(), 4u);
+  EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing_2));
 }
 
 }  // namespace page_load_metrics
