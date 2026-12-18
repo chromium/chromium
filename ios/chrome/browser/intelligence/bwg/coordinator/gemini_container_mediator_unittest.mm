@@ -145,6 +145,12 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
   }
   return self;
 }
+- (void)setHeaderConfigurations:(GeminiHeaderConfigurations*)configurations
+                         detent:(AssistantContainerDetent)detent {
+  self.headerConfigurations = configurations;
+  self.detent = detent;
+}
+
 - (void)updateZeroStateVisibility:(BOOL)visible {
   _zeroState = visible;
   _zeroStateChangeCount++;

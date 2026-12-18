@@ -4,6 +4,8 @@
 
 source_set("container_mediator") {
   sources = [
+    "gemini_container_header_manager.h",
+    "gemini_container_header_manager.mm",
     "gemini_container_mediator.h",
     "gemini_container_mediator.mm",
     "gemini_container_mediator_delegate.h",
@@ -23,6 +25,7 @@ source_set("container_mediator") {
   deps = [
     ":actor_task_store",
     ":actuation_worklog_display_mode",
+    ":header_source",
     "//base",
     "//components/feature_engagement/public",
     "//components/prefs",
@@ -267,6 +270,7 @@ source_set("unit_tests") {
     "gemini_actuation_worklog_builders_unittest.mm",
     "gemini_confirmation_card_view_provider_unittest.mm",
     "gemini_container_coordinator_unittest.mm",
+    "gemini_container_header_manager_unittest.mm",
     "gemini_container_mediator_unittest.mm",
     "gemini_container_snackbar_manager_unittest.mm",
     "gemini_container_ui_state_manager_unittest.mm",
@@ -282,6 +286,7 @@ source_set("unit_tests") {
     ":confirmation_card_view_provider",
     ":container_mediator",
     ":coordinator",
+    ":header_source",
     ":inline_worklog_view_provider",
     "//base",
     "//base/test:test_support",

@@ -18,13 +18,11 @@ enum class AssistantContainerDetent : NSInteger;
 // Sets the Gemini view controller to be displayed inside the container.
 - (void)setGeminiViewController:(UIViewController*)geminiViewController;
 
-// Sets the per-detent configurations for the container header, or `nil` to
-// hide and reset it.
-- (void)setHeaderConfigurations:(GeminiHeaderConfigurations*)configurations;
-
-// Sets the container's current sheet detent so the header can switch between
-// the configurations provided by `-setHeaderConfigurations:`.
-- (void)setDetent:(AssistantContainerDetent)detent;
+// Sets the per-detent configurations for the container header (or `nil` to
+// hide and reset it) together with the current sheet `detent` so the header
+// transitions directly to the target configuration.
+- (void)setHeaderConfigurations:(GeminiHeaderConfigurations*)configurations
+                         detent:(AssistantContainerDetent)detent;
 
 // Updates the container's zero-state UI visibility.
 - (void)updateZeroStateVisibility:(BOOL)visible;

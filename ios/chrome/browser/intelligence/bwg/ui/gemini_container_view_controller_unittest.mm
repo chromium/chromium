@@ -631,14 +631,13 @@ TEST_F(GeminiContainerViewControllerTest,
                            title:@"View"
          accessibilityIdentifier:
              kActuationHeaderViewButtonAccessibilityIdentifier];
-  [container_view_controller_
-      setHeaderConfigurations:CreateHeaderConfigurations(@[ view_item ])];
-  // No detent has arrived yet, so the header stays hidden.
-  EXPECT_TRUE(header_view.hidden);
-
+  GeminiHeaderConfigurations* configurations =
+      CreateHeaderConfigurations(@[ view_item ]);
   // Sending `kMinimized` as the very first detent is not treated as a no-op,
   // displays the minimized config, and forwards button taps through `mutator`.
-  [container_view_controller_ setDetent:AssistantContainerDetent::kMinimized];
+  [container_view_controller_
+      setHeaderConfigurations:configurations
+                       detent:AssistantContainerDetent::kMinimized];
   EXPECT_FALSE(header_view.hidden);
   EXPECT_NSEQ(header_view.title, kMinimizedHeaderTitle);
   EXPECT_NSEQ(header_view.subtitle, kMinimizedHeaderSubtitle);
@@ -652,7 +651,9 @@ TEST_F(GeminiContainerViewControllerTest,
               kActuationHeaderViewItemIdentifier);
 
   // Switching to medium displays the medium config.
-  [container_view_controller_ setDetent:AssistantContainerDetent::kMedium];
+  [container_view_controller_
+      setHeaderConfigurations:configurations
+                       detent:AssistantContainerDetent::kMedium];
   EXPECT_FALSE(header_view.hidden);
   EXPECT_NSEQ(header_view.title, kMediumHeaderTitle);
   EXPECT_EQ(header_view.subtitle, nil);
@@ -670,12 +671,16 @@ TEST_F(GeminiContainerViewControllerTest,
   EXPECT_NSEQ(header_view.title, kMediumHeaderTitle);
 
   // Switching to large updates the visible header locally.
-  [container_view_controller_ setDetent:AssistantContainerDetent::kLarge];
+  [container_view_controller_
+      setHeaderConfigurations:configurations
+                       detent:AssistantContainerDetent::kLarge];
   EXPECT_NSEQ(header_view.title, kLargeHeaderTitle);
   EXPECT_EQ(header_view.density, IntelligenceHeaderDensity::kRegular);
 
   // Clearing configurations hides and resets the header.
-  [container_view_controller_ setHeaderConfigurations:nil];
+  [container_view_controller_
+      setHeaderConfigurations:nil
+                       detent:AssistantContainerDetent::kLarge];
   EXPECT_TRUE(header_view.hidden);
   EXPECT_EQ(header_view.title, nil);
   EXPECT_EQ(header_view.subtitle, nil);
@@ -704,22 +709,27 @@ TEST_F(GeminiContainerViewControllerTest,
       setHeaderConfigurations:[[GeminiHeaderConfigurations alloc]
                                   initWithMinimizedConfiguration:empty_minimized
                                              mediumConfiguration:regular
-                                              largeConfiguration:regular]];
+                                              largeConfiguration:regular]
+                       detent:AssistantContainerDetent::kLarge];
   EXPECT_NEAR([container_view_controller_ actuationMinimizedDetentHeight],
               minimized_height, 1.0);
 
   // A `nil` configuration for the active detent hides and resets the header
   // while keeping other detents configured.
+  GeminiHeaderConfigurations* partial_configurations =
+      [[GeminiHeaderConfigurations alloc]
+          initWithMinimizedConfiguration:nil
+                     mediumConfiguration:regular
+                      largeConfiguration:regular];
   [container_view_controller_
-      setHeaderConfigurations:[[GeminiHeaderConfigurations alloc]
-                                  initWithMinimizedConfiguration:nil
-                                             mediumConfiguration:regular
-                                              largeConfiguration:regular]];
-  [container_view_controller_ setDetent:AssistantContainerDetent::kMedium];
+      setHeaderConfigurations:partial_configurations
+                       detent:AssistantContainerDetent::kMedium];
   EXPECT_FALSE(header_view.hidden);
   EXPECT_NSEQ(header_view.title, kMediumHeaderTitle);
 
-  [container_view_controller_ setDetent:AssistantContainerDetent::kMinimized];
+  [container_view_controller_
+      setHeaderConfigurations:partial_configurations
+                       detent:AssistantContainerDetent::kMinimized];
   EXPECT_TRUE(header_view.hidden);
   EXPECT_EQ(header_view.title, nil);
   EXPECT_DOUBLE_EQ([container_view_controller_ actuationMinimizedDetentHeight],
@@ -740,8 +750,8 @@ TEST_F(GeminiContainerViewControllerActuationTest,
           initWithWorklogViewController:worklog_view_controller
              interventionViewController:intervention_view_controller];
   container.mutator = mutator_;
-  [container setHeaderConfigurations:CreateHeaderConfigurations(nil)];
-  [container setDetent:AssistantContainerDetent::kLarge];
+  [container setHeaderConfigurations:CreateHeaderConfigurations(nil)
+                              detent:AssistantContainerDetent::kLarge];
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeCompact];
   [container setActuationActive:YES];
   EXPECT_EQ(mutator_.actuationHeight, 0.0);
@@ -778,8 +788,9 @@ TEST_F(GeminiContainerViewControllerActuationTest,
   [container_view layoutIfNeeded];
 
   // Setting configurations outside actuation does not report actuation height.
-  [container setDetent:AssistantContainerDetent::kMedium];
-  [container setHeaderConfigurations:CreateHeaderConfigurations(nil)];
+  GeminiHeaderConfigurations* configurations = CreateHeaderConfigurations(nil);
+  [container setHeaderConfigurations:configurations
+                              detent:AssistantContainerDetent::kMedium];
   EXPECT_EQ(mutator_.actuationHeight, 0.0);
 
   // Compact actuation pins the worklog directly below the container header and
@@ -809,7 +820,8 @@ TEST_F(GeminiContainerViewControllerActuationTest,
       [child_view_controller_.view.heightAnchor constraintEqualToConstant:100];
   preferred_height_constraint.priority = UILayoutPriorityDefaultHigh;
   preferred_height_constraint.active = YES;
-  [container setDetent:AssistantContainerDetent::kLarge];
+  [container setHeaderConfigurations:configurations
+                              detent:AssistantContainerDetent::kLarge];
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeExpanded];
   [container_view layoutIfNeeded];
   EXPECT_TRUE(IsHiddenInHierarchy(worklog_view_controller.view));
@@ -824,7 +836,8 @@ TEST_F(GeminiContainerViewControllerActuationTest,
               CGRectGetMinY(intervention_view_controller.view.frame), 1.0);
 
   // Minimized actuation hides worklog and intervention while keeping header.
-  [container setDetent:AssistantContainerDetent::kMinimized];
+  [container setHeaderConfigurations:configurations
+                              detent:AssistantContainerDetent::kMinimized];
   [container setWorklogDisplayMode:ActuationWorklogDisplayModeMinimized];
   [container_view layoutIfNeeded];
   EXPECT_FALSE(IsHiddenInHierarchy(header_view));
@@ -833,7 +846,8 @@ TEST_F(GeminiContainerViewControllerActuationTest,
 
   // Clearing configurations drops the container header height from the report
   // and pins the worklog back to the top inset.
-  [container setHeaderConfigurations:nil];
+  [container setHeaderConfigurations:nil
+                              detent:AssistantContainerDetent::kMinimized];
   [container_view layoutIfNeeded];
   EXPECT_LT(mutator_.actuationHeight, height_with_header);
   EXPECT_NEAR(CGRectGetMinY(worklog_view_controller.view.frame),

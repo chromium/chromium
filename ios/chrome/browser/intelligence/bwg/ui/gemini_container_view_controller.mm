@@ -243,21 +243,19 @@ constexpr NSDirectionalEdgeInsets kActuationContainerInsets =
   }
 }
 
-- (void)setHeaderConfigurations:(GeminiHeaderConfigurations*)configurations {
-  if (_headerConfigurations == configurations) {
+- (void)setHeaderConfigurations:(GeminiHeaderConfigurations*)configurations
+                         detent:(AssistantContainerDetent)detent {
+  BOOL configurationsChanged = (_headerConfigurations != configurations);
+  BOOL detentChanged = (_detent != detent);
+  if (!configurationsChanged && !detentChanged) {
     return;
   }
   _headerConfigurations = configurations;
-  [self updateHeaderAndActuationLayout];
-  [self reportActuationMediumHeight];
-}
-
-- (void)setDetent:(AssistantContainerDetent)detent {
-  if (_detent == detent) {
-    return;
-  }
   _detent = detent;
   [self updateHeaderAndActuationLayout];
+  if (configurationsChanged) {
+    [self reportActuationMediumHeight];
+  }
 }
 
 - (void)updateZeroStateVisibility:(BOOL)visible {
