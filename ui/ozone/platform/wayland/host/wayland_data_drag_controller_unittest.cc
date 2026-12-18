@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -215,7 +216,8 @@ class WaylandDataDragControllerTest : public WaylandDragDropTest {
     os_exchange_data.SetString(sample_text_for_dnd());
     EXPECT_CALL(drag_started_callback_, Run()).Times(1);
     origin_window->StartDrag(
-        os_exchange_data, operations, DragEventSource::kMouse, /*cursor=*/{},
+        os_exchange_data, operations, DragEventSource::kMouse,
+        /*touch_id=*/std::nullopt, /*cursor=*/{},
         /*can_grab_pointer=*/true, drag_started_callback_.Get(),
         drag_finished_callback_.Get(),
         /*loation delegate=*/nullptr);
@@ -228,7 +230,8 @@ class WaylandDataDragControllerTest : public WaylandDragDropTest {
     os_exchange_data.SetString(sample_text_for_dnd());
     EXPECT_CALL(drag_started_callback_, Run()).Times(1);
     origin_window->StartDrag(
-        os_exchange_data, operations, DragEventSource::kTouch, /*cursor=*/{},
+        os_exchange_data, operations, DragEventSource::kTouch,
+        /*touch_id=*/std::nullopt, /*cursor=*/{},
         /*can_grab_pointer=*/true, drag_started_callback_.Get(),
         drag_finished_callback_.Get(),
         /*loation delegate=*/nullptr);
@@ -962,8 +965,8 @@ TEST_P(WaylandDataDragControllerTest, DestroyOriginSurface) {
   OSExchangeData os_exchange_data;
   os_exchange_data.SetString(sample_text_for_dnd());
   window_2->StartDrag(os_exchange_data, DragDropTypes::DRAG_COPY,
-                      DragEventSource::kMouse, {}, true,
-                      drag_started_callback_.Get(),
+                      DragEventSource::kMouse, /*touch_id=*/std::nullopt, {},
+                      true, drag_started_callback_.Get(),
                       drag_finished_callback_.Get(), nullptr);
 
   // Send wl_data_source::cancelled event. The drag controller is then
@@ -996,6 +999,7 @@ TEST_P(WaylandDataDragControllerTest,
   EXPECT_CALL(drag_started_callback_, Run()).Times(1);
   EXPECT_FALSE(window_->StartDrag(
       os_exchange_data, DragDropTypes::DRAG_COPY, DragEventSource::kMouse,
+      /*touch_id=*/std::nullopt,
       /*cursor=*/{}, /*can_grab_pointer=*/true, drag_started_callback_.Get(),
       drag_finished_callback_.Get(), /*location_delegate=*/nullptr));
 
@@ -1300,6 +1304,7 @@ TEST_P(WaylandDataDragControllerTest, AsyncNoopStartDrag) {
   // Attempt to start drag session and ensure it fails.
   ASSERT_FALSE(window_->StartDrag(
       os_exchange_data, DragDropTypes::DRAG_COPY, DragEventSource::kMouse,
+      /*touch_id=*/std::nullopt,
       /*cursor=*/{},
       /*can_grab_pointer=*/true, drag_started_callback_.Get(),
       drag_finished_callback_.Get(), nullptr));
@@ -1333,6 +1338,7 @@ TEST_P(WaylandDataDragControllerTest, AsyncNoopStartDrag) {
 
   bool result = window_->StartDrag(
       os_exchange_data, DragDropTypes::DRAG_COPY, DragEventSource::kMouse,
+      /*touch_id=*/std::nullopt,
       /*cursor=*/{},
       /*can_grab_pointer=*/true, drag_started_callback_.Get(),
       drag_finished_callback_.Get(), nullptr);
@@ -1449,6 +1455,7 @@ TEST_P(WaylandDataDragControllerTest, StartDragWithCorrectSerialForDragSource) {
   // there is a mouse button pressed (ie: kMousePress serial available).
   bool drag_started = window_->StartDrag(
       os_exchange_data, DragDropTypes::DRAG_COPY, DragEventSource::kTouch,
+      /*touch_id=*/std::nullopt,
       /*cursor=*/{}, /*can_grab_pointer=*/true, drag_started_callback_.Get(),
       drag_finished_callback_.Get(), nullptr);
   PostToServerAndWait([](wl::TestWaylandServerThread* server) {
@@ -1471,6 +1478,7 @@ TEST_P(WaylandDataDragControllerTest, StartDragWithCorrectSerialForDragSource) {
   // received after mouse button press.
   bool success = window_->StartDrag(
       os_exchange_data, DragDropTypes::DRAG_COPY, DragEventSource::kMouse,
+      /*touch_id=*/std::nullopt,
       /*cursor=*/{}, /*can_grab_pointer=*/true, drag_started_callback_.Get(),
       drag_finished_callback_.Get(), nullptr);
   EXPECT_TRUE(success);

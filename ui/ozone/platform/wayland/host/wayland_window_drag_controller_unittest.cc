@@ -11,6 +11,7 @@
 #include <xdg-shell-server-protocol.h>
 
 #include <cstdint>
+#include <optional>
 
 #include "base/functional/bind.h"
 #include "base/notreached.h"
@@ -2063,7 +2064,8 @@ TEST_P(WaylandWindowDragControllerTest, OutgoingSessionWithoutDndFinished) {
   base::MockOnceCallback<void(mojom::DragOperation)> completion_callback;
   window_->StartDrag(os_exchange_data,
                      DragDropTypes::DRAG_COPY | DragDropTypes::DRAG_MOVE,
-                     DragEventSource::kMouse, /*cursor=*/{},
+                     DragEventSource::kMouse,
+                     /*touch_id=*/std::nullopt, /*cursor=*/{},
                      /*can_grab_pointer=*/true, start_callback.Get(),
                      completion_callback.Get(),
                      /*loation delegate=*/nullptr);

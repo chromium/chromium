@@ -10,6 +10,7 @@
 #include "base/component_export.h"
 #include "base/functional/callback.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-forward.h"
+#include "ui/events/pointer_details.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/native_ui_types.h"
@@ -68,10 +69,14 @@ class COMPONENT_EXPORT(WM) WmDragHandler {
   // that when this returns this object (and the calling object) have been
   // destroyed.
   //
+  // `touch_id` is the touch pointer that may drive the drag if `source` is
+  // kTouch, or std::nullopt if there is none.
+  //
   // Returns whether the operation ended well (i.e., had not been canceled).
   virtual bool StartDrag(const OSExchangeData& data,
                          int operations,
                          mojom::DragEventSource source,
+                         std::optional<PointerId> touch_id,
                          gfx::NativeCursor cursor,
                          bool can_grab_pointer,
                          base::OnceClosure drag_started_callback,

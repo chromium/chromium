@@ -4,7 +4,9 @@
 
 #include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
 
+#include <bit>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -17,6 +19,7 @@
 #include "ui/aura/client/drag_drop_client_observer.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/env_input_state_controller.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_tracker.h"
@@ -28,6 +31,7 @@
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
+#include "ui/events/pointer_details.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/widget/widget.h"
@@ -248,8 +252,20 @@ DragOperation DesktopDragDropClientOzone::StartDragAndDrop(
     }
   }
 
+  // Bind a touch drag to the touch that started it. The drag may have been
+  // requested asynchronously (e.g. by a renderer), so require that exactly one
+  // touch is down, and check after ReleaseCapture(), which may cancel it.
+  std::optional<ui::PointerId> touch_id;
+  if (source == ui::mojom::DragEventSource::kTouch) {
+    const uint32_t touch_ids_down =
+        aura::Env::GetInstance()->env_controller()->touch_ids_down();
+    if (std::has_single_bit(touch_ids_down)) {
+      touch_id = std::countr_zero(touch_ids_down);
+    }
+  }
+
   const bool drag_succeeded = drag_handler_->StartDrag(
-      *data.get(), allowed_operations, source,
+      *data.get(), allowed_operations, source, touch_id,
       cursor_client ? cursor_client->GetCursor() : gfx::NativeCursor(),
       !source_window->HasCapture(),
       base::BindOnce(&DesktopDragDropClientOzone::OnDragStarted,

@@ -23,6 +23,7 @@
 #include "ui/base/x/x11_move_loop_delegate.h"
 #include "ui/base/x/x11_whole_screen_move_loop.h"
 #include "ui/events/platform/platform_event_dispatcher.h"
+#include "ui/events/pointer_details.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/event.h"
@@ -239,6 +240,7 @@ class X11Window : public PlatformWindow,
   bool StartDrag(const OSExchangeData& data,
                  int operations,
                  mojom::DragEventSource source,
+                 std::optional<PointerId> touch_id,
                  gfx::NativeCursor cursor,
                  bool can_grab_pointer,
                  base::OnceClosure drag_started_callback,

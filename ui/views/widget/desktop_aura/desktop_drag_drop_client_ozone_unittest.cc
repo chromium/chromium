@@ -5,6 +5,7 @@
 #include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -23,6 +24,7 @@
 #include "ui/aura/client/drag_drop_client.h"
 #include "ui/aura/client/drag_drop_delegate.h"
 #include "ui/aura/env.h"
+#include "ui/aura/env_input_state_controller.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
@@ -39,6 +41,7 @@
 #include "ui/compositor/layer_type.h"
 #include "ui/events/event.h"
 #include "ui/events/event_utils.h"
+#include "ui/events/pointer_details.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/platform_window/wm/wm_drag_handler.h"
@@ -121,11 +124,13 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
   bool StartDrag(const OSExchangeData& data,
                  int operation,
                  DragEventSource source,
+                 std::optional<ui::PointerId> touch_id,
                  gfx::NativeCursor cursor,
                  bool can_grab_pointer,
                  base::OnceClosure drag_started_callback,
                  WmDragHandler::DragFinishedCallback drag_finished_callback,
                  WmDragHandler::LocationDelegate* delegate) override {
+    last_touch_id_ = touch_id;
     if (start_drag_fails_) {
       return false;
     }
@@ -194,6 +199,8 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
 
   void set_start_drag_fails(bool fail) { start_drag_fails_ = fail; }
 
+  std::optional<ui::PointerId> last_touch_id() const { return last_touch_id_; }
+
   void CloseDrag(DragOperation operation) {
     std::move(drag_finished_callback_).Run(operation);
     if (callback_after_drag_finished_) {
@@ -222,6 +229,7 @@ class FakePlatformWindow : public ui::PlatformWindow, public ui::WmDragHandler {
   base::RepeatingClosure callback_during_drag_;
   base::RepeatingClosure callback_after_drag_finished_;
   bool start_drag_fails_ = false;
+  std::optional<ui::PointerId> last_touch_id_;
   int modifiers_ = 0;
 };
 
@@ -370,7 +378,9 @@ class DesktopDragDropClientOzoneTest : public ViewsTestBase {
     return weak_factory_.GetWeakPtr();
   }
 
-  DragOperation StartDragAndDrop(int allowed_operations) {
+  DragOperation StartDragAndDrop(
+      int allowed_operations,
+      ui::mojom::DragEventSource source = ui::mojom::DragEventSource::kMouse) {
     auto data = std::make_unique<ui::OSExchangeData>();
     data->SetString(u"Test");
     SkBitmap drag_bitmap;
@@ -381,8 +391,7 @@ class DesktopDragDropClientOzoneTest : public ViewsTestBase {
 
     return client_->StartDragAndDrop(
         std::move(data), widget_->GetNativeWindow()->GetRootWindow(),
-        widget_->GetNativeWindow(), gfx::Point(), allowed_operations,
-        ui::mojom::DragEventSource::kMouse);
+        widget_->GetNativeWindow(), gfx::Point(), allowed_operations, source);
   }
 
   // ViewsTestBase:
@@ -988,6 +997,51 @@ TEST_F(DesktopDragDropClientOzoneTest, WidgetCursorIgnoredDuringDrag) {
   // The drag cursor is cleared once the drag ends.
   EXPECT_NE(ui::mojom::CursorType::kGrabbing,
             cursor_client->GetCursor().type());
+}
+
+TEST_F(DesktopDragDropClientOzoneTest, TouchDragForwardsTouchId) {
+  aura::Window* const window = widget()->GetNativeWindow();
+  auto dispatch_touch = [&](ui::EventType type, ui::PointerId id) {
+    ui::TouchEvent event(type, gfx::Point(10, 10), ui::EventTimeForNow(),
+                         ui::PointerDetails(ui::EventPointerType::kTouch, id));
+    aura::Env::GetInstance()->env_controller()->UpdateStateForTouchEvent(window,
+                                                                         event);
+  };
+  dragdrop_delegate_->SetOperation(DragOperation::kCopy);
+
+  // The only touch down is forwarded.
+  dispatch_touch(ui::EventType::kTouchPressed, 4);
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY,
+                             ui::mojom::DragEventSource::kTouch));
+  EXPECT_EQ(4, platform_window_->last_touch_id());
+
+  // With several touches down, the initiating touch is ambiguous.
+  dispatch_touch(ui::EventType::kTouchPressed, 2);
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY,
+                             ui::mojom::DragEventSource::kTouch));
+  EXPECT_EQ(std::nullopt, platform_window_->last_touch_id());
+
+  // Mouse drags have no touch id.
+  dispatch_touch(ui::EventType::kTouchReleased, 2);
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY));
+  EXPECT_EQ(std::nullopt, platform_window_->last_touch_id());
+
+  // A touch cancelled by ReleaseCapture() is not forwarded.
+  CaptureLostDelegate capture_lost_delegate(base::BindLambdaForTesting(
+      [&]() { dispatch_touch(ui::EventType::kTouchCancelled, 4); }));
+  aura::Window capture_window(&capture_lost_delegate);
+  capture_window.Init(ui::LAYER_NOT_DRAWN);
+  window->AddChild(&capture_window);
+  capture_window.Show();
+  capture_window.SetCapture();
+  ASSERT_TRUE(capture_window.HasCapture());
+  EXPECT_EQ(DragOperation::kCopy,
+            StartDragAndDrop(ui::DragDropTypes::DRAG_COPY,
+                             ui::mojom::DragEventSource::kTouch));
+  EXPECT_EQ(std::nullopt, platform_window_->last_touch_id());
 }
 
 }  // namespace views

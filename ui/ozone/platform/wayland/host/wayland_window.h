@@ -26,6 +26,7 @@
 #include "ui/base/ui_base_types.h"
 #include "ui/events/event_target.h"
 #include "ui/events/platform/platform_event_dispatcher.h"
+#include "ui/events/pointer_details.h"
 #include "ui/gfx/frame_data.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -232,6 +233,7 @@ class WaylandWindow : public PlatformWindow,
   bool StartDrag(const ui::OSExchangeData& data,
                  int operations,
                  mojom::DragEventSource source,
+                 std::optional<PointerId> touch_id,
                  gfx::NativeCursor cursor,
                  bool can_grab_pointer,
                  base::OnceClosure drag_started_callback,

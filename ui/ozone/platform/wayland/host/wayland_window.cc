@@ -34,6 +34,7 @@
 #include "ui/events/event_utils.h"
 #include "ui/events/ozone/events_ozone.h"
 #include "ui/events/platform/platform_event_source.h"
+#include "ui/events/pointer_details.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -452,6 +453,7 @@ bool WaylandWindow::StartDrag(
     const ui::OSExchangeData& data,
     int operations,
     mojom::DragEventSource source,
+    std::optional<PointerId> touch_id,
     gfx::NativeCursor cursor,
     bool can_grab_pointer,
     base::OnceClosure drag_started_callback,

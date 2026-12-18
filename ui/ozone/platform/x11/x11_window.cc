@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "base/compiler_specific.h"
@@ -40,6 +41,7 @@
 #include "ui/events/ozone/events_ozone.h"
 #include "ui/events/platform/platform_event_source.h"
 #include "ui/events/platform/x11/x11_event_source.h"
+#include "ui/events/pointer_details.h"
 #include "ui/events/x/events_x_utils.h"
 #include "ui/events/x/x11_event_translation.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -1918,6 +1920,7 @@ bool X11Window::StartDrag(
     const OSExchangeData& data,
     int operations,
     mojom::DragEventSource source,
+    std::optional<PointerId> touch_id,
     gfx::NativeCursor cursor,
     bool can_grab_pointer,
     base::OnceClosure drag_started_callback,
