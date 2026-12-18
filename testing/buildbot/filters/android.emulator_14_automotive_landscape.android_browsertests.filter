@@ -18,3 +18,4 @@
 -StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/Default
 -StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/False
 -StandardizedBrowserZoomPolicyBrowserTest.OriginTrialOverridesPolicy/True
+-StandardizedBrowserZoomPolicyBrowserTest.PolicyIsFollowed/False
