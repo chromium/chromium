@@ -304,6 +304,12 @@ import {WebviewEventManager} from './webview_event_manager.js';
       this.verifiedAccessChallengeResponse_ = null;
 
       /**
+       * Redirect URL that `verifiedAccessChallengeResponse_` was generated for.
+       * @private {?string}
+       */
+      this.verifiedAccessResponseTargetUrl_ = null;
+
+      /**
        * If set, this should handle the account creation message.
        * If not set, this will log any account creation message as invalid call.
        * @public {?boolean}
@@ -369,13 +375,12 @@ import {WebviewEventManager} from './webview_event_manager.js';
         this.webviewEventManager_.addWebRequestEventListener(
             this.webview_.request.onBeforeRequest,
             this.onBeforeRequest_.bind(this),
-            {urls: ['<all_urls>'], types: ['main_frame', 'xmlhttprequest']},
-            ['blocking']);
+            {urls: ['<all_urls>'], types: ['main_frame']}, ['blocking']);
 
         this.webviewEventManager_.addWebRequestEventListener(
             this.webview_.request.onBeforeSendHeaders,
             this.onBeforeSendHeaders_.bind(this),
-            {urls: ['<all_urls>'], types: ['main_frame', 'xmlhttprequest']},
+            {urls: ['<all_urls>'], types: ['main_frame']},
             ['blocking', 'requestHeaders']);
 
         this.webviewEventManager_.addWebRequestEventListener(
@@ -505,10 +510,7 @@ import {WebviewEventManager} from './webview_event_manager.js';
       this.pendingIsSamlPage_ = this.startsOnSamlPage_;
       this.passwordStore_ = {};
 
-      this.deviceAttestationStage_ = SamlHandler.DeviceAttestationStage.NONE;
-      this.verifiedAccessChallenge_ = null;
-      this.verifiedAccessChallengeUrl_ = null;
-      this.verifiedAccessChallengeResponse_ = null;
+      this.resetDeviceAttestationState_();
 
       this.apiInitialized_ = false;
       this.apiVersion_ = 0;
@@ -577,6 +579,14 @@ import {WebviewEventManager} from './webview_event_manager.js';
       }
 
       this.isSamlPage_ = this.pendingIsSamlPage_;
+      // Clear pending attestation state if another top-level http(s) page
+      // commits (including same-document commits) before the delayed redirect
+      // finishes. Error-page commits after an aborted load return above.
+      if (e.isTopLevel &&
+          this.deviceAttestationStage_ ===
+              SamlHandler.DeviceAttestationStage.NAVIGATING_TO_REDIRECT_PAGE) {
+        this.resetDeviceAttestationState_();
+      }
     }
 
     /**
@@ -658,12 +668,37 @@ import {WebviewEventManager} from './webview_event_manager.js';
       if (!this.isSamlPage_ && !this.pendingIsSamlPage_) {
         return {};
       }
+      // Let `onBeforeRequest_` cancel the initial Verified Access redirect
+      // without a competing `redirectUrl`; autofill still runs when
+      // `continueDelayedRedirect_` replays the navigation.
+      if (this.deviceAttestationStage_ ===
+          SamlHandler.DeviceAttestationStage.CHALLENGE_RECEIVED) {
+        return {};
+      }
       const urlToAutofillUsername = maybeAutofillUsername(
           details.url, this.urlParameterToAutofillSAMLUsername, this.email);
       if (urlToAutofillUsername) {
+        if (this.deviceAttestationStage_ ===
+                SamlHandler.DeviceAttestationStage
+                    .NAVIGATING_TO_REDIRECT_PAGE &&
+            details.url === this.verifiedAccessResponseTargetUrl_) {
+          this.verifiedAccessResponseTargetUrl_ = urlToAutofillUsername;
+        }
         return {redirectUrl: urlToAutofillUsername};
       }
       return {};
+    }
+
+    /**
+     * Clears all Verified Access device attestation state.
+     * @private
+     */
+    resetDeviceAttestationState_() {
+      this.deviceAttestationStage_ = SamlHandler.DeviceAttestationStage.NONE;
+      this.verifiedAccessChallenge_ = null;
+      this.verifiedAccessChallengeUrl_ = null;
+      this.verifiedAccessChallengeResponse_ = null;
+      this.verifiedAccessResponseTargetUrl_ = null;
     }
 
     /**
@@ -686,14 +721,17 @@ import {WebviewEventManager} from './webview_event_manager.js';
         return;
       }
 
-      // Save response only if it is successful.
+      // Save response only if it is successful; clear stale state otherwise.
       if (challengeResponse.success) {
         this.verifiedAccessChallengeResponse_ = challengeResponse.response;
+        this.verifiedAccessResponseTargetUrl_ = url;
+        this.deviceAttestationStage_ =
+            SamlHandler.DeviceAttestationStage.NAVIGATING_TO_REDIRECT_PAGE;
+      } else {
+        this.resetDeviceAttestationState_();
       }
 
       // Navigate to the saved destination from the canceled redirect.
-      this.deviceAttestationStage_ =
-          SamlHandler.DeviceAttestationStage.NAVIGATING_TO_REDIRECT_PAGE;
       this.webview_.src = url;
     }
 
@@ -707,6 +745,10 @@ import {WebviewEventManager} from './webview_event_manager.js';
      * @private
      */
     onBeforeRequest_(details) {
+      if (details.type !== 'main_frame') {
+        return {};
+      }
+
       // Default case without Verified Access.
       if (this.deviceAttestationStage_ ===
           SamlHandler.DeviceAttestationStage.NONE) {
@@ -742,7 +784,7 @@ import {WebviewEventManager} from './webview_event_manager.js';
       }
 
       // Reset state in case of unexpected requests during device attestation.
-      this.deviceAttestationStage_ = SamlHandler.DeviceAttestationStage.NONE;
+      this.resetDeviceAttestationState_();
       console.warn('SamlHandler.onBeforeRequest_: incorrect attestation stage');
       this.recordInIncorrectAttestationHistogram_(
           SamlHandler.IncorrectAttestationStage.ON_BEFORE_REQUEST);
@@ -759,6 +801,10 @@ import {WebviewEventManager} from './webview_event_manager.js';
      * @private
      */
     onBeforeSendHeaders_(details) {
+      if (details.type !== 'main_frame') {
+        return {};
+      }
+
       // Default case without Verified Access.
       if (this.deviceAttestationStage_ ===
           SamlHandler.DeviceAttestationStage.NONE) {
@@ -786,8 +832,13 @@ import {WebviewEventManager} from './webview_event_manager.js';
         // Send extra header only if no error was encountered during challenge
         // key procedure.
         if (this.verifiedAccessChallengeResponse_ === null) {
-          this.deviceAttestationStage_ =
-              SamlHandler.DeviceAttestationStage.NONE;
+          this.resetDeviceAttestationState_();
+          return {};
+        }
+
+        // Only attach the response header to the main-frame navigation for the
+        // delayed redirect URL.
+        if (details.url !== this.verifiedAccessResponseTargetUrl_) {
           return {};
         }
 
@@ -796,14 +847,13 @@ import {WebviewEventManager} from './webview_event_manager.js';
           'value': this.verifiedAccessChallengeResponse_,
         });
 
-        this.verifiedAccessChallengeResponse_ = null;
-        this.deviceAttestationStage_ = SamlHandler.DeviceAttestationStage.NONE;
+        this.resetDeviceAttestationState_();
 
         return {requestHeaders: details.requestHeaders};
       }
 
       // Reset state in case of unexpected navigation during device attestation.
-      this.deviceAttestationStage_ = SamlHandler.DeviceAttestationStage.NONE;
+      this.resetDeviceAttestationState_();
       console.warn(
           'SamlHandler.onBeforeSendHeaders_: incorrect attestation stage');
       this.recordInIncorrectAttestationHistogram_(
@@ -851,8 +901,11 @@ import {WebviewEventManager} from './webview_event_manager.js';
         // device response. HTTP header with
         // |SAML_VERIFIED_ACCESS_CHALLENGE_HEADER| name contains challenge from
         // Verified Access Web API.
-        if ((details.statusCode >= 300) && (details.statusCode <= 399) &&
+        if (details.type === 'main_frame' && (details.statusCode >= 300) &&
+            (details.statusCode <= 399) &&
             (headerName === SAML_VERIFIED_ACCESS_CHALLENGE_HEADER)) {
+          this.verifiedAccessChallengeResponse_ = null;
+          this.verifiedAccessResponseTargetUrl_ = null;
           this.deviceAttestationStage_ =
               SamlHandler.DeviceAttestationStage.CHALLENGE_RECEIVED;
           this.verifiedAccessChallenge_ = header.value;

@@ -19,6 +19,7 @@ generate_grd("build_grdp") {
   input_files_base_dir = rebase_path(".", "//")
   input_files = [
     "password_change_authenticator_test.js",
+    "saml_handler_test.js",
     "saml_username_autofill_test.js",
     "saml_timestamps_test.js",
     "saml_password_attributes_test.js",

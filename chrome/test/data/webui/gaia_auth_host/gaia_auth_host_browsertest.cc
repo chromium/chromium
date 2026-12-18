@@ -27,6 +27,10 @@ IN_PROC_BROWSER_TEST_F(GaiaAuthHostTest, PasswordChangeAuthenticator) {
   RunTestCase("gaia_auth_host/password_change_authenticator_test.js");
 }
 
+IN_PROC_BROWSER_TEST_F(GaiaAuthHostTest, SamlHandler) {
+  RunTestCase("gaia_auth_host/saml_handler_test.js");
+}
+
 IN_PROC_BROWSER_TEST_F(GaiaAuthHostTest, SamlPasswordAttributes) {
   RunTestCase("gaia_auth_host/saml_password_attributes_test.js");
 }
