@@ -1472,7 +1472,8 @@ bool SkiaRenderer::NeedsLayerForColorConversion(
     return false;
   }
 
-  const auto it = render_pass_backings_.find(render_pass->id);
+  const auto it =
+      render_pass_backings_.find(GetRenderPassBackingId(render_pass));
   if (it == render_pass_backings_.end()) {
     // The render pass backing must be owned by the |render_pass_backings_|, the
     // output surface. If it is owned by the latter, then we know we're drawing
@@ -1544,8 +1545,8 @@ gfx::ColorSpace SkiaRenderer::CurrentDrawLayerColorSpace() const {
   // destination color space (the result of this function) must match the actual
   // render pass backing. We thus cannot unconditionally use the compositing
   // color space because it may not be what SCANOUT render pass backings use.
-  const auto it =
-      render_pass_backings_.find(current_frame()->current_render_pass->id);
+  const auto it = render_pass_backings_.find(
+      GetRenderPassBackingId(current_frame()->current_render_pass));
   if (it != render_pass_backings_.end()) {
     return it->second.color_space;
   }
@@ -1571,13 +1572,14 @@ void SkiaRenderer::BeginDrawingRenderPass(
   if (is_root && !output_surface_->capabilities().renderer_allocates_images) {
     current_canvas_ = skia_output_surface_->BeginPaintCurrentFrame();
   } else {
-    auto iter = render_pass_backings_.find(render_pass->id);
+    const auto backing_id = GetRenderPassBackingId(render_pass);
+    auto iter = render_pass_backings_.find(backing_id);
     // This function is called after AllocateRenderPassResourceIfNeeded, so
     // there should be backing ready.
     CHECK(render_pass_backings_.end() != iter);
     const RenderPassBacking& backing = iter->second;
     current_canvas_ = skia_output_surface_->BeginPaintRenderPass(
-        render_pass->id, backing.size, backing.format, backing.alpha_type,
+        backing_id, backing.size, backing.format, backing.alpha_type,
         backing.scanout_dcomp_surface, RenderPassBackingColorSpace(backing),
         /*is_overlay=*/backing.is_scanout, backing.mailbox);
   }
@@ -3508,8 +3510,7 @@ void SkiaRenderer::CopyDrawnRenderPass(
   // Root framebuffer uses a zero-mailbox in SkiaOutputSurface.
   gpu::Mailbox mailbox;
   const auto* const render_pass = current_frame()->current_render_pass.get();
-  AggregatedRenderPassId render_pass_id = render_pass->id;
-  auto it = render_pass_backings_.find(render_pass_id);
+  auto it = render_pass_backings_.find(GetRenderPassBackingId(render_pass));
   if (it != render_pass_backings_.end()) {
     mailbox = it->second.mailbox;
   }
@@ -3586,8 +3587,8 @@ void SkiaRenderer::FinishDrawingRenderPass() {
   // applies color space conversion for HDR passes, if present.
   hdr_color_conversion_layer_reset_.reset();
 
-  if (BufferQueue* queue =
-          GetRenderPassBufferQueue(current_frame()->current_render_pass->id)) {
+  if (BufferQueue* queue = GetRenderPassBufferQueue(
+          GetRenderPassBackingId(current_frame()->current_render_pass))) {
     gfx::Rect buffer_damage_rect =
         is_root_render_pass ? current_frame()->root_damage_rect
                             : current_frame()->current_render_pass->damage_rect;

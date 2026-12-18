@@ -312,7 +312,7 @@ void SoftwareRenderer::BeginDrawingRenderPass(
     current_canvas_ = root_canvas_;
     current_framebuffer_canvas_.reset();
   } else {
-    auto it = render_pass_bitmaps_.find(render_pass->id);
+    auto it = render_pass_bitmaps_.find(GetRenderPassBackingId(render_pass));
     CHECK(it != render_pass_bitmaps_.end());
     SkBitmap& bitmap = it->second.bitmap;
 

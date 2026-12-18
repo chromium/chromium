@@ -4,6 +4,7 @@
 
 #include "components/viz/common/quads/aggregated_render_pass.h"
 
+#include <algorithm>
 #include <unordered_map>
 #include <utility>
 
@@ -205,6 +206,18 @@ bool AggregatedRenderPass::ShouldDrawWithBlending() const {
 
 bool AggregatedRenderPass::HasCapture() const {
   return !copy_requests.empty() || video_capture_enabled;
+}
+
+bool AggregatedRenderPass::HasInsecureCopyRequest() const {
+  return std::ranges::any_of(
+      copy_requests, [](const auto& request) { return !request->is_secure(); });
+}
+
+bool AggregatedRenderPass::HasProtectedVideo() const {
+  return std::ranges::any_of(quad_list, [](const DrawQuad* quad) {
+    const auto* texture_quad = quad->DynamicCast<TextureDrawQuad>();
+    return texture_quad && texture_quad->IsProtectedVideo();
+  });
 }
 
 void AggregatedRenderPass::AsValueInto(

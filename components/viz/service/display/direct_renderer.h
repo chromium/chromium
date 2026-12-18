@@ -255,6 +255,11 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   RenderPassRequirements CalculateRenderPassRequirements(
       const AggregatedRenderPass* render_pass) const;
 
+  // Returns the backing ID used to allocate, draw into, and copy from
+  // `render_pass` (currently always `render_pass->id`).
+  AggregatedRenderPassId GetRenderPassBackingId(
+      const AggregatedRenderPass* render_pass) const;
+
   void FlushPolygons(
       base::circular_deque<std::unique_ptr<DrawPolygon>>* poly_list,
       const gfx::Rect& render_pass_scissor,

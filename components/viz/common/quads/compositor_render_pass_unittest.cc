@@ -6,19 +6,23 @@
 
 #include <stddef.h>
 
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/quads/aggregated_render_pass.h"
+#include "components/viz/common/quads/aggregated_render_pass_draw_quad.h"
 #include "components/viz/common/quads/compositor_render_pass_draw_quad.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
+#include "components/viz/common/quads/texture_draw_quad.h"
 #include "components/viz/common/surfaces/region_capture_bounds.h"
 #include "components/viz/common/surfaces/subtree_capture_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rrect_f.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/video_types.h"
 
 namespace viz {
 namespace {
@@ -395,6 +399,75 @@ TEST(CompositorRenderPassTest, HolePunchedQuadsGetBlendMode) {
   EXPECT_FALSE(quad_was_opaque);
   EXPECT_EQ(SkBlendMode::kDstOut, quad->shared_quad_state->blend_mode);
   EXPECT_EQ(SolidColorDrawQuad::MaterialCast(quad)->color, SkColors::kBlack);
+}
+
+TEST(CompositorRenderPassTest, AggregatedRenderPassHasInsecureCopyRequest) {
+  auto pass = std::make_unique<AggregatedRenderPass>();
+  EXPECT_FALSE(pass->HasInsecureCopyRequest());
+
+  // `video_capture_enabled` alone does not count as an insecure copy request.
+  pass->video_capture_enabled = true;
+  EXPECT_FALSE(pass->HasInsecureCopyRequest());
+
+  auto secure_request = CopyOutputRequest::CreateStubForTesting();
+  secure_request->set_is_secure(true);
+  pass->copy_requests.push_back(std::move(secure_request));
+  EXPECT_FALSE(pass->HasInsecureCopyRequest());
+
+  // CopyOutputRequest defaults to insecure (fail-closed).
+  pass->copy_requests.push_back(CopyOutputRequest::CreateStubForTesting());
+  EXPECT_TRUE(pass->HasInsecureCopyRequest());
+
+  pass->copy_requests.clear();
+  auto insecure_request = CopyOutputRequest::CreateStubForTesting();
+  insecure_request->set_is_secure(false);
+  pass->copy_requests.push_back(std::move(insecure_request));
+  EXPECT_TRUE(pass->HasInsecureCopyRequest());
+}
+
+TEST(CompositorRenderPassTest, AggregatedRenderPassHasProtectedVideo) {
+  auto pass = std::make_unique<AggregatedRenderPass>();
+  SharedQuadState* sqs = pass->CreateAndAppendSharedQuadState();
+  EXPECT_FALSE(pass->HasProtectedVideo());
+
+  auto* color_quad = pass->CreateAndAppendDrawQuad<SolidColorDrawQuad>();
+  color_quad->SetNew(sqs, gfx::Rect(10, 10), gfx::Rect(10, 10), SkColors::kRed,
+                     false);
+  EXPECT_FALSE(pass->HasProtectedVideo());
+
+  // Embedded child render passes are not inspected; only direct quads count.
+  auto* rpdq = pass->CreateAndAppendDrawQuad<AggregatedRenderPassDrawQuad>();
+  rpdq->SetNew(sqs, gfx::Rect(10, 10), gfx::Rect(10, 10),
+               AggregatedRenderPassId{2}, kInvalidResourceId, gfx::RectF(),
+               gfx::Size(), /*force_anti_aliasing_off=*/false);
+  EXPECT_FALSE(pass->HasProtectedVideo());
+
+  auto* tex_quad = pass->CreateAndAppendDrawQuad<TextureDrawQuad>();
+  tex_quad->SetNew(sqs, gfx::Rect(10, 10), gfx::Rect(10, 10),
+                   /*needs_blending=*/false, ResourceId(1u), gfx::PointF(),
+                   gfx::PointF(10.0f, 10.0f), SkColors::kBlack,
+                   /*nearest=*/false, /*secure_output=*/false,
+                   gfx::ProtectedVideoType::kClear,
+                   /*is_tex_coords_normalized=*/false);
+  EXPECT_FALSE(tex_quad->IsProtectedVideo());
+  EXPECT_FALSE(pass->HasProtectedVideo());
+
+  // Clear video frame is not protected video.
+  tex_quad->is_video_frame = true;
+  EXPECT_FALSE(tex_quad->IsProtectedVideo());
+  EXPECT_FALSE(pass->HasProtectedVideo());
+
+  // Any non-kClear `protected_video_type` counts as protected video, regardless
+  // of `is_video_frame`.
+  tex_quad->is_video_frame = false;
+  tex_quad->protected_video_type = gfx::ProtectedVideoType::kSoftwareProtected;
+  EXPECT_TRUE(tex_quad->IsProtectedVideo());
+  EXPECT_TRUE(pass->HasProtectedVideo());
+
+  tex_quad->is_video_frame = true;
+  tex_quad->protected_video_type = gfx::ProtectedVideoType::kHardwareProtected;
+  EXPECT_TRUE(tex_quad->IsProtectedVideo());
+  EXPECT_TRUE(pass->HasProtectedVideo());
 }
 
 }  // namespace

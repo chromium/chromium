@@ -92,6 +92,11 @@ class VIZ_COMMON_EXPORT TextureDrawQuad : public DrawQuad {
     return tex_coord_rect_;
   }
 
+  // Returns true if this quad contains software- or hardware-protected video.
+  bool IsProtectedVideo() const {
+    return protected_video_type != gfx::ProtectedVideoType::kClear;
+  }
+
   // Sets the texture coordinates in the range [0, 1].
   void SetNormalizedTexCoordsForTesting(const gfx::RectF& normalized_rect,
                                         const gfx::Size& resource_size) {

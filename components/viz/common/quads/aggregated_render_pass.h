@@ -90,6 +90,15 @@ class VIZ_COMMON_EXPORT AggregatedRenderPass : public RenderPassInternal {
   // Indicates if this pass has copy requests or video capture enabled.
   bool HasCapture() const;
 
+  // Returns true if this pass has any insecure copy requests. Unlike
+  // HasCapture(), this only inspects `copy_requests` (not
+  // `video_capture_enabled`).
+  bool HasInsecureCopyRequest() const;
+
+  // Returns true if this render pass directly contains any protected video
+  // draw quads.
+  bool HasProtectedVideo() const;
+
   // Uniquely identifies the render pass in the aggregated frame.
   AggregatedRenderPassId id;
 
