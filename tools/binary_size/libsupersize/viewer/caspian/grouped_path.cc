@@ -4,8 +4,6 @@
 
 #include "tools/binary_size/libsupersize/viewer/caspian/grouped_path.h"
 
-#include <stdint.h>
-
 #include <tuple>
 
 namespace {
@@ -47,9 +45,7 @@ bool GroupedPath::IsTopLevelPath() const {
   return std::string_view::npos == path.find_first_of('/');
 }
 
-bool GroupedPath::operator==(const GroupedPath& other) const {
-  return group == other.group && path == other.path;
-}
+bool GroupedPath::operator==(const GroupedPath& other) const = default;
 
 std::string GroupedPath::ToString() const {
   std::string ret;

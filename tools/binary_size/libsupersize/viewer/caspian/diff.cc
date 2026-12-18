@@ -45,11 +45,7 @@ struct SymbolMatchIndex {
 
   operator bool() const { return scope_id != kInvalidScopeId; }
 
-  bool operator==(const SymbolMatchIndex& other) const {
-    return scope_id == other.scope_id &&
-           size_without_padding == other.size_without_padding &&
-           name == other.name;
-  }
+  bool operator==(const SymbolMatchIndex& other) const = default;
 
   template <typename H>
   friend H AbslHashValue(H h, const SymbolMatchIndex& k) {
