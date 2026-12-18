@@ -11234,26 +11234,83 @@ int64_t NavigationRequest::GetNavigationId() const {
   return navigation_id_;
 }
 
-void NavigationRequest::SetBypassRedirectChecksForNextRedirect(bool bypass) {
-  bypass_redirect_checks_for_next_redirect_ = bypass;
+void NavigationRequest::SetBypassRedirectChecksForNextRedirect(
+    const GURL& from_url,
+    const GURL& target_url) {
+  CHECK(from_url.is_valid());
+  CHECK(target_url.is_valid());
+  bypass_redirect_checks_authorization_.emplace(from_url, target_url);
 }
 
-bool NavigationRequest::ConsumeBypassRedirectChecksForNextRedirect() {
-  bool bypass = bypass_redirect_checks_for_next_redirect_;
-  bypass_redirect_checks_for_next_redirect_ = false;
-  return bypass;
+bool NavigationRequest::ConsumeBypassRedirectChecksForNextRedirect(
+    const GURL& from_url,
+    const GURL& target_url) {
+  std::optional<BypassRedirectChecksAuthorization> authorization =
+      std::exchange(bypass_redirect_checks_authorization_, std::nullopt);
+  if (!authorization.has_value() || !from_url.is_valid() ||
+      !target_url.is_valid()) {
+    return false;
+  }
+  // Ensure the authorization was armed for the current navigation leg rather
+  // than an outliving side request from an earlier redirect hop. Allow a
+  // same-origin, same-path, same-fragment query-only difference because
+  // URLLoaderThrottles (e.g., SafeSearch) may update query parameters via
+  // `FollowRedirect(..., new_url)` without updating
+  // `NavigationURLLoaderImpl::url_`.
+  const bool from_url_matches =
+      authorization->from_url == from_url ||
+      (authorization->from_url.scheme() == from_url.scheme() &&
+       url::IsSameOriginWith(authorization->from_url, from_url) &&
+       authorization->from_url.path() == from_url.path() &&
+       authorization->from_url.has_ref() == from_url.has_ref() &&
+       authorization->from_url.ref() == from_url.ref());
+  if (!from_url_matches) {
+    return false;
+  }
+  if (authorization->target_url == target_url) {
+    return true;
+  }
+  // ServiceWorkerLoaderHelpers::ComputeRedirectInfo() copies `from_url`'s
+  // non-empty fragment onto a fragment-less Location target, whereas proxying
+  // loaders compute RedirectInfo with `copy_fragment = false`. Allow that
+  // exact carried-over fragment while rejecting any other fragment or URL.
+  // Checking `!from_url.ref().empty()` mirrors `net::RedirectInfo`'s
+  // `SetRefStr(original_url.ref())` behavior, which does not append `#` when
+  // the source URL has an empty fragment (`GURL::ComponentStringView` returns
+  // a null-data view for empty components).
+  if (!authorization->target_url.has_ref() && target_url.has_ref() &&
+      !from_url.ref().empty()) {
+    GURL::Replacements replacements;
+    replacements.SetRefStr(from_url.ref());
+    GURL expected_target =
+        authorization->target_url.ReplaceComponents(replacements);
+    return expected_target.is_valid() && expected_target == target_url;
+  }
+  return false;
+}
+
+void NavigationRequest::ClearBypassRedirectChecksForNextRedirect() {
+  bypass_redirect_checks_authorization_.reset();
 }
 
 void NavigationHandle::SetBypassRedirectChecksForNextRedirect(
     FrameTreeNodeId frame_tree_node_id,
-    int64_t navigation_id) {
+    int64_t navigation_id,
+    const GURL& from_url,
+    const GURL& target_url) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (!from_url.is_valid() || !target_url.is_valid() ||
+      IsSafeRedirectTarget(from_url, target_url)) {
+    return;
+  }
   FrameTreeNode* frame_tree_node =
       FrameTreeNode::GloballyFindByID(frame_tree_node_id);
-  if (frame_tree_node && frame_tree_node->navigation_request() &&
-      frame_tree_node->navigation_request()->GetNavigationId() ==
-          navigation_id) {
-    frame_tree_node->navigation_request()
-        ->SetBypassRedirectChecksForNextRedirect(true);
+  if (!frame_tree_node) {
+    return;
+  }
+  if (NavigationRequest* nav_request = frame_tree_node->navigation_request();
+      nav_request && nav_request->GetNavigationId() == navigation_id) {
+    nav_request->SetBypassRedirectChecksForNextRedirect(from_url, target_url);
   }
 }
 

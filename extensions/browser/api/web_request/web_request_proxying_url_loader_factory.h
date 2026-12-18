@@ -106,7 +106,6 @@ class WebRequestProxyingURLLoaderFactory
     ~InProgressRequest() override;
 
     void Restart();
-    void AuthorizeBypassRedirectChecks();
 
     // network::mojom::URLLoader:
     void FollowRedirect(
@@ -203,7 +202,9 @@ class WebRequestProxyingURLLoaderFactory
         WebRequestAPI::AuthRequestCallback callback,
         WebRequestEventRouter::AuthRequiredResponse response);
     void ContinueToBeforeRedirect(const net::RedirectInfo& redirect_info,
+                                  bool is_extension_redirect,
                                   int error_code);
+    void AuthorizeBypassRedirectChecks(const GURL& target_url);
     void HandleResponseOrRedirectHeaders(
         net::CompletionOnceCallback continuation);
     void OnRequestError(const network::URLLoaderCompletionStatus& status,

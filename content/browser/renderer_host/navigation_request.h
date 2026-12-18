@@ -572,13 +572,28 @@ class CONTENT_EXPORT NavigationRequest
   std::optional<url::Origin> GetOriginToCommit() override;
   bool NeedsUrlLoader() override;
   bool IsInitialWebUINavigation() override;
-  void SetBypassRedirectChecksForNextRedirect(bool bypass) override;
-  bool ConsumeBypassRedirectChecksForNextRedirect() override;
   bool IsPageActivation() const override;
   bool IsNavigatingFromInitialEmptyDocument() const override;
   bool IsBlockedByConnectionAllowlist() const override;
   bool IsAdTaggedByHostFilter() const override;
   // End of NavigationHandle implementation.
+
+  // Records `(from_url, target_url)` as authorized to bypass
+  // `IsSafeRedirectTarget()` on the next redirect of this navigation. Both URLs
+  // must be valid.
+  void SetBypassRedirectChecksForNextRedirect(const GURL& from_url,
+                                              const GURL& target_url);
+
+  // Consumes and clears any pending redirect-check bypass authorization.
+  // Returns true if an authorization was present, matches `from_url`, and
+  // matches `target_url` (including when `target_url` differs only by
+  // preserving `from_url`'s non-empty fragment onto a fragment-less authorized
+  // target).
+  bool ConsumeBypassRedirectChecksForNextRedirect(const GURL& from_url,
+                                                  const GURL& target_url);
+
+  // Clears any pending redirect-check bypass authorization.
+  void ClearBypassRedirectChecksForNextRedirect();
 
   // Returns a perfetto Track that represents this navigation, nested under the
   // frame track.
@@ -3738,9 +3753,15 @@ class CONTENT_EXPORT NavigationRequest
   // the network service.
   bool allow_cookies_from_browser_ = false;
 
-  // Whether the next redirect should bypass redirect checks (authorized by a
-  // proxying URLLoaderFactory).
-  bool bypass_redirect_checks_for_next_redirect_ = false;
+  struct BypassRedirectChecksAuthorization {
+    GURL from_url;
+    GURL target_url;
+  };
+  // The specific `(from_url, target_url)` pair for which the next redirect may
+  // bypass `IsSafeRedirectTarget()` (authorized by a proxying
+  // URLLoaderFactory), if any.
+  std::optional<BypassRedirectChecksAuthorization>
+      bypass_redirect_checks_authorization_;
 
   // If the browser has asked the renderer to commit the navigation in a
   // speculative RenderFrameHost, but the renderer has not yet responded, a

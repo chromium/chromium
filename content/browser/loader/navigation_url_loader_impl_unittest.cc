@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -31,6 +32,7 @@
 #include "content/browser/loader/navigation_url_loader.h"
 #include "content/browser/renderer_host/document_associated_data.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/navigation_request_info.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_package/prefetched_signed_exchange_cache.h"
@@ -38,6 +40,7 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_ui_data.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/url_loader_throttles.h"
@@ -279,6 +282,25 @@ class NavigationURLLoaderImplTest : public testing::Test {
         /*devtools_observer=*/mojo::NullRemote(),
         /*device_bound_session_observer=*/mojo::NullRemote(),
         std::move(interceptors));
+  }
+
+  std::unique_ptr<NavigationURLLoaderImpl> CreateTestLoaderWithInterceptors(
+      const GURL& url,
+      NavigationURLLoaderDelegate* delegate,
+      std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors) {
+    return CreateTestLoader(url, std::string(), "GET", delegate,
+                            blink::NavigationDownloadPolicy(),
+                            /*is_main_frame=*/true,
+                            /*upgrade_if_insecure=*/false,
+                            /*is_ad_tagged=*/false, std::move(interceptors));
+  }
+
+  void AuthorizeBypassForPendingNavigation(const GURL& from_url,
+                                           const GURL& target_url) {
+    NavigationHandle* handle = pending_navigation_->GetNavigationHandle();
+    NavigationHandle::SetBypassRedirectChecksForNextRedirect(
+        handle->GetFrameTreeNodeId(), handle->GetNavigationId(), from_url,
+        target_url);
   }
 
   // Requests |redirect_url|, which must return a HTTP 3xx redirect. It's also
@@ -718,8 +740,11 @@ class TestAsyncInterceptor final : public NavigationLoaderInterceptor {
 // triggering redirects.
 class TestResponseInterceptor final : public NavigationLoaderInterceptor {
  public:
-  explicit TestResponseInterceptor(const GURL& redirect_url)
-      : redirect_url_(redirect_url) {}
+  explicit TestResponseInterceptor(
+      const GURL& redirect_url,
+      base::OnceClosure on_response_intercepted = base::NullCallback())
+      : redirect_url_(redirect_url),
+        on_response_intercepted_(std::move(on_response_intercepted)) {}
   ~TestResponseInterceptor() override = default;
 
   int response_count() const { return response_count_; }
@@ -749,6 +774,9 @@ class TestResponseInterceptor final : public NavigationLoaderInterceptor {
     }
 
     ++response_count_;
+    if (on_response_intercepted_) {
+      std::move(on_response_intercepted_).Run();
+    }
 
     mojo::Remote<network::mojom::URLLoaderClient> client;
     *client_receiver = client.BindNewPipeAndPassReceiver();
@@ -769,24 +797,32 @@ class TestResponseInterceptor final : public NavigationLoaderInterceptor {
   }
 
   const GURL redirect_url_;
+  base::OnceClosure on_response_intercepted_;
   int response_count_ = 0;
   bool should_redirect_ = true;
 };
 
 // A `NavigationLoaderInterceptor` that intercepts only the first request via
-// `MaybeCreateLoader()` and immediately issues a redirect to `redirect_url`
-// with `URLResponseHead::bypass_redirect_checks` set to the supplied value.
+// `MaybeCreateLoader()` and immediately issues a redirect to `redirect_url`,
+// optionally authorizing redirect-check bypass for
+// `(authorized_from_url, authorized_redirect_url)` (defaulting to
+// `(request.url, redirect_info.new_url)`).
 // Subsequent requests, including the redirected one, are not intercepted.
 class TestRedirectInterceptor final : public NavigationLoaderInterceptor {
  public:
-  TestRedirectInterceptor(const GURL& redirect_url,
-                          bool bypass_redirect_checks,
-                          int64_t* navigation_id_ptr = nullptr,
-                          FrameTreeNodeId* frame_tree_node_id = nullptr)
+  TestRedirectInterceptor(
+      const GURL& redirect_url,
+      bool bypass_redirect_checks,
+      int64_t* navigation_id_ptr = nullptr,
+      FrameTreeNodeId* frame_tree_node_id = nullptr,
+      std::optional<GURL> authorized_redirect_url = std::nullopt,
+      std::optional<GURL> authorized_from_url = std::nullopt)
       : redirect_url_(redirect_url),
         bypass_redirect_checks_(bypass_redirect_checks),
         navigation_id_ptr_(navigation_id_ptr),
-        frame_tree_node_id_ptr_(frame_tree_node_id) {}
+        frame_tree_node_id_ptr_(frame_tree_node_id),
+        authorized_redirect_url_(std::move(authorized_redirect_url)),
+        authorized_from_url_(std::move(authorized_from_url)) {}
   ~TestRedirectInterceptor() override = default;
 
  private:
@@ -826,11 +862,6 @@ class TestRedirectInterceptor final : public NavigationLoaderInterceptor {
     client_.Bind(std::move(client));
 
     auto head = network::mojom::URLResponseHead::New();
-    if (bypass_redirect_checks_ && navigation_id_ptr_ &&
-        *navigation_id_ptr_ != 0 && frame_tree_node_id_ptr_) {
-      NavigationHandle::SetBypassRedirectChecksForNextRedirect(
-          *frame_tree_node_id_ptr_, *navigation_id_ptr_);
-    }
     net::RedirectInfo redirect_info = net::RedirectInfo::ComputeRedirectInfo(
         request.method, request.url, request.site_for_cookies,
         request.update_first_party_url_on_redirect
@@ -840,6 +871,13 @@ class TestRedirectInterceptor final : public NavigationLoaderInterceptor {
         request.request_initiator, net::HTTP_TEMPORARY_REDIRECT, redirect_url_,
         /*referrer_policy_header=*/std::nullopt,
         /*insecure_scheme_was_upgraded=*/false);
+    if (bypass_redirect_checks_ && navigation_id_ptr_ &&
+        *navigation_id_ptr_ != 0 && frame_tree_node_id_ptr_) {
+      NavigationHandle::SetBypassRedirectChecksForNextRedirect(
+          *frame_tree_node_id_ptr_, *navigation_id_ptr_,
+          authorized_from_url_.value_or(request.url),
+          authorized_redirect_url_.value_or(redirect_info.new_url));
+    }
     client_->OnReceiveRedirect(redirect_info, std::move(head));
   }
 
@@ -848,6 +886,8 @@ class TestRedirectInterceptor final : public NavigationLoaderInterceptor {
   bool intercepted_ = false;
   const raw_ptr<int64_t> navigation_id_ptr_;
   const raw_ptr<FrameTreeNodeId> frame_tree_node_id_ptr_;
+  const std::optional<GURL> authorized_redirect_url_;
+  const std::optional<GURL> authorized_from_url_;
   mojo::PendingReceiver<network::mojom::URLLoader> loader_receiver_;
   mojo::Remote<network::mojom::URLLoaderClient> client_;
 };
@@ -2030,6 +2070,249 @@ TEST_F(NavigationURLLoaderImplTest,
   loader->Start();
   delegate.WaitForRequestRedirected();
   EXPECT_EQ(delegate.on_redirect_handled_counter(), 1);
+}
+
+// Redirect-check bypass authorization must match the authorized source and
+// target URLs (allowing only `from_url`'s carried-over non-empty fragment onto
+// a fragment-less authorized target, or a same-origin/path/fragment query-only
+// rewrite from a URLLoaderThrottle).
+TEST_F(NavigationURLLoaderImplTest,
+       PerRequestBypassRedirectChecksTargetUrlMatching) {
+  base::test::ScopedFeatureList feature_list{
+      features::kBypassRedirectChecksPerRequest};
+  ASSERT_TRUE(http_test_server_.Start());
+
+  struct TestCase {
+    const char* name;
+    const char* start_path;
+    GURL authorized_url;
+    GURL actual_redirect_url;
+    bool expect_allowed;
+    const char* expected_redirect_url = nullptr;
+    std::optional<GURL> authorized_from_url = std::nullopt;
+  };
+  const TestCase kCases[] = {
+      {"SafeAuthorizedUnsafeActual", "/echo",
+       http_test_server_.GetURL("/echo?clean=1"), GURL("file:///"), false},
+      {"DifferentUnsafeUrls", "/echo", GURL("file:///authorized"),
+       GURL("file:///other"), false},
+      {"DifferentBaseWithPreservedFragmentRejected", "/echo#section",
+       GURL("file:///authorized"), GURL("file:///other"), false},
+      {"PreservedFragmentFromSourceUrl", "/echo#section",
+       GURL("file:///index.html"), GURL("file:///index.html"), true,
+       "file:///index.html#section"},
+      {"EmptyFragmentOnSourceUrlMatchesFragmentlessTarget", "/echo#",
+       GURL("file:///index.html"), GURL("file:///index.html"), true,
+       "file:///index.html"},
+      {"EmptyFragmentOnSourceUrlRejectsAddedHash", "/echo#",
+       GURL("file:///index.html"), GURL("file:///index.html#"), false},
+      {"DifferentFragmentRejected", "/echo#section", GURL("file:///index.html"),
+       GURL("file:///index.html#other"), false},
+      {"AddedFragmentWhenSourceHasNoneRejected", "/echo",
+       GURL("file:///index.html"), GURL("file:///index.html#other"), false},
+      {"AuthorizedUrlFragmentCannotBeOverridden", "/echo#section",
+       GURL("file:///index.html#expected"), GURL("file:///index.html#section"),
+       false},
+      {"MismatchedFromUrlPathRejected", "/echo", GURL("file:///index.html"),
+       GURL("file:///index.html"), false, nullptr,
+       http_test_server_.GetURL("/other")},
+      {"MismatchedFromUrlFragmentGraftRejected", "/echo#section",
+       GURL("file:///index.html"), GURL("file:///index.html"), false, nullptr,
+       http_test_server_.GetURL("/echo")},
+      {"SameOriginPathRefQueryRewriteAllowed", "/echo?q=1",
+       GURL("file:///index.html"), GURL("file:///index.html"), true,
+       "file:///index.html", http_test_server_.GetURL("/echo?q=1&safe=active")},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    int64_t navigation_id = 0;
+    FrameTreeNodeId frame_tree_node_id;
+    TestNavigationURLLoaderDelegate delegate;
+    std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+    interceptors.push_back(std::make_unique<TestRedirectInterceptor>(
+        test_case.actual_redirect_url, /*bypass_redirect_checks=*/true,
+        &navigation_id, &frame_tree_node_id, test_case.authorized_url,
+        test_case.authorized_from_url));
+    auto loader = CreateTestLoaderWithInterceptors(
+        http_test_server_.GetURL(test_case.start_path), &delegate,
+        std::move(interceptors));
+    navigation_id =
+        pending_navigation_->GetNavigationHandle()->GetNavigationId();
+    frame_tree_node_id =
+        pending_navigation_->GetNavigationHandle()->GetFrameTreeNodeId();
+    loader->Start();
+    if (test_case.expect_allowed) {
+      delegate.WaitForRequestRedirected();
+      EXPECT_EQ(delegate.on_redirect_handled_counter(), 1);
+      EXPECT_EQ(GURL(test_case.expected_redirect_url),
+                delegate.redirect_info().new_url);
+    } else {
+      delegate.WaitForRequestFailed();
+      EXPECT_EQ(delegate.on_redirect_handled_counter(), 0);
+      EXPECT_EQ(delegate.on_request_handled_counter(), 1);
+      EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, delegate.net_error());
+    }
+  }
+}
+
+// Pending bypass authorizations are cleared across redirect hops, loader
+// restarts (`FollowRedirect()`), response interception
+// (`MaybeCreateLoaderForResponse()`), and non-intercepted fallback
+// (`FallbackToNonInterceptedRequest()`), while calls with invalid URLs or for
+// already-safe redirects are ignored.
+TEST_F(NavigationURLLoaderImplTest,
+       PerRequestBypassRedirectChecksClearedAcrossTransitions) {
+  base::test::ScopedFeatureList feature_list{
+      features::kBypassRedirectChecksPerRequest};
+  ASSERT_TRUE(http_test_server_.Start());
+
+  const GURL safe_hop_url = http_test_server_.GetURL("/echo");
+  const GURL unsafe_url("file:///");
+
+  // Case 1: Mismatched safe hop clears the unused authorization.
+  {
+    const GURL start_url = http_test_server_.GetURL("/title1.html");
+    int64_t navigation_id = 0;
+    FrameTreeNodeId frame_tree_node_id;
+    TestNavigationURLLoaderDelegate delegate;
+    std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+    interceptors.push_back(std::make_unique<TestRedirectInterceptor>(
+        safe_hop_url, /*bypass_redirect_checks=*/true, &navigation_id,
+        &frame_tree_node_id, unsafe_url));
+    auto loader = CreateTestLoaderWithInterceptors(start_url, &delegate,
+                                                   std::move(interceptors));
+    navigation_id =
+        pending_navigation_->GetNavigationHandle()->GetNavigationId();
+    frame_tree_node_id =
+        pending_navigation_->GetNavigationHandle()->GetFrameTreeNodeId();
+    loader->Start();
+    delegate.WaitForRequestRedirected();
+    EXPECT_EQ(delegate.on_redirect_handled_counter(), 1);
+    EXPECT_FALSE(
+        NavigationRequest::From(pending_navigation_->GetNavigationHandle())
+            ->ConsumeBypassRedirectChecksForNextRedirect(start_url,
+                                                         unsafe_url));
+  }
+
+  // Case 2: Stale authorization armed before `FollowRedirect()` is cleared by
+  // `Restart()` before Hop 2.
+  {
+    TestNavigationURLLoaderDelegate delegate;
+    std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+    interceptors.push_back(std::make_unique<TestRedirectInterceptor>(
+        safe_hop_url, /*bypass_redirect_checks=*/false));
+    interceptors.push_back(std::make_unique<TestRedirectInterceptor>(
+        unsafe_url, /*bypass_redirect_checks=*/false));
+    auto loader = CreateTestLoaderWithInterceptors(safe_hop_url, &delegate,
+                                                   std::move(interceptors));
+    loader->Start();
+    delegate.WaitForRequestRedirected();
+    EXPECT_EQ(delegate.on_redirect_handled_counter(), 1);
+
+    AuthorizeBypassForPendingNavigation(safe_hop_url, unsafe_url);
+    loader->FollowRedirect({});
+    delegate.WaitForRequestFailed();
+    EXPECT_EQ(delegate.on_redirect_handled_counter(), 1);
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, delegate.net_error());
+  }
+
+  // Case 3: Stale authorization is cleared when an interceptor claims the
+  // response via `MaybeCreateLoaderForResponse()`.
+  {
+    TestNavigationURLLoaderDelegate delegate;
+    std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+    interceptors.push_back(std::make_unique<TestResponseInterceptor>(
+        unsafe_url, base::BindLambdaForTesting([&] {
+          AuthorizeBypassForPendingNavigation(safe_hop_url, unsafe_url);
+        })));
+    auto loader = CreateTestLoaderWithInterceptors(safe_hop_url, &delegate,
+                                                   std::move(interceptors));
+    loader->Start();
+    delegate.WaitForRequestFailed();
+    EXPECT_EQ(delegate.on_redirect_handled_counter(), 0);
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, delegate.net_error());
+  }
+
+  // Case 4: Stale authorization armed before an interceptor falls back is
+  // cleared by `FallbackToNonInterceptedRequest()`.
+  {
+    class TestFallbackInterceptor final : public NavigationLoaderInterceptor {
+     public:
+      TestFallbackInterceptor(base::OnceClosure on_before_fallback,
+                              bool* fallback_ran)
+          : on_before_fallback_(std::move(on_before_fallback)),
+            fallback_ran_(fallback_ran) {}
+      ~TestFallbackInterceptor() override = default;
+
+     private:
+      void MaybeCreateLoader(
+          const network::ResourceRequest& tentative_resource_request,
+          BrowserContext* browser_context,
+          LoaderCallback callback,
+          FallbackCallback fallback_callback) override {
+        fallback_callback_ = std::move(fallback_callback);
+        auto factory =
+            base::MakeRefCounted<network::SingleRequestURLLoaderFactory>(
+                base::BindOnce(&TestFallbackInterceptor::HandleRequest,
+                               base::Unretained(this)));
+        std::move(callback).Run(NavigationLoaderInterceptor::Result(
+            std::move(factory), SubresourceLoaderParams()));
+      }
+
+      void HandleRequest(
+          const network::ResourceRequest& request,
+          mojo::PendingReceiver<network::mojom::URLLoader> loader,
+          mojo::PendingRemote<network::mojom::URLLoaderClient> client) {
+        std::move(on_before_fallback_).Run();
+        network::mojom::URLLoaderFactory* factory =
+            std::move(fallback_callback_).Run(ResponseHeadUpdateParams());
+        ASSERT_TRUE(factory);
+        *fallback_ran_ = true;
+        factory->CreateLoaderAndStart(std::move(loader), /*request_id=*/0,
+                                      /*options=*/0, request, std::move(client),
+                                      net::MutableNetworkTrafficAnnotationTag(
+                                          TRAFFIC_ANNOTATION_FOR_TESTS));
+      }
+
+      base::OnceClosure on_before_fallback_;
+      const raw_ptr<bool> fallback_ran_;
+      FallbackCallback fallback_callback_;
+    };
+
+    const GURL fallback_redirect_url =
+        http_test_server_.GetURL("/server-redirect?file:///");
+    TestNavigationURLLoaderDelegate delegate;
+    bool fallback_ran = false;
+    std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+    interceptors.push_back(std::make_unique<TestFallbackInterceptor>(
+        base::BindLambdaForTesting([&] {
+          AuthorizeBypassForPendingNavigation(fallback_redirect_url,
+                                              unsafe_url);
+        }),
+        &fallback_ran));
+    auto loader = CreateTestLoaderWithInterceptors(
+        fallback_redirect_url, &delegate, std::move(interceptors));
+    loader->Start();
+    delegate.WaitForRequestFailed();
+    EXPECT_TRUE(fallback_ran);
+    EXPECT_EQ(delegate.on_redirect_handled_counter(), 0);
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, delegate.net_error());
+  }
+
+  // Case 5: Invalid URLs and already-safe redirects are ignored and do not
+  // clobber a pending unsafe authorization.
+  {
+    AuthorizeBypassForPendingNavigation(safe_hop_url, unsafe_url);
+    AuthorizeBypassForPendingNavigation(safe_hop_url, GURL());
+    AuthorizeBypassForPendingNavigation(GURL(), unsafe_url);
+    AuthorizeBypassForPendingNavigation(
+        safe_hop_url, http_test_server_.GetURL("/echo?clean=1"));
+    EXPECT_TRUE(
+        NavigationRequest::From(pending_navigation_->GetNavigationHandle())
+            ->ConsumeBypassRedirectChecksForNextRedirect(safe_hop_url,
+                                                         unsafe_url));
+  }
 }
 
 // Tests that the Upgrade If Insecure flag is obeyed.

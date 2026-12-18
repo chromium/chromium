@@ -579,6 +579,29 @@ void CheckParsedHeadersEquals(const network::mojom::ParsedHeadersPtr& lhs,
 }
 #endif  // NDEBUG
 
+NavigationRequest* FindMatchingNavigationRequest(
+    FrameTreeNodeId frame_tree_node_id,
+    int64_t navigation_id) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  FrameTreeNode* frame_tree_node =
+      FrameTreeNode::GloballyFindByID(frame_tree_node_id);
+  if (!frame_tree_node) {
+    return nullptr;
+  }
+  NavigationRequest* nav_request = frame_tree_node->navigation_request();
+  return (nav_request && nav_request->GetNavigationId() == navigation_id)
+             ? nav_request
+             : nullptr;
+}
+
+void ClearBypassRedirectChecks(FrameTreeNodeId frame_tree_node_id,
+                               int64_t navigation_id) {
+  if (NavigationRequest* nav_request =
+          FindMatchingNavigationRequest(frame_tree_node_id, navigation_id)) {
+    nav_request->ClearBypassRedirectChecksForNextRedirect();
+  }
+}
+
 }  // namespace
 
 std::unique_ptr<network::ResourceRequest> CreateResourceRequestForNavigation(
@@ -857,6 +880,7 @@ void NavigationURLLoaderImpl::Restart() {
   }
   received_response_ = false;
   head_update_params_ = ResponseHeadUpdateParams();
+  ClearBypassRedirectChecks(frame_tree_node_id_, request_info_->navigation_id);
   loader_holder_.OnExclusiveTaskStarted(
       LoaderHolder::ExclusiveTaskType::kInterceptor);
   MaybeStartLoader(/*next_interceptor_index=*/0,
@@ -1294,6 +1318,8 @@ NavigationURLLoaderImpl::FallbackToNonInterceptedRequest(
   }
 
   self->head_update_params_ = std::move(head_update_params);
+  ClearBypassRedirectChecks(self->frame_tree_node_id_,
+                            self->request_info_->navigation_id);
   if (network::IsURLHandledByNetworkService(self->resource_request().url)) {
     // `NavigationURLLoaderImpl::default_loader_used_` is NOT set to true here,
     // because the underlying URLLoaderFactory of
@@ -1723,15 +1749,11 @@ void NavigationURLLoaderImpl::OnReceiveRedirect(
       // pointer to the NavigationRequest, so we look it up via the
       // FrameTreeNode. We check the navigation ID to ensure we don't apply the
       // bypass to a different navigation in the same frame.
-      if (FrameTreeNode* frame_tree_node =
-              FrameTreeNode::GloballyFindByID(frame_tree_node_id_)) {
-        if (NavigationRequest* nav_request =
-                frame_tree_node->navigation_request()) {
-          if (nav_request->GetNavigationId() == request_info_->navigation_id) {
-            bypass_redirect_checks =
-                nav_request->ConsumeBypassRedirectChecksForNextRedirect();
-          }
-        }
+      if (NavigationRequest* nav_request = FindMatchingNavigationRequest(
+              frame_tree_node_id_, request_info_->navigation_id)) {
+        bypass_redirect_checks =
+            nav_request->ConsumeBypassRedirectChecksForNextRedirect(
+                url_, redirect_info.new_url);
       }
     } else {
       bypass_redirect_checks = bypass_redirect_checks_;
@@ -2102,6 +2124,8 @@ bool NavigationURLLoaderImpl::MaybeCreateLoaderForResponse(
             status, resource_request(), response, &response_body_,
             &response_client_receiver, loader_holder_.url_loader(),
             &skip_other_interceptors)) {
+      ClearBypassRedirectChecks(frame_tree_node_id_,
+                                request_info_->navigation_id);
       loader_holder_.BindReceiver(std::move(response_client_receiver),
                                   GetNavigationNetworkResponseTaskRunner());
       default_loader_used_ = false;

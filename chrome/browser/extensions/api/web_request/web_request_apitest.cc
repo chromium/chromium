@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -88,6 +90,7 @@
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/page_type.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
@@ -97,6 +100,9 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/public/test/url_loader_monitor.h"
 #include "content/public/test/web_transport_simple_test_server.h"
+#include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
+#include "extensions/browser/api/declarative_net_request/ruleset_manager.h"
+#include "extensions/browser/api/declarative_net_request/test_utils.h"
 #include "extensions/browser/api/web_request/extension_web_request_event_router.h"
 #include "extensions/browser/api/web_request/web_request_api.h"
 #include "extensions/browser/api/web_request/web_request_proxying_webtransport.h"
@@ -157,6 +163,7 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -8573,6 +8580,370 @@ IN_PROC_BROWSER_TEST_P(
 // Toggle `features::BypassRedirectChecksPerRequest`.
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
     ManifestV3WebRequestApiTestWithBypassRedirectChecksPerRequest);
+
+namespace {
+
+std::unique_ptr<net::test_server::HttpResponse> MakeHttpResponse(
+    std::string_view content_type,
+    std::string_view content,
+    bool no_store = false) {
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_content_type(std::string(content_type));
+  if (no_store) {
+    response->AddCustomHeader("Cache-Control", "no-store");
+  }
+  response->set_content(std::string(content));
+  return response;
+}
+
+std::string BuildRedirectTestSwScript(const char* scope_prefix,
+                                      bool use_race_network,
+                                      const char* mode_handler_js) {
+  const char* install_body = use_race_network
+                                 ? R"(e.addRoutes([{
+                 condition: {urlPattern: kPrefix + '/target*'},
+                 source: 'race-network-and-fetch-handler'
+               }]);
+               e.waitUntil(self.skipWaiting());)"
+                                 : "e.waitUntil(self.skipWaiting());";
+  const char* activate_body = use_race_network
+                                  ? "e.waitUntil(self.clients.claim());"
+                                  : R"(e.waitUntil((async () => {
+                 await self.registration.navigationPreload.enable();
+                 await self.clients.claim();
+               })());)";
+  const char* side_response_expr =
+      use_race_network ? "await fetch(e.request)" : "await e.preloadResponse";
+
+  return content::JsReplace(
+      base::StringPrintf(
+          R"(
+            const kPrefix = $1;
+            self.addEventListener('install', e => { %s });
+            self.addEventListener('activate', e => { %s });
+            self.addEventListener('fetch', e => {
+              const u = new URL(e.request.url);
+              if (e.request.mode !== 'navigate' ||
+                  u.pathname !== kPrefix + '/target') {
+                return;
+              }
+              const mode = u.searchParams.get('mode');
+              e.respondWith((async () => {
+                const sideResp = %s;
+                if (!sideResp || sideResp.type !== 'opaqueredirect') {
+                  return new Response(
+                      'expected opaqueredirect, got ' + sideResp?.type,
+                      {headers: {'Content-Type': 'text/html'}});
+                }
+                if (mode === 'pass_preload') {
+                  return sideResp;
+                }
+                %s
+                return new Response('fallback', {
+                  headers: {'Content-Type': 'text/html'}
+                });
+              })());
+            });
+          )",
+          install_body, activate_body, side_response_expr, mode_handler_js),
+      scope_prefix);
+}
+
+void RegisterRedirectTestSwRoutes(
+    net::EmbeddedTestServer* server,
+    std::vector<std::pair<std::string, bool>> scopes,
+    std::string mode_handler_js,
+    std::vector<std::string> extra_ok_paths = {}) {
+  server->RegisterRequestHandler(base::BindLambdaForTesting(
+      [scopes = std::move(scopes), mode_handler_js = std::move(mode_handler_js),
+       extra_ok_paths = std::move(extra_ok_paths)](
+          const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        const GURL url = request.GetURL();
+        const std::string_view path = url.path();
+        for (const auto& [prefix, use_race] : scopes) {
+          if (path == prefix + "/setup.html") {
+            return MakeHttpResponse("text/html", base::StringPrintf(
+                                                     R"(<!doctype html>
+                  <script>
+                    async function setup() {
+                      await navigator.serviceWorker.register('%s/sw.js');
+                      await navigator.serviceWorker.ready;
+                      if (!navigator.serviceWorker.controller) {
+                        await new Promise(r =>
+                            navigator.serviceWorker.addEventListener(
+                                'controllerchange', r, {once: true}));
+                      }
+                      return 'ok';
+                    }
+                  </script>)",
+                                                     prefix.c_str()));
+          }
+          if (path == prefix + "/sw.js") {
+            return MakeHttpResponse(
+                "application/javascript",
+                BuildRedirectTestSwScript(prefix.c_str(), use_race,
+                                          mode_handler_js.c_str()));
+          }
+          if (path == prefix + "/target" || path == prefix + "/other") {
+            return MakeHttpResponse("text/html", "network ok",
+                                    /*no_store=*/true);
+          }
+        }
+        if (std::ranges::contains(extra_ok_paths, path)) {
+          return MakeHttpResponse("text/html", "ok");
+        }
+        return nullptr;
+      }));
+}
+
+}  // namespace
+
+// Regression test for crbug.com/574922454: an extension redirecting a service
+// worker side request (navigation preload or static-router
+// race-network-and-fetch-handler) must not allow the service worker to redirect
+// the navigation to an unsafe URL (such as data:, file:, chrome:, or
+// chrome-untrusted:, including file: via history.back()), while legitimately
+// passing through event.preloadResponse continues to work.
+IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest,
+                       ServiceWorkerSideRequestsCantBypassRedirectChecks) {
+  base::FilePath test_data_dir;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir));
+  const GURL file_url =
+      net::FilePathToFileURL(test_data_dir.AppendASCII("simple.html"));
+  const std::string mode_handler_js = content::JsReplace(
+      R"(
+        const unsafeTargets = {
+          data: 'data:text/html,redirected',
+          file: $1,
+          chrome: 'chrome://settings',
+          chrome_untrusted: 'chrome-untrusted://test',
+        };
+        if (Object.hasOwn(unsafeTargets, mode)) {
+          return Response.redirect(unsafeTargets[mode], 302);
+        }
+        if (mode === 'history_file') {
+          const marks = await caches.open(kPrefix);
+          if (await marks.match('/mark')) {
+            return Response.redirect($1, 302);
+          }
+          await marks.put('/mark', new Response('1'));
+          return new Response('first load', {
+            headers: {
+              'Content-Type': 'text/html',
+              'Cache-Control': 'no-store'
+            }
+          });
+        }
+      )",
+      file_url.spec());
+
+  RegisterRedirectTestSwRoutes(
+      embedded_test_server(),
+      {{"/sw_preload_test", false}, {"/sw_race_test", true}}, mode_handler_js);
+  ASSERT_TRUE(StartEmbeddedTestServer());
+
+  auto* ruleset_manager =
+      declarative_net_request::RulesMonitorService::Get(profile())
+          ->ruleset_manager();
+  const size_t initial_ruleset_count =
+      ruleset_manager->GetMatcherCountForTest();
+  declarative_net_request::RulesetManagerObserver ruleset_observer(
+      ruleset_manager);
+  static constexpr char kManifest[] = R"({
+    "name": "MV3 DNR Query Transform",
+    "version": "0.1",
+    "manifest_version": 3,
+    "permissions": ["declarativeNetRequest"],
+    "host_permissions": ["<all_urls>"],
+    "declarative_net_request": {
+      "rule_resources": [{
+        "id": "ruleset",
+        "enabled": true,
+        "path": "rules.json"
+      }]
+    }
+  })";
+  static constexpr char kRules[] = R"([{
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "transform": {
+          "queryTransform": {
+            "removeParams": ["strip_param"]
+          }
+        }
+      }
+    },
+    "condition": {
+      "resourceTypes": ["main_frame", "sub_frame"]
+    }
+  }])";
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("rules.json"), kRules);
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ruleset_observer.WaitForExtensionsWithRulesetsCount(initial_ruleset_count +
+                                                      1);
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  content::DisableBackForwardCacheForTesting(
+      web_contents, content::BackForwardCache::TEST_REQUIRES_NO_CACHING);
+
+  for (const char* prefix : {"/sw_preload_test", "/sw_race_test"}) {
+    SCOPED_TRACE(prefix);
+    const std::string p(prefix);
+    ASSERT_TRUE(NavigateToURL(
+        web_contents, embedded_test_server()->GetURL(p + "/setup.html")));
+    ASSERT_EQ("ok", EvalJs(web_contents, "setup();"));
+
+    // 1. Direct navigations with SW redirects to unsafe schemes must fail.
+    for (const auto& [mode, unsafe_url] :
+         {std::pair{"data", GURL("data:text/html,redirected")},
+          std::pair{"file", file_url},
+          std::pair{"chrome", GURL("chrome://settings")},
+          std::pair{"chrome_untrusted", GURL("chrome-untrusted://test")}}) {
+      SCOPED_TRACE(mode);
+      ruleset_observer.GetAndResetRequestSeen();
+      content::TestNavigationObserver nav_observer(web_contents);
+      const GURL target_url = embedded_test_server()->GetURL(
+          base::StrCat({p, "/target?strip_param=1&mode=", mode}));
+      EXPECT_FALSE(NavigateToURL(web_contents, target_url));
+      EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, nav_observer.last_net_error_code());
+      EXPECT_NE(unsafe_url, web_contents->GetLastCommittedURL());
+      EXPECT_THAT(ruleset_observer.GetAndResetRequestSeen(),
+                  testing::Contains(target_url));
+    }
+
+    // 2. Renderer-initiated history.back() with SW redirect to file: must fail.
+    {
+      const GURL history_url = embedded_test_server()->GetURL(
+          p + "/target?strip_param=1&mode=history_file");
+      ASSERT_TRUE(NavigateToURL(web_contents, history_url));
+      ASSERT_TRUE(NavigateToURL(web_contents,
+                                embedded_test_server()->GetURL(p + "/other")));
+
+      ruleset_observer.GetAndResetRequestSeen();
+      content::TestNavigationObserver nav_observer(web_contents);
+      ASSERT_TRUE(ExecJs(web_contents, "history.back();"));
+      nav_observer.Wait();
+      EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+      EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, nav_observer.last_net_error_code());
+      EXPECT_NE(file_url, web_contents->GetLastCommittedURL());
+      EXPECT_THAT(ruleset_observer.GetAndResetRequestSeen(),
+                  testing::Contains(history_url));
+    }
+  }
+
+  // Positive control: legitimately passing through event.preloadResponse for a
+  // DNR queryTransform redirect continues to succeed.
+  const GURL pass_url = embedded_test_server()->GetURL(
+      "/sw_preload_test/target?strip_param=1&mode=pass_preload");
+  const GURL expected_url = embedded_test_server()->GetURL(
+      "/sw_preload_test/target?mode=pass_preload");
+  EXPECT_TRUE(content::NavigateToURL(web_contents, pass_url, expected_url));
+}
+
+// Tests that when an extension redirects a navigation preload request to an
+// unsafe URL, a service worker cannot substitute a different unsafe target or
+// fragment, while passing through the extension's redirect (including with a
+// preserved navigation fragment) and direct onHeadersReceived redirects (both
+// with and without extraHeaders) still succeed.
+IN_PROC_BROWSER_TEST_F(
+    ManifestV3WebRequestApiTest,
+    ServiceWorkerCantSubstituteDifferentUnsafeRedirectTarget) {
+  static constexpr char kExtensionTarget[] = "data:text/html,extension_target";
+  static constexpr char kWorkerTarget[] = "data:text/html,worker_target";
+  static constexpr char kHeadersTarget[] = "data:text/html,headers_target";
+  const std::string worker_fragment_target =
+      base::StrCat({kExtensionTarget, "#other"});
+  const std::string mode_handler_js = content::JsReplace(
+      R"(
+        return Response.redirect(
+            mode === 'substitute_fragment' ? $1 : $2, 302);
+      )",
+      worker_fragment_target, kWorkerTarget);
+
+  RegisterRedirectTestSwRoutes(
+      embedded_test_server(), {{"/sw_mismatch_test", false}}, mode_handler_js,
+      {"/direct_headers_redirect", "/direct_headers_extra_redirect"});
+  ASSERT_TRUE(StartEmbeddedTestServer());
+
+  static constexpr char kManifest[] = R"({
+    "name": "MV3 WebRequest Unsafe Redirect",
+    "version": "0.1",
+    "manifest_version": 3,
+    "permissions": ["webRequest", "webRequestBlocking"],
+    "host_permissions": ["<all_urls>"],
+    "background": {"service_worker": "background.js"}
+  })";
+  const std::string background_js = base::StringPrintf(
+      R"(chrome.webRequest.onBeforeRequest.addListener(
+             (details) => details.url.includes('/sw_mismatch_test/target')
+                 ? {redirectUrl: '%s'} : {},
+             {urls: ['<all_urls>'], types: ['main_frame']},
+             ['blocking']);
+         chrome.webRequest.onHeadersReceived.addListener(
+             () => ({redirectUrl: '%s'}),
+             {urls: ['*://*/direct_headers_redirect'], types: ['main_frame']},
+             ['blocking', 'responseHeaders']);
+         chrome.webRequest.onHeadersReceived.addListener(
+             () => ({redirectUrl: '%s'}),
+             {urls: ['*://*/direct_headers_extra_redirect'],
+              types: ['main_frame']},
+             ['blocking', 'responseHeaders', 'extraHeaders']);
+         chrome.test.sendMessage('ready');)",
+      kExtensionTarget, kHeadersTarget, kHeadersTarget);
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), background_js);
+  const Extension* extension = LoadPolicyExtension(test_dir);
+  ASSERT_TRUE(extension);
+
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(web_contents, embedded_test_server()->GetURL(
+                                              "/sw_mismatch_test/setup.html")));
+  ASSERT_EQ("ok", EvalJs(web_contents, "setup();"));
+
+  // Substituting a different unsafe redirect target or fragment must fail.
+  for (const auto& [path, rejected_url] :
+       {std::pair{"/sw_mismatch_test/target?mode=substitute",
+                  std::string(kWorkerTarget)},
+        std::pair{"/sw_mismatch_test/target?mode=substitute_fragment#section1",
+                  worker_fragment_target}}) {
+    SCOPED_TRACE(path);
+    content::TestNavigationObserver nav_observer(web_contents);
+    EXPECT_FALSE(
+        NavigateToURL(web_contents, embedded_test_server()->GetURL(path)));
+    EXPECT_EQ(net::ERR_UNSAFE_REDIRECT, nav_observer.last_net_error_code());
+    EXPECT_NE(GURL(rejected_url), web_contents->GetLastCommittedURL());
+  }
+
+  // Passing through the extension's authorized redirect target (with and
+  // without a carried-over fragment) and direct onHeadersReceived redirectUrl
+  // (with and without extraHeaders) must succeed.
+  EXPECT_TRUE(
+      content::NavigateToURL(web_contents,
+                             embedded_test_server()->GetURL(
+                                 "/sw_mismatch_test/target?mode=pass_preload"),
+                             GURL(kExtensionTarget)));
+  EXPECT_TRUE(content::NavigateToURL(
+      web_contents,
+      embedded_test_server()->GetURL(
+          "/sw_mismatch_test/target?mode=pass_preload#section1"),
+      GURL(base::StrCat({kExtensionTarget, "#section1"}))));
+  for (const char* path :
+       {"/direct_headers_redirect", "/direct_headers_extra_redirect"}) {
+    SCOPED_TRACE(path);
+    EXPECT_TRUE(content::NavigateToURL(web_contents,
+                                       embedded_test_server()->GetURL(path),
+                                       GURL(kHeadersTarget)));
+  }
+}
 
 class OnAuthRequiredApiTest : public ExtensionApiTest {
  public:

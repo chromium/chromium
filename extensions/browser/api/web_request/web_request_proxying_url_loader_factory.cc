@@ -266,12 +266,12 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::Restart() {
 }
 
 void WebRequestProxyingURLLoaderFactory::InProgressRequest::
-    AuthorizeBypassRedirectChecks() {
+    AuthorizeBypassRedirectChecks(const GURL& target_url) {
   if (info_->is_navigation_request && info_->navigation_id.has_value() &&
       factory_->navigation_ui_data_) {
     content::NavigationHandle::SetBypassRedirectChecksForNextRedirect(
         factory_->navigation_ui_data_->frame_tree_node_id(),
-        info_->navigation_id.value());
+        info_->navigation_id.value(), request_.url, target_url);
   }
 }
 
@@ -511,12 +511,13 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
   // extension and passed to the Network Service to synthesize a redirect.
   // `redirect_info.new_url` is part of the synthesized redirect coming from the
   // Network Service. If the two match, we know the extension initiated the
-  // redirect, so we can trust it.
+  // redirect, so we can trust it. Clear `redirect_url_` immediately after
+  // consuming it so it cannot remain stale and match a later redirect if
+  // `RestartInternal()` or `HandleResponseOrRedirectHeaders()` does not run in
+  // between.
   bool redirect_url_comes_from_extension =
-      redirect_url_ == redirect_info.new_url;
-  if (redirect_url_comes_from_extension) {
-    AuthorizeBypassRedirectChecks();
-  }
+      redirect_url_.is_valid() && redirect_url_ == redirect_info.new_url;
+  redirect_url_ = GURL();
 
   if (!redirect_url_comes_from_extension &&
       !IsRedirectSafe(request_.url, redirect_info.new_url,
@@ -536,12 +537,14 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::OnReceiveRedirect(
     if (saved_headers) {
       current_response_->headers = saved_headers;
     }
-    ContinueToBeforeRedirect(redirect_info, net::OK);
+    ContinueToBeforeRedirect(redirect_info, redirect_url_comes_from_extension,
+                             net::OK);
   } else {
     current_response_ = std::move(head);
     HandleResponseOrRedirectHeaders(
         base::BindOnce(&InProgressRequest::ContinueToBeforeRedirect,
-                       weak_factory_.GetWeakPtr(), redirect_info));
+                       weak_factory_.GetWeakPtr(), redirect_info,
+                       redirect_url_comes_from_extension));
   }
 }
 
@@ -812,10 +815,10 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
   head->headers = base::MakeRefCounted<net::HttpResponseHeaders>(
       net::HttpUtil::AssembleRawHeaders(headers));
   head->encoded_data_length = 0;
-  AuthorizeBypassRedirectChecks();
 
   current_response_ = std::move(head);
-  ContinueToBeforeRedirect(redirect_info, net::OK);
+  ContinueToBeforeRedirect(redirect_info, /*is_extension_redirect=*/true,
+                           net::OK);
 }
 
 void WebRequestProxyingURLLoaderFactory::InProgressRequest::
@@ -1310,17 +1313,14 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
         request_, new_url, override_headers_->response_code(),
         net::RedirectUtil::GetReferrerPolicyHeader(override_headers_.get()));
 
-    // Since this is an extension-generated redirect, we need to tell
-    // the client to bypass redirect checks.
-    AuthorizeBypassRedirectChecks();
-
     // These will get re-bound if a new request is initiated by
     // |FollowRedirect()|.
     proxied_client_receiver_.reset();
     header_client_receiver_.reset();
     target_loader_.reset();
 
-    ContinueToBeforeRedirect(redirect_info, net::OK);
+    ContinueToBeforeRedirect(redirect_info, /*is_extension_redirect=*/true,
+                             net::OK);
     return;
   }
 
@@ -1354,6 +1354,7 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
 
 void WebRequestProxyingURLLoaderFactory::InProgressRequest::
     ContinueToBeforeRedirect(const net::RedirectInfo& redirect_info,
+                             bool is_extension_redirect,
                              int error_code) {
   TRACE_EVENT(
       "extensions",
@@ -1369,6 +1370,11 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
     return;
   }
 
+  // Clear any unconsumed `redirect_url_` left over from
+  // `HandleBeforeRequestRedirect()` or an `onHeadersReceived` callback on a
+  // redirect response (not acted on here) so it cannot linger onto a later hop.
+  redirect_url_ = GURL();
+
   info_->AddResponseInfoFromResourceResponse(*current_response_);
 
   if (proxied_client_receiver_.is_bound()) {
@@ -1379,6 +1385,9 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
       ->OnBeforeRedirect(factory_->browser_context_, &info_.value(),
                          redirect_info.new_url);
   deferred_redirect_url_ = redirect_info.new_url;
+  if (is_extension_redirect) {
+    AuthorizeBypassRedirectChecks(redirect_info.new_url);
+  }
   target_client_->OnReceiveRedirect(redirect_info, current_response_.Clone());
   request_.UpdateOnRedirect(redirect_info);
 

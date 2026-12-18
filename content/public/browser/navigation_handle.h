@@ -988,18 +988,19 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
 
   // Marks that for the navigation identified by `navigation_id` (if it exists
   // and is in progress) in the given `frame_tree_node_id`, redirect checks
-  // should be bypassed for the next redirect. Called by browser-process
-  // proxying loaders when the embedder authorizes a redirect.
+  // should be bypassed for the next redirect from `from_url` to `target_url`.
+  // Must be called on the UI thread by browser-process proxying loaders. Calls
+  // where either URL is invalid or where
+  // `IsSafeRedirectTarget(from_url, target_url)` is already true are ignored so
+  // they cannot overwrite a pending authorization. Only a single pending
+  // authorization is stored per navigation (overwriting any prior entry);
+  // matching also allows preserving `from_url`'s non-empty fragment onto a
+  // fragment-less `target_url`.
   static void SetBypassRedirectChecksForNextRedirect(
       FrameTreeNodeId frame_tree_node_id,
-      int64_t navigation_id);
-
-  // Sets whether the next redirect should bypass redirect checks.
-  virtual void SetBypassRedirectChecksForNextRedirect(bool bypass) = 0;
-
-  // Returns true if the next redirect should bypass redirect checks, and resets
-  // the flag to false.
-  virtual bool ConsumeBypassRedirectChecksForNextRedirect() = 0;
+      int64_t navigation_id,
+      const GURL& from_url,
+      const GURL& target_url);
 };
 
 }  // namespace content
