@@ -24,11 +24,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.flags.ChromeFeatureList.CROSS_DEVICE_PREF_TRACKER_EXTRA_LOGS;
-import static org.chromium.chrome.browser.ntp_customization.ntp_cards.NtpCardsMediator.MODULE_TYPE_TO_USER_PREFS_KEY;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.ACTIVE;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.INITIALIZING;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.SYNC_DISABLED;
 import static org.chromium.chrome.browser.sync.synced_set_up.CrossDeviceSettingImporter.INVALID_TASK_ID;
+import static org.chromium.chrome.browser.sync.synced_set_up.CrossDeviceSettingImporter.SYNCED_HOME_MODULE_TYPES;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
@@ -63,6 +63,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
+import org.chromium.chrome.browser.magic_stack.HomeModulesUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
@@ -657,10 +658,8 @@ public class CrossDeviceSettingImporterUnitTest {
         when(mPrefService.isDefaultValuePreference(Pref.MAGIC_STACK_HOME_MODULE_ENABLED))
                 .thenReturn(true);
         when(mPrefService.getBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED)).thenReturn(true);
-        for (Integer moduleType : MODULE_TYPE_TO_USER_PREFS_KEY.keySet()) {
-            @Nullable String key = MODULE_TYPE_TO_USER_PREFS_KEY.get(moduleType);
-            if (key == null) continue;
-
+        for (int moduleType : SYNCED_HOME_MODULE_TYPES) {
+            String key = HomeModulesUtils.getSettingsPreferenceKey(moduleType);
             preferencesToApply.put(key, true);
             when(mPrefService.isDefaultValuePreference(key)).thenReturn(true);
             when(mPrefService.getBoolean(key)).thenReturn(true);

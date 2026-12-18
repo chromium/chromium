@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.sync.synced_set_up;
 
 import static org.chromium.chrome.browser.flags.ChromeFeatureList.CROSS_DEVICE_PREF_TRACKER_EXTRA_LOGS;
-import static org.chromium.chrome.browser.ntp_customization.ntp_cards.NtpCardsMediator.MODULE_TYPE_TO_USER_PREFS_KEY;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.ACTIVE;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.INITIALIZING;
 import static org.chromium.chrome.browser.ntp_customization.theme_sync.ServiceStatus.SYNC_DISABLED;
@@ -39,6 +38,8 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedObserver;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
+import org.chromium.chrome.browser.magic_stack.HomeModulesUtils;
+import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpSyncedThemeManager;
@@ -151,6 +152,18 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
     }
 
     @VisibleForTesting static final int INVALID_TASK_ID = -1;
+
+    // LINT.IfChange(HomeModuleTypes)
+    @VisibleForTesting
+    static final int[] SYNCED_HOME_MODULE_TYPES = {
+        ModuleType.SINGLE_TAB,
+        ModuleType.PRICE_CHANGE,
+        ModuleType.SAFETY_HUB,
+        // We only need one "Chrome Tips" module.
+        ModuleType.DEFAULT_BROWSER_PROMO,
+    };
+
+    // LINT.ThenChange()
 
     /**
      * Data record ("recipe") for rebuilding an active Apply, Undo, or Redo {@link Snackbar} if the
@@ -1386,7 +1399,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             if (userPrefs != null) {
                 String allCardsPref = Pref.MAGIC_STACK_HOME_MODULE_ENABLED;
                 prefs.put(allCardsPref, userPrefs.getBoolean(allCardsPref));
-                for (String key : MODULE_TYPE_TO_USER_PREFS_KEY.values()) {
+                for (int moduleType : SYNCED_HOME_MODULE_TYPES) {
+                    String key = HomeModulesUtils.getSettingsPreferenceKey(moduleType);
                     prefs.put(key, userPrefs.getBoolean(key));
                 }
             }
@@ -1447,10 +1461,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             return true;
         }
 
-        for (int moduleType : MODULE_TYPE_TO_USER_PREFS_KEY.keySet()) {
-            @Nullable String key = MODULE_TYPE_TO_USER_PREFS_KEY.get(moduleType);
-            if (key == null) continue;
-
+        for (int moduleType : SYNCED_HOME_MODULE_TYPES) {
+            String key = HomeModulesUtils.getSettingsPreferenceKey(moduleType);
             if (importedSettingHasPreferenceChange(prefs, userPrefs, key)) return true;
         }
 
@@ -1650,10 +1662,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             homeModulesConfigManager.setPrefAllCardsEnabled(allCardsPrefBoolean);
         }
 
-        for (int moduleType : MODULE_TYPE_TO_USER_PREFS_KEY.keySet()) {
-            String userPrefKey = MODULE_TYPE_TO_USER_PREFS_KEY.get(moduleType);
-            if (userPrefKey == null) continue;
-
+        for (int moduleType : SYNCED_HOME_MODULE_TYPES) {
+            String userPrefKey = HomeModulesUtils.getSettingsPreferenceKey(moduleType);
             Object value = preferencesToApply.get(userPrefKey);
             if (value == null) {
                 // Invalid key.
