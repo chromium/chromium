@@ -435,10 +435,6 @@ bool AccountSwitchingManager::SwitchBackAccount() {
 
 void AccountSwitchingManager::OnPrimaryAccountChanged(
     const PrimaryAccountChangeEvent& event) {
-  if (event.GetEventTypeFor(ConsentLevel::kSync) ==
-      PrimaryAccountChangeEvent::Type::kSet) {
-    ClearSwitchBackWindow();
-  }
   switch (event.GetEventTypeFor(ConsentLevel::kSignin)) {
     case PrimaryAccountChangeEvent::Type::kNone:
       return;

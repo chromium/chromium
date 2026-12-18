@@ -4398,25 +4398,6 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
 }
 
 TEST_F(AccountSwitchingManagerTest,
-       EnablingSyncConsentClearsActiveSwitchBackWindow) {
-  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
-  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
-  ASSERT_TRUE(manager_->GetSwitchBackTargetAccount().has_value());
-
-  identity_test_env()->SetPrimaryAccount(secondary_account_.GetEmail(),
-                                         ConsentLevel::kSync);
-
-  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
-  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
-  EXPECT_FALSE(manager_->SwitchBackAccount());
-  EXPECT_EQ(
-      SigninPrefs(*profile_->GetPrefs())
-          .GetAccountSwitchingSwitchBackWindowStartTime(
-              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
-      std::nullopt);
-}
-
-TEST_F(AccountSwitchingManagerTest,
        IneligibleWhenPrimaryAccountHasSyncErrorAndRecovers) {
   ASSERT_TRUE(manager_->CanShowPromoForTesting());
 

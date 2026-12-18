@@ -260,9 +260,7 @@ class AccountSwitchingBubbleDelegate
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override {
     if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) !=
-            signin::PrimaryAccountChangeEvent::Type::kNone ||
-        event_details.GetEventTypeFor(signin::ConsentLevel::kSync) ==
-            signin::PrimaryAccountChangeEvent::Type::kSet) {
+        signin::PrimaryAccountChangeEvent::Type::kNone) {
       CloseForInvalidation();
     }
   }
