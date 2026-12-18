@@ -5,23 +5,51 @@
 ## Debug vs. Release Builds
 
 Debug builds are the default configuration for Chromium and can be explicitly
-specified with `is_debug=true` in the `args.gn` file of the out directory. Debug
-builds are larger and non-portable because they default to
-`is_component_build=true`, but they contain full debug information.
+specified with `is_debug=true` in the `args.gn` file of the out directory.
+Debug builds compile without optimizations (`-O0`), which keeps stepping and
+local-variable inspection predictable in LLDB, and default to
+`is_component_build=true` (making builds non-portable because binaries link
+dynamically against `.dylib`s in the out directory). However, unoptimized
+binaries are much larger and slower to link and run; large test targets such as
+`unit_tests` and `browser_tests` can even exceed 2 GiB on macOS, which can
+cause Mach-O tooling and runtime issues.
 
-If you set `is_debug=false`, a release build will be created with no symbol
-information, which cannot be used for effective debugging.
+Setting `is_debug=false` enables compiler optimizations (`-O2`), dead-stripping,
+and identical code folding, producing much smaller and faster binaries. Unlike
+on Linux, non-official macOS release builds still default to `symbol_level=2`
+(full DWARF debug information in `.o` files), `dcheck_always_on=true`, and
+`enable_frame_pointers=true`. As a result, release builds on macOS remain
+debuggable in LLDB, though optimizations can inline functions and optimize out
+local variables. A few other defaults change when `is_debug=false`:
 
-A middle-ground is to set `symbol_level=1`, which will produce a minimal symbol
-table, capable of creating backtraces, but without frame-level local variables.
-This is faster to build than a debug build, but it is less useful for debugging.
+* `is_component_build` defaults to `false`; set `is_component_build=true`
+  explicitly to keep component builds for faster incremental links.
+* `chrome_enable_logging_by_default` defaults to `false`; pass
+  `--enable-logging=stderr` at runtime or set
+  `chrome_enable_logging_by_default=true` in `args.gn` (with `NDEBUG` defined,
+  default logging writes only to the log file unless `--enable-logging=stderr`
+  is passed).
+* To keep LLDB stepping closer to a debug build while avoiding `-O0` binary
+  bloat, you can add `optimize_for_fuzzing=true` alongside `is_debug=false`,
+  which lowers optimization from `-O2` to `-O1` while keeping dead-stripping
+  and identical code folding (at the cost of fewer remote-execution cache hits).
 
-When doing an `is_official_build=true` build (which is meant for producing
-builds with full compiler optimization suitable for shipping to users),
-`enable_dsyms` and `enable_stripping` both get set to `true`. The binary itself
-will be stripped of its symbols, but the debug information will be saved off
-into a dSYM file. Producing a dSYM is rather slow, so it is uncommon for
-developers to build with this configuration.
+Debug symbol generation is controlled independently via `symbol_level`:
+
+* `symbol_level=2` (default on macOS for both debug and release builds): emits
+  full debug info, including types and local variables.
+* `symbol_level=1`: emits minimal debug info (line tables for backtraces,
+  without local variables or type info). This speeds up compilation and shrinks
+  `.o` files, though it does not significantly shrink linked Mach-O binaries
+  because DWARF lives in `.o` files rather than in the linked binary.
+* `symbol_level=0`: disables debug info altogether (`-g0`), giving the fastest
+  builds at the cost of source-level debugging and line numbers.
+
+When doing an `is_official_build=true` build (which produces fully optimized
+builds suitable for shipping to users and disables `DCHECK`s), `enable_dsyms`
+and `enable_stripping` both get set to `true`. The binary itself is stripped of
+its symbols, while the debug information is saved into a `.dSYM` bundle.
+Producing dSYMs is slow, so developers rarely build with this configuration.
 
 ### Chrome Builds
 
