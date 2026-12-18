@@ -40,6 +40,14 @@ class LensQueryFlowRouter;
 class LensResultsPanelRouter;
 class LensSearchboxController;
 class LensSearchContextualizationController;
+
+// Options for `LensSearchController::StartZeroStateSessionInSidePanel()`.
+struct ZeroStateSidePanelOptions {
+  // Concurrently opens the Lens Overlay alongside the side panel.
+  bool open_lens_overlay = false;
+  // Immediately captures and uploads the active tab's page context on open.
+  bool upload_active_tab_context_immediately = false;
+};
 }  // namespace lens
 
 namespace variations {
@@ -157,13 +165,16 @@ class LensSearchController {
       bool suppress_contextualization,
       bool grant_session_permission = false);
 
+  // Convenience alias for `lens::ZeroStateSidePanelOptions`, guaranteed to
+  // remain identical.
+  using ZeroStateSidePanelOptions = lens::ZeroStateSidePanelOptions;
+
   // Starts a zero-state session in the side panel for this tab, creating or
   // taking the contextual search session handle and updating invocation source.
-  // If `open_lens_overlay` is true, concurrently opens the Lens Overlay.
-  void StartZeroStateSessionInSidePanel(
+  virtual void StartZeroStateSessionInSidePanel(
       omnibox::ChromeAimEntryPoint entry_point,
       lens::LensOverlayInvocationSource invocation_source,
-      bool open_lens_overlay = false);
+      ZeroStateSidePanelOptions options);
 
   // Attempts to open a pre-constructed AIM query `url` with `session_handle`
   // in the side panel for this tab. The active tab context must have already
@@ -483,6 +494,11 @@ class LensSearchController {
   // Called when the tab will be removed from the window.
   void WillDetach(tabs::TabInterface* tab,
                   tabs::TabInterface::DetachReason reason);
+
+  // Captures and uploads the active tab's page context to the active side
+  // panel's session handle as an explicit attachment when tab sharing is
+  // allowed and the page URL is eligible.
+  void MaybeUploadActiveTabContextForZeroState();
 
   // Whether the LensSearchController has been initialized. Meaning, all the
   // dependencies have been initialized and the controller is ready to use.

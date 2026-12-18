@@ -3869,7 +3869,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
                     lens::LensOverlayInvocationSource::
                         kContentAreaContextMenuPageAskGoogle,
                     omnibox::ChromeAimEntryPoint::
-                        DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+                        DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+                    /*upload_active_tab_context=*/true);
               },
               bwi))
           .SetActionId(kActionContentContextAskGoogleAboutThisPage)
@@ -4477,7 +4478,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
                 chrome::ExecAskGoogleAboutThisPage(
                     bwi, lens::LensOverlayInvocationSource::kAppMenuAskGoogle,
                     omnibox::ChromeAimEntryPoint::
-                        DESKTOP_CHROME_APP_MENU_ASK_GOOGLE);
+                        DESKTOP_CHROME_APP_MENU_ASK_GOOGLE,
+                    /*upload_active_tab_context=*/true);
               },
               bwi))
           .SetActionId(kActionAskGoogleAboutThisPageFromAppMenu)

@@ -102,11 +102,14 @@ void LensOverlayHomeworkPageActionController::HandlePageActionEvent(
 
   if (contextual_tasks::AreContextualTasksUpdatedEntryPointsEnabled(
           tab_->GetBrowserWindowInterface()->GetProfile())) {
+    // The homework chip label reads "Ask Google", so active-tab upload remains
+    // delayed until query submission.
     chrome::ExecAskGoogleAboutThisPage(
         tab_->GetBrowserWindowInterface(),
         lens::LensOverlayInvocationSource::kHomeworkActionChip,
         omnibox::ChromeAimEntryPoint::
-            DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP);
+            DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP,
+        /*upload_active_tab_context=*/false);
   } else {
     LensSearchController* const controller =
         LensSearchController::FromTabWebContents(tab_->GetContents());

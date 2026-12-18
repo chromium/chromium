@@ -3215,7 +3215,8 @@ void ExecLensRegionSearch(BrowserWindowInterface* browser) {
 void ExecAskGoogleAboutThisPage(
     BrowserWindowInterface* browser,
     lens::LensOverlayInvocationSource invocation_source,
-    omnibox::ChromeAimEntryPoint entry_point) {
+    omnibox::ChromeAimEntryPoint entry_point,
+    bool upload_active_tab_context) {
 #if !BUILDFLAG(IS_ANDROID)
   if (!browser) {
     return;
@@ -3249,8 +3250,12 @@ void ExecAskGoogleAboutThisPage(
   LensSearchController* const controller =
       LensSearchController::From(active_tab);
   if (controller) {
-    controller->StartZeroStateSessionInSidePanel(entry_point, invocation_source,
-                                                 /*open_lens_overlay=*/false);
+    controller->StartZeroStateSessionInSidePanel(
+        entry_point, invocation_source,
+        LensSearchController::ZeroStateSidePanelOptions{
+            .open_lens_overlay = false,
+            .upload_active_tab_context_immediately = upload_active_tab_context,
+        });
   }
 #endif
 }

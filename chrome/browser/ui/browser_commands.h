@@ -413,7 +413,8 @@ void ExecLensRegionSearch(BrowserWindowInterface* browser);
 void ExecAskGoogleAboutThisPage(
     BrowserWindowInterface* browser,
     lens::LensOverlayInvocationSource invocation_source,
-    omnibox::ChromeAimEntryPoint entry_point);
+    omnibox::ChromeAimEntryPoint entry_point,
+    bool upload_active_tab_context);
 
 }  // namespace chrome
 

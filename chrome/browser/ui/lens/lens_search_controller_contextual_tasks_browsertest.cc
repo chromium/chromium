@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -16,6 +17,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
@@ -63,6 +65,7 @@
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/host_override.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_features.h"
@@ -1666,7 +1669,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerStartZeroStateSessionTest,
 
   controller->StartZeroStateSessionInSidePanel(
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
-      lens::LensOverlayInvocationSource::kOmniboxPageAction);
+      lens::LensOverlayInvocationSource::kOmniboxPageAction,
+      LensSearchController::ZeroStateSidePanelOptions{});
 
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
@@ -1717,7 +1721,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerStartZeroStateSessionTest,
 
   controller->StartZeroStateSessionInSidePanel(
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
-      lens::LensOverlayInvocationSource::kAppMenu);
+      lens::LensOverlayInvocationSource::kAppMenu,
+      LensSearchController::ZeroStateSidePanelOptions{});
 
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
@@ -1740,7 +1745,9 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerStartZeroStateSessionTest,
   controller->StartZeroStateSessionInSidePanel(
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
       lens::LensOverlayInvocationSource::kOmniboxPageAction,
-      /*open_lens_overlay=*/true);
+      LensSearchController::ZeroStateSidePanelOptions{
+          .open_lens_overlay = true,
+      });
 
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
@@ -1754,8 +1761,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerStartZeroStateSessionTest,
   chrome::ExecAskGoogleAboutThisPage(
       browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
       lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle,
-      omnibox::ChromeAimEntryPoint::
-          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.AskGoogle.Invoked",
@@ -1797,7 +1804,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerStartZeroStateSessionTest,
   chrome::ExecAskGoogleAboutThisPage(
       browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
       lens::LensOverlayInvocationSource::kAppMenuAskGoogle,
-      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE);
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
 
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.AskGoogle.Invoked",
@@ -1909,6 +1917,241 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerUpdatedEntryPointsTest,
                 DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP);
 }
 
+class LensSearchControllerRearchitectureZeroStateUploadTest
+    : public LensSearchControllerStartZeroStateSessionTest {
+ public:
+  LensSearchControllerRearchitectureZeroStateUploadTest() {
+    feature_list_.InitWithFeatures(
+        {contextual_tasks::kContextualTasks,
+         contextual_tasks::kContextualTasksRearchitecture,
+         contextual_tasks::kContextualTasksSidePanelRearchitecture,
+         contextual_tasks::kContextualTasksTabBasedSuggestions,
+         contextual_tasks::kContextualTasksUpdatedEntryPoints,
+         contextual_tasks::kContextualTasksForceEntryPointEligibility},
+        {contextual_tasks::kContextualTasksClobberActiveTab});
+  }
+
+  void SetUpOnMainThread() override {
+    LensSearchControllerStartZeroStateSessionTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+    auto* aim_service = static_cast<MockAimEligibilityService*>(
+        AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()));
+    ASSERT_NE(aim_service, nullptr);
+    ON_CALL(*aim_service, IsAimUrl(testing::_, testing::_))
+        .WillByDefault([](const GURL& url,
+                          std::optional<contextual_tasks::HostOverride>) {
+          return url.host() == "www.google.com" || url.host() == "google.com";
+        });
+    ON_CALL(*aim_service, IsAimHost(testing::_, testing::_))
+        .WillByDefault([](const GURL& url,
+                          std::optional<contextual_tasks::HostOverride>) {
+          return url.host() == "www.google.com" || url.host() == "google.com";
+        });
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        lens::prefs::kLensSharingPageScreenshotEnabled, true);
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        lens::prefs::kLensSharingPageContentEnabled, true);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LensSearchControllerRearchitectureZeroStateUploadTest,
+                       ExecAskGoogleAboutThisPageUploadsActiveTabImmediately) {
+  const GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  content::WebContents* active_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(active_contents, nullptr);
+  const SessionID tab_session_id =
+      sessions::SessionTabHelper::IdForTab(active_contents);
+
+  chrome::ExecAskGoogleAboutThisPage(
+      browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
+      lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_NE(panel_controller, nullptr);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  const auto& attached = session_handle->GetTabContextState().attached;
+  ASSERT_EQ(attached.size(), 1u);
+  EXPECT_EQ(attached[0].tab_id, tab_session_id.id());
+  EXPECT_FALSE(attached[0].pending_delayed_upload);
+}
+
+IN_PROC_BROWSER_TEST_F(LensSearchControllerRearchitectureZeroStateUploadTest,
+                       HomeworkActionChipKeepsActiveTabUploadDelayed) {
+  const GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+
+  LensOverlayHomeworkPageActionController::From(
+      *browser()->GetActiveTabInterface())
+      ->HandlePageActionEvent(/*is_from_keyboard=*/false);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_NE(panel_controller, nullptr);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  for (const auto& tab_info : session_handle->GetTabContextState().attached) {
+    EXPECT_TRUE(tab_info.pending_delayed_upload);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    LensSearchControllerRearchitectureZeroStateUploadTest,
+    StartZeroStateSessionInSidePanel_SkipsUploadForIneligibleUrlAndDisabledSharing) {
+  // Ineligible URL (`about:blank`) skips immediate active-tab upload.
+  auto* controller = GetLensSearchController();
+  ASSERT_NE(controller, nullptr);
+  controller->StartZeroStateSessionInSidePanel(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+      lens::LensOverlayInvocationSource::kOmniboxPageAction,
+      LensSearchController::ZeroStateSidePanelOptions{
+          .upload_active_tab_context_immediately = true,
+      });
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_NE(panel_controller, nullptr);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  for (const auto& tab_info : session_handle->GetTabContextState().attached) {
+    EXPECT_TRUE(tab_info.pending_delayed_upload);
+  }
+
+  // Disabled search content sharing pref skips immediate active-tab upload on
+  // an otherwise eligible URL.
+  const GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+
+  controller->StartZeroStateSessionInSidePanel(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+      lens::LensOverlayInvocationSource::kOmniboxPageAction,
+      LensSearchController::ZeroStateSidePanelOptions{
+          .upload_active_tab_context_immediately = true,
+      });
+
+  session_handle = panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  for (const auto& tab_info : session_handle->GetTabContextState().attached) {
+    EXPECT_TRUE(tab_info.pending_delayed_upload);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    LensSearchControllerRearchitectureZeroStateUploadTest,
+    StartZeroStateSessionInSidePanel_AlreadyOpenPanelResetsAndUploads) {
+  const GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  tabs::TabInterface* active_tab = browser()->GetActiveTabInterface();
+  const SessionID tab_session_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+
+  auto* ui_service =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ASSERT_NE(ui_service, nullptr);
+  ui_service->StartTaskUiInSidePanel(
+      browser(), active_tab,
+      GURL("https://www.google.com/search?udm=50&mtid=thread_1&mstk=turn_1"),
+      nullptr);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_NE(panel_controller, nullptr);
+  content::WebContents* panel_contents =
+      panel_controller->GetActiveWebContents();
+  ASSERT_NE(panel_contents, nullptr);
+  content::WaitForLoadStopWithoutSuccessCheck(panel_contents);
+
+  auto* helper =
+      ContextualSearchWebContentsHelper::FromWebContents(panel_contents);
+  ASSERT_NE(helper, nullptr);
+  ASSERT_TRUE(helper->task_id().has_value());
+  const base::Uuid old_task_id = *helper->task_id();
+
+  auto* controller = GetLensSearchController();
+  ASSERT_NE(controller, nullptr);
+  controller->StartZeroStateSessionInSidePanel(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+      lens::LensOverlayInvocationSource::kOmniboxPageAction,
+      LensSearchController::ZeroStateSidePanelOptions{
+          .upload_active_tab_context_immediately = true,
+      });
+
+  ASSERT_TRUE(helper->task_id().has_value());
+  EXPECT_NE(*helper->task_id(), old_task_id);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  const auto& attached = session_handle->GetTabContextState().attached;
+  ASSERT_EQ(attached.size(), 1u);
+  EXPECT_EQ(attached[0].tab_id, tab_session_id.id());
+  EXPECT_FALSE(attached[0].pending_delayed_upload);
+}
+
+class LensSearchControllerRearchitectureZeroStateUploadNoSuggestionsTest
+    : public LensSearchControllerRearchitectureZeroStateUploadTest {
+ public:
+  LensSearchControllerRearchitectureZeroStateUploadNoSuggestionsTest() {
+    feature_list_.InitAndDisableFeature(
+        contextual_tasks::kContextualTasksTabBasedSuggestions);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    LensSearchControllerRearchitectureZeroStateUploadNoSuggestionsTest,
+    ExecAskGoogleAboutThisPageKeepsUploadDelayedWhenSuggestionsDisabled) {
+  const GURL page_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+
+  chrome::ExecAskGoogleAboutThisPage(
+      browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
+      lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_NE(panel_controller, nullptr);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_NE(session_handle, nullptr);
+  for (const auto& tab_info : session_handle->GetTabContextState().attached) {
+    EXPECT_TRUE(tab_info.pending_delayed_upload);
+  }
+}
+
 class LensSearchControllerAskGoogleOmniboxRoutingTest
     : public LensSearchControllerStartZeroStateSessionTest {
  public:
@@ -1934,8 +2177,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerAskGoogleOmniboxRoutingTest,
   chrome::ExecAskGoogleAboutThisPage(
       browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
       lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle,
-      omnibox::ChromeAimEntryPoint::
-          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
 
   LocationBar* location_bar =
       BrowserWindow::FromBrowser(browser())->GetLocationBar();
@@ -1985,8 +2228,8 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerAskGoogleNoAimPopupTest,
   chrome::ExecAskGoogleAboutThisPage(
       browser()->GetActiveTabInterface()->GetBrowserWindowInterface(),
       lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle,
-      omnibox::ChromeAimEntryPoint::
-          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+      /*upload_active_tab_context=*/true);
 
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));

@@ -53,7 +53,15 @@ namespace {
 class MockLensSearchController : public lens::TestLensSearchController {
  public:
   explicit MockLensSearchController(tabs::TabInterface* tab)
-      : lens::TestLensSearchController(tab) {}
+      : lens::TestLensSearchController(tab) {
+    ON_CALL(*this, StartZeroStateSessionInSidePanel)
+        .WillByDefault([this](omnibox::ChromeAimEntryPoint entry_point,
+                              lens::LensOverlayInvocationSource source,
+                              ZeroStateSidePanelOptions options) {
+          lens::TestLensSearchController::StartZeroStateSessionInSidePanel(
+              entry_point, source, options);
+        });
+  }
 
   MOCK_METHOD(void,
               OpenLensOverlay,
@@ -64,6 +72,13 @@ class MockLensSearchController : public lens::TestLensSearchController {
   MOCK_METHOD(void,
               StartContextualization,
               (lens::LensOverlayInvocationSource invocation_source),
+              (override));
+
+  MOCK_METHOD(void,
+              StartZeroStateSessionInSidePanel,
+              (omnibox::ChromeAimEntryPoint entry_point,
+               lens::LensOverlayInvocationSource invocation_source,
+               ZeroStateSidePanelOptions options),
               (override));
 };
 
@@ -261,12 +276,26 @@ IN_PROC_BROWSER_TEST_F(ChromeAutocompleteProviderClientAskGCoBrowseTest,
 
   EXPECT_TRUE(GetAutocompleteProviderClient()->ShouldOpenCoBrowsePanel());
 
-  // Lens should NOT be opened.
+  // Lens should NOT be opened, and active-tab upload should be requested
+  // immediately.
   EXPECT_CALL(*GetLensSearchController(),
               OpenLensOverlay(testing::_, testing::_))
       .Times(0);
   EXPECT_CALL(*GetLensSearchController(), StartContextualization(testing::_))
       .Times(0);
+  EXPECT_CALL(
+      *GetLensSearchController(),
+      StartZeroStateSessionInSidePanel(
+          omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+          lens::LensOverlayInvocationSource::kOmniboxPageAction,
+          testing::AllOf(
+              testing::Field(&LensSearchController::ZeroStateSidePanelOptions::
+                                 open_lens_overlay,
+                             false),
+              testing::Field(&LensSearchController::ZeroStateSidePanelOptions::
+                                 upload_active_tab_context_immediately,
+                             true))))
+      .Times(1);
 
   GetAutocompleteProviderClient()->OpenCoBrowsePanel();
 
@@ -344,11 +373,25 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_TRUE(GetAutocompleteProviderClient()->ShouldOpenCoBrowsePanel());
 
-  // Lens overlay should be opened immediately in parallel with side panel.
+  // Lens overlay should be opened immediately in parallel with side panel,
+  // delegating page context upload to the overlay.
   EXPECT_CALL(
       *GetLensSearchController(),
       OpenLensOverlay(lens::LensOverlayInvocationSource::kOmniboxPageAction,
                       testing::_))
+      .Times(1);
+  EXPECT_CALL(
+      *GetLensSearchController(),
+      StartZeroStateSessionInSidePanel(
+          omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION,
+          lens::LensOverlayInvocationSource::kOmniboxPageAction,
+          testing::AllOf(
+              testing::Field(&LensSearchController::ZeroStateSidePanelOptions::
+                                 open_lens_overlay,
+                             true),
+              testing::Field(&LensSearchController::ZeroStateSidePanelOptions::
+                                 upload_active_tab_context_immediately,
+                             false))))
       .Times(1);
 
   // Act: Call the entry point for CoBrowse with visual selection

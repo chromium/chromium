@@ -4254,7 +4254,8 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
           lens::LensOverlayInvocationSource::
               kContentAreaContextMenuPageAskGoogle,
           omnibox::ChromeAimEntryPoint::
-              DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+              DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE,
+          /*upload_active_tab_context=*/true);
       break;
     case IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH:
       ExecRegionSearch(event_flags, false);

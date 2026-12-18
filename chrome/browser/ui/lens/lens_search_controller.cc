@@ -4,17 +4,32 @@
 
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 #include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
+#include "chrome/browser/contextual_tasks/site_exclusion_detail.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -44,6 +59,9 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
+#include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/input_state_model.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/lens/lens_url_utils.h"
@@ -53,6 +71,7 @@
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
 #include "net/base/url_util.h"
 #include "skia/ext/codec_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -61,6 +80,104 @@
 #include "ui/gfx/image/image_skia_operations.h"
 
 namespace {
+// Resolved prerequisites for uploading the active tab into an open zero-state
+// side panel.
+struct ZeroStateUploadTarget {
+  const raw_ref<content::WebContents> tab_contents;
+  const raw_ref<BrowserWindowInterface> bwi;
+  const raw_ref<Profile> profile;
+  const raw_ref<contextual_tasks::ContextualTasksWebContentsUserData> user_data;
+  const raw_ref<contextual_search::ContextualSearchSessionHandle>
+      session_handle;
+  GURL tab_url;
+  SessionID session_id = SessionID::InvalidValue();
+};
+
+// Refreshes the side panel's input state model and active task context.
+void RefreshPanelContext(
+    base::WeakPtr<contextual_tasks::ContextualTasksWebContentsUserData>
+        user_data) {
+  if (!user_data) {
+    return;
+  }
+  if (base::WeakPtr<contextual_search::InputStateModel> model =
+          user_data->GetOrCreateInputStateModel()) {
+    model->OnContextChanged();
+  }
+  user_data->RefreshActiveTaskContext();
+}
+
+// Resolves and validates prerequisites for immediate active-tab upload in a
+// zero-state side panel session.
+std::optional<ZeroStateUploadTarget> ResolveZeroStateUploadTarget(
+    tabs::TabInterface* tab) {
+  if (!tab || !tab->IsActivated()) {
+    return std::nullopt;
+  }
+  content::WebContents* tab_contents = tab->GetContents();
+  BrowserWindowInterface* bwi = tab->GetBrowserWindowInterface();
+  Profile* profile = bwi ? bwi->GetProfile() : nullptr;
+  if (!tab_contents || !profile ||
+      !contextual_tasks::CanShareTabContext(profile)) {
+    return std::nullopt;
+  }
+  contextual_tasks::ContextualTasksPanelController* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(bwi);
+  content::WebContents* panel_contents =
+      panel_controller ? panel_controller->GetActiveWebContents() : nullptr;
+  if (!panel_contents) {
+    return std::nullopt;
+  }
+  contextual_tasks::ContextualTasksWebContentsUserData* user_data =
+      contextual_tasks::ContextualTasksWebContentsUserData::
+          GetOrCreateForWebContents(panel_contents);
+  contextual_search::ContextualSearchSessionHandle* session_handle =
+      user_data->GetExistingContextualSessionHandle();
+  if (!session_handle || user_data->IsSmartTabSharingActive()) {
+    return std::nullopt;
+  }
+  const GURL tab_url = tab_contents->GetLastCommittedURL();
+  contextual_tasks::SiteExclusionDetail site_exclusion_detail;
+  if (!contextual_tasks::IsValidUrlForSuggestedTab(tab_url, profile,
+                                                   site_exclusion_detail)) {
+    return std::nullopt;
+  }
+  const SessionID session_id =
+      sessions::SessionTabHelper::IdForTab(tab_contents);
+  if (!session_id.is_valid()) {
+    return std::nullopt;
+  }
+  return ZeroStateUploadTarget{
+      .tab_contents = raw_ref(*tab_contents),
+      .bwi = raw_ref(*bwi),
+      .profile = raw_ref(*profile),
+      .user_data = raw_ref(*user_data),
+      .session_handle = raw_ref(*session_handle),
+      .tab_url = tab_url,
+      .session_id = session_id,
+  };
+}
+
+// Removes any uncommitted attachment for `session_id` on `session_handle` so a
+// fresh explicit capture does not duplicate a delayed or prior upload.
+void RemoveUncommittedTabAttachments(
+    contextual_search::ContextualSearchSessionHandle& session_handle,
+    contextual_tasks::ContextualTasksWebContentsUserData& user_data,
+    SessionID session_id) {
+  const std::vector<base::UnguessableToken> uploaded_tokens =
+      session_handle.GetUploadedContextTokens();
+  const std::vector<contextual_search::TabInfo> attached_tabs =
+      session_handle.GetTabContextState().attached;
+  for (const contextual_search::TabInfo& attached_tab : attached_tabs) {
+    if (attached_tab.tab_id == session_id.id() &&
+        (attached_tab.pending_delayed_upload ||
+         std::ranges::contains(uploaded_tokens, attached_tab.context_token))) {
+      user_data.OnTabContextRemoved(attached_tab.context_token);
+      session_handle.DeleteTabContext(attached_tab.context_token);
+    }
+  }
+}
+
 // The size of the thumbnail to send to the searchbox.
 inline constexpr float kMaxThumbnailWidth = 100.0f;
 inline constexpr float kMaxThumbnailHeight = 100.0f;
@@ -431,7 +548,7 @@ void LensSearchController::IssueTextSearchRequest(
 void LensSearchController::StartZeroStateSessionInSidePanel(
     omnibox::ChromeAimEntryPoint entry_point,
     lens::LensOverlayInvocationSource invocation_source,
-    bool open_lens_overlay) {
+    ZeroStateSidePanelOptions options) {
   if (!tab_ || !tab_->GetContents() || !tab_->GetBrowserWindowInterface()) {
     return;
   }
@@ -473,7 +590,7 @@ void LensSearchController::StartZeroStateSessionInSidePanel(
         bwi->GetProfile()->GetPrefs());
   }
 
-  if (open_lens_overlay) {
+  if (options.open_lens_overlay) {
     // Concurrently launch the Lens Overlay alongside the side panel
     // opening.
     OpenLensOverlay(invocation_source);
@@ -481,11 +598,17 @@ void LensSearchController::StartZeroStateSessionInSidePanel(
     SetInvocationSource(invocation_source);
   }
 
-  contextual_tasks::StartTaskUiOptions options;
-  options.entry_point = entry_point;
+  contextual_tasks::StartTaskUiOptions start_task_options;
+  start_task_options.entry_point = entry_point;
 
-  ui_service->StartTaskUiInSidePanel(bwi, tab_, creation_url,
-                                     std::move(session_handle), options);
+  ui_service->StartTaskUiInSidePanel(
+      bwi, tab_, creation_url, std::move(session_handle), start_task_options);
+
+  if (options.upload_active_tab_context_immediately &&
+      contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled() &&
+      contextual_tasks::IsContextualTasksTabBasedSuggestionsEnabled()) {
+    MaybeUploadActiveTabContextForZeroState();
+  }
 }
 
 bool LensSearchController::StartContextualAimQueryInSidePanel(
@@ -1294,6 +1417,46 @@ void LensSearchController::WillDetach(tabs::TabInterface* tab,
       CloseLensSync(lens::LensOverlayDismissalSource::kTabDragNewWindow);
       return;
   }
+}
+
+void LensSearchController::MaybeUploadActiveTabContextForZeroState() {
+  std::optional<ZeroStateUploadTarget> target =
+      ResolveZeroStateUploadTarget(tab_);
+  if (!target.has_value()) {
+    return;
+  }
+
+  target->session_handle->NotifySessionStarted();
+  target->user_data->RemoveImplicitTabContext();
+  target->user_data->OnManualTabContextAdded(target->tab_url,
+                                             target->session_id);
+  RemoveUncommittedTabAttachments(*target->session_handle, *target->user_data,
+                                  target->session_id);
+
+  const int32_t tab_handle_id = tab_->GetHandle().raw_value();
+  base::RepeatingClosure on_context_uploaded =
+      base::BindRepeating(&RefreshPanelContext, target->user_data->AsWeakPtr());
+
+  base::expected<base::UnguessableToken,
+                 contextual_search::ContextUploadErrorType>
+      result = contextual_tasks::CaptureAndUploadTabContext(
+          tab_handle_id, &target->profile.get(), &target->session_handle.get(),
+          std::move(on_context_uploaded), &target->bwi.get(),
+          &target->user_data.get());
+  if (!result.has_value()) {
+    return;
+  }
+
+  target->user_data->RecordTabIdMapping(tab_handle_id, target->session_id.id());
+  target->user_data->AssociateTabWithTask(target->session_id);
+  if (!contextual_search::TabInfo::ContainsToken(
+          target->session_handle->GetTabContextState().attached, *result)) {
+    target->session_handle->AttachTabPendingUpload(
+        *result, target->session_id.id(), target->tab_url,
+        base::UTF16ToUTF8(target->tab_contents->GetTitle()));
+  }
+  target->user_data->PreservePreStagedContext();
+  RefreshPanelContext(target->user_data->AsWeakPtr());
 }
 
 Profile* LensSearchController::GetProfile() {
