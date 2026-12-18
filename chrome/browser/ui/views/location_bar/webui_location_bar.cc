@@ -493,7 +493,12 @@ void WebUILocationBar::SaveStateToContents(content::WebContents* contents) {
 
 void WebUILocationBar::Revert() {
   omnibox_view_->RevertAll();
-  if (using_full_popup_ && !in_popup_state_transition_) {
+  // `Revert()` is only reached from explicit browser commands that end the
+  // omnibox edit session (e.g. Back, Reload, or a user-initiated navigation in
+  // this tab), so always dismiss the Full WebUI popup even during
+  // `in_popup_state_transition_` (for example, when a reactivating click on
+  // Back or Reload lands right after reactivation opened the popup).
+  if (using_full_popup_) {
     omnibox_controller_->popup_state_manager()->SetPopupState(
         OmniboxPopupState::kNone);
   }

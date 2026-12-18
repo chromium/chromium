@@ -20,7 +20,10 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -1788,6 +1791,40 @@ IN_PROC_BROWSER_TEST_P(WebUILocationBarPopupTransitionInteractiveUiTest,
       WaitForState(kPopupWidgetActivationCount, 1),
       StopObservingState(kPopupWidgetActivationCount),
       WaitTillOmniboxViewFocus());
+}
+
+// Tests that `Revert()` dismisses the open full popup and blurs the omnibox
+// even while the popup is still in its state transition period.
+IN_PROC_BROWSER_TEST_P(WebUILocationBarPopupTransitionInteractiveUiTest,
+                       RevertDismissesPopupDuringStateTransition) {
+  if (mode() != Mode::kFull) {
+    GTEST_SKIP() << "Revert() only dismisses the full popup.";
+  }
+  auto* const location_bar =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBar();
+  auto* const controller = location_bar->GetOmniboxController();
+  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
+                                      kOmniboxHasFocus);
+  RunTestSequence(InstrumentTab(kTabId), WaitForWebContentsReady(kTabId),
+                  InstrumentNonTabWebView(kWebUIToolbarId, GetToolbarWebView()),
+                  WaitForClassicPopupReady(), WaitTillOmniboxViewFocus(),
+                  CheckResult(
+                      [controller]() {
+                        return controller->popup_state_manager()->popup_state();
+                      },
+                      OmniboxPopupState::kFull),
+                  Do([location_bar]() { location_bar->Revert(); }),
+                  CheckResult(
+                      [controller]() {
+                        return controller->popup_state_manager()->popup_state();
+                      },
+                      OmniboxPopupState::kNone),
+                  PollState(kOmniboxHasFocus,
+                            [controller]() {
+                              return controller->edit_model()->has_focus();
+                            }),
+                  WaitForState(kOmniboxHasFocus, false),
+                  StopObservingState(kOmniboxHasFocus));
 }
 
 // Tests that click-focusing the omnibox selects all (and accidentally
