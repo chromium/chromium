@@ -356,9 +356,12 @@ class BookmarksPageHandlerTest : public ChromeRenderViewHostTestHarness {
     return bookmark_id;
   }
 
-  void PrepareDragData(const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                                 DanglingUntriaged>>& nodes) {
-    bookmarks::BookmarkNodeData data(nodes);
+  void PrepareDragData(
+      const std::vector<const bookmarks::BookmarkNode*>& nodes) {
+    bookmarks::BookmarkNodeData data;
+    for (const bookmarks::BookmarkNode* node : nodes) {
+      data.elements.emplace_back(node);
+    }
     data.SetOriginatingProfilePath(profile()->GetPath());
     extensions::BookmarkManagerPrivateDragEventRouter::FromWebContents(
         fake_side_panel_web_contents_.get())

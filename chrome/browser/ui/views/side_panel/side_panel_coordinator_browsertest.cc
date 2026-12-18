@@ -183,7 +183,6 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
         /*default_content_width_callback=*/base::NullCallback()));
-    contextual_registries_.push_back(registry);
 
     // Add some entries to the second tab.
     browser()->GetTabStripModel()->ActivateTabAt(1);
@@ -194,8 +193,6 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
         /*default_content_width_callback=*/base::NullCallback()));
-    contextual_registries_.push_back(
-        SidePanelRegistry::From(browser()->GetActiveTabInterface()));
 
     // Add a kLensOverlayResults entry to the contextual registry for the second
     // tab.
@@ -230,7 +227,6 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
         /*default_content_width_callback=*/base::NullCallback()));
-    contextual_registries_.push_back(registry);
   }
 
   void VerifyEntryExistenceAndValue(std::optional<SidePanelEntry*> entry,
@@ -357,8 +353,10 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
     return SidePanelRegistry::From(browser());
   }
 
-  std::vector<raw_ptr<SidePanelRegistry, DanglingUntriaged>>
-      contextual_registries_;
+  SidePanelRegistry* contextual_registry(int index) {
+    return SidePanelRegistry::From(
+        browser()->GetTabStripModel()->GetTabAtIndex(index));
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, TestSidePanelUI) {
@@ -1242,23 +1240,23 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a different global entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kReadingList);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a tab where this contextual entry is not available and verify we
   // fall back to the last seen global entry.
@@ -1268,9 +1266,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(1);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kReadingList)));
 
@@ -1282,9 +1280,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kShoppingInsights)));
 }
@@ -1303,8 +1301,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntry::Id::kBookmarks)));
 
@@ -1312,8 +1310,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Show(SidePanelEntry::Id::kReadingList);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kReadingList);
 
@@ -1321,9 +1319,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kShoppingInsights);
 
@@ -1331,8 +1329,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1349,16 +1347,16 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kShoppingInsights);
 
@@ -1366,8 +1364,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Show(SidePanelEntry::Id::kReadingList);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kReadingList);
 
@@ -1375,8 +1373,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab and open a contextual entry.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1385,8 +1383,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(1);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  VerifyEntryExistenceAndValue(contextual_registry(1)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kShoppingInsights);
@@ -1406,16 +1404,16 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
             SidePanelEntry::Id::kShoppingInsights);
 
@@ -1423,8 +1421,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab, open the side panel, and verify the active entries
   // are as expected.
@@ -1436,15 +1434,15 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Close the side panel and verify the active entries.
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1462,15 +1460,15 @@ IN_PROC_BROWSER_TEST_F(
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another global entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kReadingList);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab and open a contextual entry.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1480,16 +1478,16 @@ IN_PROC_BROWSER_TEST_F(
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  VerifyEntryExistenceAndValue(contextual_registry(1)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
 
   // Close the side panel and verify active entries.
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch back to the first tab and open the side panel.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1500,8 +1498,8 @@ IN_PROC_BROWSER_TEST_F(
                         SidePanelOpenTrigger::kPinnedEntryToolbarButton);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch back to the second tab and verify the active entries.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1510,14 +1508,14 @@ IN_PROC_BROWSER_TEST_F(
       ->ActivateTabAt(1);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Close the side panel and verify the active entries.
   coordinator()->Close();
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1530,9 +1528,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1541,9 +1539,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(1);
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch back to the tab with the contextual entry open and verify the side
   // panel is then open.
@@ -1553,9 +1551,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1569,14 +1567,14 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Open side panel to contextual entry and verify.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1585,9 +1583,9 @@ IN_PROC_BROWSER_TEST_F(
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1596,9 +1594,9 @@ IN_PROC_BROWSER_TEST_F(
       ->ActivateTabAt(1);
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch back to the tab with the contextual entry open and verify the side
   // panel is then open.
@@ -1608,9 +1606,9 @@ IN_PROC_BROWSER_TEST_F(
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1623,9 +1621,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a global entry and verify the contextual entry is no longer
   // active.
@@ -1633,8 +1631,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to a different tab and verify state.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1644,8 +1642,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch back to the original tab and verify the contextual entry is not
   // active or showing.
@@ -1656,8 +1654,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(0)->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1672,9 +1670,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kShoppingInsights);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -1683,26 +1681,26 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(1);
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Open a global entry and verify.
   coordinator()->Show(SidePanelEntry::Id::kReadingList);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kReadingList);
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Verify the panel closes but the first tab still has an active entry.
   coordinator()->Close();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 
   // Verify returning to the first tab reopens the side panel to the active
   // contextual entry.
@@ -1712,9 +1710,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                SidePanelEntry::Id::kShoppingInsights);
-  EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
+  EXPECT_FALSE(contextual_registry(1)->GetActiveEntry().has_value());
 }
 
 // Verify that side panels maintain individual widths when the
@@ -2130,7 +2128,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 
   // Create an observer that deregisters the entry once it is hidden.
   auto observer =
-      std::make_unique<TestSidePanelObserver>(contextual_registries_[0]);
+      std::make_unique<TestSidePanelObserver>(contextual_registry(0));
   auto entry = std::make_unique<SidePanelEntry>(
       SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
       base::BindRepeating([](SidePanelEntryScope&) {
@@ -2138,7 +2136,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       }),
       /*default_content_width_callback=*/base::NullCallback());
   entry->AddObserver(observer.get());
-  contextual_registries_[0]->Register(std::move(entry));
+  contextual_registry(0)->Register(std::move(entry));
   coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
 
   // Switch to another entry.
@@ -2149,7 +2147,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
               testing::Optional(SidePanelEntry::Id::kAboutThisSite));
   EXPECT_THAT(observer->last_entry_will_hide_reason_,
               testing::Optional(SidePanelEntryHideReason::kReplaced));
-  EXPECT_FALSE(contextual_registries_[0]->GetEntryForKey(
+  EXPECT_FALSE(contextual_registry(0)->GetEntryForKey(
       SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite)));
 }
 
@@ -2165,7 +2163,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 
   // Create an observer that deregisters the entry once it is hidden.
   auto observer =
-      std::make_unique<TestSidePanelObserver>(contextual_registries_[0]);
+      std::make_unique<TestSidePanelObserver>(contextual_registry(0));
   auto entry = std::make_unique<SidePanelEntry>(
       SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
       base::BindRepeating([](SidePanelEntryScope&) {
@@ -2173,7 +2171,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       }),
       /*default_content_width_callback=*/base::NullCallback());
   entry->AddObserver(observer.get());
-  contextual_registries_[0]->Register(std::move(entry));
+  contextual_registry(0)->Register(std::move(entry));
   coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
 
   // Close the side panel.
@@ -2184,7 +2182,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
               testing::Optional(SidePanelEntry::Id::kAboutThisSite));
   EXPECT_THAT(observer->last_entry_will_hide_reason_,
               testing::Optional(SidePanelEntryHideReason::kSidePanelClosed));
-  EXPECT_FALSE(contextual_registries_[0]->GetEntryForKey(
+  EXPECT_FALSE(contextual_registry(0)->GetEntryForKey(
       SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite)));
 }
 
@@ -2421,7 +2419,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                                extension_key);
 
   // Reset the active entry on the first tab.
-  contextual_registries_[0]->ResetActiveEntry();
+  contextual_registry(0)->ResetActiveEntry();
 
   // Switching from a tab with the global extension entry to a tab with a
   // contextual extension entry should show the contextual entry.
@@ -2431,7 +2429,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   EXPECT_TRUE(
       coordinator()->IsSidePanelEntryShowing(extension_key, /*for_tab=*/true));
-  VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(0)->GetActiveEntry(),
                                extension_key);
 
   // Now register a reading list entry in the global registry and show it on the
@@ -2466,7 +2464,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   coordinator()->Show(
       SidePanelEntry::Key(SidePanelEntry::Id::kShoppingInsights));
   // Reset the active entry on the first tab.
-  contextual_registries_[0]->ResetActiveEntry();
+  contextual_registry(0)->ResetActiveEntry();
 }
 
 // Test that when switching tabs while an extension's entry is showing, the new
@@ -2661,7 +2659,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLensOverlayTest,
       ->GetTabStripModel()
       ->ActivateTabAt(1);
   coordinator()->Show(SidePanelEntry::Id::kLensOverlayResults);
-  VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(1)->GetActiveEntry(),
                                SidePanelEntry::Id::kLensOverlayResults);
   views::ImageButton* more_info_button = GetHeader()->header_more_info_button();
   EXPECT_TRUE(more_info_button->GetVisible());
@@ -2675,7 +2673,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLensOverlayTest,
       ->GetTabStripModel()
       ->ActivateTabAt(1);
   coordinator()->Show(SidePanelEntry::Id::kLens);
-  VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
+  VerifyEntryExistenceAndValue(contextual_registry(1)->GetActiveEntry(),
                                SidePanelEntry::Id::kLens);
   views::ImageButton* more_info_button = GetHeader()->header_more_info_button();
   EXPECT_FALSE(more_info_button->GetVisible());
@@ -2702,7 +2700,6 @@ class SidePanelCoordinatorLoadingContentTest : public SidePanelCoordinatorTest {
           return view;
         }),
         /*default_content_width_callback=*/base::NullCallback());
-    loading_content_entry1_ = entry1.get();
     EXPECT_TRUE(global_registry()->Register(std::move(entry1)));
 
     // Add a kLens entry to the global registry with loading content not
@@ -2716,7 +2713,6 @@ class SidePanelCoordinatorLoadingContentTest : public SidePanelCoordinatorTest {
           return view;
         }),
         /*default_content_width_callback=*/base::NullCallback());
-    loading_content_entry2_ = entry2.get();
     EXPECT_TRUE(global_registry()->Register(std::move(entry2)));
 
     // Add a kAboutThisSite entry to the global registry with content available.
@@ -2729,23 +2725,31 @@ class SidePanelCoordinatorLoadingContentTest : public SidePanelCoordinatorTest {
           return view;
         }),
         /*default_content_width_callback=*/base::NullCallback());
-    loaded_content_entry1_ = entry3.get();
     EXPECT_TRUE(global_registry()->Register(std::move(entry3)));
   }
 
-  raw_ptr<SidePanelEntry, DanglingUntriaged> loading_content_entry1_;
-  raw_ptr<SidePanelEntry, DanglingUntriaged> loading_content_entry2_;
-  raw_ptr<SidePanelEntry, DanglingUntriaged> loaded_content_entry1_;
+  SidePanelEntry* loading_content_entry1() {
+    return global_registry()->GetEntryForKey(
+        SidePanelEntry::Key(SidePanelEntry::Id::kShoppingInsights));
+  }
+  SidePanelEntry* loading_content_entry2() {
+    return global_registry()->GetEntryForKey(
+        SidePanelEntry::Key(SidePanelEntry::Id::kLens));
+  }
+  SidePanelEntry* loaded_content_entry1() {
+    return global_registry()->GetEntryForKey(
+        SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite));
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        ContentDelaysForLoadingContent) {
   Init();
-  coordinator()->Show(loading_content_entry1_->key().id());
+  coordinator()->Show(loading_content_entry1()->key().id());
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   // A loading entry's view should be stored as the cached view and be
   // unavailable.
-  views::View* loading_content = loading_content_entry1_->CachedView().get();
+  views::View* loading_content = loading_content_entry1()->CachedView().get();
   EXPECT_NE(loading_content, nullptr);
   SidePanelContentProxy* loading_content_proxy =
       SidePanelUtil::GetSidePanelContentProxy(loading_content);
@@ -2755,137 +2759,137 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
 
   // Switch to another entry that has loading content.
-  coordinator()->Show(loading_content_entry2_->key().id());
-  loading_content = loading_content_entry2_->CachedView().get();
+  coordinator()->Show(loading_content_entry2()->key().id());
+  loading_content = loading_content_entry2()->CachedView().get();
   EXPECT_NE(loading_content, nullptr);
   loading_content_proxy =
       SidePanelUtil::GetSidePanelContentProxy(loading_content);
   EXPECT_FALSE(loading_content_proxy->IsAvailable());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
   // Set as available and make sure the title has updated.
   loading_content_proxy->SetAvailable(true);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry2_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry2()->key()));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        TriggerSwitchToNewEntryDuringContentLoad) {
   Init();
   EXPECT_FALSE(GetSidePanel()->GetVisible());
-  coordinator()->Show(loaded_content_entry1_->key().id());
+  coordinator()->Show(loaded_content_entry1()->key().id());
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1()->key()));
 
-  // Switch to loading_content_entry1_ that has loading content.
-  coordinator()->Show(loading_content_entry1_->key().id());
-  views::View* loading_content1 = loading_content_entry1_->CachedView().get();
+  // Switch to loading_content_entry1() that has loading content.
+  coordinator()->Show(loading_content_entry1()->key().id());
+  views::View* loading_content1 = loading_content_entry1()->CachedView().get();
   EXPECT_NE(loading_content1, nullptr);
   SidePanelContentProxy* loading_content_proxy1 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content1);
   EXPECT_FALSE(loading_content_proxy1->IsAvailable());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1_->key()));
-  // Verify the loading_content_entry1_ is the loading entry.
+      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1()->key()));
+  // Verify the loading_content_entry1() is the loading entry.
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry1_);
+            loading_content_entry1());
 
   // While that entry is loading, switch to a different entry with content that
   // needs to load.
-  coordinator()->Show(loading_content_entry2_->key().id());
-  views::View* loading_content2 = loading_content_entry2_->CachedView().get();
+  coordinator()->Show(loading_content_entry2()->key().id());
+  views::View* loading_content2 = loading_content_entry2()->CachedView().get();
   EXPECT_NE(loading_content2, nullptr);
   SidePanelContentProxy* loading_content_proxy2 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content2);
   EXPECT_FALSE(loading_content_proxy2->IsAvailable());
-  // Verify the loading_content_entry2_ is no longer the loading entry.
+  // Verify the loading_content_entry2() is no longer the loading entry.
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry2_);
+            loading_content_entry2());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1()->key()));
 
-  // Set loading_content_entry1_ as available and verify it is not made the
+  // Set loading_content_entry1() as available and verify it is not made the
   // active entry.
   loading_content_proxy1->SetAvailable(true);
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry2_);
+            loading_content_entry2());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loaded_content_entry1()->key()));
 
-  // Set loading_content_entry2_ as available and verify it is made the active
+  // Set loading_content_entry2() as available and verify it is made the active
   // entry.
   loading_content_proxy2->SetAvailable(true);
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry2_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry2()->key()));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        TriggerSwitchToCurrentVisibleEntryDuringContentLoad) {
   Init();
-  coordinator()->Show(loading_content_entry1_->key().id());
+  coordinator()->Show(loading_content_entry1()->key().id());
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   // A loading entry's view should be stored as the cached view and be
   // unavailable.
-  views::View* loading_content = loading_content_entry1_->CachedView().get();
+  views::View* loading_content = loading_content_entry1()->CachedView().get();
   EXPECT_NE(loading_content, nullptr);
   SidePanelContentProxy* loading_content_proxy1 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content);
   EXPECT_FALSE(loading_content_proxy1->IsAvailable());
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry1_);
+            loading_content_entry1());
   // Set the content proxy to available.
   loading_content_proxy1->SetAvailable(true);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
 
-  // Switch to loading_content_entry2_ that has loading content.
-  coordinator()->Show(loading_content_entry2_->key().id());
-  loading_content = loading_content_entry2_->CachedView().get();
+  // Switch to loading_content_entry2() that has loading content.
+  coordinator()->Show(loading_content_entry2()->key().id());
+  loading_content = loading_content_entry2()->CachedView().get();
   EXPECT_NE(loading_content, nullptr);
   SidePanelContentProxy* loading_content_proxy2 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content);
   EXPECT_FALSE(loading_content_proxy2->IsAvailable());
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
-  // Verify the loading_content_entry2_ is the loading entry.
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
+  // Verify the loading_content_entry2() is the loading entry.
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry2_);
+            loading_content_entry2());
 
   // While that entry is loading, switch back to the currently showing entry.
-  coordinator()->Show(loading_content_entry1_->key().id());
-  // Verify the loading_content_entry2_ is no longer the loading entry.
+  coordinator()->Show(loading_content_entry1()->key().id());
+  // Verify the loading_content_entry2() is no longer the loading entry.
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
 
-  // Set loading_content_entry2_ as available and verify it is not made the
+  // Set loading_content_entry2() as available and verify it is not made the
   // active entry.
   loading_content_proxy2->SetAvailable(true);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
 
-  // Show loading_content_entry2_ and verify it shows without availability
+  // Show loading_content_entry2() and verify it shows without availability
   // needing to be set again.
-  coordinator()->Show(loading_content_entry2_->key().id());
+  coordinator()->Show(loading_content_entry2()->key().id());
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry2_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry2()->key()));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        ResetLoadingEntryCancelsPendingShow) {
   Init();
-  coordinator()->Show(loading_content_entry1_->key().id());
+  coordinator()->Show(loading_content_entry1()->key().id());
   ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry1_);
+            loading_content_entry1());
 
-  coordinator()->ResetLoadingEntry(loading_content_entry1_->key());
+  coordinator()->ResetLoadingEntry(loading_content_entry1()->key());
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
 
   // The panel doesn't open once the content becomes available.
   SidePanelUtil::GetSidePanelContentProxy(
-      loading_content_entry1_->CachedView().get())
+      loading_content_entry1()->CachedView().get())
       ->SetAvailable(true);
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(coordinator()->IsSidePanelShowing());
@@ -2894,19 +2898,19 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        ResetLoadingEntryIgnoresOtherKeys) {
   Init();
-  coordinator()->Show(loading_content_entry1_->key().id());
+  coordinator()->Show(loading_content_entry1()->key().id());
   ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry1_);
+            loading_content_entry1());
 
-  coordinator()->ResetLoadingEntry(loading_content_entry2_->key());
+  coordinator()->ResetLoadingEntry(loading_content_entry2()->key());
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(),
-            loading_content_entry1_);
+            loading_content_entry1());
 
   SidePanelUtil::GetSidePanelContentProxy(
-      loading_content_entry1_->CachedView().get())
+      loading_content_entry1()->CachedView().get())
       ->SetAvailable(true);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
@@ -2923,11 +2927,11 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
   const int kExpandedContentWidth = default_content_width + 120;
   const int kExpectedExpandedWidth = default_width + 120;
 
-  // Start loading `loading_content_entry1_` while the side panel is closed.
-  coordinator()->Show(loading_content_entry1_->key().id());
+  // Start loading `loading_content_entry1()` while the side panel is closed.
+  coordinator()->Show(loading_content_entry1()->key().id());
   ASSERT_FALSE(side_panel->GetVisible());
   ASSERT_EQ(side_panel->state(), SidePanel::State::kClosed);
-  views::View* loading_content1 = loading_content_entry1_->CachedView().get();
+  views::View* loading_content1 = loading_content_entry1()->CachedView().get();
   ASSERT_NE(loading_content1, nullptr);
   SidePanelContentProxy* loading_content_proxy1 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content1);
@@ -2940,23 +2944,23 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
   coordinator()->ResetContentsWidthOverride();
   EXPECT_EQ(side_panel->GetPreferredSize().width(), default_width);
 
-  // Finish loading `loading_content_entry1_`; the side panel opens at default
+  // Finish loading `loading_content_entry1()`; the side panel opens at default
   // width.
   loading_content_proxy1->SetAvailable(true);
   views::test::RunScheduledLayout(browser_view);
   ASSERT_TRUE(side_panel->GetVisible());
   EXPECT_EQ(side_panel->width(), default_width);
 
-  // Switch to `loading_content_entry2_`, which loads asynchronously while
-  // `loading_content_entry1_` remains open.
-  coordinator()->Show(loading_content_entry2_->key().id());
-  views::View* loading_content2 = loading_content_entry2_->CachedView().get();
+  // Switch to `loading_content_entry2()`, which loads asynchronously while
+  // `loading_content_entry1()` remains open.
+  coordinator()->Show(loading_content_entry2()->key().id());
+  views::View* loading_content2 = loading_content_entry2()->CachedView().get();
   ASSERT_NE(loading_content2, nullptr);
   SidePanelContentProxy* loading_content_proxy2 =
       SidePanelUtil::GetSidePanelContentProxy(loading_content2);
   ASSERT_FALSE(loading_content_proxy2->IsAvailable());
   ASSERT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry1_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
 
   // OverrideContentsWidth and ResetContentsWidthOverride resize the currently
   // open entry while the new entry is loading.
@@ -2977,7 +2981,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
   loading_content_proxy2->SetAvailable(true);
   views::test::RunScheduledLayout(browser_view);
   EXPECT_TRUE(
-      coordinator()->IsSidePanelEntryShowing(loading_content_entry2_->key()));
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry2()->key()));
   EXPECT_EQ(side_panel->width(), default_width);
 }
 
@@ -3003,7 +3007,7 @@ IN_PROC_BROWSER_TEST_F(
   coordinator()->DisableAnimationsForTesting();
 
   HidingReasonObserver observer;
-  SidePanelEntry* first_tab_entry = contextual_registries_[0]->GetEntryForKey(
+  SidePanelEntry* first_tab_entry = contextual_registry(0)->GetEntryForKey(
       SidePanelEntry::Key(SidePanelEntry::Id::kShoppingInsights));
   ASSERT_TRUE(first_tab_entry);
   base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver>
@@ -3042,7 +3046,7 @@ IN_PROC_BROWSER_TEST_F(
   coordinator()->DisableAnimationsForTesting();
 
   HidingReasonObserver observer;
-  SidePanelEntry* first_tab_entry = contextual_registries_[0]->GetEntryForKey(
+  SidePanelEntry* first_tab_entry = contextual_registry(0)->GetEntryForKey(
       SidePanelEntry::Key(SidePanelEntry::Id::kShoppingInsights));
   ASSERT_TRUE(first_tab_entry);
   base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver>
