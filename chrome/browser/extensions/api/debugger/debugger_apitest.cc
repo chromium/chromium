@@ -120,6 +120,7 @@
 #include "components/messages/android/message_enums.h"
 #include "components/messages/android/message_wrapper.h"
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
@@ -772,7 +773,7 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest, Messages) {
       .WillRepeatedly([&captured_message](
                           messages::MessageWrapper* message,
                           messages::DismissReason dismiss_reason) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         message->HandleDismissCallback(env, static_cast<int>(dismiss_reason));
         captured_message = nullptr;
       });
@@ -804,7 +805,7 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest, Messages) {
 
   // Simulating what happens when the user clicks the cancel button. The
   // extension is detached.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   captured_message->HandleActionClick(env);
 
   // The message is closed.

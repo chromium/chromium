@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
@@ -70,8 +69,8 @@ ContentAnalysisDialogDelegateAndroid::~ContentAnalysisDialogDelegateAndroid() {
   if (java_bridge_) {
     // Releases the Java side's native callbacks before dismissing the dialog,
     // so no callback reaches `this` during destruction.
-    Java_ContentAnalysisDialogBridge_destroy(
-        base::android::AttachCurrentThread(), java_bridge_);
+    Java_ContentAnalysisDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                             java_bridge_);
   }
 }
 
@@ -104,12 +103,12 @@ void ContentAnalysisDialogDelegateAndroid::CreateAndShowJavaDialog(
   if (!window || !window->GetModalDialogManagerBridge()) {
     return;
   }
-  base::android::ScopedJavaLocalRef<jobject> context = window->GetContext();
+  jni_zero::ScopedJavaLocalRef<jobject> context = window->GetContext();
   if (!context) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_bridge_ = Java_ContentAnalysisDialogBridge_Constructor(
       env, window->GetJavaObject(), context,
       base::BindOnce(&ContentAnalysisDialogDelegateAndroid::OnDismissed,
@@ -275,7 +274,7 @@ ContentAnalysisDialogDelegateAndroid::GetDialogButtons() const {
 
 void ContentAnalysisDialogDelegateAndroid::Layout() {
   CHECK(java_bridge_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContentAnalysisDialogBridge_setTitle(env, java_bridge_,
                                             GetDialogTitle());
   Java_ContentAnalysisDialogBridge_setState(env, java_bridge_, dialog_state());
@@ -350,7 +349,7 @@ void ContentAnalysisDialogDelegateAndroid::CancelDialogForTesting() {
   }
   // Dismissing the Java dialog synchronously calls `OnDismissed()`, which may
   // delete `this`, so nothing should be done after.
-  Java_ContentAnalysisDialogBridge_dismiss(base::android::AttachCurrentThread(),
+  Java_ContentAnalysisDialogBridge_dismiss(jni_zero::AttachCurrentThread(),
                                            java_bridge_);
 }
 
@@ -366,7 +365,7 @@ void ContentAnalysisDialogDelegateAndroid::AcceptDialogForTesting() {
   // Accepting the Java dialog synchronously calls `OnDismissed()`, which may
   // delete `this`, so nothing should be done after.
   Java_ContentAnalysisDialogBridge_acceptForTesting(  // IN-TEST
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
 }
 
 void ContentAnalysisDialogDelegateAndroid::
@@ -379,7 +378,7 @@ void ContentAnalysisDialogDelegateAndroid::
     return;
   }
   Java_ContentAnalysisDialogBridge_setJustificationText(
-      base::android::AttachCurrentThread(), java_bridge_, text);
+      jni_zero::AttachCurrentThread(), java_bridge_, text);
 }
 
 std::optional<std::u16string>
@@ -479,7 +478,7 @@ void ContentAnalysisDialogDelegateAndroid::OnJustificationChanged(
   if (!java_bridge_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContentAnalysisDialogBridge_setJustificationLength(
       env, java_bridge_,
       GetBypassJustificationLengthLabel(justification_.size()),

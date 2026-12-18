@@ -9,7 +9,6 @@
 #include <limits>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/barrier_callback.h"
@@ -36,6 +35,7 @@
 #include "components/visited_url_ranking/public/url_visit_util.h"
 #include "components/visited_url_ranking/public/visited_url_ranking_service.h"
 #include "crypto/hash.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -103,12 +103,12 @@ class AuxiliarySearchProviderFactory : public ProfileKeyedServiceFactory {
 
 void CallJavaCallbackWithTabList(
     JNIEnv* env,
-    const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
     std::vector<base::WeakPtr<TabAndroid>> non_sensitive_tabs) {
   CHECK_LE(non_sensitive_tabs.size(),
            AuxiliarySearchProvider::kMaxDonatedTabsCount,
            base::NotFatalUntil::M161);
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> j_tabs_list;
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_tabs_list;
   std::ranges::transform(non_sensitive_tabs, std::back_inserter(j_tabs_list),
                          [](const auto& tab) { return tab->GetJavaObject(); });
   base::android::RunObjectCallbackAndroid(
@@ -140,7 +140,7 @@ base::WeakPtr<TabAndroid> FilterNonSensitiveSearchableTab(
 }
 
 void OnDataReady(JNIEnv* env,
-                 base::android::ScopedJavaGlobalRef<jobject> j_callback,
+                 jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
                  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries,
                  const visited_url_ranking::URLVisitsMetadata& metadata) {
   Java_AuxiliarySearchBridge_onDataReady(env, entries, j_callback);
@@ -165,40 +165,39 @@ AuxiliarySearchProvider::~AuxiliarySearchProvider() = default;
 void AuxiliarySearchProvider::GetNonSensitiveTabs(
     JNIEnv* env,
     std::vector<TabAndroid*> tabs,
-    const base::android::JavaRef<jobject>& j_callback_obj) const {
+    jni_zero::JavaRef<jobject> j_callback_obj) const {
   GetNonSensitiveTabsInternal(
       std::move(tabs), kMaxDonatedTabsCount,
-      base::BindOnce(
-          &CallJavaCallbackWithTabList, env,
-          base::android::ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+      base::BindOnce(&CallJavaCallbackWithTabList, env,
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_obj)));
 }
 
 void AuxiliarySearchProvider::GetNonSensitiveHistoryData(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_callback_obj) const {
+    jni_zero::JavaRef<jobject> j_callback_obj) const {
   CHECK(ranking_service_ != nullptr);
   scoped_refptr<FetchAndRankHelper> helper =
       base::MakeRefCounted<FetchAndRankHelper>(
           ranking_service_,
           base::BindOnce(
               &OnDataReady, env,
-              base::android::ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+              jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_obj)));
 
   helper->StartFetching();
 }
 
 void AuxiliarySearchProvider::GetCustomTabs(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url,
+    jni_zero::JavaRef<jobject> j_url,
     int64_t j_begin_time,
-    const base::android::JavaRef<jobject>& j_callback_obj) const {
+    jni_zero::JavaRef<jobject> j_callback_obj) const {
   CHECK(ranking_service_ != nullptr);
   scoped_refptr<FetchAndRankHelper> helper =
       base::MakeRefCounted<FetchAndRankHelper>(
           ranking_service_,
           base::BindOnce(
               &OnDataReady, env,
-              base::android::ScopedJavaGlobalRef<jobject>(j_callback_obj)),
+              jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_obj)),
           url::GURLAndroid::ToNativeGURL(env, j_url),
           base::Time::FromMillisecondsSinceUnixEpoch(j_begin_time));
 
@@ -250,7 +249,7 @@ static void JNI_AuxiliarySearchBridge_GetNonSensitiveTabs(
     JNIEnv* env,
     Profile* profile,
     std::vector<TabAndroid*> tabs,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    jni_zero::JavaRef<jobject> j_callback_obj) {
   CHECK(profile);
   CHECK_DEREF(AuxiliarySearchProviderFactory::GetForProfile(profile))
       .GetNonSensitiveTabs(env, std::move(tabs), j_callback_obj);
@@ -259,7 +258,7 @@ static void JNI_AuxiliarySearchBridge_GetNonSensitiveTabs(
 static void JNI_AuxiliarySearchBridge_GetNonSensitiveHistoryData(
     JNIEnv* env,
     Profile* profile,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    jni_zero::JavaRef<jobject> j_callback_obj) {
   CHECK(profile);
   CHECK_DEREF(AuxiliarySearchProviderFactory::GetForProfile(profile))
       .GetNonSensitiveHistoryData(env, j_callback_obj);
@@ -268,9 +267,9 @@ static void JNI_AuxiliarySearchBridge_GetNonSensitiveHistoryData(
 static void JNI_AuxiliarySearchBridge_GetCustomTabs(
     JNIEnv* env,
     Profile* profile,
-    const base::android::JavaRef<jobject>& j_url,
+    jni_zero::JavaRef<jobject> j_url,
     int64_t j_begin_time,
-    const base::android::JavaRef<jobject>& j_callback_obj) {
+    jni_zero::JavaRef<jobject> j_callback_obj) {
   CHECK(profile);
   CHECK_DEREF(AuxiliarySearchProviderFactory::GetForProfile(profile))
       .GetCustomTabs(env, j_url, j_begin_time, j_callback_obj);

@@ -9,9 +9,7 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
@@ -27,6 +25,7 @@
 #include "content/public/test/mock_download_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 using ::testing::_;
@@ -66,7 +65,7 @@ class DownloadManagerServiceTest : public testing::Test {
   }
 
   void StartDownload(std::string download_guid) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     service_->set_resume_callback_for_testing(base::BindOnce(
         &DownloadManagerServiceTest::OnResumptionDone, base::Unretained(this)));
     ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
@@ -170,7 +169,7 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
   EXPECT_TRUE(is_pending_downloads_loaded());
   EXPECT_FALSE(is_manager_initialized());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   bool resume_succeeded = false;
@@ -188,7 +187,7 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
 // downloads finish loading.
 TEST_F(DownloadManagerServiceTest, PauseDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("pause-queued");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Pause()).Times(0);
@@ -209,7 +208,7 @@ TEST_F(DownloadManagerServiceTest, PauseDownloadDirectAndMissingItem) {
   download::MockDownloadItem* item = AddDownloadItem("pause-direct");
   FinishInitialization(/*active_downloads_only=*/true);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Pause()).Times(1);
@@ -223,7 +222,7 @@ TEST_F(DownloadManagerServiceTest, PauseDownloadDirectAndMissingItem) {
 // initialization.
 TEST_F(DownloadManagerServiceTest, CancelDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("cancel-queued");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Cancel(_)).Times(0);
@@ -244,7 +243,7 @@ TEST_F(DownloadManagerServiceTest, CancelDownloadDirectAndMissingItem) {
   download::MockDownloadItem* item = AddDownloadItem("cancel-direct");
   FinishInitialization(/*active_downloads_only=*/true);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Cancel(/*user_cancel=*/true)).Times(1);
@@ -258,7 +257,7 @@ TEST_F(DownloadManagerServiceTest, CancelDownloadDirectAndMissingItem) {
 // executes directly and safely ignores missing items.
 TEST_F(DownloadManagerServiceTest, RemoveDownloadQueuedUntilFullInit) {
   download::MockDownloadItem* item = AddDownloadItem("remove-item");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   // Even after active_downloads_only loads, RemoveDownload requires full
@@ -298,9 +297,9 @@ TEST_F(DownloadManagerServiceTest, EnqueueDownloadActionCoalescing) {
   download::MockDownloadItem* cancel_then_pause = AddDownloadItem("guid-cp");
   download::MockDownloadItem* pause_remove_cancel = AddDownloadItem("guid-prc");
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
-  base::android::ScopedJavaLocalRef<jobject> j_key =
+  jni_zero::ScopedJavaLocalRef<jobject> j_key =
       profile_key_android.GetJavaObject();
 
   service_->ResumeDownload(env, "guid-rp", j_key);

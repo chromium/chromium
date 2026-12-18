@@ -21,8 +21,6 @@
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 
-using base::android::JavaRef;
-
 // static
 DuplicateDownloadDialogBridgeDelegate*
 DuplicateDownloadDialogBridgeDelegate::GetInstance() {

@@ -10,7 +10,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/content_extraction/android/jni_headers/InnerTextBridge_jni.h"
 
-using ::base::android::JavaRef;
+using ::jni_zero::JavaRef;
 
 namespace {
 void OnGotInnerText(
@@ -31,8 +31,8 @@ void OnGotInnerText(
 
 static void JNI_InnerTextBridge_GetInnerText(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jrender_frame_host,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jrender_frame_host,
+    JavaRef<jobject> jcallback) {
   CHECK(jcallback);
   auto* render_frame_host =
       content::RenderFrameHost::FromJavaRenderFrameHost(jrender_frame_host);
@@ -44,7 +44,7 @@ static void JNI_InnerTextBridge_GetInnerText(
 
   auto callback =
       base::BindOnce(&base::android::RunOptionalStringCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(jcallback));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
 
   content_extraction::GetInnerText(
       *render_frame_host, std::nullopt,

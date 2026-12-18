@@ -9,15 +9,14 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/enterprise/connectors/device_trust/attestation/android/jni_headers/AttestationTokenGenerator_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace enterprise_connectors {
 
@@ -25,7 +24,7 @@ ScopedFakeAttestationTokenGenerator::ScopedFakeAttestationTokenGenerator(
     std::optional<std::vector<uint8_t>> token,
     std::optional<std::string> error_message,
     bool return_null_result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> j_token;
   if (token) {
     j_token = base::android::ToJavaByteArray(env, *token);
@@ -45,7 +44,7 @@ ScopedFakeAttestationTokenGenerator::ScopedFakeAttestationTokenGenerator(
 
 ScopedFakeAttestationTokenGenerator::~ScopedFakeAttestationTokenGenerator() {
   Java_AttestationTokenGenerator_swapDelegateForTesting(
-      base::android::AttachCurrentThread(), previous_delegate_);
+      jni_zero::AttachCurrentThread(), previous_delegate_);
 }
 
 }  // namespace enterprise_connectors

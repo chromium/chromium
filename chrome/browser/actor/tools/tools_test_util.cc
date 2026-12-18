@@ -46,7 +46,7 @@
 #include "chrome/browser/actor/ui/actor_task_unload_handler.h"
 #else
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 // Must come after all headers that specialize `FromJniType()` / `ToJniType()`.
 #include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
 #include "chrome/browser/actor/android/ui/actor_ui_tab_controller_android.h"
@@ -470,14 +470,14 @@ void ActorToolsTest::StubNavigationConfirmationRequest(
 ScopedAndroidBackgroundStateForTesting::
     ScopedAndroidBackgroundStateForTesting() {
   Java_ActorUtils_setActivitiesStoppedForTesting(
-      base::android::AttachCurrentThread(), true);
+      jni_zero::AttachCurrentThread(), true);
   CHECK(!base::android::ApplicationStatusListener::HasVisibleActivities());
 }
 
 ScopedAndroidBackgroundStateForTesting::
     ~ScopedAndroidBackgroundStateForTesting() {
   Java_ActorUtils_setActivitiesStoppedForTesting(
-      base::android::AttachCurrentThread(), false);
+      jni_zero::AttachCurrentThread(), false);
   CHECK(base::android::ApplicationStatusListener::HasVisibleActivities());
 }
 

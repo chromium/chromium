@@ -5,20 +5,18 @@
 #ifndef CHROME_BROWSER_ACCESSIBILITY_SETTINGS_ANDROID_ACCESSIBILITY_SETTINGS_BRIDGE_H_
 #define CHROME_BROWSER_ACCESSIBILITY_SETTINGS_ANDROID_ACCESSIBILITY_SETTINGS_BRIDGE_H_
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace accessibility {
 
 // JNI bridge for the caret browsing feature.
 class AccessibilitySettingsBridge {
  public:
-  static bool IsCaretBrowsingEnabled(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_profile);
-  static void SetCaretBrowsingEnabled(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_profile,
-      bool enabled);
+  static bool IsCaretBrowsingEnabled(JNIEnv* env,
+                                     jni_zero::JavaRef<jobject> j_profile);
+  static void SetCaretBrowsingEnabled(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> j_profile,
+                                      bool enabled);
 };
 
 }  // namespace accessibility

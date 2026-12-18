@@ -9,12 +9,12 @@
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 // static
 static bool JNI_AccessibilitySettingsBridge_IsCaretBrowsingEnabled(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile) {
+    JavaRef<jobject> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetBoolean(prefs::kCaretBrowsingEnabled);
 }
@@ -22,7 +22,7 @@ static bool JNI_AccessibilitySettingsBridge_IsCaretBrowsingEnabled(
 // static
 static void JNI_AccessibilitySettingsBridge_SetCaretBrowsingEnabled(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile,
+    JavaRef<jobject> j_profile,
     bool enabled) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   profile->GetPrefs()->SetBoolean(prefs::kCaretBrowsingEnabled, enabled);
@@ -32,7 +32,7 @@ static void JNI_AccessibilitySettingsBridge_SetCaretBrowsingEnabled(
 static void
 JNI_AccessibilitySettingsBridge_SetShowCaretBrowsingDialogPreference(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile,
+    JavaRef<jobject> j_profile,
     bool enabled) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   profile->GetPrefs()->SetBoolean(prefs::kShowCaretBrowsingDialog, enabled);
@@ -41,7 +41,7 @@ JNI_AccessibilitySettingsBridge_SetShowCaretBrowsingDialogPreference(
 // static
 static bool JNI_AccessibilitySettingsBridge_IsShowCaretBrowsingDialogPreference(
     JNIEnv* env,
-    const JavaRef<jobject>& j_profile) {
+    JavaRef<jobject> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetBoolean(prefs::kShowCaretBrowsingDialog);
 }

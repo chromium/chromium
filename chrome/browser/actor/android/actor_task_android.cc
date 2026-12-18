@@ -23,7 +23,7 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/actor/android/jni_headers/ActorTask_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace actor {
 
@@ -48,7 +48,7 @@ ActorTaskAndroid* ActorTaskAndroid::GetForTask(ActorTask* task) {
 }
 
 ActorTaskAndroid::ActorTaskAndroid(ActorTask* task) : task_(task) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
       env,
       Java_ActorTask_Constructor(
@@ -58,7 +58,7 @@ ActorTaskAndroid::ActorTaskAndroid(ActorTask* task) : task_(task) {
 }
 
 ActorTaskAndroid::~ActorTaskAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ActorTask_clearNativePtr(env, java_obj_);
   task_ = nullptr;
 }

@@ -23,14 +23,15 @@ void DataSharingUIDelegateAndroid::HandleShareURLIntercepted(
     const GURL& url,
     std::unique_ptr<ShareURLInterceptionContext> context) {
   LazyInitializeIfNeeded();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DataSharingUiDelegateAndroid_handleShareURLIntercepted(env, java_obj_,
                                                               url);
 }
 
-ScopedJavaLocalRef<jobject> DataSharingUIDelegateAndroid::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject>
+DataSharingUIDelegateAndroid::GetJavaObject() {
   LazyInitializeIfNeeded();
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 void DataSharingUIDelegateAndroid::LazyInitializeIfNeeded() {
@@ -38,7 +39,7 @@ void DataSharingUIDelegateAndroid::LazyInitializeIfNeeded() {
     return;
   }
   // TODO(ritikagup): Add UMA metrics to track number of times init happens.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_profile = profile_->GetJavaObject();
   java_obj_.Reset(env,
                   Java_DataSharingUiDelegateAndroid_create(env, j_profile));

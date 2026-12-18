@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace enterprise_connectors {
 
@@ -32,7 +32,7 @@ class ScopedFakeAttestationTokenGenerator {
   ~ScopedFakeAttestationTokenGenerator();
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> previous_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> previous_delegate_;
 };
 
 }  // namespace enterprise_connectors

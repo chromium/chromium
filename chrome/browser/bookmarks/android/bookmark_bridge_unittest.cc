@@ -7,8 +7,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -46,6 +44,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/clipboard_url_info.h"
@@ -53,11 +52,11 @@
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "url/gurl.h"
 
-using base::android::AttachCurrentThread;
 using bookmarks::BookmarkModel;
 using bookmarks::BookmarkNode;
 using bookmarks::ManagedBookmarkService;
 using bookmarks::android::JavaBookmarkIdCreateBookmarkId;
+using jni_zero::AttachCurrentThread;
 using testing::ElementsAre;
 using testing::IsNull;
 using testing::NotNull;
@@ -1035,7 +1034,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
       AddURL(bar, /*index=*/0, u"Source", GURL("https://jni.example/"));
   bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
 
-  auto can_paste_jni = [&](const base::android::JavaRef<jobject>& parent_id) {
+  auto can_paste_jni = [&](jni_zero::JavaRef<jobject> parent_id) {
     base::test::TestFuture<bool> future;
     bookmark_bridge()->CanPasteFromClipboard(env, parent_id,
                                              future.GetCallback());
@@ -1046,7 +1045,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
       local_or_syncable_reading_list_manager()->GetRoot();
   EXPECT_FALSE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
       env, reading_list_root->id(), bookmarks::BOOKMARK_TYPE_READING_LIST)));
-  EXPECT_FALSE(can_paste_jni(base::android::ScopedJavaLocalRef<jobject>()));
+  EXPECT_FALSE(can_paste_jni(jni_zero::ScopedJavaLocalRef<jobject>()));
   EXPECT_TRUE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
       env, bar->id(), bookmarks::BOOKMARK_TYPE_NORMAL)));
 }
@@ -1141,7 +1140,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniPasteFiltersNonNormalAndNull) {
   const BookmarkNode* reading_list_root =
       local_or_syncable_reading_list_manager()->GetRoot();
   bookmark_bridge()->PasteFromClipboard(
-      env, base::android::ScopedJavaLocalRef<jobject>(), /*index=*/0);
+      env, jni_zero::ScopedJavaLocalRef<jobject>(), /*index=*/0);
   bookmark_bridge()->PasteFromClipboard(
       env,
       JavaBookmarkIdCreateBookmarkId(env, reading_list_root->id(),

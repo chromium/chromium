@@ -122,10 +122,10 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_bridge.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_omnibox_query_helper.h"
 #include "chrome/browser/lens/jni_headers/LensSupportStatusHelper_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/device_form_factor.h"
 #else  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
@@ -677,7 +677,7 @@ bool ChromeAutocompleteProviderClient::IsIncognitoModeAvailable() const {
 bool ChromeAutocompleteProviderClient::IsLensEnabled() const {
 #if BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(lens::features::kLensOverlayAndroid)) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return Java_LensSupportStatusHelper_isLensSearchSupported(
         env, profile_->GetJavaObject(),
         profile_->IsPrimaryOTRProfileWithRegularParent());

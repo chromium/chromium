@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -69,6 +68,7 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/common/content_features.h"
 #include "net/base/filename_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/device_form_factor.h"
@@ -84,13 +84,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/DownloadController_jni.h"
 
-using base::android::ScopedJavaLocalRef;
 using content::BrowserContext;
 using content::BrowserThread;
 using content::ContextMenuParams;
 using content::DownloadManager;
 using content::WebContents;
 using download::DownloadItem;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 // Guards download_controller_
@@ -454,7 +454,7 @@ void DownloadController::StartAndroidDownload(
     const DownloadInfo& info) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::u16string file_name =
       net::GetSuggestedFilename(info.url, info.content_disposition,
                                 std::string(),  // referrer_charset
@@ -482,7 +482,7 @@ void DownloadController::OnDownloadStarted(DownloadItem* download_item) {
         !NewNavigationObserver::GetInstance()->HasNewNavigation(web_contents)) {
       TabAndroid* tab = TabAndroid::FromWebContents(web_contents);
       if (tab) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         ScopedJavaLocalRef<jobject> j_item =
             DownloadManagerService::CreateJavaDownloadInfo(env, download_item);
         Java_DownloadController_onPdfDownloadStarted(
@@ -651,7 +651,7 @@ void DownloadController::EnableVerifyAppsDone(
 }
 
 void DownloadController::OnDownloadComplete(download::DownloadItem* item) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_item =
       DownloadManagerService::CreateJavaDownloadInfo(env, item);
   // Multiple OnDownloadUpdated() notifications may be issued while the
@@ -682,7 +682,7 @@ void DownloadController::OnDownloadComplete(download::DownloadItem* item) {
 }
 
 void DownloadController::OnDownloadFailed(download::DownloadItem* item) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_item =
       DownloadManagerService::CreateJavaDownloadInfo(env, item);
   // Keep observing resumable downloads so a later auto-resumption still

@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
@@ -16,6 +15,7 @@
 #include "chrome/browser/download/android/download_controller.h"
 #include "chrome/browser/download/android/download_dialog_utils.h"
 #include "components/url_formatter/elide_url.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -23,14 +23,14 @@
 #include "chrome/browser/download/android/jni_headers/PolicyWarningDownloadDialogBridge_jni.h"
 
 PolicyWarningDownloadDialogBridge::PolicyWarningDownloadDialogBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_PolicyWarningDownloadDialogBridge_create(
       env, reinterpret_cast<intptr_t>(this)));
 }
 
 PolicyWarningDownloadDialogBridge::~PolicyWarningDownloadDialogBridge() {
   Java_PolicyWarningDownloadDialogBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 void PolicyWarningDownloadDialogBridge::Show(
@@ -47,7 +47,7 @@ void PolicyWarningDownloadDialogBridge::Show(
   download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PolicyWarningDownloadDialogBridge_showDialog(
       env, java_object_, window_android->GetJavaObject(),
       download_item->GetGuid(),

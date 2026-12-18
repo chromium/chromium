@@ -7,7 +7,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -39,7 +38,7 @@ class ContextualTasksBridge {
  public:
   DECLARE_USER_DATA(ContextualTasksBridge);
 
-  ContextualTasksBridge(const jni_zero::JavaRef<jobject>& obj,
+  ContextualTasksBridge(jni_zero::JavaRef<jobject> obj,
                         BrowserWindowInterface* window,
                         Profile* profile);
   ~ContextualTasksBridge();

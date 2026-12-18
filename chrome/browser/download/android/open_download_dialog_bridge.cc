@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
@@ -19,30 +18,29 @@
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/download_item_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/OpenDownloadDialogBridge_jni.h"
 
-using base::android::JavaRef;
-
 OpenDownloadDialogBridge::OpenDownloadDialogBridge(
     OpenDownloadDialogBridgeDelegate* delegate)
     : delegate_(delegate) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_OpenDownloadDialogBridge_create(
       env, reinterpret_cast<intptr_t>(this)));
 }
 
 OpenDownloadDialogBridge::~OpenDownloadDialogBridge() {
-  Java_OpenDownloadDialogBridge_destroy(base::android::AttachCurrentThread(),
+  Java_OpenDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
                                         java_object_);
 }
 
 void OpenDownloadDialogBridge::Show(Profile* profile,
                                     const std::string& download_guid) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_OpenDownloadDialogBridge_showDialog(
       env, java_object_, profile->GetJavaObject(), download_guid);
 }

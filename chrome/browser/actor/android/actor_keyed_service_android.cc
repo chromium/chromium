@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -16,14 +15,15 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/actor/android/jni_headers/ActorKeyedServiceFactory_jni.h"
 #include "chrome/browser/actor/android/jni_headers/ActorKeyedService_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace actor {
 
@@ -94,8 +94,7 @@ ActorKeyedServiceAndroid::~ActorKeyedServiceAndroid() {
   Java_ActorKeyedService_clearNativePtr(env, java_obj_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-ActorKeyedServiceAndroid::GetJavaObject() {
+ScopedJavaLocalRef<jobject> ActorKeyedServiceAndroid::GetJavaObject() {
   return ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
@@ -113,8 +112,7 @@ int32_t ActorKeyedServiceAndroid::GetActiveTasksCount() {
   return static_cast<int32_t>(service_->GetActiveTasksCount());
 }
 
-base::android::ScopedJavaLocalRef<jobject> ActorKeyedServiceAndroid::GetTask(
-    int32_t task_id) {
+ScopedJavaLocalRef<jobject> ActorKeyedServiceAndroid::GetTask(int32_t task_id) {
   ActorTask* task = service_->GetTask(TaskId(task_id));
   if (!task) {
     return nullptr;
@@ -222,7 +220,7 @@ void CreateBackgroundTabForTask(
   auto j_callback = base::android::ToJniCallback(
       env, base::BindOnce(
                [](ActorKeyedService::CreateActorTabCallback callback,
-                  base::android::JavaRef<jobject> j_tab) {
+                  JavaRef<jobject> j_tab) {
                  tabs::TabInterface* tab = nullptr;
                  if (j_tab) {
                    if (TabAndroid* tab_android = TabAndroid::GetNativeTab(
@@ -256,7 +254,7 @@ void DiscardBackgroundTabForTask(Profile* profile,
 
 void ActorKeyedServiceAndroid::OnMessageTriggerTaskStopped(
     const std::string& glic_trigger_message_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_ActorKeyedService_onMessageTriggerTaskStopped(env, java_obj_,
                                                      glic_trigger_message_id);
 }

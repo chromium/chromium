@@ -663,7 +663,7 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
 
     if (filter_builder->MatchesMostOriginsAndDomains()) {
 #if BUILDFLAG(IS_ANDROID)
-      Java_PackageHash_onCookiesDeleted(base::android::AttachCurrentThread(),
+      Java_PackageHash_onCookiesDeleted(jni_zero::AttachCurrentThread(),
                                         profile_->GetJavaObject());
 #endif
     }
@@ -1202,8 +1202,8 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
                 CreateTaskCompletionClosure(TracingDataType::kOfflinePages)));
 
       // Deletes the recent search entries for Android Settings.
-      Java_RecentSearchQueue_deleteDiskData(
-          base::android::AttachCurrentThread(), profile_->GetJavaObject());
+      Java_RecentSearchQueue_deleteDiskData(jni_zero::AttachCurrentThread(),
+                                            profile_->GetJavaObject());
     }
 #endif
 

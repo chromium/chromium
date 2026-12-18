@@ -5,7 +5,6 @@
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_bridge.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
@@ -182,7 +181,7 @@ void OnImageRetrievedForAskGoogle(
 DEFINE_USER_DATA(ContextualTasksBridge);
 
 static int64_t JNI_ContextualTasksBridge_Init(
-    const jni_zero::JavaRef<jobject>& caller,
+    jni_zero::JavaRef<jobject> caller,
     BrowserWindowInterface* browser_window,
     Profile* profile) {
   CHECK(browser_window);
@@ -200,7 +199,7 @@ ContextualTasksBridge* ContextualTasksBridge::From(
 }
 
 ContextualTasksBridge::ContextualTasksBridge(
-    const jni_zero::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     BrowserWindowInterface* browser_window,
     Profile* profile)
     : profile_(profile),
@@ -338,7 +337,7 @@ void ContextualTasksBridge::UndoClose() {
 }
 
 void ContextualTasksBridge::StartPlatformVoiceRecognition() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksBridge_startVoiceRecognition(env, java_obj_);
 }
 
@@ -347,12 +346,12 @@ void ContextualTasksBridge::OnVoiceTranscribed(const std::string& query) {
 }
 
 void ContextualTasksBridge::NotifyShowUndoSnackbar() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksBridge_showUndoSnackbar(env, java_obj_);
 }
 
 void ContextualTasksBridge::NotifyOpenFeedbackUi(const GURL& page_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksBridge_openFeedbackUi(env, java_obj_, page_url.spec());
 }
 

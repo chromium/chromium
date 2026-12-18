@@ -4,9 +4,7 @@
 
 #include "chrome/browser/extensions/api/messaging/android/native_messaging_manager.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "extensions/common/extension.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -18,16 +16,15 @@
 namespace extensions {
 
 static jni_zero::JniUniquePtr<NativeMessagingManager>
-JNI_NativeMessagingManager_Initialize(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_object,
-    Profile* profile) {
+JNI_NativeMessagingManager_Initialize(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> j_object,
+                                      Profile* profile) {
   return jni_zero::MakeUnique<NativeMessagingManager>(env, j_object, profile);
 }
 
 NativeMessagingManager::NativeMessagingManager(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object,
+    jni_zero::JavaRef<jobject> j_object,
     Profile* profile)
     : java_peer_(env, j_object) {
   extension_registry_observation_.Observe(ExtensionRegistry::Get(profile));
@@ -39,7 +36,7 @@ void NativeMessagingManager::OnExtensionUnloaded(
     content::BrowserContext* browser_context,
     const Extension* extension,
     UnloadedExtensionReason reason) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NativeMessagingManager_onExtensionUnloaded(env, java_peer_,
                                                   extension->id());
 }

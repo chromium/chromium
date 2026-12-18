@@ -6,12 +6,12 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/metrics/histogram_macros_local.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/MinidumpUploadServiceImpl_jni.h"
@@ -48,13 +48,13 @@ CrashUploadListAndroid::~CrashUploadListAndroid() = default;
 
 // static
 bool CrashUploadListAndroid::BrowserCrashMetricsInitialized() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MinidumpUploadServiceImpl_browserCrashMetricsInitialized(env);
 }
 
 // static
 bool CrashUploadListAndroid::DidBrowserCrashRecently() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MinidumpUploadServiceImpl_didBrowserCrashRecently(env);
 }
 
@@ -71,7 +71,7 @@ CrashUploadListAndroid::LoadUploadList() {
 }
 
 void CrashUploadListAndroid::RequestSingleUpload(const std::string& local_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MinidumpUploadServiceImpl_tryUploadCrashDumpWithLocalId(env, local_id);
 }
 

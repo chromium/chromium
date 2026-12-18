@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "base/strings/utf_string_conversions.h"
@@ -24,14 +23,14 @@
 #include "chrome/browser/download/android/jni_headers/DangerousDownloadDialogBridge_jni.h"
 
 DangerousDownloadDialogBridge::DangerousDownloadDialogBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
       Java_DangerousDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
 }
 
 DangerousDownloadDialogBridge::~DangerousDownloadDialogBridge() {
-  Java_DangerousDownloadDialogBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+  Java_DangerousDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                             java_object_);
 }
 
 void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
@@ -44,7 +43,7 @@ void DangerousDownloadDialogBridge::Show(download::DownloadItem* download_item,
   download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_DangerousDownloadDialogBridge_showDialog(
       env, java_object_,
@@ -79,7 +78,7 @@ void DangerousDownloadDialogBridge::DismissDialog(
   if (iter != download_items_.end()) {
     download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_DangerousDownloadDialogBridge_dismissDialog(env, java_object_,
                                                      download_item->GetGuid());
   }

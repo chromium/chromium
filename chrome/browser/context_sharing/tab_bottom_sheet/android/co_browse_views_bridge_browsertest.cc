@@ -5,7 +5,6 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
@@ -28,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace context_sharing {
 
@@ -89,8 +89,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(tab_list2);
 
   // 3. Create the provider.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> provider =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> provider =
       Java_TestCoBrowseComponentProvider_Constructor(env);
 
   // 4. Create CoBrowseViewsBridge on tab1.
@@ -102,7 +102,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // 5. Set web contents to nullptr (inactive state, placeholder is shown).
   views_bridge.SetWebContents(nullptr, /*request_focus=*/false);
-  base::android::ScopedJavaLocalRef<jobject> j_views_before =
+  jni_zero::ScopedJavaLocalRef<jobject> j_views_before =
       views_bridge.GetCoBrowseViews();
   ASSERT_FALSE(j_views_before.is_null());
 
@@ -112,7 +112,7 @@ IN_PROC_BROWSER_TEST_F(
   // 7. Verify the Java views were proactively recreated on the new window
   // (which means j_views_before and j_views_after refer to different Java
   // objects).
-  base::android::ScopedJavaLocalRef<jobject> j_views_after =
+  jni_zero::ScopedJavaLocalRef<jobject> j_views_after =
       views_bridge.GetCoBrowseViews();
   ASSERT_FALSE(j_views_after.is_null());
   EXPECT_FALSE(j_views_before.IsSameObject(env, j_views_after));
@@ -148,8 +148,8 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   ASSERT_TRUE(tab_list2);
 
   // 3. Create the provider.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> provider =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> provider =
       Java_TestCoBrowseComponentProvider_Constructor(env);
 
   // 4. Create `CoBrowseViewsBridge` on `tab1` without calling
@@ -179,8 +179,8 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
     return tab->GetContents()->GetTopLevelNativeWindow() != nullptr;
   }));
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> provider =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> provider =
       Java_TestCoBrowseComponentProvider_Constructor(env);
 
   int close_count = 0;
@@ -224,11 +224,11 @@ IN_PROC_BROWSER_TEST_F(CoBrowseViewsBridgeBrowserTest,
   ASSERT_TRUE(tab1->IsActivated());
   ASSERT_FALSE(tab2->IsActivated());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TestCoBrowseComponentProvider_setUsePlaceholderForTesting(env, true);
   base::ScopedClosureRunner reset_placeholder(base::BindOnce([]() {
     Java_TestCoBrowseComponentProvider_setUsePlaceholderForTesting(
-        base::android::AttachCurrentThread(), false);
+        jni_zero::AttachCurrentThread(), false);
   }));
 
   // Views created for an inactive tab with null WebContents do not show the

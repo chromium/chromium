@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_set.h"
@@ -74,7 +73,7 @@ AuxiliarySearchTopSiteProviderBridge::~AuxiliarySearchTopSiteProviderBridge() {
 
 void AuxiliarySearchTopSiteProviderBridge::SetObserverAndTrigger(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_ref_obj) {
+    jni_zero::JavaRef<jobject> j_ref_obj) {
   observer_ = jni_zero::ScopedJavaGlobalRef<jobject>(j_ref_obj);
 
   CHECK(most_visited_sites_);
@@ -104,7 +103,7 @@ void AuxiliarySearchTopSiteProviderBridge::OnURLsAvailable(
         sections) {
   CHECK(most_visited_sites_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
   // Uses only personalized tiles for auxiliary search.
   auto it = sections.find(ntp_tiles::SectionType::PERSONALIZED);
@@ -137,7 +136,7 @@ void AuxiliarySearchTopSiteProviderBridge::OnURLsAvailable(
 
 void AuxiliarySearchTopSiteProviderBridge::OnIconMadeAvailable(
     const GURL& site_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AuxiliarySearchTopSiteProviderBridge_onIconMadeAvailable(env, observer_,
                                                                 site_url);
 }

@@ -9,7 +9,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -23,6 +22,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/gfx/geometry/rect.h"
@@ -257,7 +257,7 @@ TEST_F(BrowserHandlerAndroidTest,
   BrowserWindowInterface* live_window = reinterpret_cast<
       BrowserWindowInterface*>(
       Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          base::android::AttachCurrentThread(), /*taskId=*/1,
+          jni_zero::AttachCurrentThread(), /*taskId=*/1,
           profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
   SessionID live_id = live_window->GetSessionID();
@@ -267,7 +267,7 @@ TEST_F(BrowserHandlerAndroidTest,
   EXPECT_EQ(live_window->GetWindow(), resolved);
 
   Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      base::android::AttachCurrentThread(), /*taskId=*/1);
+      jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST_F(BrowserHandlerAndroidTest,
@@ -277,7 +277,7 @@ TEST_F(BrowserHandlerAndroidTest,
   BrowserWindowInterface* live_window = reinterpret_cast<
       BrowserWindowInterface*>(
       Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          base::android::AttachCurrentThread(), /*taskId=*/1,
+          jni_zero::AttachCurrentThread(), /*taskId=*/1,
           profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
   SessionID unregistered_window_id = SessionID::NewUnique();
@@ -287,7 +287,7 @@ TEST_F(BrowserHandlerAndroidTest,
                          unregistered_window_id.id()));
 
   Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      base::android::AttachCurrentThread(), /*taskId=*/1);
+      jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST_F(BrowserHandlerAndroidTest,
@@ -366,7 +366,7 @@ TEST_F(BrowserHandlerAndroidTest,
   BrowserWindowInterface* live_window = reinterpret_cast<
       BrowserWindowInterface*>(
       Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          base::android::AttachCurrentThread(), /*taskId=*/1,
+          jni_zero::AttachCurrentThread(), /*taskId=*/1,
           profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
 
@@ -394,7 +394,7 @@ TEST_F(BrowserHandlerAndroidTest,
   EXPECT_FALSE(fallback_window.IsMinimized());
 
   Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      base::android::AttachCurrentThread(), /*taskId=*/1);
+      jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST(BrowserHandlerAndroidBoundsTest, BuildsBoundsAndStateFromWindow) {

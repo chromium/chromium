@@ -17,7 +17,7 @@ class BrowserWindowInterface;
 
 static void JNI_DevToolsWindowAndroid_OpenDevTools(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
@@ -31,7 +31,7 @@ static void JNI_DevToolsWindowAndroid_OpenDevTools(
 
 static void JNI_DevToolsWindowAndroid_OpenDevToolsConsole(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
@@ -45,7 +45,7 @@ static void JNI_DevToolsWindowAndroid_OpenDevToolsConsole(
 
 static void JNI_DevToolsWindowAndroid_OpenDevToolsInspect(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
@@ -59,8 +59,8 @@ static void JNI_DevToolsWindowAndroid_OpenDevToolsInspect(
 
 static bool JNI_DevToolsWindowAndroid_IsDevToolsAllowedFor(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_profile,
-    const jni_zero::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_profile,
+    jni_zero::JavaRef<jobject> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   Profile* profile = Profile::FromJavaObject(java_profile);
   content::WebContents* web_contents =
@@ -74,7 +74,7 @@ static bool JNI_DevToolsWindowAndroid_IsDevToolsAllowedFor(
 
 static void JNI_DevToolsWindowAndroid_AttachToBrowser(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& java_web_contents,
+    jni_zero::JavaRef<jobject> java_web_contents,
     BrowserWindowInterface* browser_window) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =

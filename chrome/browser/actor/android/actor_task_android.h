@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace actor {
 
@@ -28,7 +28,7 @@ class ActorTaskAndroid : public base::SupportsUserData::Data {
   ActorTaskAndroid(const ActorTaskAndroid&) = delete;
   ActorTaskAndroid& operator=(const ActorTaskAndroid&) = delete;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Returns the ID of the Gemini conversation that started the task, if any.
   // TODO(crbug.com/587917726): Expose the task's conversation to Java instead,
@@ -48,7 +48,7 @@ class ActorTaskAndroid : public base::SupportsUserData::Data {
   bool HasHeadlessSurface() const;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   raw_ptr<ActorTask> task_;
 };
 

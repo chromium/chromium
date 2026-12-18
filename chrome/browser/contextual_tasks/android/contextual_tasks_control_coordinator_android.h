@@ -5,21 +5,20 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_CONTROL_COORDINATOR_ANDROID_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_CONTROL_COORDINATOR_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/scoped_observation.h"
 #include "base/uuid.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace contextual_tasks {
 
 class ContextualTasksControlCoordinatorAndroid
     : public ContextualTasksService::Observer {
  public:
-  ContextualTasksControlCoordinatorAndroid(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& obj,
-      Profile* profile);
+  ContextualTasksControlCoordinatorAndroid(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> obj,
+                                           Profile* profile);
   ~ContextualTasksControlCoordinatorAndroid() override;
 
   ContextualTasksControlCoordinatorAndroid(

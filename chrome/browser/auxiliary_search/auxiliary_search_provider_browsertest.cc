@@ -4,7 +4,6 @@
 
 #include "chrome/browser/auxiliary_search/auxiliary_search_provider.h"
 
-#include "base/android/jni_android.h"
 #include "base/run_loop.h"
 #include "chrome/browser/android/persisted_tab_data/persisted_tab_data_android.h"
 #include "chrome/browser/android/persisted_tab_data/sensitivity_persisted_tab_data_android.h"

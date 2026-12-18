@@ -7,11 +7,11 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/observer_list_types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
 
@@ -55,7 +55,7 @@ class TabBottomSheetBridge {
 
   // Triggers the bottom sheet to display on screen.
   // Returns true if the bottom sheet was successfully shown.
-  bool Show(const base::android::JavaRef<jobject>& co_browse_views,
+  bool Show(jni_zero::JavaRef<jobject> co_browse_views,
             bool animate,
             bool starts_expanded);
 
@@ -93,7 +93,7 @@ class TabBottomSheetBridge {
   TabAndroid* GetTabAndroid() const;
 
   raw_ptr<Observer> observer_;
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
   const raw_ref<tabs::TabInterface> tab_;
 };
 

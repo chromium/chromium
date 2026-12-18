@@ -7,12 +7,11 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/download/android/download_callback_validator.h"
 #include "components/download/public/common/download_item.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -52,7 +51,7 @@ class InsecureDownloadDialogBridge : public download::DownloadItem::Observer {
   DownloadCallbackValidator validator_;
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 #endif  // CHROME_BROWSER_DOWNLOAD_ANDROID_INSECURE_DOWNLOAD_DIALOG_BRIDGE_H_

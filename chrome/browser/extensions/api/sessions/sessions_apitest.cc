@@ -94,10 +94,10 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/test/test_support_jni_headers/TabWindowManagerNativeTestSupport_jni.h"
@@ -219,7 +219,7 @@ void CloseWindowAndWait(BrowserWindowInterface* window) {
 #if BUILDFLAG(IS_ANDROID)
   // On Android, headless TabModelSelector creation happens after
   // OnBrowserClosed(), so grab the ID here to check later.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   TabListInterface* tab_list = TabListInterface::From(window);
   ASSERT_TRUE(tab_list);
   TabModel* tab_model = static_cast<TabModel*>(tab_list);

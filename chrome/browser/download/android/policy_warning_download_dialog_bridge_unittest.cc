@@ -7,11 +7,11 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/files/file_path.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace {
@@ -86,7 +86,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
 
   PolicyWarningDownloadDialogBridge bridge;
   bridge.Show(&item_, /*window_android=*/nullptr);
-  bridge.Accepted(base::android::AttachCurrentThread(), guid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), guid);
 }
 
 TEST_F(PolicyWarningDownloadDialogBridgeTest,
@@ -109,7 +109,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
   // so PolicyWarningDownloadDialogBridge.java#showDialog synchronously calls
   // onCancel(), which invokes Cancelled() and removes the observer.
   bridge.Show(&item_, window->get());
-  bridge.Accepted(base::android::AttachCurrentThread(), guid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), guid);
 }
 
 TEST_F(PolicyWarningDownloadDialogBridgeTest, Show_DuplicateItem_Suppressed) {
@@ -141,7 +141,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
   }
 
   ShowAndKeepTracked(&bridge, window->get());
-  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), kTrackedGuid);
 }
 
 TEST_F(
@@ -160,7 +160,7 @@ TEST_F(
 
   ShowAndKeepTracked(&bridge, window->get());
   bridge.OnDownloadDestroyed(&item_);
-  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), kTrackedGuid);
 }
 
 TEST_F(PolicyWarningDownloadDialogBridgeTest,
@@ -185,7 +185,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
   EXPECT_CALL(item_, ValidateDangerousDownload()).Times(0);
 
   PolicyWarningDownloadDialogBridge bridge;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge.Accepted(env, "unknown-guid");
   bridge.Cancelled(env, "unknown-guid");
 }
@@ -220,7 +220,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
   ShowAndKeepTracked(&bridge, window->get());
   ShowItemAndKeepTracked(&bridge, &second_item, window->get(),
                          "policy-stale-guid-2", "policy-tracked-guid-2");
-  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), kTrackedGuid);
   after_accept_first.Call();
 }
 
@@ -236,7 +236,7 @@ TEST_F(PolicyWarningDownloadDialogBridgeTest,
   ShowItemAndKeepTracked(&bridge, real_item.get(), window->get(), kStaleGuid,
                          kTrackedGuid);
   real_item.reset();
-  bridge.Accepted(base::android::AttachCurrentThread(), kTrackedGuid);
+  bridge.Accepted(jni_zero::AttachCurrentThread(), kTrackedGuid);
 }
 
 }  // namespace

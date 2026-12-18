@@ -14,12 +14,12 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace visited_url_ranking {
 class VisitedURLRankingService;
@@ -49,21 +49,19 @@ class AuxiliarySearchProvider : public KeyedService {
 
   ~AuxiliarySearchProvider() override;
 
-  void GetNonSensitiveTabs(
-      JNIEnv* env,
-      std::vector<TabAndroid*> tabs,
-      const base::android::JavaRef<jobject>& j_callback_obj) const;
+  void GetNonSensitiveTabs(JNIEnv* env,
+                           std::vector<TabAndroid*> tabs,
+                           jni_zero::JavaRef<jobject> j_callback_obj) const;
 
   void GetNonSensitiveHistoryData(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_callback_obj) const;
+      jni_zero::JavaRef<jobject> j_callback_obj) const;
 
   // Fetches CCTs after the given begin time from the history database.
-  void GetCustomTabs(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_url,
-      int64_t j_begin_time,
-      const base::android::JavaRef<jobject>& j_callback_obj) const;
+  void GetCustomTabs(JNIEnv* env,
+                     jni_zero::JavaRef<jobject> j_url,
+                     int64_t j_begin_time,
+                     jni_zero::JavaRef<jobject> j_callback_obj) const;
 
   // The visit IDs below are non-negative 63-bit values that are stable across
   // restarts, so donating the same entry again replaces its previous document.

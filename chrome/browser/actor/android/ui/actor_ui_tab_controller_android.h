@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_ACTOR_ANDROID_UI_ACTOR_UI_TAB_CONTROLLER_ANDROID_H_
 #define CHROME_BROWSER_ACTOR_ANDROID_UI_ACTOR_UI_TAB_CONTROLLER_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"

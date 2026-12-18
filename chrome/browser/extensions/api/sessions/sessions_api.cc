@@ -58,7 +58,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context.h"
@@ -67,6 +66,7 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
 #else
 #include "chrome/browser/ui/browser_live_tab_context.h"
@@ -261,11 +261,11 @@ void UpdateTabState(TabAndroid* saved_tab,
 
 // Uses JNI to unpack a Java RecentlyClosedWindowMetadata object.
 void UnpackRecentlyClosedWindowMetadata(
-    const base::android::JavaRef<jobject>& j_tab_model_and_timestamp,
-    base::android::ScopedJavaLocalRef<jobject>* j_tab_model,
+    jni_zero::JavaRef<jobject> j_tab_model_and_timestamp,
+    jni_zero::ScopedJavaLocalRef<jobject>* j_tab_model,
     int64_t* timestamp,
     int* instance_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   *j_tab_model = Java_RecentlyClosedWindowMetadata_getTabModel(
       env, j_tab_model_and_timestamp);
   *timestamp = Java_RecentlyClosedWindowMetadata_getTimestamp(
@@ -406,10 +406,10 @@ ExtensionFunction::ResponseAction SessionsGetRecentlyClosedFunction::Run() {
   // the time of the call, so pass a callback that will be invoked when window
   // state is available. The callback is invoked with null on error and when
   // there is no window available.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Don't filter by instance id.
   constexpr int instance_id = kInvalidWindowId;
-  base::OnceCallback<void(base::android::JavaRef<jobject>)> callback =
+  base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback =
       base::BindOnce(
           &SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow, this);
   Java_RecentlyClosedEntriesManager_getRecentlyClosedWindow(
@@ -431,7 +431,7 @@ ExtensionFunction::ResponseAction SessionsGetRecentlyClosedFunction::Run() {
 
 #if BUILDFLAG(IS_ANDROID)
 void SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow(
-    base::android::JavaRef<jobject> j_tab_model_and_timestamp) {
+    jni_zero::JavaRef<jobject> j_tab_model_and_timestamp) {
   if (j_tab_model_and_timestamp.is_null()) {
     // Error on the Java side, so no valid window to add.
     Respond(ArgumentList(GetRecentlyClosed::Results::Create(result_)));
@@ -439,7 +439,7 @@ void SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow(
   }
 
   // Unpack the Java object.
-  base::android::ScopedJavaLocalRef<jobject> j_tab_model;
+  jni_zero::ScopedJavaLocalRef<jobject> j_tab_model;
   int64_t timestamp = 0;
   int instance_id = kInvalidWindowId;
   UnpackRecentlyClosedWindowMetadata(j_tab_model_and_timestamp, &j_tab_model,
@@ -738,10 +738,10 @@ SessionsRestoreFunction::GetRestoredWindowResult(int window_id) {
 #if BUILDFLAG(IS_ANDROID)
 ExtensionFunction::ResponseAction
 SessionsRestoreFunction::QueryRecentlyClosedEntitiesManager(int instance_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Getting recently closed windows from Java is asynchronous. `this` is safe
   // because `SessionsRestoreFunction` is ref-counted.
-  base::OnceCallback<void(base::android::JavaRef<jobject>)> callback =
+  base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback =
       base::BindOnce(&SessionsRestoreFunction::OnGetRecentlyClosedWindow, this);
   Java_RecentlyClosedEntriesManager_getRecentlyClosedWindow(
       env, instance_id, std::move(callback));
@@ -755,7 +755,7 @@ SessionsRestoreFunction::QueryRecentlyClosedEntitiesManager(int instance_id) {
 }
 
 void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
-    base::android::JavaRef<jobject> j_tab_model_and_timestamp) {
+    jni_zero::JavaRef<jobject> j_tab_model_and_timestamp) {
   if (j_tab_model_and_timestamp.is_null()) {
     // Error on the Java side, so no valid window to restore.
     Respond(Error(kNoRecentlyClosedSessionsError));
@@ -763,7 +763,7 @@ void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
   }
 
   // Unpack the Java object.
-  base::android::ScopedJavaLocalRef<jobject> j_tab_model;
+  jni_zero::ScopedJavaLocalRef<jobject> j_tab_model;
   int64_t timestamp = 0;
   int instance_id = kInvalidWindowId;
   UnpackRecentlyClosedWindowMetadata(j_tab_model_and_timestamp, &j_tab_model,
@@ -1055,7 +1055,7 @@ SessionsEventRouter::SessionsEventRouter(Profile* profile)
   }
 
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Unretained is safe because the callback is cleared during destruction.
   base::RepeatingCallback<void(int64_t)> callback = base::BindRepeating(
       &SessionsEventRouter::OnRecentlyClosedUpdated, base::Unretained(this));
@@ -1073,7 +1073,7 @@ SessionsEventRouter::~SessionsEventRouter() {
 
 #if BUILDFLAG(IS_ANDROID)
   // Clear the Java callback for this profile.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_RecentlyClosedEntriesManager_clearNativeUpdatedCallback(env, profile_);
 #endif  // BUILDFLAG(IS_ANDROID)
 }

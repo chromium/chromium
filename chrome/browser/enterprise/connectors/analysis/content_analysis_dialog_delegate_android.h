@@ -10,13 +10,13 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate_base.h"
 #include "components/enterprise/connectors/core/common.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/modal_dialog_wrapper.h"
 #include "url/gurl.h"
 
@@ -70,7 +70,7 @@ class ContentAnalysisDialogDelegateAndroid
   std::optional<std::u16string> GetJustification() override;
 
   // Returns the Java dialog, which is null while the dialog is hidden.
-  const base::android::JavaRef<jobject>& java_bridge_for_testing() const {
+  const jni_zero::JavaRef<jobject>& java_bridge_for_testing() const {
     return java_bridge_;
   }
 
@@ -132,7 +132,7 @@ class ContentAnalysisDialogDelegateAndroid
 
   // Java counterpart. Non-null exactly while a Java dialog is registered with
   // a `ModalDialogManager`, i.e. is showing or queued to be shown.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 
   // Run once when the dialog is closed. Non-null once `ShowDialog()` has been
   // called, including while the dialog is hidden, so the controller sees the

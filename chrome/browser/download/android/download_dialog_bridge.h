@@ -7,12 +7,11 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/download/download_dialog_types.h"
 #include "net/base/network_change_notifier.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 
 class Profile;
@@ -63,7 +62,7 @@ class DownloadDialogBridge {
   void CompleteSelection(DownloadDialogResult result);
 
   bool is_dialog_showing_;
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   DialogCallback dialog_callback_;
 };
 

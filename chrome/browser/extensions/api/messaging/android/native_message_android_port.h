@@ -9,13 +9,13 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "extensions/browser/api/messaging/message_port.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/messaging/message.h"
 #include "extensions/common/api/messaging/port_id.h"
 #include "extensions/common/api/messaging/signing_certificate.h"
 #include "extensions/common/extension_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -64,7 +64,7 @@ class NativeMessageAndroidPort : public MessagePort {
       const ExtensionId& extension_id,
       const SigningCertificates& android_certificates);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_peer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_peer_;
 };
 
 }  // namespace extensions

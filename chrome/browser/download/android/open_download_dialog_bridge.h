@@ -5,12 +5,11 @@
 #ifndef CHROME_BROWSER_DOWNLOAD_ANDROID_OPEN_DOWNLOAD_DIALOG_BRIDGE_H_
 #define CHROME_BROWSER_DOWNLOAD_ANDROID_OPEN_DOWNLOAD_DIALOG_BRIDGE_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/download/android/download_callback_validator.h"
 #include "chrome/browser/download/download_target_determiner_delegate.h"
 #include "components/download/public/common/download_item.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class OpenDownloadDialogBridgeDelegate;
 class Profile;
@@ -36,7 +35,7 @@ class OpenDownloadDialogBridge : public download::DownloadItem::Observer {
 
  private:
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   raw_ptr<OpenDownloadDialogBridgeDelegate> delegate_;
 };

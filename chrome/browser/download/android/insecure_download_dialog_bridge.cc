@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
@@ -24,7 +23,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/download/android/jni_headers/InsecureDownloadDialogBridge_jni.h"
 
-using base::android::JavaRef;
 using InsecureDownloadStatus = download::DownloadItem::InsecureDownloadStatus;
 
 // static
@@ -33,14 +31,14 @@ InsecureDownloadDialogBridge* InsecureDownloadDialogBridge::GetInstance() {
 }
 
 InsecureDownloadDialogBridge::InsecureDownloadDialogBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
       Java_InsecureDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
 }
 
 InsecureDownloadDialogBridge::~InsecureDownloadDialogBridge() {
-  Java_InsecureDownloadDialogBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+  Java_InsecureDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                            java_object_);
 }
 
 void InsecureDownloadDialogBridge::CreateDialog(
@@ -48,7 +46,7 @@ void InsecureDownloadDialogBridge::CreateDialog(
     const base::FilePath& base_name,
     ui::WindowAndroid* window_android,
     base::OnceCallback<void(bool /* accept */)> callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   intptr_t callback_id = reinterpret_cast<intptr_t>(
       new InsecureDownloadDialogCallback(std::move(callback)));
   validator_.AddJavaCallback(callback_id);

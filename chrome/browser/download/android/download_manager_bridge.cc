@@ -7,8 +7,8 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/download/android/jni_headers/DownloadManagerBridge_jni.h"
@@ -27,7 +27,7 @@ static void JNI_DownloadManagerBridge_OnAddCompletedDownloadDone(
 void DownloadManagerBridge::AddCompletedDownload(
     download::DownloadItem* download,
     AddCompletedDownloadCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Make copy on the heap so we can pass the pointer through JNI.
   intptr_t callback_id = reinterpret_cast<intptr_t>(
@@ -38,7 +38,7 @@ void DownloadManagerBridge::AddCompletedDownload(
 
 void DownloadManagerBridge::RemoveCompletedDownload(
     download::DownloadItem* download) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadManagerBridge_removeCompletedDownload(
       env, download->GetGuid(), download->GetFileExternallyRemoved());
 }

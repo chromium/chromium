@@ -4,7 +4,6 @@
 
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_test_feature.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_container_type.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_bridge.h"
@@ -13,13 +12,14 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace context_sharing {
 
 TabBottomSheetTestFeature::TabBottomSheetTestFeature(tabs::TabInterface* tab)
     : tab_(*tab) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> provider =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> provider =
       Java_TestCoBrowseComponentProvider_Constructor(env);
   views_bridge_ = std::make_unique<CoBrowseViewsBridge>(
       *tab, TabBottomSheetClientType::kUnknown,

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/check_deref.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
@@ -19,7 +18,7 @@
 // avoid 'specialization after instantiation' errors for ToJniType.
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/jni_headers/TabBottomSheetNativeInterface_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace context_sharing {
 
@@ -56,10 +55,9 @@ TabBottomSheetBridge::~TabBottomSheetBridge() {
   }
 }
 
-bool TabBottomSheetBridge::Show(
-    const base::android::JavaRef<jobject>& co_browse_views,
-    bool animate,
-    bool starts_expanded) {
+bool TabBottomSheetBridge::Show(jni_zero::JavaRef<jobject> co_browse_views,
+                                bool animate,
+                                bool starts_expanded) {
   if (co_browse_views.is_null()) {
     return false;
   }

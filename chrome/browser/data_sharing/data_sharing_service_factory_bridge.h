@@ -5,11 +5,8 @@
 #ifndef CHROME_BROWSER_DATA_SHARING_DATA_SHARING_SERVICE_FACTORY_BRIDGE_H_
 #define CHROME_BROWSER_DATA_SHARING_DATA_SHARING_SERVICE_FACTORY_BRIDGE_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
-
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace data_sharing {
 
@@ -18,7 +15,8 @@ class DataSharingServiceFactoryBridge {
   DataSharingServiceFactoryBridge();
   ~DataSharingServiceFactoryBridge();
 
-  static ScopedJavaLocalRef<jobject> CreateJavaSDKDelegate(Profile* profile);
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSDKDelegate(
+      Profile* profile);
 };
 
 }  // namespace data_sharing

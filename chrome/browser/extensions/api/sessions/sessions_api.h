@@ -21,7 +21,7 @@
 #include "extensions/buildflags/buildflags.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -66,7 +66,7 @@ class SessionsGetRecentlyClosedFunction : public ExtensionFunction {
   api::sessions::Session CreateSessionModel(
       const sessions::tab_restore::Entry& entry);
 #if BUILDFLAG(IS_ANDROID)
-  void OnGetRecentlyClosedWindow(base::android::JavaRef<jobject> j_tab_model);
+  void OnGetRecentlyClosedWindow(jni_zero::JavaRef<jobject> j_tab_model);
 #endif  // BUILDFLAG(IS_ANDROID)
 
   size_t max_results_ = api::sessions::MAX_SESSION_RESULTS;
@@ -129,13 +129,13 @@ class SessionsRestoreFunction : public ExtensionFunction {
   ResponseAction QueryRecentlyClosedEntitiesManager(int instance_id);
 
   // Callback for `QueryRecentlyClosedEntitiesManager()`.
-  void OnGetRecentlyClosedWindow(base::android::JavaRef<jobject> j_tab_model);
+  void OnGetRecentlyClosedWindow(jni_zero::JavaRef<jobject> j_tab_model);
 
   // Callback for browser window creation.
   void OnBrowserWindowCreated(BrowserWindowInterface* browser);
 
   // A global reference to `TabModel` so it stays alive across callbacks.
-  base::android::ScopedJavaGlobalRef<jobject> global_ref_tab_model_;
+  jni_zero::ScopedJavaGlobalRef<jobject> global_ref_tab_model_;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

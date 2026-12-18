@@ -13,10 +13,10 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/test/test_support_jni_headers/OmniboxTestUtils_jni.h"
@@ -30,7 +30,7 @@ namespace {
 
 void SendToOmniboxAndSubmit(BrowserWindowInterface* browser, const GURL& url) {
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   TabListInterface* tab_list = TabListInterface::From(browser);
   CHECK(tab_list);
   TabModel* tab_model = static_cast<TabModel*>(tab_list);

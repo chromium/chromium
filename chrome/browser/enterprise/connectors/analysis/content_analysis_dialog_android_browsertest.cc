@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
@@ -28,6 +26,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
@@ -144,8 +143,8 @@ class ContentAnalysisDialogAndroidBrowserTest
   }
 
   static bool IsJavaDialog(ContentAnalysisDialogDelegateAndroid* dialog,
-                           const base::android::JavaRef<jobject>& java_dialog) {
-    return base::android::AttachCurrentThread()->IsSameObject(
+                           jni_zero::JavaRef<jobject> java_dialog) {
+    return jni_zero::AttachCurrentThread()->IsSameObject(
         dialog->java_bridge_for_testing().obj(), java_dialog.obj());
   }
 
@@ -209,7 +208,7 @@ IN_PROC_BROWSER_TEST_F(ContentAnalysisDialogAndroidBrowserTest,
   ContentAnalysisDialogDelegateAndroid* dialog = ShowDialog(contents);
   ASSERT_TRUE(controller_);
   ASSERT_TRUE(HasJavaDialog(dialog));
-  base::android::ScopedJavaGlobalRef<jobject> first_java_dialog(
+  jni_zero::ScopedJavaGlobalRef<jobject> first_java_dialog(
       dialog->java_bridge_for_testing());
 
   // A navigation that starts but never commits dismisses the Java dialog,

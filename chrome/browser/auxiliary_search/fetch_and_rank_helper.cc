@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -22,6 +21,7 @@
 #include "components/visited_url_ranking/public/url_visit_util.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/url_constants.h"
 
@@ -196,7 +196,7 @@ void FetchAndRankHelper::OnFetched(ResultStatus status,
 void FetchAndRankHelper::OnRanked(URLVisitsMetadata url_visits_metadata,
                                   ResultStatus status,
                                   std::vector<URLVisitAggregate> aggregates) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
   if (status != ResultStatus::kSuccess) {
     std::move(entries_callback_).Run(std::move(entries), url_visits_metadata);

@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "base/metrics/field_trial_params.h"
@@ -26,6 +25,7 @@
 #include "content/public/browser/download_manager_delegate.h"
 #include "net/base/mime_util.h"
 #include "third_party/blink/public/common/mime_util/mime_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -41,17 +41,17 @@ namespace {
 constexpr int kDefaultAutoResumptionSizeLimit = 10 * 1024 * 1024;  // 10 MB
 
 bool IsGenericMimeType(const std::string& mime_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MimeUtils_isGenericMimeType(env, mime_type);
 }
 
 bool CanAutoOpenMimeType(const std::string& mime_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MimeUtils_canAutoOpenMimeType(env, mime_type);
 }
 
 std::string GetPlatformExtensionForMimeType(const std::string& mime_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MimeUtils_getPlatformExtensionForMimeType(env, mime_type);
 }
 
@@ -126,7 +126,7 @@ static bool JNI_DownloadUtils_IsDownloadRestrictedByPolicy(Profile* profile) {
 // static
 base::FilePath DownloadUtils::GetUriStringForPath(
     const base::FilePath& file_path) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto uri_string =
       Java_DownloadUtils_getUriStringForPath(env, file_path.AsUTF8Unsafe());
   return base::FilePath(uri_string);
@@ -140,13 +140,13 @@ int DownloadUtils::GetAutoResumptionSizeLimit() {
 // static
 void DownloadUtils::OpenDownload(download::DownloadItem* item,
                                  DownloadOpenSource open_source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   content::BrowserContext* browser_context =
       content::DownloadItemUtils::GetBrowserContext(item);
   std::string original_url = item->GetOriginalUrl().SchemeIs(url::kDataScheme)
                                  ? std::string()
                                  : item->GetOriginalUrl().spec();
-  base::android::ScopedJavaLocalRef<jobject> otr_profile_id;
+  jni_zero::ScopedJavaLocalRef<jobject> otr_profile_id;
   if (browser_context && browser_context->IsOffTheRecord()) {
     Profile* profile = Profile::FromBrowserContext(browser_context);
     otr_profile_id = profile->GetOTRProfileID().ConvertToJavaOTRProfileID(env);
@@ -163,7 +163,7 @@ void DownloadUtils::OpenDownload(download::DownloadItem* item,
 std::string DownloadUtils::RemapGenericMimeType(const std::string& mime_type,
                                                 const GURL& url,
                                                 const std::string& file_name) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_MimeUtils_remapGenericMimeType(env, mime_type, url.spec(),
                                              file_name);
 }

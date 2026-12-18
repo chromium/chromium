@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
@@ -26,22 +25,20 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/DuplicateDownloadDialogBridge_jni.h"
 
-using base::android::JavaRef;
-
 // static
 DuplicateDownloadDialogBridge* DuplicateDownloadDialogBridge::GetInstance() {
   return base::Singleton<DuplicateDownloadDialogBridge>::get();
 }
 
 DuplicateDownloadDialogBridge::DuplicateDownloadDialogBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
       Java_DuplicateDownloadDialogBridge_create(env, jni_zero::MakeRaw(this)));
 }
 
 DuplicateDownloadDialogBridge::~DuplicateDownloadDialogBridge() {
-  Java_DuplicateDownloadDialogBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+  Java_DuplicateDownloadDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                             java_object_);
 }
 
 void DuplicateDownloadDialogBridge::Show(
@@ -52,8 +49,8 @@ void DuplicateDownloadDialogBridge::Show(
     content::WebContents* web_contents,
     DuplicateDownloadDialogCallback callback) {
   CHECK(web_contents, base::NotFatalUntil::M161);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> j_otr_profile_id;
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> j_otr_profile_id;
   ui::WindowAndroid* window_android = web_contents->GetTopLevelNativeWindow();
   if (!window_android) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(

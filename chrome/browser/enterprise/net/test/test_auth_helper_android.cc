@@ -9,7 +9,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/enterprise/net/browser_test_support_jni/EnterpriseProxyAndroidSigninBridge_jni.h"
 #include "components/signin/public/base/consent_level.h"
@@ -19,6 +18,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace enterprise::test {
 
@@ -32,15 +32,14 @@ class AndroidTestAuthHelper : public TestAuthHelper {
   void SetUpInProcessBrowserTestFixture(
       std::string_view default_access_token) override {
     Java_EnterpriseProxyAndroidSigninBridge_installFakeAccountManagerFacade(
-        base::android::AttachCurrentThread(),
-        std::string(default_access_token));
+        jni_zero::AttachCurrentThread(), std::string(default_access_token));
   }
 
   void SetUpOnMainThread(Profile* /*profile*/) override {}
 
   void TearDownOnMainThread() override {
     Java_EnterpriseProxyAndroidSigninBridge_resetFakeAccountManagerFacade(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   }
 
   void SignInPrimaryAccount(signin::IdentityManager* identity_manager,
@@ -50,7 +49,7 @@ class AndroidTestAuthHelper : public TestAuthHelper {
     signin::WaitForRefreshTokensLoaded(identity_manager);
 
     const GaiaId gaia_id = signin::GetTestGaiaIdForEmail(email);
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_EnterpriseProxyAndroidSigninBridge_addAccount(
         env, email, gaia_id.ToString(), hosted_domain);
     Java_EnterpriseProxyAndroidSigninBridge_setOverrideAccessToken(
@@ -78,7 +77,7 @@ class AndroidTestAuthHelper : public TestAuthHelper {
 
   void SimulateInvalidCredentials(const GaiaId& gaia_id) override {
     Java_EnterpriseProxyAndroidSigninBridge_setAccessTokenError(
-        base::android::AttachCurrentThread(), gaia_id.ToString(),
+        jni_zero::AttachCurrentThread(), gaia_id.ToString(),
         static_cast<int>(GoogleServiceAuthError::INVALID_GAIA_CREDENTIALS));
   }
 
@@ -86,7 +85,7 @@ class AndroidTestAuthHelper : public TestAuthHelper {
       signin::IdentityManager* identity_manager,
       const CoreAccountInfo& primary_account) override {
     Java_EnterpriseProxyAndroidSigninBridge_setAccessTokenError(
-        base::android::AttachCurrentThread(), primary_account.gaia.ToString(),
+        jni_zero::AttachCurrentThread(), primary_account.gaia.ToString(),
         static_cast<int>(GoogleServiceAuthError::NONE));
     signin::UpdatePersistentErrorOfRefreshTokenForAccount(
         identity_manager, primary_account.account_id,
@@ -96,13 +95,13 @@ class AndroidTestAuthHelper : public TestAuthHelper {
   size_t GetTokenFetchRequestCount() const override {
     return static_cast<size_t>(
         Java_EnterpriseProxyAndroidSigninBridge_getTokenRequestCount(
-            base::android::AttachCurrentThread()));
+            jni_zero::AttachCurrentThread()));
   }
 
   size_t GetUpdateCredentialsCount() const override {
     return static_cast<size_t>(
         Java_EnterpriseProxyAndroidSigninBridge_getUpdateCredentialsCount(
-            base::android::AttachCurrentThread()));
+            jni_zero::AttachCurrentThread()));
   }
 };
 

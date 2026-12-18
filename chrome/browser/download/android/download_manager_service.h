@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/singleton.h"
@@ -22,8 +21,7 @@
 #include "components/download/public/common/all_download_event_notifier.h"
 #include "components/download/public/common/in_progress_download_manager.h"
 #include "content/public/browser/download_manager.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 class ProfileKey;
@@ -46,7 +44,7 @@ class DownloadManagerService
 
   static DownloadManagerService* GetInstance();
 
-  static base::android::ScopedJavaLocalRef<jobject> CreateJavaDownloadInfo(
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaDownloadInfo(
       JNIEnv* env,
       download::DownloadItem* item);
 
@@ -60,9 +58,7 @@ class DownloadManagerService
   // Called to Initialize this object. If |is_profile_added| is false,
   // it means only a minimal browser is launched. OnProfileAdded() will
   // be called later when the profile is added.
-  void Init(JNIEnv* env,
-            const base::android::JavaRef<jobject>& obj,
-            bool is_profile_added);
+  void Init(JNIEnv* env, jni_zero::JavaRef<jobject> obj, bool is_profile_added);
 
   // Called when the profile is added to the ProfileManager and fully
   // initialized.
@@ -76,52 +72,52 @@ class DownloadManagerService
   // Called to open a download item whose GUID is equal to |jdownload_guid|.
   void OpenDownload(JNIEnv* env,
                     const std::string& download_guid,
-                    const JavaRef<jobject>& j_profile_key,
+                    jni_zero::JavaRef<jobject> j_profile_key,
                     int32_t source);
 
   // Called to resume downloading the item that has GUID equal to
   // |jdownload_guid|..
   void ResumeDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      const JavaRef<jobject>& j_profile_key);
+                      jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to cancel a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, retry after a while.
   void CancelDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      const JavaRef<jobject>& j_profile_key);
+                      jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to pause a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, do nothing as it is already paused.
   void PauseDownload(JNIEnv* env,
                      const std::string& download_guid,
-                     const JavaRef<jobject>& j_profile_key);
+                     jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to remove a download item that has GUID equal to |jdownload_guid|.
   void RemoveDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      const JavaRef<jobject>& j_profile_key);
+                      jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to rename a download item that has GUID equal to |id|.
   void RenameDownload(JNIEnv* env,
                       const std::string& id,
                       const std::string& name,
-                      const JavaRef<jobject>& callback,
-                      const JavaRef<jobject>& j_profile_key);
+                      jni_zero::JavaRef<jobject> callback,
+                      jni_zero::JavaRef<jobject> j_profile_key);
 
   // Returns whether or not the given download can be opened by the browser.
   bool IsDownloadOpenableInBrowser(JNIEnv* env,
-                                   const JavaRef<jstring>& jdownload_guid,
-                                   const JavaRef<jobject>& j_profile_key);
+                                   jni_zero::JavaRef<jstring> jdownload_guid,
+                                   jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to request that the DownloadManagerService return data about all
   // downloads in the user's history.
-  void GetAllDownloads(JNIEnv* env, const JavaRef<jobject>& j_profile_key);
+  void GetAllDownloads(JNIEnv* env, jni_zero::JavaRef<jobject> j_profile_key);
 
   // Called to update the last access time associated with a download.
   void UpdateLastAccessTime(JNIEnv* env,
                             const std::string& download_guid,
-                            const JavaRef<jobject>& j_profile_key);
+                            jni_zero::JavaRef<jobject> j_profile_key);
 
   // AllDownloadEventNotifier::Observer methods.
   void OnDownloadsInitialized(
@@ -231,7 +227,7 @@ class DownloadManagerService
   void InitializeForProfile(ProfileKey* profile_key);
 
   // Reference to the Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   bool is_manager_initialized_;
   bool is_pending_downloads_loaded_;

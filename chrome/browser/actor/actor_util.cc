@@ -49,9 +49,9 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
 #include "chrome/browser/android/tab_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace actor {
@@ -443,7 +443,7 @@ std::optional<bool> g_supports_headless_surface_creation_for_testing;
 bool IsBackgroundActuationEnabled() {
 #if BUILDFLAG(IS_ANDROID)
   return Java_ActorUtils_isBackgroundActuationEnabled(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 #else
   return false;
 #endif

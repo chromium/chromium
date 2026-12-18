@@ -42,7 +42,9 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/tab_contents/tab_contents_iterator.h"
 #else
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/image_descriptions/jni_headers/ImageDescriptionsController_jni.h"
 #endif
 
@@ -354,7 +356,7 @@ bool AccessibilityLabelsService::GetAndroidEnabledStatus() {
 
 static void JNI_ImageDescriptionsController_GetImageDescriptionsOnce(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_web_contents) {
+    jni_zero::JavaRef<jobject> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
 

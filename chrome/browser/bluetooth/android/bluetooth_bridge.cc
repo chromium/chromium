@@ -9,7 +9,7 @@
 
 static bool JNI_BluetoothBridge_IsWebContentsConnectedToBluetoothDevice(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   return web_contents->IsCapabilityActive(
@@ -18,7 +18,7 @@ static bool JNI_BluetoothBridge_IsWebContentsConnectedToBluetoothDevice(
 
 static bool JNI_BluetoothBridge_IsWebContentsScanningForBluetoothDevices(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_web_contents) {
+    jni_zero::JavaRef<jobject> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   return web_contents->IsCapabilityActive(

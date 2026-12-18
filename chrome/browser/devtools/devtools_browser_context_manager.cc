@@ -14,7 +14,6 @@
 #include "chrome/browser/profiles/profile_destroyer.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/android/flags/chrome_cached_flags.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -23,6 +22,7 @@
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -157,8 +157,8 @@ tabs::TabInterface* DevToolsBrowserContextManager::CreateTabForBrowserContext(
   if (!otr_profiles_.contains(context_id)) {
     return nullptr;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> tab_model_ref;
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> tab_model_ref;
   bool created = false;
   if (auto it = otr_tab_models_.find(context_id); it != otr_tab_models_.end()) {
     tab_model_ref.Reset(it->second);
@@ -172,8 +172,7 @@ tabs::TabInterface* DevToolsBrowserContextManager::CreateTabForBrowserContext(
       return nullptr;
     }
     otr_tab_models_.emplace(
-        context_id,
-        base::android::ScopedJavaGlobalRef<jobject>(env, tab_model_ref));
+        context_id, jni_zero::ScopedJavaGlobalRef<jobject>(env, tab_model_ref));
     created = true;
   }
   TabAndroid* new_tab = Java_DevToolsBrowserContextTabModel_createTab(
@@ -182,7 +181,7 @@ tabs::TabInterface* DevToolsBrowserContextManager::CreateTabForBrowserContext(
     if (created) {
       if (auto it = otr_tab_models_.find(context_id);
           it != otr_tab_models_.end()) {
-        base::android::ScopedJavaGlobalRef<jobject> tab_model =
+        jni_zero::ScopedJavaGlobalRef<jobject> tab_model =
             std::move(it->second);
         otr_tab_models_.erase(it);
         Java_DevToolsBrowserContextTabModel_destroy(env, tab_model);
@@ -333,11 +332,11 @@ void DevToolsBrowserContextManager::StopObservingProfileIfAny(
 #if BUILDFLAG(IS_ANDROID)
   auto tab_model_it = otr_tab_models_.find(context_id);
   if (tab_model_it != otr_tab_models_.end()) {
-    base::android::ScopedJavaGlobalRef<jobject> tab_model =
+    jni_zero::ScopedJavaGlobalRef<jobject> tab_model =
         std::move(tab_model_it->second);
     otr_tab_models_.erase(tab_model_it);
     if (!tab_model.is_null()) {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       Java_DevToolsBrowserContextTabModel_destroy(env, tab_model);
     }
   }

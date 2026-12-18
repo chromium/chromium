@@ -47,7 +47,7 @@ NativeMessageAndroidPort::NativeMessageAndroidPort(
     base::WeakPtr<ChannelDelegate> channel_delegate,
     const PortId& port_id)
     : MessagePort(std::move(channel_delegate), port_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_peer_.Reset(
       Java_NativeMessageAndroidPort_create(env, jni_zero::MakeRaw(this)));
 }
@@ -73,7 +73,7 @@ std::optional<std::string> NativeMessageAndroidPort::ConnectToApp(
   bool is_verified = delegate.GetVerifierSourceType(*extension) !=
                      ContentVerifierDelegate::VerifierSourceType::NONE;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_NativeMessageAndroidPort_connectToApp(
       env, java_peer_, profile, package_name, extension_id, is_verified,
       android_certificates);
@@ -81,7 +81,7 @@ std::optional<std::string> NativeMessageAndroidPort::ConnectToApp(
 
 NativeMessageAndroidPort::~NativeMessageAndroidPort() {
   if (!java_peer_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_NativeMessageAndroidPort_destroy(env, java_peer_);
     java_peer_.Reset();
   }
@@ -93,7 +93,7 @@ bool NativeMessageAndroidPort::IsValidPort() {
 
 void NativeMessageAndroidPort::DispatchOnMessage(Message message) {
   Java_NativeMessageAndroidPort_forwardMessageToApp(
-      base::android::AttachCurrentThread(), java_peer_, message.data());
+      jni_zero::AttachCurrentThread(), java_peer_, message.data());
 }
 
 void NativeMessageAndroidPort::PostMessageFromApp(const std::string& message) {

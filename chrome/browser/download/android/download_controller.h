@@ -22,7 +22,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/singleton.h"
 #include "chrome/browser/download/android/dangerous_download_dialog_bridge.h"
 #include "chrome/browser/download/android/download_callback_validator.h"

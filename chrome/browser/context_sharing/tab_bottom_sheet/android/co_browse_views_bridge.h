@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_CONTEXT_SHARING_TAB_BOTTOM_SHEET_ANDROID_CO_BROWSE_VIEWS_BRIDGE_H_
 #define CHROME_BROWSER_CONTEXT_SHARING_TAB_BOTTOM_SHEET_ANDROID_CO_BROWSE_VIEWS_BRIDGE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -14,6 +13,7 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_client_type.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/color/color_id.h"
 
 class TabAndroid;
@@ -35,18 +35,17 @@ namespace context_sharing {
 class CoBrowseViewsBridge : public content::WebContentsObserver {
  public:
   // Returns the Java View object from a CoBrowseViews object.
-  static base::android::ScopedJavaLocalRef<jobject> GetViewFromCoBrowseViews(
-      const base::android::JavaRef<jobject>& java_co_browse_views);
+  static jni_zero::ScopedJavaLocalRef<jobject> GetViewFromCoBrowseViews(
+      jni_zero::JavaRef<jobject> java_co_browse_views);
 
-  CoBrowseViewsBridge(
-      tabs::TabInterface& tab,
-      context_sharing::TabBottomSheetClientType client_type,
-      context_sharing::CoBrowseContainerType container_type,
-      const base::android::JavaRef<jobject>& bottom_sheet_content_provider,
-      bool enable_pinch_to_zoom,
-      ui::ColorId background_color_id,
-      ui::ColorId placeholder_elem_color_id,
-      base::RepeatingClosure close_callback = {});
+  CoBrowseViewsBridge(tabs::TabInterface& tab,
+                      context_sharing::TabBottomSheetClientType client_type,
+                      context_sharing::CoBrowseContainerType container_type,
+                      jni_zero::JavaRef<jobject> bottom_sheet_content_provider,
+                      bool enable_pinch_to_zoom,
+                      ui::ColorId background_color_id,
+                      ui::ColorId placeholder_elem_color_id,
+                      base::RepeatingClosure close_callback = {});
   ~CoBrowseViewsBridge() override;
 
   CoBrowseViewsBridge(const CoBrowseViewsBridge&) = delete;
@@ -65,7 +64,7 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   void SetIsLoading(bool is_loading);
 
   // Returns the Java CoBrowseViews object.
-  base::android::ScopedJavaLocalRef<jobject> GetCoBrowseViews();
+  jni_zero::ScopedJavaLocalRef<jobject> GetCoBrowseViews();
 
   // Returns true if the Java CoBrowseViews currently holds a non-null
   // WebContents reference.
@@ -97,8 +96,8 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   base::RepeatingClosure close_callback_;
   bool is_loading_ = false;
   bool is_tab_active_ = false;
-  base::android::ScopedJavaGlobalRef<jobject> java_co_browse_views_;
-  base::android::ScopedJavaGlobalRef<jobject> bottom_sheet_content_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_co_browse_views_;
+  jni_zero::ScopedJavaGlobalRef<jobject> bottom_sheet_content_provider_;
   raw_ptr<ui::WindowAndroid> window_android_ = nullptr;
   base::CallbackListSubscription tab_insert_subscription_;
   base::CallbackListSubscription tab_did_activate_subscription_;

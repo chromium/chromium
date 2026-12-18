@@ -4,7 +4,6 @@
 
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_control_coordinator_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
@@ -16,19 +15,17 @@
 namespace contextual_tasks {
 
 static jni_zero::JniUniquePtr<ContextualTasksControlCoordinatorAndroid>
-JNI_ContextualTasksControlCoordinator_Init(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
-    Profile* profile) {
+JNI_ContextualTasksControlCoordinator_Init(JNIEnv* env,
+                                           jni_zero::JavaRef<jobject> obj,
+                                           Profile* profile) {
   return jni_zero::MakeUnique<ContextualTasksControlCoordinatorAndroid>(
       env, obj, profile);
 }
 
 ContextualTasksControlCoordinatorAndroid::
-    ContextualTasksControlCoordinatorAndroid(
-        JNIEnv* env,
-        const jni_zero::JavaRef<jobject>& obj,
-        Profile* profile)
+    ContextualTasksControlCoordinatorAndroid(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> obj,
+                                             Profile* profile)
     : java_obj_(env, obj) {
   CHECK(profile, base::NotFatalUntil::M161);
   if (auto* service = ContextualTasksServiceFactory::GetForProfile(profile)) {
@@ -42,7 +39,7 @@ ContextualTasksControlCoordinatorAndroid::
 void ContextualTasksControlCoordinatorAndroid::OnTaskAdded(
     const ContextualTask& task,
     ContextualTasksService::TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksControlCoordinator_onTaskTitleChanged(
       env, java_obj_, task.GetTaskId().AsLowercaseString(), task.GetTitle());
 }
@@ -50,7 +47,7 @@ void ContextualTasksControlCoordinatorAndroid::OnTaskAdded(
 void ContextualTasksControlCoordinatorAndroid::OnTaskUpdated(
     const ContextualTask& task,
     ContextualTasksService::TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksControlCoordinator_onTaskTitleChanged(
       env, java_obj_, task.GetTaskId().AsLowercaseString(), task.GetTitle());
 }
@@ -58,7 +55,7 @@ void ContextualTasksControlCoordinatorAndroid::OnTaskUpdated(
 void ContextualTasksControlCoordinatorAndroid::OnTaskRemoved(
     const base::Uuid& task_id,
     ContextualTasksService::TriggerSource source) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextualTasksControlCoordinator_onTaskRemoved(
       env, java_obj_, task_id.AsLowercaseString());
 }

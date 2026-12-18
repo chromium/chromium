@@ -68,7 +68,7 @@ class AuxiliarySearchTopSiteProviderBridgeTest : public ::testing::Test {
 };
 
 TEST_F(AuxiliarySearchTopSiteProviderBridgeTest, AddAndRemoveObservers) {
-  auto j_ref = base::android::JavaRef<jobject>();
+  auto j_ref = jni_zero::JavaRef<jobject>();
   MockMostVisitedSites* mock_most_visited_sites =
       static_cast<MockMostVisitedSites*>(
           auxiliary_search_top_site_provider_bridge_->most_visited_sites_

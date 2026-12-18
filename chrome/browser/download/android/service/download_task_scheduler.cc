@@ -4,8 +4,8 @@
 
 #include "chrome/browser/download/android/service/download_task_scheduler.h"
 
-#include "base/android/jni_android.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/DownloadTaskScheduler_jni.h"
@@ -23,7 +23,7 @@ void DownloadTaskScheduler::ScheduleTask(DownloadTaskType task_type,
                                          int optimal_battery_percentage,
                                          int64_t window_start_time_seconds,
                                          int64_t window_end_time_seconds) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadTaskScheduler_scheduleTask(
       env, static_cast<int32_t>(task_type), require_unmetered_network,
       require_charging, optimal_battery_percentage, window_start_time_seconds,
@@ -33,7 +33,7 @@ void DownloadTaskScheduler::ScheduleTask(DownloadTaskType task_type,
 void DownloadTaskScheduler::CancelTask(DownloadTaskType task_type) {
   TRACE_EVENT0("download_service", "DownloadTaskScheduler.CancelTask");
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadTaskScheduler_cancelTask(env, static_cast<int32_t>(task_type));
 }
 

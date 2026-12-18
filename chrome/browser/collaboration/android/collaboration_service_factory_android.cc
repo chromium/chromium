@@ -4,16 +4,16 @@
 
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/collaboration/public/collaboration_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/collaboration/jni_headers/CollaborationServiceFactory_jni.h"
 
 namespace collaboration {
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_CollaborationServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   CollaborationService* service =

@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_COMMERCE_PRICE_TRACKING_ANDROID_PRICE_TRACKING_NOTIFICATION_BRIDGE_H_
 #define CHROME_BROWSER_COMMERCE_PRICE_TRACKING_ANDROID_PRICE_TRACKING_NOTIFICATION_BRIDGE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/supports_user_data.h"
 #include "components/optimization_guide/core/hints/push_notification_manager.h"
 #include "components/optimization_guide/proto/common_types.pb.h"
 #include "components/optimization_guide/proto/push_notification.pb.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class BrowserContext;
@@ -38,7 +38,7 @@ class PriceTrackingNotificationBridge
   explicit PriceTrackingNotificationBridge(Profile* profile);
 
   // The Java object, owned by the native object.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 #endif  // CHROME_BROWSER_COMMERCE_PRICE_TRACKING_ANDROID_PRICE_TRACKING_NOTIFICATION_BRIDGE_H_

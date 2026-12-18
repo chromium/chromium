@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/flat_map.h"
@@ -28,6 +27,7 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace {
@@ -68,14 +68,14 @@ class JavaTokensReaderResultScopedOverride {
   JavaTokensReaderResultScopedOverride(
       enterprise_auth::EntraProviderAndroid::Status result_code,
       const std::string& result) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     enterprise_auth::
         Java_PlatformAuthEntraTokensReader_setResultOverrideForTesting(
             env, static_cast<int>(result_code), result);
   }
 
   ~JavaTokensReaderResultScopedOverride() {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     enterprise_auth::
         Java_PlatformAuthEntraTokensReader_resetResultOverrideForTesting(env);
   }

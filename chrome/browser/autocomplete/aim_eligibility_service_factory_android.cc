@@ -4,9 +4,9 @@
 
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/search_engines/android/jni_headers/AimEligibilityServiceFactory_jni.h"

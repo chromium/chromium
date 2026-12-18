@@ -41,7 +41,6 @@
 #include "ui/base/page_transition_types.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "components/navigation_interception/intercept_navigation_delegate.h"
 #else
 #include "components/web_modal/web_contents_modal_dialog_manager.h"

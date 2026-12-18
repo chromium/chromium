@@ -6,8 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_container_type.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
@@ -33,12 +31,13 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace {
 constexpr int kSidePanelMinWidth = 440;
@@ -256,7 +255,7 @@ SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
   if (!MaybeCreateBridge()) {
     return nullptr;
   }
-  base::android::ScopedJavaLocalRef<jobject> co_browse_views =
+  jni_zero::ScopedJavaLocalRef<jobject> co_browse_views =
       co_browse_views_bridge_->GetCoBrowseViews();
   if (!co_browse_views) {
     if (!co_browse_views_bridge_->CreateCoBrowseViews(
@@ -272,8 +271,7 @@ SidePanelNativeView ContextualTasksPanelHostDesktopAndroid::CreateView(
     return nullptr;
   }
   return std::make_unique<SidePanelNativeViewAndroid>(
-      base::android::ScopedJavaGlobalRef<jobject>(
-          base::android::AttachCurrentThread(), view));
+      jni_zero::ScopedJavaGlobalRef<jobject>(AttachCurrentThread(), view));
 }
 
 void ContextualTasksPanelHostDesktopAndroid::NotifySurfaceStateChanged(

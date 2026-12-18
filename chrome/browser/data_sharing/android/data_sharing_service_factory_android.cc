@@ -4,14 +4,14 @@
 
 #include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/data_sharing/public/data_sharing_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/data_sharing/jni_headers/DataSharingServiceFactory_jni.h"
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_DataSharingServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   data_sharing::DataSharingService* service =

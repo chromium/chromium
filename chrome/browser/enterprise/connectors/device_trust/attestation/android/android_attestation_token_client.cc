@@ -9,10 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -20,13 +18,14 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "crypto/hash.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Note: The generated JNI headers are from the `attestation/android` target.
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/enterprise/connectors/device_trust/attestation/android/jni_headers/AttestationTokenGenerator_jni.h"
 #include "chrome/browser/enterprise/connectors/device_trust/attestation/android/jni_headers/AttestationTokenResult_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace enterprise_connectors {
 
@@ -40,7 +39,7 @@ std::optional<std::vector<uint8_t>> GenerateTokenTask(
     std::vector<uint8_t> content_binding_hash) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jbyteArray> j_content_binding =
       base::android::ToJavaByteArray(env, content_binding_hash);
@@ -77,7 +76,7 @@ std::optional<std::vector<uint8_t>> GenerateTokenTask(
 void PreWarmCacheTask() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AttestationTokenGenerator_preWarmCache(env);
 }
 

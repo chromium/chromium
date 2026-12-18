@@ -14,9 +14,9 @@ DataSharingServiceFactoryBridge::DataSharingServiceFactoryBridge() = default;
 DataSharingServiceFactoryBridge::~DataSharingServiceFactoryBridge() = default;
 
 // static
-ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 DataSharingServiceFactoryBridge::CreateJavaSDKDelegate(Profile* profile) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_profile = profile->GetJavaObject();
   return Java_DataSharingServiceFactoryBridge_createJavaSDKDelegate(env,
                                                                     j_profile);

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/download/android/download_dialog_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_macros.h"
@@ -16,6 +15,7 @@
 #include "components/download/public/common/download_features.h"
 #include "components/prefs/android/pref_service_android.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // -----------------------------------------------------------------------------
@@ -30,14 +30,14 @@ DownloadDialogResult::~DownloadDialogResult() = default;
 // -----------------------------------------------------------------------------
 // DownloadDialogBridge.
 DownloadDialogBridge::DownloadDialogBridge() : is_dialog_showing_(false) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(env, Java_DownloadDialogBridge_create(
                            env, reinterpret_cast<intptr_t>(this)));
   CHECK(!java_obj_.is_null(), base::NotFatalUntil::M161);
 }
 
 DownloadDialogBridge::~DownloadDialogBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadDialogBridge_destroy(env, java_obj_);
 }
 
@@ -71,7 +71,7 @@ void DownloadDialogBridge::ShowDialog(
 
   is_dialog_showing_ = true;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadDialogBridge_showDialog(
       env, java_obj_, native_window->GetJavaObject(),
       static_cast<long>(total_bytes), static_cast<int>(connection_type),
@@ -115,7 +115,7 @@ void DownloadDialogBridge::CompleteSelection(DownloadDialogResult result) {
 // static
 static void JNI_DownloadDialogBridge_SetDownloadAndSaveFileDefaultDirectory(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jpref_service,
+    jni_zero::JavaRef<jobject> jpref_service,
     const std::string& directory) {
   PrefService* pref_service =
       PrefServiceAndroid::FromPrefServiceAndroid(jpref_service);

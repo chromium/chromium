@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -19,6 +18,7 @@
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/window_android.h"
 #include "ui/color/color_provider.h"
@@ -30,14 +30,14 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/jni_headers/CoBrowseViews_jni.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/public/android/jni_headers/CoBrowseComponentProvider_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace context_sharing {
 
 // static
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 CoBrowseViewsBridge::GetViewFromCoBrowseViews(
-    const base::android::JavaRef<jobject>& java_co_browse_views) {
+    jni_zero::JavaRef<jobject> java_co_browse_views) {
   if (!java_co_browse_views) {
     return nullptr;
   }
@@ -49,7 +49,7 @@ CoBrowseViewsBridge::CoBrowseViewsBridge(
     tabs::TabInterface& tab,
     context_sharing::TabBottomSheetClientType client_type,
     context_sharing::CoBrowseContainerType container_type,
-    const base::android::JavaRef<jobject>& bottom_sheet_content_provider,
+    jni_zero::JavaRef<jobject> bottom_sheet_content_provider,
     bool enable_pinch_to_zoom,
     ui::ColorId background_color_id,
     ui::ColorId placeholder_elem_color_id,
@@ -191,13 +191,12 @@ void CoBrowseViewsBridge::SetIsLoading(bool is_loading) {
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-CoBrowseViewsBridge::GetCoBrowseViews() {
+jni_zero::ScopedJavaLocalRef<jobject> CoBrowseViewsBridge::GetCoBrowseViews() {
   if (!java_co_browse_views_) {
     return nullptr;
   }
   JNIEnv* env = AttachCurrentThread();
-  return base::android::ScopedJavaLocalRef<jobject>(env, java_co_browse_views_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(env, java_co_browse_views_);
 }
 
 bool CoBrowseViewsBridge::HasJavaWebContentsForTesting() const {

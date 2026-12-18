@@ -56,8 +56,8 @@
 #include "chrome/android/chrome_jni_headers/DownloadManagerService_jni.h"
 #include "chrome/browser/download/android/jni_headers/DownloadInfo_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 using offline_items_collection::android::OfflineItemBridge;
 
 namespace {
@@ -81,9 +81,8 @@ JNI_DownloadManagerService_CreateJavaDownloadItem(
       item->GetFileExternallyRemoved());
 }
 
-void RenameItemCallback(
-    const base::android::ScopedJavaGlobalRef<jobject> j_callback,
-    download::DownloadItem::DownloadRenameResult result) {
+void RenameItemCallback(const jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
+                        download::DownloadItem::DownloadRenameResult result) {
   base::android::RunIntCallbackAndroid(
       j_callback,
       static_cast<int32_t>(
@@ -122,7 +121,7 @@ void DownloadManagerService::OnDownloadCanceled(
   }
 
   // Inform the user in Java UI about file writing failures.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobject> j_item =
       JNI_DownloadManagerService_CreateJavaDownloadItem(env, download);
@@ -147,7 +146,7 @@ ScopedJavaLocalRef<jobject> DownloadManagerService::CreateJavaDownloadInfo(
   content::BrowserContext* browser_context =
       content::DownloadItemUtils::GetBrowserContext(item);
 
-  base::android::ScopedJavaLocalRef<jobject> otr_profile_id;
+  ScopedJavaLocalRef<jobject> otr_profile_id;
   if (browser_context && browser_context->IsOffTheRecord()) {
     Profile* profile = Profile::FromBrowserContext(browser_context);
     otr_profile_id = profile->GetOTRProfileID().ConvertToJavaOTRProfileID(env);
@@ -171,7 +170,7 @@ ScopedJavaLocalRef<jobject> DownloadManagerService::CreateJavaDownloadInfo(
 }
 
 static int64_t JNI_DownloadManagerService_Init(JNIEnv* env,
-                                               const JavaRef<jobject>& jobj,
+                                               JavaRef<jobject> jobj,
                                                bool is_full_browser_started) {
   DownloadManagerService* service = DownloadManagerService::GetInstance();
   service->Init(env, jobj, is_full_browser_started);
@@ -184,7 +183,7 @@ DownloadManagerService::DownloadManagerService()
 DownloadManagerService::~DownloadManagerService() = default;
 
 void DownloadManagerService::Init(JNIEnv* env,
-                                  const base::android::JavaRef<jobject>& obj,
+                                  JavaRef<jobject> obj,
                                   bool is_profile_added) {
   java_ref_.Reset(env, obj);
   if (is_profile_added) {
@@ -219,7 +218,7 @@ void DownloadManagerService::OpenDownload(download::DownloadItem* download,
   if (java_ref_.is_null())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_item =
       JNI_DownloadManagerService_CreateJavaDownloadItem(env, download);
 
@@ -228,7 +227,7 @@ void DownloadManagerService::OpenDownload(download::DownloadItem* download,
 
 void DownloadManagerService::OpenDownload(JNIEnv* env,
                                           const std::string& download_guid,
-                                          const JavaRef<jobject>& j_profile_key,
+                                          JavaRef<jobject> j_profile_key,
                                           int32_t source) {
   if (!is_manager_initialized_)
     return;
@@ -247,7 +246,7 @@ void DownloadManagerService::OpenDownloadsPage(
   if (java_ref_.is_null() || !profile)
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadManagerService_openDownloadsPage(
       env,
       profile->IsPrimaryOTRProfileWithRegularParent()
@@ -256,10 +255,9 @@ void DownloadManagerService::OpenDownloadsPage(
       static_cast<int>(download_open_source));
 }
 
-void DownloadManagerService::ResumeDownload(
-    JNIEnv* env,
-    const std::string& download_guid,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::ResumeDownload(JNIEnv* env,
+                                            const std::string& download_guid,
+                                            JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   if (is_pending_downloads_loaded_ || profile_key->IsOffTheRecord()) {
@@ -269,10 +267,9 @@ void DownloadManagerService::ResumeDownload(
   }
 }
 
-void DownloadManagerService::PauseDownload(
-    JNIEnv* env,
-    const std::string& download_guid,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::PauseDownload(JNIEnv* env,
+                                           const std::string& download_guid,
+                                           JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   if (is_pending_downloads_loaded_ || profile_key->IsOffTheRecord())
@@ -281,10 +278,9 @@ void DownloadManagerService::PauseDownload(
     EnqueueDownloadAction(download_guid, PAUSE);
 }
 
-void DownloadManagerService::RemoveDownload(
-    JNIEnv* env,
-    const std::string& download_guid,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::RemoveDownload(JNIEnv* env,
+                                            const std::string& download_guid,
+                                            JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   if (is_manager_initialized_ || profile_key->IsOffTheRecord())
@@ -293,9 +289,8 @@ void DownloadManagerService::RemoveDownload(
     EnqueueDownloadAction(download_guid, REMOVE);
 }
 
-void DownloadManagerService::GetAllDownloads(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::GetAllDownloads(JNIEnv* env,
+                                             JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   if (is_manager_initialized_) {
@@ -317,7 +312,7 @@ void DownloadManagerService::GetAllDownloadsInternal(ProfileKey* profile_key) {
   manager->GetAllDownloads(&all_items);
 
   // Create a Java array of all of the visible DownloadItems.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_download_item_list =
       Java_DownloadManagerService_createDownloadItemList(env, java_ref_);
 
@@ -340,7 +335,7 @@ void DownloadManagerService::GetAllDownloadsInternal(ProfileKey* profile_key) {
 void DownloadManagerService::UpdateLastAccessTime(
     JNIEnv* env,
     const std::string& download_guid,
-    const JavaRef<jobject>& j_profile_key) {
+    JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   download::DownloadItem* item = GetDownload(download_guid, profile_key);
@@ -348,10 +343,9 @@ void DownloadManagerService::UpdateLastAccessTime(
     item->SetLastAccessTime(base::Time::Now());
 }
 
-void DownloadManagerService::CancelDownload(
-    JNIEnv* env,
-    const std::string& download_guid,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::CancelDownload(JNIEnv* env,
+                                            const std::string& download_guid,
+                                            JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   if (is_pending_downloads_loaded_ || profile_key->IsOffTheRecord())
@@ -399,7 +393,7 @@ void DownloadManagerService::OnDownloadCreated(
   if (item->IsTransient())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_item =
       JNI_DownloadManagerService_CreateJavaDownloadItem(env, item);
   Java_DownloadManagerService_onDownloadItemCreated(env, java_ref_, j_item);
@@ -414,7 +408,7 @@ void DownloadManagerService::OnDownloadUpdated(
   if (item->IsTemporary() || item->IsTransient())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_item =
       JNI_DownloadManagerService_CreateJavaDownloadItem(env, item);
   Java_DownloadManagerService_onDownloadItemUpdated(env, java_ref_, j_item);
@@ -426,7 +420,7 @@ void DownloadManagerService::OnDownloadRemoved(
   if (java_ref_.is_null() || item->IsTransient())
     return;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadManagerService_onDownloadItemRemoved(env, java_ref_,
                                                     item->GetGuid());
 }
@@ -515,7 +509,7 @@ void DownloadManagerService::OnResumptionFailed(
 void DownloadManagerService::OnResumptionFailedInternal(
     const std::string& download_guid) {
   if (!java_ref_.is_null()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_DownloadManagerService_onResumptionFailed(env, java_ref_,
                                                    download_guid);
   }
@@ -607,12 +601,11 @@ DownloadManagerService::GetCoordinator(ProfileKey* profile_key) {
   return coordinators_[profile_key];
 }
 
-void DownloadManagerService::RenameDownload(
-    JNIEnv* env,
-    const std::string& download_guid,
-    const std::string& target_name,
-    const JavaRef<jobject>& j_callback,
-    const JavaRef<jobject>& j_profile_key) {
+void DownloadManagerService::RenameDownload(JNIEnv* env,
+                                            const std::string& download_guid,
+                                            const std::string& target_name,
+                                            JavaRef<jobject> j_callback,
+                                            JavaRef<jobject> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
   download::DownloadItem* item = GetDownload(download_guid, profile_key);
@@ -621,7 +614,7 @@ void DownloadManagerService::RenameDownload(
         FROM_HERE,
         base::BindOnce(
             &RenameItemCallback,
-            base::android::ScopedJavaGlobalRef<jobject>(env, j_callback),
+            jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback),
             download::DownloadItem::DownloadRenameResult::FAILURE_UNAVAILABLE));
 
     return;
@@ -629,7 +622,7 @@ void DownloadManagerService::RenameDownload(
   base::OnceCallback<void(download::DownloadItem::DownloadRenameResult)>
       callback = base::BindOnce(
           &RenameItemCallback,
-          base::android::ScopedJavaGlobalRef<jobject>(env, j_callback));
+          jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback));
   item->Rename(base::FilePath(target_name), std::move(callback));
 }
 

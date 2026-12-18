@@ -6,8 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
@@ -20,6 +18,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace contextual_tasks {
@@ -192,9 +191,9 @@ TabAndroid* ContextualTasksPanelHostAndroid::GetTabAndroid() const {
   return TabAndroid::FromTabHandle(active_tab->GetHandle());
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 ContextualTasksPanelHostAndroid::CreateBottomSheetContentProvider() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContextualTaskBottomSheetComponentProvider_createProvider(env);
 }
 

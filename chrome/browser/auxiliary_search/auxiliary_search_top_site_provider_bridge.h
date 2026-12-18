@@ -9,11 +9,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/gtest_prod_util.h"
 #include "components/ntp_tiles/most_visited_sites.h"
 #include "components/ntp_tiles/ntp_tile.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // AuxiliarySearchTopSiteProviderBridge is responsible for providing top sites
@@ -34,8 +34,7 @@ class AuxiliarySearchTopSiteProviderBridge
 
   // Sets an observer and immediately fetches the current most visited sites
   // suggestions.
-  void SetObserverAndTrigger(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& j_ref_obj);
+  void SetObserverAndTrigger(JNIEnv* env, jni_zero::JavaRef<jobject> j_ref_obj);
 
   // Starts a fetch of the current most visited sites suggestions.
   void GetMostVisitedSites(JNIEnv* env) const;

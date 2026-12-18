@@ -466,7 +466,7 @@ base::FilePath GetTempPdfDir() {
 }
 
 bool ShouldOpenPdfInlineInternal(bool incognito) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PdfUtils_shouldOpenPdfInline(env, incognito);
 }
 

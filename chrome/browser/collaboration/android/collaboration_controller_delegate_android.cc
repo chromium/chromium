@@ -17,9 +17,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/collaboration/internal_jni_headers/CollaborationControllerDelegateImpl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaGlobalRef;
 using ResultCallback =
     collaboration::CollaborationControllerDelegate::ResultCallback;
 using ResultWithGroupTokenCallback = collaboration::
@@ -87,7 +85,7 @@ JNI_CollaborationControllerDelegateImpl_RunResultWithGroupTokenCallback(
 
 static int64_t JNI_CollaborationControllerDelegateImpl_CreateNativeObject(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   std::unique_ptr<CollaborationControllerDelegate> delegate_unique_ptr =
       std::make_unique<CollaborationControllerDelegateAndroid>(j_object);
 
@@ -95,14 +93,14 @@ static int64_t JNI_CollaborationControllerDelegateImpl_CreateNativeObject(
 }
 
 CollaborationControllerDelegateAndroid::CollaborationControllerDelegateAndroid(
-    const base::android::JavaRef<jobject>& j_object) {
+    jni_zero::JavaRef<jobject> j_object) {
   CHECK(j_object, base::NotFatalUntil::M161);
-  java_obj_.Reset(base::android::ScopedJavaGlobalRef<jobject>(j_object));
+  java_obj_.Reset(ScopedJavaGlobalRef<jobject>(j_object));
 }
 
 CollaborationControllerDelegateAndroid::
     ~CollaborationControllerDelegateAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!on_flow_finished_called_) {
     base::debug::DumpWithoutCrashing();
   }
@@ -112,7 +110,7 @@ CollaborationControllerDelegateAndroid::
 void CollaborationControllerDelegateAndroid::PrepareFlowUI(
     base::OnceClosure exit_callback,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_prepareFlowUI(
       env, java_obj_,
       conversion::GetJavaExitCallbackPtr(std::move(exit_callback)),
@@ -121,7 +119,7 @@ void CollaborationControllerDelegateAndroid::PrepareFlowUI(
 
 void CollaborationControllerDelegateAndroid::ShowError(const ErrorInfo& error,
                                                        ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_showError(
       env, java_obj_, static_cast<int32_t>(error.type()), error.error_header,
       error.error_body,
@@ -129,7 +127,7 @@ void CollaborationControllerDelegateAndroid::ShowError(const ErrorInfo& error,
 }
 
 void CollaborationControllerDelegateAndroid::Cancel(ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_cancel(
       env, java_obj_, conversion::GetJavaResultCallbackPtr(std::move(result)));
 }
@@ -137,13 +135,13 @@ void CollaborationControllerDelegateAndroid::Cancel(ResultCallback result) {
 void CollaborationControllerDelegateAndroid::ShowAuthenticationUi(
     FlowType flow_type,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_showAuthenticationUi(
       env, java_obj_, conversion::GetJavaResultCallbackPtr(std::move(result)));
 }
 
 void CollaborationControllerDelegateAndroid::NotifySignInAndSyncStatusChange() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_notifySignInAndSyncStatusChange(
       env, java_obj_);
 }
@@ -152,7 +150,7 @@ void CollaborationControllerDelegateAndroid::ShowJoinDialog(
     const data_sharing::GroupToken& token,
     const data_sharing::SharedDataPreview& preview_data,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_showJoinDialog(
       env, java_obj_,
       data_sharing::conversion::CreateJavaGroupToken(env, token),
@@ -164,7 +162,7 @@ void CollaborationControllerDelegateAndroid::ShowJoinDialog(
 void CollaborationControllerDelegateAndroid::ShowShareDialog(
     const tab_groups::EitherGroupID& either_id,
     ResultWithGroupTokenCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     Java_CollaborationControllerDelegateImpl_showShareDialog(
@@ -186,7 +184,7 @@ void CollaborationControllerDelegateAndroid::OnUrlReadyToShare(
     const data_sharing::GroupId& group_id,
     const GURL& url,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_onUrlReadyToShare(
       env, java_obj_, group_id.value(), url,
       conversion::GetJavaResultCallbackPtr(std::move(result)));
@@ -195,7 +193,7 @@ void CollaborationControllerDelegateAndroid::OnUrlReadyToShare(
 void CollaborationControllerDelegateAndroid::ShowManageDialog(
     const tab_groups::EitherGroupID& either_id,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     Java_CollaborationControllerDelegateImpl_showManageDialog(
@@ -215,7 +213,7 @@ void CollaborationControllerDelegateAndroid::ShowManageDialog(
 void CollaborationControllerDelegateAndroid::ShowLeaveDialog(
     const tab_groups::EitherGroupID& either_id,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     Java_CollaborationControllerDelegateImpl_showLeaveDialog(
@@ -235,7 +233,7 @@ void CollaborationControllerDelegateAndroid::ShowLeaveDialog(
 void CollaborationControllerDelegateAndroid::ShowDeleteDialog(
     const tab_groups::EitherGroupID& either_id,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (std::holds_alternative<base::Uuid>(either_id)) {
     Java_CollaborationControllerDelegateImpl_showDeleteDialog(
@@ -255,26 +253,26 @@ void CollaborationControllerDelegateAndroid::ShowDeleteDialog(
 void CollaborationControllerDelegateAndroid::PromoteTabGroup(
     const data_sharing::GroupId& group_id,
     ResultCallback result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_promoteTabGroup(
       env, java_obj_, group_id.value(),
       conversion::GetJavaResultCallbackPtr(std::move(result)));
 }
 
 void CollaborationControllerDelegateAndroid::PromoteCurrentScreen() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_promoteCurrentScreen(env, java_obj_);
 }
 
 void CollaborationControllerDelegateAndroid::OnFlowFinished() {
   on_flow_finished_called_ = true;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CollaborationControllerDelegateImpl_onFlowFinished(env, java_obj_);
 }
 
-ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 CollaborationControllerDelegateAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 }  // namespace collaboration

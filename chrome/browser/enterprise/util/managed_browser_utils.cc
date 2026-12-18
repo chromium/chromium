@@ -60,7 +60,6 @@
 #include <jni.h>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
@@ -70,6 +69,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/enterprise/util/jni_headers/ManagedBrowserUtils_jni.h"

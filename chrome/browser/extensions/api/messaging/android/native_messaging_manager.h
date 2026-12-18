@@ -7,11 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/scoped_observation.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/buildflags/buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -31,7 +31,7 @@ enum class UnloadedExtensionReason;
 class NativeMessagingManager : public ExtensionRegistryObserver {
  public:
   NativeMessagingManager(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& j_object,
+                         jni_zero::JavaRef<jobject> j_object,
                          Profile* profile);
   ~NativeMessagingManager() override;
 
@@ -45,7 +45,7 @@ class NativeMessagingManager : public ExtensionRegistryObserver {
   void OnShutdown(ExtensionRegistry* registry) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_peer_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_peer_;
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       extension_registry_observation_{this};
 };

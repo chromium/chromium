@@ -5,13 +5,13 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_PANEL_HOST_ANDROID_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_PANEL_HOST_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_bridge.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
 class TabAndroid;
@@ -79,7 +79,7 @@ class ContextualTasksPanelHostAndroid
   TabAndroid* GetTabAndroid() const;
 
   // Creates a TabBottomSheetContentProvider to be used by TabBottomSheet.
-  base::android::ScopedJavaLocalRef<jobject> CreateBottomSheetContentProvider();
+  jni_zero::ScopedJavaLocalRef<jobject> CreateBottomSheetContentProvider();
 
   // The browser window this host is attached to. Must outlive this object.
   const raw_ptr<BrowserWindowInterface> browser_window_;

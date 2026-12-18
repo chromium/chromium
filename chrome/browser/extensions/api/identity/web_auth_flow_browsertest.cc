@@ -53,7 +53,9 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/test/test_support_jni_headers/PopupCreatorImpl_jni.h"
 #endif
 
@@ -930,7 +932,7 @@ IN_PROC_BROWSER_TEST_F(WebAuthFlowBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(WebAuthFlowBrowserTest,
                        JavaStartActivityFails_ReportsCannotCreateWindow) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
 
   const GURL auth_url = embedded_test_server()->GetURL("/title1.html");

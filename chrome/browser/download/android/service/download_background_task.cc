@@ -18,12 +18,12 @@
 #include "chrome/android/chrome_jni_headers/DownloadBackgroundTaskCallback_jni.h"
 #include "chrome/android/chrome_jni_headers/DownloadBackgroundTask_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace download {
 namespace android {
 
-BackgroundDownloadService* GetDownloadService(const JavaRef<jobject>& jkey) {
+BackgroundDownloadService* GetDownloadService(JavaRef<jobject> jkey) {
   ProfileKey* key = ProfileKeyAndroid::FromProfileKeyAndroid(jkey);
   CHECK(key, base::NotFatalUntil::M161);
   return BackgroundDownloadServiceFactory::GetForKey(key);
@@ -36,17 +36,17 @@ AutoResumptionHandler* GetAutoResumptionHandler() {
 }
 
 void RunTaskFinishedCallback(
-    const base::android::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
     bool should_reschedule) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DownloadBackgroundTaskCallback_finishTask(env, j_callback_wrapper,
                                                  should_reschedule);
 }
 
 void RunTaskNotifyCallback(
-    const base::android::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_wrapper,
     DownloadItem* download) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string name_space =
       OfflineItemUtils::GetDownloadNamespacePrefix(/*is_off_the_record=*/false);
   offline_items_collection::OfflineItem item =
@@ -60,11 +60,11 @@ void RunTaskNotifyCallback(
 // static
 static void JNI_DownloadBackgroundTask_StartBackgroundTask(
     JNIEnv* env,
-    const JavaRef<jobject>& jkey,
+    JavaRef<jobject> jkey,
     int32_t task_type,
-    const JavaRef<jobject>& j_callback_wrapper) {
-  base::android::ScopedJavaGlobalRef<jobject> j_callback =
-      base::android::ScopedJavaGlobalRef<jobject>(j_callback_wrapper);
+    JavaRef<jobject> j_callback_wrapper) {
+  jni_zero::ScopedJavaGlobalRef<jobject> j_callback =
+      jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_wrapper);
   TaskFinishedCallback finish_callback =
       base::BindOnce(&RunTaskFinishedCallback, j_callback);
 
@@ -87,10 +87,9 @@ static void JNI_DownloadBackgroundTask_StartBackgroundTask(
 }
 
 // static
-static bool JNI_DownloadBackgroundTask_StopBackgroundTask(
-    JNIEnv* env,
-    const JavaRef<jobject>& jkey,
-    int32_t task_type) {
+static bool JNI_DownloadBackgroundTask_StopBackgroundTask(JNIEnv* env,
+                                                          JavaRef<jobject> jkey,
+                                                          int32_t task_type) {
   auto type = static_cast<DownloadTaskType>(task_type);
   switch (type) {
     case DownloadTaskType::DOWNLOAD_AUTO_RESUMPTION_TASK:

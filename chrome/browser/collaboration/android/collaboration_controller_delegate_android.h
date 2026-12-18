@@ -5,11 +5,10 @@
 #ifndef CHROME_BROWSER_COLLABORATION_ANDROID_COLLABORATION_CONTROLLER_DELEGATE_ANDROID_H_
 #define CHROME_BROWSER_COLLABORATION_ANDROID_COLLABORATION_CONTROLLER_DELEGATE_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/supports_user_data.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
 #include "components/collaboration/public/collaboration_flow_type.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace collaboration {
 
@@ -18,7 +17,7 @@ class CollaborationControllerDelegateAndroid
     : public CollaborationControllerDelegate {
  public:
   explicit CollaborationControllerDelegateAndroid(
-      const base::android::JavaRef<jobject>& j_object);
+      jni_zero::JavaRef<jobject> j_object);
   ~CollaborationControllerDelegateAndroid() override;
 
   // CollaborationControllerDelegate.
@@ -49,11 +48,11 @@ class CollaborationControllerDelegateAndroid
   void PromoteCurrentScreen() override;
   void OnFlowFinished() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
 
  private:
   bool on_flow_finished_called_{false};
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace collaboration
