@@ -13,9 +13,14 @@
 #include "build/build_config.h"
 #include "remoting/host/config_watcher.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "base/functional/callback.h"
+#endif
+
 namespace base {
 class CommandLine;
 class SingleThreadTaskRunner;
+class TimeDelta;
 }  // namespace base
 
 namespace remoting {
@@ -56,6 +61,15 @@ class ConfigFileWatcher : public ConfigWatcher {
 
   // Inherited from ConfigWatcher.
   void Watch(Delegate* delegate) override;
+
+#if BUILDFLAG(IS_WIN)
+  // Overrides the delayed-read retry interval (and optional callback invoked
+  // on `io_task_runner` whenever a transient-error retry is scheduled) for
+  // unit tests. Must be called before `Watch()`.
+  void SetRetryOptionsForTesting(
+      base::TimeDelta retry_delay,
+      base::RepeatingClosure on_retry_scheduled = {});
+#endif
 
  private:
   scoped_refptr<ConfigFileWatcherImpl> impl_;

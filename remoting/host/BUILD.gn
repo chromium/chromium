@@ -848,6 +848,7 @@ static_library("common") {
       "//mojo/core/embedder",
       "//remoting/base/crash",
       "//remoting/host/win",
+      "//remoting/host/win:file_security_util",
       "//remoting/host/win:messages",
       "//remoting/host/win:remoting_lib_idl",
     ]
@@ -1070,6 +1071,8 @@ source_set("unit_tests") {
     deps += [
       "//remoting/host/installer/win/mini_installer:unit_tests",
       "//remoting/host/installer/win/setup:unit_tests",
+      "//remoting/host/win:file_security_test_support",
+      "//remoting/host/win:security_descriptor",
     ]
   }
 

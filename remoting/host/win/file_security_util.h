@@ -19,8 +19,9 @@
 //   stay stable should use `VerifyAndPinConfigDir()` or
 //   `ReadVerifiedConfigFile()`, or hold handles to every ancestor opened with
 //   `FILE_LIST_DIRECTORY` while omitting `FILE_SHARE_DELETE`.
-// - Every function except `ToExtendedLengthPath()` and `SameFileObject()`
-//   (which do not perform I/O) performs blocking file I/O, asserts this via
+// - Every function except `ToExtendedLengthPath()`,
+//   `ValidateConfigFilePath()`, and `SameFileObject()` (which do not perform
+//   I/O) performs blocking file I/O, asserts this via
 //   `base::ScopedBlockingCall`, and must be called on a sequence that allows
 //   blocking.
 // - Unless documented otherwise, failures are logged and reported to the
@@ -95,6 +96,15 @@ bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
 // components; other `\\?\` paths (e.g. `\\?\pipe\`, `\\?\PhysicalDrive0`, or
 // `\\?\GLOBALROOT\`) return `std::nullopt`.
 std::optional<base::FilePath> ToExtendedLengthPath(const base::FilePath& path);
+
+// Validates that `path` is a safe configuration file path: it converts to an
+// allowed extended-length form via `ToExtendedLengthPath()`, does not end with
+// a path separator, has at least one component strictly below its root, and
+// contains no empty (`\\`), `.`, or `..` components or alternate-data-stream
+// colons (`:`) below the root. Returns the validated extended-length path on
+// success, or `std::nullopt` on failure. Does not perform filesystem I/O.
+std::optional<base::FilePath> ValidateConfigFilePath(
+    const base::FilePath& path);
 
 // Returns true if `candidate` is strictly below `root` (case-insensitive on
 // Windows, rejecting `.`, `..`, empty components, and alternate-data-stream
@@ -209,7 +219,9 @@ bool ApplyNonPropagatingSdToVerifiedPath(
 
 // Verifies and pins `config_dir` and every intermediate ancestor strictly below
 // `trusted_root` (which may itself be a system-level junction or volume mount,
-// e.g. `%ProgramData%`). Each directory below `trusted_root` is opened with
+// e.g. `%ProgramData%`). If `trusted_root` is empty, verifies and pins every
+// ancestor strictly below the local volume root of `config_dir` (rejecting UNC,
+// relative, and device paths). Each directory below the root is opened with
 // `FILE_LIST_DIRECTORY | READ_CONTROL | FILE_READ_ATTRIBUTES` without
 // `FILE_SHARE_DELETE` or following reparse points, checked against its expected
 // canonical path, and verified to have a trusted owner (`LocalSystem`,
@@ -218,7 +230,7 @@ bool ApplyNonPropagatingSdToVerifiedPath(
 // permits at most non-admin read/execute).
 base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
     const base::FilePath& config_dir,
-    const base::FilePath& trusted_root);
+    const base::FilePath& trusted_root = base::FilePath());
 
 // Reads the configuration file at `path` up to `max_size` bytes without
 // following reparse points (omitting `FILE_SHARE_WRITE` so concurrent writers

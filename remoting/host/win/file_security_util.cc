@@ -634,6 +634,21 @@ std::optional<base::FilePath> ToExtendedLengthPath(const base::FilePath& path) {
   return extended;
 }
 
+std::optional<base::FilePath> ValidateConfigFilePath(
+    const base::FilePath& path) {
+  const std::optional<base::FilePath> raw_ext = ToExtendedLengthPath(path);
+  if (!raw_ext.has_value() || raw_ext->value().ends_with(L'\\')) {
+    return std::nullopt;
+  }
+  const std::optional<std::wstring> validated_ext =
+      ValidateExtendedPathString(raw_ext->value());
+  if (!validated_ext.has_value() ||
+      validated_ext->size() <= GetExtendedRootLength(*validated_ext)) {
+    return std::nullopt;
+  }
+  return base::FilePath(*validated_ext);
+}
+
 bool IsDescendantPath(const base::FilePath& root,
                       const base::FilePath& candidate) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
@@ -958,8 +973,16 @@ base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
     const base::FilePath& trusted_root) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
+  std::optional<base::FilePath> effective_root =
+      !trusted_root.empty() ? std::optional<base::FilePath>(trusted_root)
+                            : GetLocalVolumeRoot(config_dir);
+  if (!effective_root.has_value()) {
+    LOG(ERROR) << "Unable to determine local root for directory: "
+               << config_dir.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
   base::expected<ResolvedDirectoryChain, ReadConfigFileError> resolved =
-      ResolveTrustedRootAndComponents(trusted_root, config_dir);
+      ResolveTrustedRootAndComponents(*effective_root, config_dir);
   if (!resolved.has_value()) {
     return base::unexpected(resolved.error());
   }
@@ -1054,35 +1077,20 @@ base::expected<std::string, ReadConfigFileError> ReadVerifiedConfigFile(
     const base::FilePath& trusted_root) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-  const std::optional<base::FilePath> raw_ext = ToExtendedLengthPath(path);
-  if (!raw_ext.has_value() || raw_ext->value().ends_with(L'\\')) {
+  const std::optional<base::FilePath> validated_path =
+      ValidateConfigFilePath(path);
+  if (!validated_path.has_value()) {
     LOG(ERROR) << "Configuration file path is invalid: " << path.value();
     return base::unexpected(ReadConfigFileError::kSecurityViolation);
   }
-  const std::optional<std::wstring> validated_ext =
-      ValidateExtendedPathString(raw_ext->value());
-  if (!validated_ext.has_value() ||
-      validated_ext->size() <= GetExtendedRootLength(*validated_ext)) {
-    LOG(ERROR) << "Configuration file path is invalid: " << path.value();
-    return base::unexpected(ReadConfigFileError::kSecurityViolation);
-  }
+  const std::wstring& validated_ext = validated_path->value();
 
   std::optional<PinnedDirectoryChain> pinned_chain;
   base::FilePath expected_file_canonical;
-  base::FilePath open_path(*validated_ext);
+  base::FilePath open_path = *validated_path;
   if (require_trusted_security) {
-    const base::FilePath config_dir = path.DirName();
-    std::optional<base::FilePath> effective_root =
-        !trusted_root.empty() ? std::optional<base::FilePath>(trusted_root)
-                              : GetLocalVolumeRoot(config_dir);
-    if (!effective_root.has_value()) {
-      LOG(ERROR) << "Unable to determine local root for configuration file: "
-                 << path.value();
-      return base::unexpected(ReadConfigFileError::kSecurityViolation);
-    }
-
     base::expected<PinnedDirectoryChain, ReadConfigFileError> verified_chain =
-        VerifyAndPinConfigDir(config_dir, *effective_root);
+        VerifyAndPinConfigDir(path.DirName(), trusted_root);
     if (!verified_chain.has_value()) {
       return base::unexpected(verified_chain.error());
     }
@@ -1117,11 +1125,11 @@ base::expected<std::string, ReadConfigFileError> ReadVerifiedConfigFile(
     open_path = *resolved_open_path;
   } else {
     constexpr std::wstring_view kExtendedVolumePrefix = L"\\\\?\\Volume{";
-    if (base::StartsWith(*validated_ext, kExtendedVolumePrefix,
+    if (base::StartsWith(validated_ext, kExtendedVolumePrefix,
                          base::CompareCase::INSENSITIVE_ASCII)) {
-      const size_t root_len = GetExtendedRootLength(*validated_ext);
+      const size_t root_len = GetExtendedRootLength(validated_ext);
       const std::wstring ext_volume_root(
-          std::wstring_view(*validated_ext).substr(0, root_len));
+          std::wstring_view(validated_ext).substr(0, root_len));
       base::expected<base::FilePath, ReadConfigFileError> canonical_root =
           OpenTrustedRootAndGetCanonicalPath(ext_volume_root,
                                              /*log_errors=*/true);
@@ -1130,11 +1138,11 @@ base::expected<std::string, ReadConfigFileError> ReadVerifiedConfigFile(
       }
       expected_file_canonical = std::move(*canonical_root);
       for (const auto& component : SplitValidatedRemainder(
-               std::wstring_view(*validated_ext).substr(root_len))) {
+               std::wstring_view(validated_ext).substr(root_len))) {
         expected_file_canonical = expected_file_canonical.Append(component);
       }
     } else {
-      expected_file_canonical = ExtendedToCanonicalForm(*validated_ext);
+      expected_file_canonical = ExtendedToCanonicalForm(validated_ext);
     }
   }
 

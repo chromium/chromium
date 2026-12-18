@@ -787,6 +787,46 @@ TEST_F(FileSecurityUtilTest,
   }
 }
 
+TEST_F(FileSecurityUtilTest,
+       VerifyAndPinConfigDir_EmptyTrustedRootRejectsUncPath) {
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> result =
+      VerifyAndPinConfigDir(
+          base::FilePath(L"\\\\nonexistent.invalid\\share\\dir"));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest,
+       VerifyAndPinConfigDir_EmptyTrustedRootRejectsExtendedUncPath) {
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> result =
+      VerifyAndPinConfigDir(
+          base::FilePath(L"\\\\?\\UNC\\nonexistent.invalid\\share\\dir"));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+}
+
+TEST_F(FileSecurityUtilTest, ValidateConfigFilePath_AcceptsDrivePath) {
+  EXPECT_EQ(ValidateConfigFilePath(base::FilePath(L"C:\\a\\host.json")),
+            base::FilePath(L"\\\\?\\C:\\a\\host.json"));
+}
+
+TEST_F(FileSecurityUtilTest, ValidateConfigFilePath_RejectsEmptyPathComponent) {
+  EXPECT_FALSE(ValidateConfigFilePath(base::FilePath(L"C:\\a\\\\host.json"))
+                   .has_value());
+}
+
+TEST_F(FileSecurityUtilTest,
+       ValidateConfigFilePath_RejectsAlternateDataStream) {
+  EXPECT_FALSE(
+      ValidateConfigFilePath(base::FilePath(L"C:\\a\\host.json:stream"))
+          .has_value());
+}
+
+TEST_F(FileSecurityUtilTest, ValidateConfigFilePath_RejectsTrailingBackslash) {
+  EXPECT_FALSE(ValidateConfigFilePath(base::FilePath(L"C:\\a\\host.json\\"))
+                   .has_value());
+}
+
 TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
   std::optional<base::win::Sid> untrusted_owner = GetUntrustedOwnerForTesting();
   if (!untrusted_owner.has_value()) {
