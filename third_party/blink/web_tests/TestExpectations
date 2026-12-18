@@ -9127,3 +9127,4 @@ crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligibl
 # Gardener 2026-12-18
 crbug.com/595728706 [ Linux ] external/wpt/html/semantics/permission-element/install/parent-image-mask.tentative.html [ Failure Pass ]
 crbug.com/595728706 [ Win ] external/wpt/html/semantics/permission-element/install/parent-image-mask.tentative.html [ Failure Pass ]
+crbug.com/598644524 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/subgraphs/decoder_layer.https.any.html?npu [ Failure Pass ]
