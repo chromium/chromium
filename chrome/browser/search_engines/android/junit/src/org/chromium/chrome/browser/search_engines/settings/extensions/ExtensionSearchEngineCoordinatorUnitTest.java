@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -37,7 +38,7 @@ import org.chromium.components.search_engines.TemplateUrlService;
 /** Unit tests for {@link ExtensionSearchEngineCoordinatorImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ExtensionSearchEngineCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Context mContext;
     @Mock private Profile mProfile;

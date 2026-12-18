@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
@@ -46,7 +47,7 @@ public class SiteSearchDialogViewBinderUnitTest {
     private TextInputLayout mKeywordLayout;
     private TextInputLayout mUrlLayout;
 
-    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private Callback<String> mNameChangedCallback;
     @Mock private Callback<String> mKeywordChangedCallback;
     @Mock private Callback<String> mUrlChangedCallback;

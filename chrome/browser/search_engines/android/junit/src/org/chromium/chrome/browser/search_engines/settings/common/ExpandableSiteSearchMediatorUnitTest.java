@@ -26,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -51,7 +52,7 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class ExpandableSiteSearchMediatorUnitTest {
     private static final String MORE_BUTTON_TEXT = "More";
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private TemplateUrlService mTemplateUrlService;
@@ -91,7 +92,6 @@ public class ExpandableSiteSearchMediatorUnitTest {
                 new ListItem(
                         SiteSearchProperties.ViewType.SEARCH_ENGINE,
                         new PropertyModel(SiteSearchProperties.ALL_KEYS));
-        Mockito.doReturn(mListItem).when(mMediator).createListItem(Mockito.any());
     }
 
     @Test
@@ -142,6 +142,7 @@ public class ExpandableSiteSearchMediatorUnitTest {
 
     @Test
     public void testSetUpMoreButtonIfNeeded_InitiallyExpandedAndNowAboveThreshold() {
+        Mockito.doReturn(mListItem).when(mMediator).createListItem(Mockito.any());
         setUpStagedUrls(1);
         // Expand the list first
         mMediator.onMoreButtonClicked(new PropertyModel(SiteSearchProperties.ALL_KEYS));
@@ -178,6 +179,7 @@ public class ExpandableSiteSearchMediatorUnitTest {
 
     @Test
     public void testMaybeExpandListFromPreviousState_Expanded() {
+        Mockito.doReturn(mListItem).when(mMediator).createListItem(Mockito.any());
         mMediator.onMoreButtonClicked(new PropertyModel(SiteSearchProperties.ALL_KEYS));
         mModelList.clear();
 
@@ -192,6 +194,7 @@ public class ExpandableSiteSearchMediatorUnitTest {
 
     @Test
     public void testMaybeExpandListFromPreviousState_NotExpanded() {
+        Mockito.doReturn(mListItem).when(mMediator).createListItem(Mockito.any());
         int totalUrls = ExpandableSiteSearchMediator.DEFAULT_MAX_ROWS + 2;
         populateTemplateUrls(totalUrls);
 

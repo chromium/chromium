@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.ServiceLoaderUtil;
@@ -44,7 +45,9 @@ import org.chromium.ui.test.util.BlankUiTestActivity;
 /** Unit tests for {@link SiteSearchSettings}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SiteSearchSettingsUnitTest {
-    @Rule public MockitoRule mMockitoJUnit = MockitoJUnit.rule();
+    @Rule
+    public MockitoRule mMockitoJUnit = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     private SiteSearchSettings mFragment;
     private BlankUiTestActivity mActivity;
     private @Mock Profile mProfile;

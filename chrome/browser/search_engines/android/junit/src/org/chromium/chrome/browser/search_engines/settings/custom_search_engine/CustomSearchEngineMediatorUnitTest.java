@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.Callback;
@@ -52,7 +54,7 @@ import java.util.List;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class CustomSearchEngineMediatorUnitTest {
-    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Context mContext;
     private Resources mResources;
@@ -84,7 +86,7 @@ public class CustomSearchEngineMediatorUnitTest {
                 .thenReturn(urls);
         when(mTemplateUrl.getKeyword()).thenReturn("keyword");
         when(mTemplateUrl.getShortName()).thenReturn("My Search Engine");
-        when(mTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
+        lenient().doReturn(GURL.emptyGURL()).when(mTemplateUrl).getFaviconURL();
 
         doAnswer(
                         invocation -> {
@@ -164,9 +166,6 @@ public class CustomSearchEngineMediatorUnitTest {
 
     @Test
     public void testEditClicked() {
-        String keyword = "keyword";
-        when(mTemplateUrl.getKeyword()).thenReturn(keyword);
-
         mMediator.onMenuItemClicked(R.string.site_search_list_menu_edit, "keyword");
 
         verify(mOnEditSearchEngine).onResult("keyword");
@@ -175,18 +174,14 @@ public class CustomSearchEngineMediatorUnitTest {
     @Test
     public void testMakeDefaultClicked() {
         String keyword = "keyword";
-        when(mTemplateUrl.getKeyword()).thenReturn(keyword);
 
-        mMediator.onMenuItemClicked(R.string.site_search_list_menu_make_default, "keyword");
+        mMediator.onMenuItemClicked(R.string.site_search_list_menu_make_default, keyword);
 
         verify(mTemplateUrlService).setSearchEngine(keyword);
     }
 
     @Test
     public void testDeleteClicked() {
-        String keyword = "keyword";
-        when(mTemplateUrl.getKeyword()).thenReturn(keyword);
-
         mMediator.onMenuItemClicked(R.string.site_search_list_menu_delete, "keyword");
 
         verify(mOnRemoveSearchEngine).onResult("keyword");

@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.search_engines.R;
@@ -33,7 +34,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for {@link SiteSearchDialogMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SiteSearchDialogMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Context mContext;
     @Mock private ModalDialogManager mModalDialogManager;
@@ -49,9 +50,6 @@ public class SiteSearchDialogMediatorUnitTest {
 
     @Before
     public void setUp() {
-        when(mContext.getString(R.string.site_search_dialog_input_not_valid_error))
-                .thenReturn(ERROR_MSG);
-
         mCustomViewModel =
                 new PropertyModel(
                         SiteSearchDialogProperties.INVALID_NAME_ERROR_MESSAGE,
@@ -77,8 +75,6 @@ public class SiteSearchDialogMediatorUnitTest {
     public void testEditMode_Initialization() {
         when(mTemplateUrl.getShortName()).thenReturn("Name");
         when(mTemplateUrl.getKeyword()).thenReturn("keyword");
-        when(mTemplateUrl.getURL()).thenReturn("https://url.com");
-        when(mTemplateUrl.getPrepopulatedId()).thenReturn(0);
 
         mMediator.initialize(mCustomViewModel, mSaveAction, mTemplateUrl);
         mMediator.show(mDialogModel);
@@ -109,6 +105,8 @@ public class SiteSearchDialogMediatorUnitTest {
 
     @Test
     public void testAddMode_Validation_InvalidInputs() {
+        when(mContext.getString(R.string.site_search_dialog_input_not_valid_error))
+                .thenReturn(ERROR_MSG);
         mMediator.initialize(mCustomViewModel, mSaveAction, /* templateUrl= */ null);
         mMediator.show(mDialogModel);
 
@@ -136,7 +134,6 @@ public class SiteSearchDialogMediatorUnitTest {
     public void testEditMode_Validation_UsesOriginalKeyword() {
         when(mTemplateUrl.getKeyword()).thenReturn("original");
         when(mTemplateUrl.getShortName()).thenReturn("Name");
-        when(mTemplateUrl.getURL()).thenReturn("https://url.com");
 
         mMediator.initialize(mCustomViewModel, mSaveAction, mTemplateUrl);
         mMediator.show(mDialogModel);

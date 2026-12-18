@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -59,7 +61,7 @@ import java.util.List;
 @Config
 @EnableFeatures(OmniboxFeatureList.STARTER_PACK_EXPANSION)
 public class InactiveShortcutCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Context mContext;
     @Mock private Profile mProfile;
@@ -71,7 +73,7 @@ public class InactiveShortcutCoordinatorUnitTest {
     @Mock private AimEligibilityServiceFactory.Natives mAimEligibilityNativesMock;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
     @Mock private PrefService mPrefServiceMock;
-    @Mock private TemplateUrl mTemplateUrl;
+    private TemplateUrl mTemplateUrl;
     @Mock private SearchEngineSettingsDataProvider mSettingsDataProvider;
 
     @Captor private ArgumentCaptor<TemplateUrlServiceObserver> mObserverCaptor;
@@ -99,7 +101,7 @@ public class InactiveShortcutCoordinatorUnitTest {
                 .runWhenLoaded(any());
 
         mTemplateUrl = buildMockTemplateUrl("test1", /* prepopulatedId= */ 0);
-        when(mTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
+        lenient().doReturn(GURL.emptyGURL()).when(mTemplateUrl).getFaviconURL();
 
         List<TemplateUrl> urls = new ArrayList<>();
         urls.add(mTemplateUrl);
@@ -134,7 +136,7 @@ public class InactiveShortcutCoordinatorUnitTest {
         TemplateUrlServiceObserver observer = mObserverCaptor.getValue();
 
         TemplateUrl secondTemplateUrl = buildMockTemplateUrl("test2", /* prepopulatedId= */ 0);
-        when(secondTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
+        lenient().doReturn(GURL.emptyGURL()).when(secondTemplateUrl).getFaviconURL();
 
         List<TemplateUrl> newUrls = new ArrayList<>();
         newUrls.add(mTemplateUrl);

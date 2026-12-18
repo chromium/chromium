@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
@@ -39,7 +40,7 @@ import org.chromium.ui.test.util.BlankUiTestActivity;
 /** Unit tests for {@link KeyboardShortcutRadioButtonGroupPreference}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class KeyboardShortcutRadioButtonGroupPreferenceUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private PrefService mPrefService;
