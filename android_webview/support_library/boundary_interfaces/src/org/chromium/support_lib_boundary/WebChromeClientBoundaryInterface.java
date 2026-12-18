@@ -27,5 +27,5 @@ public interface WebChromeClientBoundaryInterface extends FeatureFlagHolderBound
 
     void onReceivedThemeColor(WebView view, Color color);
 
-    void onViewportFitChanged(WebView view, @ViewportFitType int viewportFit);
+    default void onViewportFitChanged(WebView view, @ViewportFitType int viewportFit) {}
 }
