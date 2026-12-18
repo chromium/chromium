@@ -289,14 +289,6 @@ bool BrowserAccessibility::IsDescendantOf(
   return node()->IsDescendantOfCrossingTreeBoundary(ancestor->node());
 }
 
-bool BrowserAccessibility::IsIgnoredForTextNavigation() const {
-  return node()->IsIgnoredForTextNavigation();
-}
-
-bool BrowserAccessibility::IsLineBreakObject() const {
-  return node()->IsLineBreak();
-}
-
 bool BrowserAccessibility::HasDefaultAction() const {
   return node()->data().GetDefaultActionVerb() !=
          ax::mojom::DefaultActionVerb::kNone;
@@ -2042,18 +2034,10 @@ std::optional<int> BrowserAccessibility::GetSetSize() const {
   return node()->GetSetSize();
 }
 
-bool BrowserAccessibility::IsInListMarker() const {
-  return node()->IsInListMarker();
-}
-
 BrowserAccessibility* BrowserAccessibility::GetCollapsedMenuListSelectAncestor()
     const {
   AXNode* popup_button = node()->GetCollapsedMenuListSelectAncestor();
   return manager()->GetFromAXNode(popup_button);
-}
-
-std::string BrowserAccessibility::ToString() const {
-  return GetData().ToString();
 }
 
 bool BrowserAccessibility::SetHypertextSelection(int start_offset,

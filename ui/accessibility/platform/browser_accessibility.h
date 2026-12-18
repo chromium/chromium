@@ -72,10 +72,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
   // Return true if this object is equal to or a descendant of |ancestor|.
   bool IsDescendantOf(const BrowserAccessibility* ancestor) const;
 
-  bool IsIgnoredForTextNavigation() const;
-
-  bool IsLineBreakObject() const;
-
   // Returns true if `node` has a default action that can be triggered by
   // DoDefaultAction().
   bool HasDefaultAction() const;
@@ -456,10 +452,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
   std::optional<int> GetPosInSet() const override;
   std::optional<int> GetSetSize() const override;
 
-  // Returns true if this node is a list marker or if it's a descendant
-  // of a list marker node. Returns false otherwise.
-  bool IsInListMarker() const;
-
   // Returns the popup button ancestor of this current node if any. The popup
   // button needs to be the parent of a menu list popup and needs to be
   // collapsed.
@@ -476,9 +468,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibility
   // 1. This node is a list, AND
   // 2. This node has a list ancestor or a list descendant.
   bool IsHierarchicalList() const;
-
-  // Returns a string representation of this object for debugging purposes.
-  std::string ToString() const;
 
  protected:
   explicit BrowserAccessibility(AXNode* node);
