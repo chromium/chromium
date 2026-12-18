@@ -371,6 +371,82 @@ suite('ReadonlyOmnibox', function() {
     assertGE(spanBound2.x, omniboxBounds.x + omniboxBounds.width * 0.6);
   });
 
+  test(
+      'Omnibox dir and text-align match URL state and UI direction',
+      async () => {
+        const input = getTextInput();
+        const textContainer = omnibox.$.textContainer;
+        omnibox.dir = 'rtl';
+
+        // URLs stay forced-LTR in RTL UI locales while remaining right-aligned.
+        omnibox.browserOmniboxState = {
+          ...initialState,
+          browserVersion: 1,
+          textPieces: [{
+            text: 'example.com/\u05d0/path',
+            strikethrough: false,
+            color: OmniboxTextColor.kOmniboxText,
+          }],
+          textIsUrl: true,
+        };
+        await microtasksFinished();
+        assertEquals('ltr', input.dir);
+        assertEquals('ltr', getComputedStyle(input).direction);
+        assertEquals('right', getComputedStyle(input).textAlign);
+        assertEquals('ltr', textContainer.dir);
+        assertEquals('ltr', getComputedStyle(textContainer).direction);
+
+        // Non-URL queries use `auto` directionality so Latin text resolves to
+        // LTR instead of inheriting the RTL UI, while staying aligned to UI
+        // start.
+        omnibox.browserOmniboxState = {
+          ...initialState,
+          browserVersion: 2,
+          textPieces: [{
+            text: 'hello world!',
+            strikethrough: false,
+            color: OmniboxTextColor.kOmniboxText,
+          }],
+          textIsUrl: false,
+        };
+        await microtasksFinished();
+        assertEquals('auto', input.dir);
+        assertEquals('ltr', getComputedStyle(input).direction);
+        assertEquals('right', getComputedStyle(input).textAlign);
+        assertEquals('auto', textContainer.dir);
+        assertEquals('ltr', getComputedStyle(textContainer).direction);
+
+        // Empty input inherits the UI direction.
+        omnibox.browserOmniboxState = {
+          ...initialState,
+          browserVersion: 3,
+          textPieces: [],
+          inlineAutocompletion: '',
+          textIsUrl: true,
+        };
+        await microtasksFinished();
+        assertEquals('', input.dir);
+        assertEquals('rtl', getComputedStyle(input).direction);
+        assertEquals('right', getComputedStyle(input).textAlign);
+        assertEquals('', textContainer.dir);
+        assertEquals('rtl', getComputedStyle(textContainer).direction);
+
+        // Inline autocompletion counts as non-empty text, and LTR UI aligns
+        // left.
+        omnibox.dir = 'ltr';
+        omnibox.browserOmniboxState = {
+          ...initialState,
+          browserVersion: 4,
+          textPieces: [],
+          inlineAutocompletion: 'example.com',
+          textIsUrl: true,
+        };
+        await microtasksFinished();
+        assertEquals('ltr', input.dir);
+        assertEquals('ltr', textContainer.dir);
+        assertEquals('left', getComputedStyle(input).textAlign);
+      });
+
   test('Inline completion', async () => {
     omnibox.browserOmniboxState = {
       ...initialState,

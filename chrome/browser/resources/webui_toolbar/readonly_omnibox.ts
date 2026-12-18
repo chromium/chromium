@@ -462,10 +462,20 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   override updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties);
     if (changedProperties.has('omniboxViewState')) {
-      this.$.textContainer.classList.toggle(
-          'force-ltr', this.omniboxViewState.textIsUrl);
-
       this.userText = this.$.textContainer.textContent;
+      // Match `OmniboxViewViews::EmphasizeURLComponents()` on both
+      // `#textContainer` and the underlying `<input>` (`cr-searchbox-input`
+      // only sets `dir` when `urlEmphasisEnabled` is true) so focused and
+      // blurred views agree: force LTR for URLs so RTL UI locales cannot
+      // reverse URL components, use `auto` for queries so directionality
+      // follows the text rather than flipping on blur, and inherit the UI
+      // direction when empty.
+      const hasText = this.userText.length > 0 ||
+          this.omniboxViewState.inlineAutocompletion.length > 0;
+      const dir =
+          hasText ? (this.omniboxViewState.textIsUrl ? 'ltr' : 'auto') : '';
+      this.$.textContainer.dir = dir;
+      this.$.textInput.inputElement.dir = dir;
       let selection = this.omniboxViewState.selection;
 
       // If there is an inline autocompletion, SearchBoxInputElement will

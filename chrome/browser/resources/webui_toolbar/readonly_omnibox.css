@@ -74,8 +74,16 @@
   vertical-align: middle;
 }
 
-#textContainer.force-ltr {
-  direction: ltr;
+/* Align text to the UI's leading edge rather than the <input>'s own dir,
+ * matching #textContainerWrap, OmniboxViewViews, and
+ * omnibox_popup_searchbox.css (keeping forced-LTR URLs right-aligned in RTL
+ * UI locales). */
+:host(:dir(ltr)) #textInput::part(searchbox-input) {
+  text-align: left;
+}
+
+:host(:dir(rtl)) #textInput::part(searchbox-input) {
+  text-align: right;
 }
 
 #textInput::part(searchbox-input)::selection {
