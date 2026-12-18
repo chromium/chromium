@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {CloudJobTicket, ColorOption, DocumentSettings, DpiOption, DuplexOption, PrintPreviewModelElement, PrintTicket, Settings} from 'chrome://print/print_preview.js';
-import {Destination, DestinationOrigin, DuplexMode, makeRecentDestination, MarginsType, PrinterType, ScalingType, Size} from 'chrome://print/print_preview.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertNotReached, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {createDocumentSettings, getCddTemplateWithAdvancedSettings} from './print_preview_test_utils.js';
+import type {CloudJobTicket, ColorOption, DocumentSettings, DpiOption, DuplexOption, PrintPreviewModelElement, PrintTicket, Settings} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {Destination, DestinationOrigin, DuplexMode, makeRecentDestination, MarginsType, PrinterType, ScalingType, Size} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertNotReached, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {createDocumentSettings, getCddTemplateWithAdvancedSettings} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 
 suite('ModelTest', function() {

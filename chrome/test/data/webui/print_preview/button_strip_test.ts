@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrButtonElement, PrintPreviewButtonStripElement} from 'chrome://print/print_preview.js';
-import {Destination, DestinationOrigin, State} from 'chrome://print/print_preview.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import type {CrButtonElement, PrintPreviewButtonStripElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {Destination, DestinationOrigin, State} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('ButtonStripTest', function() {
   let buttonStrip: PrintPreviewButtonStripElement;

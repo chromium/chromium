@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {PrintPreviewDestinationSelectElement} from 'chrome://print/print_preview.js';
-import {Destination, DestinationOrigin, getSelectDropdownBackground, IconsetMap} from 'chrome://print/print_preview.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {selectOption} from './print_preview_test_utils.js';
+import type {PrintPreviewDestinationSelectElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {Destination, DestinationOrigin, getSelectDropdownBackground, IconsetMap} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {selectOption} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('DestinationSelectTest', function() {
   let destinationSelect: PrintPreviewDestinationSelectElement;

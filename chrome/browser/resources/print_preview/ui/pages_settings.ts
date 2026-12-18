@@ -2,27 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import './print_preview_shared.css.js';
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/print_preview_shared.css.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
+import 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
 import '/strings.m.js';
 
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Range} from '../print_preview_utils.js';
-import {areRangesEqual} from '../print_preview_utils.js';
-
-import {InputMixin} from './input_mixin.js';
-import {getCss} from './pages_settings.css.js';
-import {getHtml} from './pages_settings.html.js';
-import {SelectMixin} from './select_mixin.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {Range} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {areRangesEqual} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {InputMixin} from 'chrome/browser/resources/print_preview/ui/input_mixin.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/pages_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/pages_settings.html.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 enum PagesInputErrorState {
   NO_ERROR = 0,

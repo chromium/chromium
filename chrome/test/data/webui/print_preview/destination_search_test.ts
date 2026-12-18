@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {DestinationStore, PrintPreviewDestinationDialogElement} from 'chrome://print/print_preview.js';
-import {Destination, DestinationOrigin, DestinationStoreEventType, NativeLayerImpl} from 'chrome://print/print_preview.js';
-import {assertEquals, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {createDestinationStore, getCddTemplate} from './print_preview_test_utils.js';
-import {setupTestListenerElement} from './test_listener.js';
+import type {DestinationStore, PrintPreviewDestinationDialogElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {Destination, DestinationOrigin, DestinationStoreEventType, NativeLayerImpl} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertNotEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {createDestinationStore, getCddTemplate} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {setupTestListenerElement} from 'chrome/test/data/webui/print_preview/test_listener.js';
+import {eventToPromise} from 'chrome/test/data/webui/test_util.js';
 
 suite('DestinationSearchTest', function() {
   let dialog: PrintPreviewDestinationDialogElement;

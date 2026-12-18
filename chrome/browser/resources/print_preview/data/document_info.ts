@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {Coordinate2d} from './coordinate2d.js';
-import {Margins} from './margins.js';
-import {PrintableArea} from './printable_area.js';
-import {Size} from './size.js';
+import {Coordinate2d} from 'chrome/browser/resources/print_preview/data/coordinate2d.js';
+import {Margins} from 'chrome/browser/resources/print_preview/data/margins.js';
+import {PrintableArea} from 'chrome/browser/resources/print_preview/data/printable_area.js';
+import {Size} from 'chrome/browser/resources/print_preview/data/size.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
 
 export interface DocumentSettings {
   allPagesHaveCustomSize: boolean;

@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrButtonElement, Destination, NativeInitialSettings, PrintPreviewAppElement} from 'chrome://print/print_preview.js';
-import {MeasurementSystemUnitType, NativeLayerImpl, PluginProxyImpl, State, whenReady} from 'chrome://print/print_preview.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {getCddTemplate, getDefaultMediaSize, getDefaultOrientation} from './print_preview_test_utils.js';
-import {TestPluginProxy} from './test_plugin_proxy.js';
+import type {CrButtonElement, Destination, NativeInitialSettings, PrintPreviewAppElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {MeasurementSystemUnitType, NativeLayerImpl, PluginProxyImpl, State, whenReady} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {getCddTemplate, getDefaultMediaSize, getDefaultOrientation} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {TestPluginProxy} from 'chrome/test/data/webui/print_preview/test_plugin_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 suite('InvalidSettingsTest', function() {
   let page: PrintPreviewAppElement;

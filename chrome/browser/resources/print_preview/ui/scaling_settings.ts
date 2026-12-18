@@ -2,22 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import './number_settings_section.js';
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/number_settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
 
-import {getCss as getMdSelectLitCss} from 'chrome://resources/cr_elements/md_select_lit.css.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Settings} from '../data/model.js';
-import {ScalingType} from '../data/scaling.js';
-
-import {getCss as getPrintPreviewSharedCss} from './print_preview_shared.css.js';
-import {getHtml} from './scaling_settings.html.js';
-import {SelectMixin} from './select_mixin.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {Settings} from 'chrome/browser/resources/print_preview/data/model.js';
+import {ScalingType} from 'chrome/browser/resources/print_preview/data/scaling.js';
+import {getCss as getPrintPreviewSharedCss} from 'chrome/browser/resources/print_preview/ui/print_preview_shared.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/scaling_settings.html.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {getCss as getMdSelectLitCss} from 'ui/webui/resources/cr_elements/md_select_lit.css.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 /*
  * Fit to page and fit to paper options will only be displayed for PDF

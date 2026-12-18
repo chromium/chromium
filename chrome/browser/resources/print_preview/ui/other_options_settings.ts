@@ -2,17 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import '/strings.m.js';
 
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './other_options_settings.css.js';
-import {getHtml} from './other_options_settings.html.js';
-import {SettingsMixin} from './settings_mixin.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/other_options_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/other_options_settings.html.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
 
 type OtherOptionsSettingName =
     'headerFooter'|'cssBackground'|'rasterize'|'selectionOnly';

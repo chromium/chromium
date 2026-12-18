@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
-import {isChromeOS} from 'chrome://resources/js/platform.js';
-
-import type {DestinationOptionalParams} from './destination.js';
-import {Destination, DestinationOrigin, PrinterType} from './destination.js';
+import type {DestinationOptionalParams} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {Destination, DestinationOrigin, PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {assertNotReached} from 'ui/webui/resources/js/assert.js';
+import {isChromeOS} from 'ui/webui/resources/js/platform.js';
 
 interface ObjectMap {
   [k: string]: string;

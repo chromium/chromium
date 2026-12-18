@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {Coordinate2d} from './coordinate2d.js';
-import type {Size} from './size.js';
+import type {Coordinate2d} from 'chrome/browser/resources/print_preview/data/coordinate2d.js';
+import type {Size} from 'chrome/browser/resources/print_preview/data/size.js';
 
 export class PrintableArea {
   private origin_: Coordinate2d;

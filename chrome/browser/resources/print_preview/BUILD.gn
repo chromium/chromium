@@ -13,7 +13,7 @@ assert(enable_print_preview, "enable_print_preview check failed")
 build_webui("build") {
   grd_prefix = "print_preview"
 
-  static_files = [ "print_preview.html" ]
+  entrypoint_html_files = [ "print_preview.html" ]
 
   ts_files = [
     "dark_mode_mixin.ts",
@@ -161,11 +161,7 @@ build_webui("build") {
                            "$root_gen_dir/chrome/browser/resources/pdf/tsc/*",
                            target_gen_dir) ]
 
-  webui_context_type = "trusted"
-  optimize = optimize_webui
-  if (optimize) {
-    optimize_webui_host = "print"
-    optimize_webui_in_files = [ "print_preview.js" ]
-    optimize_webui_excludes = [ "chrome://print/pdf/pdf_scripting_api.js" ]
-  }
+  optimize_webui_host = "print"
+  optimize_webui_in_files = [ "print_preview.js" ]
+  optimize_webui_excludes = [ "chrome://print/pdf/pdf_scripting_api.js" ]
 }

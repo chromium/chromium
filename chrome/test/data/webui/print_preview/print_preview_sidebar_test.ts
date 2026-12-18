@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {PrintPreviewModelElement, PrintPreviewSidebarElement, Settings} from 'chrome://print/print_preview.js';
-import {NativeLayerImpl} from 'chrome://print/print_preview.js';
-import {assertEquals} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {getCddTemplate} from './print_preview_test_utils.js';
+import type {PrintPreviewModelElement, PrintPreviewSidebarElement, Settings} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {NativeLayerImpl} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals} from 'chrome/test/data/webui/chai_assert.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {getCddTemplate} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 
 suite('PrintPreviewSidebarTest', function() {

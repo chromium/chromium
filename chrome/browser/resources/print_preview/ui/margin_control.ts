@@ -4,20 +4,18 @@
 
 import '/strings.m.js';
 
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {Coordinate2d} from '../data/coordinate2d.js';
-import {CustomMarginsOrientation} from '../data/margins.js';
-import type {MeasurementSystem} from '../data/measurement_system.js';
-import {Size} from '../data/size.js';
-
-import {InputMixin} from './input_mixin.js';
-import {getCss} from './margin_control.css.js';
-import {getHtml} from './margin_control.html.js';
+import {Coordinate2d} from 'chrome/browser/resources/print_preview/data/coordinate2d.js';
+import {CustomMarginsOrientation} from 'chrome/browser/resources/print_preview/data/margins.js';
+import type {MeasurementSystem} from 'chrome/browser/resources/print_preview/data/measurement_system.js';
+import {Size} from 'chrome/browser/resources/print_preview/data/size.js';
+import {InputMixin} from 'chrome/browser/resources/print_preview/ui/input_mixin.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/margin_control.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/margin_control.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 /**
  * Radius of the margin control in pixels. Padding of control + 1 for border.

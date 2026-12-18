@@ -2,17 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './settings_section.js';
-import './settings_select.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/settings_select.js';
 
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {MediaSizeCapability} from '../data/cdd.js';
-
-import {getCss} from './media_size_settings.css.js';
-import {getHtml} from './media_size_settings.html.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {MediaSizeCapability} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/media_size_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/media_size_settings.html.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 
 const PrintPreviewMediaSizeSettingsElementBase = SettingsMixin(CrLitElement);
 

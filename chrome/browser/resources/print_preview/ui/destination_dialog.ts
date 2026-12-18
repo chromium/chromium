@@ -2,30 +2,28 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import '../print_preview_utils.js';
-import './destination_list.js';
-import './print_preview_search_box.js';
+import 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import 'chrome/browser/resources/print_preview/ui/destination_list.js';
+import 'chrome/browser/resources/print_preview/ui/print_preview_search_box.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 
-import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-import type {DestinationStore} from '../data/destination_store.js';
-import {DestinationStoreEventType} from '../data/destination_store.js';
-import {NativeLayerImpl} from '../native_layer.js';
-
-import {getCss} from './destination_dialog.css.js';
-import {getHtml} from './destination_dialog.html.js';
-import type {PrintPreviewDestinationListElement} from './destination_list.js';
-import type {PrintPreviewSearchBoxElement} from './print_preview_search_box.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {DestinationStore} from 'chrome/browser/resources/print_preview/data/destination_store.js';
+import {DestinationStoreEventType} from 'chrome/browser/resources/print_preview/data/destination_store.js';
+import {NativeLayerImpl} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/destination_dialog.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/destination_dialog.html.js';
+import type {PrintPreviewDestinationListElement} from 'chrome/browser/resources/print_preview/ui/destination_list.js';
+import type {PrintPreviewSearchBoxElement} from 'chrome/browser/resources/print_preview/ui/print_preview_search_box.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrDialogElement} from 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
 
 export interface PrintPreviewDestinationDialogElement {
   $: {

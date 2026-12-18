@@ -2,19 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import './number_settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/number_settings_section.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
 
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {CopiesCapability} from '../data/cdd.js';
-
-import {getCss} from './copies_settings.css.js';
-import {getHtml} from './copies_settings.html.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {CopiesCapability} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/copies_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/copies_settings.html.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 /**
  * Maximum number of copies supported by the printer if not explicitly

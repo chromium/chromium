@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {AppElement} from './app.js';
+import type {AppElement} from 'chrome/browser/resources/print_preview/ui/app.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: AppElement) {
   // clang-format off

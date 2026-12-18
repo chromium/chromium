@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {NativeInitialSettings, PreviewTicket, PrintPreviewAppElement, Settings} from 'chrome://print/print_preview.js';
-import {ColorMode, CustomMarginsOrientation, Destination, DestinationOrigin, Margins, MarginsType, NativeLayerImpl, PluginProxyImpl, ScalingType} from 'chrome://print/print_preview.js';
-import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {getCddTemplate, getDefaultInitialSettings} from './print_preview_test_utils.js';
-import {TestPluginProxy} from './test_plugin_proxy.js';
+import type {NativeInitialSettings, PreviewTicket, PrintPreviewAppElement, Settings} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {ColorMode, CustomMarginsOrientation, Destination, DestinationOrigin, Margins, MarginsType, NativeLayerImpl, PluginProxyImpl, ScalingType} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {getCddTemplate, getDefaultInitialSettings} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {TestPluginProxy} from 'chrome/test/data/webui/print_preview/test_plugin_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {webUIListenerCallback} from 'ui/webui/resources/js/cr.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 interface ValidateScalingChangeParams {
   printTicket: string;

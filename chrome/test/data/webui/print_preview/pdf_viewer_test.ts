@@ -7,11 +7,11 @@
 
 import 'chrome://print/pdf/pdf_print_wrapper.js';
 
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 import type {PdfViewerPrintElement} from 'chrome://print/pdf/pdf_print_wrapper.js';
 import {pdfCreateOutOfProcessPlugin} from 'chrome://print/pdf/pdf_scripting_api.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 suite('PdfViewerTest', function() {
   setup(function() {

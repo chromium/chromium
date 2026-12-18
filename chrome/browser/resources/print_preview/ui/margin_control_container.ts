@@ -2,24 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './margin_control.js';
+import 'chrome/browser/resources/print_preview/ui/margin_control.js';
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {Coordinate2d} from '../data/coordinate2d.js';
-import type {Margins, MarginsSetting} from '../data/margins.js';
-import {CustomMarginsOrientation, MarginsType} from '../data/margins.js';
-import type {MeasurementSystem} from '../data/measurement_system.js';
-import {Size} from '../data/size.js';
-import {State} from '../data/state.js';
-
-import type {PrintPreviewMarginControlElement} from './margin_control.js';
-import {getCss} from './margin_control_container.css.js';
-import {getHtml} from './margin_control_container.html.js';
-import {SettingsMixin} from './settings_mixin.js';
+import {Coordinate2d} from 'chrome/browser/resources/print_preview/data/coordinate2d.js';
+import type {Margins, MarginsSetting} from 'chrome/browser/resources/print_preview/data/margins.js';
+import {CustomMarginsOrientation, MarginsType} from 'chrome/browser/resources/print_preview/data/margins.js';
+import type {MeasurementSystem} from 'chrome/browser/resources/print_preview/data/measurement_system.js';
+import {Size} from 'chrome/browser/resources/print_preview/data/size.js';
+import {State} from 'chrome/browser/resources/print_preview/data/state.js';
+import type {PrintPreviewMarginControlElement} from 'chrome/browser/resources/print_preview/ui/margin_control.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/margin_control_container.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/margin_control_container.html.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
 
 export const MARGIN_KEY_MAP:
     Map<CustomMarginsOrientation, keyof MarginsSetting> = new Map([

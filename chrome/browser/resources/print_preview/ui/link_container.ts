@@ -2,19 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import './print_preview_vars.css.js';
+import 'chrome/browser/resources/print_preview/ui/print_preview_vars.css.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
 // <if expr="is_win">
-import {DestinationOrigin, GooglePromotedDestinationId} from '../data/destination.js';
-
+import {DestinationOrigin, GooglePromotedDestinationId} from 'chrome/browser/resources/print_preview/data/destination.js';
 // </if>
-import {getCss} from './link_container.css.js';
-import {getHtml} from './link_container.html.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/link_container.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/link_container.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export interface PrintPreviewLinkContainerElement {
   $: {

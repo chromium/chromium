@@ -2,24 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import './icons.html.js';
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/icons.html.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
 
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import {IconsetMap} from 'chrome://resources/cr_elements/cr_icon/iconset_map.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {DuplexMode} from '../data/model.js';
-import {getSelectDropdownBackground} from '../print_preview_utils.js';
-
-import {getCss} from './duplex_settings.css.js';
-import {getHtml} from './duplex_settings.html.js';
-import {SelectMixin} from './select_mixin.js';
-import {SettingsMixin} from './settings_mixin.js';
+import {DuplexMode} from 'chrome/browser/resources/print_preview/data/model.js';
+import {getSelectDropdownBackground} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/duplex_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/duplex_settings.html.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import {IconsetMap} from 'ui/webui/resources/cr_elements/cr_icon/iconset_map.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 export interface PrintPreviewDuplexSettingsElement {
   $: {

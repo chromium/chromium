@@ -2,19 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import './destination_list_item.js';
+import 'chrome/browser/resources/print_preview/ui/destination_list_item.js';
+import 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 import '/strings.m.js';
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-
-import {getCss} from './destination_list.css.js';
-import {getHtml} from './destination_list.html.js';
-import type {PrintPreviewDestinationListItemElement} from './destination_list_item.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/destination_list.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/destination_list.html.js';
+import type {PrintPreviewDestinationListItemElement} from 'chrome/browser/resources/print_preview/ui/destination_list_item.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 const DESTINATION_ITEM_HEIGHT: number = 32;
 

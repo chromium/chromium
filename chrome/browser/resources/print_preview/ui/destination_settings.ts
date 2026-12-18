@@ -2,31 +2,29 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import './destination_dialog.js';
-import './destination_select.js';
+import 'chrome/browser/resources/print_preview/ui/destination_dialog.js';
+import 'chrome/browser/resources/print_preview/ui/destination_select.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import '/strings.m.js';
 
-import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination, RecentDestination} from '../data/destination.js';
-import {createRecentDestinationKey, isPdfPrinter, makeRecentDestination, PrinterType} from '../data/destination.js';
-import {DestinationErrorType, DestinationStore, DestinationStoreEventType} from '../data/destination_store.js';
-import {Error, State} from '../data/state.js';
-
-import type {PrintPreviewDestinationDialogElement} from './destination_dialog.js';
-import type {PrintPreviewDestinationSelectElement} from './destination_select.js';
-import {getCss} from './destination_settings.css.js';
-import {getHtml} from './destination_settings.html.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {Destination, RecentDestination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {createRecentDestinationKey, isPdfPrinter, makeRecentDestination, PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {DestinationErrorType, DestinationStore, DestinationStoreEventType} from 'chrome/browser/resources/print_preview/data/destination_store.js';
+import {Error, State} from 'chrome/browser/resources/print_preview/data/state.js';
+import type {PrintPreviewDestinationDialogElement} from 'chrome/browser/resources/print_preview/ui/destination_dialog.js';
+import type {PrintPreviewDestinationSelectElement} from 'chrome/browser/resources/print_preview/ui/destination_select.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/destination_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/destination_settings.html.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrButtonElement} from 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import type {CrLazyRenderLitElement} from 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
 
 export enum DestinationState {
   INIT = 0,

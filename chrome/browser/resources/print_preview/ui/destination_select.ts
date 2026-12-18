@@ -2,24 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/js/util.js';
-import './icons.html.js';
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/icons.html.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
+import 'ui/webui/resources/js/util.js';
 import '/strings.m.js';
 
-import {IconsetMap} from 'chrome://resources/cr_elements/cr_icon/iconset_map.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-import {PDF_DESTINATION_KEY} from '../data/destination.js';
-import {getSelectDropdownBackground} from '../print_preview_utils.js';
-
-import {getCss} from './destination_select.css.js';
-import {getHtml} from './destination_select.html.js';
-import {SelectMixin} from './select_mixin.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {PDF_DESTINATION_KEY} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {getSelectDropdownBackground} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/destination_select.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/destination_select.html.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {IconsetMap} from 'ui/webui/resources/cr_elements/cr_icon/iconset_map.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface PrintPreviewDestinationSelectElement {
   $: {

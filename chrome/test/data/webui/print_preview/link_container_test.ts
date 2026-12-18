@@ -2,16 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PrintPreviewLinkContainerElement} from 'chrome://print/print_preview.js';
-import {Destination, DestinationOrigin} from 'chrome://print/print_preview.js';
+import type {PrintPreviewLinkContainerElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {Destination, DestinationOrigin} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {getCddTemplate} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 // <if expr="is_macosx">
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 // </if>
-import {isWindows} from 'chrome://resources/js/platform.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {getCddTemplate} from './print_preview_test_utils.js';
+import {isWindows} from 'ui/webui/resources/js/platform.js';
 
 function assertLinkState(link: HTMLElement, disabled: boolean) {
   assertFalse(link.hidden);

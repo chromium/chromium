@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CapabilitiesResponse, Cdd, ColorOption, DocumentSettings, DpiOption, DuplexOption, ExtensionDestinationInfo, LocalDestinationInfo, MediaSizeCapability, MediaSizeOption, NativeInitialSettings, PageOrientationOption, VendorCapability} from 'chrome://print/print_preview.js';
-import {createDocumentSettings as createDefaultDocumentSettings, DEFAULT_MAX_COPIES, Destination, DestinationOrigin, DestinationStore, GooglePromotedDestinationId, MeasurementSystemUnitType, VendorCapabilityType, VendorCapabilityValueType} from 'chrome://print/print_preview.js';
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {eventToPromise} from 'chrome://webui-test/test_util.js';
+import type {CapabilitiesResponse, Cdd, ColorOption, DocumentSettings, DpiOption, DuplexOption, ExtensionDestinationInfo, LocalDestinationInfo, MediaSizeCapability, MediaSizeOption, NativeInitialSettings, PageOrientationOption, VendorCapability} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {createDocumentSettings as createDefaultDocumentSettings, DEFAULT_MAX_COPIES, Destination, DestinationOrigin, DestinationStore, GooglePromotedDestinationId, MeasurementSystemUnitType, VendorCapabilityType, VendorCapabilityValueType} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {eventToPromise} from 'chrome/test/data/webui/test_util.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export function getDefaultInitialSettings(isPdf: boolean = false):
     NativeInitialSettings {

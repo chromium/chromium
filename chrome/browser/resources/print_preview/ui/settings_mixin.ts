@@ -2,13 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert} from 'chrome://resources/js/assert.js';
-import type {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Settings} from '../data/model.js';
-import {getInstance} from '../data/model.js';
-import type {PrintPreviewModelElement} from '../data/model.js';
-import type {ObserverChangeCallback} from '../data/observable.js';
+import type {PrintPreviewModelElement, Settings} from 'chrome/browser/resources/print_preview/data/model.js';
+import {getInstance} from 'chrome/browser/resources/print_preview/data/model.js';
+import type {ObserverChangeCallback} from 'chrome/browser/resources/print_preview/data/observable.js';
+import type {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 type Constructor<T> = new (...args: any[]) => T;
 

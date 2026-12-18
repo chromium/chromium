@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {DestinationSettingsElement} from './destination_settings.js';
+import type {DestinationSettingsElement} from 'chrome/browser/resources/print_preview/ui/destination_settings.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: DestinationSettingsElement) {
   // clang-format off

@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './settings_section.js';
+import 'chrome/browser/resources/print_preview/ui/settings_section.js';
 
-import {getCss as getMdSelectLitCss} from 'chrome://resources/cr_elements/md_select_lit.css.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getHtml} from './pages_per_sheet_settings.html.js';
-import {getCss as getPrintPreviewSharedCss} from './print_preview_shared.css.js';
-import {SelectMixin} from './select_mixin.js';
-import {SettingsMixin} from './settings_mixin.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/pages_per_sheet_settings.html.js';
+import {getCss as getPrintPreviewSharedCss} from 'chrome/browser/resources/print_preview/ui/print_preview_shared.css.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {getCss as getMdSelectLitCss} from 'ui/webui/resources/cr_elements/md_select_lit.css.js';
 
 const PrintPreviewPagesPerSheetSettingsElementBase =
     SettingsMixin(SelectMixin(CrLitElement));

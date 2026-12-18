@@ -2,45 +2,43 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
-import './advanced_options_settings.js';
-import './button_strip.js';
-import './color_settings.js';
-import './copies_settings.js';
-import './destination_settings.js';
-import './dpi_settings.js';
-import './duplex_settings.js';
-import './header.js';
-import './layout_settings.js';
-import './media_size_settings.js';
-import './margins_settings.js';
-import './more_settings.js';
-import './other_options_settings.js';
-import './pages_per_sheet_settings.js';
-import './pages_settings.js';
-import './print_preview_vars.css.js';
-import './scaling_settings.js';
+import 'chrome/browser/resources/print_preview/ui/advanced_options_settings.js';
+import 'chrome/browser/resources/print_preview/ui/button_strip.js';
+import 'chrome/browser/resources/print_preview/ui/color_settings.js';
+import 'chrome/browser/resources/print_preview/ui/copies_settings.js';
+import 'chrome/browser/resources/print_preview/ui/destination_settings.js';
+import 'chrome/browser/resources/print_preview/ui/dpi_settings.js';
+import 'chrome/browser/resources/print_preview/ui/duplex_settings.js';
+import 'chrome/browser/resources/print_preview/ui/header.js';
+import 'chrome/browser/resources/print_preview/ui/layout_settings.js';
+import 'chrome/browser/resources/print_preview/ui/link_container.js';
+import 'chrome/browser/resources/print_preview/ui/margins_settings.js';
+import 'chrome/browser/resources/print_preview/ui/media_size_settings.js';
+import 'chrome/browser/resources/print_preview/ui/more_settings.js';
+import 'chrome/browser/resources/print_preview/ui/other_options_settings.js';
+import 'chrome/browser/resources/print_preview/ui/pages_per_sheet_settings.js';
+import 'chrome/browser/resources/print_preview/ui/pages_settings.js';
+import 'chrome/browser/resources/print_preview/ui/print_preview_vars.css.js';
+import 'chrome/browser/resources/print_preview/ui/scaling_settings.js';
+import 'ui/webui/resources/cr_elements/cr_collapse/cr_collapse.js';
 import '/strings.m.js';
-import './link_container.js';
 
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {DarkModeMixin} from '../dark_mode_mixin.js';
-import type {Cdd} from '../data/cdd.js';
-import type {Destination} from '../data/destination.js';
-import type {Settings} from '../data/model.js';
-import type {Error} from '../data/state.js';
-import {State} from '../data/state.js';
-import {MetricsContext, PrintSettingsUiBucket} from '../metrics.js';
-
-import {DestinationState} from './destination_settings.js';
-import type {PrintPreviewDestinationSettingsElement} from './destination_settings.js';
-import {SettingsMixin} from './settings_mixin.js';
-import {getCss} from './sidebar.css.js';
-import {getHtml} from './sidebar.html.js';
+import {DarkModeMixin} from 'chrome/browser/resources/print_preview/dark_mode_mixin.js';
+import type {Cdd} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {Settings} from 'chrome/browser/resources/print_preview/data/model.js';
+import type {Error} from 'chrome/browser/resources/print_preview/data/state.js';
+import {State} from 'chrome/browser/resources/print_preview/data/state.js';
+import {MetricsContext, PrintSettingsUiBucket} from 'chrome/browser/resources/print_preview/metrics.js';
+import type {PrintPreviewDestinationSettingsElement} from 'chrome/browser/resources/print_preview/ui/destination_settings.js';
+import {DestinationState} from 'chrome/browser/resources/print_preview/ui/destination_settings.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/sidebar.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/sidebar.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 /**
  * Number of settings sections to show when "More settings" is collapsed.

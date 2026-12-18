@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {sendWithPromise} from 'chrome://resources/js/cr.js';
-
-import type {Cdd} from './data/cdd.js';
-import type {PrinterType} from './data/destination.js';
-import type {LocalDestinationInfo} from './data/local_parsers.js';
-import type {MeasurementSystemUnitType} from './data/measurement_system.js';
+import type {Cdd} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {LocalDestinationInfo} from 'chrome/browser/resources/print_preview/data/local_parsers.js';
+import type {MeasurementSystemUnitType} from 'chrome/browser/resources/print_preview/data/measurement_system.js';
+import {sendWithPromise} from 'ui/webui/resources/js/cr.js';
 
 /**
  * Enumeration of background graphics printing mode restrictions used by

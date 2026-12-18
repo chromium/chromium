@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {PrintPreviewAdvancedSettingsItemElement, PrintPreviewModelElement} from 'chrome://print/print_preview.js';
-import {VendorCapabilityType} from 'chrome://print/print_preview.js';
-import {stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {getCddTemplateWithAdvancedSettings} from './print_preview_test_utils.js';
+import type {PrintPreviewAdvancedSettingsItemElement, PrintPreviewModelElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {VendorCapabilityType} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {getCddTemplateWithAdvancedSettings} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {stripDiacritics} from 'ui/webui/resources/js/search_highlight_utils.js';
 
 suite('AdvancedItemTest', function() {
   let item: PrintPreviewAdvancedSettingsItemElement;

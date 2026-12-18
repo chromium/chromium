@@ -2,12 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrInfiniteListElement} from 'chrome://resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
-import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-
-import type {PrintPreviewDestinationListElement} from './destination_list.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {PrintPreviewDestinationListElement} from 'chrome/browser/resources/print_preview/ui/destination_list.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInfiniteListElement} from 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 
 export interface TemplatizedDomNodes {
   'list': CrInfiniteListElement<Destination>;

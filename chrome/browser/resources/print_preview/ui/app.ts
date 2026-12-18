@@ -2,43 +2,41 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/print_preview/data/document_info.js';
+import 'chrome/browser/resources/print_preview/data/model.js';
+import 'chrome/browser/resources/print_preview/data/state.js';
+import 'chrome/browser/resources/print_preview/ui/preview_area.js';
+import 'chrome/browser/resources/print_preview/ui/sidebar.js';
 import '/strings.m.js';
-import '../data/document_info.js';
-import '../data/model.js';
-import '../data/state.js';
-import './preview_area.js';
-import './sidebar.js';
 
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {FocusOutlineManager} from 'chrome://resources/js/focus_outline_manager.js';
-import {isMac, isWindows} from 'chrome://resources/js/platform.js';
-import {hasKeyModifiers} from 'chrome://resources/js/util.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-import {PrinterType} from '../data/destination.js';
-import type {DocumentSettings, PrintPreviewDocumentInfoElement} from '../data/document_info.js';
-import {createDocumentSettings} from '../data/document_info.js';
-import type {Margins} from '../data/margins.js';
-import {MeasurementSystem} from '../data/measurement_system.js';
-import type {PrintPreviewModelElement} from '../data/model.js';
-import {DuplexMode, whenReady} from '../data/model.js';
-import {Size} from '../data/size.js';
-import type {PrintPreviewStateElement} from '../data/state.js';
-import {Error, State} from '../data/state.js';
-import type {NativeInitialSettings, NativeLayer} from '../native_layer.js';
-import {NativeLayerImpl} from '../native_layer.js';
-
-import {getCss} from './app.css.js';
-import {getHtml} from './app.html.js';
-import {DestinationState} from './destination_settings.js';
-import type {PrintPreviewPreviewAreaElement} from './preview_area.js';
-import {PreviewAreaState} from './preview_area.js';
-import {SettingsMixin} from './settings_mixin.js';
-import type {PrintPreviewSidebarElement} from './sidebar.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {DocumentSettings, PrintPreviewDocumentInfoElement} from 'chrome/browser/resources/print_preview/data/document_info.js';
+import {createDocumentSettings} from 'chrome/browser/resources/print_preview/data/document_info.js';
+import type {Margins} from 'chrome/browser/resources/print_preview/data/margins.js';
+import {MeasurementSystem} from 'chrome/browser/resources/print_preview/data/measurement_system.js';
+import type {PrintPreviewModelElement} from 'chrome/browser/resources/print_preview/data/model.js';
+import {DuplexMode, whenReady} from 'chrome/browser/resources/print_preview/data/model.js';
+import {Size} from 'chrome/browser/resources/print_preview/data/size.js';
+import type {PrintPreviewStateElement} from 'chrome/browser/resources/print_preview/data/state.js';
+import {Error, State} from 'chrome/browser/resources/print_preview/data/state.js';
+import type {NativeInitialSettings, NativeLayer} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {NativeLayerImpl} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/app.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/app.html.js';
+import {DestinationState} from 'chrome/browser/resources/print_preview/ui/destination_settings.js';
+import type {PrintPreviewPreviewAreaElement} from 'chrome/browser/resources/print_preview/ui/preview_area.js';
+import {PreviewAreaState} from 'chrome/browser/resources/print_preview/ui/preview_area.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PrintPreviewSidebarElement} from 'chrome/browser/resources/print_preview/ui/sidebar.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {assert, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {FocusOutlineManager} from 'ui/webui/resources/js/focus_outline_manager.js';
+import {isMac, isWindows} from 'ui/webui/resources/js/platform.js';
+import {hasKeyModifiers} from 'ui/webui/resources/js/util.js';
 
 export interface PrintPreviewAppElement {
   $: {

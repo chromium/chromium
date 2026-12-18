@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PrintPreviewDestinationDialogElement, PrintPreviewDestinationListItemElement} from 'chrome://print/print_preview.js';
-import {NativeLayerImpl, State} from 'chrome://print/print_preview.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {setupTestListenerElement} from './test_listener.js';
+import type {PrintPreviewDestinationDialogElement, PrintPreviewDestinationListItemElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {NativeLayerImpl, State} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {keyDownOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {setupTestListenerElement} from 'chrome/test/data/webui/print_preview/test_listener.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('DestinationDialogInteractiveTest', function() {
   let dialog: PrintPreviewDestinationDialogElement;

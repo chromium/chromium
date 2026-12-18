@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CapabilitiesResponse, ExtensionDestinationInfo, LocalDestinationInfo, NativeInitialSettings, NativeLayer, PageLayoutInfo} from 'chrome://print/print_preview.js';
-import {GooglePromotedDestinationId, PrinterType} from 'chrome://print/print_preview.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {getCddTemplate, getPdfPrinter} from './print_preview_test_utils.js';
+import type {CapabilitiesResponse, ExtensionDestinationInfo, LocalDestinationInfo, NativeInitialSettings, NativeLayer, PageLayoutInfo} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {GooglePromotedDestinationId, PrinterType} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {getCddTemplate, getPdfPrinter} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {TestBrowserProxy} from 'chrome/test/data/webui/test_browser_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {webUIListenerCallback} from 'ui/webui/resources/js/cr.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
 
 /**
  * Test version of the native layer.

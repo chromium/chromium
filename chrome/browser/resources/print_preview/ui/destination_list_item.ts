@@ -2,22 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/icons.html.js';
-import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
-import './icons.html.js';
+import 'chrome/browser/resources/print_preview/ui/icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {removeHighlights, stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-
-import {getCss} from './destination_list_item.css.js';
-import {getHtml} from './destination_list_item.html.js';
-import {updateHighlights} from './highlight_utils.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/destination_list_item.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/destination_list_item.html.js';
+import {updateHighlights} from 'chrome/browser/resources/print_preview/ui/highlight_utils.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {removeHighlights, stripDiacritics} from 'ui/webui/resources/js/search_highlight_utils.js';
 
 export class PrintPreviewDestinationListItemElement extends CrLitElement {
   static get is() {

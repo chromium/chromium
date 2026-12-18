@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {PrintPreviewNumberSettingsSectionElement} from 'chrome://print/print_preview.js';
-import {getTrustedHTML} from 'chrome://print/print_preview.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {triggerInputEvent} from './print_preview_test_utils.js';
+import type {PrintPreviewNumberSettingsSectionElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {getTrustedHTML} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {triggerInputEvent} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('NumberSettingsSectionInteractiveTest', function() {
   let numberSettings: PrintPreviewNumberSettingsSectionElement;

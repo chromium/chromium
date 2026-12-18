@@ -2,11 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {DuplexMode} from '../data/model.js';
-
-import type {DuplexSettingsElement} from './duplex_settings.js';
+import {DuplexMode} from 'chrome/browser/resources/print_preview/data/model.js';
+import type {DuplexSettingsElement} from 'chrome/browser/resources/print_preview/ui/duplex_settings.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: DuplexSettingsElement) {
   // clang-format off

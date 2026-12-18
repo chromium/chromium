@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {Observable, setValueAtPath} from 'chrome://print/print_preview.js';
-import type {Indexable, WildcardChangeRecord} from 'chrome://print/print_preview.js';
-import {assertDeepEquals, assertEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
+import {Observable, setValueAtPath} from 'chrome/browser/resources/print_preview/print_preview.js';
+import type {Indexable, WildcardChangeRecord} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertDeepEquals, assertEquals, assertFalse} from 'chrome/test/data/webui/chai_assert.js';
 
 suite('Observable', function() {
   interface Prefs {

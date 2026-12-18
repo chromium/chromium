@@ -2,26 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import './advanced_settings_item.js';
-import './print_preview_search_box.js';
+import 'chrome/browser/resources/print_preview/ui/advanced_settings_item.js';
+import 'chrome/browser/resources/print_preview/ui/print_preview_search_box.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
 import '/strings.m.js';
 
-import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
-import {removeHighlights} from 'chrome://resources/js/search_highlight_utils.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {VendorCapability} from '../data/cdd.js';
-import type {Destination} from '../data/destination.js';
-import {MetricsContext, PrintSettingsUiBucket} from '../metrics.js';
-
-import {getCss} from './advanced_settings_dialog.css.js';
-import {getHtml} from './advanced_settings_dialog.html.js';
-import type {PrintPreviewSearchBoxElement} from './print_preview_search_box.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {VendorCapability} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {MetricsContext, PrintSettingsUiBucket} from 'chrome/browser/resources/print_preview/metrics.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/advanced_settings_dialog.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/advanced_settings_dialog.html.js';
+import type {PrintPreviewSearchBoxElement} from 'chrome/browser/resources/print_preview/ui/print_preview_search_box.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrDialogElement} from 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
+import {I18nMixinLit} from 'ui/webui/resources/cr_elements/i18n_mixin_lit.js';
+import {removeHighlights} from 'ui/webui/resources/js/search_highlight_utils.js';
 
 export interface PrintPreviewAdvancedSettingsDialogElement {
   $: {

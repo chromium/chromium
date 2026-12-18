@@ -25,7 +25,7 @@
 //  Note: Array push() and splice() notifications are not implemented yet, will
 //  be implemented if/when the need arises.
 
-import {assert} from 'chrome://resources/js/assert.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 type ChangeCallback<T> = (newValue: T, previousValue: T, path: string) => void;
 

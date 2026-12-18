@@ -2,17 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assertNotReached} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {CapabilityWithReset, SelectOption} from '../data/cdd.js';
-import type {Settings} from '../data/model.js';
-import {getStringForCurrentLocale} from '../print_preview_utils.js';
-
-import {SelectMixin} from './select_mixin.js';
-import {SettingsMixin} from './settings_mixin.js';
-import {getCss} from './settings_select.css.js';
-import {getHtml} from './settings_select.html.js';
+import type {CapabilityWithReset, SelectOption} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {Settings} from 'chrome/browser/resources/print_preview/data/model.js';
+import {getStringForCurrentLocale} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {SelectMixin} from 'chrome/browser/resources/print_preview/ui/select_mixin.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/settings_select.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/settings_select.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assertNotReached} from 'ui/webui/resources/js/assert.js';
 
 const PrintPreviewSettingsSelectElementBase =
     SettingsMixin(SelectMixin(CrLitElement));

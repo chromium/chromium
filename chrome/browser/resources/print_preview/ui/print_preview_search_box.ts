@@ -2,18 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import 'chrome://resources/cr_elements/cr_input/cr_input.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
 
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {CrSearchFieldMixinLit} from 'chrome://resources/cr_elements/cr_search_field/cr_search_field_mixin_lit.js';
-import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
-import {stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './print_preview_search_box.css.js';
-import {getHtml} from './print_preview_search_box.html.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/print_preview_search_box.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/print_preview_search_box.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {CrSearchFieldMixinLit} from 'ui/webui/resources/cr_elements/cr_search_field/cr_search_field_mixin_lit.js';
+import {WebUiListenerMixinLit} from 'ui/webui/resources/cr_elements/web_ui_listener_mixin_lit.js';
+import {stripDiacritics} from 'ui/webui/resources/js/search_highlight_utils.js';
 
 declare global {
   interface HTMLElementEventMap {

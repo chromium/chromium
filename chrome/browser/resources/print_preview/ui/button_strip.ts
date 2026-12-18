@@ -2,22 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import 'chrome://resources/cr_elements/cr_shared_vars.css.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_shared_vars.css.js';
 import '/strings.m.js';
 
-import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
-import {assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Destination} from '../data/destination.js';
-import {PrinterType} from '../data/destination.js';
-import {State} from '../data/state.js';
-
-import {getCss} from './button_strip.css.js';
-import {getHtml} from './button_strip.html.js';
+import type {Destination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {State} from 'chrome/browser/resources/print_preview/data/state.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/button_strip.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/button_strip.html.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrButtonElement} from 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import {assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 
 export class PrintPreviewButtonStripElement extends CrLitElement {

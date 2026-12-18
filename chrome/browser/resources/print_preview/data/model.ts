@@ -2,28 +2,26 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {Policies} from '../native_layer.js';
-import {BackgroundGraphicsModeRestriction} from '../native_layer.js';
-import type {Range} from '../print_preview_utils.js';
-
-import type {CapabilityWithReset, Cdd, CddCapabilities, DpiOption, MediaSizeOption, OptionWithDefault} from './cdd.js';
-import {DuplexType, VendorCapabilityType} from './cdd.js';
-import type {Destination, RecentDestination} from './destination.js';
-import {DestinationOrigin, PrinterType} from './destination.js';
-import {createDocumentSettings} from './document_info.js';
-import type {DocumentSettings} from './document_info.js';
-import type {Margins, MarginsSetting} from './margins.js';
-import {CustomMarginsOrientation, MarginsType} from './margins.js';
-import {Observable, setValueAtPath} from './observable.js';
-import type {Indexable} from './observable.js';
-import {ScalingType} from './scaling.js';
-import {Size} from './size.js';
+import type {CapabilityWithReset, Cdd, CddCapabilities, DpiOption, MediaSizeOption, OptionWithDefault} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {DuplexType, VendorCapabilityType} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {Destination, RecentDestination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {DestinationOrigin, PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import type {DocumentSettings} from 'chrome/browser/resources/print_preview/data/document_info.js';
+import {createDocumentSettings} from 'chrome/browser/resources/print_preview/data/document_info.js';
+import type {Margins, MarginsSetting} from 'chrome/browser/resources/print_preview/data/margins.js';
+import {CustomMarginsOrientation, MarginsType} from 'chrome/browser/resources/print_preview/data/margins.js';
+import type {Indexable} from 'chrome/browser/resources/print_preview/data/observable.js';
+import {Observable, setValueAtPath} from 'chrome/browser/resources/print_preview/data/observable.js';
+import {ScalingType} from 'chrome/browser/resources/print_preview/data/scaling.js';
+import {Size} from 'chrome/browser/resources/print_preview/data/size.js';
+import type {Policies} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {BackgroundGraphicsModeRestriction} from 'chrome/browser/resources/print_preview/native_layer.js';
+import type {Range} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {PromiseResolver} from 'ui/webui/resources/js/promise_resolver.js';
 
 /**
  * |key| is the field in the serialized settings state that corresponds to the

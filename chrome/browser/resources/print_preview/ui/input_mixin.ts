@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {assert, assertNotReached} from 'chrome://resources/js/assert.js';
-import type {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {assert, assertNotReached} from 'ui/webui/resources/js/assert.js';
 
 /**
  * Helper functions for an input with timeout.

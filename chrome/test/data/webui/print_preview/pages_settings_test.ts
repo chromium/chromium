@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://print/print_preview.js';
+import 'chrome/browser/resources/print_preview/print_preview.js';
 
-import type {PrintPreviewPagesSettingsElement, Range} from 'chrome://print/print_preview.js';
-import {PagesValue} from 'chrome://print/print_preview.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {keyEventOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {selectOption, triggerInputEvent} from './print_preview_test_utils.js';
+import type {PrintPreviewPagesSettingsElement, Range} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {PagesValue} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {keyEventOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {selectOption, triggerInputEvent} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('PagesSettingsTest', function() {
   let pagesSection: PrintPreviewPagesSettingsElement;

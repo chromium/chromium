@@ -2,20 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-
-import type {CapabilitiesResponse, NativeLayer} from '../native_layer.js';
-import {NativeLayerImpl} from '../native_layer.js';
-import type {Cdd, MediaSizeOption} from './cdd.js';
-
-import type {RecentDestination} from './destination.js';
-import {createDestinationKey, createRecentDestinationKey, Destination, DestinationOrigin, GooglePromotedDestinationId, isPdfPrinter, PDF_DESTINATION_KEY, PrinterType} from './destination.js';
-
-import {DestinationMatch} from './destination_match.js';
-import type {ExtensionDestinationInfo, LocalDestinationInfo} from './local_parsers.js';
-import {parseDestination} from './local_parsers.js';
+import type {Cdd, MediaSizeOption} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {RecentDestination} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {createDestinationKey, createRecentDestinationKey, Destination, DestinationOrigin, GooglePromotedDestinationId, isPdfPrinter, PDF_DESTINATION_KEY, PrinterType} from 'chrome/browser/resources/print_preview/data/destination.js';
+import {DestinationMatch} from 'chrome/browser/resources/print_preview/data/destination_match.js';
+import type {ExtensionDestinationInfo, LocalDestinationInfo} from 'chrome/browser/resources/print_preview/data/local_parsers.js';
+import {parseDestination} from 'chrome/browser/resources/print_preview/data/local_parsers.js';
+import type {CapabilitiesResponse, NativeLayer} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {NativeLayerImpl} from 'chrome/browser/resources/print_preview/native_layer.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 /**
  * Printer search statuses used by the destination store.

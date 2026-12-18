@@ -4,12 +4,12 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
- * #import=chrome://resources/cr_elements/cr_hidden_style_lit.css.js
- * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
- * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
- * #import=./print_preview_shared.css.js
- * #import=./print_preview_vars.css.js
- * #import=./throbber.css.js
+ * #import=chrome/browser/resources/print_preview/ui/print_preview_shared.css.js
+ * #import=chrome/browser/resources/print_preview/ui/print_preview_vars.css.js
+ * #import=chrome/browser/resources/print_preview/ui/throbber.css.js
+ * #import=ui/webui/resources/cr_elements/cr_hidden_style_lit.css.js
+ * #import=ui/webui/resources/cr_elements/cr_shared_style_lit.css.js
+ * #import=ui/webui/resources/cr_elements/cr_shared_vars.css.js
  * #include=print-preview-shared cr-hidden-style-lit throbber
  * #css_wrapper_metadata_end */
 

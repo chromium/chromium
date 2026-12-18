@@ -2,24 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import 'chrome://resources/cr_elements/cr_input/cr_input.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
 
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {VendorCapability, VendorCapabilitySelectOption} from '../data/cdd.js';
-import {VendorCapabilityType, VendorCapabilityValueType} from '../data/cdd.js';
-import {getStringForCurrentLocale} from '../print_preview_utils.js';
-
-import {getCss} from './advanced_settings_item.css.js';
-import {getHtml} from './advanced_settings_item.html.js';
-import {updateHighlights} from './highlight_utils.js';
-import {SettingsMixin} from './settings_mixin.js';
+import type {VendorCapability, VendorCapabilitySelectOption} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {VendorCapabilityType, VendorCapabilityValueType} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {getStringForCurrentLocale} from 'chrome/browser/resources/print_preview/print_preview_utils.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/advanced_settings_item.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/advanced_settings_item.html.js';
+import {updateHighlights} from 'chrome/browser/resources/print_preview/ui/highlight_utils.js';
+import {SettingsMixin} from 'chrome/browser/resources/print_preview/ui/settings_mixin.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {stripDiacritics} from 'ui/webui/resources/js/search_highlight_utils.js';
 
 const PrintPreviewAdvancedSettingsItemElementBase = SettingsMixin(CrLitElement);
 

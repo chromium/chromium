@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PrintPreviewDuplexSettingsElement, PrintPreviewModelElement} from 'chrome://print/print_preview.js';
-import {DuplexMode} from 'chrome://print/print_preview.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {selectOption} from './print_preview_test_utils.js';
+import type {PrintPreviewDuplexSettingsElement, PrintPreviewModelElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {DuplexMode} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {selectOption} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('DuplexSettingsTest', function() {
   let duplexSection: PrintPreviewDuplexSettingsElement;

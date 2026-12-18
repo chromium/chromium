@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {Iconset} from 'chrome://resources/cr_elements/cr_icon/iconset_map.js';
-import {assert} from 'chrome://resources/js/assert.js';
-
-import {inDarkMode} from './dark_mode_mixin.js';
-import type {LocalizedString} from './data/cdd.js';
+import {inDarkMode} from 'chrome/browser/resources/print_preview/dark_mode_mixin.js';
+import type {LocalizedString} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import type {Iconset} from 'ui/webui/resources/cr_elements/cr_icon/iconset_map.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 export interface Range {
   to: number;

@@ -4,11 +4,10 @@
 
 import '/strings.m.js';
 
-import {assert} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {stripDiacritics} from 'chrome://resources/js/search_highlight_utils.js';
-
-import type {Cdd, ColorCapability, ColorOption, CopiesCapability, DpiOption, DuplexType, MediaSizeOption} from './cdd.js';
+import type {Cdd, ColorCapability, ColorOption, CopiesCapability, DpiOption, DuplexType, MediaSizeOption} from 'chrome/browser/resources/print_preview/data/cdd.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {stripDiacritics} from 'ui/webui/resources/js/search_highlight_utils.js';
 /**
  * Enumeration of the origin types for destinations.
  */

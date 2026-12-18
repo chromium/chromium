@@ -2,17 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
+import 'ui/webui/resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import '/strings.m.js';
 
-import type {CrExpandButtonElement} from 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
-import {assert} from 'chrome://resources/js/assert.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import {MetricsContext, PrintSettingsUiBucket} from '../metrics.js';
-
-import {getCss} from './more_settings.css.js';
-import {getHtml} from './more_settings.html.js';
+import {MetricsContext, PrintSettingsUiBucket} from 'chrome/browser/resources/print_preview/metrics.js';
+import {getCss} from 'chrome/browser/resources/print_preview/ui/more_settings.css.js';
+import {getHtml} from 'chrome/browser/resources/print_preview/ui/more_settings.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrExpandButtonElement} from 'ui/webui/resources/cr_elements/cr_expand_button/cr_expand_button.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
 
 interface PrintPreviewMoreSettingsElement {
   $: {

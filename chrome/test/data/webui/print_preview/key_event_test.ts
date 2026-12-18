@@ -2,17 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {PrintPreviewAppElement} from 'chrome://print/print_preview.js';
-import {NativeLayerImpl, PluginProxyImpl} from 'chrome://print/print_preview.js';
-import {isChromeOS, isMac, isWindows} from 'chrome://resources/js/platform.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {keyEventOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import type {ModifiersParam} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {NativeLayerStub} from './native_layer_stub.js';
-import {getCddTemplateWithAdvancedSettings, getDefaultInitialSettings} from './print_preview_test_utils.js';
-import {TestPluginProxy} from './test_plugin_proxy.js';
+import type {PrintPreviewAppElement} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {NativeLayerImpl, PluginProxyImpl} from 'chrome/browser/resources/print_preview/print_preview.js';
+import {assertEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import type {ModifiersParam} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {keyEventOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {NativeLayerStub} from 'chrome/test/data/webui/print_preview/native_layer_stub.js';
+import {getCddTemplateWithAdvancedSettings, getDefaultInitialSettings} from 'chrome/test/data/webui/print_preview/print_preview_test_utils.js';
+import {TestPluginProxy} from 'chrome/test/data/webui/print_preview/test_plugin_proxy.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {isChromeOS, isMac, isWindows} from 'ui/webui/resources/js/platform.js';
 
 suite('KeyEventTest', function() {
   let page: PrintPreviewAppElement;

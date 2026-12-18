@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {DestinationListItemElement} from './destination_list_item.js';
+import type {DestinationListItemElement} from 'chrome/browser/resources/print_preview/ui/destination_list_item.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: DestinationListItemElement) {
   // clang-format off

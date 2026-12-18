@@ -2,11 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {ScalingType} from '../data/scaling.js';
-
-import type {ScalingSettingsElement} from './scaling_settings.js';
+import {ScalingType} from 'chrome/browser/resources/print_preview/data/scaling.js';
+import type {ScalingSettingsElement} from 'chrome/browser/resources/print_preview/ui/scaling_settings.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: ScalingSettingsElement) {
   // clang-format off
