@@ -2100,7 +2100,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/google/anonymous-tokens.git' + '@' + 'c20ce910f14bb50f290adc1dc8be11c479710d41',
 
   'src/third_party/tink/src':
-    Var('chromium_git') + '/external/github.com/tink-crypto/tink-cc.git' + '@' + '320574222c4578060e3c0327356d184902bb7ce4',
+    Var('chromium_git') + '/external/github.com/tink-crypto/tink-cc.git' + '@' + 'dd4d001bd93cc8eb2456babe25b881896a066cfb',
 
 
     'src/third_party/blink/renderer/core/css/perftest_data': {
