@@ -31,6 +31,7 @@
 #include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
@@ -193,7 +194,11 @@ PinRequestView::PinRequestView(PinRequest request, Delegate* delegate)
       views::BoxLayout::CrossAxisAlignment::kCenter);
   SetLayoutManager(std::move(layout));
   SetPaintToLayer();
+  layer()->SetRoundedCornerRadius(
+      gfx::RoundedCornersF(kPinRequestViewRoundedCornerRadiusDp));
+  layer()->SetIsFastRoundedCorner(true);
   if (chromeos::features::IsSystemBlurEnabled()) {
+    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetBackgroundBlur(ShelfConfig::Get()->shelf_blur_radius());
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
@@ -202,8 +207,7 @@ PinRequestView::PinRequestView(PinRequest request, Delegate* delegate)
       chromeos::features::IsSystemBlurEnabled()
           ? cros_tokens::kCrosSysSystemBaseElevated
           : cros_tokens::kCrosSysSystemBaseElevatedOpaque;
-  SetBackground(views::CreateRoundedRectBackground(
-      background_color_id, kPinRequestViewRoundedCornerRadiusDp));
+  SetBackground(views::CreateSolidBackground(background_color_id));
 
   decoration_ = SystemDecoration::CreateForView(
       this, SystemDecoration::ShadowType::kElevation12,

@@ -35,6 +35,7 @@
 #include "ui/chromeos/resources/grit/ui_chromeos_resources.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/label.h"
@@ -159,7 +160,11 @@ LocalAuthenticationRequestView::LocalAuthenticationRequestView(
 
   // Set Background color and shape.
   SetPaintToLayer();
+  layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(
+      kLocalAuthenticationRequestViewRoundedCornerRadiusDp));
+  layer()->SetIsFastRoundedCorner(true);
   if (chromeos::features::IsSystemBlurEnabled()) {
+    layer()->SetFillsBoundsOpaquely(false);
     layer()->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
     layer()->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
   }
@@ -168,9 +173,7 @@ LocalAuthenticationRequestView::LocalAuthenticationRequestView(
       chromeos::features::IsSystemBlurEnabled()
           ? cros_tokens::kCrosSysSystemBaseElevated
           : cros_tokens::kCrosSysSystemBaseElevatedOpaque;
-  SetBackground(views::CreateRoundedRectBackground(
-      background_color_id,
-      kLocalAuthenticationRequestViewRoundedCornerRadiusDp));
+  SetBackground(views::CreateSolidBackground(background_color_id));
 
   // Set highlight border and shadow decoration.
   decoration_ = SystemDecoration::CreateForView(
