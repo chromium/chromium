@@ -1907,7 +1907,7 @@ deps = {
       'packages': [
           {
               'package': 'chromium/third_party/android_build_tools/protoc/${{platform}}',
-              'version': 'version:2@v35.1',
+              'version': 'version:2@v37.0',
           },
       ],
       'condition': 'checkout_android and non_git_source and '
