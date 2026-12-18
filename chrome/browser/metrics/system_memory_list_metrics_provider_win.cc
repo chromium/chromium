@@ -448,14 +448,6 @@ void SystemMemoryListMetricsProvider::ExhaustedIntervalThreadDelegate::Run() {
         last_pressured_interval_emission_time = now;
       }
     } else {
-      // Record the status for the system call. NtQuerySystemInformation() can
-      // return STATUS_ACCESS_DENIED in the case that
-      // SeProfileSingleProcessPrivilege is not held by the user, but that's
-      // fine since the subset of users which have this permission should still
-      // be a representative sample.
-      base::UmaHistogramSparse("Memory.SystemMemoryLists.QueryFailureStatus",
-                               status);
-
       // Exit the thread on error to not spam the API for no reason.
       break;
     }

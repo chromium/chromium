@@ -3342,19 +3342,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Memory.SystemMemoryLists.QueryFailureStatus" enum="NTSTATUS"
-    expires_after="2027-01-24">
-  <owner>spvm@google.com</owner>
-  <owner>etienneb@google.com</owner>
-  <summary>
-    Recorded on Windows only. The status if unsuccessful of querying for the
-    size of system memory lists. If Recorded at-most once per startup 100ms
-    after browser message loop starts, and only if we never record
-    Memory.SystemMemoryLists.ExhaustedIntervalsPerThirtySeconds because of the
-    failed query.
-  </summary>
-</histogram>
-
 <histogram
     name="Memory.SystemMemoryLists.StandbyPageCountByPriority.{Priority}"
     units="pages" expires_after="2027-02-07">
@@ -3397,8 +3384,7 @@ chromium-metrics-reviews@google.com.
   <owner>etienneb@google.com</owner>
   <summary>
     Recorded on Windows only. Every 100ms, the size of the system memory lists
-    are queried (and if this query fails, the entire process is cancelled and
-    Memory.SystemMemoryLists.QueryFailureStatus is recorded instead). This
+    are queried (and if this query fails, the entire process is cancelled). This
     metric is the total number of consecutive queries over the course of 30s (at
     least two in a row to qualify, but several runs can occur disjointedly) that
     returned that {PageList} had {Level} pages. Emitted every 30s in the browser
