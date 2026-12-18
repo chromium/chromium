@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/voice/model/speech_input_locale_config_impl.h"
 
+#import <Foundation/Foundation.h>
+
+#import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -63,6 +66,14 @@ NSArray<SpeechInputLocaleMatch*>* GetSpeechInputLocaleMatchesForTests() {
                                           matchingLocales:@[ @"zh-HK" ]
                                         matchingLanguages:nil],
   ];
+}
+
+// Returns the expected fallback display name for en-US.
+std::u16string GetExpectedFallbackDisplayName() {
+  NSString* localized_en_us =
+      [[NSLocale currentLocale] localizedStringForLocaleIdentifier:@"en-US"];
+  return localized_en_us.length ? base::SysNSStringToUTF16(localized_en_us)
+                                : u"en-US";
 }
 
 }  // namespace
@@ -155,4 +166,54 @@ TEST_F(SpeechInputLocaleConfigImplTest, languageNameFromCodeInvalid) {
   voice::SpeechInputLocale locale = config()->GetLocaleForCode("xx-XX");
   EXPECT_EQ(0U, locale.code.length());
   EXPECT_EQ(0U, locale.display_name.length());
+}
+
+// Tests that GetMatchingLocale and GetDefaultLocale fall back to a synthesized
+// en-US locale instead of crashing when no available languages were loaded.
+TEST_F(SpeechInputLocaleConfigImplTest, FallbackWhenAvailableLocalesEmpty) {
+  std::u16string expected_display_name = GetExpectedFallbackDisplayName();
+
+  voice::SpeechInputLocaleConfigImpl empty_config(
+      @[], GetSpeechInputLocaleMatchesForTests());
+  ASSERT_TRUE(empty_config.GetAvailableLocales().empty());
+
+  voice::SpeechInputLocale matched = empty_config.GetMatchingLocale("fr-FR");
+  EXPECT_EQ("en-US", matched.code);
+  EXPECT_EQ(expected_display_name, matched.display_name);
+
+  voice::SpeechInputLocale default_locale = empty_config.GetDefaultLocale();
+  EXPECT_EQ("en-US", default_locale.code);
+  EXPECT_EQ(expected_display_name, default_locale.display_name);
+
+  voice::SpeechInputLocaleConfigImpl nil_config(nil, nil);
+  voice::SpeechInputLocale nil_matched = nil_config.GetMatchingLocale("en-US");
+  EXPECT_EQ("en-US", nil_matched.code);
+  EXPECT_EQ(expected_display_name, nil_matched.display_name);
+}
+
+// Tests that when en-US is missing from available locales, single and
+// multi-variant language matches still resolve and unmatched codes fall back to
+// synthesized en-US.
+TEST_F(SpeechInputLocaleConfigImplTest, FallbackWhenEnglishUSMissing) {
+  NSArray<VoiceSearchLanguage*>* languages_without_en_us = @[
+    [[VoiceSearchLanguage alloc] initWithIdentifier:@"ar-ae"
+                                        displayName:@"العربية (الإمارات)"
+                             localizationPreference:@"ar-ae"],
+    [[VoiceSearchLanguage alloc] initWithIdentifier:@"ar-bh"
+                                        displayName:@"العربية (البحرين)"
+                             localizationPreference:@"ar-bh"],
+    [[VoiceSearchLanguage alloc] initWithIdentifier:@"fr-fr"
+                                        displayName:@"Français (France)"
+                             localizationPreference:@"fr-fr"],
+  ];
+  voice::SpeechInputLocaleConfigImpl config_without_en_us(
+      languages_without_en_us, GetSpeechInputLocaleMatchesForTests());
+
+  EXPECT_EQ("fr-FR", config_without_en_us.GetMatchingLocale("fr-BE").code);
+  EXPECT_EQ("ar-AE", config_without_en_us.GetMatchingLocale("ar-US").code);
+
+  voice::SpeechInputLocale fallback =
+      config_without_en_us.GetMatchingLocale("xx");
+  EXPECT_EQ("en-US", fallback.code);
+  EXPECT_EQ(GetExpectedFallbackDisplayName(), fallback.display_name);
 }

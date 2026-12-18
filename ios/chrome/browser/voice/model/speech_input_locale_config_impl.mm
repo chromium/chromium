@@ -99,14 +99,11 @@ SpeechInputLocale SpeechInputLocaleConfigImpl::GetMatchingLocale(
       locale_indices.push_back(locale_index_for_code.second);
     }
   }
-  // Use en-US as a default value.
-  auto it = locale_indices_for_codes_.find(kEnglishUS);
-  CHECK(it != locale_indices_for_codes_.end());
-  size_t locale_index = it->second;
   if (locale_indices.size() == 1) {
     // If only one match was found, use its associated InputLocale.
-    locale_index = locale_indices[0];
-  } else if (locale_indices.size() > 1) {
+    return available_locales_[locale_indices[0]];
+  }
+  if (locale_indices.size() > 1) {
     // If multiple regional differences for the same language are supported
     // (e.g. en-US, en-GB, en-AU, en-NZ), use the default language mapping.
     auto default_locale_iterator =
@@ -116,7 +113,21 @@ SpeechInputLocale SpeechInputLocaleConfigImpl::GetMatchingLocale(
       return available_locales_[default_locale_iterator->second];
     }
   }
-  return available_locales_[locale_index];
+  // Use en-US as a default value.
+  auto it = locale_indices_for_codes_.find(kEnglishUS);
+  if (it != locale_indices_for_codes_.end()) {
+    return available_locales_[it->second];
+  }
+  // If en-US is unavailable (e.g. the framework resource bundle failed to load
+  // after an app update), synthesize a fallback en-US locale instead of
+  // crashing.
+  SpeechInputLocale fallback_locale;
+  fallback_locale.code = kEnglishUS;
+  NSString* display_name = [[NSLocale currentLocale]
+      localizedStringForLocaleIdentifier:@(kEnglishUS)];
+  fallback_locale.display_name =
+      display_name.length ? base::SysNSStringToUTF16(display_name) : u"en-US";
+  return fallback_locale;
 }
 
 std::string SpeechInputLocaleConfigImpl::GetDefaultLocaleCode() const {
