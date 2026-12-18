@@ -102,6 +102,10 @@ robolectric_library("junit") {
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
   ]
+
+  # Java deps resolve through subtargets, so assert on the header jar rather
+  # than the //chrome/android:chrome_java group.
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
 }
 
 if (is_android) {
