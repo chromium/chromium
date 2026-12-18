@@ -98,9 +98,10 @@ class ActorService : public KeyedService,
       signin::IdentityManager* identity_manager) override;
 
   // Allocates a task ID and enqueues task creation with `options`, failing
-  // closed if `options.policy_checker` is null or disallows web actuation.
-  // `callback`, if non-null, runs once creation completes, fails, or is
-  // stopped.
+  // closed if `options.policy_checker` is null or disallows web actuation, or
+  // if a non-null `options.initial_web_state` is destroyed or not in an allowed
+  // browser for this profile when creation runs. `callback`, if non-null, runs
+  // once creation completes, fails, or is stopped.
   ActorTaskId CreateTask(ActorTaskOptions options,
                          CreateTaskCallback callback = {});
 
@@ -177,9 +178,10 @@ class ActorService : public KeyedService,
   void StopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
 
   // Stops, with `reason`, any task controlling `web_state` (including one with
-  // a queued `AddControlledWebState()`), preempting queued commands. The task
-  // is resolved immediately, so `web_state` may be destroyed before the stop
-  // runs. No-op if `web_state` is null or if no task controls it.
+  // a pending `initial_web_state` or queued `AddControlledWebState()`),
+  // preempting queued commands. The task is resolved immediately, so
+  // `web_state` may be destroyed before the stop runs. No-op if `web_state` is
+  // null or if no task controls it.
   void StopTaskControllingWebState(web::WebState* web_state,
                                    ActorTaskStoppedReason reason);
 
@@ -215,10 +217,8 @@ class ActorService : public KeyedService,
   std::optional<ActorTaskState> GetActiveTaskState() const;
 
   // Enqueues adding `web_state` to the controlled WebStates of the task
-  // identified by `task_id`. No-op if `web_state` is null or if `task_id` is
-  // unknown or stopping. If `web_state` is destroyed before attachment and no
-  // other controlled or pending WebState remains, pending creation fails or the
-  // task is stopped with `kTabDetached`; otherwise it is a no-op.
+  // identified by `task_id`. No-op if `web_state` is null or destroyed before
+  // attachment, or if `task_id` is unknown or stopping.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
   // Enqueues giving the task a WebState to act on when it must not act on the
@@ -371,9 +371,11 @@ class ActorService : public KeyedService,
   std::unique_ptr<ActorTask> BuildTask(ActorTaskId task_id,
                                        ActorTaskOptions options);
 
-  // Activates `entry` with `task`, posts lifecycle start and creation reply,
-  // and schedules any buffered commands.
-  void ActivateTask(ActorTaskEntry& entry, std::unique_ptr<ActorTask> task);
+  // Activates `entry` with `task` and optional `initial_web_state`, posts
+  // lifecycle start and creation reply, and schedules any buffered commands.
+  void ActivateTask(ActorTaskEntry& entry,
+                    std::unique_ptr<ActorTask> task,
+                    web::WebState* initial_web_state);
 
   // Extracts a pending creation entry, posts its failed creation callback, and
   // replies `kTaskWentAway` to any buffered reply commands.
@@ -407,8 +409,8 @@ class ActorService : public KeyedService,
   // Posts the lifecycle start of `task` to lifecycle observers.
   void NotifyTaskStarted(const ActorTask& task);
 
-  // Returns whether a task controls `web_state`, or has a queued
-  // `AddControlledWebState()` for it.
+  // Returns whether a task controls `web_state`, has it as its pending
+  // `initial_web_state`, or has a queued `AddControlledWebState()` for it.
   bool IsControlledOrWillBeControlled(web::WebState* web_state) const;
 
   // Posts the lifecycle stop of `task` to lifecycle observers.

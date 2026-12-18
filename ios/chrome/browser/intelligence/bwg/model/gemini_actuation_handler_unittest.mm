@@ -3632,6 +3632,39 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
+// Tests that closing the prompted tab after the task activates but before the
+// creation reply runs stops the task and answers the create request with NO.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_TabClosedAfterActivationBeforeReplyAnswersNo) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiCreateTaskResponse*> create_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(create_future)];
+
+  // Run `DoCreateTask()`, leaving the creation reply queued.
+  actor::RunAlreadyPostedTasks();
+  ASSERT_FALSE(create_future.IsReady());
+
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+
+  GeminiCreateTaskResponse* response = create_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_FALSE(response.success);
+  // Drain deferred teardown after the synchronous stop request.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+
+  [handler disconnect];
+}
+
 // Tests that replacing the prompted tab while creation is queued cancels
 // creation without starting the task and answers the create request with NO.
 TEST_F(

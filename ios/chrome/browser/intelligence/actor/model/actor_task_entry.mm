@@ -21,7 +21,12 @@ namespace actor {
 
 ActorTaskEntry::PendingCreation::PendingCreation(ActorTaskOptions options,
                                                  CreateTaskCallback on_created)
-    : options(std::move(options)), on_created(std::move(on_created)) {}
+    : options(std::move(options)), on_created(std::move(on_created)) {
+  if (web::WebState* web_state = this->options->initial_web_state.get()) {
+    initial_web_state = web_state->GetWeakPtr();
+    this->options->initial_web_state = nullptr;
+  }
+}
 
 ActorTaskEntry::PendingCreation::PendingCreation(PendingCreation&&) noexcept =
     default;
@@ -57,26 +62,51 @@ ActorTaskOptions ActorTaskEntry::TakeCreateOptions() {
   return options;
 }
 
+std::optional<base::WeakPtr<web::WebState>>
+ActorTaskEntry::TakeInitialWebState() {
+  CHECK_EQ(state_, State::kCreating);
+  return std::exchange(pending_creation_->initial_web_state, std::nullopt);
+}
+
 CreateTaskCallback ActorTaskEntry::TakeCreateCallback() {
   CHECK_EQ(state_, State::kCreating);
   return std::move(pending_creation_->on_created);
 }
 
-size_t ActorTaskEntry::Activate(std::unique_ptr<ActorTask> task) {
+size_t ActorTaskEntry::Activate(std::unique_ptr<ActorTask> task,
+                                web::WebState* initial_web_state) {
   CHECK_EQ(state_, State::kCreating);
   CHECK(task);
   task_ = std::move(task);
-  state_ = State::kActive;
   PendingCreation pending = std::move(*pending_creation_);
   pending_creation_.reset();
+  // Keep commands and observers buffered while attaching `initial_web_state`.
+  state_ = initial_web_state ? State::kActivating : State::kActive;
   if (pending.navigation_confirmation_callback) {
     task_->SetNavigationConfirmationCallback(
         std::move(pending.navigation_confirmation_callback));
   }
-  if (pending.intervention_delegate) {
-    task_->SetInterventionDelegate(pending.intervention_delegate);
+  if (id<ActorTaskInterventionDelegate> delegate =
+          pending.intervention_delegate) {
+    task_->SetInterventionDelegate(delegate);
   }
-  for (id<ActorTaskUpdatesObserver> observer : pending.observers) {
+  if (initial_web_state) {
+    task_->AddControlledWebState(initial_web_state);
+    // Attaching `initial_web_state` can synchronously stop the task.
+    switch (state_) {
+      case State::kActivating:
+        break;
+      case State::kStopping:
+        return 0;
+      case State::kCreating:
+      case State::kActive:
+        NOTREACHED();
+    }
+    state_ = State::kActive;
+  }
+  std::vector<__weak id<ActorTaskUpdatesObserver>> observers =
+      std::exchange(pending_observers_, {});
+  for (id<ActorTaskUpdatesObserver> observer : observers) {
     if (observer) {
       task_->AddObserver(observer);
     }
@@ -90,6 +120,7 @@ void ActorTaskEntry::SetInterventionDelegate(
     case State::kCreating:
       pending_creation_->intervention_delegate = delegate;
       return;
+    case State::kActivating:
     case State::kActive:
       task_->SetInterventionDelegate(delegate);
       return;
@@ -110,6 +141,7 @@ void ActorTaskEntry::SetNavigationConfirmationCallback(
     case State::kCreating:
       pending_creation_->navigation_confirmation_callback = std::move(callback);
       return;
+    case State::kActivating:
     case State::kActive:
       task_->SetNavigationConfirmationCallback(std::move(callback));
       return;
@@ -128,14 +160,15 @@ bool ActorTaskEntry::AddObserver(id<ActorTaskUpdatesObserver> observer) {
   CHECK(observer);
   switch (state_) {
     case State::kCreating:
-      std::erase_if(pending_creation_->observers,
+    case State::kActivating:
+      std::erase_if(pending_observers_,
                     [](id<ActorTaskUpdatesObserver> entry) { return !entry; });
-      for (id<ActorTaskUpdatesObserver> entry : pending_creation_->observers) {
+      for (id<ActorTaskUpdatesObserver> entry : pending_observers_) {
         if (entry == observer) {
           return true;
         }
       }
-      pending_creation_->observers.push_back(observer);
+      pending_observers_.push_back(observer);
       return true;
     case State::kActive:
       task_->AddObserver(observer);
@@ -152,7 +185,8 @@ void ActorTaskEntry::RemoveObserver(id<ActorTaskUpdatesObserver> observer) {
   }
   switch (state_) {
     case State::kCreating:
-      std::erase_if(pending_creation_->observers,
+    case State::kActivating:
+      std::erase_if(pending_observers_,
                     [observer](id<ActorTaskUpdatesObserver> entry) {
                       return !entry || entry == observer;
                     });
@@ -172,22 +206,6 @@ void ActorTaskEntry::AddPendingControlledWebState(web::WebState* web_state) {
   const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
   CHECK(web_state_id.valid());
   pending_controlled_web_states_.push_back(web_state_id);
-  if (state_ == State::kCreating) {
-    pending_creation_->web_states.push_back(web_state->GetWeakPtr());
-  }
-}
-
-bool ActorTaskEntry::AllInitialWebStatesDestroyed() const {
-  CHECK_EQ(state_, State::kCreating);
-  if (pending_creation_->web_states.empty()) {
-    return false;
-  }
-
-  return std::ranges::none_of(
-      pending_creation_->web_states,
-      [](const base::WeakPtr<web::WebState>& web_state) {
-        return static_cast<bool>(web_state);
-      });
 }
 
 void ActorTaskEntry::RemovePendingControlledWebState(
@@ -201,9 +219,15 @@ bool ActorTaskEntry::ControlsOrWillControlWebState(
     web::WebState* web_state) const {
   CHECK(web_state);
   switch (state_) {
-    case State::kCreating:
-      return std::ranges::contains(pending_controlled_web_states_,
+    case State::kCreating: {
+      const bool matches_initial_web_state =
+          pending_creation_->initial_web_state &&
+          pending_creation_->initial_web_state->get() == web_state;
+      return matches_initial_web_state ||
+             std::ranges::contains(pending_controlled_web_states_,
                                    web_state->GetUniqueIdentifier());
+    }
+    case State::kActivating:
     case State::kActive:
       return task_->IsControllingWebState(web_state) ||
              std::ranges::contains(pending_controlled_web_states_,
@@ -254,6 +278,7 @@ bool ActorTaskEntry::MarkStopping() {
   }
   state_ = State::kStopping;
   pending_creation_.reset();
+  pending_observers_.clear();
   pending_controlled_web_states_.clear();
   while (!pending_commands_.empty()) {
     QueuedCommand command = std::move(pending_commands_.front());

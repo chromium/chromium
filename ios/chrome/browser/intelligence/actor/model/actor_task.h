@@ -236,9 +236,6 @@ class ActorTask : public web::WebStateObserver,
   // or observing the given WebState.
   bool IsControllingWebState(web::WebState* web_state) const;
 
-  // Returns whether this task currently controls at least one WebState.
-  bool HasControlledWebState() const { return !controlled_web_states_.empty(); }
-
   // Returns the journal used for logging.
   AggregatedJournal& GetJournal() const;
 

@@ -89,12 +89,10 @@ struct TaskTab {
 // Returns the `AuthenticationService` if still connected, or nullptr.
 - (AuthenticationService*)authenticationService;
 
-// Completes task creation for `taskID`, stopping the task if `targetWebState`
-// went away without preempting creation, or cleaning up and answering NO on
+// Completes task creation for `taskID`, cleaning up and answering NO on
 // failure.
 - (void)finishCreateTaskWithID:(actor::ActorTaskId)taskID
                        success:(BOOL)success
-                targetWebState:(web::WebState*)targetWebState
                completionBlock:(CreateTaskCompletionBlock)completionBlock;
 
 // Handles `result`, the reply to the request for a new WebState to move the
@@ -566,7 +564,6 @@ void AnswerCreateTask(CreateTaskCompletionBlock completion_block,
 // NO if `handler` was deallocated before creation finished.
 void FinishCreateTask(GeminiActuationHandler* handler,
                       base::WeakPtr<actor::ActorService> actor_service,
-                      base::WeakPtr<web::WebState> target_web_state,
                       CreateTaskCompletionBlock completion_block,
                       actor::ActorTaskId task_id,
                       bool success) {
@@ -580,7 +577,6 @@ void FinishCreateTask(GeminiActuationHandler* handler,
   }
   [handler finishCreateTaskWithID:task_id
                           success:success
-                   targetWebState:target_web_state.get()
                   completionBlock:completion_block];
 }
 
@@ -974,12 +970,12 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
               actor::TaskSourceInfo::Conversation::Provider::kGemini,
               conversationIDString}),
       _policyChecker);
+  options.initial_web_state = targetWebState;
   __weak GeminiActuationHandler* weakSelf = self;
   actor::ActorTaskId taskID = _actorService->CreateTask(
       std::move(options),
       base::BindOnce(&FinishCreateTask, weakSelf, _actorService->GetWeakPtr(),
-                     targetWebState->GetWeakPtr(), completionBlock));
-  _actorService->AddControlledWebState(taskID, targetWebState);
+                     completionBlock));
   _actorService->SetNavigationConfirmationCallback(
       taskID, base::BindRepeating(&ConfirmNavigationWithProvider, weakSelf,
                                   conversationID));
@@ -992,21 +988,11 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 - (void)finishCreateTaskWithID:(actor::ActorTaskId)taskID
                        success:(BOOL)success
-                targetWebState:(web::WebState*)targetWebState
                completionBlock:(CreateTaskCompletionBlock)completionBlock {
   if (!success) {
     [self forgetTask:taskID];
-    AnswerCreateTask(completionBlock, NO);
-    return;
   }
-  CHECK(_actorService);
-  if (!targetWebState) {
-    [self stopTaskWithID:taskID
-                  reason:actor::ActorTaskStoppedReason::kTabDetached];
-    AnswerCreateTask(completionBlock, NO);
-    return;
-  }
-  AnswerCreateTask(completionBlock, YES);
+  AnswerCreateTask(completionBlock, success);
 }
 
 - (AuthenticationService*)authenticationService {

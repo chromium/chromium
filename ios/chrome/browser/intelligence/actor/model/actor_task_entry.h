@@ -58,13 +58,19 @@ class ActorTaskEntry {
   // Moves out the queued creation options when creation runs.
   ActorTaskOptions TakeCreateOptions();
 
+  // Moves out the queued initial WebState, if one was provided, when creation
+  // runs. A populated null `WeakPtr` means it was destroyed while queued.
+  std::optional<base::WeakPtr<web::WebState>> TakeInitialWebState();
+
   // Moves out the creation callback before activation or cancellation.
   CreateTaskCallback TakeCreateCallback();
 
-  // Transitions from `kCreating` to `kActive`, attaches pending registrations
-  // and observers to `task`, and returns the number of buffered commands ready
-  // to drain.
-  size_t Activate(std::unique_ptr<ActorTask> task);
+  // Transitions from `kCreating` to `kActive` (via `kActivating` while
+  // attaching a non-null `initial_web_state`), transfers pending delegates,
+  // registers surviving buffered observers unless stopped synchronously, and
+  // returns the number of buffered commands ready to drain.
+  size_t Activate(std::unique_ptr<ActorTask> task,
+                  web::WebState* initial_web_state);
 
   // Sets or clears the intervention delegate, buffering while creating and
   // allowing only clearing while stopping.
@@ -75,7 +81,7 @@ class ActorTaskEntry {
   void SetNavigationConfirmationCallback(
       NavigationConfirmationCallback callback);
 
-  // Registers `observer` (buffering until `Activate()` while creating). Returns
+  // Registers `observer` (buffering while creating or activating). Returns
   // false if stopping.
   bool AddObserver(id<ActorTaskUpdatesObserver> observer);
 
@@ -89,26 +95,19 @@ class ActorTaskEntry {
   // Removes one queued `AddControlledWebState()` target once it runs.
   void RemovePendingControlledWebState(web::WebStateID web_state_id);
 
-  // Returns whether any queued `AddControlledWebState()` command is pending.
-  bool HasPendingControlledWebState() const {
-    return !pending_controlled_web_states_.empty();
-  }
-
-  // Returns whether at least one WebState was queued while creating and all of
-  // them have since been destroyed. Requires `is_creating()`.
-  bool AllInitialWebStatesDestroyed() const;
-
-  // Returns whether this non-stopping entry currently controls `web_state` or
-  // has a queued `AddControlledWebState()` for it.
+  // Returns whether this non-stopping entry currently controls `web_state`, has
+  // it as its pending `initial_web_state`, or has a queued
+  // `AddControlledWebState()` for it.
   bool ControlsOrWillControlWebState(web::WebState* web_state) const;
 
-  // Enqueues a command if not stopping; returns whether `RunNextCommand()`
-  // should be scheduled right away (only when `is_active()`).
+  // Enqueues a command if not stopping (buffering while creating or
+  // activating); returns whether `RunNextCommand()` should be scheduled right
+  // away (only when `is_active()`).
   bool EnqueueActive(base::OnceClosure command);
 
-  // Enqueues a reply-bearing command (or stores it as cancelled if stopping).
-  // Returns whether `RunNextCommand()` should be scheduled right away (only
-  // when `is_active()`).
+  // Enqueues a reply-bearing command (buffering while creating or activating,
+  // or storing it as cancelled if stopping). Returns whether `RunNextCommand()`
+  // should be scheduled right away (only when `is_active()`).
   bool EnqueueReply(ReplyCommand command);
 
   // Pops and runs the next queued command if `is_active()`. Requires a
@@ -126,19 +125,26 @@ class ActorTaskEntry {
 
  private:
   // Unidirectional lifecycle state of an `ActorTaskEntry`:
-  // `kCreating` -> `kActive` -> `kStopping`, or `kCreating` -> `kStopping` if
-  // creation fails or is stopped first.
+  // `kCreating` -> (`kActivating` ->) `kActive` -> `kStopping`, or
+  // `kCreating` / `kActivating` -> `kStopping` if creation fails or is stopped
+  // first.
   enum class State {
     // Task creation is still queued; `pending_creation_` is populated, `task_`
     // is null, and commands/registrations are buffered.
     kCreating,
-    // `task_` is live and commands drain in FIFO order.
+    // `task_` is live with delegates transferred and `pending_creation_` is
+    // empty while `initial_web_state` attaches synchronously inside
+    // `Activate()`; `pending_observers_` and commands stay buffered.
+    kActivating,
+    // `task_` is live, `pending_creation_` and `pending_observers_` are empty,
+    // and commands drain in FIFO order.
     kActive,
-    // Marked stopping; queued reply commands are stored as cancelled.
+    // Marked stopping; `pending_creation_` and `pending_observers_` are empty,
+    // and queued reply commands are stored as cancelled.
     kStopping,
   };
 
-  // Creation parameters and registrations buffered while `kCreating`.
+  // Creation parameters and delegates buffered while `kCreating`.
   struct PendingCreation {
     PendingCreation(ActorTaskOptions options, CreateTaskCallback on_created);
     PendingCreation(PendingCreation&&) noexcept;
@@ -146,33 +152,31 @@ class ActorTaskEntry {
     ~PendingCreation();
 
     // Task creation parameters; moved out and reset by `TakeCreateOptions()`.
+    // `initial_web_state` is cleared on construction and tracked below.
     std::optional<ActorTaskOptions> options;
+    // Initial WebState captured as a `WeakPtr` when provided, keeping queued
+    // destruction distinct from omission; reset by `TakeInitialWebState()`.
+    std::optional<base::WeakPtr<web::WebState>> initial_web_state;
     // Optional completion callback moved out before activation or cancellation.
     CreateTaskCallback on_created;
-    // Non-owning task update observers attached once `Activate()` runs.
-    std::vector<__weak id<ActorTaskUpdatesObserver>> observers;
     // Non-owning intervention delegate attached once `Activate()` runs.
     __weak id<ActorTaskInterventionDelegate> intervention_delegate = nil;
     // Navigation confirmation callback attached once `Activate()` runs.
     NavigationConfirmationCallback navigation_confirmation_callback;
-    // Weak pointers to WebStates queued while `kCreating`, checked before
-    // activation to fail creation if all were already destroyed. Kept separate
-    // from `pending_controlled_web_states_` (which still needs IDs to remove
-    // destroyed entries) until both pending lists are removed.
-    // TODO(crbug.com/596937852): Remove once task creation takes the initial
-    // WebState directly.
-    std::vector<base::WeakPtr<web::WebState>> web_states;
   };
 
   using QueuedCommand = std::variant<base::OnceClosure, ReplyCommand>;
 
   // Current lifecycle state of this entry.
   State state_;
-  // Owned task once activated; null while `kCreating`.
+  // Owned task once activating or active; null while `kCreating`.
   std::unique_ptr<ActorTask> task_;
-  // Populated only while `state_ == State::kCreating`; moved out on
-  // `Activate()` or cleared on `MarkStopping()`.
+  // Populated only while `kCreating`; moved out on `Activate()` or cleared on
+  // `MarkStopping()`.
   std::optional<PendingCreation> pending_creation_;
+  // Non-owning task update observers buffered while `kCreating` or
+  // `kActivating`.
+  std::vector<__weak id<ActorTaskUpdatesObserver>> pending_observers_;
   // WebState IDs with queued `AddControlledWebState()` commands not yet run.
   std::vector<web::WebStateID> pending_controlled_web_states_;
   // FIFO queue of commands waiting to run (or buffered until `Activate()`).

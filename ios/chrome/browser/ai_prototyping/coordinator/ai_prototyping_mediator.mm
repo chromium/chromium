@@ -554,9 +554,15 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
 }
 
 - (void)executeActuationWithParams:(NSDictionary*)params {
-  actor::ActorService* actorService =
-      actor::ActorServiceFactory::GetForProfile(ProfileIOS::FromBrowserState(
-          _webStateList->GetActiveWebState()->GetBrowserState()));
+  web::WebState* activeWebState = _webStateList->GetActiveWebState();
+  if (!activeWebState) {
+    [self.consumer updateQueryResult:@"Error: No active web state."
+                          forFeature:AIPrototypingFeature::kActorTools];
+    return;
+  }
+
+  actor::ActorService* actorService = actor::ActorServiceFactory::GetForProfile(
+      ProfileIOS::FromBrowserState(activeWebState->GetBrowserState()));
 
   if (!actorService) {
     [self.consumer updateQueryResult:@"Error: ActorService not available."
@@ -613,21 +619,21 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
 
   __weak __typeof(self) weakSelf = self;
 
-  actor::ActorTaskId task_id = actorService->CreateTask(actor::ActorTaskOptions(
+  actor::ActorTaskOptions options(
       "AI Prototyping Test Task",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kUnknown),
-      _policyChecker.GetWeakPtr()));
-  actorService->AddControlledWebState(task_id,
-                                      _webStateList->GetActiveWebState());
-  actorService->SetTaskInterventionDelegate(task_id, self);
+      _policyChecker.GetWeakPtr());
+  options.initial_web_state = activeWebState;
+  actor::ActorTaskId taskID = actorService->CreateTask(std::move(options));
+  actorService->SetTaskInterventionDelegate(taskID, self);
 
   actorService->PerformActions(
-      task_id, actions, "Executing AI Prototyping actions",
+      taskID, actions, "Executing AI Prototyping actions",
       /*added_writable_mainframe_origins=*/{},
       base::BindOnce(^(actor::PerformActionsResult result) {
         [weakSelf onActionsPerformed:std::move(result.action_results)
                          withActions:actions
-                              taskId:task_id];
+                              taskId:taskID];
       }));
 }
 

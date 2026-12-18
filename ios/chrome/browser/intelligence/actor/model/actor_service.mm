@@ -514,12 +514,6 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
     // Stopped before creation ran.
     return;
   }
-  // TODO(crbug.com/596937852): Remove once task creation takes the initial
-  // WebState directly instead of queueing `AddControlledWebState()`.
-  if (it->second.AllInitialWebStatesDestroyed()) {
-    FailPendingTaskCreation(task_id);
-    return;
-  }
   ActorTaskOptions options = it->second.TakeCreateOptions();
 
   if (!CanActOnWeb(options.policy_checker)) {
@@ -531,7 +525,37 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
     return;
   }
 
-  ActivateTask(it->second, BuildTask(task_id, std::move(options)));
+  web::WebState* initial_web_state = nullptr;
+  std::optional<base::WeakPtr<web::WebState>> pending_initial_web_state =
+      it->second.TakeInitialWebState();
+  if (pending_initial_web_state.has_value()) {
+    initial_web_state = pending_initial_web_state->get();
+    if (!initial_web_state) {
+      journal_->Log(GURL(), task_id, "ActorService::CreateTask",
+                    JournalDetailsBuilder()
+                        .AddError("Initial WebState was destroyed")
+                        .Build());
+      FailPendingTaskCreation(task_id);
+      return;
+    }
+    const web::WebStateID web_state_id =
+        initial_web_state->GetUniqueIdentifier();
+    if (!web_state_id.valid() ||
+        profile_context_resolver_->GetWebState(
+            web_state_id, options.allow_incognito_web_states) !=
+            initial_web_state) {
+      journal_->Log(GURL(), task_id, "ActorService::CreateTask",
+                    JournalDetailsBuilder()
+                        .AddError("Initial WebState is not in an allowed "
+                                  "browser for this profile")
+                        .Build());
+      FailPendingTaskCreation(task_id);
+      return;
+    }
+  }
+
+  ActivateTask(it->second, BuildTask(task_id, std::move(options)),
+               initial_web_state);
 }
 
 std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
@@ -553,7 +577,8 @@ std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
 }
 
 void ActorService::ActivateTask(ActorTaskEntry& entry,
-                                std::unique_ptr<ActorTask> task) {
+                                std::unique_ptr<ActorTask> task,
+                                web::WebState* initial_web_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const ActorTaskId task_id = task->task_id();
   CreateTaskCallback on_created = entry.TakeCreateCallback();
@@ -561,7 +586,12 @@ void ActorService::ActivateTask(ActorTaskEntry& entry,
   // `on_created` so start observers run before update snapshots and the
   // creation callback.
   NotifyTaskStarted(*task);
-  const size_t buffered_commands = entry.Activate(std::move(task));
+  // `Activate()` attaches `initial_web_state` synchronously while the entry is
+  // `kActivating`, firing `ActorTabHelper` control-state observers before
+  // posted lifecycle start and `on_created` run; `GetActiveTaskState()` and
+  // `FindTask()` return empty/null during that window.
+  const size_t buffered_commands =
+      entry.Activate(std::move(task), initial_web_state);
 
   PostCreateTaskReply(task_id, std::move(on_created));
 
@@ -712,14 +742,6 @@ void ActorService::DoAddControlledWebState(
   it->second.RemovePendingControlledWebState(web_state_id);
   if (web_state) {
     it->second.task()->AddControlledWebState(web_state.get());
-    return;
-  }
-
-  // TODO(crbug.com/596937852): Remove once task creation takes the initial
-  // WebState directly instead of queueing `AddControlledWebState()`.
-  if (!it->second.task()->HasControlledWebState() &&
-      !it->second.HasPendingControlledWebState()) {
-    StopTask(task_id, ActorTaskStoppedReason::kTabDetached);
   }
 }
 
@@ -889,9 +911,7 @@ void ActorService::OnTaskCanActOnWebChanged(ActorTaskId task_id,
     return;
   }
 
-  if (FindTask(task_id)) {
-    StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
-  }
+  StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
 }
 
 void ActorService::OnPrimaryAccountChanged(
