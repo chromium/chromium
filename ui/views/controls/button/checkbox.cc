@@ -234,10 +234,6 @@ void Checkbox::UpdateAccessibleCheckedState() {
                                              : ax::mojom::CheckedState::kFalse);
 }
 
-void Checkbox::OnThemeChanged() {
-  LabelButton::OnThemeChanged();
-}
-
 SkPath Checkbox::GetFocusRingPath() const {
   gfx::Rect bounds = image_container_view()->GetMirroredContentsBounds();
   return SkPath::Rect(RectToSkRect(bounds));

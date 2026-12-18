@@ -62,9 +62,6 @@ class VIEWS_EXPORT Checkbox : public LabelButton {
   // Button:
   void UpdateAccessibleCheckedState() override;
 
-  // LabelButton:
-  void OnThemeChanged() override;
-
   // Returns the path to draw the focus ring around for this Checkbox.
   virtual SkPath GetFocusRingPath() const;
 

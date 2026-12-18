@@ -77,11 +77,6 @@ void RadioButton::OnFocus() {
   }
 }
 
-void RadioButton::OnThemeChanged() {
-  Checkbox::OnThemeChanged();
-  SchedulePaint();
-}
-
 void RadioButton::RequestFocusFromEvent() {
   Checkbox::RequestFocusFromEvent();
   // Take focus only if another radio button in the group has focus.

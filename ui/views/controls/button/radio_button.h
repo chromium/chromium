@@ -32,7 +32,6 @@ class VIEWS_EXPORT RadioButton : public Checkbox {
   bool HandleAccessibleAction(const ui::AXActionData& action_data) override;
   bool IsGroupFocusTraversable() const override;
   void OnFocus() override;
-  void OnThemeChanged() override;
 
   // Overridden from Button:
   void RequestFocusFromEvent() override;
