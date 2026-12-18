@@ -25,7 +25,7 @@ class NoStatePrefetchRenderFrameObserver
   ~NoStatePrefetchRenderFrameObserver() override;
 
   // prerender::mojom::NoStatePrefetchMessages:
-  void SetIsNoStatePrefetching(const std::string& histogram_prefix) override;
+  void SetIsNoStatePrefetching() override;
 
  private:
   // RenderFrameObserver implementation.

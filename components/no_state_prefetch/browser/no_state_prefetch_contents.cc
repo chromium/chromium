@@ -427,8 +427,7 @@ void NoStatePrefetchContents::RenderFrameCreated(
       no_state_prefetch_render_frame;
   render_frame_host->GetRemoteAssociatedInterfaces()->GetInterface(
       &no_state_prefetch_render_frame);
-  no_state_prefetch_render_frame->SetIsNoStatePrefetching(
-      NoStatePrefetchHistograms::GetHistogramPrefix(origin_));
+  no_state_prefetch_render_frame->SetIsNoStatePrefetching();
 }
 
 void NoStatePrefetchContents::DidStopLoading() {

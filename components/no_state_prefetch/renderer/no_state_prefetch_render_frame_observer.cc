@@ -34,8 +34,7 @@ void NoStatePrefetchRenderFrameObserver::OnDestruct() {
   delete this;
 }
 
-void NoStatePrefetchRenderFrameObserver::SetIsNoStatePrefetching(
-    const std::string& histogram_prefix) {
+void NoStatePrefetchRenderFrameObserver::SetIsNoStatePrefetching() {
   // If the NoStatePrefetchHelper for this frame already exists, don't create
   // it. It can already be created for subframes during handling of
   // RenderFrameCreated, if the parent frame was prefetching at time of
@@ -43,7 +42,7 @@ void NoStatePrefetchRenderFrameObserver::SetIsNoStatePrefetching(
   if (!prerender::NoStatePrefetchHelper::Get(render_frame())) {
     // The NoStatePrefetchHelper will destroy itself either after recording
     // histograms or on destruction of the RenderView.
-    new prerender::NoStatePrefetchHelper(render_frame(), histogram_prefix);
+    new prerender::NoStatePrefetchHelper(render_frame());
   }
 
   prerender::NoStatePrefetchObserverList::SetIsNoStatePrefetchingForFrame(

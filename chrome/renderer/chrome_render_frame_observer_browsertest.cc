@@ -212,7 +212,7 @@ TEST_F(ChromeRenderFrameObserverTest,
        CapturePageTextNotCalledForNoStatePrefetch) {
   base::HistogramTester histogram_tester;
 
-  prerender::NoStatePrefetchHelper helper(render_frame(), "");
+  prerender::NoStatePrefetchHelper helper(render_frame());
 
   LoadHTML("<html><body>foo</body></html>");
 

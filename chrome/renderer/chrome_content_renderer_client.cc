@@ -768,17 +768,12 @@ void ChromeContentRendererClient::RenderFrameCreated(
 
   new SupervisedUserErrorPageControllerDelegateImpl(render_frame);
 
-  if (!render_frame->IsMainFrame()) {
-    auto* main_frame_no_state_prefetch_helper =
-        prerender::NoStatePrefetchHelper::Get(
-            render_frame->GetMainRenderFrame());
-    if (main_frame_no_state_prefetch_helper) {
-      // Avoid any race conditions from having the browser tell subframes that
-      // they're no-state prefetching.
-      new prerender::NoStatePrefetchHelper(
-          render_frame,
-          main_frame_no_state_prefetch_helper->histogram_prefix());
-    }
+  if (!render_frame->IsMainFrame() &&
+      prerender::NoStatePrefetchHelper::IsPrefetching(
+          render_frame->GetMainRenderFrame())) {
+    // Avoid any race conditions from having the browser tell subframes that
+    // they're no-state prefetching.
+    new prerender::NoStatePrefetchHelper(render_frame);
   }
 
   // Set up a render frame observer to test if this page is a distiller page.

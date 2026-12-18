@@ -7,7 +7,6 @@
 
 #include "base/compiler_specific.h"
 #include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "content/public/renderer/render_frame_observer_tracker.h"
 
@@ -24,8 +23,7 @@ class NoStatePrefetchHelper
     : public content::RenderFrameObserver,
       public content::RenderFrameObserverTracker<NoStatePrefetchHelper> {
  public:
-  NoStatePrefetchHelper(content::RenderFrame* render_frame,
-                        const std::string& histogram_prefix);
+  explicit NoStatePrefetchHelper(content::RenderFrame* render_frame);
 
   NoStatePrefetchHelper(const NoStatePrefetchHelper&) = delete;
   NoStatePrefetchHelper& operator=(const NoStatePrefetchHelper&) = delete;
@@ -40,8 +38,6 @@ class NoStatePrefetchHelper
   // Returns true if |render_frame| is currently prefetching.
   static bool IsPrefetching(const content::RenderFrame* render_frame);
 
-  std::string histogram_prefix() const { return histogram_prefix_; }
-
  private:
   // RenderFrameObserver implementation.
   void DidDispatchDOMContentLoadedEvent() override;
@@ -51,11 +47,8 @@ class NoStatePrefetchHelper
   void OnThrottleDestroyed();
   void SendPrefetchFinished();
 
-  std::string histogram_prefix_;
-
   int prefetch_count_ = 0;
   bool prefetch_finished_ = false;
-  base::TimeTicks start_time_;
 
   base::WeakPtrFactory<NoStatePrefetchHelper> weak_factory_{this};
 };

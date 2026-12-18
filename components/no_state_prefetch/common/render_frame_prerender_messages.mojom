@@ -8,5 +8,5 @@ module prerender.mojom;
 interface NoStatePrefetchMessages {
   // Tells a renderer that it's currently being prefetched.
   // Must only be set before any navigation occurs.
-  SetIsNoStatePrefetching(string histogram_prefix);
+  SetIsNoStatePrefetching();
 };
