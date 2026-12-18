@@ -18,8 +18,8 @@
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_based_log_utils.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_util.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/reporting/client/report_queue_factory.h"
@@ -100,7 +100,7 @@ const base::FilePath EventBasedLogUploaderImpl::GetTargetDir() {
 }
 
 void EventBasedLogUploaderImpl::UploadEventBasedLogs(
-    std::set<support_tool::DataCollectorType> data_collectors,
+    support_tool::DataCollectorTypeSet data_collectors,
     ash::reporting::TriggerEventType event_type,
     std::optional<std::string> upload_id,
     UploadCallback on_upload_completed) {

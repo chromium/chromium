@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_ASH_POLICY_REPORTING_EVENT_BASED_LOGS_EVENT_OBSERVERS_FATAL_CRASH_EVENT_LOG_OBSERVER_H_
 #define CHROME_BROWSER_ASH_POLICY_REPORTING_EVENT_BASED_LOGS_EVENT_OBSERVERS_FATAL_CRASH_EVENT_LOG_OBSERVER_H_
 
-#include <set>
 #include <string>
 
 #include "base/memory/weak_ptr.h"
@@ -13,7 +12,7 @@
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_observer_base.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/fatal_crash/fatal_crash_events_observer.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 
 class PrefService;
 
@@ -36,8 +35,7 @@ class FatalCrashEventLogObserver
 
   // EventObserverBase
   ash::reporting::TriggerEventType GetEventType() const override;
-  std::set<support_tool::DataCollectorType> GetDataCollectorTypes()
-      const override;
+  support_tool::DataCollectorTypeSet GetDataCollectorTypes() const override;
 
   // reporting::FatalCrashEventsObserver::FatalCrashEventLogObserver:
   void OnFatalCrashEvent(const std::string& upload_id) override;

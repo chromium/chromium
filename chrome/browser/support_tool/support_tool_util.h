@@ -13,6 +13,7 @@
 #include "base/files/file_path.h"
 #include "base/time/time.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_handler.h"
 
 class Profile;
@@ -27,7 +28,7 @@ std::unique_ptr<SupportToolHandler> GetSupportToolHandler(
     std::string issue_description,
     std::optional<std::string> upload_id,
     Profile* profile,
-    std::set<support_tool::DataCollectorType> included_data_collectors);
+    support_tool::DataCollectorTypeSet included_data_collectors);
 
 std::vector<support_tool::DataCollectorType> GetAllDataCollectors();
 

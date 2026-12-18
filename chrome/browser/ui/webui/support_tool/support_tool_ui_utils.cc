@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,6 +18,7 @@
 #include "base/values.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_util.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/feedback/redaction_tool/pii_types.h"
@@ -152,9 +152,10 @@ base::DictValue GetDataCollectorItemForType(
 }
 
 std::string GetDataCollectionModuleQuery(
-    std::set<support_tool::DataCollectorType> included_data_collectors) {
+    support_tool::DataCollectorTypeSet included_data_collectors) {
   support_tool::DataCollectionModule module;
-  for (const auto& data_collector : included_data_collectors) {
+  for (support_tool::DataCollectorType data_collector :
+       included_data_collectors) {
     module.add_included_data_collectors(data_collector);
   }
   std::string module_serialized;
@@ -313,17 +314,23 @@ base::ListValue GetAllDataCollectorItemsForDeviceForTesting() {
   return data_collector_list;
 }
 
-std::set<support_tool::DataCollectorType> GetIncludedDataCollectorTypes(
+support_tool::DataCollectorTypeSet GetIncludedDataCollectorTypes(
     const base::ListValue* data_collector_items) {
-  std::set<support_tool::DataCollectorType> included_data_collectors;
+  support_tool::DataCollectorTypeSet included_data_collectors;
   for (const auto& item : *data_collector_items) {
     const base::DictValue* item_as_dict = item.GetIfDict();
     CHECK(item_as_dict, base::NotFatalUntil::M162);
-    std::optional<bool> isIncluded = item_as_dict->FindBool("isIncluded");
-    if (isIncluded && isIncluded.value()) {
-      included_data_collectors.insert(
-          static_cast<support_tool::DataCollectorType>(
-              item_as_dict->FindInt("protoEnum").value()));
+    std::optional<bool> is_included =
+        item_as_dict->FindBool(support_tool_ui::kDataCollectorIncluded);
+    if (is_included && is_included.value()) {
+      const std::optional<int> proto_enum =
+          item_as_dict->FindInt(support_tool_ui::kDataCollectorProtoEnum);
+      // Ignore items whose data collector type is missing or isn't a valid
+      // DataCollectorType.
+      if (proto_enum && support_tool::DataCollectorType_IsValid(*proto_enum)) {
+        included_data_collectors.Put(
+            static_cast<support_tool::DataCollectorType>(*proto_enum));
+      }
     }
   }
   return included_data_collectors;
@@ -341,7 +348,7 @@ base::DictValue GenerateCustomizedURL(
     std::string case_id,
     const base::ListValue* data_collector_items) {
   base::DictValue url_generation_response;
-  std::set<support_tool::DataCollectorType> included_data_collectors =
+  support_tool::DataCollectorTypeSet included_data_collectors =
       GetIncludedDataCollectorTypes(data_collector_items);
   if (included_data_collectors.empty()) {
     // If there's no selected data collector to add, consider this as an error.
@@ -365,7 +372,7 @@ base::DictValue GenerateCustomizedURL(
 base::DictValue GenerateSupportToken(
     const base::ListValue* data_collector_items) {
   base::DictValue url_generation_response;
-  std::set<support_tool::DataCollectorType> included_data_collectors =
+  support_tool::DataCollectorTypeSet included_data_collectors =
       GetIncludedDataCollectorTypes(data_collector_items);
   if (included_data_collectors.empty()) {
     // If there's no selected data collector to add, consider this as an error.

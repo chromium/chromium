@@ -14,7 +14,10 @@ static_library("event_based_logs") {
     "event_observer_base.h",
   ]
 
-  public_deps = [ "//chrome/browser/support_tool:support_tool_proto" ]
+  public_deps = [
+    "//chrome/browser/support_tool:data_collector_type_set",
+    "//chrome/browser/support_tool:support_tool_proto",
+  ]
 
   deps = [
     ":utils",
@@ -65,6 +68,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/policy/core",
     "//chrome/browser/policy/messaging_layer/proto:log_upload_event_proto",
     "//chrome/browser/prefs",
+    "//chrome/browser/support_tool:data_collector_type_set",
     "//chrome/browser/support_tool:support_tool_proto",
     "//chrome/test/base:testing_browser_process",
     "//components/prefs",

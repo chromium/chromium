@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/policy/remote_commands/device_command_fetch_support_packet_job.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -261,6 +262,33 @@ TEST_F(DeviceCommandFetchSupportPacketTest,
   ASSERT_TRUE(wrong_payload.has_value());
 
   // Shouldn't be able to initialize with wrong payload.
+  EXPECT_FALSE(job.Init(base::TimeTicks::Now(),
+                        GenerateCommandProto(wrong_payload.value()),
+                        em::SignedData()));
+  histogram_tester_.ExpectUniqueSample(
+      kFetchSupportPacketFailureHistogramName,
+      EnterpriseFetchSupportPacketFailureType::kFailedOnWrongCommandPayload, 1);
+}
+
+TEST_F(DeviceCommandFetchSupportPacketTest,
+       FailIfPayloadContainsOnlyInvalidDataCollectors) {
+  DeviceCommandFetchSupportPacketJob job;
+  base::DictValue command_payload =
+      test::GetFetchSupportPacketCommandPayloadDict(
+          {support_tool::DataCollectorType::CHROMEOS_SYSTEM_LOGS});
+  base::ListValue invalid_data_collectors;
+  invalid_data_collectors.Append(-1);
+  invalid_data_collectors.Append(9);  // Reserved enum value.
+  invalid_data_collectors.Append(
+      static_cast<int>(support_tool::DataCollectorType_MAX) + 1);
+  invalid_data_collectors.Append("not_an_int");
+  command_payload.SetByDottedPath(
+      "supportPacketDetails.requestedDataCollectors",
+      std::move(invalid_data_collectors));
+  std::optional<std::string> wrong_payload =
+      base::WriteJson(std::move(command_payload));
+  ASSERT_TRUE(wrong_payload.has_value());
+
   EXPECT_FALSE(job.Init(base::TimeTicks::Now(),
                         GenerateCommandProto(wrong_payload.value()),
                         em::SignedData()));

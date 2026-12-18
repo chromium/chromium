@@ -14,7 +14,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_handler.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "components/policy/core/common/remote_commands/remote_command_job.h"
@@ -35,7 +35,7 @@ extern const char kFetchSupportPacketFailureHistogramName[];
 struct SupportPacketDetails {
   std::string issue_case_id;
   std::string issue_description;
-  std::set<support_tool::DataCollectorType> requested_data_collectors;
+  support_tool::DataCollectorTypeSet requested_data_collectors;
   redaction::PIITypeSet requested_pii_types;
 
   SupportPacketDetails();

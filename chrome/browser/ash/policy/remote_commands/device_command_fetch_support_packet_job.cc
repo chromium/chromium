@@ -39,6 +39,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_util.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
@@ -87,16 +88,18 @@ constexpr char kFilenameKey[] = "Filename";
 constexpr char kResultKey[] = "result";
 constexpr char kNotesKey[] = "notes";
 
-std::set<support_tool::DataCollectorType> GetDataCollectorTypes(
+support_tool::DataCollectorTypeSet GetDataCollectorTypes(
     const base::ListValue& requested_data_collectors) {
-  std::set<support_tool::DataCollectorType> data_collectors;
+  support_tool::DataCollectorTypeSet data_collectors;
   for (const auto& data_collector_value : requested_data_collectors) {
-    if (!support_tool::DataCollectorType_IsValid(
-            data_collector_value.GetInt())) {
+    const std::optional<int> data_collector_type =
+        data_collector_value.GetIfInt();
+    if (!data_collector_type ||
+        !support_tool::DataCollectorType_IsValid(*data_collector_type)) {
       continue;
     }
-    data_collectors.emplace(static_cast<support_tool::DataCollectorType>(
-        data_collector_value.GetInt()));
+    data_collectors.Put(
+        static_cast<support_tool::DataCollectorType>(*data_collector_type));
   }
   return data_collectors;
 }

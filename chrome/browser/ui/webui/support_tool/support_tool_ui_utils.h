@@ -5,11 +5,9 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SUPPORT_TOOL_SUPPORT_TOOL_UI_UTILS_H_
 #define CHROME_BROWSER_UI_WEBUI_SUPPORT_TOOL_SUPPORT_TOOL_UI_UTILS_H_
 
-#include <set>
-
 #include "base/values.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "components/feedback/redaction_tool/pii_types.h"
 #include "url/gurl.h"
 
@@ -89,7 +87,7 @@ base::ListValue GetAllDataCollectorItems();
 // platform.
 base::ListValue GetAllDataCollectorItemsForDeviceForTesting();
 
-std::set<support_tool::DataCollectorType> GetIncludedDataCollectorTypes(
+support_tool::DataCollectorTypeSet GetIncludedDataCollectorTypes(
     const base::ListValue* data_collector_items);
 
 // Returns start data collection result in a structure that Support Tool UI

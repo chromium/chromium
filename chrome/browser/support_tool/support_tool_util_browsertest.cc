@@ -4,11 +4,11 @@
 
 #include "chrome/browser/support_tool/support_tool_util.h"
 
-#include <set>
 #include <string>
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -16,6 +16,7 @@
 #include "chrome/browser/policy/profile_policy_connector_builder.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -43,6 +44,15 @@ constexpr char kCaseId[] = "case-id";
 constexpr char kEmail[] = "test@test.com";
 constexpr char kIssueDescription[] = "fake issue description";
 constexpr char kUploadId[] = "testing_id";
+
+support_tool::DataCollectorTypeSet ToDataCollectorTypeSet(
+    base::span<const support_tool::DataCollectorType> data_collectors) {
+  support_tool::DataCollectorTypeSet result;
+  for (support_tool::DataCollectorType data_collector : data_collectors) {
+    result.Put(data_collector);
+  }
+  return result;
+}
 
 class SupportToolUtilTest : public InProcessBrowserTest {
  public:
@@ -129,18 +139,17 @@ IN_PROC_BROWSER_TEST_F(SupportToolUtilTest, GetSupportToolHandler) {
   std::vector<support_tool::DataCollectorType> data_collectors =
       GetAllAvailableDataCollectorsOnDevice();
 
-  std::set<support_tool::DataCollectorType> excluded_data_collectors = {};
+  support_tool::DataCollectorTypeSet excluded_data_collectors;
 #if BUILDFLAG(IS_CHROMEOS)
   // These data collectors shouldn't be included unless the device is logged in
   // as kiosk session.
-  excluded_data_collectors.insert(
+  excluded_data_collectors.Put(
       support_tool::DataCollectorType::CHROMEOS_KIOSK_APP_LEVEL_LOGS);
 #endif
 
   std::unique_ptr<SupportToolHandler> handler = GetSupportToolHandler(
       kCaseId, kEmail, kIssueDescription, kUploadId, browser()->GetProfile(),
-      std::set<support_tool::DataCollectorType>(data_collectors.begin(),
-                                                data_collectors.end()));
+      ToDataCollectorTypeSet(data_collectors));
   EXPECT_EQ(data_collectors.size() - excluded_data_collectors.size(),
             handler->GetDataCollectorsForTesting().size());
 }
@@ -157,15 +166,14 @@ IN_PROC_BROWSER_TEST_F(SupportToolUtilLoginScreenTest, GetSupportToolHandler) {
       GetAllAvailableDataCollectorsOnDevice();
   // These data collectors shouldn't be included on login screen because they
   // depend on data from user session.
-  std::set<support_tool::DataCollectorType> excluded_data_collectors = {
+  support_tool::DataCollectorTypeSet excluded_data_collectors = {
       support_tool::DataCollectorType::CHROMEOS_CHROME_USER_LOGS,
       support_tool::DataCollectorType::SIGN_IN_STATE,
       support_tool::DataCollectorType::CHROMEOS_KIOSK_APP_LEVEL_LOGS};
 
   std::unique_ptr<SupportToolHandler> handler = GetSupportToolHandler(
       kCaseId, kEmail, kIssueDescription, kUploadId, signin_profile,
-      std::set<support_tool::DataCollectorType>(all_data_collectors.begin(),
-                                                all_data_collectors.end()));
+      ToDataCollectorTypeSet(all_data_collectors));
   EXPECT_EQ(all_data_collectors.size() - excluded_data_collectors.size(),
             handler->GetDataCollectorsForTesting().size());
 
@@ -184,8 +192,7 @@ IN_PROC_BROWSER_TEST_P(SupportToolUtilKioskSessionTest, GetSupportToolHandler) {
 
   std::unique_ptr<SupportToolHandler> handler = GetSupportToolHandler(
       kCaseId, kEmail, kIssueDescription, kUploadId, profile(),
-      std::set<support_tool::DataCollectorType>(all_data_collectors.begin(),
-                                                all_data_collectors.end()));
+      ToDataCollectorTypeSet(all_data_collectors));
   EXPECT_EQ(all_data_collectors.size(),
             handler->GetDataCollectorsForTesting().size());
 }

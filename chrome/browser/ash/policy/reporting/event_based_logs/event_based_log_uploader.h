@@ -14,7 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_handler.h"
 #include "components/reporting/client/report_queue.h"
 #include "components/reporting/util/status.h"
@@ -36,7 +36,7 @@ class EventBasedLogUploader {
   // `on_upload_completed` with upload status when upload is completed. Fails if
   // there's already an ongoing upload triggered.
   virtual void UploadEventBasedLogs(
-      std::set<support_tool::DataCollectorType> data_collectors,
+      support_tool::DataCollectorTypeSet data_collectors,
       ash::reporting::TriggerEventType event_type,
       std::optional<std::string> upload_id,
       UploadCallback on_upload_completed) = 0;
@@ -55,11 +55,10 @@ class EventBasedLogUploaderImpl : public EventBasedLogUploader {
   // target dir.
   static void SetTargetDirForTesting(const base::FilePath* target_dir);
 
-  void UploadEventBasedLogs(
-      std::set<support_tool::DataCollectorType> data_collectors,
-      ash::reporting::TriggerEventType event_type,
-      std::optional<std::string> upload_id,
-      UploadCallback on_upload_completed) override;
+  void UploadEventBasedLogs(support_tool::DataCollectorTypeSet data_collectors,
+                            ash::reporting::TriggerEventType event_type,
+                            std::optional<std::string> upload_id,
+                            UploadCallback on_upload_completed) override;
 
  private:
   const base::FilePath GetTargetDir();

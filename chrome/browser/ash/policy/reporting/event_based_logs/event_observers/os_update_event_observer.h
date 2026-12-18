@@ -12,7 +12,7 @@
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_observer_base.h"
 #include "chrome/browser/ash/policy/reporting/os_updates/os_updates_reporter.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 
 class PrefService;
 
@@ -34,8 +34,7 @@ class OsUpdateEventObserver
 
   // EventObserverBase override
   ash::reporting::TriggerEventType GetEventType() const override;
-  std::set<support_tool::DataCollectorType> GetDataCollectorTypes()
-      const override;
+  support_tool::DataCollectorTypeSet GetDataCollectorTypes() const override;
 
   // reporting::OsUpdatesReporter::OsUpdateEventBasedLogObserver override
   void OnOsUpdateFailed(std::string upload_id) override;

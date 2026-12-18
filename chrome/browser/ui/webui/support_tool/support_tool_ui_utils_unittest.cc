@@ -6,7 +6,6 @@
 
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 
 #include "base/containers/fixed_flat_map.h"
@@ -15,6 +14,7 @@
 #include "base/values.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -26,7 +26,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
-using ::testing::ContainerEq;
 using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::StrEq;
@@ -72,14 +71,13 @@ class SupportToolUiUtilsTest : public ::testing::Test {
   // true for testing.
   void MarkDataCollectorsAsIncluded(
       base::ListValue& data_collectors,
-      const std::set<support_tool::DataCollectorType>&
-          included_data_collectors) {
+      support_tool::DataCollectorTypeSet included_data_collectors) {
     for (auto& data_collector : data_collectors) {
       base::DictValue& data_collector_item = data_collector.GetDict();
       std::optional<int> data_collector_enum =
           data_collector_item.FindInt(support_tool_ui::kDataCollectorProtoEnum);
       ASSERT_TRUE(data_collector_enum);
-      if (included_data_collectors.contains(
+      if (included_data_collectors.Has(
               static_cast<support_tool::DataCollectorType>(
                   data_collector_enum.value()))) {
         data_collector_item.Set(support_tool_ui::kDataCollectorIncluded, true);
@@ -180,12 +178,55 @@ TEST_F(SupportToolUiUtilsTest, PiiItemsWithInvalidTypesAreIgnored) {
             redaction::PIITypeSet({redaction::PIIType::kEmail}));
 }
 
+TEST_F(SupportToolUiUtilsTest, DataCollectorItemsWithInvalidTypesAreIgnored) {
+  base::ListValue data_collector_items;
+  // A valid item that should be included.
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum,
+               static_cast<int>(
+                   support_tool::DataCollectorType::CHROME_INTERNAL))
+          .Set(support_tool_ui::kDataCollectorIncluded, true));
+  // A valid item that should not be included.
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum,
+               static_cast<int>(support_tool::DataCollectorType::CRASH_IDS))
+          .Set(support_tool_ui::kDataCollectorIncluded, false));
+  // Items with out-of-range or reserved DataCollectorType values.
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum,
+               static_cast<int>(support_tool::DataCollectorType_MAX) + 1)
+          .Set(support_tool_ui::kDataCollectorIncluded, true));
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum, -1)
+          .Set(support_tool_ui::kDataCollectorIncluded, true));
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum, 9)
+          .Set(support_tool_ui::kDataCollectorIncluded, true));
+  // An item without a protoEnum field.
+  data_collector_items.Append(
+      base::DictValue().Set(support_tool_ui::kDataCollectorIncluded, true));
+  // An item whose protoEnum field is not an integer.
+  data_collector_items.Append(
+      base::DictValue()
+          .Set(support_tool_ui::kDataCollectorProtoEnum, "chrome_internal")
+          .Set(support_tool_ui::kDataCollectorIncluded, true));
+
+  EXPECT_EQ(GetIncludedDataCollectorTypes(&data_collector_items),
+            support_tool::DataCollectorTypeSet(
+                {support_tool::DataCollectorType::CHROME_INTERNAL}));
+}
+
 TEST_F(SupportToolUiUtilsTest, CustomizedUrl) {
   const std::string test_case_id = "test_case_id_0";
   // Get list of all data collectors.
   base::ListValue expected_data_collectors =
       GetAllDataCollectorItemsForDeviceForTesting();
-  std::set<support_tool::DataCollectorType> included_data_collectors = {
+  support_tool::DataCollectorTypeSet included_data_collectors = {
       support_tool::DataCollectorType::CHROME_INTERNAL,
       support_tool::DataCollectorType::CRASH_IDS};
   MarkDataCollectorsAsIncluded(expected_data_collectors,
@@ -238,15 +279,15 @@ TEST_F(SupportToolUiUtilsTest, CustomizedUrl) {
   }
   // Check if the output of GetIncludedDataCollectorTypes is equal to expected
   // set of included data collectors.
-  EXPECT_THAT(GetIncludedDataCollectorTypes(&data_collector_items_result),
-              ContainerEq(included_data_collectors));
+  EXPECT_EQ(GetIncludedDataCollectorTypes(&data_collector_items_result),
+            included_data_collectors);
 }
 
 TEST_F(SupportToolUiUtilsTest, SupportToken) {
   // Get list of all data collectors.
   base::ListValue expected_data_collectors =
       GetAllDataCollectorItemsForDeviceForTesting();
-  std::set<support_tool::DataCollectorType> included_data_collectors = {
+  support_tool::DataCollectorTypeSet included_data_collectors = {
       support_tool::DataCollectorType::CHROME_INTERNAL,
       support_tool::DataCollectorType::CRASH_IDS};
   MarkDataCollectorsAsIncluded(expected_data_collectors,
@@ -292,6 +333,6 @@ TEST_F(SupportToolUiUtilsTest, SupportToken) {
   }
   // Check if the output of GetIncludedDataCollectorTypes is equal to expected
   // set of included data collectors.
-  EXPECT_THAT(GetIncludedDataCollectorTypes(&data_collector_items_result),
-              ContainerEq(included_data_collectors));
+  EXPECT_EQ(GetIncludedDataCollectorTypes(&data_collector_items_result),
+            included_data_collectors);
 }

@@ -15,6 +15,15 @@ proto_library("support_tool_proto") {
   sources = [ "data_collection_module.proto" ]
 }
 
+source_set("data_collector_type_set") {
+  public = [ "data_collector_type_set.h" ]
+
+  public_deps = [
+    ":proto_lite",
+    "//base",
+  ]
+}
+
 if (!is_android) {
   source_set("support_tool") {
     public = [
@@ -29,6 +38,7 @@ if (!is_android) {
     ]
 
     public_deps = [
+      ":data_collector_type_set",
       ":proto_lite",
       "//base",
       "//chrome/browser/policy",

@@ -13,6 +13,7 @@
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/fatal_crash/fatal_crash_events_observer.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/metric_reporting_manager.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 
 namespace policy {
 
@@ -35,7 +36,7 @@ ash::reporting::TriggerEventType FatalCrashEventLogObserver::GetEventType()
   return ash::reporting::TriggerEventType::FATAL_CRASH;
 }
 
-std::set<support_tool::DataCollectorType>
+support_tool::DataCollectorTypeSet
 FatalCrashEventLogObserver::GetDataCollectorTypes() const {
   return {support_tool::DataCollectorType::CRASH_IDS,
           support_tool::DataCollectorType::CHROMEOS_CHROME_USER_LOGS,

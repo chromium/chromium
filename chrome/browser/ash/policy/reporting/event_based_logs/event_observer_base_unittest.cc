@@ -6,7 +6,6 @@
 
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 
 #include "ash/constants/ash_policy_pref_names.h"
@@ -21,6 +20,7 @@
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -36,11 +36,10 @@ class FakeLogUploader : public policy::EventBasedLogUploader {
  public:
   ~FakeLogUploader() override = default;
 
-  void UploadEventBasedLogs(
-      std::set<support_tool::DataCollectorType> data_collectors,
-      ash::reporting::TriggerEventType event_type,
-      std::optional<std::string> upload_id,
-      UploadCallback on_upload_completed) override {
+  void UploadEventBasedLogs(support_tool::DataCollectorTypeSet data_collectors,
+                            ash::reporting::TriggerEventType event_type,
+                            std::optional<std::string> upload_id,
+                            UploadCallback on_upload_completed) override {
     std::move(on_upload_completed).Run(reporting::Status::StatusOK());
   }
 };
@@ -57,8 +56,7 @@ class TestEventObserver : public policy::EventObserverBase {
     return ash::reporting::TriggerEventType::FATAL_CRASH;
   }
 
-  std::set<support_tool::DataCollectorType> GetDataCollectorTypes()
-      const override {
+  support_tool::DataCollectorTypeSet GetDataCollectorTypes() const override {
     return {support_tool::DataCollectorType::CHROME_INTERNAL,
             support_tool::DataCollectorType::CHROMEOS_NETWORK_HEALTH};
   }

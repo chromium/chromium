@@ -26,8 +26,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
 #include "chrome/browser/support_tool/data_collector.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/support_tool_handler.h"
 #include "chrome/browser/support_tool/support_tool_util.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
@@ -290,7 +290,7 @@ void SupportToolMessageHandler::HandleStartDataCollection(
   CHECK(issue_details, base::NotFatalUntil::M162);
   const base::ListValue* data_collectors = args[2].GetIfList();
   CHECK(data_collectors, base::NotFatalUntil::M162);
-  std::set<support_tool::DataCollectorType> included_data_collectors =
+  const support_tool::DataCollectorTypeSet included_data_collectors =
       GetIncludedDataCollectorTypes(data_collectors);
   // Send error message to UI if there's no selected data collectors to include.
   if (included_data_collectors.empty()) {
@@ -301,12 +301,11 @@ void SupportToolMessageHandler::HandleStartDataCollection(
                              IDS_SUPPORT_TOOL_SELECT_DATA_COLLECTOR_ERROR)));
     return;
   }
-  this->handler_ =
-      GetSupportToolHandler(*issue_details->FindString("caseId"),
-                            *issue_details->FindString("emailAddress"),
-                            *issue_details->FindString("issueDescription"),
-                            std::nullopt, Profile::FromWebUI(web_ui()),
-                            GetIncludedDataCollectorTypes(data_collectors));
+  this->handler_ = GetSupportToolHandler(
+      *issue_details->FindString("caseId"),
+      *issue_details->FindString("emailAddress"),
+      *issue_details->FindString("issueDescription"), std::nullopt,
+      Profile::FromWebUI(web_ui()), included_data_collectors);
   this->handler_->CollectSupportData(
       base::BindOnce(&SupportToolMessageHandler::OnDataCollectionDone,
                      weak_ptr_factory_.GetWeakPtr()));

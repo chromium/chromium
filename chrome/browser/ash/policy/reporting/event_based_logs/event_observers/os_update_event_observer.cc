@@ -11,6 +11,7 @@
 #include "base/logging.h"
 #include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 
 namespace policy {
 
@@ -30,7 +31,7 @@ ash::reporting::TriggerEventType OsUpdateEventObserver::GetEventType() const {
   return ash::reporting::TriggerEventType::OS_UPDATE_FAILED;
 }
 
-std::set<support_tool::DataCollectorType>
+support_tool::DataCollectorTypeSet
 OsUpdateEventObserver::GetDataCollectorTypes() const {
   return {support_tool::DataCollectorType::CHROME_INTERNAL,
           support_tool::DataCollectorType::CHROMEOS_CHROME_USER_LOGS,

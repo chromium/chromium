@@ -21,6 +21,7 @@
 #include "chrome/browser/feedback/system_logs/log_sources/memory_details_log_source.h"
 #include "chrome/browser/feedback/system_logs/log_sources/performance_log_source.h"
 #include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chrome/browser/support_tool/policy_data_collector.h"
 #include "chrome/browser/support_tool/signin_data_collector.h"
 #include "chrome/browser/support_tool/support_tool_handler.h"
@@ -104,11 +105,12 @@ std::unique_ptr<SupportToolHandler> GetSupportToolHandler(
     std::string issue_description,
     std::optional<std::string> upload_id,
     Profile* profile,
-    std::set<support_tool::DataCollectorType> included_data_collectors) {
+    support_tool::DataCollectorTypeSet included_data_collectors) {
   std::unique_ptr<SupportToolHandler> handler =
       std::make_unique<SupportToolHandler>(case_id, email_address,
                                            issue_description, upload_id);
-  for (const auto& data_collector_type : included_data_collectors) {
+  for (support_tool::DataCollectorType data_collector_type :
+       included_data_collectors) {
     switch (data_collector_type) {
       case support_tool::CHROME_INTERNAL:
         handler->AddDataCollector(

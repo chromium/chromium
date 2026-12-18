@@ -5,7 +5,6 @@
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_observers/fatal_crash_event_log_observer.h"
 
 #include <optional>
-#include <set>
 
 #include "base/check_deref.h"
 #include "base/command_line.h"
@@ -24,7 +23,7 @@
 #include "chrome/browser/browser_process_platform_part_ash.h"
 #include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/log_upload_event.pb.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/services/cros_healthd/public/cpp/fake_cros_healthd.h"
 #include "chromeos/ash/services/cros_healthd/public/mojom/cros_healthd_events.mojom.h"
@@ -52,7 +51,7 @@ class MockLogUploader : public policy::EventBasedLogUploader {
 
   MOCK_METHOD(void,
               UploadEventBasedLogs,
-              (std::set<support_tool::DataCollectorType>,
+              (support_tool::DataCollectorTypeSet,
                ash::reporting::TriggerEventType,
                std::optional<std::string>,
                base::OnceCallback<void(reporting::Status)>),

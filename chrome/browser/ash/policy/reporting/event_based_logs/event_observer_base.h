@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_ASH_POLICY_REPORTING_EVENT_BASED_LOGS_EVENT_OBSERVER_BASE_H_
 
 #include <optional>
-#include <set>
 #include <string>
 
 #include "base/functional/callback_forward.h"
@@ -15,7 +14,7 @@
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_based_log_uploader.h"
-#include "chrome/browser/support_tool/data_collection_module.pb.h"
+#include "chrome/browser/support_tool/data_collector_type_set.h"
 #include "components/reporting/util/status.h"
 
 class PrefService;
@@ -56,7 +55,7 @@ enum class EventBasedUploadStatus {
 //     return ash::reporting::TriggerEventType::<FOO>;
 //   }
 //   // Select which logs to upload by implementing this.
-//   std::set<support_tool::DataCollectorType> GetDataCollectorTypes() override
+//   support_tool::DataCollectorTypeSet GetDataCollectorTypes() override
 //   {
 //     return {support_tool::DataCollectorType::XX};
 //   }
@@ -91,8 +90,7 @@ class EventObserverBase {
   // Returns the set of `support_tool::DataCollectorType`s that is related to
   // the event this observer is observing. Inheritors of this class must
   // override this to select which log files to upload.
-  virtual std::set<support_tool::DataCollectorType> GetDataCollectorTypes()
-      const = 0;
+  virtual support_tool::DataCollectorTypeSet GetDataCollectorTypes() const = 0;
 
   // Returns the event name of the event that the observer observes.
   std::string GetEventName() const;
