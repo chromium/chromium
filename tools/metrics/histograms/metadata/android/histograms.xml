@@ -6153,6 +6153,34 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.SameOriginMinimization.PostNavTimeTo{Action}"
+    units="ms" expires_after="2027-11-23">
+  <owner>ksukh@chromium.org</owner>
+  <owner>pwa-team@google.com</owner>
+  <summary>
+    Time from the commit of a same-origin main-frame navigation until {Action}.
+    Measured for navigations that Android.SameOriginMinimization.NavigationType
+    records as value 1 or 2 (from visible or from hidden toolbar), for all
+    clients, in and outside the omnibox minimization study. Recorded when the
+    action happens, if it is the first measured action on the page and less than
+    15 seconds have passed since the commit. A page without such an action
+    records nothing; use the count of NavigationType values 1 and 2 as the
+    denominator. AppBackgrounded also counts the screen turning off and another
+    Chrome screen covering the tab. It is not recorded while the tab is already
+    hidden, for example behind the tab switcher. Not measured if the tab is
+    hidden or detached at the commit; NavigationType still counts such a page. A
+    tab switch, the tab switcher, detaching from its activity or a renderer
+    crash ends the measurement without a sample.
+  </summary>
+  <token key="Action">
+    <variant name="AppBackgrounded"
+        summary="the activity of the tab is stopped"/>
+    <variant name="Back"
+        summary="the user starts a back navigation from the browser UI,
+                 whether or not it commits"/>
+  </token>
+</histogram>
+
 <histogram name="Android.ScreenshotContentProvider.Events"
     enum="ScreenshotContentProviderEvent" expires_after="2027-05-25">
   <owner>salg@google.com</owner>

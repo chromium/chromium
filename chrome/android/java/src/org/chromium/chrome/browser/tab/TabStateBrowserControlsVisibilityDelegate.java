@@ -18,6 +18,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.UserData;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.metrics.RecordHistogram;
@@ -99,6 +100,61 @@ public final class TabStateBrowserControlsVisibilityDelegate
     private static final String NAVIGATION_TYPE_HISTOGRAM =
             "Android.SameOriginMinimization.NavigationType";
 
+    // Android.SameOriginMinimization.PostNavTimeTo{Action}. One name per <variant> in
+    // histograms.xml.
+    private static final String POST_NAV_TIME_TO_BACK_HISTOGRAM =
+            "Android.SameOriginMinimization.PostNavTimeToBack";
+    private static final String POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM =
+            "Android.SameOriginMinimization.PostNavTimeToAppBackgrounded";
+
+    private static final long POST_NAV_TIME_MIN_MS = 1;
+    // An action at or after it records no sample.
+    private static final long POST_NAV_TIME_MAX_MS = 15_000;
+    private static final int POST_NAV_TIME_NUM_BUCKETS = 50;
+
+    /**
+     * Stopwatch for Android.SameOriginMinimization.PostNavTimeTo{Action}. Measures the time from
+     * the commit of a page to the first measured action on that page. Used for metrics only.
+     */
+    private static final class PostNavStopwatch {
+        private static final long NOT_RUNNING = -1;
+
+        // TimeUtils.uptimeMillis() at the commit of the measured page, or NOT_RUNNING.
+        private long mStartUptimeMs = NOT_RUNNING;
+
+        /** Starts to measure a page that just committed. Replaces an earlier measurement. */
+        void start() {
+            mStartUptimeMs = TimeUtils.uptimeMillis();
+        }
+
+        /** Stops the measurement. Nothing is recorded until the next start(). */
+        void stop() {
+            mStartUptimeMs = NOT_RUNNING;
+        }
+
+        /**
+         * Records {@code histogramName} if the stopwatch runs and the limit has not passed. Stops
+         * the stopwatch in every case, because the first action ends the measurement. The only
+         * place that records PostNavTimeTo{Action}.
+         *
+         * @param histogramName One of the POST_NAV_TIME_TO_*_HISTOGRAM names.
+         */
+        void recordAndStop(String histogramName) {
+            if (mStartUptimeMs == NOT_RUNNING) return;
+
+            long elapsedMs = TimeUtils.uptimeMillis() - mStartUptimeMs;
+            if (elapsedMs < POST_NAV_TIME_MAX_MS) {
+                RecordHistogram.recordCustomTimesHistogram(
+                        histogramName,
+                        elapsedMs,
+                        POST_NAV_TIME_MIN_MS,
+                        POST_NAV_TIME_MAX_MS,
+                        POST_NAV_TIME_NUM_BUCKETS);
+            }
+            stop();
+        }
+    }
+
     private static boolean sDisableLoadingCheck;
 
     private final Tab mTab;
@@ -123,6 +179,10 @@ public final class TabStateBrowserControlsVisibilityDelegate
     // that the experiment does not cover (for example a Custom Tab) is not stored, so it records
     // nothing even if the tab moves to the browser app before it finishes.
     private final Map<Long, Integer> mPendingNavigationTypesForMetrics = new ArrayMap<>();
+
+    // Used for metrics recording only. Runs for the current page if that page committed as
+    // SAME_ORIGIN_FROM_VISIBLE or SAME_ORIGIN_FROM_HIDDEN.
+    private final PostNavStopwatch mPostNavStopwatch = new PostNavStopwatch();
 
     @SuppressLint("HandlerLeak")
     private final Handler mHandler =
@@ -179,6 +239,12 @@ public final class TabStateBrowserControlsVisibilityDelegate
                     public void onDidStartNavigationInPrimaryMainFrame(
                             Tab tab, NavigationHandle navigation) {
                         if (navigation.isSameDocument()) return;
+
+                        // Metrics only. A Back from the browser UI. A Back that the page starts
+                        // (history.back()) is not counted.
+                        if (navigation.isBack() && !navigation.isRendererInitiated()) {
+                            mPostNavStopwatch.recordAndStop(POST_NAV_TIME_TO_BACK_HISTOGRAM);
+                        }
 
                         boolean changed = mOutstandingNavigations.add(navigation.getNavigationId());
                         RecordHistogram.recordBooleanHistogram(
@@ -265,6 +331,12 @@ public final class TabStateBrowserControlsVisibilityDelegate
 
                     @Override
                     public void onHidden(Tab tab, @TabHidingType int type) {
+                        if (type == TabHidingType.ACTIVITY_HIDDEN) {
+                            mPostNavStopwatch.recordAndStop(
+                                    POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM);
+                        } else {
+                            mPostNavStopwatch.stop();
+                        }
                         mHandler.removeMessages(MSG_ID_ENABLE_FULLSCREEN_AFTER_LOAD);
                         // While a main frame navigation is still in flight the controls must stay
                         // locked when the tab is shown again, otherwise hiding and showing the tab
@@ -298,6 +370,7 @@ public final class TabStateBrowserControlsVisibilityDelegate
                             // Cancel the slow-load timer and lock this delegate when the tab
                             // detaches from its activity.
                             lockKeptHiddenNavigations();
+                            mPostNavStopwatch.stop();
                         } else {
                             updateVisibilityConstraints();
                         }
@@ -305,6 +378,7 @@ public final class TabStateBrowserControlsVisibilityDelegate
 
                     @Override
                     public void onCrash(Tab tab) {
+                        mPostNavStopwatch.stop();
                         mIsFocusedNodeEditable = false;
                     }
 
@@ -340,6 +414,8 @@ public final class TabStateBrowserControlsVisibilityDelegate
         lockKeptHiddenNavigations();
         // Navigations of the previous WebContents never finish here, so drop their IDs.
         mPendingNavigationTypesForMetrics.clear();
+        // The page of the previous WebContents is gone.
+        mPostNavStopwatch.stop();
 
         if (mWebContents == null) return;
 
@@ -533,6 +609,9 @@ public final class TabStateBrowserControlsVisibilityDelegate
             NavigationHandle navigation, @Nullable Integer typeAtStart) {
         // An uncommitted navigation (204, download, abort) leaves the previous page on screen.
         if (!navigation.hasCommitted()) return;
+        // A new page committed, so the page that the stopwatch measured is gone, regardless if the
+        // new commit is eligible for the Omnibox Minimization experiment or not.
+        mPostNavStopwatch.stop();
         // Tabs that the experiment never covers would only add to the other buckets.
         if (!isTabEligibleForOmniboxMinimization(mTab)) return;
         // The navigation started in a tab that the experiment does not cover, and the tab moved to
@@ -544,6 +623,14 @@ public final class TabStateBrowserControlsVisibilityDelegate
         int type = navigation.isSameOrigin() ? typeAtStart : NavigationType.CROSS_ORIGIN;
         RecordHistogram.recordEnumeratedHistogram(
                 NAVIGATION_TYPE_HISTOGRAM, type, NavigationType.NUM_ENTRIES);
+        // Measure only a page that is on screen at commit. If the tab was hidden or detached while
+        // the navigation was in flight, the time would include a period without the user.
+        if ((type == NavigationType.SAME_ORIGIN_FROM_VISIBLE
+                        || type == NavigationType.SAME_ORIGIN_FROM_HIDDEN)
+                && !mTab.isHidden()
+                && !mTab.isDetachedFromActivity()) {
+            mPostNavStopwatch.start();
+        }
     }
 
     /**

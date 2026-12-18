@@ -115,6 +115,10 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
                     + FALLBACK_SHOW_AFTER_MS;
     private static final String NAVIGATION_TYPE_HISTOGRAM =
             "Android.SameOriginMinimization.NavigationType";
+    private static final String POST_NAV_TIME_TO_BACK_HISTOGRAM =
+            "Android.SameOriginMinimization.PostNavTimeToBack";
+    private static final String POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM =
+            "Android.SameOriginMinimization.PostNavTimeToAppBackgrounded";
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
@@ -3408,6 +3412,499 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         watcher.assertExpected();
     }
 
+    // Android.SameOriginMinimization.PostNavTimeTo{Action} tests.
+
+    /** A Back from the browser UI on a from-visible page records the time since the commit. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_BackOnFromVisiblePage() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectPostNavTime(POST_NAV_TIME_TO_BACK_HISTOGRAM, 3000);
+
+        // The measured page commits as SAME_ORIGIN_FROM_VISIBLE.
+        NavigationHandle navigation = startNavigation(destinationUrl, /* navigationId= */ 1L);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testPostNavTime_BackOnFromHiddenPage() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_HIDDEN)
+                        .expectIntRecord(POST_NAV_TIME_TO_BACK_HISTOGRAM, 3000)
+                        .build();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_BackOnFromHiddenPageInControl() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_HIDDEN)
+                        .expectIntRecord(POST_NAV_TIME_TO_BACK_HISTOGRAM, 3000)
+                        .build();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_AppBackgrounded() {
+        createWiredDelegate(JUnitTestGURLs.BLUE_1, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM, 3000)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .build();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testPostNavTime_AppBackgroundedOnFromHiddenPage() {
+        createWiredHiddenControlsDelegate(JUnitTestGURLs.BLUE_1);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_HIDDEN)
+                        .expectIntRecord(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM, 3000)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .build();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_AppBackgroundedAtLimitRecordsNothing() {
+        createWiredDelegate(JUnitTestGURLs.BLUE_1, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(15_000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_PageStartedBackRecordsNothing() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        // The page calls history.back().
+        NavigationHandle navigation =
+                rendererInitiated(sourceUrl, PageTransition.LINK | PageTransition.FORWARD_BACK)
+                        .setIsBack(true)
+                        .setNavigationId(2L)
+                        .build();
+        mWebContentsObserver.didStartNavigationInPrimaryMainFrame(navigation);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_ActionJustBeforeLimitRecords() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectPostNavTime(POST_NAV_TIME_TO_BACK_HISTOGRAM, 14_999);
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(14_999, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_ActionAtLimitRecordsNothing() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(15_000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_SecondBackOnSamePageRecordsNothing() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectPostNavTime(POST_NAV_TIME_TO_BACK_HISTOGRAM, 3000);
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        // The first Back does not commit, so the measured page stays on screen.
+        NavigationHandle firstBack =
+                startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+        finishNavigation(
+                firstBack,
+                sourceUrl,
+                /* hasCommitted= */ false,
+                /* isSameOrigin= */ true,
+                /* isErrorPage= */ false);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 3L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_BackAfterAppBackgroundedRecordsNothing() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM, 3000)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .build();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+        ShadowSystemClock.advanceBy(5000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    /** A tab switch ends the measurement without a sample. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_TabSwitchStopsWithoutRecord() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.CHANGED_TABS);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    /** Opening the tab switcher ends the measurement without a sample. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_TabSwitcherStopsWithoutRecord() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.TAB_SWITCHER_SHOWN);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    /** A tab that detaches from its activity ends the measurement without a sample. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_DetachStopsWithoutRecord() {
+        createWiredDelegate(JUnitTestGURLs.BLUE_1, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        // For example the tab moves to another window. No onHidden() is sent.
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+
+        watcher.assertExpected();
+    }
+
+    /** A renderer crash ends the measurement without a sample. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_CrashStopsWithoutRecord() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        for (TabObserver observer : mTab.getTabObservers()) {
+            observer.onCrash(mTab);
+        }
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    /** A page that commits after its tab was hidden is not measured. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_NotStartedWhenTabHiddenAtCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_VISIBLE)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                        .build();
+
+        NavigationHandle navigation = startNavigation(destinationUrl, /* navigationId= */ 1L);
+        // The user switches tabs before the page commits.
+        hideTab(TabHidingType.CHANGED_TABS);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    /** A page that commits after its tab was detached from the activity is not measured. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_NotStartedWhenTabDetachedAtCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_FROM_VISIBLE)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                        .build();
+
+        NavigationHandle navigation = startNavigation(destinationUrl, /* navigationId= */ 1L);
+        mTab.updateAttachment(/* window= */ null, /* tabDelegateFactory= */ null);
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_NotStartedForCrossOriginPage() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL crossOriginUrl = JUnitTestGURLs.RED_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(NAVIGATION_TYPE_HISTOGRAM, NavigationType.CROSS_ORIGIN)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                        .build();
+
+        NavigationHandle navigation = startNavigation(crossOriginUrl, /* navigationId= */ 1L);
+        finishNavigation(navigation, crossOriginUrl, /* isSameOrigin= */ false);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_NotStartedForNotCandidatePage() {
+        GURL url = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(url, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM, NavigationType.SAME_ORIGIN_NOT_CANDIDATE)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                        .build();
+
+        // A browser reload is not a candidate.
+        NavigationHandle navigation = startReloadNavigation(url, /* navigationId= */ 1L);
+        finishNavigation(navigation, url, /* isSameOrigin= */ true);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(url, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(MINIMIZATION_WITH_FALLBACK_PARAM)
+    public void testPostNavTime_NotStartedForFallbackShownPage() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredHiddenControlsDelegate(sourceUrl);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                NAVIGATION_TYPE_HISTOGRAM,
+                                NavigationType.SAME_ORIGIN_FALLBACK_SHOWN_ON_SLOW_LOAD)
+                        .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                        .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                        .build();
+
+        NavigationHandle navigation = startNavigation(destinationUrl, /* navigationId= */ 1L);
+        // Reach fallback_show_after_ms while the navigation is still in flight.
+        ShadowSystemClock.advanceBy(FALLBACK_SHOW_AFTER_MS, TimeUnit.MILLISECONDS);
+        ShadowLooper.runUiThreadTasks();
+        finishNavigation(navigation, destinationUrl, /* isSameOrigin= */ true);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_CrossOriginCommitStops() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL crossOriginUrl = JUnitTestGURLs.RED_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        // The stopwatch starts for this page.
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(1000, TimeUnit.MILLISECONDS);
+        // A cross-origin page replaces it.
+        NavigationHandle navigation = startNavigation(crossOriginUrl, /* navigationId= */ 2L);
+        finishNavigation(navigation, crossOriginUrl, /* isSameOrigin= */ false);
+        ShadowSystemClock.advanceBy(1000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 3L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_SecondPageCountsFromItsOwnCommit() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        HistogramWatcher watcher = expectPostNavTime(POST_NAV_TIME_TO_BACK_HISTOGRAM, 3000);
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        commitSameOriginPage(JUnitTestGURLs.BLUE_3, /* navigationId= */ 2L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 3L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_SameDocumentNavigationIgnored() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        GURL destinationUrl = JUnitTestGURLs.BLUE_2;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        // Only the Back at 5 s records, and it counts from the original commit.
+        HistogramWatcher watcher = expectPostNavTime(POST_NAV_TIME_TO_BACK_HISTOGRAM, 5000);
+
+        commitSameOriginPage(destinationUrl, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(2000, TimeUnit.MILLISECONDS);
+        NavigationHandle sameDocumentBack =
+                browserInitiated(destinationUrl, PageTransition.LINK | PageTransition.FORWARD_BACK)
+                        .setIsBack(true)
+                        .setIsSameDocument(true)
+                        .setNavigationId(2L)
+                        .build();
+        mWebContentsObserver.didStartNavigationInPrimaryMainFrame(sameDocumentBack);
+        finishNavigation(sameDocumentBack, destinationUrl, /* isSameOrigin= */ true);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 3L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_OutsideBrowserNotRecorded() {
+        GURL sourceUrl = JUnitTestGURLs.BLUE_1;
+        createWiredDelegate(sourceUrl, /* topControlsOffset= */ 0, Function.identity());
+        // A Custom Tab, TWA or WebAPK.
+        mTab.setIsTabInBrowser(false);
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        startHistoryNavigation(sourceUrl, /* isBack= */ true, /* navigationId= */ 2L);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.CLANK_OMNIBOX_MINIMIZATION)
+    public void testPostNavTime_WebContentsSwapStops() {
+        createWiredDelegate(JUnitTestGURLs.BLUE_1, /* topControlsOffset= */ 0, Function.identity());
+        InterceptNavigationDelegateTabHelper.getFromTab(mTab).destroy();
+        doAnswer(invocation -> mock((Class<?>) invocation.getArgument(0)))
+                .when(mWebContents)
+                .getOrSetUserData(any(), any());
+        doAnswer(invocation -> mock((Class<?>) invocation.getArgument(0)))
+                .when(mOtherWebContents)
+                .getOrSetUserData(any(), any());
+        for (TabObserver observer : mTab.getTabObservers()) {
+            observer.onContentChanged(mTab);
+        }
+        HistogramWatcher watcher = expectNoPostNavTime();
+
+        commitSameOriginPage(JUnitTestGURLs.BLUE_2, /* navigationId= */ 1L);
+        ShadowSystemClock.advanceBy(3000, TimeUnit.MILLISECONDS);
+        // The tab gets another WebContents, so the measured page is gone.
+        mTab.setWebContentsOverrideForTesting(mOtherWebContents);
+        for (TabObserver observer : mTab.getTabObservers()) {
+            observer.onContentChanged(mTab);
+        }
+        hideTab(TabHidingType.ACTIVITY_HIDDEN);
+
+        watcher.assertExpected();
+    }
+
     HistogramWatcher expectBrowserControlLocked() {
         return HistogramWatcher.newBuilder()
                 .expectBooleanRecord("Android.BrowserControls.LockedByTabState", true)
@@ -3417,5 +3914,24 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
 
     private static HistogramWatcher expectNavigationType(@NavigationType int type) {
         return HistogramWatcher.newSingleRecordWatcher(NAVIGATION_TYPE_HISTOGRAM, type);
+    }
+
+    /** Commits a same-origin link navigation to {@code url}. */
+    private void commitSameOriginPage(GURL url, long navigationId) {
+        NavigationHandle navigation = startNavigation(url, navigationId);
+        finishNavigation(navigation, url, /* isSameOrigin= */ true);
+    }
+
+    /** Expects exactly one sample of {@code timeMs} in one PostNavTimeTo{Action} histogram. */
+    private static HistogramWatcher expectPostNavTime(String histogram, int timeMs) {
+        return HistogramWatcher.newSingleRecordWatcher(histogram, timeMs);
+    }
+
+    /** Expects no sample in any PostNavTimeTo{Action} histogram. */
+    private static HistogramWatcher expectNoPostNavTime() {
+        return HistogramWatcher.newBuilder()
+                .expectNoRecords(POST_NAV_TIME_TO_BACK_HISTOGRAM)
+                .expectNoRecords(POST_NAV_TIME_TO_APP_BACKGROUNDED_HISTOGRAM)
+                .build();
     }
 }
