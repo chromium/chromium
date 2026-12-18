@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">I-load ang page sa ibang pagkakataon</translation>
 <translation id="1010225406377140704">Makipag-ugnayan sa sender para humingi ng bagong link</translation>
 <translation id="1011206368273183593">Ihinahanda ang mga file</translation>
+<translation id="1014131330798096362">Mukhang hindi tumutugma ang pattern na ito sa isang valid na domain ng email address. Posibleng hindi makapag-sign in o ma-sign out ang mga user.</translation>
 <translation id="1014509239502131234">Ina-undo ang resulta</translation>
 <translation id="1015730422737071372">Magbigay ng mga karagdagang detalye</translation>
 <translation id="1016671033299705843">Secure na magdagdag ng lisensya sa pagmamaneho</translation>
@@ -2212,6 +2213,7 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Nagpapadala ng data ang isang web page</translation>
 <translation id="4675391562155186035">Passkey • iyong Profile sa Chrome</translation>
 <translation id="467662567472608290">Hindi mapatunayan ng server na ito na ito ay <ph name="DOMAIN" />; naglalaman ng mga error ang certificate ng seguridad nito. Maaaring dulot ito ng maling configuration o isang umaatake na hinahadlangan ang iyong koneksyon.</translation>
 <translation id="4677585247300749148">Gustong tumugon ng <ph name="URL" /> sa mga kaganapan ng pagiging accessible</translation>
@@ -4480,6 +4482,7 @@ Mga karagdagang detalye:
 <translation id="8406071103346257942">ihinto ang paggamit sa iyong lock ng screen para sa paglalagay ng mga password</translation>
 <translation id="8407618705357144341">Pagsali sa Microsoft Entra:</translation>
 <translation id="8409413588194360210">mga tagapangasiwa ng pagbabayad</translation>
+<translation id="8410622133567216434">Ipinapadala sa Google Cloud o mga third party para sa pagsusuri ang content na ipinapadala ng mga page na binibisita mo sa ilang partikular na website, gaya ng mga request sa background, entry sa form, o prompt. Batay sa mga patakaran ng iyong organisasyon, posibleng i-scan ang data para sa sensitibong content o i-store para sa pagsusuri ng isang administrator.</translation>
 <translation id="8410956920192583322">Buwanan o 4 na installment</translation>
 <translation id="8412145213513410671">Mga Pag-crash (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Dapat mong ilagay ang parehong passphrase nang dalawang beses.</translation>
