@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test.pb.h"
+#include "build/build_config.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
@@ -23,7 +24,9 @@
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "components/optimization_guide/optimization_guide_buildflags.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/optimization_guide/proto/features/notification_content_detection.pb.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
+#include "components/optimization_guide/proto/model_quality_service.pb.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -290,6 +293,10 @@ TEST_F(ModelQualityLogsUploaderServiceTest, TestBadResponse) {
       "OptimizationGuide.ModelQualityLogsUploaderService.NetErrorCode", 1);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+// Compose and WallpaperSearch are desktop-only and register
+// `FeedbackUnspecified()` on Android so lite_implicit_weak_fields can strip
+// their logging protos.
 TEST_F(ModelQualityLogsUploaderServiceTest, WallpaperSearchUserFeedbackUMA) {
   std::unique_ptr<ModelQualityLogEntry> log_entry_1 =
       GetModelQualityLogEntryAndSetFeedback(
@@ -328,6 +335,24 @@ TEST_F(ModelQualityLogsUploaderServiceTest, ComposeUserFeedbackUMA) {
   histogram_tester_.ExpectBucketCount(
       "OptimizationGuide.ModelQuality.UserFeedback.Compose",
       proto::USER_FEEDBACK_THUMBS_DOWN, 1);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(ModelQualityLogsUploaderServiceTest,
+       NotificationContentDetectionUserFeedbackUMA) {
+  for (proto::UserFeedback feedback :
+       {proto::USER_FEEDBACK_THUMBS_UP, proto::USER_FEEDBACK_THUMBS_DOWN}) {
+    auto ai_data_request = std::make_unique<proto::LogAiDataRequest>();
+    ai_data_request->mutable_notification_content_detection()
+        ->mutable_quality()
+        ->set_user_feedback(feedback);
+    UploadModelQualityLogs(std::move(ai_data_request));
+
+    histogram_tester_.ExpectBucketCount(
+        "OptimizationGuide.ModelQuality.UserFeedback."
+        "NotificationContentDetection",
+        feedback, 1);
+  }
 }
 
 TEST_F(ModelQualityLogsUploaderServiceTest, CheckUploadOnDestruction) {

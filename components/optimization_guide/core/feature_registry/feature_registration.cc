@@ -5,6 +5,7 @@
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 
 #include "base/feature_list.h"
+#include "build/build_config.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
 #include "components/optimization_guide/core/feature_registry/mqls_feature_registry.h"
@@ -105,6 +106,37 @@ UserFeedbackCallback FeedbackUnspecified() {
   });
 }
 
+#if BUILDFLAG(IS_ANDROID)
+// Compose, WallpaperSearch, and ProductSpecifications are desktop-only; avoid
+// anchoring their LoggingData protos on Android when lite_implicit_weak_fields
+// is enabled.
+UserFeedbackCallback ComposeFeedbackCallback() {
+  return FeedbackUnspecified();
+}
+UserFeedbackCallback WallpaperSearchFeedbackCallback() {
+  return FeedbackUnspecified();
+}
+UserFeedbackCallback ProductSpecificationsFeedbackCallback() {
+  return FeedbackUnspecified();
+}
+#else
+UserFeedbackCallback ComposeFeedbackCallback() {
+  return base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
+    return request_proto.compose().quality().user_feedback();
+  });
+}
+UserFeedbackCallback WallpaperSearchFeedbackCallback() {
+  return base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
+    return request_proto.wallpaper_search().quality().user_feedback();
+  });
+}
+UserFeedbackCallback ProductSpecificationsFeedbackCallback() {
+  return base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
+    return request_proto.product_specifications().quality().user_feedback();
+  });
+}
+#endif
+
 void RegisterActorLogin() {
   MqlsFeatureRegistry::GetInstance().Register(
       std::make_unique<MqlsFeatureMetadata>(
@@ -119,13 +151,10 @@ void RegisterCompose() {
       EnterprisePolicyRegistry::GetInstance().Register(
           prefs::kComposeEnterprisePolicyAllowed);
 
-  UserFeedbackCallback logging_callback =
-      base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
-        return request_proto.compose().quality().user_feedback();
-      });
   auto mqls_metadata = std::make_unique<MqlsFeatureMetadata>(
       kComposeName, proto::LogAiDataRequest::FeatureCase::kCompose,
-      enterprise_policy, &features::kComposeMqlsLogging, logging_callback);
+      enterprise_policy, &features::kComposeMqlsLogging,
+      ComposeFeedbackCallback());
   MqlsFeatureRegistry::GetInstance().Register(std::move(mqls_metadata));
 
   auto ui_metadata = std::make_unique<SettingsUiMetadata>(
@@ -139,14 +168,11 @@ void RegisterWallpaperSearch() {
       EnterprisePolicyRegistry::GetInstance().Register(
           prefs::kWallpaperSearchEnterprisePolicyAllowed);
 
-  UserFeedbackCallback logging_callback =
-      base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
-        return request_proto.wallpaper_search().quality().user_feedback();
-      });
   auto mqls_metadata = std::make_unique<MqlsFeatureMetadata>(
       kWallpaperSearchName,
       proto::LogAiDataRequest::FeatureCase::kWallpaperSearch, enterprise_policy,
-      &features::kWallpaperSearchMqlsLogging, logging_callback);
+      &features::kWallpaperSearchMqlsLogging,
+      WallpaperSearchFeedbackCallback());
   MqlsFeatureRegistry::GetInstance().Register(std::move(mqls_metadata));
 
   auto ui_metadata = std::make_unique<SettingsUiMetadata>(
@@ -183,15 +209,11 @@ void RegisterProductSpecifications() {
   EnterprisePolicyPref enterprise_policy =
       EnterprisePolicyRegistry::GetInstance().Register(
           prefs::kProductSpecificationsEnterprisePolicyAllowed);
-  UserFeedbackCallback logging_callback =
-      base::BindRepeating([](proto::LogAiDataRequest& request_proto) {
-        return request_proto.product_specifications().quality().user_feedback();
-      });
   auto metadata = std::make_unique<MqlsFeatureMetadata>(
       "ProductSpecifications",
       proto::LogAiDataRequest::FeatureCase::kProductSpecifications,
       enterprise_policy, &features::kProductSpecificationsMqlsLogging,
-      logging_callback);
+      ProductSpecificationsFeedbackCallback());
   MqlsFeatureRegistry::GetInstance().Register(std::move(metadata));
 }
 

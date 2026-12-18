@@ -107,6 +107,9 @@ fuzzable_proto_library("optimization_guide_proto") {
   # Python stubs are needed at runtime for model validation tests.
   generate_py_runtime = true
 
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 675
+
   # TODO(crbug.com/421441072): Once protobuf-javascript supports editions we
   # should enable this flag, as it will allow us to more thoroughly test our
   # APIs and production logic.

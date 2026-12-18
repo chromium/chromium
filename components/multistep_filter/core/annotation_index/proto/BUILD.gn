@@ -18,6 +18,9 @@ if (is_android) {
 fuzzable_proto_library("proto") {
   proto_in_dir = "//"
   sources = [ "annotation_index.proto" ]
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 15
 }
 
 if (is_android) {
