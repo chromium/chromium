@@ -17,6 +17,7 @@
 
 #include "base/apple/foundation_util.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_service_base.h"
@@ -36,9 +37,15 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 // `ChromeCloneCommand` subclasses `NSScriptCommand` directly rather than
 // `NSCloneCommand` because Foundation's `NSCloneCommand` overrides private
@@ -66,6 +73,13 @@
 
 namespace {
 
+// Optional properties to apply to the duplicated tabs.
+struct DuplicateTabProperties {
+  std::optional<GURL> url;
+  std::optional<bool> muted;
+  std::optional<bool> pinned;
+};
+
 bool CanDuplicateTab(BrowserWindowInterface* browser,
                      int index,
                      content::WebContents* web_contents) {
@@ -73,6 +87,189 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
          chrome::CanDuplicateTabAt(browser, index) &&
          !DevToolsWindow::IsDevToolsWindow(web_contents) &&
          !web_contents->IsPrivileged();
+}
+
+// Verifies that `key` names a writable property on `tab_class_desc`. On
+// failure, records `errAECoercionFail` (unknown key) or `errAENotModifiable`
+// (read-only property) on `command` and returns false.
+bool ValidateWritableTabKey(NSScriptCommand* command,
+                            NSScriptClassDescription* tab_class_desc,
+                            NSString* key) {
+  if (!key || ![tab_class_desc hasPropertyForKey:key]) {
+    command.scriptErrorNumber = errAECoercionFail;
+    return false;
+  }
+  if (![tab_class_desc hasWritablePropertyForKey:key]) {
+    command.scriptErrorNumber = errAENotModifiable;
+    return false;
+  }
+  return true;
+}
+
+bool ApplyEvaluatedTabProperty(NSScriptCommand* command,
+                               NSString* key,
+                               id value,
+                               DuplicateTabProperties& out_props) {
+  if ([key isEqualToString:AppleScript::kURLProperty]) {
+    NSString* url_str = base::apple::ObjCCast<NSString>(value);
+    if (!url_str) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return false;
+    }
+    out_props.url = GURL(base::SysNSStringToUTF8(url_str));
+    return true;
+  }
+  if ([key isEqualToString:AppleScript::kMutedProperty] ||
+      [key isEqualToString:AppleScript::kPinnedProperty]) {
+    NSNumber* bool_num = base::apple::ObjCCast<NSNumber>(value);
+    if (!bool_num) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return false;
+    }
+    if ([key isEqualToString:AppleScript::kMutedProperty]) {
+      out_props.muted = bool_num.boolValue;
+    } else {
+      out_props.pinned = bool_num.boolValue;
+    }
+    return true;
+  }
+  command.scriptErrorNumber = errAECoercionFail;
+  return false;
+}
+
+bool ApplyDescriptorTabProperty(NSScriptCommand* command,
+                                NSString* key,
+                                NSAppleEventDescriptor* value_desc,
+                                DuplicateTabProperties& out_props) {
+  if (!value_desc) {
+    command.scriptErrorNumber = errAECoercionFail;
+    return false;
+  }
+
+  // Evaluate nested property/object specifiers (e.g.
+  // `with properties {URL: URL of tab 1 of window 1}`) before type-checking.
+  if (value_desc.descriptorType == typeObjectSpecifier) {
+    NSScriptObjectSpecifier* value_spec =
+        [NSScriptObjectSpecifier objectSpecifierWithDescriptor:value_desc];
+    if (!value_spec) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return false;
+    }
+    value_spec.evaluationErrorNumber = NSNoSpecifierError;
+    id evaluated = value_spec.objectsByEvaluatingSpecifier;
+    if (value_spec.evaluationErrorNumber != NSNoSpecifierError || !evaluated) {
+      if (command.scriptErrorNumber == NSNoScriptError) {
+        command.scriptErrorNumber = NSArgumentEvaluationScriptError;
+      }
+      return false;
+    }
+    return ApplyEvaluatedTabProperty(command, key, evaluated, out_props);
+  }
+
+  if ([key isEqualToString:AppleScript::kURLProperty]) {
+    // cf. `+[NSString(NSScriptAppleEventConversion)
+    // _scriptingTextWithDescriptor:]`
+    NSString* url_str = value_desc.stringValue;
+    if (!url_str) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return false;
+    }
+    out_props.url = GURL(base::SysNSStringToUTF8(url_str));
+    return true;
+  }
+  if ([key isEqualToString:AppleScript::kMutedProperty] ||
+      [key isEqualToString:AppleScript::kPinnedProperty]) {
+    // cf. `+[NSNumber(NSScriptAppleEventConversion)
+    // _scriptingBooleanWithDescriptor:]`
+    NSAppleEventDescriptor* bool_desc =
+        [value_desc coerceToDescriptorType:typeBoolean];
+    if (!bool_desc) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return false;
+    }
+    if ([key isEqualToString:AppleScript::kMutedProperty]) {
+      out_props.muted = bool_desc.booleanValue;
+    } else {
+      out_props.pinned = bool_desc.booleanValue;
+    }
+    return true;
+  }
+  command.scriptErrorNumber = errAECoercionFail;
+  return false;
+}
+
+// Parses and validates the optional `WithProperties` argument. Because
+// `scripting.sdef` declares `with properties` as `type="any"` (see file
+// comment), Apple Event dispatches deliver a raw `NSAppleEventDescriptor`
+// (`typeAERecord`, or an empty `typeAEList` for `{}`), whereas programmatic
+// `NSScriptCommand` callers may pass an `NSDictionary` keyed by Cocoa property
+// names.
+std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
+    NSScriptCommand* command) {
+  DuplicateTabProperties props;
+  if (!command.arguments[AppleScript::kWithPropertiesArgument]) {
+    return props;
+  }
+
+  id evaluated_props =
+      command.evaluatedArguments[AppleScript::kWithPropertiesArgument];
+  if (!evaluated_props) {
+    if (command.scriptErrorNumber == NSNoScriptError) {
+      command.scriptErrorNumber = NSArgumentEvaluationScriptError;
+    }
+    return std::nullopt;
+  }
+
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:AppleScript::kTabClassCode];
+  if (!tab_class_desc) {
+    command.scriptErrorNumber = NSInternalScriptError;
+    return std::nullopt;
+  }
+
+  if (NSAppleEventDescriptor* desc =
+          base::apple::ObjCCast<NSAppleEventDescriptor>(evaluated_props)) {
+    // AppleScript has no separate syntax for an empty record; `{}` compiles as
+    // a 0-item `typeAEList`. Accept both an empty list and an empty record as
+    // no property overrides.
+    if (desc.descriptorType == typeAEList && desc.numberOfItems == 0) {
+      return props;
+    }
+    if (desc.descriptorType != typeAERecord) {
+      command.scriptErrorNumber = errAECoercionFail;
+      return std::nullopt;
+    }
+    for (NSInteger i = 1; i <= desc.numberOfItems; ++i) {
+      const AEKeyword keyword = [desc keywordForDescriptorAtIndex:i];
+      NSString* key = [tab_class_desc keyWithAppleEventCode:keyword];
+      if (!ValidateWritableTabKey(command, tab_class_desc, key)) {
+        return std::nullopt;
+      }
+      NSAppleEventDescriptor* value_desc = [desc descriptorAtIndex:i];
+      if (!ApplyDescriptorTabProperty(command, key, value_desc, props)) {
+        return std::nullopt;
+      }
+    }
+    return props;
+  }
+
+  if (NSDictionary* dict =
+          base::apple::ObjCCast<NSDictionary>(evaluated_props)) {
+    for (id raw_key in dict) {
+      NSString* key = base::apple::ObjCCast<NSString>(raw_key);
+      if (!ValidateWritableTabKey(command, tab_class_desc, key)) {
+        return std::nullopt;
+      }
+      if (!ApplyEvaluatedTabProperty(command, key, dict[raw_key], props)) {
+        return std::nullopt;
+      }
+    }
+    return props;
+  }
+
+  command.scriptErrorNumber = errAECoercionFail;
+  return std::nullopt;
 }
 
 }  // namespace
@@ -208,8 +405,9 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     return nil;
   }
 
-  if (self.arguments[AppleScript::kWithPropertiesArgument]) {
-    self.scriptErrorNumber = NSArgumentsWrongScriptError;
+  std::optional<DuplicateTabProperties> properties =
+      ParseDuplicateTabProperties(self);
+  if (!properties) {
     return nil;
   }
 
@@ -226,10 +424,16 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     }
   }
 
-  // Validate all source tabs before cloning or mutating any tab strip so that
-  // an error on a later tab never leaves the browser partially mutated.
+  // Validate all source tabs and URL/JavaScript permissions before cloning or
+  // mutating any tab strip so that an error on a later tab never leaves the
+  // browser partially mutated.
   Profile* dest_profile =
       destination ? destination->browser->GetProfile() : nullptr;
+  if (properties->url && dest_profile &&
+      !AppleScript::ValidateScriptURL(*properties->url, dest_profile)) {
+    return nil;
+  }
+
   std::vector<base::WeakPtr<content::WebContents>> tabs_to_duplicate;
   tabs_to_duplicate.reserve(source.tabs.count);
 
@@ -254,6 +458,12 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
       return nil;
     }
 
+    if (properties->url && !dest_profile &&
+        !AppleScript::ValidateScriptURL(*properties->url,
+                                        source_browser->GetProfile())) {
+      return nil;
+    }
+
     // For in-place duplication, each source tab's own tab strip will be
     // mutated, so reject the command while a drag session is active in its
     // profile.
@@ -264,6 +474,11 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     }
 
     tabs_to_duplicate.push_back(web_contents->GetWeakPtr());
+  }
+
+  if (properties->url && !dest_profile && tabs_to_duplicate.empty() &&
+      !AppleScript::ValidateScriptURL(*properties->url, nullptr)) {
+    return nil;
   }
 
   if (tabs_to_duplicate.empty()) {
@@ -361,7 +576,7 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
       return nil;
     }
 
-    const bool should_pin = source_was_pinned;
+    const bool should_pin = properties->pinned.value_or(source_was_pinned);
     TabStripModel* target_strip = target_browser_weak->GetTabStripModel();
     const int add_types =
         should_pin ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
@@ -427,7 +642,7 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
 
     // Because duplicated tabs are inserted in the background (preserving the
     // window's active tab), size and mark the cloned `WebContents` hidden
-    // before triggering `LoadIfNecessary()` so its initial layout uses the
+    // before triggering navigation/reload so its initial layout uses the
     // window's real content dimensions.
     if (cloned_weak && target_browser_weak) {
       TabStripModel* live_target_strip =
@@ -452,13 +667,54 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
       }
     }
 
-    if (cloned_weak && source_was_muted && !cloned_weak->IsAudioMuted()) {
-      SetTabAudioMuted(cloned_weak.get(), true, TabMutedReason::kAppleScript,
-                       std::string());
+    if (cloned_weak) {
+      if (properties->muted.has_value()) {
+        SetTabAudioMuted(cloned_weak.get(), *properties->muted,
+                         TabMutedReason::kAppleScript, std::string());
+      } else if (source_was_muted && !cloned_weak->IsAudioMuted()) {
+        SetTabAudioMuted(cloned_weak.get(), true, TabMutedReason::kAppleScript,
+                         std::string());
+      }
     }
 
     if (cloned_weak) {
-      cloned_weak->GetController().LoadIfNecessary();
+      // `WebContents::Clone()` starts with `needs_reload_ = true` and no live
+      // RenderFrame; calling `OpenURL()` with a `javascript:` URL would clear
+      // `needs_reload_` without loading the cloned page, leaving the tab
+      // permanently blank under the source URL. Only invoke `OpenURL()` for
+      // `javascript:` URLs when JavaScript is enabled and the frame is live;
+      // otherwise fall through to `LoadIfNecessary()`.
+      const bool is_javascript_url =
+          properties->url && properties->url->SchemeIs(url::kJavaScriptScheme);
+      const bool should_open_url =
+          properties->url.has_value() &&
+          (!is_javascript_url ||
+           (target_browser_weak &&
+            AppleScript::IsJavaScriptEnabledForProfile(
+                target_browser_weak->GetProfile()) &&
+            cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()));
+      if (should_open_url) {
+        cloned_weak->OpenURL(
+            content::OpenURLParams::CreateBrowserInitiated(
+                *properties->url, ui::mojom::WindowOpenDisposition::kCurrentTab,
+                ui::PAGE_TRANSITION_TYPED),
+            /*navigation_handle_callback=*/{});
+        // If `OpenURL()` did not start a pending navigation (e.g. a browser
+        // debug URL, blocked renderer debug URL, or synchronously canceled
+        // navigation) and left the cloned frame uninitialized, re-arm
+        // `SetNeedsReload()` and call `LoadIfNecessary()` so the cloned entry
+        // restores cleanly from cache (`RESTORE` / `RESTORE_WITH_POST`) without
+        // forcing a reposting `Reload()`.
+        if (cloned_weak && !cloned_weak->GetController().GetPendingEntry() &&
+            !cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+          if (!cloned_weak->GetController().NeedsReload()) {
+            cloned_weak->GetController().SetNeedsReload();
+          }
+          cloned_weak->GetController().LoadIfNecessary();
+        }
+      } else {
+        cloned_weak->GetController().LoadIfNecessary();
+      }
     }
 
     if (cloned_weak) {

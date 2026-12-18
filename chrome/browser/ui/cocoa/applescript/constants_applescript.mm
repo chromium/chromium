@@ -16,6 +16,12 @@ NSString* const kTabsProperty = @"tabs";
 
 NSString* const kActiveTabProperty = @"activeTab";
 
+NSString* const kURLProperty = @"URL";
+
+NSString* const kMutedProperty = @"muted";
+
+NSString* const kPinnedProperty = @"pinned";
+
 NSString* const kBookmarkFoldersProperty = @"bookmarkFolders";
 
 NSString* const kBookmarkItemsProperty = @"bookmarkItems";

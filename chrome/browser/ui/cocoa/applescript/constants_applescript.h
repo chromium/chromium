@@ -24,6 +24,15 @@ extern NSString* const kTabsProperty;
 // Property to access a window's active tab.
 extern NSString* const kActiveTabProperty;
 
+// Property to access a tab's or bookmark item's URL.
+extern NSString* const kURLProperty;
+
+// Property to access a tab's muted state.
+extern NSString* const kMutedProperty;
+
+// Property to access a tab's pinned state.
+extern NSString* const kPinnedProperty;
+
 // Property to access bookmarks folders.
 extern NSString* const kBookmarkFoldersProperty;
 

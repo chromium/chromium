@@ -7,19 +7,28 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#import "base/apple/foundation_util.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/prefs/pref_service.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -425,6 +434,385 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateAcrossWindows) {
   }
 
   CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+
+  // Set up window1 = [P0(pinned, muted), G0(group1, url1->url2), G1(group1)].
+  content::WebContents* p0 =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(p0, url1));
+  SetTabAudioMuted(p0, true, TabMutedReason::kAppleScript, std::string());
+
+  content::WebContents* g0 =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g0));
+  ASSERT_TRUE(content::NavigateToURL(g0, url2));
+
+  content::WebContents* g1 =
+      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g1));
+
+  browser()->GetTabStripModel()->SetTabPinned(0, true);
+  tab_groups::TabGroupId group_id =
+      browser()->GetTabStripModel()->AddToNewGroup({1, 2});
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+
+  // 1. `duplicate tab 2 of window 1 with properties {URL: url3, muted: true}`:
+  // navigates clone to url3 while preserving back history to url2, sets muted
+  // via `typeTrue`, and stays unpinned inside `group_id`.
+  {
+    NSAppleEventDescriptor* props = [NSAppleEventDescriptor recordDescriptor];
+    [props setDescriptor:[NSAppleEventDescriptor
+                             descriptorWithString:base::SysUTF8ToNSString(
+                                                      url3.spec())]
+              forKeyword:'URL '];
+    [props setDescriptor:[NSAppleEventDescriptor
+                             descriptorWithDescriptorType:typeTrue
+                                                    bytes:nullptr
+                                                   length:0]
+              forKeyword:'CrMu'];
+
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, 1).descriptor, nil, props);
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    content::WebContents* dup_wc = dup_tab.webContents;
+    ASSERT_TRUE(dup_wc);
+    EXPECT_TRUE(dup_wc->IsAudioMuted());
+    EXPECT_FALSE(dup_tab.pinned);
+    EXPECT_EQ(group_id, browser()->GetTabStripModel()->GetTabGroupForTab(2));
+    EXPECT_EQ(g1, browser()->GetTabStripModel()->GetActiveWebContents());
+
+    ASSERT_TRUE(content::WaitForLoadStop(dup_wc));
+    EXPECT_EQ(url3, dup_wc->GetLastCommittedURL());
+    EXPECT_TRUE(dup_wc->GetController().CanGoBack());
+    dup_wc->GetController().GoBack();
+    ASSERT_TRUE(content::WaitForLoadStop(dup_wc));
+    EXPECT_EQ(url2, dup_wc->GetLastCommittedURL());
+    // Original G0 is untouched.
+    EXPECT_FALSE(g0->IsAudioMuted());
+    EXPECT_EQ(url2, g0->GetLastCommittedURL());
+  }
+
+  // 2. `duplicate G0 with properties {pinned: true}`: places clone in the
+  // pinned section (not in `group_id`), leaving G0 unpinned and grouped.
+  {
+    NSAppleEventDescriptor* props = [NSAppleEventDescriptor recordDescriptor];
+    [props setDescriptor:[NSAppleEventDescriptor descriptorWithBoolean:YES]
+              forKeyword:'CrPn'];
+
+    const int g0_index =
+        browser()->GetTabStripModel()->GetIndexOfWebContents(g0);
+    ASSERT_NE(TabStripModel::kNoTab, g0_index);
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, g0_index).descriptor, nil, props);
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    EXPECT_TRUE(dup_tab.pinned);
+    EXPECT_NSEQ(@2, dup_tab.index);
+    EXPECT_EQ(std::nullopt,
+              browser()->GetTabStripModel()->GetTabGroupForTab(1));
+    EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(
+        browser()->GetTabStripModel()->GetIndexOfWebContents(g0)));
+  }
+
+  // 3. `duplicate P0 with properties {pinned: false, muted: false}` (using
+  // `typeFalse`): overrides both pinned and muted, placing clone at the start
+  // of the unpinned section (ungrouped), leaving P0 pinned and muted.
+  {
+    NSAppleEventDescriptor* props = [NSAppleEventDescriptor recordDescriptor];
+    [props setDescriptor:[NSAppleEventDescriptor
+                             descriptorWithDescriptorType:typeFalse
+                                                    bytes:nullptr
+                                                   length:0]
+              forKeyword:'CrPn'];
+    [props setDescriptor:[NSAppleEventDescriptor descriptorWithBoolean:NO]
+              forKeyword:'CrMu'];
+
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor, nil, props);
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    EXPECT_FALSE(dup_tab.pinned);
+    EXPECT_FALSE(dup_tab.muted);
+    const int pinned_count =
+        browser()->GetTabStripModel()->IndexOfFirstNonPinnedTab();
+    EXPECT_EQ(dup_tab.webContents,
+              browser()->GetTabStripModel()->GetWebContentsAt(pinned_count));
+    EXPECT_EQ(std::nullopt,
+              browser()->GetTabStripModel()->GetTabGroupForTab(pinned_count));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_TRUE(p0->IsAudioMuted());
+  }
+
+  // 4. Nested property specifiers inside `WithProperties`
+  // (`with properties {URL: URL of tab 1 of window 1, muted: muted of tab 1 of
+  // window 1, pinned: pinned of tab 3 of window 1}`) and multi-tab list with
+  // `WithProperties`.
+  {
+    NSScriptObjectSpecifier* tab0_spec = MakeTabIndexSpecifier(window1, 0);
+    NSPropertySpecifier* url_of_tab0 = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab0_spec.keyClassDescription
+                       containerSpecifier:tab0_spec
+                                      key:kURLProperty];
+    NSPropertySpecifier* muted_of_tab0 = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab0_spec.keyClassDescription
+                       containerSpecifier:tab0_spec
+                                      key:kMutedProperty];
+    NSScriptObjectSpecifier* tab2_spec = MakeTabIndexSpecifier(window1, 2);
+    NSPropertySpecifier* pinned_of_tab2 = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab2_spec.keyClassDescription
+                       containerSpecifier:tab2_spec
+                                      key:kPinnedProperty];
+    NSAppleEventDescriptor* props = [NSAppleEventDescriptor recordDescriptor];
+    [props setDescriptor:url_of_tab0.descriptor forKeyword:'URL '];
+    [props setDescriptor:muted_of_tab0.descriptor forKeyword:'CrMu'];
+    [props setDescriptor:pinned_of_tab2.descriptor forKeyword:'CrPn'];
+
+    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                        atIndex:1];
+    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 2).descriptor
+                        atIndex:2];
+
+    CloneEventResult result = ExecuteCloneEvent(
+        list_desc,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd),
+        props);
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* dup_tabs =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, dup_tabs.count);
+    for (TabAppleScript* dup_tab in dup_tabs) {
+      EXPECT_TRUE(dup_tab.muted);
+      EXPECT_FALSE(dup_tab.pinned);
+      ASSERT_TRUE(content::WaitForLoadStop(dup_tab.webContents));
+      EXPECT_EQ(url1, dup_tab.webContents->GetLastCommittedURL());
+    }
+  }
+
+  // 5. Empty record `{}` (`typeAERecord` and 0-item `typeAEList`) and
+  // programmatic `NSDictionary` `WithProperties` succeed.
+  {
+    const int count_before = browser()->GetTabStripModel()->count();
+    CloneEventResult empty_rec =
+        ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor, nil,
+                          [NSAppleEventDescriptor recordDescriptor]);
+    EXPECT_EQ(0, empty_rec.error_number);
+    EXPECT_EQ(count_before + 1, browser()->GetTabStripModel()->count());
+
+    CloneEventResult empty_list =
+        ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor, nil,
+                          [NSAppleEventDescriptor listDescriptor]);
+    EXPECT_EQ(0, empty_list.error_number);
+    EXPECT_EQ(count_before + 2, browser()->GetTabStripModel()->count());
+
+    NSScriptCommandDescription* clone_desc =
+        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+            commandDescriptionWithAppleEventClass:kAECoreSuite
+                                andAppleEventCode:kAEClone];
+    ASSERT_TRUE(clone_desc);
+    NSScriptCommand* dict_cmd = [clone_desc createCommandInstance];
+    dict_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    dict_cmd.arguments = @{
+      kWithPropertiesArgument : @{
+        kURLProperty : base::SysUTF8ToNSString(url2.spec()),
+        kMutedProperty : @NO,
+        kPinnedProperty : @NO,
+      },
+    };
+    id dict_result = [dict_cmd executeCommand];
+    ASSERT_EQ(0, dict_cmd.scriptErrorNumber);
+    NSScriptObjectSpecifier* spec =
+        base::apple::ObjCCast<NSScriptObjectSpecifier>(dict_result);
+    ASSERT_TRUE(spec);
+    TabAppleScript* dict_tab = base::apple::ObjCCast<TabAppleScript>(
+        spec.objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(dict_tab);
+    EXPECT_FALSE(dict_tab.muted);
+    EXPECT_FALSE(dict_tab.pinned);
+    ASSERT_TRUE(content::WaitForLoadStop(dict_tab.webContents));
+    EXPECT_EQ(url2, dict_tab.webContents->GetLastCommittedURL());
+  }
+
+  // 6. `javascript:` URL respects `prefs::kAllowJavascriptAppleEvents`.
+  {
+    PrefService* prefs = browser()->GetProfile()->GetPrefs();
+    prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
+
+    NSAppleEventDescriptor* js_props =
+        [NSAppleEventDescriptor recordDescriptor];
+    [js_props setDescriptor:[NSAppleEventDescriptor
+                                descriptorWithString:@"javascript:void(0)"]
+                 forKeyword:'URL '];
+
+    const int count_before = browser()->GetTabStripModel()->count();
+    CloneEventResult blocked = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor, nil, js_props);
+    EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
+              blocked.error_number);
+    EXPECT_EQ(count_before, browser()->GetTabStripModel()->count());
+
+    prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
+    CloneEventResult allowed = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor, nil, js_props);
+    ASSERT_EQ(0, allowed.error_number);
+    EXPECT_EQ(count_before + 1, browser()->GetTabStripModel()->count());
+    TabAppleScript* allowed_tab = ResolveTabFromDescriptor(allowed.descriptor);
+    ASSERT_TRUE(allowed_tab);
+    ASSERT_TRUE(allowed_tab.webContents);
+    // Verify the duplicated tab actually committed its cloned page in the
+    // primary main frame instead of staying on an empty initial document with
+    // `needs_reload_` cleared.
+    ASSERT_TRUE(content::WaitForLoadStop(allowed_tab.webContents));
+    EXPECT_TRUE(
+        allowed_tab.webContents->GetPrimaryMainFrame()->IsRenderFrameLive());
+    EXPECT_FALSE(
+        allowed_tab.webContents->GetController().IsInitialNavigation());
+    EXPECT_EQ(
+        url1,
+        allowed_tab.webContents->GetPrimaryMainFrame()->GetLastCommittedURL());
+  }
+
+  // 7. Invalid `WithProperties` inputs fail atomically without creating tabs.
+  {
+    const int count_before = browser()->GetTabStripModel()->count();
+
+    // Read-only property (`title` / `'pnam'`) -> `errAENotModifiable`.
+    NSAppleEventDescriptor* readonly_props =
+        [NSAppleEventDescriptor recordDescriptor];
+    [readonly_props
+        setDescriptor:[NSAppleEventDescriptor descriptorWithString:@"Nope"]
+           forKeyword:'pnam'];
+    EXPECT_EQ(errAENotModifiable,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, readonly_props)
+                  .error_number);
+
+    // Unknown property (`'XXXX'`) -> `errAECoercionFail`.
+    NSAppleEventDescriptor* unknown_props =
+        [NSAppleEventDescriptor recordDescriptor];
+    [unknown_props
+        setDescriptor:[NSAppleEventDescriptor descriptorWithString:@"Nope"]
+           forKeyword:'XXXX'];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, unknown_props)
+                  .error_number);
+
+    // Wrong types (`muted: missing value`, `pinned: "not a bool"`, `pinned:
+    // 42`, `URL: {}`, `URL: missing value`, non-record `WithProperties`,
+    // non-empty list).
+    NSAppleEventDescriptor* missing_value =
+        [NSAppleEventDescriptor descriptorWithTypeCode:cMissingValue];
+    NSAppleEventDescriptor* bad_muted =
+        [NSAppleEventDescriptor recordDescriptor];
+    [bad_muted setDescriptor:missing_value forKeyword:'CrMu'];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, bad_muted)
+                  .error_number);
+
+    NSAppleEventDescriptor* bad_pinned =
+        [NSAppleEventDescriptor recordDescriptor];
+    [bad_pinned setDescriptor:[NSAppleEventDescriptor
+                                  descriptorWithString:@"not a bool"]
+                   forKeyword:'CrPn'];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, bad_pinned)
+                  .error_number);
+
+    NSAppleEventDescriptor* bad_pinned_int =
+        [NSAppleEventDescriptor recordDescriptor];
+    [bad_pinned_int
+        setDescriptor:[NSAppleEventDescriptor descriptorWithInt32:42]
+           forKeyword:'CrPn'];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, bad_pinned_int)
+                  .error_number);
+
+    NSAppleEventDescriptor* bad_url_record =
+        [NSAppleEventDescriptor recordDescriptor];
+    [bad_url_record setDescriptor:[NSAppleEventDescriptor recordDescriptor]
+                       forKeyword:'URL '];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, bad_url_record)
+                  .error_number);
+
+    NSAppleEventDescriptor* bad_url_missing =
+        [NSAppleEventDescriptor recordDescriptor];
+    [bad_url_missing setDescriptor:missing_value forKeyword:'URL '];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, bad_url_missing)
+                  .error_number);
+
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(
+                  MakeTabIndexSpecifier(window1, 0).descriptor, nil,
+                  [NSAppleEventDescriptor descriptorWithString:@"not a record"])
+                  .error_number);
+
+    NSAppleEventDescriptor* non_empty_list =
+        [NSAppleEventDescriptor listDescriptor];
+    [non_empty_list
+        insertDescriptor:[NSAppleEventDescriptor descriptorWithInt32:1]
+                 atIndex:1];
+    EXPECT_EQ(errAECoercionFail,
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, non_empty_list)
+                  .error_number);
+
+    // Invalid URL syntax -> `Error::kInvalidURL`.
+    NSAppleEventDescriptor* invalid_url =
+        [NSAppleEventDescriptor recordDescriptor];
+    [invalid_url
+        setDescriptor:[NSAppleEventDescriptor descriptorWithString:@"not a url"]
+           forKeyword:'URL '];
+    EXPECT_EQ(std::to_underlying(Error::kInvalidURL),
+              ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                                nil, invalid_url)
+                  .error_number);
+
+    // Programmatic `NSDictionary` with non-number value for `muted` and
+    // read-only key (`@"title"`).
+    NSScriptCommandDescription* clone_desc =
+        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+            commandDescriptionWithAppleEventClass:kAECoreSuite
+                                andAppleEventCode:kAEClone];
+    ASSERT_TRUE(clone_desc);
+
+    NSScriptCommand* bad_type_cmd = [clone_desc createCommandInstance];
+    bad_type_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    bad_type_cmd.arguments =
+        @{kWithPropertiesArgument : @{kMutedProperty : @"not a bool"}};
+    EXPECT_FALSE([bad_type_cmd executeCommand]);
+    EXPECT_EQ(errAECoercionFail, bad_type_cmd.scriptErrorNumber);
+
+    NSScriptCommand* bad_ro_cmd = [clone_desc createCommandInstance];
+    bad_ro_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    bad_ro_cmd.arguments = @{kWithPropertiesArgument : @{@"title" : @"Nope"}};
+    EXPECT_FALSE([bad_ro_cmd executeCommand]);
+    EXPECT_EQ(errAENotModifiable, bad_ro_cmd.scriptErrorNumber);
+
+    EXPECT_EQ(count_before, browser()->GetTabStripModel()->count());
+  }
 }
 
 }  // namespace
