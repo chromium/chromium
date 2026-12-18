@@ -111,6 +111,7 @@ class ProcessRankPolicyAndroid
   void OnIsDevToolsOpenChanged(const PageNode* page_node) override;
   void OnIsGlicPinnedToVisibleInstanceChanged(
       const PageNode* page_node) override;
+  void OnIsPreloadedChanged(const PageNode* page_node) override;
   void OnUpdatedTitleOrFaviconInBackgroundChanged(
       const PageNode* page_node) override;
 

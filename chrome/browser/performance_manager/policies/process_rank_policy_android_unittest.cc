@@ -118,7 +118,9 @@ class ProcessRankPolicyAndroidTest : public ChromeRenderViewHostTestHarness {
     auto page = TestNodeWrapper<PageNodeImpl>::Create(
         graph_.get(), contents->GetWeakPtr(),
         GetBrowserContext()->UniqueToken());
-    page->SetType(type);
+    if (type != PageType::kUnknown) {
+      page->SetType(type);
+    }
     auto frame = graph_->CreateFrameNodeAutoId(
         process.get(), page.get(),
         /*parent_frame_node=*/nullptr,
@@ -695,6 +697,86 @@ TEST_F(ProcessRankPolicyAndroidTest, DevToolsOpenPage) {
   PageLiveStateDecorator::Data::GetOrCreateForPageNode(page_graph.page.get())
       ->SetIsDevToolsOpenForTesting(true);
 
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+}
+
+TEST_F(ProcessRankPolicyAndroidTest, PreloadedPage) {
+  if (!content::IsNotPerceptibleImportanceSupported()) {
+    GTEST_SKIP() << "NOT_PERCEPTIBLE importance is not supported.";
+  }
+  graph_->PassToGraph(std::make_unique<ProcessRankPolicyAndroid>(true));
+  MockPageGraph page_graph = CreateDefaultPage(PageType::kUnknown);
+  DefaultNavigation(page_graph.page.get());
+
+  page_graph.page->SetIsFocused(false);
+  page_graph.page->SetIsVisible(false);
+  // A hidden PageType::kUnknown page is not eligible for proactive discard, so
+  // it defaults to NOT_PERCEPTIBLE.
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+  EXPECT_EQ(web_contents()->GetPrimaryPageSubframeImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+
+  // Marking the page as preloaded lowers its hidden rank to NORMAL.
+  auto* live_state_data = PageLiveStateDecorator::Data::GetOrCreateForPageNode(
+      page_graph.page.get());
+  auto preloaded_token = live_state_data->MarkPreloadedForTesting();
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+  EXPECT_EQ(web_contents()->GetPrimaryPageSubframeImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+
+  // Visibility still takes precedence over preloaded state.
+  page_graph.page->SetIsFocused(true);
+  page_graph.page->SetIsVisible(true);
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::IMPORTANT);
+
+  // Hiding while still preloaded returns to NORMAL, and releasing the token
+  // restores normal discard-eligibility ranking.
+  page_graph.page->SetIsFocused(false);
+  page_graph.page->SetIsVisible(false);
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+  EXPECT_EQ(web_contents()->GetPrimaryPageSubframeImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+
+  preloaded_token.reset();
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+  EXPECT_EQ(web_contents()->GetPrimaryPageSubframeImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+}
+
+TEST_F(ProcessRankPolicyAndroidTest,
+       PreloadedTabOverridesRecentlyVisibleProtection) {
+  if (!content::IsNotPerceptibleImportanceSupported()) {
+    GTEST_SKIP() << "NOT_PERCEPTIBLE importance is not supported.";
+  }
+  scoped_feature_list_.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {
+          {chrome::android::kProtectRecentlyVisibleTab,
+           {{"duration_in_seconds", "60"}}},
+      },
+      /*disabled_features=*/{});
+  graph_->PassToGraph(std::make_unique<ProcessRankPolicyAndroid>(true));
+  MockPageGraph page_graph = CreateDefaultPage(PageType::kTab);
+  DefaultNavigation(page_graph.page.get());
+
+  // Newly created non-visible tab is initially protected under
+  // kProtectRecentlyVisibleTab.
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NOT_PERCEPTIBLE);
+
+  auto preloaded_token = PageLiveStateDecorator::Data::GetOrCreateForPageNode(
+                             page_graph.page.get())
+                             ->MarkPreloadedForTesting();
+  EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+
+  preloaded_token.reset();
   EXPECT_EQ(web_contents()->GetPrimaryMainFrameImportanceForTesting(),
             content::ChildProcessImportance::NOT_PERCEPTIBLE);
 }

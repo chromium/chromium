@@ -27,6 +27,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
@@ -34,6 +35,10 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/memory_coordinator_browsertest_util.h"
 #include "net/base/network_change_notifier.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "content/public/browser/android/child_process_importance.h"
+#endif
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/browser_features.h"
@@ -153,13 +158,27 @@ IN_PROC_BROWSER_TEST_F(GlicWarmingPoolPerformanceManagerBrowserTest,
   // Manager, which triggers when the browser becomes idle rather than waiting
   // for the 1h fallback delay.
   std::unique_ptr<GlicWebContentsManager> container = pool().TakeContainer();
-  EXPECT_TRUE(container);
+  ASSERT_TRUE(container);
   EXPECT_FALSE(pool().HasWarmedContainerForTesting());
+  ASSERT_TRUE(container->guest_contents());
+  EXPECT_FALSE(performance_manager::PageLiveStateDecorator::IsPreloaded(
+      container->guest_contents()));
 
   EXPECT_TRUE(
       RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
                "Wait for Performance Manager backfill warming"));
   EXPECT_FALSE(pool().GetBackfillSchedulerForTesting().IsScheduled());
+
+  content::WebContents* backfill_guest = pool().GetWarmedWebContents();
+  ASSERT_TRUE(backfill_guest);
+  EXPECT_TRUE(
+      performance_manager::PageLiveStateDecorator::IsPreloaded(backfill_guest));
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(backfill_guest->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+  EXPECT_EQ(backfill_guest->GetPrimaryPageSubframeImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+#endif
 }
 
 // Test fixture for verifying that a warmed container can properly load the
@@ -219,11 +238,35 @@ IN_PROC_BROWSER_TEST_F(GlicManualWarmingPoolBrowserTest,
       },
       "Wait for guest web contents to load"));
 
-  // 3. Open glic. This should use the warmed container.
-  ASSERT_OK(OpenGlicForActiveTab());
+  content::WebContents* guest_contents =
+      warmed_container->guest_contents_manager().web_client_contents();
+  ASSERT_TRUE(guest_contents);
+  EXPECT_TRUE(
+      performance_manager::PageLiveStateDecorator::IsPreloaded(guest_contents));
+#if BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(guest_contents->GetPrimaryMainFrameImportanceForTesting(),
+            content::ChildProcessImportance::NORMAL);
+#endif
+
+  // 3. Open glic. This should use the warmed container and clear its preloaded
+  // state once claimed from the pool.
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  EXPECT_EQ(instance->host().web_client_contents(), guest_contents);
+  EXPECT_FALSE(
+      performance_manager::PageLiveStateDecorator::IsPreloaded(guest_contents));
 
   // 4. Verify that client connects.
   ASSERT_OK(WaitForGlicClient());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicManualWarmingPoolBrowserTest,
+                       ColdStartContainerIsNotPreloaded) {
+  ASSERT_FALSE(pool().HasWarmedContainerForTesting());
+  std::unique_ptr<GlicWebContentsManager> container = pool().TakeContainer();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->guest_contents());
+  EXPECT_FALSE(performance_manager::PageLiveStateDecorator::IsPreloaded(
+      container->guest_contents()));
 }
 
 // Multiple profiles and profile deletion upon window close are only supported

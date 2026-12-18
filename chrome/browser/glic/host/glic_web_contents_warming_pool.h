@@ -20,6 +20,7 @@
 #include "chrome/browser/glic/glic_warming_checks.h"
 #include "chrome/browser/glic/host/glic_warming_scheduler.h"
 #include "chrome/browser/profiles/profile_observer.h"
+#include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/prefs/pref_change_registrar.h"
 
 class Profile;
@@ -154,6 +155,9 @@ class GlicWebContentsWarmingPool : public ProfileObserver {
   // Clears the current warmed container instance and stops any pending or
   // expiry timers.
   void Clear(ClearReason reason);
+  // Destroys `warmed_container_` before releasing `warmed_preloaded_token_` so
+  // the PageNode tears down first without a spurious rank update.
+  void ResetWarmedContainer();
 
   // Virtual for testing.
   virtual std::unique_ptr<GlicWebContentsManager> CreateContainer();
@@ -185,6 +189,11 @@ class GlicWebContentsWarmingPool : public ProfileObserver {
   raw_ptr<GlicEnabling> enabling_;
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
   PrefChangeRegistrar pref_change_registrar_;
+  // Declared before `warmed_container_` so natural reverse destruction tears
+  // down the WebContents before releasing the token (avoiding a spurious
+  // priority bump during destruction).
+  std::unique_ptr<performance_manager::PageLiveStateDecorator::ScopedPreloaded>
+      warmed_preloaded_token_;
   std::unique_ptr<GlicWebContentsManager> warmed_container_;
 
   // Scheduler for delayed backfill warming.

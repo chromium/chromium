@@ -723,6 +723,7 @@ source_set("impl") {
   public_deps = [
     ":private_types",
     "//chrome/browser/actor",
+    "//components/performance_manager",
   ]
   deps = [
     ":drive_picker_types",
@@ -1483,6 +1484,7 @@ source_set("browser_tests") {
     "//components/optimization_guide/content/browser:test_support",
     "//components/page_content_annotations/content",
     "//components/page_content_annotations/content:metrics",
+    "//components/performance_manager",
     "//components/policy/core/common:test_support",
     "//components/prefs",
     "//components/safe_browsing:buildflags",

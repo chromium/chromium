@@ -352,6 +352,10 @@ void ProcessRankPolicyAndroid::OnIsGlicPinnedToVisibleInstanceChanged(
   UpdateProcessRank(page_node);
 }
 
+void ProcessRankPolicyAndroid::OnIsPreloadedChanged(const PageNode* page_node) {
+  UpdateProcessRank(page_node);
+}
+
 void ProcessRankPolicyAndroid::OnUpdatedTitleOrFaviconInBackgroundChanged(
     const PageNode* page_node) {
   UpdateProcessRank(page_node);
@@ -440,9 +444,17 @@ content::ChildProcessImportance ProcessRankPolicyAndroid::CalculateRank(
     return content::ChildProcessImportance::MODERATE;
   }
 
+  const PageLiveStateDecorator::Data* live_state_data =
+      PageLiveStateDecorator::Data::FromPageNode(page_node);
+  if (live_state_data && live_state_data->IsPreloaded()) {
+    // Hidden preloaded pages waiting in a pool for potential future use may
+    // have PageType::kUnknown, which DiscardEligibilityPolicy::CanDiscard()
+    // would disallow discarding. Keep them at NORMAL so they do not hold
+    // elevated LMKD importance or pin a shared renderer process.
+    return content::ChildProcessImportance::NORMAL;
+  }
+
   if (!is_not_perceptible_importance_supported_) {
-    const PageLiveStateDecorator::Data* live_state_data =
-        PageLiveStateDecorator::Data::FromPageNode(page_node);
     if (live_state_data && live_state_data->IsActiveTab()) {
       return content::ChildProcessImportance::MODERATE;
     }

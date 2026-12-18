@@ -9,12 +9,10 @@
 #include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/autofill/gmail_otp_backend_factory.h"
 #include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
-#include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor_webui.mojom.h"
@@ -1285,12 +1283,6 @@ bool IsProtectRecentlyVisibleTabEnabled() {
 
 IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleFunctionalBrowserTest,
                        testActuatingPriorityChange) {
-  // Shut down the warming pool so a hidden backfilled Glic WebContents sharing
-  // `guest_rph` does not pin its Android importance at NOT_PERCEPTIBLE.
-  // TODO(crbug.com/598206260): Remove once ProcessRankPolicyAndroid ranks
-  // hidden pre-warmed WebContents at NORMAL.
-  coordinator().GetWebContentsWarmingPoolForTesting().Shutdown();
-
   GlicInstanceImpl* instance = GetInstanceImpl();
   ASSERT_TRUE(instance);
   ASSERT_OK(WaitForGlicClient(instance));

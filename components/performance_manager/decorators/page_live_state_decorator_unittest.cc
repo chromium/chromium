@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -66,6 +67,7 @@ class TestPageLiveStateObserver : public PageLiveStateObserver {
     kOnIsPinnedTabChanged,
     kOnIsDevToolsOpenChanged,
     kOnIsWithheldFromViewChanged,
+    kOnIsPreloadedChanged,
     kOnUpdatedTitleOrFaviconInBackgroundChanged,
   };
 
@@ -132,6 +134,10 @@ class TestPageLiveStateObserver : public PageLiveStateObserver {
   }
   void OnIsWithheldFromViewChanged(const PageNode* page_node) override {
     latest_function_called_ = ObserverFunction::kOnIsWithheldFromViewChanged;
+    page_node_passed_ = page_node;
+  }
+  void OnIsPreloadedChanged(const PageNode* page_node) override {
+    latest_function_called_ = ObserverFunction::kOnIsPreloadedChanged;
     page_node_passed_ = page_node;
   }
   void OnUpdatedTitleOrFaviconInBackgroundChanged(
@@ -615,6 +621,68 @@ TEST_F(PageLiveStateDecoratorTest, WithheldFromViewRuntimeMutation) {
   EXPECT_FALSE(PageLiveStateDecorator::IsWithheldFromView(web_contents()));
   EXPECT_EQ(observer_->latest_function_called(),
             TestPageLiveStateObserver::ObserverFunction::kNone);
+}
+
+TEST_F(PageLiveStateDecoratorTest, Preloaded) {
+  EXPECT_FALSE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+  testing::TestPageNodeProperty(
+      web_contents(), &PageLiveStateDecorator::Data::GetOrCreateForPageNode,
+      &PageLiveStateDecorator::Data::IsPreloaded, false);
+
+  {
+    auto token = PageLiveStateDecorator::MarkPreloaded(web_contents());
+    EXPECT_TRUE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+    testing::TestPageNodeProperty(
+        web_contents(), &PageLiveStateDecorator::Data::GetOrCreateForPageNode,
+        &PageLiveStateDecorator::Data::IsPreloaded, true);
+    VerifyObserverExpectation(
+        TestPageLiveStateObserver::ObserverFunction::kOnIsPreloadedChanged);
+    ResetObserverExpectation();
+  }
+
+  EXPECT_FALSE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+  testing::TestPageNodeProperty(
+      web_contents(), &PageLiveStateDecorator::Data::GetOrCreateForPageNode,
+      &PageLiveStateDecorator::Data::IsPreloaded, false);
+  VerifyObserverExpectation(
+      TestPageLiveStateObserver::ObserverFunction::kOnIsPreloadedChanged);
+}
+
+TEST_F(PageLiveStateDecoratorTest, OverlappingPreloadedTokensCheck) {
+  auto token = PageLiveStateDecorator::MarkPreloaded(web_contents());
+  EXPECT_CHECK_DEATH(
+      { std::ignore = PageLiveStateDecorator::MarkPreloaded(web_contents()); });
+}
+
+TEST_F(PageLiveStateDecoratorTest, PreloadedIgnoresVisibility) {
+  base::WeakPtr<PageNode> node =
+      PerformanceManager::GetPrimaryPageNodeForWebContents(web_contents());
+  ASSERT_TRUE(node);
+  auto* node_impl = PageNodeImpl::FromNode(node.get());
+
+  node_impl->SetIsVisible(true);
+  auto token = PageLiveStateDecorator::Data::GetOrCreateForPageNode(node.get())
+                   ->MarkPreloadedForTesting();
+  EXPECT_TRUE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+
+  node_impl->SetIsVisible(false);
+  EXPECT_TRUE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+
+  node_impl->SetIsVisible(true);
+  EXPECT_TRUE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+
+  token.reset();
+  EXPECT_FALSE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+}
+
+TEST_F(PageLiveStateDecoratorTest, PreloadedTokenOutlivingPageIsInert) {
+  auto token = PageLiveStateDecorator::MarkPreloaded(web_contents());
+  ASSERT_TRUE(PageLiveStateDecorator::IsPreloaded(web_contents()));
+
+  DeleteObservedWebContents();
+
+  // Must not crash.
+  token.reset();
 }
 
 TEST_F(PageLiveStateDecoratorTest, OnUpdatedTitleOrFaviconInBackgroundChanged) {

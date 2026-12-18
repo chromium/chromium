@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 
 #include <optional>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -219,8 +220,9 @@ GlicWebContentsWarmingPool::TakeContainer() {
   should_warm_when_memory_allows_ = true;
 
   EnsurePreload(ContainerCreationReason::kUserTriggeredColdStart);
-  std::unique_ptr<GlicWebContentsManager> result = std::move(warmed_container_);
-  warmed_container_ = nullptr;
+  std::unique_ptr<GlicWebContentsManager> result =
+      std::exchange(warmed_container_, nullptr);
+  warmed_preloaded_token_.reset();
   metrics_->OnContainerTaken();
   expiry_timer_.Stop();
   if (result) {
@@ -259,7 +261,7 @@ void GlicWebContentsWarmingPool::OnGuestUrlQueryParamsChanged() {
   if (!warmed_container_) {
     return;
   }
-  warmed_container_.reset();
+  ResetWarmedContainer();
   expiry_timer_.Stop();
   EnsurePreloadDelayed(ContainerCreationReason::kRefill);
 }
@@ -277,9 +279,14 @@ void GlicWebContentsWarmingPool::Clear(ClearReason reason) {
   metrics_->RecordClear(
       reason, /*had_container=*/!!warmed_container_,
       /*had_pending_backfill=*/backfill_scheduler_.IsScheduled());
-  warmed_container_.reset();
+  ResetWarmedContainer();
   backfill_scheduler_.Cancel();
   expiry_timer_.Stop();
+}
+
+void GlicWebContentsWarmingPool::ResetWarmedContainer() {
+  warmed_container_.reset();
+  warmed_preloaded_token_.reset();
 }
 
 void GlicWebContentsWarmingPool::OnWarmedContainerError() {
@@ -351,6 +358,13 @@ void GlicWebContentsWarmingPool::EnsurePreload(ContainerCreationReason reason) {
     }
     should_warm_when_memory_allows_ = true;
     warmed_container_ = CreateContainer();
+    CHECK(!warmed_preloaded_token_);
+    if (reason != ContainerCreationReason::kUserTriggeredColdStart) {
+      if (content::WebContents* guest = warmed_container_->guest_contents()) {
+        warmed_preloaded_token_ =
+            performance_manager::PageLiveStateDecorator::MarkPreloaded(guest);
+      }
+    }
     warmed_container_->SetErrorCallback(
         base::BindRepeating(&GlicWebContentsWarmingPool::OnWarmedContainerError,
                             weak_ptr_factory_.GetWeakPtr()));

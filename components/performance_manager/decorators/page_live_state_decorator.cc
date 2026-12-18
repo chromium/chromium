@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/check_is_test.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -115,6 +116,10 @@ class PageLiveStateDataImpl
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return is_withheld_from_view_;
   }
+  bool IsPreloaded() const override {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return is_preloaded_;
+  }
   bool UpdatedTitleOrFaviconInBackground() const override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return updated_title_or_favicon_in_background_;
@@ -174,6 +179,8 @@ class PageLiveStateDataImpl
   }
   std::unique_ptr<PageLiveStateDecorator::ScopedWithheldFromView>
   MarkWithheldFromViewForTesting() override;
+  std::unique_ptr<PageLiveStateDecorator::ScopedPreloaded>
+  MarkPreloadedForTesting() override;
   void SetUpdatedTitleOrFaviconInBackgroundForTesting(bool value) override {
     set_updated_title_or_favicon_in_background(value);
   }
@@ -335,6 +342,17 @@ class PageLiveStateDataImpl
       obs.OnIsWithheldFromViewChanged(page_node_);
     }
   }
+  void set_is_preloaded(bool preloaded) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    // A page is preloaded by a single pool/cache at a time, so this always
+    // toggles. Overlapping holders would mean two pools claim ownership of the
+    // same page.
+    CHECK_NE(is_preloaded_, preloaded);
+    is_preloaded_ = preloaded;
+    for (auto& obs : observers_) {
+      obs.OnIsPreloadedChanged(page_node_);
+    }
+  }
 
   void set_updated_title_or_favicon_in_background(bool updated) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -371,6 +389,7 @@ class PageLiveStateDataImpl
   bool is_glic_pinned_to_visible_instance_
       GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_withheld_from_view_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool is_preloaded_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool updated_title_or_favicon_in_background_
       GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
@@ -406,6 +425,33 @@ class ScopedWithheldFromViewImpl
 std::unique_ptr<PageLiveStateDecorator::ScopedWithheldFromView>
 PageLiveStateDataImpl::MarkWithheldFromViewForTesting() {
   return std::make_unique<ScopedWithheldFromViewImpl>(GetWeakPtr());
+}
+
+// Handed out by PageLiveStateDecorator::MarkPreloaded(). Holds a weak reference
+// so that a token outliving its page is inert rather than dangling.
+class ScopedPreloadedImpl : public PageLiveStateDecorator::ScopedPreloaded {
+ public:
+  explicit ScopedPreloadedImpl(base::WeakPtr<PageLiveStateDataImpl> data)
+      : data_(std::move(data)) {
+    if (data_) {
+      data_->set_is_preloaded(true);
+    }
+  }
+
+  ~ScopedPreloadedImpl() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (data_) {
+      data_->set_is_preloaded(false);
+    }
+  }
+
+ private:
+  const base::WeakPtr<PageLiveStateDataImpl> data_;
+};
+
+std::unique_ptr<PageLiveStateDecorator::ScopedPreloaded>
+PageLiveStateDataImpl::MarkPreloadedForTesting() {
+  return std::make_unique<ScopedPreloadedImpl>(GetWeakPtr());
 }
 
 const char kDescriberName[] = "PageLiveStateDecorator";
@@ -635,6 +681,27 @@ PageLiveStateDecorator::MarkWithheldFromView(content::WebContents* contents) {
 }
 
 // static
+std::unique_ptr<PageLiveStateDecorator::ScopedPreloaded>
+PageLiveStateDecorator::MarkPreloaded(content::WebContents* contents) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  CHECK(contents);
+  base::WeakPtr<PageNode> page_node =
+      PerformanceManager::GetPrimaryPageNodeForWebContents(contents);
+  if (!page_node) {
+    // `contents` isn't registered with Performance Manager, which shouldn't
+    // happen in production. Hand back an inert token rather than null, so that
+    // tests don't have to handle this case.
+    CHECK_IS_TEST();
+    return std::make_unique<ScopedPreloadedImpl>(
+        base::WeakPtr<PageLiveStateDataImpl>());
+  }
+  return std::make_unique<ScopedPreloadedImpl>(
+      PageLiveStateDataImpl::GetOrCreate(
+          PageNodeImpl::FromNode(page_node.get()))
+          ->GetWeakPtr());
+}
+
+// static
 bool PageLiveStateDecorator::IsConnectedToUSBDevice(
     content::WebContents* contents) {
   return GetPropertyForWebContentsPageNode<bool>(
@@ -745,6 +812,12 @@ bool PageLiveStateDecorator::IsWithheldFromView(
 }
 
 // static
+bool PageLiveStateDecorator::IsPreloaded(content::WebContents* contents) {
+  return GetPropertyForWebContentsPageNode<bool>(
+      contents, &PageLiveStateDataImpl::IsPreloaded);
+}
+
+// static
 bool PageLiveStateDecorator::UpdatedTitleOrFaviconInBackground(
     content::WebContents* contents) {
   return GetPropertyForWebContentsPageNode<bool>(
@@ -787,6 +860,7 @@ base::DictValue PageLiveStateDecorator::DescribePageNodeData(
   ret.Set("IsGlicPinnedToVisibleInstance",
           data->IsGlicPinnedToVisibleInstance());
   ret.Set("IsWithheldFromView", data->IsWithheldFromView());
+  ret.Set("IsPreloaded", data->IsPreloaded());
   ret.Set("UpdatedTitleOrFaviconInBackground",
           data->UpdatedTitleOrFaviconInBackground());
 

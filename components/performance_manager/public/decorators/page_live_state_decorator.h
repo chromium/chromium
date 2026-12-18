@@ -160,6 +160,41 @@ class PageLiveStateDecorator
   static std::unique_ptr<ScopedWithheldFromView> MarkWithheldFromView(
       content::WebContents* contents);
 
+  // A token expressing that a standalone `WebContents` is currently preloaded
+  // in a pool or cache waiting for potential future use, rather than actively
+  // attached to a user surface (e.g. a pre-warmed side panel or UI
+  // `WebContents`; this does not cover Prerender2 non-primary frame trees).
+  //
+  // This is the conceptual opposite of `MarkWithheldFromView()`: while a
+  // `ScopedPreloaded` token exists for a hidden page, policies such as Android
+  // process ranking treat it as expendable (e.g.
+  // `ChildProcessImportance::NORMAL`) rather than protecting it like an
+  // attached non-tab surface.
+  //
+  // Destroy the token as soon as the page is claimed for active or withheld
+  // use, or discarded. These objects shouldn't be created directly; acquire
+  // them by calling `MarkPreloaded()`.
+  class ScopedPreloaded {
+   public:
+    ScopedPreloaded(const ScopedPreloaded&) = delete;
+    ScopedPreloaded& operator=(const ScopedPreloaded&) = delete;
+    virtual ~ScopedPreloaded() = default;
+
+   protected:
+    ScopedPreloaded() = default;
+  };
+
+  // Records that `contents` (must be non-null) is currently preloaded, for the
+  // lifetime of the returned token.
+  //
+  // Never returns null. `contents` must be registered with Performance
+  // Manager, except in tests, where the token is inert. The token is also inert
+  // if the PageNode goes away first.
+  //
+  // At most one token may exist for a page at a time; overlapping tokens CHECK.
+  [[nodiscard]] static std::unique_ptr<ScopedPreloaded> MarkPreloaded(
+      content::WebContents* contents);
+
   // Convenience functions to look up the given properties from the
   // PageLiveStateDecorator::Data for the given `contents`.
   static bool IsConnectedToUSBDevice(content::WebContents* contents);
@@ -180,6 +215,7 @@ class PageLiveStateDecorator
       content::WebContents* contents);
   static bool IsGlicPinnedToVisibleInstance(content::WebContents* contents);
   static bool IsWithheldFromView(content::WebContents* contents);
+  static bool IsPreloaded(content::WebContents* contents);
   static bool UpdatedTitleOrFaviconInBackground(content::WebContents* contents);
 
  private:
@@ -233,6 +269,7 @@ class PageLiveStateDecorator::Data {
   virtual GlicActuationState GetGlicActuationState() const = 0;
   virtual bool IsGlicPinnedToVisibleInstance() const = 0;
   virtual bool IsWithheldFromView() const = 0;
+  virtual bool IsPreloaded() const = 0;
   virtual bool UpdatedTitleOrFaviconInBackground() const = 0;
 
   static const Data* FromPageNode(const PageNode* page_node);
@@ -258,6 +295,10 @@ class PageLiveStateDecorator::Data {
   // for tests that operate on a PageNode without a WebContents.
   virtual std::unique_ptr<ScopedWithheldFromView>
   MarkWithheldFromViewForTesting() = 0;
+  // Returns a token equivalent to the one handed out by MarkPreloaded(), for
+  // tests that operate on a PageNode without a WebContents.
+  [[nodiscard]] virtual std::unique_ptr<ScopedPreloaded>
+  MarkPreloadedForTesting() = 0;
   virtual void SetUpdatedTitleOrFaviconInBackgroundForTesting(bool value) = 0;
 
  protected:
@@ -294,6 +335,7 @@ class PageLiveStateObserver : public base::CheckedObserver {
   virtual void OnIsGlicPinnedToVisibleInstanceChanged(
       const PageNode* page_node) {}
   virtual void OnIsWithheldFromViewChanged(const PageNode* page_node) {}
+  virtual void OnIsPreloadedChanged(const PageNode* page_node) {}
   virtual void OnUpdatedTitleOrFaviconInBackgroundChanged(
       const PageNode* page_node) {}
 };
