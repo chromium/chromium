@@ -62,10 +62,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/OfflinePageDownloadBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 using ShareCallback =
     offline_items_collection::OfflineContentProvider::ShareCallback;
 
@@ -300,7 +299,7 @@ void InitializeBackendOnProfileCreated(Profile* profile) {
 
 static void JNI_OfflinePageDownloadBridge_StartDownload(
     JNIEnv* env,
-    const JavaRef<jobject>& j_tab,
+    JavaRef<jobject> j_tab,
     const std::string& origin,
     bool from_app_menu) {
   TabAndroid* tab = TabAndroid::GetNativeTab(env, j_tab);

@@ -7,7 +7,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "components/feed/core/v2/public/types.h"
 #include "url/gurl.h"
 

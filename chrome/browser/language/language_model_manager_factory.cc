@@ -30,7 +30,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"

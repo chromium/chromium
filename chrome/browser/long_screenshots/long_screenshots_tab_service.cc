@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
@@ -22,6 +21,7 @@
 #include "components/paint_preview/common/mojom/paint_preview_types.mojom.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -84,7 +84,7 @@ LongScreenshotsTabService::LongScreenshotsTabService(
   CHECK(google_amp_viewer_path_regex_.ok(), base::NotFatalUntil::M161);
   CHECK(google_news_path_regex_.ok(), base::NotFatalUntil::M161);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // TODO(tgupta): If using PlayerCompositorDelegate for compositing to bitmaps
   // reinterpret the service pointer as PaintPreviewBaseService.
@@ -94,7 +94,7 @@ LongScreenshotsTabService::LongScreenshotsTabService(
 }
 
 LongScreenshotsTabService::~LongScreenshotsTabService() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_LongScreenshotsTabService_onNativeDestroyed(env, java_ref_);
   java_ref_.Reset();
   capture_handle_.RunAndReset();
@@ -123,7 +123,7 @@ void LongScreenshotsTabService::CaptureTab(
             ? base::MemoryLimit::CriticalPressureThreshold()
             : base::MemoryLimit::ModeratePressureThreshold();
     if (memory_limit() <= memory_threshold) {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       Java_LongScreenshotsTabService_processCaptureTabStatus(
           env, java_ref_, Status::kLowMemoryDetected);
       return;
@@ -174,7 +174,7 @@ void LongScreenshotsTabService::CaptureTabInternal(
     paint_preview::mojom::ClipCoordOverride clip_y_coord_override,
     const std::optional<base::FilePath>& file_path) {
   if (!in_memory && !file_path.has_value()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_LongScreenshotsTabService_processCaptureTabStatus(
         env, java_ref_, Status::kDirectoryCreationFailed);
     return;
@@ -189,7 +189,7 @@ void LongScreenshotsTabService::CaptureTabInternal(
   // defunct pointer.
   auto* rfh = content::RenderFrameHost::FromID(frame_routing_id);
   if (!contents || !rfh || contents->IsBeingDestroyed() || !rfh->IsActive()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_LongScreenshotsTabService_processCaptureTabStatus(
         env, java_ref_, Status::kWebContentsGone);
     return;
@@ -219,7 +219,7 @@ void LongScreenshotsTabService::OnCaptured(
     std::unique_ptr<paint_preview::CaptureResult> result) {
   capture_handle_.RunAndReset();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (status != PaintPreviewBaseService::CaptureStatus::kOk ||
       !result->capture_success) {
@@ -299,8 +299,8 @@ void LongScreenshotsTabService::DeleteAllLongScreenshotFiles() {
 void LongScreenshotsTabService::CaptureTabAndroid(
     JNIEnv* env,
     int32_t j_tab_id,
-    const base::android::JavaRef<jobject>& j_gurl,
-    const base::android::JavaRef<jobject>& j_web_contents,
+    jni_zero::JavaRef<jobject> j_gurl,
+    jni_zero::JavaRef<jobject> j_web_contents,
     int32_t clip_x,
     int32_t clip_y,
     int32_t clip_width,

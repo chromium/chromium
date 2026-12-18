@@ -19,10 +19,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "content/public/browser/android/child_process_importance.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace glic {
@@ -208,17 +207,17 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceHelperBrowserTest,
   helper->OnInstanceChanged();
   EXPECT_FALSE(helper->has_java_object_for_testing());
 
-  base::android::ScopedJavaLocalRef<jobject> first = helper->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> first = helper->GetJavaObject();
   ASSERT_FALSE(first.is_null());
   EXPECT_TRUE(helper->has_java_object_for_testing());
 
   // Notifying an existing peer goes through JNI and must keep the same peer.
   helper->OnInstanceChanged();
 
-  base::android::ScopedJavaLocalRef<jobject> second = helper->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> second = helper->GetJavaObject();
   ASSERT_FALSE(second.is_null());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(env->IsSameObject(first.obj(), second.obj()));
 }
 #endif  // BUILDFLAG(IS_ANDROID)

@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -28,8 +27,8 @@
 #include "chrome/browser/glic/android/jni_headers/ActorLoginPermission_jni.h"
 #include "chrome/browser/glic/android/jni_headers/GlicActorLoginBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace glic {
 
@@ -46,8 +45,7 @@ GlicActorLoginBridge::GlicActorLoginBridge(Profile* profile)
 
 GlicActorLoginBridge::~GlicActorLoginBridge() = default;
 
-void GlicActorLoginBridge::GetAllPermissions(
-    const JavaRef<jobject>& jcallback) {
+void GlicActorLoginBridge::GetAllPermissions(JavaRef<jobject> jcallback) {
   manager_->GetAllPermissions(
       SyncServiceFactory::GetForProfile(profile_),
       base::BindOnce(&GlicActorLoginBridge::OnGetAllPermissionsComplete,
@@ -72,7 +70,7 @@ void GlicActorLoginBridge::OnGetAllPermissionsComplete(
 
 void GlicActorLoginBridge::RevokePermission(const std::string& signon_realm,
                                             const std::string& username,
-                                            const JavaRef<jobject>& jcallback) {
+                                            JavaRef<jobject> jcallback) {
   manager_->RevokePermission(
       signon_realm, username,
       base::BindOnce(&GlicActorLoginBridge::OnRevokePermissionComplete,
@@ -87,7 +85,7 @@ void GlicActorLoginBridge::OnRevokePermissionComplete(
 }
 
 static jni_zero::JniUniquePtr<GlicActorLoginBridge>
-JNI_GlicActorLoginBridge_Init(JNIEnv* env, const JavaRef<jobject>& j_profile) {
+JNI_GlicActorLoginBridge_Init(JNIEnv* env, JavaRef<jobject> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return jni_zero::MakeUnique<GlicActorLoginBridge>(profile);
 }

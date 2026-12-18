@@ -6,10 +6,10 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/finds/android/finds_service_android.h"
 #include "chrome/browser/profiles/profile.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/finds/android/jni_headers/FindsServiceFactory_jni.h"

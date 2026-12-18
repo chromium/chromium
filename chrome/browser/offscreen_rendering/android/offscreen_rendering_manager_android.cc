@@ -4,7 +4,6 @@
 
 #include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
@@ -17,20 +16,18 @@
 namespace offscreen_rendering {
 
 void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  if (web_contents && base::android::IsJavaAvailable() &&
+  if (web_contents && jni_zero::GetVM() != nullptr &&
       web_contents->GetJavaWebContents()) {
     Java_OffscreenRenderingManager_startOffscreenRenderingForWebContents(
-        base::android::AttachCurrentThread(),
-        web_contents->GetJavaWebContents());
+        jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
   }
 }
 
 void StopOffscreenRenderingForWebContents(content::WebContents* web_contents) {
-  if (web_contents && base::android::IsJavaAvailable() &&
+  if (web_contents && jni_zero::GetVM() != nullptr &&
       web_contents->GetJavaWebContents()) {
     Java_OffscreenRenderingManager_stopOffscreenRenderingForWebContents(
-        base::android::AttachCurrentThread(),
-        web_contents->GetJavaWebContents());
+        jni_zero::AttachCurrentThread(), web_contents->GetJavaWebContents());
   }
 }
 

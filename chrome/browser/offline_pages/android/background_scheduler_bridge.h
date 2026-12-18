@@ -6,10 +6,11 @@
 #define CHROME_BROWSER_OFFLINE_PAGES_ANDROID_BACKGROUND_SCHEDULER_BRIDGE_H_
 
 #include <stdint.h>
+
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "components/offline_pages/core/background/scheduler.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace offline_pages {
 namespace android {
@@ -29,7 +30,7 @@ class BackgroundSchedulerBridge : public Scheduler {
   const DeviceConditions& GetCurrentDeviceConditions() override;
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> CreateTriggerConditions(
+  jni_zero::ScopedJavaLocalRef<jobject> CreateTriggerConditions(
       JNIEnv* env,
       bool require_power_connected,
       int minimum_battery_percentage,

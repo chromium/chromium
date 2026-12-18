@@ -4,14 +4,12 @@
 
 #include "chrome/browser/notifications/scheduler/finds_agent_android.h"
 
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/FindsAgent_jni.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 FindsAgentAndroid::FindsAgentAndroid() = default;
 

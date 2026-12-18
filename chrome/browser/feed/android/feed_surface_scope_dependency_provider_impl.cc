@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/feed/android/jni_translation.h"
@@ -16,6 +15,7 @@
 #include "components/feed/core/v2/public/feed_service.h"
 #include "components/variations/variations_ids_provider.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -36,9 +36,8 @@ static FeedApi* GetFeedApi(Profile* profile) {
   return service->GetStream();
 }
 
-base::android::ScopedJavaLocalRef<jobject> ToJava(
-    JNIEnv* env,
-    const NetworkResponse& response) {
+jni_zero::ScopedJavaLocalRef<jobject> ToJava(JNIEnv* env,
+                                             const NetworkResponse& response) {
   return Java_NetworkResponse_Constructor(
       env, response.status_code == 200, response.status_code,
       base::android::ToJavaArrayOfStrings(
@@ -47,7 +46,7 @@ base::android::ScopedJavaLocalRef<jobject> ToJava(
 }
 
 void OnFetchResourceFinished(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& callback,
+                             jni_zero::JavaRef<jobject> callback,
                              NetworkResponse response) {
   base::android::RunObjectCallbackAndroid(callback, ToJava(env, response));
 }
@@ -60,8 +59,8 @@ static void JNI_FeedSurfaceScopeDependencyProviderImpl_FetchResource(
     const GURL& url,
     const std::string& method,
     const std::vector<std::string>& header_name_and_values,
-    const base::android::JavaRef<jbyteArray>& j_post_data,
-    const base::android::JavaRef<jobject>& callback_obj) {
+    jni_zero::JavaRef<jbyteArray> j_post_data,
+    jni_zero::JavaRef<jobject> callback_obj) {
   FeedApi* feed_stream_api = GetFeedApi(profile);
   if (!feed_stream_api) {
     OnFetchResourceFinished(env, callback_obj,
@@ -73,9 +72,8 @@ static void JNI_FeedSurfaceScopeDependencyProviderImpl_FetchResource(
   base::android::JavaByteArrayToString(env, j_post_data, &post_data);
   feed_stream_api->FetchResource(
       url, method, header_name_and_values, post_data,
-      base::BindOnce(
-          &OnFetchResourceFinished, env,
-          base::android::ScopedJavaGlobalRef<jobject>(callback_obj)));
+      base::BindOnce(&OnFetchResourceFinished, env,
+                     jni_zero::ScopedJavaGlobalRef<jobject>(callback_obj)));
 }
 
 }  // namespace feed::android

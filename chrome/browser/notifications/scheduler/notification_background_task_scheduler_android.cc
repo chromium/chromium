@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "chrome/android/chrome_jni_headers/NotificationSchedulerTask_jni.h"
 #include "chrome/browser/android/profile_key_util.h"
 #include "chrome/browser/notifications/scheduler/notification_schedule_service_factory.h"
@@ -15,17 +14,18 @@
 #include "chrome/browser/notifications/scheduler/public/notification_schedule_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // static
 static void JNI_NotificationSchedulerTask_OnStartTask(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_callback) {
   ProfileKey* profile_key = ::android::GetLastUsedRegularProfileKey();
   auto* service = NotificationScheduleServiceFactory::GetForKey(profile_key);
   auto* handler = service->GetBackgroundTaskSchedulerHandler();
   auto callback =
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     base::android::ScopedJavaGlobalRef<jobject>(j_callback));
+                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback));
   handler->OnStartTask(std::move(callback));
 }
 
@@ -47,14 +47,14 @@ NotificationBackgroundTaskSchedulerAndroid::
 void NotificationBackgroundTaskSchedulerAndroid::Schedule(
     base::TimeDelta window_start,
     base::TimeDelta window_end) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NotificationSchedulerTask_schedule(
       env, base::saturated_cast<int64_t>(window_start.InMilliseconds()),
       base::saturated_cast<int64_t>(window_end.InMilliseconds()));
 }
 
 void NotificationBackgroundTaskSchedulerAndroid::Cancel() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NotificationSchedulerTask_cancel(env);
 }
 

@@ -6,13 +6,13 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/lifetime/android/jni_headers/ApplicationLifetime_jni.h"
@@ -34,7 +34,7 @@ void TerminateAndroid() {
     prefs->ClearPref(prefs::kRestartLastSessionOnShutdown);
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ApplicationLifetime_terminate(env, restart);
 }
 

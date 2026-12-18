@@ -12,12 +12,12 @@
 #include <set>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/notifications/displayed_notifications_dispatch_callback.h"
 #include "chrome/browser/notifications/jni_headers/ActionInfo_shared_jni.h"
 #include "chrome/browser/notifications/notification_common.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/message_center/public/cpp/notification.h"
 
 namespace user_prefs {
@@ -115,7 +115,7 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
 
   void OnNotificationShowOriginalNotification(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_object,
+      jni_zero::JavaRef<jobject> java_object,
       const std::string& origin,
       const std::string& profile_id,
       bool incognito);
@@ -187,7 +187,7 @@ class NotificationPlatformBridgeAndroid : public NotificationPlatformBridge {
   std::map<std::string, RegeneratedNotificationInfo>
       regenerated_notification_infos_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // When `should_use_test_is_suspicious_value_` is true, use the
   // `test_is_suspicious_value_` value to tell the front end whether to display

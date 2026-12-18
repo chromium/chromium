@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
@@ -45,15 +44,16 @@
 #include "content/public/browser/web_contents.h"
 #include "net/base/filename_util.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/OfflinePageBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_pages {
 namespace android {
@@ -88,7 +88,7 @@ void MultipleOfflinePageItemCallback(
     const ScopedJavaGlobalRef<jobject>& j_result_obj,
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     const OfflinePageModel::MultipleOfflinePageItemResult& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   OfflinePageBridge::AddOfflinePageItemsToJavaList(env, j_result_obj, result);
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_result_obj);
 }
@@ -97,7 +97,7 @@ void SavePageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
                       const GURL& url,
                       OfflinePageModel::SavePageResult result,
                       int64_t offline_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_SavePageCallback_onSavePageDone(
       env, j_callback_obj, static_cast<int>(result), url.spec(), offline_id);
@@ -111,7 +111,7 @@ void DeletePageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
 
 void SelectPageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
                         const std::vector<OfflinePageItem>& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_result;
 
   if (!result.empty())
@@ -122,7 +122,7 @@ void SelectPageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
 void SingleOfflinePageItemCallback(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     const OfflinePageItem* result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_result;
 
   if (result)
@@ -134,7 +134,7 @@ void RunLoadUrlParamsCallbackAndroid(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     const GURL& url,
     const OfflinePageHeader& offline_page_header) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> loadUrlParams =
       Java_OfflinePageBridge_createLoadUrlParams(
           env, url.spec(), offline_page_header.GetHeaderKeyString(),
@@ -275,7 +275,7 @@ std::string OfflinePageBridge::GetEncodedOriginApp(
   if (!tab) {
     return "";
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_tab = tab->GetJavaObject();
   if (!j_tab) {
     return "";
@@ -296,7 +296,7 @@ OfflinePageBridge::OfflinePageBridge(JNIEnv* env,
 }
 
 OfflinePageBridge::~OfflinePageBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Native shutdown causes the destruction of |this|.
   Java_OfflinePageBridge_offlinePageBridgeDestroyed(env, java_ref_);
@@ -310,7 +310,7 @@ void OfflinePageBridge::OfflinePageModelLoaded(OfflinePageModel* model) {
 void OfflinePageBridge::OfflinePageAdded(OfflinePageModel* model,
                                          const OfflinePageItem& added_page) {
   CHECK_EQ(offline_page_model_, model, base::NotFatalUntil::M161);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_OfflinePageBridge_offlinePageAdded(
       env, java_ref_,
@@ -318,7 +318,7 @@ void OfflinePageBridge::OfflinePageAdded(OfflinePageModel* model,
 }
 
 void OfflinePageBridge::OfflinePageDeleted(const OfflinePageItem& item) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_OfflinePageBridge_offlinePageDeleted(
       env, java_ref_, JNI_SavePageRequest_ToJavaDeletedPageInfo(env, item));
 }
@@ -373,7 +373,7 @@ void OfflinePageBridge::DeletePagesByClientIdAndOrigin(
     const std::vector<std::string>& namespaces,
     const std::vector<std::string>& ids,
     const std::string& origin,
-    base::android::JavaRef<jobject> j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   PageCriteria criteria;
   criteria.client_ids = getClientIds(namespaces, ids);
   criteria.request_origin = origin;
@@ -474,7 +474,7 @@ void OfflinePageBridge::SavePage(JavaRef<jobject> j_callback_obj,
 void OfflinePageBridge::PublishInternalPageByOfflineId(
     JNIEnv* env,
     const int64_t j_offline_id,
-    base::android::JavaRef<jobject> j_published_callback) {
+    JavaRef<jobject> j_published_callback) {
   OfflinePageModel* offline_page_model =
       OfflinePageModelFactory::GetForKey(key_);
   CHECK(offline_page_model, base::NotFatalUntil::M161);
@@ -489,7 +489,7 @@ void OfflinePageBridge::PublishInternalPageByOfflineId(
 void OfflinePageBridge::PublishInternalPageByGuid(
     JNIEnv* env,
     const std::string& guid,
-    base::android::JavaRef<jobject> j_published_callback) {
+    JavaRef<jobject> j_published_callback) {
   OfflinePageModel* offline_page_model =
       OfflinePageModelFactory::GetForKey(key_);
   CHECK(offline_page_model, base::NotFatalUntil::M161);
@@ -631,7 +631,7 @@ void OfflinePageBridge::GetLoadUrlParamsByOfflineId(
     JNIEnv* env,
     int64_t j_offline_id,
     int32_t launch_location,
-    base::android::JavaRef<jobject> j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
 
   offline_page_model_->GetPageByOfflineId(
@@ -646,7 +646,7 @@ void OfflinePageBridge::GetLoadUrlParamsByOfflineId(
 void OfflinePageBridge::GetLoadUrlParamsForOpeningMhtmlFileOrContent(
     JNIEnv* env,
     const std::string& url_spec,
-    base::android::JavaRef<jobject> j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   GURL url(url_spec);
   base::FilePath file_path;
   if (url.SchemeIsFile()) {
@@ -763,7 +763,7 @@ void OfflinePageBridge::GetPageBySizeAndDigestDone(
 }
 
 void OfflinePageBridge::NotifyIfDoneLoading() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_OfflinePageBridge_offlinePageModelLoaded(env, java_ref_);
 }
 

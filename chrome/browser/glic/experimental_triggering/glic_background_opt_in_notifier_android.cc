@@ -6,13 +6,13 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/glic/android/jni_headers/GlicExperimentalOptInBridge_jni.h"
@@ -159,7 +159,7 @@ bool BackgroundOptInNotifier::Show() {
   if (show_cb_for_testing_) {
     return show_cb_for_testing_.Run();
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_GlicExperimentalOptInBridge_show(env);
 }
 
@@ -168,7 +168,7 @@ void BackgroundOptInNotifier::Hide() {
     hide_cb_for_testing_.Run();
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlicExperimentalOptInBridge_hide(env);
 }
 

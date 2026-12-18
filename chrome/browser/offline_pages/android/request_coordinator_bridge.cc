@@ -13,14 +13,15 @@
 #include "chrome/browser/offline_pages/request_coordinator_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/offline_pages/core/background/request_coordinator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/RequestCoordinatorBridge_jni.h"
 #include "chrome/android/chrome_jni_headers/SavePageRequest_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_pages {
 namespace android {
@@ -30,7 +31,7 @@ namespace {
 void OnGetAllRequestsDone(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     std::vector<std::unique_ptr<SavePageRequest>> all_requests) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> j_result_obj =
       CreateJavaSavePageRequests(env, std::move(all_requests));
@@ -53,7 +54,7 @@ UpdateRequestResult ToUpdateRequestResult(ItemActionStatus status) {
 
 void OnRemoveRequestsDone(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
                           const MultipleItemStatuses& removed_request_results) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::vector<int> update_request_results;
   std::vector<int64_t> update_request_ids;
@@ -85,7 +86,7 @@ void SavePageLaterCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
 ScopedJavaLocalRef<jobjectArray> CreateJavaSavePageRequests(
     JNIEnv* env,
     const std::vector<std::unique_ptr<SavePageRequest>>& requests) {
-  ScopedJavaLocalRef<jclass> save_page_request_clazz = base::android::GetClass(
+  ScopedJavaLocalRef<jclass> save_page_request_clazz = jni_zero::GetClass(
       env, "org/chromium/chrome/browser/offlinepages/SavePageRequest");
   jobjectArray joa = env->NewObjectArray(
       requests.size(), save_page_request_clazz.obj(), nullptr);
@@ -109,7 +110,7 @@ ScopedJavaLocalRef<jobjectArray> CreateJavaSavePageRequests(
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& j_callback_obj,
+    JavaRef<jobject> j_callback_obj,
     const std::string& url_spec,
     const std::string& namespace_str,
     const std::string& client_id_str,
@@ -146,7 +147,7 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_GetRequestsInQueue(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
 
   RequestCoordinator* coordinator =
@@ -166,8 +167,8 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_GetRequestsInQueue(
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_RemoveRequestsFromQueue(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jlongArray>& j_request_ids_array,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jlongArray> j_request_ids_array,
+    JavaRef<jobject> j_callback_obj) {
   std::vector<int64_t> request_ids;
   base::android::JavaLongArrayToInt64Vector(env, j_request_ids_array,
                                             &request_ids);

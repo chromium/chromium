@@ -6,12 +6,12 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/incognito/jni_headers/IncognitoUtils_jni.h"
@@ -19,7 +19,7 @@
 namespace chrome::android {
 
 bool ShouldOpenIncognitoAsWindow() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_IncognitoUtils_shouldOpenIncognitoAsWindow(env);
 }
 

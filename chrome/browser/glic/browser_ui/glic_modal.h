@@ -17,7 +17,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 namespace views {
 class View;
@@ -73,7 +73,7 @@ class GlicModal {
 #if !BUILDFLAG(IS_ANDROID)
     std::unique_ptr<views::View> loading_view;
 #else
-    base::android::ScopedJavaGlobalRef<jobject> loading_view;
+    jni_zero::ScopedJavaGlobalRef<jobject> loading_view;
 #endif
 
     // When true, enables Blink auto-resize on the modal WebContents

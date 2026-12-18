@@ -7,13 +7,13 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/size.h"
 
 class Profile;
@@ -90,7 +90,7 @@ class GlicModalAndroid : public GlicModal,
   base::RepeatingCallback<void(gfx::Size)> on_available_size_changed_;
 
   std::unique_ptr<content::WebContents> modal_web_contents_;
-  base::android::ScopedJavaGlobalRef<jobject> java_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_coordinator_;
   base::OnceCallback<void(content::WebUI*)> on_webui_created_;
   base::OnceClosure on_closed_;
   base::CallbackListSubscription tab_will_detach_subscription_;

@@ -12,9 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
@@ -22,6 +19,7 @@
 #include "components/offline_pages/core/background/save_page_request.h"
 #include "components/offline_pages/core/offline_page_item.h"
 #include "components/offline_pages/core/offline_page_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
 class SimpleFactoryKey;
@@ -40,13 +38,13 @@ namespace android {
 class OfflinePageBridge : public OfflinePageModel::Observer,
                           public base::SupportsUserData::Data {
  public:
-  static base::android::ScopedJavaLocalRef<jobject> ConvertToJavaOfflinePage(
+  static jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaOfflinePage(
       JNIEnv* env,
       const OfflinePageItem& offline_page);
 
   static void AddOfflinePageItemsToJavaList(
       JNIEnv* env,
-      base::android::JavaRef<jobject> j_result_obj,
+      jni_zero::JavaRef<jobject> j_result_obj,
       const std::vector<OfflinePageItem>& offline_pages);
 
   static std::string GetEncodedOriginApp(
@@ -68,46 +66,46 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
   void OfflinePageDeleted(const OfflinePageItem& item) override;
 
   void GetAllPages(JNIEnv* env,
-                   base::android::JavaRef<jobject> j_result_obj,
-                   base::android::JavaRef<jobject> j_callback_obj);
+                   jni_zero::JavaRef<jobject> j_result_obj,
+                   jni_zero::JavaRef<jobject> j_callback_obj);
 
   void GetPageByOfflineId(JNIEnv* env,
                           int64_t offline_id,
-                          base::android::JavaRef<jobject> j_callback_obj);
+                          jni_zero::JavaRef<jobject> j_callback_obj);
 
   void DeletePagesByClientId(const std::vector<std::string>& namespaces,
                              const std::vector<std::string>& ids,
-                             base::android::JavaRef<jobject> j_callback_obj);
+                             jni_zero::JavaRef<jobject> j_callback_obj);
 
   void DeletePagesByClientIdAndOrigin(
       const std::vector<std::string>& namespaces,
       const std::vector<std::string>& ids,
       const std::string& origin,
-      base::android::JavaRef<jobject> j_callback_obj);
+      jni_zero::JavaRef<jobject> j_callback_obj);
 
   void DeletePagesByOfflineId(std::vector<int64_t>&& offline_ids,
-                              base::android::JavaRef<jobject> j_callback_obj);
+                              jni_zero::JavaRef<jobject> j_callback_obj);
 
-  void GetPagesByClientId(base::android::JavaRef<jobject> j_result_obj,
+  void GetPagesByClientId(jni_zero::JavaRef<jobject> j_result_obj,
                           const std::vector<std::string>& namespaces,
                           const std::vector<std::string>& ids,
-                          base::android::JavaRef<jobject> j_callback_obj);
+                          jni_zero::JavaRef<jobject> j_callback_obj);
 
   void GetPagesByRequestOrigin(JNIEnv* env,
-                               base::android::JavaRef<jobject> j_result_obj,
+                               jni_zero::JavaRef<jobject> j_result_obj,
                                const std::string& request_origin,
-                               base::android::JavaRef<jobject> j_callback_obj);
+                               jni_zero::JavaRef<jobject> j_callback_obj);
 
   void GetPagesByNamespace(JNIEnv* env,
-                           base::android::JavaRef<jobject> j_result_obj,
+                           jni_zero::JavaRef<jobject> j_result_obj,
                            const std::string& namespace_str,
-                           base::android::JavaRef<jobject> j_callback_obj);
+                           jni_zero::JavaRef<jobject> j_callback_obj);
 
   void SelectPageForOnlineUrl(const GURL& online_url,
                               int tab_id,
-                              base::android::JavaRef<jobject> j_callback_obj);
+                              jni_zero::JavaRef<jobject> j_callback_obj);
 
-  void SavePage(base::android::JavaRef<jobject> j_callback_obj,
+  void SavePage(jni_zero::JavaRef<jobject> j_callback_obj,
                 content::WebContents* web_contents,
                 const std::string& namespace_str,
                 const std::string& client_id,
@@ -116,12 +114,12 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
   void PublishInternalPageByOfflineId(
       JNIEnv* env,
       const int64_t j_offline_id,
-      base::android::JavaRef<jobject> j_published_callback);
+      jni_zero::JavaRef<jobject> j_published_callback);
 
   void PublishInternalPageByGuid(
       JNIEnv* env,
       const std::string& guid,
-      base::android::JavaRef<jobject> j_published_callback);
+      jni_zero::JavaRef<jobject> j_published_callback);
 
   bool IsShowingOfflinePreview(content::WebContents* web_contents);
 
@@ -137,7 +135,7 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
                         int ui_action,
                         const std::string& origin);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref() { return java_ref_; }
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref() { return java_ref_; }
 
   bool IsOfflinePage(content::WebContents* web_contents);
 
@@ -145,20 +143,19 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
 
   bool IsTemporaryNamespace(const std::string& name_space);
 
-  base::android::ScopedJavaLocalRef<jobject> GetOfflinePage(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOfflinePage(
       JNIEnv* env,
       content::WebContents* web_contents);
 
-  void GetLoadUrlParamsByOfflineId(
-      JNIEnv* env,
-      int64_t j_offline_id,
-      int32_t launch_location,
-      base::android::JavaRef<jobject> j_callback_obj);
+  void GetLoadUrlParamsByOfflineId(JNIEnv* env,
+                                   int64_t j_offline_id,
+                                   int32_t launch_location,
+                                   jni_zero::JavaRef<jobject> j_callback_obj);
 
   void GetLoadUrlParamsForOpeningMhtmlFileOrContent(
       JNIEnv* env,
       const std::string& url_spec,
-      base::android::JavaRef<jobject> j_callback_obj);
+      jni_zero::JavaRef<jobject> j_callback_obj);
 
   bool IsShowingTrustedOfflinePage(content::WebContents* web_contents);
 
@@ -169,34 +166,34 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
  private:
   void GetPageByOfflineIdDone(
       offline_items_collection::LaunchLocation launch_location,
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
       const OfflinePageItem* offline_page);
 
   void GetSizeAndComputeDigestDone(
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
       const GURL& intent_url,
       std::pair<int64_t, std::string> size_and_digest);
 
   void GetPageBySizeAndDigestDone(
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
       const GURL& intent_url,
       const std::vector<OfflinePageItem>& offline_pages);
 
   void NotifyIfDoneLoading() const;
 
-  base::android::ScopedJavaLocalRef<jobject> CreateClientId(
+  jni_zero::ScopedJavaLocalRef<jobject> CreateClientId(
       JNIEnv* env,
       const ClientId& clientId) const;
 
   void PublishInternalArchive(
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
       const OfflinePageItem* offline_pages);
 
   void PublishInternalArchiveOfFirstItem(
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
       const std::vector<OfflinePageItem>& offline_pages);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   // Not owned.
   raw_ptr<SimpleFactoryKey> key_;
   // Not owned.

@@ -9,10 +9,8 @@
 #include <utility>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -23,6 +21,7 @@
 #include "components/offline_pages/core/model/offline_page_model_utils.h"
 #include "components/offline_pages/core/offline_page_archive_publisher.h"
 #include "components/offline_pages/core/offline_store_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/OfflinePageArchivePublisherBridge_jni.h"
@@ -31,7 +30,7 @@ namespace offline_pages {
 
 namespace {
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 using offline_pages::SavePageResult;
 
 // Creates a singleton Delegate.
@@ -143,7 +142,7 @@ void OfflinePageArchivePublisherImpl::UnpublishArchives(
 // Delegate implementation using Android download manager.
 
 bool OfflinePageArchivePublisherImpl::Delegate::IsDownloadManagerInstalled() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_installed =
       Java_OfflinePageArchivePublisherBridge_isAndroidDownloadManagerInstalled(
           env);
@@ -153,7 +152,7 @@ bool OfflinePageArchivePublisherImpl::Delegate::IsDownloadManagerInstalled() {
 PublishArchiveResult
 OfflinePageArchivePublisherImpl::Delegate::AddCompletedDownload(
     const OfflinePageItem& page) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (ShouldUseDownloadsCollection()) {
     base::FilePath new_file_path = base::FilePath(
@@ -193,7 +192,7 @@ OfflinePageArchivePublisherImpl::Delegate::AddCompletedDownload(
 
 int OfflinePageArchivePublisherImpl::Delegate::Remove(
     const std::vector<int64_t>& android_download_manager_ids) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Build a JNI array with our ID data.
   ScopedJavaLocalRef<jlongArray> j_ids =
       base::android::ToJavaLongArray(env, android_download_manager_ids);

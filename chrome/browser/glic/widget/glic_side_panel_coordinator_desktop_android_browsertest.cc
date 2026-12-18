@@ -4,7 +4,6 @@
 
 #include "chrome/browser/glic/public/widget/glic_side_panel_coordinator_desktop_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/test/test_timeouts.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -22,6 +21,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 using ::testing::_;
@@ -252,7 +252,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Dismiss the first toast.
   first_toast->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::TIMER));
 
   // Expect a second toast to be enqueued when "ShowDeferred" is triggered

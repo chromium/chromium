@@ -7,9 +7,7 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
@@ -31,6 +29,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/test/test_support_jni_headers/FamilyInfoFeedbackSourceTestBridge_jni.h"
@@ -60,7 +59,7 @@ class FamilyInfoFeedbackSourceForChildFilterBehaviorTest
     : public testing::TestWithParam<supervised_user::WebFilterType> {
  public:
   FamilyInfoFeedbackSourceForChildFilterBehaviorTest()
-      : env_(base::android::AttachCurrentThread()) {}
+      : env_(jni_zero::AttachCurrentThread()) {}
 
   void SetUp() override {
     TestingProfile::Builder builder;
@@ -119,13 +118,13 @@ class FamilyInfoFeedbackSourceForChildFilterBehaviorTest
 
  private:
   // Creates a Java instance of FamilyInfoFeedbackSource.
-  base::android::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
+  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
     return Java_FamilyInfoFeedbackSourceTestBridge_createFamilyInfoFeedbackSource(
         env_, profile_.get());
   }
 
   content::BrowserTaskEnvironment task_environment_;
-  base::android::ScopedJavaLocalRef<jobject> j_feedback_source_;
+  jni_zero::ScopedJavaLocalRef<jobject> j_feedback_source_;
   raw_ptr<JNIEnv> env_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;
@@ -187,7 +186,7 @@ INSTANTIATE_TEST_SUITE_P(
 class FamilyInfoFeedbackSourceTest
     : public testing::TestWithParam<kidsmanagement::FamilyRole> {
  public:
-  FamilyInfoFeedbackSourceTest() : env_(base::android::AttachCurrentThread()) {}
+  FamilyInfoFeedbackSourceTest() : env_(jni_zero::AttachCurrentThread()) {}
 
   void SetUp() override {
     TestingProfile::Builder builder;
@@ -251,14 +250,14 @@ class FamilyInfoFeedbackSourceTest
 
  private:
   // Creates a Java instance of FamilyInfoFeedbackSource.
-  base::android::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
+  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
     return Java_FamilyInfoFeedbackSourceTestBridge_createFamilyInfoFeedbackSource(
         env_, profile_.get());
   }
 
   content::BrowserTaskEnvironment task_environment_;
 
-  base::android::ScopedJavaLocalRef<jobject> j_feedback_source_;
+  jni_zero::ScopedJavaLocalRef<jobject> j_feedback_source_;
   raw_ptr<JNIEnv> env_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;

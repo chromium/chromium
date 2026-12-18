@@ -7,10 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/finds/core/finds_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace finds {
 
@@ -34,11 +34,11 @@ class FindsServiceAndroid : public FindsService::Observer,
   // JNI method called by Java to potentially reschedule pending notifications.
   void MaybeRescheduleNotifications(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
   raw_ptr<FindsService> service_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace finds

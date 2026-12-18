@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/android/tab_android.h"
 #include "content/public/browser/browser_thread.h"
@@ -39,7 +38,7 @@ void GlicInstanceHelper::NotifyJavaInstanceChanged() {
       GetTaskId().value_or(0));
 }
 
-base::android::ScopedJavaLocalRef<jobject> GlicInstanceHelper::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<jobject> GlicInstanceHelper::GetJavaObject() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   intptr_t native_ptr = reinterpret_cast<intptr_t>(this);
@@ -52,8 +51,9 @@ base::android::ScopedJavaLocalRef<jobject> GlicInstanceHelper::GetJavaObject() {
       GetTaskId().value_or(0));
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
-JNI_GlicInstanceHelper_GetForTab(JNIEnv* env, TabAndroid* tab) {
+static jni_zero::ScopedJavaLocalRef<jobject> JNI_GlicInstanceHelper_GetForTab(
+    JNIEnv* env,
+    TabAndroid* tab) {
   if (!tab) {
     return nullptr;
   }

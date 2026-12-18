@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -35,15 +34,16 @@
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/notifications/jni_headers/NotificationSettingsBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 constexpr char kPendingChannelId[] = "pending";
@@ -207,7 +207,7 @@ class ChannelsRuleIterator : public content_settings::RuleIterator {
 static void JNI_NotificationSettingsBridge_OnGetSiteChannelsDone(
     JNIEnv* env,
     int64_t callback_id,
-    const JavaRef<jobjectArray>& j_channels) {
+    JavaRef<jobjectArray> j_channels) {
   std::vector<NotificationChannel> channels;
   for (auto jchannel : j_channels.CreateView(env)) {
     channels.emplace_back(Java_SiteChannel_getId(env, jchannel),

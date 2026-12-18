@@ -39,9 +39,9 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/OfflinePageEvaluationBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace network {
 class NetworkQualityTracker;
@@ -57,7 +57,7 @@ constexpr base::FilePath::CharType kTestRequestQueueDirname[] =
 
 static void JNI_OfflinePageEvaluationBridge_ToJavaOfflinePageList(
     JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
+    JavaRef<jobject> j_result_obj,
     const std::vector<OfflinePageItem>& offline_pages) {
   for (const OfflinePageItem& offline_page : offline_pages) {
     Java_OfflinePageEvaluationBridge_createOfflinePageAndAddToList(
@@ -87,7 +87,7 @@ static ScopedJavaLocalRef<jobjectArray>
 JNI_OfflinePageEvaluationBridge_CreateJavaSavePageRequests(
     JNIEnv* env,
     std::vector<std::unique_ptr<SavePageRequest>> requests) {
-  ScopedJavaLocalRef<jclass> save_page_request_clazz = base::android::GetClass(
+  ScopedJavaLocalRef<jclass> save_page_request_clazz = jni_zero::GetClass(
       env, "org/chromium/chrome/browser/offlinepages/SavePageRequest");
   jobjectArray joa = env->NewObjectArray(
       requests.size(), save_page_request_clazz.obj(), nullptr);
@@ -107,7 +107,7 @@ void GetAllPagesCallback(
     const ScopedJavaGlobalRef<jobject>& j_result_obj,
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     const OfflinePageModel::MultipleOfflinePageItemResult& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   JNI_OfflinePageEvaluationBridge_ToJavaOfflinePageList(env, j_result_obj,
                                                         result);
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_result_obj);
@@ -116,7 +116,7 @@ void GetAllPagesCallback(
 void OnGetAllRequestsDone(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     std::vector<std::unique_ptr<SavePageRequest>> all_requests) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> j_result_obj =
       JNI_OfflinePageEvaluationBridge_CreateJavaSavePageRequests(
@@ -186,7 +186,7 @@ RequestCoordinator* GetRequestCoordinator(Profile* profile,
 static jni_zero::JniUniquePtr<OfflinePageEvaluationBridge>
 JNI_OfflinePageEvaluationBridge_CreateBridgeForProfile(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     Profile* profile,
     const bool j_use_evaluation_scheduler) {
   OfflinePageModel* offline_page_model =
@@ -204,7 +204,7 @@ JNI_OfflinePageEvaluationBridge_CreateBridgeForProfile(
 
 OfflinePageEvaluationBridge::OfflinePageEvaluationBridge(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     content::BrowserContext* browser_context,
     OfflinePageModel* offline_page_model,
     RequestCoordinator* request_coordinator)
@@ -242,7 +242,7 @@ void OfflinePageEvaluationBridge::OfflinePageDeleted(
 
 // Implement RequestCoordinator::Observer
 void OfflinePageEvaluationBridge::OnAdded(const SavePageRequest& request) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = weak_java_ref_.get(env);
   if (obj.is_null())
     return;
@@ -254,7 +254,7 @@ void OfflinePageEvaluationBridge::OnAdded(const SavePageRequest& request) {
 void OfflinePageEvaluationBridge::OnCompleted(
     const SavePageRequest& request,
     RequestNotifier::BackgroundSavePageResult status) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = weak_java_ref_.get(env);
   if (obj.is_null())
     return;
@@ -265,7 +265,7 @@ void OfflinePageEvaluationBridge::OnCompleted(
 }
 
 void OfflinePageEvaluationBridge::OnChanged(const SavePageRequest& request) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = weak_java_ref_.get(env);
   if (obj.is_null())
     return;
@@ -279,17 +279,16 @@ void OfflinePageEvaluationBridge::OnNetworkProgress(
     int64_t received_bytes) {}
 
 void OfflinePageEvaluationBridge::CustomLog(const std::string& message) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = weak_java_ref_.get(env);
   if (obj.is_null())
     return;
   Java_OfflinePageEvaluationBridge_log(env, obj, kNativeTag, message);
 }
 
-void OfflinePageEvaluationBridge::GetAllPages(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
-    const JavaRef<jobject>& j_callback_obj) {
+void OfflinePageEvaluationBridge::GetAllPages(JNIEnv* env,
+                                              JavaRef<jobject> j_result_obj,
+                                              JavaRef<jobject> j_callback_obj) {
   CHECK(j_result_obj, base::NotFatalUntil::M161);
   CHECK(j_callback_obj, base::NotFatalUntil::M161);
 
@@ -302,7 +301,7 @@ void OfflinePageEvaluationBridge::GetAllPages(
 
 bool OfflinePageEvaluationBridge::PushRequestProcessing(
     JNIEnv* env,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
   CHECK(request_coordinator_, base::NotFatalUntil::M161);
   base::android::RunBooleanCallbackAndroid(j_callback_obj, false);
@@ -328,7 +327,7 @@ void OfflinePageEvaluationBridge::SavePageLater(const std::string& url,
 
 void OfflinePageEvaluationBridge::GetRequestsInQueue(
     JNIEnv* env,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
   request_coordinator_->GetAllRequests(
       base::BindOnce(&OnGetAllRequestsDone, j_callback_ref));
@@ -336,14 +335,14 @@ void OfflinePageEvaluationBridge::GetRequestsInQueue(
 
 void OfflinePageEvaluationBridge::RemoveRequestsFromQueue(
     const std::vector<int64_t>& request_ids,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
   request_coordinator_->RemoveRequests(
       request_ids, base::BindOnce(&OnRemoveRequestsDone, j_callback_ref));
 }
 
 void OfflinePageEvaluationBridge::NotifyIfDoneLoading() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> obj = weak_java_ref_.get(env);
   if (obj.is_null())
     return;

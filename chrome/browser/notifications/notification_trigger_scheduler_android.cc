@@ -20,7 +20,7 @@ static void JNI_NotificationTriggerScheduler_TriggerNotifications(JNIEnv* env) {
 
 NotificationTriggerSchedulerAndroid::NotificationTriggerSchedulerAndroid() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   java_notification_trigger_scheduler_.Reset(
       Java_NotificationTriggerScheduler_getInstance(env));

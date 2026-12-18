@@ -8,12 +8,12 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/media_stream_request.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Android-specific implementation of MediaStreamUI for tab sharing state
 // (capturee).
@@ -47,7 +47,7 @@ class TabSharingUIAndroid : public MediaStreamUI {
   const content::DesktopMediaID media_id_;
   const bool app_preferred_current_tab_;
   std::unique_ptr<content::MediaStreamUI> tab_capture_indicator_ui_;
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 };
 
 #endif  // CHROME_BROWSER_MEDIA_ANDROID_TAB_SHARING_UI_ANDROID_H_

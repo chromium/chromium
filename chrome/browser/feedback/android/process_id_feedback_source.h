@@ -7,10 +7,9 @@
 
 #include <map>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/process/process_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace chrome {
 namespace android {
@@ -21,13 +20,12 @@ namespace android {
 class ProcessIdFeedbackSource
     : public base::RefCountedThreadSafe<ProcessIdFeedbackSource> {
  public:
-  ProcessIdFeedbackSource(JNIEnv* env,
-                          const base::android::JavaRef<jobject>& obj);
+  ProcessIdFeedbackSource(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
 
   ProcessIdFeedbackSource(const ProcessIdFeedbackSource&) = delete;
   ProcessIdFeedbackSource& operator=(const ProcessIdFeedbackSource&) = delete;
 
-  base::android::ScopedJavaLocalRef<jlongArray> GetProcessIdsForType(
+  jni_zero::ScopedJavaLocalRef<jlongArray> GetProcessIdsForType(
       JNIEnv* env,
       int32_t process_type);
   void PrepareProcessIds();
@@ -37,7 +35,7 @@ class ProcessIdFeedbackSource
   ~ProcessIdFeedbackSource();
 
   std::map<int, std::vector<base::ProcessHandle>> process_ids_;
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 };
 
 }  // namespace android

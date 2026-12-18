@@ -20,17 +20,16 @@
 #include "chrome/android/chrome_jni_headers/NotificationSuspender_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserContext;
 using content::NotificationResourceData;
 using content::PlatformNotificationContext;
 using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace {
 
 SkBitmap ExtractImage(JNIEnv* env,
-                      const JavaRef<jobjectArray>& j_resources,
+                      JavaRef<jobjectArray> j_resources,
                       int index) {
   auto j_image = jni_zero::AdoptRef(
       env, env->GetObjectArrayElement(j_resources.obj(), index));
@@ -41,7 +40,7 @@ SkBitmap ExtractImage(JNIEnv* env,
 
 std::vector<blink::NotificationResources> ParseResources(
     JNIEnv* env,
-    const JavaRef<jobjectArray>& j_resources) {
+    JavaRef<jobjectArray> j_resources) {
   // Resources is an array of bitmaps with the following order:
   // [icon, badge, image, icon, badge, image, ...]
   int resource_count = env->GetArrayLength(j_resources.obj());
@@ -75,9 +74,9 @@ PlatformNotificationContext* GetContext(Profile* profile, const GURL& origin) {
 static void JNI_NotificationSuspender_StoreNotificationResources(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobjectArray>& j_notification_ids,
-    const JavaRef<jobjectArray>& j_origins,
-    const JavaRef<jobjectArray>& j_resources) {
+    JavaRef<jobjectArray> j_notification_ids,
+    JavaRef<jobjectArray> j_origins,
+    JavaRef<jobjectArray> j_resources) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(profile, base::NotFatalUntil::M161);
 

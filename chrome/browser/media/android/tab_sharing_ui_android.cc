@@ -7,7 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -44,7 +43,7 @@ TabSharingUIAndroid::TabSharingUIAndroid(
 TabSharingUIAndroid::~TabSharingUIAndroid() {
   StopSharing();
   if (java_bridge_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_TabSharingUiBridge_destroy(env, java_bridge_);
     java_bridge_.Reset();
   }
@@ -125,7 +124,7 @@ gfx::NativeViewId TabSharingUIAndroid::OnStarted(
     if (capturer_web_contents_ &&
         base::FeatureList::IsEnabled(
             chrome::android::kTabSharingToolbarAndroid)) {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       java_bridge_ = Java_TabSharingUiBridge_create(
           env, jni_zero::MakeRaw(this), capturer_web_contents_.get(),
           web_contents, !source_callback_.is_null(),

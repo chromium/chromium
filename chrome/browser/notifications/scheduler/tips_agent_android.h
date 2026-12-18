@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/notifications/scheduler/public/notification_data.h"
 #include "chrome/browser/notifications/scheduler/public/notification_scheduler_types.h"
 #include "chrome/browser/notifications/scheduler/public/tips_agent.h"

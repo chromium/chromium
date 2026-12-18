@@ -6,13 +6,12 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/media/webrtc/desktop_media_list.h"
 #include "chrome/browser/media/webrtc/desktop_media_picker.h"
 #include "content/public/browser/desktop_media_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class MediaCapturePickerManagerBridge {
  public:
@@ -51,7 +50,7 @@ class MediaCapturePickerManagerBridge {
   DesktopMediaList::WebContentsFilter web_contents_filter_;
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // The number of windows/ screens media source have been selected. This is
   // used to generate an unique media id.

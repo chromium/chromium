@@ -38,13 +38,11 @@
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TipsAgent_jni.h"
 #include "chrome/browser/tips/android/jni_headers/TipsSchedulerBridge_jni.h"
-
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 

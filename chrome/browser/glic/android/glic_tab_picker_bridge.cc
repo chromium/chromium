@@ -8,12 +8,12 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniTrait / ToJniTrait.
@@ -80,7 +80,7 @@ void GlicTabPickerBridge::OpenTabPicker(
     }
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto on_picker_done =
       base::BindOnce(&OnTabPickerCompleted, already_selected_tabs,
                      sharing_manager, std::move(on_complete_callback));

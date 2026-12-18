@@ -6,10 +6,8 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/feed/feed_service_factory.h"
@@ -20,6 +18,7 @@
 #include "components/feed/core/v2/public/feed_service.h"
 #include "components/metrics/metrics_service.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/feed/android/jni_headers/FeedServiceBridge_jni.h"
@@ -84,12 +83,12 @@ static bool JNI_FeedServiceBridge_IsSignedIn(JNIEnv* env, Profile* profile) {
 }
 
 std::string FeedServiceBridge::GetLanguageTag() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_FeedServiceBridge_getLanguageTag(env);
 }
 
 DisplayMetrics FeedServiceBridge::GetDisplayMetrics() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<double> numbers;
   base::android::JavaDoubleArrayToDoubleVector(
       env, Java_FeedServiceBridge_getDisplayMetrics(env), &numbers);
@@ -102,12 +101,12 @@ DisplayMetrics FeedServiceBridge::GetDisplayMetrics() {
 }
 
 void FeedServiceBridge::ClearAll(Profile& profile) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FeedServiceBridge_clearAll(env, &profile);
 }
 
 void FeedServiceBridge::PrefetchImage(const GURL& url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FeedServiceBridge_prefetchImage(env, url.spec());
 }
 

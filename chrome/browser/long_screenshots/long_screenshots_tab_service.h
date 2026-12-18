@@ -8,8 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -20,6 +18,7 @@
 #include "components/paint_preview/browser/paint_preview_policy.h"
 #include "components/paint_preview/common/mojom/paint_preview_types.mojom.h"
 #include "content/public/browser/frame_tree_node_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/re2/src/re2/re2.h"
 
 namespace content {
@@ -92,8 +91,8 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
   // JNI wrapped versions of the above methods
   void CaptureTabAndroid(JNIEnv* env,
                          int32_t j_tab_id,
-                         const base::android::JavaRef<jobject>& j_gurl,
-                         const base::android::JavaRef<jobject>& j_web_contents,
+                         jni_zero::JavaRef<jobject> j_gurl,
+                         jni_zero::JavaRef<jobject> j_web_contents,
                          int32_t clip_x,
                          int32_t clip_y,
                          int32_t clip_width,
@@ -103,7 +102,7 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
                          int32_t override_y_coordinate);
   void LongScreenshotsClosedAndroid(JNIEnv* env);
 
-  base::android::ScopedJavaGlobalRef<jobject> GetJavaRef() { return java_ref_; }
+  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaRef() { return java_ref_; }
 
  private:
   friend class LongScreenshotsTabServiceTest;
@@ -137,7 +136,7 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
   const re2::RE2 google_news_path_regex_;
 
   base::ScopedClosureRunner capture_handle_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 
   base::MemoryConsumerRegistration memory_consumer_registration_;
 

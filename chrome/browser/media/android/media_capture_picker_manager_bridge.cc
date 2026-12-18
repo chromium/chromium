@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/media/webrtc/capture_policy_utils.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
@@ -18,19 +17,17 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/MediaCapturePickerManagerBridge_jni.h"
 
-using base::android::JavaRef;
-
 int MediaCapturePickerManagerBridge::next_fake_id_ = 1;
 
 MediaCapturePickerManagerBridge::MediaCapturePickerManagerBridge() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_MediaCapturePickerManagerBridge_create(
       env, jni_zero::MakeRaw(this)));
 }
 
 MediaCapturePickerManagerBridge::~MediaCapturePickerManagerBridge() {
-  Java_MediaCapturePickerManagerBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+  Java_MediaCapturePickerManagerBridge_destroy(jni_zero::AttachCurrentThread(),
+                                               java_object_);
 }
 
 void MediaCapturePickerManagerBridge::Show(
@@ -41,7 +38,7 @@ void MediaCapturePickerManagerBridge::Show(
   callback_ = std::move(callback);
   web_contents_filter_ = params.includable_web_contents_filter;
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_MediaCapturePickerManagerBridge_showDialog(
       env, java_object_, params.web_contents, params.app_name,
       params.target_name, params.request_audio, params.exclude_system_audio,

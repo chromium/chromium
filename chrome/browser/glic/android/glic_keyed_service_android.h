@@ -8,10 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
 class GURL;
@@ -105,7 +105,7 @@ class GlicKeyedServiceAndroid : public base::SupportsUserData::Data {
   void OnAllowedStateChanged();
 
   // Returns the GlicKeyedServiceImpl java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
   // Not owned.
@@ -113,7 +113,7 @@ class GlicKeyedServiceAndroid : public base::SupportsUserData::Data {
 
   // A reference to the Java counterpart of this class. See
   // GlicKeyedServiceImpl.java.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   base::CallbackListSubscription global_show_hide_subscription_;
   base::CallbackListSubscription web_actuation_pref_subscription_;

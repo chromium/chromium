@@ -8,10 +8,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/test_support_jni_headers/ScreenshotCaptureTestHelper_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace {
-base::android::ScopedJavaGlobalRef<jobject> java_handler_for_testing_;
+jni_zero::ScopedJavaGlobalRef<jobject> java_handler_for_testing_;
 }
 
 namespace gesturenav {
@@ -20,7 +20,7 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
                                         const SkBitmap& bitmap,
                                         bool requested,
                                         SkBitmap& out_override_bitmap) {
-  base::android::ScopedJavaLocalRef<jobject> override_bitmap =
+  jni_zero::ScopedJavaLocalRef<jobject> override_bitmap =
       Java_ScreenshotCaptureTestHelper_onNavScreenshotAvailable(
           jni_zero::AttachCurrentThread(), java_handler_for_testing_,
           nav_entry_index,
@@ -39,9 +39,8 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
 
 static void JNI_ScreenshotCaptureTestHelper_SetNavScreenshotCallbackForTesting(
     JNIEnv* env,
-    const JavaRef<jobject>& jhandler) {
-  java_handler_for_testing_ =
-      base::android::ScopedJavaGlobalRef<jobject>(jhandler);
+    JavaRef<jobject> jhandler) {
+  java_handler_for_testing_ = jni_zero::ScopedJavaGlobalRef<jobject>(jhandler);
   content::NavigationTransitionTestUtils::SetNavScreenshotCallbackForTesting(
       base::BindRepeating(OnNavScreenshotAvailableForTesting));
 }

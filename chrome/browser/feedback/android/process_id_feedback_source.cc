@@ -19,10 +19,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/feedback/android/jni_headers/ProcessIdFeedbackSource_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserThread;
 using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace chrome {
 namespace android {
@@ -32,14 +32,14 @@ static int64_t JNI_ProcessIdFeedbackSource_GetCurrentPid(JNIEnv* env) {
 }
 
 static void JNI_ProcessIdFeedbackSource_Start(JNIEnv* env,
-                                              const JavaRef<jobject>& obj) {
+                                              JavaRef<jobject> obj) {
   scoped_refptr<ProcessIdFeedbackSource> source =
       new ProcessIdFeedbackSource(env, obj);
   source->PrepareProcessIds();
 }
 
 ProcessIdFeedbackSource::ProcessIdFeedbackSource(JNIEnv* env,
-                                                 const JavaRef<jobject>& obj)
+                                                 JavaRef<jobject> obj)
     : java_ref_(env, obj) {}
 
 ProcessIdFeedbackSource::~ProcessIdFeedbackSource() = default;

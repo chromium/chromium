@@ -9,12 +9,11 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/offline_pages/core/background/request_coordinator.h"
 #include "components/offline_pages/core/background/request_notifier.h"
 #include "components/offline_pages/core/offline_event_logger.h"
 #include "components/offline_pages/core/offline_page_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class BrowserContext;
@@ -32,7 +31,7 @@ class OfflinePageEvaluationBridge : public OfflinePageModel::Observer,
                                     public OfflineEventLogger::Client {
  public:
   OfflinePageEvaluationBridge(JNIEnv* env,
-                              const base::android::JavaRef<jobject>& obj,
+                              jni_zero::JavaRef<jobject> obj,
                               content::BrowserContext* browser_context,
                               OfflinePageModel* offline_page_model,
                               RequestCoordinator* request_coordinator);
@@ -62,24 +61,21 @@ class OfflinePageEvaluationBridge : public OfflinePageModel::Observer,
 
   // Gets all pages in offline page model.
   void GetAllPages(JNIEnv* env,
-                   const base::android::JavaRef<jobject>& j_result_obj,
-                   const base::android::JavaRef<jobject>& j_callback_obj);
+                   jni_zero::JavaRef<jobject> j_result_obj,
+                   jni_zero::JavaRef<jobject> j_callback_obj);
 
   // Return true if processing starts and callback is expected to be called.
   // False otherwise.
-  bool PushRequestProcessing(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  bool PushRequestProcessing(JNIEnv* env,
+                             jni_zero::JavaRef<jobject> j_callback_obj);
 
   // Gets all the requests in the queue.
-  void GetRequestsInQueue(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void GetRequestsInQueue(JNIEnv* env,
+                          jni_zero::JavaRef<jobject> j_callback_obj);
 
   // Removes the requests from the queue.
-  void RemoveRequestsFromQueue(
-      const std::vector<int64_t>& request_ids,
-      const base::android::JavaRef<jobject>& j_callback_obj);
+  void RemoveRequestsFromQueue(const std::vector<int64_t>& request_ids,
+                               jni_zero::JavaRef<jobject> j_callback_obj);
 
   void SavePageLater(const std::string& url,
                      const std::string& name_space,
@@ -89,11 +85,11 @@ class OfflinePageEvaluationBridge : public OfflinePageModel::Observer,
  private:
   void NotifyIfDoneLoading() const;
 
-  base::android::ScopedJavaLocalRef<jobject> CreateClientId(
+  jni_zero::ScopedJavaLocalRef<jobject> CreateClientId(
       JNIEnv* env,
       const ClientId& clientId) const;
 
-  JavaObjectWeakGlobalRef weak_java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_ref_;
   // Not owned.
   content::BrowserContext* browser_context_;
   // Not owned.

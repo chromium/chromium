@@ -4,7 +4,6 @@
 
 #include "chrome/browser/lookalikes/safety_tip_message_delegate_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/browser/android/resource_mapper.h"
@@ -14,6 +13,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace {
@@ -101,7 +101,7 @@ void SafetyTipMessageDelegateAndroidTest::DismissMessage() {
   EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
   delegate_.DismissInternal();
@@ -109,12 +109,12 @@ void SafetyTipMessageDelegateAndroidTest::DismissMessage() {
 }
 
 void SafetyTipMessageDelegateAndroidTest::TriggerPrimaryButtonClick() {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 }
 
 void SafetyTipMessageDelegateAndroidTest::TriggerSecondaryButtonClick() {
   GetMessageWrapper()->HandleSecondaryActionClick(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 TEST_F(SafetyTipMessageDelegateAndroidTest, DismissOnNoAction) {

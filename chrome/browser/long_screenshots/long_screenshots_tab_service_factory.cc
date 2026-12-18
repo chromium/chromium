@@ -6,14 +6,13 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "build/build_config.h"
 #include "chrome/browser/long_screenshots/long_screenshots_tab_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "components/keyed_service/core/simple_dependency_manager.h"
 #include "components/keyed_service/core/simple_factory_key.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/share/android/jni_headers/LongScreenshotsTabServiceFactory_jni.h"
@@ -62,14 +61,14 @@ SimpleFactoryKey* LongScreenshotsTabServiceFactory::GetKeyToUse(
   return key;
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_LongScreenshotsTabServiceFactory_GetServiceInstanceForProfile(
     Profile* profile) {
-  base::android::ScopedJavaGlobalRef<jobject> java_ref =
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref =
       LongScreenshotsTabServiceFactory::GetServiceInstance(
           profile->GetProfileKey())
           ->GetJavaRef();
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref);
 }
 
 }  // namespace long_screenshots

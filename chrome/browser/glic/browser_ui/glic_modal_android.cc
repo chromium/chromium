@@ -10,7 +10,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -77,7 +76,7 @@ GlicModalAndroid::~GlicModalAndroid() {
   tab_will_become_hidden_subscription_ = {};
   on_closed_.Reset();
   if (java_coordinator_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_GlicModalCoordinator_onNativeDestroyed(env, java_coordinator_);
     java_coordinator_.Reset();
   }
@@ -116,8 +115,8 @@ bool GlicModalAndroid::ShowInternal(tabs::TabInterface& tab,
     }
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_obj =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_obj =
       Java_GlicModalCoordinator_show(
           env, jni_zero::MakeRaw(this), window_android,
           modal_web_contents_.get(), params.portrait_max_size_dp.width(),
@@ -159,7 +158,7 @@ void GlicModalAndroid::Close() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlicModalCoordinator_dismiss(env, java_coordinator_);
 }
 
@@ -170,7 +169,7 @@ void GlicModalAndroid::ShowContent() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlicModalCoordinator_showContent(env, java_coordinator_);
 }
 
@@ -183,7 +182,7 @@ void GlicModalAndroid::SimulateDismissingForTesting() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlicModalCoordinator_simulateDismissingForTesting(  // IN-TEST
       env, java_coordinator_);
 }
@@ -194,7 +193,7 @@ void GlicModalAndroid::ResizeDueToAutoResize(content::WebContents* source,
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlicModalCoordinator_onContentSizeChanged(env, java_coordinator_,
                                                  new_size.height());
 }

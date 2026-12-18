@@ -9,7 +9,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -17,6 +16,7 @@
 #include "base/memory/stack_allocated.h"
 #include "base/memory/weak_ptr.h"
 #include "components/tabs/public/tab_interface.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -60,7 +60,7 @@ class GlicCoBrowseViews {
   [[nodiscard]] base::ScopedClosureRunner Configure(Params params);
 
   // Obtains or lazily creates the Java CoBrowseViews jobject.
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaCoBrowseViews();
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaCoBrowseViews();
 
   // Recreates the CoBrowseViews in Java (e.g. when WindowAndroid/layout is
   // ready).
@@ -110,7 +110,7 @@ class GlicCoBrowseViews {
  private:
   void EnsureBridgeCreated();
   void ResetIfGenerationMatches(uint64_t generation);
-  base::android::ScopedJavaLocalRef<jobject> GetContainerView() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetContainerView() const;
   bool RequestContainerFocus();
   bool HasContainerFocus() const;
   bool IsBrowserWindowActive() const;
@@ -139,7 +139,7 @@ class GlicCoBrowseViews {
   base::CallbackListSubscription consent_subscription_;
 
   std::unique_ptr<context_sharing::CoBrowseViewsBridge> views_bridge_;
-  base::android::ScopedJavaGlobalRef<jobject> component_provider_;
+  jni_zero::ScopedJavaGlobalRef<jobject> component_provider_;
 
   base::WeakPtrFactory<GlicCoBrowseViews> weak_ptr_factory_{this};
 };

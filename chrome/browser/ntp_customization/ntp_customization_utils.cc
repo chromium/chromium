@@ -8,8 +8,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/ntp_customization/jni_headers/NtpCustomizationUtils_jni.h"
@@ -63,9 +61,9 @@ SkBitmap DownsampleImageIfNeededImpl(const SkBitmap& bitmap,
 // Callback invoked when image decoding in the sandboxed Utility process
 // finishes. Converts the decoded SkBitmap into an Android Bitmap and returns it
 // to Java.
-void OnImageDecoded(base::android::ScopedJavaGlobalRef<jobject> j_callback,
+void OnImageDecoded(jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
                     const SkBitmap& bitmap) {
-  base::android::ScopedJavaLocalRef<jobject> j_bitmap;
+  jni_zero::ScopedJavaLocalRef<jobject> j_bitmap;
   if (!bitmap.drawsNothing()) {
     SkBitmap scaled_bitmap = DownsampleImageIfNeededImpl(bitmap, kMaxImageSize);
     j_bitmap = gfx::ConvertToJavaBitmap(scaled_bitmap,
@@ -87,16 +85,15 @@ SkBitmap DownsampleImageIfNeeded(const SkBitmap& bitmap, int max_dimension) {
 static void JNI_NtpCustomizationUtils_DecodeImage(
     JNIEnv* env,
     const std::vector<uint8_t>& data,
-    const base::android::JavaRef<jobject>& j_callback) {
+    jni_zero::JavaRef<jobject> j_callback) {
   data_decoder::DecodeImageIsolated(
       data, data_decoder::mojom::ImageCodec::kDefault,
       /*shrink_to_fit=*/true, kMaxImageBytes,
       // Desired frame size used by multi-frame container formats (e.g. .ico)
       // to select the closest matching resolution.
       gfx::Size(kMaxImageSize, kMaxImageSize),
-      base::BindOnce(
-          &OnImageDecoded,
-          base::android::ScopedJavaGlobalRef<jobject>(env, j_callback)));
+      base::BindOnce(&OnImageDecoded,
+                     jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback)));
 }
 
 }  // namespace ntp_customization

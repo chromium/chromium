@@ -5,7 +5,6 @@
 #include "chrome/browser/offline_pages/android/background_scheduler_bridge.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "chrome/browser/offline_pages/android/offline_page_auto_fetcher_service_factory.h"
@@ -16,13 +15,14 @@
 #include "components/offline_pages/core/background/device_conditions.h"
 #include "components/offline_pages/core/background/offliner.h"
 #include "components/offline_pages/core/background/request_coordinator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/BackgroundSchedulerBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace offline_pages {
 namespace android {
@@ -33,7 +33,7 @@ static bool JNI_BackgroundSchedulerBridge_StartScheduledProcessing(
     const bool j_power_connected,
     const int32_t j_battery_percentage,
     const int32_t j_net_connection_type,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref;
   j_callback_ref.Reset(env, j_callback_obj);
 
@@ -82,7 +82,7 @@ BackgroundSchedulerBridge::~BackgroundSchedulerBridge() = default;
 
 void BackgroundSchedulerBridge::Schedule(
     const TriggerConditions& trigger_conditions) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_conditions =
       CreateTriggerConditions(env, trigger_conditions.require_power_connected,
                               trigger_conditions.minimum_battery_percentage,
@@ -93,7 +93,7 @@ void BackgroundSchedulerBridge::Schedule(
 void BackgroundSchedulerBridge::BackupSchedule(
     const TriggerConditions& trigger_conditions,
     int64_t delay_in_seconds) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> j_conditions =
       CreateTriggerConditions(env, trigger_conditions.require_power_connected,
                               trigger_conditions.minimum_battery_percentage,
@@ -103,7 +103,7 @@ void BackgroundSchedulerBridge::BackupSchedule(
 }
 
 void BackgroundSchedulerBridge::Unschedule() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_BackgroundSchedulerBridge_unschedule(env);
 }
 
@@ -119,7 +119,7 @@ ScopedJavaLocalRef<jobject> BackgroundSchedulerBridge::CreateTriggerConditions(
 
 const DeviceConditions&
 BackgroundSchedulerBridge::GetCurrentDeviceConditions() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Call the JNI methods to get the device conditions we need.
   bool jpower = Java_BackgroundSchedulerBridge_getPowerConditions(env);
   int32_t jbattery = Java_BackgroundSchedulerBridge_getBatteryConditions(env);

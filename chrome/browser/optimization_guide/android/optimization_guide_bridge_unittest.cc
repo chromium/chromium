@@ -4,7 +4,6 @@
 
 #include "chrome/browser/optimization_guide/android/optimization_guide_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/gmock_callback_support.h"
 #include "chrome/browser/optimization_guide/chrome_hints_manager.h"
@@ -26,6 +25,7 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/optimization_guide/android/native_j_unittests_jni_headers/OptimizationGuideBridgeNativeUnitTest_jni.h"
@@ -75,9 +75,8 @@ class OptimizationGuideBridgeTest : public testing::Test {
   }
 
  protected:
-  base::android::ScopedJavaGlobalRef<JOptimizationGuideBridgeNativeUnitTest>
-      j_test_;
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  jni_zero::ScopedJavaGlobalRef<JOptimizationGuideBridgeNativeUnitTest> j_test_;
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
   raw_ptr<MockOptimizationGuideKeyedService> optimization_guide_keyed_service_;
 
  private:

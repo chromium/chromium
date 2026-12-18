@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/time/time.h"
@@ -30,10 +29,9 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/feed/android/jni_headers/FeedSurfaceRendererBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace feed::android {
 namespace {
@@ -52,7 +50,7 @@ SurfaceId FromJavaSurfaceId(int32_t surface_id) {
 static jni_zero::JniUniquePtr<FeedSurfaceRendererBridge>
 JNI_FeedSurfaceRendererBridge_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& j_this,
+    JavaRef<jobject> j_this,
     Profile* profile,
     int32_t stream_kind,
     FeedReliabilityLoggingBridge* reliability_logging_bridge) {
@@ -61,7 +59,7 @@ JNI_FeedSurfaceRendererBridge_Init(
 }
 
 FeedSurfaceRendererBridge::FeedSurfaceRendererBridge(
-    const JavaRef<jobject>& j_this,
+    JavaRef<jobject> j_this,
     Profile* profile,
     int32_t stream_kind,
     FeedReliabilityLoggingBridge* reliability_logging_bridge)
@@ -94,7 +92,7 @@ FeedSurfaceRendererBridge::GetReliabilityLoggingBridge() {
 
 void FeedSurfaceRendererBridge::StreamUpdate(
     const feedui::StreamUpdate& stream_update) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   int32_t data_size = stream_update.ByteSizeLong();
 
   std::vector<uint8_t> data(data_size);
@@ -105,14 +103,14 @@ void FeedSurfaceRendererBridge::StreamUpdate(
 
 void FeedSurfaceRendererBridge::ReplaceDataStoreEntry(std::string_view key,
                                                       std::string_view data) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FeedSurfaceRendererBridge_replaceDataStoreEntry(
       env, java_ref_, base::android::ConvertUTF8ToJavaString(env, key),
       base::android::ToJavaByteArray(env, base::as_byte_span(data)));
 }
 
 void FeedSurfaceRendererBridge::RemoveDataStoreEntry(std::string_view key) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FeedSurfaceRendererBridge_removeDataStoreEntry(
       env, java_ref_, base::android::ConvertUTF8ToJavaString(env, key));
 }
@@ -136,8 +134,8 @@ void FeedSurfaceRendererBridge::ManualRefresh(
 static void JNI_FeedSurfaceRendererBridge_ProcessThereAndBackAgain(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jbyteArray>& data,
-    const JavaRef<jbyteArray>& logging_parameters) {
+    JavaRef<jbyteArray> data,
+    JavaRef<jbyteArray> logging_parameters) {
   FeedApi* feed_api = GetFeedApi(profile);
   if (!feed_api) {
     return;
@@ -152,7 +150,7 @@ static int JNI_FeedSurfaceRendererBridge_ExecuteEphemeralChange(
     JNIEnv* env,
     Profile* profile,
     int32_t surface_id,
-    const JavaRef<jbyteArray>& data) {
+    JavaRef<jbyteArray> data) {
   FeedApi* feed_api = GetFeedApi(profile);
   if (!feed_api) {
     return 0;

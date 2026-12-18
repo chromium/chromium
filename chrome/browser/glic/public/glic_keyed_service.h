@@ -107,7 +107,7 @@ class GlicKeyedService : public KeyedService, public base::SupportsUserData {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type GlicKeyedService for the given
   // GlicKeyedService.
-  static base::android::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
       GlicKeyedService* glic_keyed_service);
   bool IsGlicShortcutActive();
   bool IsBottomBarEnabled();

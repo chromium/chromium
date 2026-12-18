@@ -4,10 +4,6 @@
 
 #include "chrome/browser/interstitials/chrome_settings_page_helper.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#endif
-
 #include "build/build_config.h"
 #include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/web_contents.h"

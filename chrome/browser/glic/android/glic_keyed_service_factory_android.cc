@@ -4,16 +4,16 @@
 
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/glic/android/jni_headers/GlicKeyedServiceFactory_jni.h"
 
 namespace glic {
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_GlicKeyedServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   GlicKeyedService* service =

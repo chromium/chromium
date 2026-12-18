@@ -8,11 +8,11 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/ui/actor_login_permission.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -31,19 +31,19 @@ class GlicActorLoginBridge {
   GlicActorLoginBridge(const GlicActorLoginBridge&) = delete;
   GlicActorLoginBridge& operator=(const GlicActorLoginBridge&) = delete;
 
-  void GetAllPermissions(const base::android::JavaRef<jobject>& jcallback);
+  void GetAllPermissions(jni_zero::JavaRef<jobject> jcallback);
 
   void RevokePermission(const std::string& signon_realm,
                         const std::string& username,
-                        const base::android::JavaRef<jobject>& jcallback);
+                        jni_zero::JavaRef<jobject> jcallback);
 
  private:
   void OnGetAllPermissionsComplete(
-      base::android::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
       base::flat_set<password_manager::ActorLoginPermission> permissions);
 
   void OnRevokePermissionComplete(
-      base::android::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
       bool success);
 
   raw_ptr<Profile> profile_ = nullptr;

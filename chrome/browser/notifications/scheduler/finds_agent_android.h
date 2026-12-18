@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_NOTIFICATIONS_SCHEDULER_FINDS_AGENT_ANDROID_H_
 #define CHROME_BROWSER_NOTIFICATIONS_SCHEDULER_FINDS_AGENT_ANDROID_H_
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/notifications/scheduler/public/finds_agent.h"
 
 class FindsAgentAndroid : public notifications::FindsAgent {

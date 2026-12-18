@@ -10,7 +10,6 @@
 #include <typeinfo>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/strings/string_view_util.h"
@@ -23,18 +22,19 @@
 #include "components/optimization_guide/core/hints/push_notification_manager.h"
 #include "components/optimization_guide/proto/hints.pb.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::JavaByteArrayToString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace optimization_guide {
 namespace android {
@@ -58,7 +58,7 @@ ScopedJavaLocalRef<jbyteArray> ToJavaSerializedAnyMetadata(
 }
 
 void OnOptimizationGuideDecision(
-    const JavaRef<jobject>& java_callback,
+    JavaRef<jobject> java_callback,
     optimization_guide::OptimizationGuideDecision decision,
     const optimization_guide::OptimizationMetadata& metadata) {
   JNIEnv* env = AttachCurrentThread();
@@ -80,7 +80,7 @@ OptimizationTypeSet ToOptTypesSet(
 }
 
 void OnOnDemandOptimizationGuideDecision(
-    const JavaRef<jobject>& java_callback,
+    JavaRef<jobject> java_callback,
     const GURL& url,
     const base::flat_map<proto::OptimizationType,
                          OptimizationGuideDecisionWithMetadata>& metadata) {
@@ -186,7 +186,7 @@ void OptimizationGuideBridge::CanApplyOptimization(
     JNIEnv* env,
     const GURL& url,
     int32_t optimization_type,
-    const JavaRef<jobject>& java_callback) {
+    JavaRef<jobject> java_callback) {
   optimization_guide_keyed_service_->CanApplyOptimization(
       url,
       static_cast<optimization_guide::proto::OptimizationType>(
@@ -195,10 +195,10 @@ void OptimizationGuideBridge::CanApplyOptimization(
                      ScopedJavaGlobalRef<jobject>(env, java_callback)));
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-OptimizationGuideBridge::CanApplyOptimizationSync(JNIEnv* env,
-                                                  const GURL& url,
-                                                  int32_t optimization_type) {
+ScopedJavaLocalRef<jobject> OptimizationGuideBridge::CanApplyOptimizationSync(
+    JNIEnv* env,
+    const GURL& url,
+    int32_t optimization_type) {
   optimization_guide::OptimizationMetadata metadata;
 
   auto decision = optimization_guide_keyed_service_->CanApplyOptimization(
@@ -217,8 +217,8 @@ void OptimizationGuideBridge::CanApplyOptimizationOnDemand(
     const std::vector<GURL>& urls,
     const std::vector<int32_t>& optimization_types,
     int32_t request_context,
-    const JavaRef<jobject>& java_callback,
-    const JavaRef<JArray<int8_t>>& request_context_metadata_serialized) {
+    JavaRef<jobject> java_callback,
+    JavaRef<JArray<int8_t>> request_context_metadata_serialized) {
   std::optional<optimization_guide::proto::RequestContextMetadata>
       request_context_metadata;
   {
@@ -244,7 +244,7 @@ void OptimizationGuideBridge::CanApplyOptimizationOnDemand(
 
 void OptimizationGuideBridge::OnNewPushNotification(
     JNIEnv* env,
-    const JavaRef<jbyteArray>& j_encoded_notification) {
+    JavaRef<jbyteArray> j_encoded_notification) {
   if (!j_encoded_notification)
     return;
 

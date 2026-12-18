@@ -29,9 +29,9 @@
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/bookmarks/android/bookmark_bridge.h"
 #include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace content {
@@ -108,7 +108,7 @@ class OptimizationGuideKeyedService
   ~OptimizationGuideKeyedService() override;
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<JOptimizationGuideBridge> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JOptimizationGuideBridge> GetJavaObject();
 #endif
 
   // Constructs a ModelBrokerClient with remote fallback capability.

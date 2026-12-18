@@ -24,6 +24,7 @@
 #include "components/offline_pages/core/offline_page_model.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/test_support_jni_headers/OfflineTestUtil_jni.h"
@@ -32,9 +33,9 @@
 
 namespace offline_pages {
 namespace {
-using ::base::android::JavaRef;
-using ::base::android::ScopedJavaGlobalRef;
-using ::base::android::ScopedJavaLocalRef;
+using ::jni_zero::JavaRef;
+using ::jni_zero::ScopedJavaGlobalRef;
+using ::jni_zero::ScopedJavaLocalRef;
 using ::offline_pages::android::OfflinePageBridge;
 
 Profile* GetProfile() {
@@ -53,7 +54,7 @@ OfflinePageModel* GetOfflinePageModel() {
 void OnGetAllRequestsDone(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     std::vector<std::unique_ptr<SavePageRequest>> all_requests) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
       j_callback_obj, offline_pages::android::CreateJavaSavePageRequests(
                           env, std::move(all_requests)));
@@ -63,7 +64,7 @@ void OnGetAllPagesDone(
     const ScopedJavaGlobalRef<jobject>& j_result_obj,
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     const OfflinePageModel::MultipleOfflinePageItemResult& result) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   OfflinePageBridge::AddOfflinePageItemsToJavaList(env, j_result_obj, result);
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_result_obj);
 }
@@ -71,7 +72,7 @@ void OnGetAllPagesDone(
 void OnGetVisualsDoneExtractThumbnail(
     const ScopedJavaGlobalRef<jobject>& j_callback_obj,
     std::unique_ptr<OfflinePageVisuals> visuals) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> j_bytes =
       base::android::ToJavaByteArray(env, visuals->thumbnail);
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_bytes);
@@ -167,7 +168,7 @@ class NetworkConnectionObserver
 
 static void JNI_OfflineTestUtil_GetRequestsInQueue(
     JNIEnv* env,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
 
   RequestCoordinator* coordinator = GetRequestCoordinator();
@@ -183,10 +184,9 @@ static void JNI_OfflineTestUtil_GetRequestsInQueue(
       base::BindOnce(&OnGetAllRequestsDone, std::move(j_callback_ref)));
 }
 
-static void JNI_OfflineTestUtil_GetAllPages(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_result_obj,
-    const JavaRef<jobject>& j_callback_obj) {
+static void JNI_OfflineTestUtil_GetAllPages(JNIEnv* env,
+                                            JavaRef<jobject> j_result_obj,
+                                            JavaRef<jobject> j_callback_obj) {
   DCHECK(j_result_obj);
   DCHECK(j_callback_obj);
 
@@ -199,7 +199,7 @@ static void JNI_OfflineTestUtil_GetAllPages(
 static void JNI_OfflineTestUtil_GetRawThumbnail(
     JNIEnv* env,
     int64_t j_offline_id,
-    const JavaRef<jobject>& j_callback_obj) {
+    JavaRef<jobject> j_callback_obj) {
   DCHECK(j_offline_id);
 
   GetOfflinePageModel()->GetVisualsByOfflineId(

@@ -7,8 +7,6 @@
 #include <string>
 
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -21,6 +19,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/feedback/android/jni_headers/FamilyInfoFeedbackSource_jni.h"
@@ -30,19 +29,18 @@ using jni_zero::JavaRef;
 
 namespace chrome::android {
 
-static void JNI_FamilyInfoFeedbackSource_Start(
-    JavaRef<jobject>& obj,
-    Profile* profile) {
+static void JNI_FamilyInfoFeedbackSource_Start(JavaRef<jobject> obj,
+                                               Profile* profile) {
   FamilyInfoFeedbackSource* feedback_source =
       new FamilyInfoFeedbackSource(obj, profile);
   feedback_source->GetFamilyMembers();
 }
 
-FamilyInfoFeedbackSource::FamilyInfoFeedbackSource(
-    const JavaRef<jobject>& obj,
-    Profile* profile)
+FamilyInfoFeedbackSource::FamilyInfoFeedbackSource(JavaRef<jobject> obj,
+                                                   Profile* profile)
     : supervised_user_service_(
-          supervised_user::SupervisedUserServiceFactory::GetForProfile(profile)),
+          supervised_user::SupervisedUserServiceFactory::GetForProfile(
+              profile)),
       url_filtering_service_(
           *supervised_user::SupervisedUserUrlFilteringServiceFactory::
               GetForProfile(profile)),

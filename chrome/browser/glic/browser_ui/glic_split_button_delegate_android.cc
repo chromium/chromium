@@ -8,9 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
@@ -23,6 +21,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/task_id.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/glic/android/jni_headers/GlicActivityRowData_jni.h"
@@ -40,7 +39,7 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
   GlicSplitButtonDelegateAndroid(
       BrowserWindowInterface* browser,
       base::WeakPtr<GlicNudgeController> controller,
-      const base::android::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>&
+      const jni_zero::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>&
           j_delegate)
       : controller_(controller), j_delegate_(j_delegate) {
     CHECK(controller_);
@@ -214,14 +213,13 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
   base::WeakPtr<GlicNudgeController> controller_;
   base::WeakPtr<GlicSplitButtonController> split_controller_;
   base::WeakPtr<GlicActivityListBubbleController> bubble_controller_;
-  base::android::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>
-      j_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge> j_delegate_;
 };
 
 static int64_t JNI_GlicSplitButtonDelegateBridge_Create(
     JNIEnv* env,
     BrowserWindowInterface* browser,
-    const base::android::JavaRef<JGlicSplitButtonDelegateBridge>& j_delegate) {
+    jni_zero::JavaRef<JGlicSplitButtonDelegateBridge> j_delegate) {
   if (!browser) {
     return 0l;
   }
@@ -233,7 +231,7 @@ static int64_t JNI_GlicSplitButtonDelegateBridge_Create(
   }
   return reinterpret_cast<int64_t>(new GlicSplitButtonDelegateAndroid(
       browser, glic_nudge_controller->GetWeakPtr(),
-      base::android::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>(
+      jni_zero::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>(
           j_delegate)));
 }
 

@@ -5,10 +5,10 @@
 #ifndef CHROME_BROWSER_NOTIFICATIONS_NOTIFICATION_TRIGGER_SCHEDULER_ANDROID_H_
 #define CHROME_BROWSER_NOTIFICATIONS_NOTIFICATION_TRIGGER_SCHEDULER_ANDROID_H_
 
-#include "base/android/jni_android.h"
 #include "base/lazy_instance.h"
 #include "base/time/time.h"
 #include "chrome/browser/notifications/notification_trigger_scheduler.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // This class is used to schedule tasks on Android that wake up Chrome and call
 // NotificationTriggerScheduler::TriggerNotifications to trigger all pending
@@ -28,8 +28,7 @@ class NotificationTriggerSchedulerAndroid
  private:
   friend class NotificationTriggerScheduler;
 
-  base::android::ScopedJavaGlobalRef<jobject>
-      java_notification_trigger_scheduler_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_notification_trigger_scheduler_;
 };
 
 #endif  // CHROME_BROWSER_NOTIFICATIONS_NOTIFICATION_TRIGGER_SCHEDULER_ANDROID_H_

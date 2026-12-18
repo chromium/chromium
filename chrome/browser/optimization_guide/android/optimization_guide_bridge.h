@@ -10,7 +10,6 @@
 #include <cstdint>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_shared_jni.h"
 #include "components/optimization_guide/core/hints/optimization_guide_decision.h"
@@ -42,16 +41,15 @@ class OptimizationGuideBridge {
   OptimizationGuideBridge& operator=(const OptimizationGuideBridge&) = delete;
   ~OptimizationGuideBridge();
 
-  base::android::ScopedJavaLocalRef<JOptimizationGuideBridge> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JOptimizationGuideBridge> GetJavaObject();
 
   void RegisterOptimizationTypes(
       const std::vector<int32_t>& optimization_types);
-  void CanApplyOptimization(
-      JNIEnv* env,
-      const GURL& url,
-      int32_t optimization_type,
-      const base::android::JavaRef<jobject>& java_callback);
-  base::android::ScopedJavaLocalRef<jobject> CanApplyOptimizationSync(
+  void CanApplyOptimization(JNIEnv* env,
+                            const GURL& url,
+                            int32_t optimization_type,
+                            jni_zero::JavaRef<jobject> java_callback);
+  jni_zero::ScopedJavaLocalRef<jobject> CanApplyOptimizationSync(
       JNIEnv* env,
       const GURL& url,
       int32_t optimization_type);
@@ -60,17 +58,16 @@ class OptimizationGuideBridge {
       const std::vector<GURL>& urls,
       const std::vector<int32_t>& optimization_types,
       int32_t request_context,
-      const base::android::JavaRef<jobject>& java_callback,
-      const base::android::JavaRef<JArray<int8_t>>&
-          request_context_metadata_serialized);
+      jni_zero::JavaRef<jobject> java_callback,
+      jni_zero::JavaRef<JArray<int8_t>> request_context_metadata_serialized);
   void OnNewPushNotification(
       JNIEnv* env,
-      const base::android::JavaRef<jbyteArray>& j_encoded_notification);
+      jni_zero::JavaRef<jbyteArray> j_encoded_notification);
   void OnDeferredStartup(JNIEnv* env);
 
  private:
   raw_ptr<OptimizationGuideKeyedService> optimization_guide_keyed_service_;
-  base::android::ScopedJavaGlobalRef<JOptimizationGuideBridge> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JOptimizationGuideBridge> java_ref_;
 };
 
 }  // namespace android

@@ -78,7 +78,7 @@ void GlicSidePanelCoordinatorAndroid::Show(const ShowOptions& options) {
     return;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> java_views;
+  jni_zero::ScopedJavaLocalRef<jobject> java_views;
   if (co_browse_views_) {
     java_views = co_browse_views_->GetOrCreateJavaCoBrowseViews();
   }

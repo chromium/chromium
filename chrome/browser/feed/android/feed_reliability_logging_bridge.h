@@ -5,21 +5,18 @@
 #ifndef CHROME_BROWSER_FEED_ANDROID_FEED_RELIABILITY_LOGGING_BRIDGE_H_
 #define CHROME_BROWSER_FEED_ANDROID_FEED_RELIABILITY_LOGGING_BRIDGE_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
-
 #include "base/time/time.h"
 #include "components/feed/core/proto/v2/wire/reliability_logging_enums.pb.h"
 #include "components/feed/core/v2/public/reliability_logging_bridge.h"
 #include "components/feed/core/v2/public/types.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace feed {
 namespace android {
 
 class FeedReliabilityLoggingBridge : public ::feed::ReliabilityLoggingBridge {
  public:
-  explicit FeedReliabilityLoggingBridge(
-      const base::android::JavaRef<jobject>& j_this);
+  explicit FeedReliabilityLoggingBridge(jni_zero::JavaRef<jobject> j_this);
   FeedReliabilityLoggingBridge(const FeedReliabilityLoggingBridge&) = delete;
   FeedReliabilityLoggingBridge& operator=(const FeedReliabilityLoggingBridge&) =
       delete;
@@ -58,7 +55,7 @@ class FeedReliabilityLoggingBridge : public ::feed::ReliabilityLoggingBridge {
   void ReportExperiments(const std::vector<int32_t>& experiment_ids) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace android

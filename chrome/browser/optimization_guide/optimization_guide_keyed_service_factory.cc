@@ -19,7 +19,7 @@
 #include "content/public/browser/browser_context.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridgeFactory_jni.h"
@@ -86,7 +86,7 @@ bool OptimizationGuideKeyedServiceFactory::ServiceIsNULLWhileTesting() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_OptimizationGuideBridgeFactory_GetForProfile(JNIEnv* env,
                                                  Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
@@ -94,7 +94,7 @@ JNI_OptimizationGuideBridgeFactory_GetForProfile(JNIEnv* env,
   OptimizationGuideKeyedService* service =
       OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
   if (!service) {
-    return base::android::ScopedJavaLocalRef<jobject>();
+    return jni_zero::ScopedJavaLocalRef<jobject>();
   }
   return service->GetJavaObject();
 }

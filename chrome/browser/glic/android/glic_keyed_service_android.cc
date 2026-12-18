@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/time/time.h"
@@ -33,11 +32,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/glic/android/jni_headers/GlicKeyedServiceImpl_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace glic {
 namespace {
@@ -60,7 +57,7 @@ ScopedJavaLocalRef<jobject> GlicKeyedService::GetJavaObject(
 
 GlicKeyedServiceAndroid::GlicKeyedServiceAndroid(GlicKeyedService* service)
     : service_(service) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   java_obj_.Reset(env, Java_GlicKeyedServiceImpl_create(
                            env, reinterpret_cast<int64_t>(this)));
   global_show_hide_subscription_ =
@@ -83,13 +80,12 @@ GlicKeyedServiceAndroid::GlicKeyedServiceAndroid(GlicKeyedService* service)
 }
 
 GlicKeyedServiceAndroid::~GlicKeyedServiceAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_GlicKeyedServiceImpl_onNativeDestroyed(env, java_obj_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-GlicKeyedServiceAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+ScopedJavaLocalRef<jobject> GlicKeyedServiceAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<jobject>(java_obj_);
 }
 
 void GlicKeyedServiceAndroid::ToggleUI(JNIEnv* env,
@@ -287,32 +283,32 @@ std::vector<std::string> GlicKeyedServiceAndroid::GetRecentlyActiveInstances(
 }
 
 void GlicKeyedServiceAndroid::OnGlobalShowHide() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_GlicKeyedServiceImpl_onGlobalShowHide(env, java_obj_);
 }
 
 void GlicKeyedServiceAndroid::OnUserEnabledActuationOnWebChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   bool enabled = service_->enabling().GetUserEnabledActuationOnWeb();
   Java_GlicKeyedServiceImpl_onUserEnabledActuationOnWebChanged(env, java_obj_,
                                                                enabled);
 }
 
 void GlicKeyedServiceAndroid::OnExperimentalTriggeringEnabledChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   bool enabled = service_->enabling().GetExperimentalTriggeringEnabled();
   Java_GlicKeyedServiceImpl_onExperimentalTriggeringEnabledChanged(
       env, java_obj_, enabled);
 }
 
 void GlicKeyedServiceAndroid::OnAllowedStateChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   Java_GlicKeyedServiceImpl_onAllowedStateChanged(env, java_obj_);
 }
 
 bool GlicKeyedService::IsGlicShortcutActive() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_service = GetJavaObject(this);
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> java_service = GetJavaObject(this);
   if (!java_service) {
     return false;
   }
@@ -321,8 +317,8 @@ bool GlicKeyedService::IsGlicShortcutActive() {
 }
 
 bool GlicKeyedService::IsBottomBarEnabled() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_service = GetJavaObject(this);
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> java_service = GetJavaObject(this);
   if (!java_service) {
     return false;
   }

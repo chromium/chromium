@@ -30,12 +30,11 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunused-function"
@@ -48,7 +47,7 @@ namespace {
 // Defined locally to avoid changes to identity_test_utils.h/cc.
 void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
                                               const std::string& gaia_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // 1. Construct GaiaId
   GaiaId gaia_id_cpp(gaia_id);
@@ -59,41 +58,40 @@ void AddTestAccountToFakeAccountManagerFacade(const std::string& email,
   // 3. Construct AccountCapabilities (empty)
   std::vector<std::string> cap_names;
   std::vector<bool> cap_values;
-  base::android::ScopedJavaLocalRef<jobjectArray> j_cap_names =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> j_cap_names =
       base::android::ToJavaArrayOfStrings(env, cap_names);
-  base::android::ScopedJavaLocalRef<jbooleanArray> j_cap_values =
+  jni_zero::ScopedJavaLocalRef<jbooleanArray> j_cap_values =
       base::android::ToJavaBooleanArray(env, cap_values);
-  base::android::ScopedJavaLocalRef<jobject> account_capabilities_obj =
+  jni_zero::ScopedJavaLocalRef<jobject> account_capabilities_obj =
       signin::Java_AccountCapabilities_Constructor(env, j_cap_names,
                                                    j_cap_values);
 
   // 4. Construct AccountInfo
-  base::android::ScopedJavaLocalRef<jobject> account_info_obj =
+  jni_zero::ScopedJavaLocalRef<jobject> account_info_obj =
       signin::Java_AccountInfo_Constructor(
           env, core_account_id_cpp, email, gaia_id_cpp, "Test User", "Test",
-          base::android::ScopedJavaLocalRef<jstring>(),  // hostedDomain
-          base::android::ScopedJavaLocalRef<jobject>(),  // accountImage
+          jni_zero::ScopedJavaLocalRef<jstring>(),  // hostedDomain
+          jni_zero::ScopedJavaLocalRef<jobject>(),  // accountImage
           account_capabilities_obj);
 
   // 5. Get AccountManagerFacadeProvider class and getInstance method
-  base::android::ScopedJavaLocalRef<jclass> provider_class =
-      base::android::GetClass(
-          env, "org/chromium/components/signin/AccountManagerFacadeProvider");
+  jni_zero::ScopedJavaLocalRef<jclass> provider_class = jni_zero::GetClass(
+      env, "org/chromium/components/signin/AccountManagerFacadeProvider");
   jmethodID get_instance_method =
-      base::android::MethodID::Get<base::android::MethodID::TYPE_STATIC>(
+      jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_STATIC>(
           env, provider_class.obj(), "getInstance",
           "()Lorg/chromium/components/signin/AccountManagerFacade;");
 
   // 6. Get AccountManagerFacade instance
-  base::android::ScopedJavaLocalRef<jobject> facade_obj = jni_zero::AdoptRef(
+  jni_zero::ScopedJavaLocalRef<jobject> facade_obj = jni_zero::AdoptRef(
       env,
       env->CallStaticObjectMethod(provider_class.obj(), get_instance_method));
 
   // 7. Get addAccount method (FakeAccountManagerFacade specific)
-  base::android::ScopedJavaLocalRef<jclass> facade_class =
+  jni_zero::ScopedJavaLocalRef<jclass> facade_class =
       jni_zero::AdoptRef(env, env->GetObjectClass(facade_obj.obj()));
   jmethodID add_account_method =
-      base::android::MethodID::Get<base::android::MethodID::TYPE_INSTANCE>(
+      jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_INSTANCE>(
           env, facade_class.obj(), "addAccount",
           "(Lorg/chromium/components/signin/base/AccountInfo;)V");
 

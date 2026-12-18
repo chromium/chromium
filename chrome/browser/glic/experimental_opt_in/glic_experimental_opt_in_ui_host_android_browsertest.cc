@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -30,6 +29,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
@@ -50,7 +50,7 @@ class MockGlicExperimentalOptInUIHostDelegate
 std::string GetCurrentSnackbarText(tabs::TabInterface* tab) {
   ui::WindowAndroid* window = tab->GetContents()->GetTopLevelNativeWindow();
   CHECK(window);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_GlicUiCoordinator_getCurrentSnackbarTextForTesting(env, window);
 }
 

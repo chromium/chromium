@@ -5,9 +5,10 @@
 #ifndef CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 #define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 
+#include <jni.h>
+
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
 #include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"

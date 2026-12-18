@@ -24,7 +24,7 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ntp_customization/jni_headers/NtpSyncedThemeBridge_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
