@@ -236,12 +236,6 @@ public class EdgeToEdgeUtils {
             return false;
         }
 
-        // Not supported on tablet unless the flag is on.
-        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)
-                && !isEdgeToEdgeTabletEnabled()) {
-            return false;
-        }
-
         return !DeviceInfo.isAutomotive() && !hasTappableNavigationBar(activity.getWindow());
     }
 
@@ -276,11 +270,6 @@ public class EdgeToEdgeUtils {
             return !sHas3ButtonNavBarForTesting;
         }
         return isInGestureNavigationMode(insets) && !hasTappableBarIgnoringTop(() -> insets);
-    }
-
-    /** Whether the edge-to-edge feature is enabled on tablet. */
-    public static boolean isEdgeToEdgeTabletEnabled() {
-        return ChromeFeatureList.sEdgeToEdgeTablet.isEnabled();
     }
 
     /**
@@ -351,14 +340,6 @@ public class EdgeToEdgeUtils {
                     ineligibleName,
                     IneligibilityReason.NAVIGATION_MODE,
                     IneligibilityReason.NUM_TYPES);
-        }
-
-        // Not supported on tablet unless the flag is on.
-        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)
-                && !isEdgeToEdgeTabletEnabled()) {
-            eligible = false;
-            RecordHistogram.recordEnumeratedHistogram(
-                    ineligibleName, IneligibilityReason.FORM_FACTOR, IneligibilityReason.NUM_TYPES);
         }
 
         if (Build.VERSION.SDK_INT < VERSION_CODES.R) {

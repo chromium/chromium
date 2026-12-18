@@ -715,20 +715,7 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @Config(qualifiers = "xlarge")
-    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
-    public void disabledWhenNotPhoneAndTabletFeatureDisabled() {
-        // Even these always-draw flags do not override the device abilities.
-        EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(true);
-        // Even the always-draw flags do not override the device abilities.
-        assertFalse(
-                EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(
-                        Robolectric.buildActivity(AppCompatActivity.class).setup().get()));
-    }
-
-    @Test
-    @Config(qualifiers = "xlarge")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
-    public void enabledOnTabletWhenFeatureEnabled() {
+    public void enabledOnTablet() {
         // Even these always-draw flags do not override the device abilities.
         EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(true);
         // Even the always-draw flags do not override the device abilities.
@@ -773,21 +760,10 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @Config(qualifiers = "sw600dp")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void supportFormFactor() {
         assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
         assertTrue(
                 "e2e bottom chin should be enabled on tablet",
-                EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(mActivity));
-    }
-
-    @Test
-    @Config(qualifiers = "sw600dp")
-    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
-    public void supportFormFactor_disabled() {
-        assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
-        assertFalse(
-                "e2e bottom chin should be disabled on tablet when feature is disabled",
                 EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(mActivity));
     }
 
