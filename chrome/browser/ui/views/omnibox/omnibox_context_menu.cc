@@ -33,8 +33,9 @@
 #include "ui/views/widget/widget.h"
 
 namespace {
-// New main menu width.
-constexpr int kMainMenuWidthWithSubmenuEnabled = 240;
+// Wider Views menu width to add more row padding
+// and reserve a trailing icon column on every row.
+constexpr int kMainMenuWidthWithSubmenuEnabled = 288;
 // Default menu width for all menus, unless specified.
 constexpr int kDefaultMenuWidth = 320;
 // Maximum height of tab sub menu before scroll is activated.

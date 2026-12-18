@@ -2313,8 +2313,11 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
                                   web_contents);
 
   // Direct `GetMinimumMenuWidth` test for main menu ("menu == menu_").
-  EXPECT_EQ(context_menu.GetMinimumMenuWidth(context_menu.menu()), 240);
-  EXPECT_EQ(context_menu.GetMaxWidthForMenu(context_menu.menu()), 240);
+  constexpr int kMainMenuWidth = 288;
+  EXPECT_EQ(context_menu.GetMinimumMenuWidth(context_menu.menu()),
+            kMainMenuWidth);
+  EXPECT_EQ(context_menu.GetMaxWidthForMenu(context_menu.menu()),
+            kMainMenuWidth);
 
   // Direct `GetMinimumMenuWidth` test for submenu item (where "menu != menu_").
   views::MenuItemView* submenu_item = context_menu.menu()->GetMenuItemByID(
@@ -2327,7 +2330,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerBrowserTest,
   context_menu.menu()->GetSubmenu()->set_minimum_preferred_width(
       context_menu.GetMinimumMenuWidth(context_menu.menu()));
   EXPECT_GE(context_menu.menu()->GetSubmenu()->GetPreferredSize({}).width(),
-            240);
+            kMainMenuWidth);
 
   submenu_item->GetSubmenu()->set_minimum_preferred_width(
       context_menu.GetMinimumMenuWidth(submenu_item));
